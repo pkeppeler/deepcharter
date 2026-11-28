@@ -22,6 +22,8 @@ export FIXTURE_LIB
 # The origin/main sha the stubs report, and the sha every deciding run records unless a case says otherwise.
 MAIN_SHA=$(printf 'a%.0s' {1..40})
 export MAIN_SHA
+# gh_list (tools/lib/gh-rest.sh) retries a transient failure without sleeping here.
+export GH_LIST_SLEEP=0
 OLD_MAIN=$(printf 'b%.0s' {1..40})
 # shellcheck source=lib/gh-fixture.sh
 source "$FIXTURE_LIB"
@@ -52,9 +54,20 @@ for a in "$@"; do
   [[ $a == commit_title=* ]] && printf '%s' "${a#commit_title=}" >"$LOG.title"
   prev=$a
 done
+# fails_first <NAME>: the first STUB_<NAME>_FAILS calls of a listing (counted in $LOG.<NAME>) print the first page
+# (STUB_<NAME>_PAGE1) and then STUB_<NAME>_ERR on stderr and exit 1, as `gh api --paginate` does when a later page fails.
+fails_first() {
+  local n fails=STUB_$1_FAILS page=STUB_$1_PAGE1 err=STUB_$1_ERR
+  n=$(cat "$LOG.$1" 2>/dev/null || echo 0)
+  echo $((n + 1)) >"$LOG.$1"
+  [[ $n -lt ${!fails-0} ]] || return 0
+  [[ -z ${!page-} ]] || printf '%s\n' "${!page}"
+  echo "${!err-gh: Server Error (HTTP 502)}" >&2
+  exit 1
+}
 case "$method $path" in
   "GET "*/pulls/*/files*)
-    [[ ${STUB_FILES_FAIL-0} == 1 ]] && exit 1
+    fails_first FILES
     printf '%s' "${STUB_FILES-}" ;;
   "GET "*/contents/docs/feature-map/map.json*)
     # STUB_MAP_FAIL: 404 (no map at that head) or 500 (unreadable). STUB_MAP_STALE: the lines the gate's --jq prints.
@@ -64,16 +77,28 @@ case "$method $path" in
   "GET "*/check-runs/*/annotations*)
     # The merged-main annotation of run <id>: STUB_FIXTURE_ANNOTATIONS (a recorded response) run through the script's
     # own --jq, else STUB_MERGED_MAIN_<id>, else STUB_MERGED_MAIN, else the default main sha. Empty prints nothing.
-    [[ ${STUB_ANN_FAIL-0} == 1 ]] && exit 1
+    fails_first ANN
     if [[ -n ${STUB_FIXTURE_ANNOTATIONS-} ]]; then gh_fixture_jq "$STUB_FIXTURE_ANNOTATIONS" "$jq"; exit; fi
     id=${path#*check-runs/}
     id=${id%%/*}
+    # The ci-tier notice (ADR 0116): STUB_TIER_<id>, else STUB_TIER, else none (CI from before the tiers).
+    # The ci-gradle notice (ADR 0116): STUB_GRADLE=skipped says the push changed nothing a Gradle task reads.
+    if [[ $jq == *'"ci-gradle"'* ]]; then
+      [[ -z ${STUB_GRADLE-} ]] || printf '%s\n' "$STUB_GRADLE"
+      exit
+    fi
+    if [[ $jq == *'"ci-tier"'* ]]; then
+      var=STUB_TIER_$id
+      recorded=${!var-${STUB_TIER-}}
+      [[ -z $recorded ]] || printf '%s\n' "$recorded"
+      exit
+    fi
     var=STUB_MERGED_MAIN_$id
     recorded=${!var-${STUB_MERGED_MAIN-$MAIN_SHA}}
     [[ -z $recorded ]] || printf '%s\n' "$recorded" ;;
   "GET "*/check-runs*)
-    echo "${STUB_RUNS-$DEFAULT_RUNS}"
-    exit "${STUB_RUNS_RC:-0}" ;;
+    fails_first RUNS
+    echo "${STUB_RUNS-$DEFAULT_RUNS}" ;;
   "GET "*/issues/*/comments*)
     if [[ -n ${STUB_FIXTURE_COMMENTS-} ]]; then gh_fixture_jq "$STUB_FIXTURE_COMMENTS" "$jq"; exit; fi
     # What the gate's --jq prints: the first line of each comment by the login the filter selects, as JSON. The
@@ -90,6 +115,10 @@ case "$method $path" in
     [[ -z ${STUB_MERGE_ERR-} ]] || echo "$STUB_MERGE_ERR" >&2
     exit "${STUB_MERGE_RC:-0}" ;;
   "POST "*/issues/*) exit 0 ;;
+  "GET "*/compare/*)
+    # The gate-sweep sha against the head (#1639): STUB_COMPARE is GitHub's status, STUB_COMPARE_FAIL an unreadable compare.
+    [[ ${STUB_COMPARE_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    echo "${STUB_COMPARE-ahead}" ;;
   "GET "*/pulls/*)
     [[ ${STUB_VIEW_FAIL-0} == 1 ]] && exit 1
     if [[ -n ${STUB_FIXTURE_PR-} ]]; then gh_fixture_jq "$STUB_FIXTURE_PR" "$jq"; exit; fi
@@ -134,7 +163,14 @@ cat >"$work/bin/git" <<'STUB'
 echo "git $*" >>"$LOG"
 case "$1" in
   fetch) [[ ${STUB_FETCH_FAIL-0} == 1 ]] && exit 1 ;;
-  rev-parse) [[ ${STUB_REVPARSE_FAIL-0} == 1 ]] && exit 1; echo "${STUB_MAIN_SHA-$MAIN_SHA}" ;;
+  rev-parse)
+    [[ ${STUB_REVPARSE_FAIL-0} == 1 ]] && exit 1
+    # The pass carry reads the fetched head and a commit's tree (#1568).
+    [[ $* != *FETCH_HEAD* ]] || { echo "${STUB_FETCH_HEAD-}"; exit 0; }
+    [[ $* != *'^{tree}'* ]] || { echo "${STUB_TREE-}"; exit 0; }
+    echo "${STUB_MAIN_SHA-$MAIN_SHA}" ;;
+  rev-list) printf '%s\n' "${STUB_REVLIST-}" ;; # the head's "<sha> <parent>..." line
+  merge-tree) printf '%s\n' "${STUB_MTREE-}"; exit "${STUB_MTREE_RC:-0}" ;; # the tree git makes of the merge, or a conflict
   merge-base) exit "${STUB_MERGE_BASE_RC:-0}" ;; # a recorded sha that is (0) or is not (1) on origin/main
   diff) [[ ${STUB_DIFF_FAIL-0} == 1 ]] && exit 1; printf '%s' "${STUB_DIFF-}" ;; # files changed on main since the recorded sha
   ls-tree)
@@ -201,8 +237,8 @@ files() {
 
 # The production REQUIRED_CHECKS, so no case depends on its value: the default
 # fake runs report each one as succeeding, plus an unrelated skipped one.
-required=$(sed -n 's/^REQUIRED_CHECKS=(\(.*\))$/\1/p' "$script")
-[[ -n $required ]] || { echo "cannot read REQUIRED_CHECKS from $script" >&2; exit 1; }
+required=$(sed -n 's/^REQUIRED_CHECKS=(\(.*\))$/\1/p' "$tools/lib/ci-gate.sh")
+[[ -n $required ]] || { echo "cannot read REQUIRED_CHECKS from $tools/lib/ci-gate.sh" >&2; exit 1; }
 # The client suite is `client-gametest-shard <i>` jobs plus the aggregate `client-gametest` (#1079).
 cg_pass_specs=("client-gametest:3:success" "client-gametest-shard 1:5:success" "client-gametest-shard 2:6:success")
 default_specs=(docs:1:skipped "${cg_pass_specs[@]}")
@@ -224,13 +260,16 @@ rc=0
 pass() { cases=$((cases + 1)); echo "ok   $1"; }
 fail() { cases=$((cases + 1)); failures=$((failures + 1)); echo "FAIL $1"; }
 
-reset() { rm -f "$LOG" "$LOG.merged" "$LOG.push" "$LOG.body" "$LOG.message" "$LOG.title"; : >"$LOG"; }
+reset() { rm -f "$LOG" "$LOG".{merged,push,body,message,title,RUNS,ANN,FILES}; : >"$LOG"; }
 
-# run_script [VAR=value ...]: run $SCRIPT (default merge-pr.sh) on PR 7 with stub env overrides.
+# run_script [VAR=value ...]: run $SCRIPT (default merge-pr.sh, as --direct: the merge through GitHub's endpoint, #1567)
+# on PR 7 with stub env overrides.
 run_script() {
+  local flag=(--direct)
   reset
   rc=0
-  out=$(env "$@" PATH="$work/bin:$PATH" bash "${SCRIPT:-$script}" 7 2>&1) || rc=$?
+  [[ ${SCRIPT-} != "$mark" ]] || flag=()
+  out=$(env "$@" PATH="$work/bin:$PATH" bash "${SCRIPT:-$script}" ${flag[@]+"${flag[@]}"} 7 2>&1) || rc=$?
 }
 
 # The pattern is one log line: grep -F splits a multi-line pattern into several, and an empty one matches any blank line.
@@ -379,7 +418,13 @@ run_script "STUB_FILES=$(files removed:docs/adr/0018-eighteen.md added:docs/adr/
 exited "removed ADR and added ADR of the same number merges" 0
 refusal "next free number counts the PR's own ADRs" "the next free number is 0021" \
   "STUB_FILES=$(files added:docs/adr/0020-mine.md added:docs/adr/0007-new-slug.md)"
-refusal "ADR file list unreadable" "could not read its changed files" STUB_FILES_FAIL=1
+refusal "ADR file list unreadable" "could not read its changed files: gh exited nonzero with no error text" \
+  STUB_FILES_FAILS=1 STUB_FILES_ERR=
+refusal "changed files failing on a later page refuse" "could not read its changed files: gh: Server Error (HTTP 500)" \
+  STUB_FILES_FAILS=3 "STUB_FILES_PAGE1=$(files modified:docs/a.md)" "STUB_FILES_ERR=gh: Server Error (HTTP 500)"
+run_script STUB_FILES_FAILS=1 "STUB_FILES=$(files modified:docs/a.md modified:src/main/java/A.java)"
+printed "changed files read after a 502 decide on the full list" "changes in-game code (src/main/java/A.java) with no demo"
+count "the failed changed-files listing was read again" "/pulls/7/files" 2
 refusal "origin/main fetch fails" "could not read origin/main (fetch failed)" STUB_FETCH_FAIL=1
 refusal "origin/main ADR list unreadable" "could not read the ADR list on origin/main" STUB_MAIN_ADRS_FAIL=1
 refusal "origin/main ADR list empty" "could not read the ADR list on origin/main" STUB_MAIN_ADRS=
@@ -471,6 +516,37 @@ client_args "$(runs "${required_pass_specs[@]}" "client-gametest-shard 1:5:succe
 refusal "game path, one shard cancelled, no aggregate" "client-gametest-shard 2 (newest non-skipped run: cancelled)" "${client_vars[@]}"
 client_args "$(runs "${required_pass_specs[@]}" "client-gametest-shard 1:5:success" "client-gametest-shard 2:6:in_progress")" "$game"
 refusal "game path, one shard still running" "client-gametest-shard 2 (newest non-skipped run: in_progress)" "${client_vars[@]}"
+# [client-only] (#1451; conditions in merge-pr.sh's header).
+# client_only <name> <expect: yes|no> <runs>: refuses either way; the marker is there exactly when expected.
+client_only() {
+  client_args "$3" "$game"
+  run_script "${client_vars[@]}"
+  if [[ $rc -ne 0 && $out == *"REFUSED:"* && ( ($2 == yes && $out == *"[client-only]"*) || ($2 == no && $out != *"[client-only]"*) ) ]]; then
+    pass "$1"
+  else
+    fail "$1 (rc=$rc out=$out)"
+  fi
+}
+client_only "client-only: a failed shard and aggregate carry the marker" yes \
+  "$(runs "${required_pass_specs[@]}" client-gametest:3:failure "client-gametest-shard 1:5:success" "client-gametest-shard 2:6:failure")"
+printed "client-only: the refusal still names the first failed check" "not passing: client-gametest (newest non-skipped run: failure)"
+printed "client-only: the refusal says to re-run the whole run" "re-run the whole Client tests run"
+client_only "client-only: a timed-out shard carries the marker" yes \
+  "$(runs "${required_pass_specs[@]}" "client-gametest-shard 1:5:timed_out")"
+client_only "client-only: a cancelled aggregate carries the marker" yes "$(runs "${required_pass_specs[@]}" client-gametest:3:cancelled)"
+client_only "client-only: a shard still running has no marker" no \
+  "$(runs "${required_pass_specs[@]}" client-gametest:3:failure "client-gametest-shard 2:6:in_progress")"
+client_only "client-only: a failed build beside a failed shard has no marker" no \
+  "$(runs build:2:failure tool-tests:2:success client-gametest:3:failure "client-gametest-shard 1:5:failure")"
+printed "client-only: a failed build is named" "not passing: build (newest non-skipped run: failure)"
+client_only "client-only: failed tool-tests beside a failed aggregate has no marker" no \
+  "$(runs build:2:success tool-tests:2:failure client-gametest:3:failure)"
+client_only "client-only: a skipped required check beside a failed aggregate has no marker" no \
+  "$(runs build:2:success tool-tests:2:skipped client-gametest:3:failure)"
+client_only "client-only: another failed check beside a failed shard has no marker" no \
+  "$(runs "${required_pass_specs[@]}" lint:4:failure "client-gametest-shard 1:5:failure")"
+client_only "client-only: a lookalike name has no marker" no \
+  "$(runs "${required_pass_specs[@]}" client-gametest-extra:4:failure)"
 # Only the shard template is dropped: another template-named check that failed still refuses.
 # shellcheck disable=SC2016 # a literal template, not an expansion
 client_args "$(runs "${required_pass_specs[@]}" "${cg_pass_specs[@]}" 'other-job ${{ matrix.x }}:7:failure')" "$game"
@@ -570,7 +646,7 @@ run_check STUB_COMMENT_USER=someone-else
 printed "check reports the pass as missing for another login" "review-passed: no"
 refusal "stale review marker" "has no 'review-passed abc123' comment" STUB_COMMENT="review-passed 999999"
 refusal "marker with extra text" "has no 'review-passed abc123' comment" "STUB_COMMENT=review-passed abc123 please"
-refusal "zero checks" "REFUSED: PR #7 has no checks reported" STUB_RUNS= STUB_RUNS_RC=1
+refusal "zero checks" "REFUSED: PR #7 has no checks reported" STUB_RUNS=
 refusal "pending check" "REFUSED: PR #7 has a check that is not passing: lint (newest non-skipped run: in_progress)" \
   "STUB_RUNS=$(runs build:1:success lint:2:in_progress)"
 refusal "queued check" "(newest non-skipped run: queued)" "STUB_RUNS=$(runs build:1:success lint:2:queued)"
@@ -596,13 +672,35 @@ refusal "conflicting PR" "REFUSED: PR #7 is not mergeable" STUB_MERGEABLE=false
 refusal "unknown mergeability" "REFUSED: PR #7 is not mergeable" STUB_MERGEABLE=null
 refusal "conflicting PR says to merge origin/main" "merge origin/main into the branch" STUB_MERGEABLE=false
 refusal "PR read fails silently" "REFUSED: PR #7 could not be read" STUB_VIEW_FAIL=1
-refusal "zero checks includes gh output" "gh: Not Found" "STUB_RUNS=gh: Not Found" STUB_RUNS_RC=1
+refusal "unreadable check runs include gh's error" "could not read every check run of abc123: gh: Not Found (HTTP 404)" \
+  STUB_RUNS_FAILS=1 "STUB_RUNS_ERR=gh: Not Found (HTTP 404)"
+
+# A listing that fails on a later page has printed the pages before it; a failing check on the lost page must not
+# pass unseen (#1484). The first page here is all green.
+refusal "check runs failing on a later page refuse" "could not read every check run of abc123: gh: Server Error (HTTP 502)" \
+  STUB_RUNS_FAILS=3 "STUB_RUNS_PAGE1=$DEFAULT_RUNS"
+count "a transient check-run failure is retried up to 3 times" "/check-runs?filter=all" 3
+refusal "a non-transient check-run failure on a later page refuses at once" "could not read every check run of abc123: gh: Forbidden (HTTP 403)" \
+  STUB_RUNS_FAILS=1 "STUB_RUNS_PAGE1=$DEFAULT_RUNS" "STUB_RUNS_ERR=gh: Forbidden (HTTP 403)"
+count "a non-transient check-run failure is not retried" "/check-runs?filter=all" 1
+run_script STUB_RUNS_FAILS=1 "STUB_RUNS_PAGE1=$(runs build:2:success)" "STUB_RUNS=$(runs build:2:success tool-tests:2:success lint:3:failure)"
+printed "a check-run listing retried after a 502 decides on the full listing" "lint (newest non-skipped run: failure)"
+count "the check-run listing was read twice" "/check-runs?filter=all" 2
+run_script STUB_RUNS_FAILS=2 "STUB_RUNS_ERR=Get \"https://api.github.com/x\": net/http: TLS handshake timeout"
+exited "check runs read after two timeouts merge" 0
+printed "a retry says why" "failed (attempt 1 of 3, retrying)"
+refusal "a bad GH_LIST_ATTEMPTS refuses with the reason" "could not read every check run of abc123: GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
+  GH_LIST_ATTEMPTS=x
+refusal "a bad GH_LIST_SLEEP refuses with the reason" "GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
+  GH_LIST_SLEEP=1.5
+refusal "a leading-zero GH_LIST_SLEEP refuses before a retry could abort the files check" "GH_LIST_ATTEMPTS and GH_LIST_SLEEP must be whole numbers" \
+  GH_LIST_SLEEP=08 STUB_FILES_FAILS=1
 refusal "wrong origin" "REFUSED: origin is" STUB_ORIGIN=git@github.com:someone/else.git
 
 # A relative $0 (./merge-pr.sh from tools/) must still find tools/lib/adr.sh after the script's cd.
 reset
 rc=0
-out=$(cd "$tools" && env PATH="$work/bin:$PATH" ./merge-pr.sh 7 2>&1) || rc=$?
+out=$(cd "$tools" && env PATH="$work/bin:$PATH" ./merge-pr.sh --direct 7 2>&1) || rc=$?
 exited "runs as ./merge-pr.sh from tools/" 0
 
 # Required checks: a copy of the script with the array filled in (the production
@@ -611,8 +709,9 @@ mkdir "$work/tools"
 cp -R "$tools/lib" "$work/tools/lib"
 cp "$tools/py" "$tools/closing_refs.py" "$tools/merge_message.py" "$tools/ci-client-needed.sh" "$work/tools/"
 cp "$tools/../.python-version" "$work/.python-version"
-sed 's/^REQUIRED_CHECKS=(.*)$/REQUIRED_CHECKS=(build lint)/' "$script" >"$work/tools/merge-pr.sh"
-grep -q 'REQUIRED_CHECKS=(build lint)' "$work/tools/merge-pr.sh" || fail "required-checks copy was not patched"
+cp "$script" "$work/tools/merge-pr.sh"
+sed -i.bak 's/^REQUIRED_CHECKS=(.*)$/REQUIRED_CHECKS=(build lint)/' "$work/tools/lib/ci-gate.sh"
+grep -q 'REQUIRED_CHECKS=(build lint)' "$work/tools/lib/ci-gate.sh" || fail "required-checks copy was not patched"
 SCRIPT=$work/tools/merge-pr.sh refusal "required check absent" "lacks required check: lint" \
   "STUB_RUNS=$(runs build:1:success)"
 SCRIPT=$work/tools/merge-pr.sh refusal "required check name is exact" "lacks required check: build" \
@@ -650,7 +749,14 @@ refusal "refusal names the run, both shas and the moved path" "build run 2 merge
 refusal "a run with no record is stale (a run from before CI recorded it)" "recorded no merged main sha" "STUB_MERGED_MAIN="
 refusal "a run with no record carries the marker" "$stale_hint" "STUB_MERGED_MAIN="
 refusal "a record that is not a sha is stale" "recorded no merged main sha" "STUB_MERGED_MAIN=main"
-refusal "annotations unreadable" "could not read the annotations of build run 2" STUB_ANN_FAIL=1
+refusal "annotations unreadable" "could not read the annotations of build run 2: gh exited nonzero with no error text" \
+  STUB_ANN_FAILS=1 STUB_ANN_ERR=
+refusal "annotations failing on a later page refuse" "could not read the annotations of build run 2: gh: Server Error (HTTP 503)" \
+  STUB_ANN_FAILS=3 "STUB_ANN_PAGE1=$MAIN_SHA" "STUB_ANN_ERR=gh: Server Error (HTTP 503)"
+run_script STUB_ANN_FAILS=1
+exited "annotations read after a 502 merge" 0
+# build and tool-tests share run id 2 in the default runs: two reads, plus the retry, plus the read of the build run's ci-tier notice.
+count "the failed annotations listing was read again" "/check-runs/2/annotations" 4
 refusal "only a client shard merged an older main" "client-gametest-shard 2 run 6 merged main" "STUB_MERGED_MAIN_6=$OLD_MAIN" "STUB_DIFF=src/A.java"
 not_logged "with passing shards the aggregate's annotations are not read" "check-runs/3/annotations"
 refusal "only tool-tests merged an older main" "tool-tests run 4 merged main" "STUB_DIFF=src/A.java" \
@@ -669,6 +775,109 @@ refusal "another docs file moving is not neutral" "$stale_hint" "STUB_MERGED_MAI
 refusal "code beside the roadmap is not neutral" "tools/merge-pr.sh" "STUB_MERGED_MAIN=$OLD_MAIN" "STUB_DIFF=docs/ROADMAP.md${nl}tools/merge-pr.sh"
 refusal "nested papercuts lookalike is not neutral" "$stale_hint" "STUB_MERGED_MAIN=$OLD_MAIN" "STUB_DIFF=sub/.papercuts.jsonl"
 refusal "nested roadmap lookalike is not neutral" "$stale_hint" "STUB_MERGED_MAIN=$OLD_MAIN" "STUB_DIFF=sub/docs/ROADMAP.md"
+# Two tiers (ADR 0116): the `build` and `client-gametest` aggregates record a `ci-tier` notice. Landing a PR, and a batch PR's CI
+# verdict (--ci), need `full`; --check takes `pr` and says so; no notice is CI from before the tiers, which ran everything.
+tier_hint="[pr-tier] has CI of the PR tier only"
+run_script STUB_TIER=full
+exited "tier: a full-tier head merges" 0
+run_script STUB_TIER=
+exited "tier: a head with no ci-tier notice (before the tiers) merges" 0
+refusal "tier: a PR-tier head is refused" "$tier_hint" STUB_TIER=pr
+refusal "tier: the refusal names the way to land it" "tools/merge-batch.sh 7" STUB_TIER=pr
+refusal "tier: a PR-tier server suite alone is refused" "server suite pr, client suite full" STUB_TIER_2=pr
+run_check STUB_TIER=pr
+exited "tier: --check accepts a PR-tier head" 0
+printed "tier: --check says which tier ran" "ci tier: pr (server suite: pr, client suite: pr)"
+run_check STUB_TIER=full
+printed "tier: --check says a full tier" "ci tier: full (server suite: full, client suite: full)"
+reset
+rc=0
+out=$(env STUB_TIER=pr PATH="$work/bin:$PATH" bash "$script" --ci 7 2>&1) || rc=$?
+if [[ $rc -ne 0 && $out == *"$tier_hint"* ]]; then pass "tier: --ci (a batch PR's CI) refuses a PR-tier head"; else fail "tier: --ci refuses a PR-tier head (rc=$rc out=$out)"; fi
+reset
+rc=0
+out=$(env STUB_TIER=full PATH="$work/bin:$PATH" bash "$script" --ci 7 2>&1) || rc=$?
+exited "tier: --ci takes a full-tier head" 0
+# A PR-tier run that selected no server class has no build-shard job: the aggregate's notice is the record, and `build` passing is enough.
+refusal "tier: no shard passed and the build ran the full tier" "no build-shard run passed" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success build-checks:13:success)" STUB_TIER=full
+run_check "STUB_RUNS=$(runs build:2:success tool-tests:3:success build-checks:13:success)" STUB_TIER=pr
+exited "tier: --check accepts a PR-tier build that ran no server shard" 0
+refusal "tier: that PR-tier build is still not landable" "$tier_hint" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success build-checks:13:success)" STUB_TIER=pr
+run_check STUB_TIER=pr
+printed "tier: --check's last line says a PR-tier head lands only as a batch" "ci tier: pr, lands only as a batch (tools/merge-batch.sh 7)"
+run_check STUB_TIER=
+printed "tier: a head with no ci-tier notice is logged as [pre-tier]" "[pre-tier]"
+run_check STUB_TIER=full
+if [[ $out == *"[pre-tier]"* ]]; then fail "tier: a head with a notice is not logged as [pre-tier]"; else pass "tier: a head with a notice is not logged as [pre-tier]"; fi
+# The library lands unless told otherwise: a caller that sets nothing refuses a PR-tier head.
+refusal "tier: landing is the default" "[pr-tier]" STUB_TIER=pr
+# A push that changes nothing a Gradle task reads (docs, tools) runs no Gradle job: build-checks and the shards are only skipped, and the
+# `build` aggregate's ci-gradle notice says why (ADR 0116). Without the notice the same runs are refused.
+no_gradle_runs=$(runs build:2:success tool-tests:3:success "build-checks:13:skipped")
+run_script "STUB_RUNS=$no_gradle_runs" STUB_GRADLE=skipped STUB_TIER=pr
+exited "gradle skipped: a PR-tier head with no Gradle job is refused only for landing, by its tier" 1
+printed "gradle skipped: the refusal is the tier's" "[pr-tier]"
+run_check "STUB_RUNS=$no_gradle_runs" STUB_GRADLE=skipped STUB_TIER=pr
+exited "gradle skipped: --check accepts it" 0
+printed "gradle skipped: --check says the tier" "ci tier: pr"
+refusal "gradle skipped: no notice, no build-checks, refused" "build-checks did not pass" "STUB_RUNS=$no_gradle_runs"
+refusal "gradle skipped: a notice that says anything else is refused" "build-checks did not pass" "STUB_RUNS=$no_gradle_runs" STUB_GRADLE=ran
+# The build runs as `build-shard <i>` jobs and `build-checks` beside the `build` aggregate (#1327). The gate reads the merged-main
+# notice of each passing shard, of build-checks and of the aggregate, which records the main all of them agreed on.
+bs_specs=("build:2:success" "tool-tests:3:success" "build-shard 1:11:success" "build-shard 2:12:success" "build-checks:13:success")
+annotations_of() { echo "gh api repos/pkeppeler/deepcharter/check-runs/$1/annotations?per_page=100 --paginate --jq .[] | select(.title == \"merged-main\") | .message"; }
+run_script "STUB_RUNS=$(runs "${bs_specs[@]}")"
+exited "build shards: all passed and merged the current main merges" 0
+logged "build shards: the aggregate's annotations read" "$(annotations_of 2)"
+logged "build shards: shard 1's annotations read" "$(annotations_of 11)"
+logged "build shards: shard 2's annotations read" "$(annotations_of 12)"
+logged "build shards: build-checks's annotations read" "$(annotations_of 13)"
+refusal "build shards: one shard failed" "build-shard 2 (newest non-skipped run: failure)" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-shard 2:14:failure")"
+# A newer skipped run (a re-run whose matrix never started) does not hide the older failed one.
+refusal "build shards: a skipped run over a failed shard" "build-shard 2 (newest non-skipped run: failure)" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-shard 2:14:failure" "build-shard 2:15:skipped")"
+refusal "build shards: one shard cancelled" "build-shard 1 (newest non-skipped run: cancelled)" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-shard 1:14:cancelled")"
+refusal "build shards: one shard still running" "build-shard 1 (newest non-skipped run: in_progress)" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-shard 1:14:in_progress")"
+refusal "build shards: build-checks failed" "build-checks (newest non-skipped run: failure)" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-checks:14:failure")"
+refusal "build shards: one shard merged an older main" "build-shard 2 run 12 merged main bbbbbbbbb" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}")" "STUB_MERGED_MAIN_12=$OLD_MAIN" "STUB_DIFF=src/A.java"
+refusal "build shards: a shard merging an older main is stale-base" "$stale_hint" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}")" "STUB_MERGED_MAIN_12=$OLD_MAIN" "STUB_DIFF=src/A.java"
+refusal "build shards: build-checks merged an older main" "build-checks run 13 merged main bbbbbbbbb" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}")" "STUB_MERGED_MAIN_13=$OLD_MAIN" "STUB_DIFF=src/A.java"
+refusal "build shards: a shard with no record" "build-shard 1 run 11 recorded no merged main sha" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}")" "STUB_MERGED_MAIN_11="
+refusal "build shards: the aggregate's stale notice still refuses" "build run 2 merged main bbbbbbbbb" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}")" "STUB_MERGED_MAIN_2=$OLD_MAIN" "STUB_DIFF=src/A.java"
+refusal "build shards: a shard only skipped" "has a build shard that was only skipped: build-shard 3" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-shard 3:14:skipped")"
+refusal "build shards: shards passed but build-checks never ran" "build-checks did not pass" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-shard 1:11:success")"
+refusal "build shards: build-checks only skipped" "build-checks did not pass" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-checks:14:skipped" | grep -v $'^build-checks\t[^\t]*\t13\t')"
+refusal "build shards: build-checks passed but no shard did" "no build-shard run passed" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success build-checks:13:success)"
+# shellcheck disable=SC2016 # a literal template, not an expansion
+refusal "build shards: only a never-started template shard beside the aggregate" "no build-shard run passed" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success build-checks:13:success 'build-shard ${{ matrix.shard }}:14:cancelled')"
+# shellcheck disable=SC2016 # a literal template, not an expansion
+run_script "STUB_RUNS=$(runs "${bs_specs[@]}" 'build-shard ${{ matrix.shard }}:14:cancelled')"
+exited "build shards: passing shards beside a never-started template shard merge" 0
+refusal "build shards: shards passed but the aggregate never ran" "lacks required check: build" \
+  "STUB_RUNS=$(runs tool-tests:3:success "build-shard 1:11:success" build-checks:13:success)"
+refusal "build shards: shards passed but the aggregate failed" "build (newest non-skipped run: failure)" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" build:14:failure)"
+# CI from before #1327: one `build` job, no shard run, its own notice decides (the default runs are this shape).
+run_script "STUB_RUNS=$(runs build:2:success tool-tests:3:success)"
+exited "legacy single build job merges" 0
+refusal "legacy single build job merged an older main" "build run 2 merged main bbbbbbbbb" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success)" "STUB_MERGED_MAIN_2=$OLD_MAIN" "STUB_DIFF=src/A.java"
 if command -v jq >/dev/null; then
   # The recorded annotations of a real run (fixtures/gh-rest/README.md): the script's own filter reads its sha.
   run_script STUB_FIXTURE_ANNOTATIONS="$FIXTURES/check-run-annotations.json" "STUB_MAIN_SHA=$(gh_fixture_jq "$FIXTURES/check-run-annotations.json" '.[] | select(.title == "merged-main") | .message')"
@@ -799,6 +1008,70 @@ exited "push rejected twice fails" 1
 printed "push rejected twice says merged" "is MERGED, but the roadmap regeneration FAILED"
 count "no third push" "push origin HEAD:main" 2
 
+# --- a review pass carried across a clean merge of origin/main (#1568; the rules over real git: pass-carry.test.sh) ---
+carried_p=$(printf 'c%.0s' {1..40})
+carried_m=$(printf 'd%.0s' {1..40})
+carry_env=("STUB_COMMENT=review-passed $carried_p" STUB_FETCH_HEAD=abc123 "STUB_REVLIST=abc123 $carried_p $carried_m" STUB_MTREE=tree1 STUB_TREE=tree1)
+run_check "${carry_env[@]}"
+exited "carry: a clean merge of main on a passed head passes the gate" 0
+printed "carry: the check says where the pass came from" "review-passed: yes (carried from ccccccccc across: clean merge of origin/main)"
+run_script "${carry_env[@]}"
+exited "carry: the merge goes ahead" 0
+merged_via_rest "carry: merged through the pinned sha"
+refusal "carry voided: a conflicted merge (merge-tree exits 1)" "has no 'review-passed abc123' comment" "${carry_env[@]}" STUB_MTREE_RC=1
+refusal "carry voided: a tree that merge-tree does not reproduce" "has no 'review-passed abc123' comment" "${carry_env[@]}" STUB_TREE=tree2
+refusal "carry voided: a head that is not a merge" "has no 'review-passed abc123' comment" "${carry_env[@]}" "STUB_REVLIST=abc123 $carried_p"
+refusal "carry voided: an octopus merge" "has no 'review-passed abc123' comment" "${carry_env[@]}" "STUB_REVLIST=abc123 $carried_p $carried_m $carried_m"
+refusal "carry voided: a second parent that is not on origin/main" "has no 'review-passed abc123' comment" "${carry_env[@]}" STUB_MERGE_BASE_RC=1
+refusal "carry voided: a fetched head that is not the PR's head" "has no 'review-passed abc123' comment" "${carry_env[@]}" STUB_FETCH_HEAD=999999
+refusal "carry voided: the pass is for another commit" "has no 'review-passed abc123' comment" "${carry_env[@]}" "STUB_COMMENT=review-passed $carried_m"
+
+# mark --carry re-pins the pass to the head, and only when it carries.
+run_carry_mark() {
+  reset
+  rc=0
+  out=$(env "$@" PATH="$work/bin:$PATH" bash "$mark" --carry 7 2>&1) || rc=$?
+}
+run_carry_mark "${carry_env[@]}"
+exited "mark --carry: a carriable head is marked" 0
+printed "mark --carry: names the carried pass" "Carrying the pass of ccccccccc to abc123 across: clean merge of origin/main"
+logged "mark --carry: comments the head's own pass" "gh api -X POST repos/pkeppeler/deepcharter/issues/7/comments -f body=review-passed abc123"
+run_carry_mark "${carry_env[@]}" STUB_MTREE_RC=1
+exited "mark --carry: a conflicted merge is refused" 1
+printed "mark --carry: says it needs a review" "cannot carry a review pass to abc123"
+not_logged "mark --carry: a refused carry writes nothing" "^gh api -X POST"
+reset
+rc=0
+out=$(PATH="$work/bin:$PATH" bash "$mark" --carry 2>&1) || rc=$?
+exited "mark --carry without a PR is a usage error" 2
+
+# Without a flag the PR merges as a batch of one (#1567): the script hands the PR to the batch tool and touches neither
+# GitHub nor git itself. MERGE_BATCH is the test seam.
+cat >"$work/batch" <<'STUB'
+#!/usr/bin/env bash
+echo "batch $*" >>"$LOG"
+exit "${STUB_BATCH_RC:-0}"
+STUB
+chmod +x "$work/batch"
+reset
+rc=0
+out=$(env MERGE_BATCH="$work/batch" PATH="$work/bin:$PATH" bash "$script" 7 2>&1) || rc=$?
+exited "no flag: merges as a batch of one" 0
+logged "no flag: the batch tool gets the PR" "batch 7"
+not_logged "no flag: the script itself calls neither gh nor git" "^gh\|^git"
+reset
+rc=0
+out=$(env MERGE_BATCH="$work/batch" STUB_BATCH_RC=1 PATH="$work/bin:$PATH" bash "$script" 7 2>&1) || rc=$?
+exited "no flag: the batch tool's refusal is the exit status" 1
+reset
+rc=0
+out=$(env MERGE_BATCH="$work/batch" PATH="$work/bin:$PATH" bash "$script" --direct 7 2>&1) || rc=$?
+not_logged "--direct never reaches the batch tool" "^batch"
+reset
+rc=0
+out=$(env MERGE_BATCH="$work/batch" PATH="$work/bin:$PATH" bash "$script" --check 7 2>&1) || rc=$?
+not_logged "--check never reaches the batch tool" "^batch"
+
 # Argument validation: exit 2, and gh is never called.
 check_args() { # <name> <args...>
   local name=$1
@@ -881,11 +1154,133 @@ exited "mark-review-passed exits 0" 0
 logged "mark reads head sha and branch in one call" "gh api repos/pkeppeler/deepcharter/pulls/7 --jq .head.sha + \" \" + .head.ref"
 logged "mark comments exact body" "gh api -X POST repos/pkeppeler/deepcharter/issues/7/comments -f body=review-passed def456"
 logged "mark adds label" "gh api -X POST repos/pkeppeler/deepcharter/issues/7/labels -f labels[]=review-passed"
+# The player-experience pass (#1555): a gameplay PR numbered PX_REVIEW_FIRST_PR or above needs the px-reviewed label; a lower number is exempt.
+px_first=$(sed -n 's/^PX_REVIEW_FIRST_PR=\([0-9][0-9]*\)$/\1/p' "$tools/lib/pr-body-checks.sh")
+[[ -n $px_first ]] || { echo "cannot read PX_REVIEW_FIRST_PR from tools/lib/pr-body-checks.sh" >&2; exit 1; }
+# px_run <script> <pr> [VAR=value ...]
+px_run() {
+  local s=$1 n=$2 flag=(--direct)
+  shift 2
+  reset
+  rc=0
+  [[ $s == "$script" ]] || flag=() # the merge is the direct one (#1567); mark takes no flag
+  out=$(env STUB_BODY="Closes #12
+No map change: test" "$@" PATH="$work/bin:$PATH" bash "$s" ${flag[@]+"${flag[@]}"} "$n" 2>&1) || rc=$?
+}
+gpl="STUB_LABELS=gameplay
+demo
+review-passed"
+gpx="STUB_LABELS=gameplay
+demo
+review-passed
+px-reviewed"
+for who in mark merge; do
+  if [[ $who == mark ]]; then s=$mark; else s=$script; fi
+  px_run "$s" $((px_first - 1)) "$gpl" "STUB_BRANCH=12-some-slug"
+  if [[ $out == *"px-reviewed"* ]]; then fail "$who: a gameplay PR below PX_REVIEW_FIRST_PR is exempt (out: $out)"; else pass "$who: a gameplay PR below PX_REVIEW_FIRST_PR is exempt"; fi
+  px_run "$s" "$px_first" "$gpl"
+  exited "$who: a gameplay PR at PX_REVIEW_FIRST_PR without the label is refused" 1
+  printed "$who: names the px fix" "lacks the 'px-reviewed' label"
+  px_run "$s" $((px_first + 5)) "$gpl"
+  exited "$who: a gameplay PR above PX_REVIEW_FIRST_PR without the label is refused" 1
+  px_run "$s" "$px_first" "$gpx"
+  if [[ $out == *"px-reviewed"* ]]; then fail "$who: px-reviewed lets a gameplay PR through (out: $out)"; else pass "$who: px-reviewed lets a gameplay PR through"; fi
+  px_run "$s" "$px_first" STUB_LABELS=infra
+  if [[ $out == *"px-reviewed"* ]]; then fail "$who: a non-gameplay PR is unaffected (out: $out)"; else pass "$who: a non-gameplay PR is unaffected"; fi
+done
+px_run "$mark" "$px_first" "$gpl"
+not_logged "mark refuses a gameplay PR without px-reviewed before writing anything" "^gh api -X POST"
+px_run "$mark" "$px_first" "$gpx"
+exited "mark allows a gameplay PR with px-reviewed" 0
+count "the px check reads no comments (no lookup that can fail open)" "comments?per_page" 0
+# The gate sweep (#1639): a PR that changes gate code says what its sweep found, with a `Gate sweep (<sha>):` body line whose sha is
+# an ancestor of the head. A PR numbered below GATE_SWEEP_FIRST_PR is exempt (it was open before the rule).
+gs_first=$(sed -n 's/^GATE_SWEEP_FIRST_PR=\([0-9][0-9]*\)$/\1/p' "$tools/lib/pr-body-checks.sh")
+[[ -n $gs_first ]] || { echo "cannot read GATE_SWEEP_FIRST_PR from tools/lib/pr-body-checks.sh" >&2; exit 1; }
+gate_files="STUB_FILES=$(files modified:gradle/keybind-gate.gradle.kts)"
+gs_ok="Gate sweep (abc1234): none affected"
+# gs_run <who> <pr> <body line or empty> [VAR=value ...]: a PR whose body is "Closes #12" plus the line. <who> is mark,
+# merge (the direct merge) or preflight.
+gs_run() {
+  local who=$1 n=$2 line=$3 s=$script flag=(--direct)
+  shift 3
+  reset
+  rc=0
+  [[ $who != mark ]] || { s=$mark; flag=(); }
+  [[ $who != preflight ]] || flag=(--preflight)
+  out=$(env "STUB_BODY=Closes #12${line:+
+$line}" "$@" PATH="$work/bin:$PATH" bash "$s" ${flag[@]+"${flag[@]}"} "$n" 2>&1) || rc=$?
+}
+gs_refused() { # <name> [message part]
+  if [[ $rc -eq 1 && $out == *"${2:-has no 'Gate sweep (<sha>): none affected'}"* ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi
+}
+gs_allowed() { # <name>
+  if [[ $out == *"Gate sweep"* ]]; then fail "$1 (out: $out)"; else pass "$1"; fi
+}
+for who in mark merge preflight; do
+  gs_run "$who" "$gs_first" "" "$gate_files"
+  gs_refused "$who: a gate PR with no Gate sweep line is refused"
+  printed "$who: names the sweep command" "tools/gate-sweep.sh $gs_first"
+  gs_run "$who" "$gs_first" "$gs_ok" "$gate_files"
+  gs_allowed "$who: 'none affected' with a sha passes"
+  logged_compare=$(grep -c "^gh api repos/pkeppeler/deepcharter/compare/abc1234...abc123 " "$LOG" || true)
+  if [[ $logged_compare -eq 1 ]]; then pass "$who: the sweep sha is compared with the head"; else fail "$who: the sweep sha is compared with the head ($logged_compare)"; fi
+  gs_run "$who" "$gs_first" "Gate sweep (abc1234): #1546 fixed, #1542 notified" "$gate_files"
+  gs_allowed "$who: a list of PRs passes"
+  gs_run "$who" "$gs_first" "Gate sweep (abc1234): none affected."$'\r' "$gate_files"
+  gs_allowed "$who: a trailing period and CRLF pass"
+  gs_run "$who" "$gs_first" "Gate sweep (abc1234):   " "$gate_files"
+  gs_refused "$who: an empty Gate sweep line is refused"
+  gs_run "$who" "$gs_first" "Gate sweep (abc1234): done" "$gate_files"
+  gs_refused "$who: a Gate sweep line that names neither 'none affected' nor a PR is refused"
+  gs_run "$who" "$gs_first" "Gate sweep (abc1234): #1546 mentioned" "$gate_files"
+  gs_refused "$who: a PR that is neither fixed nor notified is refused"
+  gs_run "$who" "$gs_first" "Gate sweep (abc1234): none affected, but see #5" "$gate_files"
+  gs_refused "$who: 'none affected' with trailing prose is refused"
+  gs_run "$who" "$gs_first" "Gate sweep: none affected" "$gate_files"
+  gs_refused "$who: a line with no sha is refused"
+  gs_run "$who" "$gs_first" "Gate sweep (xyz): none affected" "$gate_files"
+  gs_refused "$who: a line whose sha is not hex is refused"
+  gs_run "$who" "$gs_first" "- $gs_ok" "$gate_files"
+  gs_refused "$who: a Gate sweep line not at line start is refused"
+  gs_run "$who" "$gs_first" "$gs_ok" "$gate_files" STUB_COMPARE=diverged
+  gs_refused "$who: a sweep sha that is not an ancestor of the head is refused" "not an ancestor of the head"
+  gs_run "$who" "$gs_first" "$gs_ok" "$gate_files" STUB_COMPARE=behind
+  gs_refused "$who: a sweep sha ahead of the head is refused" "not an ancestor of the head"
+  gs_run "$who" "$gs_first" "$gs_ok" "$gate_files" STUB_COMPARE=identical
+  gs_allowed "$who: a sweep at the head itself passes"
+  gs_run "$who" "$gs_first" "$gs_ok" "$gate_files" STUB_COMPARE_FAIL=1
+  gs_refused "$who: an unreadable compare is refused, not let through" "could not be verified"
+  gs_run "$who" "$gs_first" "$gs_ok" "$gate_files" STUB_COMPARE=
+  gs_refused "$who: an empty compare answer is refused, not let through" "could not be verified"
+  if [[ $rc -ne 0 ]] && ! grep -q '^gh api -X PUT' "$LOG"; then pass "$who: an unverified sweep sha never reaches a merge"; else fail "$who: an unverified sweep sha reached a merge"; fi
+  gs_run "$who" $((gs_first - 1)) "" "$gate_files"
+  gs_allowed "$who: a PR below GATE_SWEEP_FIRST_PR is exempt"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files modified:README.md modified:tools/merge-pr.sh)"
+  gs_allowed "$who: a PR that changes no gate needs no line"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files renamed:docs/x.md:tools/old_gate.py)"
+  gs_refused "$who: a PR that renames a gate away is a gate PR"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files modified:gradle/keybind-allowlist.txt)"
+  gs_refused "$who: a gate list change is a gate change"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files modified:.githooks/pre-push)"
+  gs_refused "$who: a pre-push hook change is a gate change"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files modified:gradle/gametest.gradle.kts)"
+  gs_refused "$who: the gametest gates are gate code"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files modified:tools/tests/conflict_markers.py)"
+  gs_refused "$who: a repo-wide lint is gate code"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files modified:.github/workflows/ci.yml)"
+  gs_refused "$who: a workflow is gate code"
+  gs_run "$who" "$gs_first" "" "STUB_FILES=$(files modified:tools/tests/keybind_gate_check.py)"
+  gs_allowed "$who: a gate's own fixture test is not gate code"
+done
+gs_run mark "$gs_first" "" "$gate_files"
+not_logged "mark refuses a gate PR with no sweep line before writing anything" "^gh api -X POST"
 # merge-pr.sh calls the lib's steps one at a time, interleaved with its other checks, and mark calls them through
 # check_pr_body_and_labels: the two lists must hold the same steps.
 lib=$tools/lib/pr-body-checks.sh
 wrapped=$(sed -n '/^check_pr_body_and_labels() {$/,/^}$/p' "$lib" | sed -n 's/^  \([a-z_]*\)$/\1/p')
-called=$(grep -oE '^(check|load)_[a-z_]+' "$script" || true)
+# check_ci_gate and check_client_suite_ran are the CI half (tools/lib/ci-gate.sh), which mark never runs.
+called=$(grep -oE '^(check|load)_[a-z_]+' "$script" | grep -vE '^check_(ci_gate|client_suite_ran)$' || true)
 [[ -n $wrapped ]] || { echo "cannot read check_pr_body_and_labels from $lib" >&2; exit 1; }
 if [[ $(sort <<<"$wrapped") == "$(sort -u <<<"$called")" ]]; then
   pass "merge-pr.sh and check_pr_body_and_labels call the same steps"

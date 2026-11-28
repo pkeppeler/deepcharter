@@ -12,9 +12,12 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookPages;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +32,7 @@ import net.minecraft.resources.Identifier;
 /**
  * Client GameTest for #1260's controls pages: they follow the first contents page, every key a line names is the
  * player's binding read at draw time (a rebind changes what the page shows), every named key is on a sheet, and each
- * page fits the default window and the smallest GUI.
+ * page fits the default window and the smallest GUI. The Mole's cockpit sheet names each gauge by its title (#1436).
  */
 public class HandbookControlsClientTest implements FabricClientGameTest {
     private static final int WIDTH = 427;
@@ -43,8 +46,11 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             theControlsPagesFollowTheContents();
             aRebindChangesWhatThePageShows(client.options);
+            theBoardingSheetNamesTheSprintBoost();
             everyControlsPageFitsTheDefaultWindowAndTheSmallestGui();
             everyModKeyAndEveryPodInputKeyIsOnASheet(client.options);
+            noModKeyDefaultsToAKeyAnotherKeyHas(client.options);
+            theMolesSheetNamesEveryCockpitTitle();
         });
     }
 
@@ -120,6 +126,14 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         rebind(CatalogueKeys.MATERIALS, InputConstants.KEY_N, controlsPartOf("materials"), "[M]", "[N]");
     }
 
+    /** Pod sprint (#1276) is on a Mole sheet: one line names sprint held with W, the keys that boost the pod. */
+    private static void theBoardingSheetNamesTheSprintBoost() {
+        List<String> shown = texts(screenOn(controlsPartOf("board"), WIDTH, HEIGHT));
+        require(
+                shown.stream().anyMatch(text -> text.contains("[Left Control]") && text.contains("[W]")),
+                "the boarding sheet should name sprint with W: " + shown);
+    }
+
     private static int controlsPartOf(String sheet) {
         for (int part = 1; part <= HandbookControls.sheets(); part++) {
             if (HandbookControls.titleKey(part).contains("." + sheet + ".")) {
@@ -167,6 +181,58 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
                 }
             }
         }
+    }
+
+    /**
+     * The legend of the cockpit's readouts on the Mole's cockpit sheet names every gauge by the title its tab shows, and
+     * names the plate's cart as the ore in the bay: that number carries no gauge's icon, since it is not the LOAD
+     * gauge's weight.
+     */
+    private static void theMolesSheetNamesEveryCockpitTitle() {
+        String page = String.join(" ", texts(screenOn(controlsPartOf("cockpit"), WIDTH, HEIGHT)));
+        for (CockpitHud.Meter gauge : CockpitHud.Meter.values()) {
+            require(
+                    page.contains(gauge.title().getString()),
+                    "the Mole's cockpit sheet names the " + gauge.title().getString() + " gauge: " + page);
+        }
+        require(
+                page.contains("cart is the ore in the bay"),
+                "the Mole's cockpit sheet says the plate's cart is the ore in the bay: " + page);
+    }
+
+    /**
+     * Pairs of the mod's keys that share a default on purpose: the catalogue's R acts on a hovered item in a screen,
+     * where the lining key does nothing.
+     */
+    private static final Set<Set<String>> SHARED_DEFAULTS =
+            Set.of(Set.of("key.deepcharter.catalogue.recipes", "key.deepcharter.line_slab"));
+
+    /**
+     * #1712: no two keys of the mod default to the same key, unless the pair is in {@link #SHARED_DEFAULTS}: a clash
+     * makes one press do two things (the comms log on J opened over the spec sheet's J). The comms log, which works
+     * anywhere in the world, also shares its default with no vanilla key. Vanilla's own overlaps with the mod's keys
+     * (its F3 combinations, O and G) are not checked here.
+     */
+    private static void noModKeyDefaultsToAKeyAnotherKeyHas(Options options) {
+        List<String> clashes = new ArrayList<>();
+        KeyMapping[] all = options.keyMappings;
+        for (int i = 0; i < all.length; i++) {
+            for (int j = i + 1; j < all.length; j++) {
+                KeyMapping a = all[i];
+                KeyMapping b = all[j];
+                boolean bothMod = a.getName().startsWith("key.deepcharter.")
+                        && b.getName().startsWith("key.deepcharter.");
+                boolean log = a == TransmissionLogKeys.OPEN || b == TransmissionLogKeys.OPEN;
+                if ((bothMod || log)
+                        && !a.getDefaultKey().equals(InputConstants.UNKNOWN)
+                        && a.getDefaultKey().equals(b.getDefaultKey())
+                        && !SHARED_DEFAULTS.contains(Set.of(a.getName(), b.getName()))) {
+                    clashes.add(a.getName() + " and " + b.getName() + " both default to "
+                            + a.getDefaultKey().getName());
+                }
+            }
+        }
+        require(clashes.isEmpty(), "keys share a default: " + clashes);
     }
 
     /**

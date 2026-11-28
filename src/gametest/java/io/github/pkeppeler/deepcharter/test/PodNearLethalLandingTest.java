@@ -30,8 +30,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #893: a pod whose hard landing empties or nearly empties the hull stays on the floor it landed
  * on, in the campaign world where the layers are bands of one level. A probe pod of full hull drops first and says what
- * the landing costs; the subject then drops the same way with that much hull, one more or one less. Columns 22000 to
- * 22399 are this class's; each case's two shafts sit inside one forced chunk.
+ * the landing costs; the subject then drops the same way with that much hull, one more or one less. Each case's two
+ * shafts sit inside one forced chunk.
  */
 public class PodNearLethalLandingTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
@@ -106,7 +106,10 @@ public class PodNearLethalLandingTest {
         ZERO
     }
 
-    /** The lost hull of the probe at its landing, then {@code spare} more hull on the subject, which takes the same fall. */
+    /**
+     * The lost hull of the probe at its landing, then {@code spare} more hull on the subject, which takes the same
+     * fall.
+     */
     private static void drop(GameTestHelper helper, int x, Hit hit, float spare, boolean crewed) {
         ServerLevel level = helper.getLevel();
         int z = 22004;
@@ -191,7 +194,8 @@ public class PodNearLethalLandingTest {
             boolean lethal = hit != Hit.LANDING || spare <= 0f;
             if (lethal != Wrecks.isWreck(subject) || Math.abs(hull - (lethal ? 0f : spare)) > HULL_EPSILON) {
                 throw helper.assertionException(Component.literal(String.format(
-                        "a landing that costs %s on %s hull should leave a wreck exactly when the hull is gone, hull %s wreck %s",
+                        "a landing that costs %s on %s hull should leave a wreck exactly when the hull is gone, hull"
+                                + " %s wreck %s",
                         cost[0], cost[0] + spare, hull, Wrecks.isWreck(subject))));
             }
             if (rider != null) {
