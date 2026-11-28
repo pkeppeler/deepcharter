@@ -81,9 +81,9 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      * How far over a flying pod's feet a dropped charge starts, inside the pod's box, so that it never starts inside
      * the block under it.
      */
-    static final double DROP_START_ABOVE_FEET = 0.05;
+    private static final double DROP_START_ABOVE_FEET = 0.05;
     /** Blocks a tick a dropped charge leaves the pod at, downward, on top of the pod's own fall. */
-    static final double DROP_SPEED = 0.1;
+    private static final double DROP_SPEED = 0.1;
     /** Blocks of the climb left that round down rather than up, so a pod a hair short reads the whole block. */
     private static final double CLEAR_SLACK = 1e-6;
 
@@ -115,15 +115,12 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         this.tuning = tuning;
     }
 
-    /**
-     * A loose charge dropped from a flying pod by {@code pilot} (#1644), falling from {@code from} at {@code speed}.
-     */
-    static ThrownKitEntity dropped(
-            ServerLevel level, PodEntity pod, ServerPlayer pilot, Consumable kind, Vec3 from, Vec3 speed) {
+    /** A loose charge dropped from under a flying {@code pod} by {@code pilot} (#1644), falling faster than the pod. */
+    static ThrownKitEntity dropped(ServerLevel level, PodEntity pod, ServerPlayer pilot, Consumable kind) {
         ThrownKitEntity charge = loose(level, pilot, kind, RepairTuning.DEFAULT.dropFuseTicks());
         charge.blaster = PodCharge.blasterOf(pod);
-        charge.setPos(from);
-        charge.setDeltaMovement(speed);
+        charge.setPos(pod.getX(), pod.getY() + DROP_START_ABOVE_FEET, pod.getZ());
+        charge.setDeltaMovement(0, Math.min(0, pod.getDeltaMovement().y) - DROP_SPEED, 0);
         return charge;
     }
 

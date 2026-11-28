@@ -119,9 +119,7 @@ public final class LooseCharges {
                     String.format(Locale.ROOT, "%.1f", pod.hull())));
         }
         ServerLevel level = pilot.level();
-        Vec3 under = new Vec3(pod.getX(), pod.getY() + ThrownKitEntity.DROP_START_ABOVE_FEET, pod.getZ());
-        Vec3 fall = new Vec3(0, Math.min(0, pod.getDeltaMovement().y) - ThrownKitEntity.DROP_SPEED, 0);
-        level.addFreshEntity(ThrownKitEntity.dropped(level, pod, pilot, item, under, fall));
+        level.addFreshEntity(ThrownKitEntity.dropped(level, pod, pilot, item));
         level.playSound(null, pod.getX(), pod.getY(), pod.getZ(), sound(item).event(), SoundSource.PLAYERS);
         pilot.sendOverlayMessage(Component.translatable(
                 "message.deepcharter.repair.charge_dropped",
