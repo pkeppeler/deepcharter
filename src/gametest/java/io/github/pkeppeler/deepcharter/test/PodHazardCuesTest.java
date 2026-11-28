@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -298,8 +299,9 @@ public class PodHazardCuesTest {
         });
     }
 
+    /** Loads the pod to the load at which a held jump stops climbing. */
     private static void overload(Rig rig) {
-        rig.pod.setCargoMass(PodTuning.DEFAULT.movement().enginePower());
+        rig.pod.setCargoMass(PodLoad.of(rig.pod).climbLimit());
     }
 
     @GameTest(maxTicks = 60)
@@ -317,6 +319,20 @@ public class PodHazardCuesTest {
                         OVERLOAD_SOUND,
                         1,
                         "after one press held for 20 ticks");
+                Object[] args = rig.pilot.actionBarMessages().stream()
+                        .map(Component::getContents)
+                        .filter(contents -> contents instanceof TranslatableContents translatable
+                                && translatable.getKey().equals(OVERLOAD_KEY))
+                        .map(contents -> ((TranslatableContents) contents).getArgs())
+                        .findFirst()
+                        .orElseThrow();
+                expect(
+                        helper,
+                        args.length == 2
+                                && args[0].equals(Component.keybind("key.inventory"))
+                                && args[1].equals(Component.keybind("key.drop")),
+                        "the overload line names the screen's key and the drop key as the pilot binds them, args %s",
+                        List.of(args));
                 helper.succeed();
             } finally {
                 rig.finish();
@@ -518,7 +534,8 @@ public class PodHazardCuesTest {
                         || PodLoad.of(rig.pod).cannotClimb() == climbs) {
                     throw failure(
                             helper,
-                            "with a load of %s (%s short of the climb limit) the pod should %s and the cue should %s, rose %s and %s cues",
+                            "with a load of %s (%s short of the climb limit) the pod should %s and the cue should %s,"
+                                    + " rose %s and %s cues",
                             load,
                             under,
                             climbs ? "climb" : "not climb",

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -62,6 +63,9 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
     private static final int TEXT_INK = 30;
     /** The least a drawn icon has: the fuel's drop lights 25 of its pixels. */
     private static final int ICON_INK = 8;
+    /** The carved room's half-width, whose chunks' light settles before the pilot is seated. */
+    private static final int ROOM_RADIUS = 4;
+
     /** A short name in the game's font is 25 to 35 GUI pixels of ink (MIX is the least); half of that is the least a drawn one has. */
     private static final int TAB_INK = 12;
 
@@ -74,8 +78,19 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
                 ServerLevel one = TestLayers.level(server, 1);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
-                RoomCarver.carve(one, -4, 4, FEET_Y, FEET_Y + 8, -4, 4, Blocks.AIR);
+                RoomCarver.carve(
+                        one, -ROOM_RADIUS, ROOM_RADIUS, FEET_Y, FEET_Y + 8, -ROOM_RADIUS, ROOM_RADIUS, Blocks.AIR);
+            });
+            ClientWait.lightSettled(context, singleplayer.getServer(), 1, 0, 0, ROOM_RADIUS);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.teleportTo(one, 0.5, FEET_Y, 0.5, Set.of(), 0f, 0f, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, one);
                 pod.setPos(0.5, FEET_Y, 0.5);
                 pod.setNoGravity(true);
@@ -255,7 +270,14 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
                 client.font,
                 look.ribbon(),
                 look,
-                CockpitHud.fitting(rows, CockpitHud.roomForRows(client.font, look.ribbon(), look, height)),
+                CockpitHud.plateRows(
+                        client.font,
+                        look.ribbon(),
+                        look,
+                        rows,
+                        SeatedHotbar.slots(client, width, height),
+                        width,
+                        height),
                 width,
                 height);
         HudKeepClear.Rect want = new HudKeepClear.Rect(
@@ -340,9 +362,10 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
     private static List<String> inkProblems(Minecraft client, BufferedImage shot, int scale) {
         CockpitLook look = CockpitLook.current();
         CockpitLook.Layout layout = look.ribbon();
+        int width = client.getWindow().getGuiScaledWidth();
         int height = client.getWindow().getGuiScaledHeight();
-        List<CockpitHud.Row> rows =
-                CockpitHud.fitting(rows(client), CockpitHud.roomForRows(client.font, layout, look, height));
+        List<CockpitHud.Row> rows = CockpitHud.plateRows(
+                client.font, layout, look, rows(client), SeatedHotbar.slots(client, width, height), width, height);
         Optional<CockpitHud.Row> found = solidRow(rows);
         if (found.isEmpty()) {
             return List.of("at GUI scale " + scale + " the plate draws no row for the solid fuel: " + rows);

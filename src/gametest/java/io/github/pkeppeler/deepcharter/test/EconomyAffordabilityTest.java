@@ -4,7 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
-import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -72,13 +71,11 @@ public class EconomyAffordabilityTest {
      * about a fifth today). Half is room for a retune of the ore and still a stop for one that makes selling it the main income.
      */
     private static final double CATALYST_SALE_SHARE = 0.5;
-    /** A straight layer 1 shaft, paid in blasting charges, costs this many stock layer 1 runs at most (#509). */
-    private static final int STRAIGHT_SHAFT_RUNS = 2;
-    /** A later charter's first refurbished Mole, with no pod yet, and its second one. */
-    private static final int REFURBISHED_FIRST_RUNS = 2;
-
-    private static final int REFURBISHED_SECOND_RUNS = 3;
-
+    /**
+     * A straight layer 1 shaft, paid in blasting charges, costs this many stock layer 1 runs at most: two at #509, three since the explosives became a
+     * deliberate spend (#1458).
+     */
+    private static final int STRAIGHT_SHAFT_RUNS = 3;
     /**
      * Each repair station item against the run of the layer where it starts to matter (the transmitter, a layer 3 item, is measured in
      * layer 2 runs), as a band of that run's net. See {@link Consumable} for the scale.
@@ -91,7 +88,8 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 1.5, 2)),
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.25, 1)),
             Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.25, 1)),
-            Map.entry(Consumable.SHAPED_CHARGE, new Target(false, 0.25, 1)),
+            // A layer 2 and 3 tool (#526), so a layer 2 run's band since #1458 raised it past a layer 1 run.
+            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.25, 1)),
             Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.25, 1)),
             Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 3.5, 4)),
             // The thrown kit (#985) is a round, not a tool: a flare a tenth of a layer 1 run, a decoy a fifth, a charge
@@ -103,8 +101,8 @@ public class EconomyAffordabilityTest {
             // On foot (#987): the driver is about two fifths of a layer 2 run, a pack of bolts a twentieth.
             Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.25, 1)),
             Map.entry(Consumable.BOLT, new Target(true, 0.02, 0.25)),
-            // A layer 3 item (#1194), about a third of a Mole layer 2 run: a minute of suit that a trip below layer 2
-            // buys.
+            // A layer 3 item (#1194), about a third of a Mole layer 2 run: a minute of suit that a trip below layer
+            // 2 buys.
             Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.25, 0.5)));
 
     private static Run stockRunInLayerOne() {
@@ -510,15 +508,17 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * Tank refills that a one-way bore of all of layer 1 takes, for a Mole whose tank is of tier 0 to 6, in the deepest zone (it
-     * changes drill time per slab through the ore's hardness, so it is the dearest). Literals: a change to the tank ladder, the burn
-     * rates (#963 cut them to about a seventh, so a bore is 20 L and the tank ladder buys it in 3 refills or fewer), the drill or layer 1's height moves them.
+     * Tank refills that a one-way bore of all of layer 1 takes, for a Mole whose tank is of tier 0 to 6, in the deepest
+     * zone (it changes drill time per slab through the ore's hardness, so it is the dearest). Literals: a change to the
+     * tank ladder, the burn rates (#963 cut them to about a seventh and #1596 raised them by 1 / 0.7, so a bore is 29 L
+     * and the tank ladder of 10, 13, 17, 22, 30, 45 and 65 L buys it in 3 refills or fewer), the drill or layer 1's
+     * height moves them.
      */
-    private static final int[] BORE_TANKS_BY_TANK_TIER = {3, 2, 1, 1, 1, 1, 1};
+    private static final int[] BORE_TANKS_BY_TANK_TIER = {3, 3, 2, 2, 1, 1, 1};
 
-    private static final int BORE_LITRES = 20;
+    private static final int BORE_LITRES = 29;
     /** Litres (in tenths) of a braked drive down layer 1's 192 blocks at 0.6 blocks per tick: 16 s, the rotor on half of it. */
-    private static final int DRIVE_DOWN_DECILITRES = 3;
+    private static final int DRIVE_DOWN_DECILITRES = 4;
     /** The terminal sink speed of a pod in blocks per tick: gravity 0.08 times drag 0.98 over the 0.02 the drag removes. */
     private static final double FREE_FALL_TERMINAL_SINK = 3.92;
 
@@ -587,9 +587,9 @@ public class EconomyAffordabilityTest {
     /** The slabs and the net dollars of a Mole with tier 2 parts in `upper_levels`, from the outpost (#320) and, as before, from the surface. Literals: a change to the fuel, the drill, the ore or the outpost's terms moves them. */
     private static final int OUTPOST_RUN_SLABS = 48;
 
-    private static final int OUTPOST_RUN_NET = 455;
+    private static final int OUTPOST_RUN_NET = 452;
     private static final int SURFACE_START_RUN_SLABS = 31;
-    private static final int SURFACE_START_RUN_NET = 370;
+    private static final int SURFACE_START_RUN_NET = 368;
     /** What the outpost's prices take from a layer 2 run, as a share of what the same run nets at the colony's prices, at least and at most. */
     private static final double OUTPOST_TERMS_SHARE_MIN = 0.15;
 
@@ -771,40 +771,6 @@ public class EconomyAffordabilityTest {
     }
 
     @GameTest
-    public void aRefurbishedMoleIsModestForALaterCharter(GameTestHelper helper) {
-        Run run = stockRunInLayerOne();
-        long first = HangarTuning.DEFAULT.refurbishedPrice(0);
-        long second = HangarTuning.DEFAULT.refurbishedPrice(1);
-        int firstRuns = run.toAfford(first);
-        int secondRuns = run.toAfford(second);
-        LOGGER.info(
-                "[economy] refurbished Mole: ${} for the first pod ({} runs), ${} for the second ({} runs)",
-                first,
-                firstRuns,
-                second,
-                secondRuns);
-        if (firstRuns > REFURBISHED_FIRST_RUNS) {
-            throw failure(
-                    helper,
-                    "a first refurbished Mole costs $%d, which is %d runs of $%.0f; at most %d are allowed",
-                    first,
-                    firstRuns,
-                    run.net(),
-                    REFURBISHED_FIRST_RUNS);
-        }
-        if (secondRuns > REFURBISHED_SECOND_RUNS) {
-            throw failure(
-                    helper,
-                    "a second refurbished Mole costs $%d, which is %d runs of $%.0f; at most %d are allowed",
-                    second,
-                    secondRuns,
-                    run.net(),
-                    REFURBISHED_SECOND_RUNS);
-        }
-        helper.succeed();
-    }
-
-    @GameTest
     public void mendingAStockHullCostsNoMoreThanOneRun(GameTestHelper helper) {
         Run run = stockRunInLayerOne();
         long full = Math.round(PodStats.base().maxHull()) * RepairTuning.DEFAULT.repairCostPerHp();
@@ -882,12 +848,13 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The blasting charge (#509) is the price of a straight shaft. A straight layer 1 bore needs one charge for each slab the drill refuses (one charge clears 2
-     * slab rows, so a refusal under a hole already blasted costs nothing more; the bore bot measured 5.3 a bore against the 5.4 counted here). The whole shaft must cost a
-     * few stock layer 1 runs at most: a shaft is a one-off the charter keeps, but a price that no run could pay for would make the answer a joke.
+     * The blasting charge (#509) is the price of a straight shaft. A straight layer 1 bore needs one charge for each refused stretch of 2 rows the drill meets, less
+     * those that a charge already blasted: a charge clears {@code chargeDepth} rows, so after one the next {@code chargeDepth / 2 - 1} stretches cost nothing. The
+     * bore bot measured 5.0 a bore at 2 rows and 4.5 at 4 (#1458), against the 5.4 and 5.0 counted here, which reach the crust as no measured bore did. The whole
+     * shaft must cost a few stock layer 1 runs at most: a shaft is a one-off the charter keeps, but a price that no run could pay for would make the answer a joke.
      */
     @GameTest
-    public void aStraightLayerOneShaftCostsAtMostTwoStockRunsInCharges(GameTestHelper helper) {
+    public void aStraightLayerOneShaftCostsAtMostThreeStockRunsInCharges(GameTestHelper helper) {
         int height = EarlyRunModel.layerOneBlocks();
         double slabCells = Chassis.MOLE.slabCells();
         double refusedSlabs = 0;
@@ -897,7 +864,9 @@ public class EconomyAffordabilityTest {
             // Layer 1's crust (3 blocks) is bored by hand through the breach, not blasted.
             int blocks = span.size() - (zone == Zones.COUNT - 1 ? 3 : 0);
             double slabs = blocks / 2.0;
-            refusedSlabs += slabs * (1 - Math.pow(1 - EarlyRunModel.companyRockChance(name), slabCells));
+            double refused = 1 - Math.pow(1 - EarlyRunModel.companyRockChance(name), slabCells);
+            // A renewal count: each charge also clears the stretches under the refused one.
+            refusedSlabs += slabs * refused / (1 + (RepairTuning.DEFAULT.chargeDepth() / 2.0 - 1) * refused);
         }
         double cost = refusedSlabs * Consumable.BLASTING_CHARGE.price();
         Run run = stockRunInLayerOne();
@@ -965,9 +934,8 @@ public class EconomyAffordabilityTest {
         double depth = EarlyRunModel.layerOneBlocks() + 50;
         EarlyRunModel.Bite bite = EarlyRunModel.biteSlab(drill, depth);
         double chargePerSlab = (double) Consumable.BLASTING_CHARGE.price() / RepairTuning.DEFAULT.chargeDepth();
-        double stoneSeconds = PodDrill.drillTicks(
-                        drill, Blocks.STONE.defaultDestroyTime(), (int) (depth * LayerTuning.DEFAULT.feetPerBlock()))
-                / 20.0;
+        double stoneSeconds =
+                PodDrill.drillTicks(drill, Blocks.STONE.defaultDestroyTime(), (int) Math.round(depth)) / 20.0;
         long price = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, tier);
         Run layerTwo = upgradedRunInLayerTwo();
         LOGGER.info(

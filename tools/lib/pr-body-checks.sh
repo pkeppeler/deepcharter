@@ -10,6 +10,8 @@ refuse() {
 
 # shellcheck source=gh-rest.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gh-rest.sh"
+# shellcheck source=gate-paths.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gate-paths.sh"
 
 pr_field() { pr_get "$pr" "$1"; }
 
@@ -48,8 +50,8 @@ has_label() { grep -qxF -- "$1" <<<"$labels"; }
 
 # Sets $pr_files: one status, path and previous path (or empty) per line.
 load_pr_files() {
-  pr_files=$(gh api "repos/$repo/pulls/$pr/files?per_page=100" --paginate \
-    --jq '.[] | [.status, .filename, (.previous_filename // "")] | @tsv') || refuse "could not read its changed files"
+  gh_list pr_files "repos/$repo/pulls/$pr/files?per_page=100" '.[] | [.status, .filename, (.previous_filename // "")] | @tsv' \
+    || refuse "could not read its changed files: $gh_list_err"
 }
 
 # In-game code (src/main/, src/client/, src/lang/) needs a demo: the `demo` label and a
@@ -124,6 +126,44 @@ check_map_fresh() {
   fi
 }
 
+# A `gameplay` PR numbered PX_REVIEW_FIRST_PR or above also needs the label `px-reviewed`, set after the
+# player-experience reviewer's cycle-2 PASS (skill .claude/skills/player-experience/SKILL.md). A lower number, a PR that
+# was open when this check merged, is exempt, with no lookup that could fail open. The label is not pinned to a sha:
+# cycle 2 re-judges after any push. Needs $pr.
+PX_REVIEW_FIRST_PR=1588
+check_px_review() {
+  has_label gameplay || return 0
+  [[ $pr -ge $PX_REVIEW_FIRST_PR ]] || return 0
+  ! has_label px-reviewed || return 0
+  refuse "is labelled 'gameplay' but lacks the 'px-reviewed' label: run player-experience-reviewer (cycle 1, cycle 2) and label the PR after its PASS"
+}
+
+# A PR that changes gate code (tools/gate-map.txt says which paths) must say what `tools/gate-sweep.sh <pr>` found among the open
+# PRs, so a new or tightened gate does not break review-passed PRs after it lands (#1639): a body line
+# `Gate sweep (<sha>): none affected` or `Gate sweep (<sha>): #N fixed, #M notified`, where <sha> is the PR head the sweep ran
+# at and must be an ancestor of (or be) the current head. The line is a prompt to look, not proof the sweep ran. A PR numbered
+# below GATE_SWEEP_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and $body.
+GATE_SWEEP_FIRST_PR=1643
+check_gate_sweep() {
+  local gate_file= path previous swept status
+  local pr_ref='#[0-9]+ (fixed|notified)'
+  [[ $pr -ge $GATE_SWEEP_FIRST_PR ]] || return 0
+  while IFS=$'\t' read -r _ path previous; do
+    if is_gate_path "$path"; then gate_file=$path; break; fi
+    if is_gate_path "$previous"; then gate_file=$previous; break; fi
+  done <<<"$pr_files"
+  [[ -n $gate_file ]] || return 0
+  swept=$(sed -nE "s/^Gate sweep \(([0-9a-f]{7,40})\): (none affected|$pr_ref(, $pr_ref)*)[[:space:].]*\$/\1/p" <<<"$body" | head -1)
+  [[ -n $swept ]] \
+    || refuse "changes gate code ($gate_file) but its body has no 'Gate sweep (<sha>): none affected' or 'Gate sweep (<sha>): #N fixed, #M notified' line: run tools/gate-sweep.sh $pr, fix or notify each PR it lists, and paste the line it prints"
+  # Fail closed: a compare that cannot be read leaves the sha unverified, and an unverified sha is not let through.
+  status=$(gh api "repos/$repo/compare/$swept...$sha" --jq .status 2>/dev/null) || status=
+  [[ -n $status ]] \
+    || refuse "has a 'Gate sweep ($swept)' line, but the sweep sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/gate-sweep.sh $pr again and update the line"
+  [[ $status == identical || $status == ahead ]] \
+    || refuse "has a 'Gate sweep ($swept)' line for a commit that is not an ancestor of the head $sha (compare: $status): the branch was rebased or reset since the sweep; run tools/gate-sweep.sh $pr again and update the line"
+}
+
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
@@ -133,4 +173,6 @@ check_pr_body_and_labels() {
   check_demo
   check_map_change
   check_map_fresh
+  check_px_review
+  check_gate_sweep
 }

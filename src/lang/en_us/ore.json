@@ -9,7 +9,6 @@
   "block.deepcharter.platinium_ore": "Platinium Ore",
   "block.deepcharter.silverium_ore": "Silverium Ore",
   "block.deepcharter.slag_brick": "Slag Brick",
-  "container.deepcharter.cargo": "Cargo bay",
   "deepcharter.ore.company_rock_cutter_hot": "Company rock: the cutter runs hot, repair the hull first",
   "deepcharter.ore.company_rock_refused": "Company rock: can't drill",
   "deepcharter.ore.first_fuel": "Coal, charcoal and biofuel are heavy too. A pack of them slows you down and cuts your pod's lift. The pump is lighter.",
@@ -17,6 +16,7 @@
   "deepcharter.ore.gas_blast": "Gas blast: the hull took %s",
   "deepcharter.ore.tooltip.haul": "Won't stack. Haul it in your pod's cargo bay.",
   "deepcharter.ore.tooltip.heavy": "Heavy: it slows you while you carry it.",
+  "deepcharter.ore.tooltip.mass": "Mass %s",
   "effect.deepcharter.overburdened": "Ore/Fuel",
   "hint.deepcharter.company_rock": "Charges, or the best drill",
   "item.deepcharter.bronzium": "Bronzium",
@@ -26,6 +26,5 @@
   "item.deepcharter.ironium": "Ironium",
   "item.deepcharter.platinium": "Platinium",
   "item.deepcharter.silverium": "Silverium",
-  "screen.deepcharter.cargo.empty": "Empty",
-  "screen.deepcharter.cargo.mass": "Mass %s"
+  "tooltip.deepcharter.ore.loose_aboard": "Loose aboard: x%s"
 }

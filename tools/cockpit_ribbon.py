@@ -8,7 +8,7 @@ resource pack restyles the Ribbon key by key, or turns it off with `enabled` 0 (
     tools/py tools/cockpit_ribbon.py              write the sprites and the theme file
     tools/py tools/cockpit_ribbon.py --check      list the files that differ from what the generator makes (what the test runs)
     tools/py tools/cockpit_ribbon.py --preview D  write a mock of the Ribbon in each state on a 427 x 240 screen into directory D
-    tools/py tools/cockpit_ribbon.py --coverage   print the share of a 427 x 240 screen the Ribbon covers
+    tools/py tools/cockpit_ribbon.py --coverage   print the share of a 427 x 240 screen the Ribbon covers, and vanilla's hotbar beside it
 
 Standard library only. A sprite is the same bytes on every run: the only randomness is `random.Random` with a fixed seed, and every coordinate is a whole number, never
 `round`, which breaks a tie to the even number on one machine and the other way on another.
@@ -59,8 +59,34 @@ TITLES = {gauge: _LANG["hud.deepcharter.cockpit." + key] for gauge, key in TITLE
 # The FUEL tab names the burning fuel (#1438) in place of the word, so its tab is sized for the widest title it shows: the word and each short name in the lang file.
 _FUEL_LANG = json.loads((ROOT / "src/lang/en_us/fuel.json").read_text(encoding="utf-8"))
 FUEL_SHORT_NAMES = [text for key, text in _FUEL_LANG.items() if key.startswith("deepcharter.fuel.short.")]
-# The altimeter's recess at the band's middle. The room under it is the altimeter's (#1432 hangs the sink rate there), so no title takes it.
-RECESS_W = 72
+# The altimeter's recess at the band's middle. The room under it is the altimeter's (#1432 hangs the sink rate there), so no title takes it. It holds the longest reading,
+# "-12,345 m", drawn in the pixel digits (#1539) and centred. It was sized for the feet reading "-12,345 ft." (37 wide and a pixel each side, made even: 40) and kept at 40
+# when depth went to metres (#1604), so the gauges round it stay where they are; the metres reading (31) sits in it with room to spare.
+RECESS_H, RECESS_Y = 7, 2
+# The altimeter's digits (#1539): a sheet of white glyphs the game tints, drawn at the HUD's pixel scale so they never smooth-scale. WIDE_GLYPHS are DIGIT_W wide and
+# come first in the sheet, then NARROW_GLYPHS, DIGIT_NARROW_W wide; a space is blank and as wide as a narrow glyph, so it takes no room in the sheet. The client reads the
+# same sizes from the theme (digitsW, digitsH, digitsGap, digitsNarrowW) and the glyph order from PixelDigits.
+DIGIT_W, DIGIT_H, DIGIT_GAP, DIGIT_NARROW_W = 3, 5, 1, 1
+LONGEST_READING = "-12,345 m"
+WIDE_GLYPHS = "0123456789-m"
+NARROW_GLYPHS = ",."
+DIGITS_SHEET = ASSETS / "textures/gui/cockpit/digits.png"
+GLYPHS = {
+    "0": ("###", "#.#", "#.#", "#.#", "###"),
+    "1": (".#.", "##.", ".#.", ".#.", "###"),
+    "2": ("###", "..#", "###", "#..", "###"),
+    "3": ("###", "..#", "###", "..#", "###"),
+    "4": ("#.#", "#.#", "###", "..#", "..#"),
+    "5": ("###", "#..", "###", "..#", "###"),
+    "6": ("###", "#..", "###", "#.#", "###"),
+    "7": ("###", "..#", ".#.", ".#.", ".#."),
+    "8": ("###", "#.#", "###", "#.#", "###"),
+    "9": ("###", "#.#", "###", "..#", "###"),
+    "-": ("...", "...", "###", "...", "..."),
+    "m": ("...", "#.#", "###", "#.#", "#.#"),
+    ",": (".", ".", ".", "#", "#"),
+    ".": (".", ".", ".", ".", "#"),
+}
 # The icons, white, tinted by the game in the colour of what they mark, `iconWidth` wide and as tall as the font's capitals. Each gauge's title carries its
 # gauge's icon (GAUGE_ICONS), and so does the plate's tally number of the same thing: hull, fuel and depth. The tally's cargo number is the ore in the bay, not
 # the LOAD gauge's weight, so it carries the cart, which no gauge has. Each reads apart from the others by its shape, not only by its colour, and none reads as
@@ -79,6 +105,7 @@ SHARED = {
     "enabled": 1, "minGuiWidth": MIN_GUI_W, "minGuiHeight": MIN_GUI_H,
     "fuelColor": "#F0A010", "hullColor": "#58B05A", "depthColor": "#F2D21E", "heatColor": "#FF6A1E", "cargoColor": "#6FB7C9", "lowColor": "#FF3A2A",
     "offColor": "#141B19", "hullLowFraction": 0.3, "heatRisePerTick": 0.08, "heatFallPerTick": 0.02, "plateGap": 1,
+    "digitsW": DIGIT_W, "digitsH": DIGIT_H, "digitsGap": DIGIT_GAP, "digitsNarrowW": DIGIT_NARROW_W,
     "heatWarning": 0.5, "scannerTitleGap": 2, "lampGap": 2, "tallyGap": 3, "titleGap": 1, "titleTextHeight": 7, "iconWidth": 5, "iconGap": 1,
     "cameraInstalled": 0, "cameraStaticPerHull": 4.0, "cameraStaticFallPerTick": 0.03, "cameraStaticDots": 2400, "cameraDotSize": 2,
     "cameraLensHeatPerTick": 0.01, "cameraLensCoolPerTick": 0.02, "cameraLensDead": 1.0, "cameraLensRecover": 0.6,
@@ -89,7 +116,13 @@ SHARED = {
     "decayCellTicks": 3, "decayDeadColor": "#0A0E0D", "decayBaseNoise": 0.7, "decayStaticDots": 400, "decayDotSize": 1, "decayDotAlphaMin": 70, "decayStaticColor": "#B8C4C0",
     "decayTearBands": 3, "decayTearAlpha": 70, "decayTagColor": "#9FB0AB", "decayLostColor": "#FF3A2A",
     "decayCueSlowTicks": 70, "decayCueFastTicks": 12, "decayAlarmTicks": 20,
+    # The SINK readout (#1432): the sink against the hard-landing buffer, the title and a bar on a plate hung under the band's middle while the pod sinks past
+    # sinkShowShare of the buffer. The bar's limit mark is after sinkLimit of its segments; it turns ribbonWarn from sinkWarnShare of the buffer and lowColor past
+    # it, and stays sinkHoldTicks after the sink.
+    "ribbonWarn": "#FFB02E", "sinkShowShare": 0.6, "sinkWarnShare": 0.75, "sinkBarW": 12, "sinkBarH": 5, "sinkSegments": 4, "sinkLimit": 3, "sinkBarGap": 1, "sinkHoldTicks": 20,
 }
+# The width of the SINK readout's title, "SINK", as the game's font measures it: its I is narrower than FONT_W.
+SINK_TITLE_W = 22
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -188,6 +221,42 @@ def well(img, x, y, w, h):
     img.rect(x, y, w, h, rgb("#050807"))
     img.hline(x - 1, y + h, w + 2, H[5])
     img.vline(x + w, y - 1, h + 2, H[4])
+
+
+def digits_sheet():
+    """The altimeter's glyphs side by side, white where lit: WIDE_GLYPHS, then NARROW_GLYPHS."""
+    img = Img(len(WIDE_GLYPHS) * DIGIT_W + len(NARROW_GLYPHS) * DIGIT_NARROW_W, DIGIT_H)
+    x = 0
+    for glyph in WIDE_GLYPHS + NARROW_GLYPHS:
+        rows = GLYPHS[glyph]
+        width = DIGIT_W if glyph in WIDE_GLYPHS else DIGIT_NARROW_W
+        assert len(rows) == DIGIT_H and all(len(row) == width for row in rows), glyph
+        img.mask(rows, x, 0, rgb("#FFFFFF"))
+        x += width
+    return img
+
+
+def digits_width(text):
+    """The width of `text` in the pixel digits, as PixelDigits works it out: a gap between glyphs, a space as wide as a narrow glyph."""
+    unknown = [c for c in text if c != " " and c not in GLYPHS]
+    if unknown:
+        raise ValueError(f"the pixel digits have no glyph for {unknown!r} in {text!r}")
+    widths = [DIGIT_W if c in WIDE_GLYPHS else DIGIT_NARROW_W for c in text]
+    return sum(widths) + DIGIT_GAP * (len(text) - 1)
+
+
+LONGEST_READING_W = digits_width(LONGEST_READING)
+# Even: the band is centred on the screen and its bars are even, so an odd recess would move them by a pixel on odd screens. Fixed at the feet-era width (above).
+RECESS_W = 40
+assert RECESS_W % 2 == 0 and RECESS_W - LONGEST_READING_W >= 2, "the longest reading and a pixel each side fit the recess"
+
+
+def draw_digits(img, x, y, text, color):
+    """`text` in the pixel digits at (x, y), for the preview."""
+    for c in text:
+        if c in GLYPHS:
+            img.mask(GLYPHS[c], x, y, color)
+        x += (DIGIT_W if c in WIDE_GLYPHS else DIGIT_NARROW_W) + DIGIT_GAP
 
 
 def text_width(text):
@@ -334,7 +403,7 @@ def ribbon():
         well(band, x, BAR_Y, BAR_W, BAR_H)
         look.gauge(name, "across", place.inner(x, BAR_Y, BAR_W, BAR_H), SEGMENTS)
     look.keys[STYLE + "CargoLimit"] = LOAD_LIMIT_SEGMENT
-    well(band, recess, 2, RECESS_W, 10)  # the altimeter's recess
+    well(band, recess, RECESS_Y, RECESS_W, RECESS_H)  # the altimeter's recess
     lamps_w = lamp_well(band, lamps_x, BAR_Y)
     look.lamps(place.inner(lamps_x, BAR_Y, lamps_w, 5))
     for sx, sy in ((4, 7), (w - 5, 7)):
@@ -360,7 +429,7 @@ def theme_json(look):
 def build() -> dict[Path, bytes]:
     """Every file the generator owns, by path."""
     look = ribbon()
-    files: dict[Path, bytes] = {THEME: (json.dumps(theme_json(look), indent=2) + "\n").encode()}
+    files: dict[Path, bytes] = {THEME: (json.dumps(theme_json(look), indent=2) + "\n").encode(), DIGITS_SHEET: digits_sheet().to_png()}
     for slot, sprite in look.sprites.items():
         path = SPRITES / STYLE / f"{slot}.png"
         files[path] = sprite.img.to_png()
@@ -387,18 +456,18 @@ def write() -> None:
 # The states the stills are shot in: the pod's real values, the numbers the plate shows, the solid fuel left in the tank (#1438: pump fuel, the calm state's, gets
 # no row) and the alert lines (the plain readout's lines after the first four).
 STATES = {
-    "calm": {"fuel": 0.78, "hull": 1.0, "depth": 0.18, "heat": 0.0, "cargo": 0.0, "tally": ["100/100", "78%", "0", "Y150"], "alerts": [], "lamps": [0, 0, 0, 0, 0],
-             "lines": ["Hull 100/100", "Fuel 78%", "Cargo 0", "Y 150"]},
-    "low-fuel": {"fuel": 0.12, "hull": 0.9, "depth": 0.18, "heat": 0.0, "cargo": 0.25, "tally": ["90/100", "12%", "3", "Y150"], "alerts": [], "lamps": [1, 0, 0, 0, 0],
-                 "lines": ["Hull 90/100", "Fuel 12%", "Cargo 3", "Y 150"]},
-    "burning": {"fuel": 0.7, "hull": 0.45, "depth": 0.18, "heat": 1.0, "cargo": 0.25, "tally": ["45/100", "70%", "3", "Y150"], "alerts": ["HULL BURNING"],
-                "lamps": [0, 0, 1, 1, 0], "lines": ["Hull 45/100", "Fuel 70%", "Cargo 3", "Y 150", "HULL BURNING"]},
-    "deep": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.69, "tally": ["80/100", "50%", "5", "Y-420"], "alerts": [], "lamps": [0, 0, 0, 0, 0],
-             "lines": ["Hull 80/100", "Fuel 50%", "Cargo 5", "Y -420"]},
-    "solid-fuel": {"fuel": 0.7, "hull": 1.0, "depth": 0.18, "heat": 0.0, "cargo": 0.0, "tally": ["100/100", "70%", "0", "Y150"], "solid": "BURNING CHARCOAL 3 L",
-                   "alerts": [], "lamps": [0, 0, 0, 0, 0], "lines": ["Hull 100/100", "Fuel 70%", "Burning charcoal 3 L", "Cargo 0", "Y 150"]},
-    "overloaded": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.85, "tally": ["80/100", "50%", "7", "Y-420"], "alerts": ["OVERLOADED"],
-                   "lamps": [0, 0, 0, 1, 1], "lines": ["Hull 80/100", "Fuel 50%", "Cargo 7", "Y -420", "OVERLOADED"]},
+    "calm": {"fuel": 0.78, "hull": 1.0, "depth": 0.18, "heat": 0.0, "cargo": 0.0, "tally": ["100/100", "78%", "0", "-87 m"], "alerts": [], "lamps": [0, 0, 0, 0, 0],
+             "lines": ["Hull 100/100", "Fuel 78%", "Cargo 0", "Depth -87 m"]},
+    "low-fuel": {"fuel": 0.12, "hull": 0.9, "depth": 0.18, "heat": 0.0, "cargo": 0.25, "tally": ["90/100", "12%", "3", "-87 m"], "alerts": [], "lamps": [1, 0, 0, 0, 0],
+                 "lines": ["Hull 90/100", "Fuel 12%", "Cargo 3", "Depth -87 m"]},
+    "burning": {"fuel": 0.7, "hull": 0.45, "depth": 0.18, "heat": 1.0, "cargo": 0.25, "tally": ["45/100", "70%", "3", "-87 m"], "alerts": ["HULL BURNING"],
+                "lamps": [0, 0, 1, 1, 0], "lines": ["Hull 45/100", "Fuel 70%", "Cargo 3", "Depth -87 m", "HULL BURNING"]},
+    "deep": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.69, "tally": ["80/100", "50%", "5", "-483 m"], "alerts": [], "lamps": [0, 0, 0, 0, 0],
+             "lines": ["Hull 80/100", "Fuel 50%", "Cargo 5", "Depth -483 m"]},
+    "solid-fuel": {"fuel": 0.7, "hull": 1.0, "depth": 0.18, "heat": 0.0, "cargo": 0.0, "tally": ["100/100", "70%", "0", "-87 m"], "solid": "BURNING CHARCOAL 3 L",
+                   "alerts": [], "lamps": [0, 0, 0, 0, 0], "lines": ["Hull 100/100", "Fuel 70%", "Burning charcoal 3 L", "Cargo 0", "Depth -87 m"]},
+    "overloaded": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.85, "tally": ["80/100", "50%", "7", "-483 m"], "alerts": ["OVERLOADED"],
+                   "lamps": [0, 0, 0, 1, 1], "lines": ["Hull 80/100", "Fuel 50%", "Cargo 7", "Depth -483 m", "OVERLOADED"]},
 }
 FONT_W = 6  # the preview's glyphs, and the width the coverage assumes for a character of the game's font
 
@@ -435,6 +504,16 @@ def plate_size(look, state):
     return max(row_width(row) for row in rows) + left + right, len(rows) * 11 - 2 + top + bottom
 
 
+def sink_box(look):
+    """The SINK readout's tab on the 427 x 240 screen, (left, top, width, height), as the client puts it: centred under the band (under the altimeter's recess) and
+    hung from its lower edge. The coverage counts it although it shows only while the pod sinks."""
+    inset = look.sprites["tab"].border[0] + SHARED["titleGap"]
+    width = SINK_TITLE_W + SHARED["sinkBarGap"] + SHARED["sinkBarW"] + 2 * inset
+    height = max(SHARED["titleTextHeight"], SHARED["sinkBarH"]) + 2 * inset
+    band = look.parts["part_a"]
+    return band.left(SCREEN_W) + (band.w - width) // 2, band.top(SCREEN_H) + band.h, width, height
+
+
 def title_box(look, gauge, screen=(SCREEN_W, SCREEN_H)):
     """`gauge`'s title tab on `screen`, (left, top, right, bottom): centred under the bar, its top `ribbonTitleY` under the band's, as the client puts it."""
     t = look.keys
@@ -467,11 +546,23 @@ def coverage(look):
     for gauge in GAUGES:
         left, top, right, bottom = title_box(look, gauge)
         status |= {(x, y) for y in range(top, bottom) for x in range(left, right)}
+    left, top, width, height = sink_box(look)
+    status |= {(left + i, top + j) for j in range(height) for i in range(width)}
     mark(scanner, look.sprites["cap"].img, look.parts["cap"])
     window = Placed(t[STYLE + "ScannerW"], t[STYLE + "ScannerH"], t[STYLE + "ScannerAnchorX"], t[STYLE + "ScannerAnchorY"], t[STYLE + "ScannerX"], t[STYLE + "ScannerY"])
     scanner |= {(window.left(SCREEN_W) + i, window.top(SCREEN_H) + j) for j in range(window.h) for i in range(window.w)}
     status -= scanner
     return len(status), len(scanner)
+
+
+# Vanilla's hotbar, which a seated pilot keeps (#1457): its 182 x 22 sprite, every pixel of it drawn (the slots are glass, not holes), at the bottom centre,
+# and the top row of the 24 x 23 selection frame, which stands a pixel over the bar. It is not a status panel: it shows what the pilot carries, not the pod.
+HOTBAR_W, HOTBAR_H, FRAME_W = 182, 22, 24
+
+
+def hotbar_coverage():
+    """The pixels of a 427 x 240 screen vanilla's hotbar covers, the selection frame's row over it included. The held item's name over it comes and goes and is not counted."""
+    return HOTBAR_W * HOTBAR_H + FRAME_W
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -546,7 +637,7 @@ def preview_look(look, state):
         img.blit(nine_slice(sprites["tab"].img, sprites["tab"].border, right - left, bottom - top), left, top)
         img.mask(ICONS[GAUGE_ICONS[name]], left + inset, top + inset, rgb(SHARED[name + "Color"]))
         img.text(left + inset + SHARED["iconWidth"] + SHARED["iconGap"], top + inset, TITLES[name], rgb(SHARED[name + "Color"]))
-    img.text(SCREEN_W // 2 - text_width("-1,234 ft.") // 2, t[STYLE + "AltimeterY"] + 1, "-1,234 ft.", rgb("#FFFFFF"))
+    draw_digits(img, (SCREEN_W - digits_width("-1,234 m")) // 2, t[STYLE + "AltimeterY"], "-1,234 m", rgb("#FFFFFF"))
     width, height = plate_size(look, state)
     inset_left, inset_top, _, _ = plate_inset(look)
     plate = Placed(width, height, t[STYLE + "ReadoutAnchorX"], t[STYLE + "ReadoutAnchorY"], t[STYLE + "ReadoutX"], t[STYLE + "ReadoutY"])
@@ -584,7 +675,10 @@ def main(argv: list[str]) -> int:
         return 0
     if args.coverage:
         status, scanner = coverage(ribbon())
-        print(f"{STYLE}: status {status / (SCREEN_W * SCREEN_H):.1%}, scanner {scanner / (SCREEN_W * SCREEN_H):.1%}, total {(status + scanner) / (SCREEN_W * SCREEN_H):.1%}")
+        hotbar = hotbar_coverage()
+        screen = SCREEN_W * SCREEN_H
+        print(f"{STYLE}: status {status / screen:.1%}, scanner {scanner / screen:.1%}, total {(status + scanner) / screen:.1%}")
+        print(f"seated with vanilla's hotbar: hotbar {hotbar / screen:.1%}, total {(status + scanner + hotbar) / screen:.1%}")
         return 0
     if args.check:
         stale = check()

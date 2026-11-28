@@ -1,17 +1,21 @@
 """Tests the -PclientTests filter in gradle/gametest.gradle.kts: it narrows the client entrypoint list and fails on a term that matches nothing.
 
 Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
-repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build job and the pre-push hook run it.
+repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
 Usage: tools/py tools/tests/gate_checks.py client_filter
 """
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import gate_batch
 from gate_batch import REPO, Case
+
+sys.path.insert(0, str(REPO / "tools"))
+import ci_shards  # noqa: E402
 
 PREFIX = "io.github.pkeppeler.deepcharter.test."
 
@@ -55,10 +59,7 @@ CASES = {
 
 
 def real_weights() -> dict[str, int]:
-    """The checked-in weights, so the real-tree shards are the ones CI runs."""
-    lines = (REPO / "gradle/client-test-weights.txt").read_text().splitlines()
-    pairs = [line.split("#")[0].split() for line in lines if line.split("#")[0].strip()]
-    return {name: int(seconds) for name, seconds in pairs}
+    return gate_batch.checked_in_weights("client-test-weights.txt")
 
 
 WEIGHTS = {"AlphaClientTest": 100}
@@ -160,9 +161,20 @@ class ClientShardTest(unittest.TestCase):
     def test_the_real_shards_are_balanced_by_weight(self):
         weights = real_weights()
         for count in (2, 3, 4):
-            loads = [sum(weights.get(name.rsplit(".", 1)[1], 10) for name in shard) for shard in self.shards("real shard ", count)]
+            # A class not listed counts 10 s, an evidence scenario (named ...Scenario) 1 s.
+            loads = [
+                sum(weights.get(simple := name.rsplit(".", 1)[1], 1 if simple.endswith("Scenario") else 10) for name in shard)
+                for shard in self.shards("real shard ", count)
+            ]
             with self.subTest(count):
                 self.assertLessEqual(max(loads) - min(loads), max(weights.values()))
+
+    def test_the_python_mirror_of_the_partition_is_the_scans(self):
+        # ci_shards.py is what tools/tests/test_ci_budget.py sizes the CI shard counts with: it must pick the scan's shards.
+        _server, client, _environments = ci_shards.scan()
+        weights = real_weights()
+        mirror = ci_shards.shards([[name] for name in client], 3, weights, 10)
+        self.assertEqual(sorted(sorted(part) for part in mirror), sorted(sorted(part) for part in self.shards("real shard ", 3)))
 
     def test_a_heavy_class_gets_a_shard_to_itself(self):
         heavy, rest = (outcome(f"weighted shard {i}/2").client for i in (1, 2))

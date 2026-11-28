@@ -154,7 +154,7 @@ public class BurningFuelTest {
             player.player().setGameMode(GameType.SURVIVAL);
             pod.setFuel(0f);
             feed(pod, player, Items.CHARCOAL, 10);
-            // A recovery or a reserve tank sets the tank to a few litres of other fuel: only those can be solid.
+            // A reserve tank sets the tank to a few litres of other fuel: only those can be solid.
             float tank = EngineSoot.solidLeft(pod).orElseThrow().litres() / 10f;
             pod.setFuel(pod.fuel() / 10f);
             expectSolid(helper, pod, Optional.of(id(Items.CHARCOAL)), tank, "with a tenth of the tank left");

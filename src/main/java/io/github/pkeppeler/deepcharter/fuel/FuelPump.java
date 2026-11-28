@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +55,14 @@ public final class FuelPump {
         TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(FuelPump::buy));
         TerminalActions.register(TerminalTypes.FUEL_PUMP, FILL, OutpostAccess.guarded(FuelPump::fill));
         ParkedPodView.register(TerminalTypes.FUEL_PUMP);
+        TerminalWares.register(TerminalTypes.FUEL_PUMP, BUY, ware(BUY), "screen.deepcharter.fuel_pump.about.buy");
+        TerminalWares.register(TerminalTypes.FUEL_PUMP, FILL, ware(FILL), "screen.deepcharter.fuel_pump.about.fill");
         TerminalNotices.register(FuelPump::notices);
+    }
+
+    /** The ware id of a row that one action sells. */
+    public static String ware(Identifier action) {
+        return action.getPath();
     }
 
     /** The pod the pump at {@code pos} fills for {@code charter}: its own parked pods first, then unowned ones. */

@@ -38,7 +38,7 @@ import net.minecraft.server.level.ServerPlayer;
  * <p>Refuelling with a solid fuel puts its litres, and the soot those litres will leave, in the tank's account, with
  * the fuel's item id while the account holds one fuel (#1438: the cockpit names what burns, {@link #solidLeft}); the
  * burn takes litres off that account in proportion. Each write clamps the account to the litres really in the tank, so
- * fuel that came from elsewhere (a pump, a reserve tank, a recovery) is never counted as solid. The burn is taken off
+ * fuel that came from elsewhere (a pump or a reserve tank) is never counted as solid. The burn is taken off
  * the solid fuel first, which counts a mixed tank pessimistically.
  *
  * <p>The tick path writes nothing until {@link #QUANTUM} litres have burned: the burn is held in a transient map (lost
@@ -65,7 +65,7 @@ public final class EngineSoot {
      * litres came from version 1, which did not keep it.
      */
     public record State(float soot, float tankLitres, float tankSoot, Optional<Identifier> solid) {
-        public static final State CLEAN = new State(0f, 0f, 0f);
+        public static final State CLEAN = new State(0f, 0f, 0f, Optional.empty());
         public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Codec.FLOAT.fieldOf("soot").forGetter(State::soot),
                         Codec.FLOAT.fieldOf("tank_litres").forGetter(State::tankLitres),
@@ -88,11 +88,6 @@ public final class EngineSoot {
             soot = clean(soot);
             tankLitres = clean(tankLitres);
             tankSoot = clean(tankSoot);
-        }
-
-        /** A state whose solid fuel, if any, has no one name. */
-        public State(float soot, float tankLitres, float tankSoot) {
-            this(soot, tankLitres, tankSoot, Optional.empty());
         }
 
         private static float clean(float litres) {
@@ -204,7 +199,7 @@ public final class EngineSoot {
         }
         State state = read.get();
         // The tank before this fill (the pod's fuel is already set): the account can be stale, a crumb the burn has not
-        // written yet, or above the tank after a recovery or a reserve tank set it.
+        // written yet, or above the tank after a reserve tank set it.
         float before = Math.min(state.tankLitres(), FuelPump.litres(pod) - litres);
         Optional<Identifier> solid = before > SPENT_LITRES ? state.solid().filter(fuel::equals) : Optional.of(fuel);
         pod.setAttached(
@@ -295,7 +290,7 @@ public final class EngineSoot {
             return;
         }
         // The litres in the tank before this burn: those left, and those burned since the last write. The account of
-        // solid fuel can be no more, whatever a pump, a reserve tank or a recovery did to the tank meanwhile.
+        // solid fuel can be no more, whatever a pump or a reserve tank did to the tank meanwhile.
         float inTank = FuelPump.litres(pod) + litres;
         float account = Math.min(state.tankLitres(), inTank);
         float accountSoot = state.tankSoot() * account / state.tankLitres();

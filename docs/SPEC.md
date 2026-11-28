@@ -29,7 +29,7 @@ Pillars, ranked. The higher one wins a conflict.
 
 ### Surface and colony
 
-- **Surface:** our own regolith plains, craters and terraced mesas, under a slow dusk-to-night sky that never reaches full day (PR #234, [art direction](design/art-direction.md), [ADR 0030](adr/0030-art-direction-decisions.md)). It is dry and bare: no sea, no grass, no trees, no animals, within the tall-world limits of [ADR 0029](adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md). No monster lives on it, vanilla or ours: the colony's emptiness is the dread ([CREATURES.md](CREATURES.md#surface), decided in the creatures session on 2026-11-21, which replaced the plan to reskin the vanilla night monsters). The surface has no ore and no vanilla ore is promised near it: early metal is salvage (see Bootstrap in section 4, [ADR 0047](adr/0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md)), and the first ores are the layers'. The only life on it is pale fungal stalks on crater floors and in patches among the salvage crates (#855). No villages or settlements besides the colony. No Nether or End; the depths replace them.
+- **Surface:** our own regolith plains, craters and terraced mesas, under a sky held at deep night, with the fog kept far (#1606, [art direction](design/art-direction.md), [ADR 0120](adr/0120-the-surface-sky-is-held-at-the-deep-night-with-the-dusks-fog-distances.md)). It is dry and bare: no sea, no grass, no trees, no animals, within the tall-world limits of [ADR 0029](adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md). No monster lives on it, vanilla or ours: the colony's emptiness is the dread ([CREATURES.md](CREATURES.md#surface), decided in the creatures session on 2026-11-21, which replaced the plan to reskin the vanilla night monsters). The surface has no ore and no vanilla ore is promised near it: early metal is salvage (see Bootstrap in section 4, [ADR 0047](adr/0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md)), and the first ores are the layers'. The only life on it is pale fungal stalks on crater floors and in patches among the salvage crates (#855). No villages or settlements besides the colony. No Nether or End; the depths replace them.
 - **Never called Mars:** the world may look like Mars, but the game never calls it Mars (lore guardrail).
 - **Colony:** one derelict mining colony per world, at spawn, named Prosperity. Its terminals are repaired once per world: when any charter fixes one, every charter can use it. The contract terminal works from the start.
 - **Conduit:** an undiggable Company pipe runs from the colony's ore processor straight down through every layer, at the same coordinates in each, ending in the Furnace. It is a landmark and the story's first clue ([LORE.md](LORE.md#8-prosperity)).
@@ -102,7 +102,7 @@ A few hundred blocks at the top of the first uncharted world, below the seam at 
 - Start from the colony's salvage and fungal "wood". This replaces "start like normal Minecraft" on the user's art direction ([art direction](design/art-direction.md) section 11, decided with the user on 2026-10-08, issue #225, PR #234; built in [#245](https://github.com/pkeppeler/deepcharter/issues/245)). Salvage crates supply wood, cloth and scrap (scrap iron and scrap copper, melted in a furnace) and redstone. They are littered round the colony within a set block radius, not only at it (none stand on the pad or its margin): the radius is one number, `min_inclusive` and `max_exclusive` of `data/deepcharter/worldgen/density_function/surface/yard.json`: a ring from 100 to 160 blocks, which starts past the colony's pad and its graded margin. Hardy alien fungal stalks on crater floors, in patches among the crates, and in the caves of layer 1, are gatherable stand-ins for trees: a stalk presses into four planks, burns, and chars to charcoal. A new player reaches tools, a light and the first terminal repair with no tree and no ore.
 - Craft the first scanner too: a **scanner unit** from 4 iron, 2 copper and 2 redstone, about four crates' worth of the yard ([mechanics.md](design/mechanics.md#the-crafted-scanner-483-a)). It is the tier 1 part of the first mining pod, made like the Mole's own parts (SPEC section 7, Scanner); the upgrade terminal does not sell it.
 - Repair the colony's terminals one by one (fuel pump, then ore processor, then upgrade terminal, and so on). Each is a crafting goal; the employer gets in touch as they come back online.
-- The first charter also repairs the founding pod (the Mole) in the colony hangar.
+- The first charter also repairs the founding pod (the Mole) in the colony hangar. Every other member crafts their own Mole from four parts at the hangar console, one each (section 7, Getting more pods).
 
 ### Economy
 
@@ -113,7 +113,7 @@ After the bootstrap, progression is money: sell ore at terminals, buy pod upgrad
 - **Ore names:** original-style (Ironium, Bronzium…) for shallow tiers, new minerals deeper.
 - **Prices:** fixed base prices, plus employer work orders ("deliver 20 X for a bonus") that can carry story beats.
 - **Numbers:** upgrade costs and ore values start from the original's ([REFERENCE.md](../original_flash_game/REFERENCE.md)), scaled to fit, then tuned in playtesting.
-- **Catalysts:** every chassis, and every couple of component tiers, also needs a rare material found in one specific layer, on top of money.
+- **Catalysts:** every chassis after the Mole, and every couple of component tiers, also needs a rare material found in one specific layer, on top of money. The Mole is crafted, so it needs none ([ADR 0117](adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md)).
 - **Records board:** at the colony, one entry per charter: deepest breach, wealth hauled, wrecks salvaged and so on. No single score.
 
 ## 5. Employee Handbook and teaching the rules
@@ -174,7 +174,7 @@ One job each. They can point at each other; a transmission can unlock a handbook
 |---------|-----|
 | Handbook | How to progress (Directives). |
 | Work orders | Repeatable money tasks. |
-| Transmissions | The story. |
+| Transmissions | The story. The comms log (K) keeps every one received. |
 
 ### The world is a mystery; the rules never are
 
@@ -214,7 +214,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 
 | # | Chassis | Seats | Where it comes from | Built for, and leaning |
 |---|---------|-------|---------------------|------------------------|
-| 1 | Mole | 1 | Founding pod: repaired in the colony hangar by the first charter; later charters buy a refurbished one | Layers 1–2 |
+| 1 | Mole | 1 | Founding pod: repaired in the colony hangar by the first charter. Every charter member crafts one more of their own from four parts at the hangar, no fee | Layers 1–2 |
 | 2 | Prospector | 2 | Wreck in layer 2, at the end of onboarding | Up to layer 3. The first crew seat (navigator) |
 | 3 | Badger | 2–3 | Wreck in layer 3 or 4 | Up to layer 4. Adds the operator seat; leans toward the drill |
 | 4 | Hauler | 3 | Wreck in layer 4 or 5 | Up to layer 5. Leans toward cargo |
@@ -233,11 +233,14 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 
 ### Getting more pods
 
-- **Founding pod:** the first charter repairs the hangar Mole. Later charters buy a refurbished Mole at the colony for a modest fee.
-- **Wrecks:** more chassis come from salvaging wrecks in specific layers (see the chassis table). Tow one home and pay to restore it.
-- **Registration fees** grow with every pod a charter adds.
+- **One crafted Mole each:** every charter member can craft one base Mole, from the four crafted hangar parts (the bootstrap tier: iron, copper and redstone), at the hangar console. A crafted Mole pays no registration fee and needs no catalyst. The founding pod counts as its founder's one Mole. There is no refurbished Mole to buy.
+- **The wreck keeps the place:** a Mole that is wrecked keeps its owner's one place, and a second cannot be crafted while it exists. Only the wreck frees the place: towed home and restored or scrapped at the hangar, or repaired where it lies (the field kit, [#1608](https://github.com/pkeppeler/deepcharter/issues/1608)). Nothing scraps a wreck from afar, so money cannot buy a way out of a rescue.
+- **The wreck keeps what was in it:** the fitted upgrades and the hold's ore stay in the wreck, and what each crew member carried moves into the wreck with them, so it is not lost to a fall or a fire; it goes back to the player who carried it, or to the Mole's owner if they are away. A new Mole starts bare, so recovering a wreck is worth more than replacing it.
+- **Write-off:** for a wreck that cannot be reached (lava, the void), the hangar console can write it off. It costs a lot and, after you confirm it, frees the place after one in-game day (20 minutes of real time), and the wreck is destroyed with its parts and cargo. A Mole that still works cannot be written off.
+- **No wreck decay:** a wreck stays until someone restores, scraps or writes it off.
+- **Wrecks:** more chassis come from salvaging wrecks in specific layers (see the chassis table). Tow one home and pay to restore it: fees still apply to wreck chassis (money, and catalysts for every chassis after the Mole: restoring a Mole wreck takes money only).
 - Each pod buys its own components.
-- Together these stop a second charter's free Mole from being a cheap deep miner: a capped Mole stays a shallow helper.
+- Together these keep a free Mole from being a cheap deep miner: a crafted Mole is a capped Mole, a shallow helper, and the chassis above it come only from wrecks.
 
 ### Movement
 
@@ -251,9 +254,10 @@ The original's rules, in 3D.
 
 ### Fuel and stranded
 
-- Fuel is the clock. It drains even idle, faster while moving and drilling. A beep warns when low.
+- Fuel is the clock. It drains even idle while anyone is aboard, faster while moving and drilling. A parked pod with nobody aboard burns none. A beep warns when low.
 - Early fuel is crafted (coal, charcoal, biofuel). Later it is bought at the pump.
-- Running dry leaves the pod stranded: powered off and dark until rescue or a reserve tank.
+- Running dry leaves the pod stranded: powered off and dark until it is refuelled (a fuel item or a reserve tank) or a crewmate tows it home.
+- No one else rescues a stranded pod, for free or for a fee. Not getting stranded is the player's job, and the game guarantees no way out ([ADR 0104](adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md), user decisions of 2026-11-25 and 2026-11-26).
 
 ### Scanner
 
@@ -263,7 +267,7 @@ The original's rules, in 3D.
 
 ### Camera
 
-Normal Minecraft 3D, first or third person.
+Normal Minecraft 3D, first or third person. Taking any seat of a pod switches to the third-person chase view, and leaving restores the view the player had; F5 still cycles it ([ADR 0095](adr/0095-pods-steer-like-a-boat-and-the-pilots-camera-chases-them.md), #1680).
 
 ## 8. Crew roles and co-op between pods
 
@@ -295,11 +299,11 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
 ## 9. On foot
 
 - Hybrid play: leave the pod to explore caverns, fight and build.
-- **Hardness:** the way through pod-only blocks (the breach crust, Company rock, and rock below layer 1) is a pod drill. Any hand tool (pickaxe, axe, shovel, hoe, sword or spear) can brute-force one, in any layer, at 60 seconds a block and a ruinous cost that Unbreaking and Mending cannot lower: a diamond or better tool pays half its durability, and a lesser tool (wood, stone, iron, gold, copper) is destroyed as the block goes. It drops nothing, and the game says what the player is doing wrong ([ADR 0069](adr/0069-a-hand-tool-can-brute-force-a-pod-only-block-at-a-ruinous-cost.md)).
+- **Hardness:** the way through pod-only blocks (the breach crust, the grained crust, Company rock, and rock below layer 1) is a pod drill. Any hand tool (pickaxe, axe, shovel, hoe, sword or spear) can brute-force one, in any layer, at 60 seconds a block and a ruinous cost that Unbreaking and Mending cannot lower: a diamond or better tool pays half its durability, and a lesser tool (wood, stone, iron, gold, copper) is destroyed as the block goes. It drops nothing, and the game says what the player is doing wrong ([ADR 0069](adr/0069-a-hand-tool-can-brute-force-a-pod-only-block-at-a-ruinous-cost.md)).
 - **Environment:** heat, pressure and toxic air outside the pod, worse with depth.
 - **Suit timer:** how long you can stay on foot outside a pod or habitable outpost.
 - **Suit:** upgraded separately: oxygen and toxins, heat, pressure, lamp battery.
-- **Food:** the world has no crops at the start, so the Company feeds a new hand: every player starts with a few sealed Company rations, the ore cars on the colony's track still hold the last shift's tins (a one-time find each), the canteen in the Lamp and Pick gives each player one ration per in-game day, and a salvage crate sometimes holds one. A fungal stalk cooks into a poor meal on a campfire or in a smoker, so food is renewable ([mechanics.md](design/mechanics.md#company-rations-838-a)).
+- **Food:** the world has no crops at the start, so the Company feeds a new hand: every player starts with a few sealed Company rations, the ore cars on the colony's track still hold the last shift's tins (a one-time find each), the canteen in the Lamp and Pick gives a ration every time it is used, and a salvage crate sometimes holds one. A fungal stalk cooks into a poor meal on a campfire or in a smoker, so food is renewable ([mechanics.md](design/mechanics.md#company-rations-838-a)).
 
 ## 10. Hazards
 
@@ -310,7 +314,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
   2. A pod-mounted charge launcher.
   3. Crewmates clearing from above.
   4. Emergency teleport items.
-- The original's dynamite and plastic explosives (3×3 and 5×5) return as consumables. Neither clears Company Rock. The blasting charge does: set from the seat under the pod, a fuse, a blast. So does its dearer cousin, the shaped charge, which clears the whole Company Rock column under the pod.
+- The original's dynamite and plastic explosives (3×3 and 5×5) return as consumables. Neither clears Company Rock. The blasting charge does: set from the seat under the pod, or on the face ahead of a pod square to the rock ([ADR 0121](adr/0121-a-charge-is-set-on-the-face-ahead-of-the-pod-as-well-as-under-it.md)), a fuse, a blast. So does its dearer cousin, the shaped charge, which clears the whole Company Rock column under the pod, or along the facing up to 8 slabs.
 - Hazards never delete player-built blocks. Creatures have their own rule (section 13).
 
 ## 11. Getting back up
@@ -369,16 +373,17 @@ Original lore with the original game's shape (a cheerful employer, vanishing min
 | 3 | 6–7 | The Chairman takes over the charter's account: orders to turn back, every threat with a receipt; THE EYES. |
 | Finale | 8 | Head Office, the reveal, the two-phase boss and the choice. |
 
-- **Employer:** H. Colom & Co. H. COLOM reversed is MOLOCH: the hidden-name trick, with clues in layers 1, 5 and 7 and the reveal on screen in layer 8.
+- **Employer:** H. Colom & Co. H. COLOM reversed is MOLOCH, and the name is in plain sight ([ADR 0098](adr/0098-the-name-is-in-plain-sight-the-secret-is-the-title-and-the-hiring.md)): the game drops the pretence in layers 5 and 8. The reveal is that "H. Colom" is a title worn by a former Director, and that it is hiring.
 - **The reveal:** the Company is the lure of a parasite in the heart of a vast sleeping creature whose body is the deep. Everything sold goes down the Conduit to the parasite's Furnace ([LORE.md](LORE.md#3-the-spine)).
 - **The finale is a choice** ([ADR 0031](adr/0031-the-finale-is-won-by-renunciation.md), [LORE.md](LORE.md#12-the-finale)). The fight breaks the boss but cannot kill him, and he offers the charter a **Controlling Interest**.
-  - **Renunciation**, the true ending: anyone in the charter throws it into the Furnace, which kills the boss. The charter loses its whole account, and every crew member receives an **Unnumbered Lamp**, a suit lamp that never runs out.
-  - **Signing**, by the Director only, is final and permanent. The Director becomes the Chairman, with a payout and a recurring dividend. He carries the Controlling Interest for good, and his suit lamp never works again. The epilogue is grim.
+  - **Renunciation**, the true ending: every online charter member lets go of it at the Furnace together, and offline members do not count ([ADR 0096](adr/0096-renunciation-needs-the-whole-online-crew-signing-stays-the-directors.md)). It kills the boss. The charter loses its whole account, and every crew member receives an **Unnumbered Lamp**, a suit lamp that never runs out.
+  - **Signing**, by the Director only, is final and permanent. The Director becomes the Chairman, with a payout and a recurring dividend, both paid into the charter's shared account. He carries the Controlling Interest for good, and his suit lamp never works again. The epilogue is grim.
 - **Post-game hook:** the Ramp is the wall around the creature's heart, the Motherload. Both endings lead to the uncharted layers below it ([LORE.md](LORE.md#13-post-game)). A splice is the creature stirring ("the depths moved").
 - Every change after the finale is presentation for that charter only, never a world edit.
 - **Transmissions** go to the whole charter. Most trigger at the charter's deepest point reached; the bootstrap repairs and the finale beats trigger on events.
+- **Comms log** (#1615): a key (K) opens every transmission the charter has sent the player, in order, each with when it came (its zone, breach or event), to read again or replay with its sounds. It is the transmissions channel's own screen, not a handbook page. It lists only what has reached the player, so it spoils nothing, and a member who joins later reads the charter's whole log. A garbled transmission stays garbled.
 - A personal build could swap in the original's transmission text ([REFERENCE.md](../original_flash_game/REFERENCE.md)).
-- **Altimeter:** each layer has its own trick, presentation only ([LORE.md](LORE.md#11-layers)). "UNCHARTED" shows below the ramp.
+- **Altimeter:** depth reads in metres, one block to a metre, with the unit m: the cockpit altimeter, the scanner ruler, chat and terminals ([#1604](https://github.com/pkeppeler/deepcharter/issues/1604)). Each layer has its own trick, presentation only ([LORE.md](LORE.md#11-layers)). "UNCHARTED" shows below the ramp.
 
 ## 15. Presentation
 

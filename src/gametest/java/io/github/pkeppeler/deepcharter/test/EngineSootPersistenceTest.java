@@ -199,8 +199,8 @@ public class EngineSootPersistenceTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CROSSING_TICKS)
     public void theSootCrossesABreachWithThePod(GameTestHelper helper) {
-        double x = 2100.5;
-        double z = 2100.5;
+        double x = 34100.5;
+        double z = 34100.5;
         ServerLevel one = TestLayers.level(helper, 1);
         BlockPos column = BlockPos.containing(x, 0, z);
         RoomCarver.carvePocketBelow(one, 1, column.getX() - 1, column.getX() + 1, column.getZ() - 1, column.getZ() + 1);
@@ -218,7 +218,7 @@ public class EngineSootPersistenceTest {
             pod[0].setPos(x, TestLayers.worldY(1, 8), z);
             one.addFreshEntity(pod[0]);
             // No solid fuel in the tank, so the fall's burn writes nothing and the values stay literal.
-            pod[0].setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(7.5f, 0f, 0f)));
+            pod[0].setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(7.5f, 0f, 0f, Optional.empty())));
             if (!mock.player().startRiding(pod[0], true, false)) {
                 throw failure(helper, "the mock could not board the pod");
             }
@@ -237,7 +237,7 @@ public class EngineSootPersistenceTest {
             EngineSoot.State read = Versioned.orThrow(arrived, EngineSoot.STATE);
             expect(
                     helper,
-                    read.equals(new EngineSoot.State(7.5f, 0f, 0f)),
+                    read.equals(new EngineSoot.State(7.5f, 0f, 0f, Optional.empty())),
                     "the soot should cross with the pod, got %s",
                     read);
         });
