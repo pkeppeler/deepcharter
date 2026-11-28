@@ -47,8 +47,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The hangar console: a terminal of its own, repaired by the four {@link HangarParts} (which repairs the founding Mole, see
  * {@link Hangar}), and then the place to assemble a player's one Mole ({@link #ASSEMBLE_MOLE}), to restore a wreck
- * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), and to write off a wreck that cannot be reached
- * ({@link #WRITE_OFF}). No action takes arguments, so the client sends nothing the server must trust.
+ * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), to write off a wreck that cannot be reached
+ * ({@link #WRITE_OFF}), and to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}). No action takes
+ * arguments, so the client sends nothing the server must trust.
  *
  * <p>A restore that takes catalysts may be paid in part from the Company's advance ({@link HangarTuning.RestoreCost#advance}): the
  * Company lends each charter the Cicatrium of its first Prospector against its contract, because the ore does not pay that out in
@@ -62,6 +63,7 @@ public final class HangarTerminal {
     public static final Identifier RESTORE_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "restore_wreck");
     public static final Identifier SCRAP_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_wreck");
     public static final Identifier WRITE_OFF = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "write_off");
+    public static final Identifier MOVE_PARTS = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "move_parts");
     /**
      * The console's id is not {@code hangar}: the colony stands a terminal on the plinth of the anchor with the type's name, and the
      * hangar anchor is the bay, not a plinth. {@link Hangar} places the console beside the bay.
@@ -94,6 +96,7 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, RESTORE_WRECK, HangarTerminal::restoreWreck);
         TerminalActions.register(TYPE, SCRAP_WRECK, HangarTerminal::scrapWreck);
         TerminalActions.register(TYPE, WRITE_OFF, HangarTerminal::writeOff);
+        TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalWares.register(
                 TYPE, ASSEMBLE_MOLE, ware(ASSEMBLE_MOLE), "screen.deepcharter.hangar.about.assemble_mole");
         TerminalWares.register(
@@ -385,6 +388,70 @@ public final class HangarTerminal {
         context.player()
                 .sendOverlayMessage(Component.translatable(
                         "deepcharter.hangar.write_off_filed", cost, writeOffMinutes(HangarTuning.DEFAULT)));
+        return Optional.empty();
+    }
+
+    /**
+     * Moves the charter's parts to its bigger pod (#1681, SPEC section 7: parts move over when you change chassis).
+     * Exactly two of the charter's working pods must stand parked in reach of the console, with nobody aboard, on
+     * chassis of different caps: the parts go from the smaller to the bigger. The player names no pod, so the client
+     * sends nothing the server must trust. Each track's better part ends on the bigger pod and the one it displaces
+     * goes back to the smaller ({@link PodComponents#moveBetterParts}): nothing drops and nothing costs money.
+     */
+    private static Optional<Component> moveParts(TerminalAction.Context context) {
+        Charter charter = context.charter()
+                .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
+        Vec3 console = Vec3.atCenterOf(context.pos());
+        double radius = HangarTuning.DEFAULT.wreckRadius();
+        // entity-query: wreckRadius round the console the player stands within reach of is within 30 blocks of the
+        // player, which tick at the lowest simulation distance (EntityQueryAuditTest measures it); a miss refuses
+        // before anything moves
+        List<PodEntity> parked =
+                context
+                        .player()
+                        .level()
+                        .getEntitiesOfClass(PodEntity.class, new AABB(context.pos()).inflate(radius))
+                        .stream()
+                        .filter(pod -> pod.position().distanceTo(console) <= radius
+                                && !Wrecks.isWreck(pod)
+                                && !pod.isVehicle()
+                                && PodComponents.registration(pod)
+                                        .map(registration ->
+                                                registration.owner().equals(charter.id()))
+                                        .orElse(false))
+                        .toList();
+        if (parked.size() != 2) {
+            return refuse("move_needs_two", parked.size());
+        }
+        PodEntity first = parked.get(0);
+        PodEntity second = parked.get(1);
+        if (first.chassis().tierCap() == second.chassis().tierCap()) {
+            return refuse("move_same_chassis");
+        }
+        boolean upward = first.chassis().tierCap() < second.chassis().tierCap();
+        PodEntity from = upward ? first : second;
+        PodEntity to = upward ? second : first;
+        String fromSerial = PodComponents.registration(from).orElseThrow().serial();
+        String toSerial = PodComponents.registration(to).orElseThrow().serial();
+        // An unreadable pod has no registration it can show, so the filter above has left it out.
+        List<PodComponents.Moved> moved = PodComponents.moveBetterParts(from, to, charter.id());
+        if (moved.isEmpty()) {
+            return refuse("move_nothing", toSerial, fromSerial);
+        }
+        int cap = to.chassis().tierCap();
+        long capped = moved.stream().filter(move -> move.part().tier() > cap).count();
+        context.player()
+                .sendOverlayMessage(
+                        capped > 0
+                                ? Component.translatable(
+                                        "deepcharter.hangar.moved_capped",
+                                        moved.size(),
+                                        fromSerial,
+                                        toSerial,
+                                        capped,
+                                        cap)
+                                : Component.translatable(
+                                        "deepcharter.hangar.moved", moved.size(), fromSerial, toSerial));
         return Optional.empty();
     }
 
