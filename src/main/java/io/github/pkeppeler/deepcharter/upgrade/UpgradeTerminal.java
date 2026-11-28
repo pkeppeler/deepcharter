@@ -149,7 +149,8 @@ public final class UpgradeTerminal {
                     SOUNDER,
                     BRACE,
                     HEAT_SHIELD,
-                    CONSOLE -> {}
+                    CONSOLE,
+                    LOCATOR -> {}
         }
     }
 

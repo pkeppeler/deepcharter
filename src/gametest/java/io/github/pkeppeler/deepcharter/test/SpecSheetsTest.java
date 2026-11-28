@@ -42,6 +42,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -636,6 +637,7 @@ public class SpecSheetsTest {
                     case BRACE -> List.of(figure(PodBraceTuning.DEFAULT.hullPerOre()));
                     case HEAT_SHIELD ->
                         List.of(figure(PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick()));
+                    case LOCATOR -> List.of(Integer.toString(WreckLocator.reach(pod)));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(

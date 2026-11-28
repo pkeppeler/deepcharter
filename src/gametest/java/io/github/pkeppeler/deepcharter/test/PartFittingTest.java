@@ -70,7 +70,8 @@ public class PartFittingTest {
             ComponentTrack.SOUNDER,
             ComponentTrack.BRACE,
             ComponentTrack.HEAT_SHIELD,
-            ComponentTrack.CONSOLE);
+            ComponentTrack.CONSOLE,
+            ComponentTrack.LOCATOR);
 
     /** What a fit moves, by track: the pod's number for the track, which a tier 1 part must improve on the stock part's. */
     private static final Map<ComponentTrack, Function<PodEntity, Float>> STATS = Map.of(
@@ -179,7 +180,8 @@ public class PartFittingTest {
                 "deepcharter:sounder_unit",
                 "deepcharter:brace_unit",
                 "deepcharter:heat_shield_unit",
-                "deepcharter:console_unit");
+                "deepcharter:console_unit",
+                "deepcharter:locator_unit");
         List<String> actual = TRACKS.stream()
                 .map(track -> BuiltInRegistries.ITEM.getKey(unit(track)).toString())
                 .toList();
@@ -526,7 +528,8 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.SOUNDER, 1000L),
                 Map.entry(ComponentTrack.HEAT_SHIELD, 1250L),
                 Map.entry(ComponentTrack.SCANNER, 500L),
-                Map.entry(ComponentTrack.CONSOLE, 500L));
+                Map.entry(ComponentTrack.CONSOLE, 500L),
+                Map.entry(ComponentTrack.LOCATOR, 750L));
         for (ComponentTrack track : ComponentTrack.values()) {
             if (UpgradeTuning.DEFAULT.price(track, 1) != 0) {
                 throw failure(
