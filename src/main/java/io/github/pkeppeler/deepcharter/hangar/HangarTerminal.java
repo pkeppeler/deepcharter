@@ -462,12 +462,12 @@ public final class HangarTerminal {
         // screen marks which parts; naming them in chat covered this line on a small GUI.
         long capped = 0;
         for (PodComponents.Moved move : moved) {
-            capped += heldToCap(move.part(), to, charter) ? 1 : 0;
-            capped += move.displaced()
-                            .filter(own -> heldToCap(own, from, charter))
-                            .isPresent()
-                    ? 1
-                    : 0;
+            if (heldToCap(move.part(), to, charter)) {
+                capped++;
+            }
+            if (move.displaced().filter(own -> heldToCap(own, from, charter)).isPresent()) {
+                capped++;
+            }
         }
         MutableComponent line = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
         long back = moved.stream().filter(move -> move.displaced().isPresent()).count();

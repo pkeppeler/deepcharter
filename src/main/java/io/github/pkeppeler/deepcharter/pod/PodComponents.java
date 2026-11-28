@@ -305,7 +305,7 @@ public final class PodComponents {
      * there: no part (the stock one or none), a void part of another charter, or a part of the charter of a lower tier.
      * Server only; changes nothing. Equal tiers stay where they are.
      */
-    public static List<Moved> betterParts(PodEntity from, PodEntity to, CharterId charter) {
+    private static List<Moved> betterParts(PodEntity from, PodEntity to, CharterId charter) {
         State source = Versioned.orThrow(from, STATE);
         State target = Versioned.orThrow(to, STATE);
         List<Moved> moves = new ArrayList<>();
