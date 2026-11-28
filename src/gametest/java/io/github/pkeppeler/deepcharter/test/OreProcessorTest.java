@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
@@ -260,6 +261,32 @@ public class OreProcessorTest {
                             ore.value(),
                             before,
                             balance(server, player));
+                }
+            }
+        });
+        helper.succeed();
+    }
+
+    /** #1669: the price on an ore's tooltip is what the processor pays for it, so the two cannot drift apart. */
+    @GameTest
+    public void everyOreSellsForThePriceItsTooltipShows(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Tooltip Reader", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            for (OreType ore : OreType.values()) {
+                long shown = OrePriceTooltipTest.dollars(OrePriceTooltipTest.shownPrices(helper, OreRegistry.stack(ore))
+                        .getFirst());
+                carry(player, ore);
+                long before = balance(server, player);
+                expectDone(
+                        helper,
+                        Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
+                        "selling " + ore);
+                long paid = balance(server, player) - before;
+                if (paid != shown) {
+                    throw failure(helper, "%s's tooltip says $%s, the processor paid $%s", ore, shown, paid);
                 }
             }
         });
@@ -768,6 +795,19 @@ public class OreProcessorTest {
                             after.bricks(),
                             after.spoil(),
                             bricksCarried(serverPlayer));
+                }
+                // #1649: the view the screen redraws from after the fuse shows the rack and the pack as they are now.
+                ProcessorView.Bricks shown = OreProcessor.view(
+                                server,
+                                serverPlayer,
+                                Charters.readableCharterOf(server, serverPlayer.getUUID()),
+                                processor)
+                        .bricks();
+                ProcessorView.Bricks expected = new ProcessorView.Bricks(
+                        expectedRack, PodLiningTuning.DEFAULT.brickCapacity(), expectedCarried);
+                if (!shown.equals(expected)) {
+                    throw failure(
+                            helper, "%s: the screen should show %s after the fuse, shows %s", what, expected, shown);
                 }
             } finally {
                 pod.discard();
