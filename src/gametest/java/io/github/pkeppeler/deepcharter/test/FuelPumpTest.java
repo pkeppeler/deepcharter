@@ -408,7 +408,10 @@ public class FuelPumpTest {
         }
     }
 
-    /** The lang keys of what the pump's screen shows under its header now (#1438), as the view sent after each press carries. */
+    /**
+     * The lang keys of what the pump's screen shows under its header now (#1438), as the view sent after each press
+     * carries.
+     */
     private static List<String> notices(Scene scene, BlockPos at) {
         MinecraftServer server = scene.player().level().getServer();
         return TerminalNotices.collect(

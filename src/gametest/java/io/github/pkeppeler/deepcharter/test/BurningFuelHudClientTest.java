@@ -39,11 +39,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for the line that says what the engine burns (#1438). The plain readout always has it, under the fuel: pump fuel,
- * or the solid fuel still in the tank by name and litres, and it changes back when that has burned. The cockpit's plate draws the
- * solid fuel's row, after the fuel's icon in the fuel's colour, read from the pixels at GUI scales 2 and 1; it is never dropped for
- * room, the plate that holds it is what popups keep clear of, and with the widest name it fits the narrowest cockpit, as the plain
- * readout fits the two smallest GUIs clear of vanilla's rows.
+ * Client GameTest for the line that says what the engine burns (#1438). The plain readout always has it, under the
+ * fuel: pump fuel, or the solid fuel still in the tank by name and litres, and it changes back when that has burned.
+ * The cockpit's plate draws the solid fuel's row, after the fuel's icon in the fuel's colour, read from the pixels at
+ * GUI scales 2 and 1; it is never dropped for room, the plate that holds it is what popups keep clear of, and with the
+ * widest name it fits the narrowest cockpit, as the plain readout fits the two smallest GUIs clear of vanilla's rows.
  */
 public class BurningFuelHudClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
@@ -59,14 +59,20 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
 
     private static final int[] GUI_SCALES = {2, 1};
     private static final int[][] SMALL_GUIS = {{320, 240}, {427, 240}};
-    /** A row of the plate in the game's font is well over 60 GUI pixels of ink; half of that is the least a drawn row has. */
+    /**
+     * A row of the plate in the game's font is well over 60 GUI pixels of ink; half of that is the least a drawn row
+     * has.
+     */
     private static final int TEXT_INK = 30;
     /** The least a drawn icon has: the fuel's drop lights 25 of its pixels. */
     private static final int ICON_INK = 8;
     /** The carved room's half-width, whose chunks' light settles before the pilot is seated. */
     private static final int ROOM_RADIUS = 4;
 
-    /** A short name in the game's font is 25 to 35 GUI pixels of ink (MIX is the least); half of that is the least a drawn one has. */
+    /**
+     * A short name in the game's font is 25 to 35 GUI pixels of ink (MIX is the least); half of that is the least a
+     * drawn one has.
+     */
     private static final int TAB_INK = 12;
 
     @Override
@@ -237,8 +243,9 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The plate has the solid fuel's row exactly when {@code solid}, never the pump's; the row is the fuel's icon and the line in the fuel's colour; a plate
-     * with room for one row keeps it; and the plate popups keep clear of is the one that holds it.
+     * The plate has the solid fuel's row exactly when {@code solid}, never the pump's; the row is the fuel's icon and
+     * the line in the fuel's colour; a plate with room for one row keeps it; and the plate popups keep clear of is the
+     * one that holds it.
      */
     private static List<String> plateProblems(Minecraft client, boolean solid) {
         List<String> problems = new ArrayList<>();
@@ -322,8 +329,8 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The FUEL tab's title is {@code want}, as the HUD computes it, and it is drawn: ink in the fuel's colour after the icon, and nothing after the title's own
-     * width in the tab, which keeps the size of the widest title it can show.
+     * The FUEL tab's title is {@code want}, as the HUD computes it, and it is drawn: ink in the fuel's colour after the
+     * icon, and nothing after the title's own width in the tab, which keeps the size of the widest title it can show.
      */
     private static List<String> tabInkProblems(Minecraft client, BufferedImage shot, int scale, String want) {
         CockpitLook look = CockpitLook.current();
@@ -396,7 +403,10 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
         return List.of();
     }
 
-    /** With the widest line the plate fits the narrowest cockpit, and the plain readout the two smallest GUIs, clear of vanilla's rows. */
+    /**
+     * With the widest line the plate fits the narrowest cockpit, and the plain readout the two smallest GUIs, clear of
+     * vanilla's rows.
+     */
     private static List<String> fitProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();
         CockpitLook look = CockpitLook.current();

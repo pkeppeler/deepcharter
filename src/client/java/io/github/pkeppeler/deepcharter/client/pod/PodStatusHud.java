@@ -47,9 +47,10 @@ public final class PodStatusHud {
     }
 
     /**
-     * The pod's own lines: the four values and what the engine burns ({@link Kind#BASE}), then the slag the lining has, and whether the pod is stranded (#963). The hull is shown as points out of
-     * the most the pod's parts allow: the client works the maximum out itself, from the synced component state
-     * ({@link io.github.pkeppeler.deepcharter.pod.PodComponents#STATE}).
+     * The pod's own lines: the four values and what the engine burns ({@link Kind#BASE}), then the slag the lining has,
+     * and whether the pod is stranded (#963). The hull is shown as points out of the most the pod's parts allow: the
+     * client works the maximum out itself, from the synced component state ({@link
+     * io.github.pkeppeler.deepcharter.pod.PodComponents#STATE}).
      */
     private static List<Line> statusLines(PodEntity pod) {
         HudLook look = HudLook.current();
@@ -103,8 +104,8 @@ public final class PodStatusHud {
     }
 
     /**
-     * What the engine burns now (#1438), under the fuel: the solid fuel still in the tank ({@link #solidLine}), which burns first, or else pump fuel; none for an
-     * empty tank.
+     * What the engine burns now (#1438), under the fuel: the solid fuel still in the tank ({@link #solidLine}), which
+     * burns first, or else pump fuel; none for an empty tank.
      */
     public static Optional<Component> burnsLine(PodEntity pod) {
         if (!(pod.fuel() > 0f)) {
@@ -113,7 +114,10 @@ public final class PodStatusHud {
         return solidLine(pod).or(() -> Optional.of(Component.translatable("hud.deepcharter.pod.burns_pump")));
     }
 
-    /** The solid fuel still in the tank, by name, and its litres rounded up, so the last of it never reads 0; none when the engine burns pump fuel. */
+    /**
+     * The solid fuel still in the tank, by name, and its litres rounded up, so the last of it never reads 0; none when
+     * the engine burns pump fuel.
+     */
     public static Optional<Component> solidLine(PodEntity pod) {
         return EngineSoot.solidLeft(pod)
                 .map(solid -> Component.translatable(
@@ -282,8 +286,8 @@ public final class PodStatusHud {
     }
 
     /**
-     * What a line of the readout is: one of the pod's standing values (the four, and what the engine burns, which the cockpit's plate draws itself and never drops),
-     * a note, or a warning (a cockpit lights a lamp for a warning).
+     * What a line of the readout is: one of the pod's standing values (the four, and what the engine burns, which the
+     * cockpit's plate draws itself and never drops), a note, or a warning (a cockpit lights a lamp for a warning).
      */
     public enum Kind {
         BASE,

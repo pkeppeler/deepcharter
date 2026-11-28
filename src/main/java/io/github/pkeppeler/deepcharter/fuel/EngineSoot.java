@@ -230,8 +230,8 @@ public final class EngineSoot {
         }
 
         /**
-         * The fuel's name in four letters or fewer, for the cockpit's FUEL tab (#1438), from {@code deepcharter.fuel.short.<item id>}: "MIX" for a mix, or a
-         * fuel a datapack added with no short name of its own.
+         * The fuel's name in four letters or fewer, for the cockpit's FUEL tab (#1438), from {@code
+         * deepcharter.fuel.short.<item id>}: "MIX" for a mix, or a fuel a datapack added with no short name of its own.
          */
         public Component shortName() {
             return fuel.map(id ->

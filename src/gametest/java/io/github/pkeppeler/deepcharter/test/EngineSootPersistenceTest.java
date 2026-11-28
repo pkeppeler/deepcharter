@@ -109,7 +109,9 @@ public class EngineSootPersistenceTest {
         }
     }
 
-    /** A pod saved before #1438 (version 1, no solid fuel's id) loads with its numbers, as solid fuel of no one name. */
+    /**
+     * A pod saved before #1438 (version 1, no solid fuel's id) loads with its numbers, as solid fuel of no one name.
+     */
     @GameTest
     public void aVersionOneSootStateLoadsWithItsNumbersAndNoFuelName(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);

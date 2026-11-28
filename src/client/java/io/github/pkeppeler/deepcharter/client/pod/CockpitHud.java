@@ -66,8 +66,9 @@ import org.jspecify.annotations.Nullable;
  * <p>While the pod sinks fast, a SINK plate hangs under the band's middle (#1432, {@link CockpitReading#sink}, coloured
  * by {@link #sinkColor}). It reads the depth gauge's signal, as the altimeter does. Its title is the plate's own, a bar
  * beside it, so it needs no tab.
- * <p>While solid fuel is left in the tank the plate says so on a row of its own, after the fuel's icon (#1438): it burns first, and it is what soots the engine.
- * Pump fuel, the usual, gets no row: a row across the plate always would take the status past its budget ({@code tools/cockpit_ribbon.py}).
+ * <p>While solid fuel is left in the tank the plate says so on a row of its own, after the fuel's icon (#1438): it
+ * burns first, and it is what soots the engine. Pump fuel, the usual, gets no row: a row across the plate always would
+ * take the status past its budget ({@code tools/cockpit_ribbon.py}).
  */
 public final class CockpitHud {
     /** How many warning lamps the Ribbon has: low fuel, low hull, burning, any other warning of the readout, and overloaded. */
@@ -550,9 +551,9 @@ public final class CockpitHud {
     }
 
     /**
-     * The title on {@code gauge}'s tab for {@code pod}: the gauge's word, except that the FUEL tab names what the engine burns (#1438), as {@link
-     * PodStatusHud#burnsLine} does: the short name of the solid fuel still in the tank, "PUMP" for pump fuel, and the plain "FUEL" for an empty tank, where
-     * nothing burns.
+     * The title on {@code gauge}'s tab for {@code pod}: the gauge's word, except that the FUEL tab names what the
+     * engine burns (#1438), as {@link PodStatusHud#burnsLine} does: the short name of the solid fuel still in the tank,
+     * "PUMP" for pump fuel, and the plain "FUEL" for an empty tank, where nothing burns.
      */
     public static Component title(Meter gauge, PodEntity pod) {
         if (gauge != Meter.FUEL || !(pod.fuel() > 0f)) {
@@ -563,7 +564,10 @@ public final class CockpitHud {
                 .orElseGet(() -> Component.translatable(PUMP_TITLE));
     }
 
-    /** The width of the text of {@code gauge}'s tab: the FUEL tab's is that of the widest title it can show, so it keeps its size as the title changes. */
+    /**
+     * The width of the text of {@code gauge}'s tab: the FUEL tab's is that of the widest title it can show, so it keeps
+     * its size as the title changes.
+     */
     private static int titleWidth(Font font, Meter gauge) {
         return (gauge == Meter.FUEL ? fuelTitles() : List.of(gauge.title()))
                 .stream().mapToInt(font::width).max().orElseThrow();
@@ -707,7 +711,10 @@ public final class CockpitHud {
         }
     }
 
-    /** One row of the plate: cells drawn side by side, {@link CockpitLook#tallyGap} apart. Only the tally's cells and the solid fuel's carry icons. */
+    /**
+     * One row of the plate: cells drawn side by side, {@link CockpitLook#tallyGap} apart. Only the tally's cells and
+     * the solid fuel's carry icons.
+     */
     public record Row(List<Cell> cells) {
         public static Row of(Line line) {
             return new Row(List.of(new Cell(line, null)));
@@ -728,9 +735,10 @@ public final class CockpitHud {
     }
 
     /**
-     * The rows of the plate: the tally on one row (hull, fuel and depth each in its gauge's colour after its gauge's icon, and the bay's ore count in the cargo colour
-     * after the {@link Icon#CART}), the solid fuel still in the tank after the fuel's icon, and under them every other line of the readout, so the
-     * numbers stay where they are as lines come and go.
+     * The rows of the plate: the tally on one row (hull, fuel and depth each in its gauge's colour after its gauge's
+     * icon, and the bay's ore count in the cargo colour after the {@link Icon#CART}), the solid fuel still in the tank
+     * after the fuel's icon, and under them every other line of the readout, so the numbers stay where they are as
+     * lines come and go.
      */
     public static List<Row> rows(PodEntity pod, CockpitReading reading, CockpitLook look, List<Line> readout) {
         boolean fuelLow = PodFuel.isLow(pod.fuel());

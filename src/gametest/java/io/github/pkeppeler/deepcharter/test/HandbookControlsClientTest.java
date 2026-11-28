@@ -236,8 +236,8 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The sheet after the cockpit's says the FUEL tab names the burning fuel and lists the abbreviations, each with what
-     * it stands for (#1438); the cockpit's own sheet has no room for them at the smallest GUI.
+     * The sheet after the cockpit's says the FUEL tab names the burning fuel and lists the abbreviations, each with
+     * what it stands for (#1438); the cockpit's own sheet has no room for them at the smallest GUI.
      */
     private static void theFuelTabSheetListsTheAbbreviations() {
         String page = String.join(" ", texts(screenOn(controlsPartOf("fuel_tab"), WIDTH, HEIGHT)));

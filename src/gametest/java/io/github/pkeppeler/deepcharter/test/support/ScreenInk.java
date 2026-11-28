@@ -27,8 +27,8 @@ public final class ScreenInk {
     }
 
     /**
-     * How many screen pixels of the GUI rectangle ({@code left}, {@code top}, {@code width} x {@code height}) at GUI scale {@code scale} are near
-     * {@code color}.
+     * How many screen pixels of the GUI rectangle ({@code left}, {@code top}, {@code width} x {@code height}) at GUI
+     * scale {@code scale} are near {@code color}.
      */
     public static int count(BufferedImage shot, int scale, int color, int left, int top, int width, int height) {
         int count = 0;

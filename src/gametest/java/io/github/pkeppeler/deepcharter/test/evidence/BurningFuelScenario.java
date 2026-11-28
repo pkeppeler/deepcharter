@@ -38,10 +38,12 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "burning-fuel" (#1438), beside the colony's pump: the pilot feeds the pod three charcoal and the cockpit's plate says BURNING CHARCOAL 3 L;
- * the engine soots past the grace and the one-time line names the cause; the charcoal burns out and the plate's row goes, the plain readout saying BURNING PUMP
- * FUEL; then, with charcoal fed again and a sooted engine, the pump's screen says both after FILL UP. Each still at GUI scale 2 and 1, the cockpit's with a zoom of
- * the left gauges (the FUEL tab names the burning fuel) and of the plate, each eight times, and the plain readout's on a GUI too small for the Ribbon.
+ * Evidence scenario "burning-fuel" (#1438), beside the colony's pump: the pilot feeds the pod three charcoal and the
+ * cockpit's plate says BURNING CHARCOAL 3 L; the engine soots past the grace and the one-time line names the cause; the
+ * charcoal burns out and the plate's row goes, the plain readout saying BURNING PUMP FUEL; then, with charcoal fed
+ * again and a sooted engine, the pump's screen says both after FILL UP. Each still at GUI scale 2 and 1, the cockpit's
+ * with a zoom of the left gauges (the FUEL tab names the burning fuel) and of the plate, each eight times, and the
+ * plain readout's on a GUI too small for the Ribbon.
  */
 public class BurningFuelScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 8;
@@ -239,7 +241,10 @@ public class BurningFuelScenario extends EvidenceScenario {
         context.runOnClient(client -> client.options.guiScale().set(2));
     }
 
-    /** The ribbon's left gauges and their tabs, from the FUEL tab to the LOAD tab, eight times: the FUEL tab names what burns (#1438). */
+    /**
+     * The ribbon's left gauges and their tabs, from the FUEL tab to the LOAD tab, eight times: the FUEL tab names what
+     * burns (#1438).
+     */
     private void gaugesZoom(ClientGameTestContext context, String still) {
         int[] crop = context.computeOnClient(client -> {
             CockpitLook look = CockpitLook.current();
@@ -257,7 +262,10 @@ public class BurningFuelScenario extends EvidenceScenario {
         zoomStill(context, still, still + "-zoom-gauges", crop[0], 0, crop[1], crop[2]);
     }
 
-    /** The plain readout, which a GUI under the Ribbon's 320 x 240 shows: 284 x 160 here, the evidence window at GUI scale 3. */
+    /**
+     * The plain readout, which a GUI under the Ribbon's 320 x 240 shows: 284 x 160 here, the evidence window at GUI
+     * scale 3.
+     */
     private void plainStill(ClientGameTestContext context, String name) {
         context.runOnClient(client -> client.getWindow().setGuiScale(PLAIN_GUI_SCALE));
         try {

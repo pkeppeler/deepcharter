@@ -36,9 +36,9 @@ import net.minecraft.server.level.ServerPlayer;
  * <p>The fuel goes into the pod parked at the pump (see {@link Terminals#parkedPods}). Selling clears Stranded, because the pod has fuel.
  * The screen never decides: it shows what it can see and the server checks every press.
  *
- * <p>Under its header the pump's screen says what a fill does not change ({@link #notices}, #1438): solid fuel still in that pod's tank,
- * which burns first, and soot that only a service clears. The view the server sends after each press carries them, so they stand there
- * as the pod is filled.
+ * <p>Under its header the pump's screen says what a fill does not change ({@link #notices}, #1438): solid fuel still in
+ * that pod's tank, which burns first, and soot that only a service clears. The view the server sends after each press
+ * carries them, so they stand there as the pod is filled.
  */
 public final class FuelPump {
     public static final Identifier BUY = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "buy_fuel");
@@ -72,8 +72,8 @@ public final class FuelPump {
 
     /**
      * At a fuel pump, about the pod it fills: the solid fuel still in its tank, which burns before the pump's, and soot
-     * past the grace, which a fill does not clear. Nothing for a player with no charter, which {@link #sell} refuses. Read only through the safe
-     * accessors: unreadable soot says nothing.
+     * past the grace, which a fill does not clear. Nothing for a player with no charter, which {@link #sell} refuses.
+     * Read only through the safe accessors: unreadable soot says nothing.
      */
     private static List<Component> notices(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
