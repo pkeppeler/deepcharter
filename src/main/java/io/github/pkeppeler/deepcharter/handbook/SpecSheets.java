@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.handbook;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
@@ -81,7 +82,7 @@ public final class SpecSheets {
         }
         for (OreType ore : OreType.values()) {
             if (ore.itemId().equals(id) || ore.blockId().equals(id)) {
-                ratings.add(rating("worth", "dollars", money(ore.value())));
+                ratings.add(rating("worth", "dollars", money(OutpostRates.colonyOrePrice(ore))));
             }
         }
         if (id.getPath().equals("reserve_tank")) {
@@ -159,15 +160,17 @@ public final class SpecSheets {
             case DYNAMITE -> ratings.add(rating("clears", "cube", cube(tuning.dynamiteRadius())));
             case PLASTIC_EXPLOSIVES -> ratings.add(rating("clears", "cube", cube(tuning.plasticRadius())));
             case BLASTING_CHARGE -> {
-                ratings.add(rating("clears", "slabs", tuning.chargeDepth()));
+                ratings.add(rating("clears_below", "slabs", tuning.chargeDepth()));
+                ratings.add(rating("clears_ahead", "slabs", tuning.chargeSideDepth()));
                 ratings.add(rating("fuse", "seconds", number(tuning.chargeFuseTicks() / 20f)));
             }
             case SHAPED_CHARGE -> {
-                ratings.add(rating("clears", "slabs", tuning.shapedDepth()));
+                ratings.add(rating("clears_below", "slabs", tuning.shapedDepth()));
+                ratings.add(rating("clears_ahead", "slabs", tuning.shapedSideDepth()));
                 ratings.add(rating("fuse", "seconds", number(tuning.chargeFuseTicks() / 20f)));
             }
             case QUANTUM_TELEPORTER ->
-                ratings.add(rating("scatter", "blocks", number((float) tuning.quantumScatter())));
+                ratings.add(rating("scatter", "metres", number((float) tuning.quantumScatter())));
             case AIR_CANISTER -> ratings.add(rating("adds", "seconds", number(SuitTuning.DEFAULT.canisterSeconds())));
             case MATTER_TRANSMITTER, TETHER, THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE, BOLT_DRIVER, BOLT -> {}
         }
