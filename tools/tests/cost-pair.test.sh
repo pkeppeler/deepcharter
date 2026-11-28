@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Tests tools/cost-pair.sh: the A B B A order of the two trees, one pool file per tree, the base checked out at the ref
-# and removed after, the build of both before the first run, a base run that fails but wrote its readings kept, a run
-# with no readings stopping the session, a reused pool refused, and the judge's exit status passed on. It runs in a
-# temp git repo whose tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
+# Tests tools/cost-pair.sh: the base is the merge base of HEAD and the ref, the A B B A order of the two trees, one pool
+# file per tree, the build of both before the first run, the base worktree removed after, a LOADED pair cut and run
+# again (and a machine LOADED three times refused), a base run that fails but wrote its readings kept while a failing
+# branch run stops the session, a run with no readings stopping the session, a reused pool refused, odd counts refused,
+# the body line for a clean tree only, and the judge's exit status passed on. It runs in a temp git repo whose
+# tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -19,20 +21,28 @@ check() { # check <description> <condition-result: 0 = ok>
 same() { # same <description> <actual> <expected>
   if [[ $2 == "$3" ]]; then check "$1" 0; else check "$1 (got '$2', want '$3')" 1; fi
 }
+has() { # has <description> <fixed text>: in the last run's output
+  if grep -qF -- "$2" "$work/out"; then check "$1" 0; else check "$1 (no '$2' in the output)" 1; fi
+}
 
 repo=$work/repo
 mkdir -p "$repo/tools"
 cp "$tools/cost-pair.sh" "$tools/py" "$repo/tools/"
 cp "$tools/../.python-version" "$repo/"
-# The stub run logs which tree ran (its marker file), its rounds, worlds and pool, and appends one reading line to
-# the pool unless STUB_NO_READINGS names that tree. STUB_FAIL_TREE makes that tree's run exit 1 after writing.
+# The stub run logs which tree ran (its marker file), its rounds, worlds and pool, and appends one reading line to the
+# pool unless STUB_NO_READINGS names that tree. STUB_FAIL_TREE makes that tree's run exit 1 after writing. STUB_LOADED
+# lists the run numbers (1 = the first run of the session) whose cost-run line says LOADED.
 cat >"$repo/tools/cost-run.sh" <<'S'
 #!/usr/bin/env bash
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 side=$(cat "$here/side")
 echo "$side $2 ${*:3} $(basename "$DEEPCHARTER_CAMPAIGN_COST_POOL") wait=$DEEPCHARTER_COST_WAIT" >> "$STUB_LOG"
+n=$(grep -vc '^build' "$STUB_LOG")
+verdict=quiet
+[[ " ${STUB_LOADED:-} " == *" $n "* ]] && verdict=LOADED
+echo "[cost-run] worlds: $2 rounds, run 1 of 1, foreign CPU peak 1% ($verdict), exit 0"
 [[ ${STUB_NO_READINGS:-} == "$side" ]] && exit 4
-echo "reading" >> "$DEEPCHARTER_CAMPAIGN_COST_POOL"
+echo "reading $n" >> "$DEEPCHARTER_CAMPAIGN_COST_POOL"
 [[ ${STUB_FAIL_TREE:-} == "$side" ]] && exit 1
 exit 0
 S
@@ -42,19 +52,29 @@ echo "build $(cat side) $*" >> "$STUB_LOG"
 S
 cat >"$repo/tools/cost_pair.py" <<'S'
 import sys
-PAIRS = 3
+PAIRS = 4
 if __name__ == "__main__":
     print("judge", *[p.rsplit("/", 1)[1] for p in sys.argv[1:]])
-    sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()) if len(sys.argv) > 2 else 0)
+    sys.exit(int(open(sys.argv[1].rsplit("/", 1)[0] + "/judge-status").read()))
 S
 echo base >"$repo/side"
 chmod +x "$repo/tools/cost-run.sh" "$repo/gradlew" "$repo/tools/cost-pair.sh"
-git -C "$repo" init --quiet
-git -C "$repo" -c user.email=t@t -c user.name=t add -A
-git -C "$repo" -c user.email=t@t -c user.name=t commit --quiet -m base
-git -C "$repo" tag base
-# The branch is the same checkout with its marker changed (uncommitted, as a dirty tree is measured too).
+gitc() { git -C "$repo" -c user.email=t@t -c user.name=t "$@"; }
+gitc init --quiet
+gitc add -A
+gitc commit --quiet -m base
+gitc tag base
+# The ref moves on past the merge base; the branch is a commit of its own on the merge base.
+gitc checkout --quiet -b later
+echo later >"$repo/later.txt"
+gitc add later.txt
+gitc commit --quiet -m later
+gitc checkout --quiet base
+gitc checkout --quiet -b branch
 echo branch >"$repo/side"
+gitc commit --quiet -am branch
+base_sha=$(git -C "$repo" rev-parse base)
+branch_sha=$(git -C "$repo" rev-parse HEAD)
 
 run() { # run <judge status> <args...>: sets status; output in $work/out
   status=0
@@ -63,49 +83,71 @@ run() { # run <judge status> <args...>: sets status; output in $work/out
   mkdir -p "$work/pools"
   echo "$1" >"$work/pools/judge-status"
   shift
-  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base base --out "$work/pools" "$@" >"$work/out" 2>&1 || status=$?
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --out "$work/pools" "$@" >"$work/out" 2>&1 || status=$?
 }
+runs() { grep -v '^build' "$work/log" | cut -d' ' -f1 | tr '\n' ' '; }
 
-run 0 --rounds 4 campaign_layer_1 campaign_layer_1_floor
+run 0 --rounds 4 --pairs 2 campaign_layer_1 campaign_layer_1_floor
 same "within: exit 0" "$status" 0
+has "the base is the merge base of HEAD and the ref, not the ref's tip" "base: the merge base $base_sha of HEAD and later"
 same "both trees build first, base first" "$(grep '^build' "$work/log" | cut -d' ' -f2 | tr '\n' ' ')" "base branch "
-same "the runs go A B B A A B" "$(grep -v '^build' "$work/log" | cut -d' ' -f1 | tr '\n' ' ')" \
-  "base branch branch base base branch "
+same "the runs go A B B A" "$(runs)" "base branch branch base "
 same "each run takes the rounds and worlds" "$(sed -n 3p "$work/log")" \
   "base 4 campaign_layer_1 campaign_layer_1_floor base.tsv wait=600"
 same "the branch's pool is its own" "$(sed -n 4p "$work/log" | cut -d' ' -f5)" "branch.tsv"
-same "three readings in each pool" "$(wc -l <"$work/pools/base.tsv" | tr -d ' ') $(wc -l <"$work/pools/branch.tsv" | tr -d ' ')" "3 3"
-grep -qx "judge base.tsv branch.tsv" "$work/out"
-check "the judge reads base then branch" $?
+same "two readings in each pool" "$(wc -l <"$work/pools/base.tsv" | tr -d ' ') $(wc -l <"$work/pools/branch.tsv" | tr -d ' ')" "2 2"
+has "the judge reads base then branch" "judge base.tsv branch.tsv"
+has "a clean tree gets the body line" "Body line: Cost pair (${branch_sha:0:12}): every band within, 2 pairs against ${base_sha:0:12}"
 same "the base worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
 
-run 0 --pairs 2
-same "--pairs 2 runs four" "$(grep -vc '^build' "$work/log")" 4
-same "the default worlds are every window and floor" "$(sed -n 3p "$work/log")" \
-  "base 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor base.tsv wait=600"
-run 1
+run 0
+same "the judge's PAIRS is the default count" "$(grep -vc '^build' "$work/log")" 8
+same "the default worlds are every window and floor and the reference" "$(sed -n 3p "$work/log")" \
+  "base 6 campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor tall_layer tall_layer_floor base.tsv wait=600"
+
+run 1 --pairs 2
 same "a band over: exit 1" "$status" 1
-run 2
+has "and the accepted-cost line to complete" "Cost pair (${branch_sha:0:12}): over, accepted: <why"
+run 2 --pairs 2
 same "not judged: exit 2" "$status" 2
+if grep -q "Body line" "$work/out"; then check "not judged: no body line" 1; else check "not judged: no body line" 0; fi
 
-STUB_FAIL_TREE=base run 0
+STUB_LOADED="2" run 0 --pairs 2
+same "a LOADED pair runs again" "$(runs)" "base branch base branch branch base "
+same "and its readings are cut" "$(tr '\n' ' ' <"$work/pools/base.tsv")|$(tr '\n' ' ' <"$work/pools/branch.tsv")" \
+  "reading 3 reading 6 |reading 4 reading 5 "
+has "and says so" "pair 1 had a LOADED run"
+STUB_LOADED="1 3 5" run 0 --pairs 2
+same "three LOADED attempts stop the session" "$status" 3
+has "and say the machine is not quiet" "LOADED three times"
+
+STUB_FAIL_TREE=base run 0 --pairs 2
 same "a failing base run with readings is kept" "$status" 0
-grep -q "exited 1; its readings are kept" "$work/out"
-check "and says so" $?
+has "and says so" "the base run exited 1; its readings are kept"
+STUB_FAIL_TREE=branch run 0 --pairs 2
+same "a failing branch run stops the session" "$status" 1
+same "at the first branch run" "$(runs)" "base branch "
 
-STUB_NO_READINGS=branch run 0
+STUB_NO_READINGS=branch run 0 --pairs 2
 same "a run with no readings stops with its status" "$status" 4
-same "after the first branch run" "$(grep -vc '^build' "$work/log")" 2
 same "and still removes the worktree" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+
+echo dirty >"$repo/side"
+run 0 --pairs 2
+has "a dirty tree gets no body line" "uncommitted changes, so there is no body line"
+echo branch >"$repo/side"
 
 status=0
 echo old >"$work/pools/base.tsv"
-STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base base --out "$work/pools" >"$work/out" 2>&1 || status=$?
+STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
 same "a used pool is refused" "$status" 2
 
-status=0
-"$repo/tools/cost-pair.sh" --pairs x >"$work/out" 2>&1 || status=$?
-same "a bad count is a usage error" "$status" 2
+for bad in "--pairs x" "--pairs 3" "--rounds 5"; do
+  status=0
+  # shellcheck disable=SC2086 # the flags are the words
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" $bad >"$work/out" 2>&1 || status=$?
+  same "'$bad' is a usage error" "$status" 2
+done
 
 if [[ $failures -gt 0 ]]; then
   echo "$failures failed"

@@ -11,14 +11,17 @@ For each band (a world W with a floor W_floor in both pools, besides the referen
 CPU per filled row is (mean(W) - mean(W_floor)) / (rows of W - rows of W_floor) over that run's own rounds, and the
 pair's ratio is the branch run's marginal over the base run's. A mean, not a median: the rounds alternate the order
 the worlds start in, a world reads several percent dearer in one order than the other, and the mean of an even
-number of rounds weighs both orders alike in both trees, where a median picks a middle pair of either (ADR 0124). The gate's statistic is the geometric mean of the
-pairs' ratios: a band is over when it is above LIMIT. A band only the branch has is new and has no base to pair with:
-it is held to ADR 0086's rule on the branch's own runs (the one-sided 90% lower bound of the runs' ratios to the
-reference over BAR), so its pool needs the reference worlds. The reference's ratio of every band is printed when the
-pools hold it, as a tracked figure.
+number of rounds weighs both orders alike in both trees, where a median picks a middle pair of either (ADR 0124).
 
-Exit status: 0 when every band is within, 1 when one is over, 2 when the pools cannot be judged (too few pairs,
-pools that do not pair, a new band with no reference). Every band's line prints before the exit.
+A band is over when either holds:
+- the geometric mean of its pairs' ratios is above LIMIT (the paired gate: no PR makes a band dearer than main);
+- the one-sided 90% lower bound of the branch runs' own ratios to the reference (tall_layer, over its floor) is above
+  the band's ceiling, CEILINGS or else CEILING (a loose absolute bar, so that 1.05x a PR cannot creep up unseen).
+A band only the branch has is new and has no base to pair with: it is held to ADR 0086's BAR on the same lower bound
+instead of the ceiling. The branch pool needs the reference worlds; the reference's pooled ratio is printed as well.
+
+Exit status: 0 when every band is within, 1 when one is over, 2 when the pools cannot be judged (too few or an odd
+number of pairs, pools that do not pair, a band the branch lost, no reference). Every band's line prints first.
 """
 
 import math
@@ -33,6 +36,11 @@ LIMIT = 1.05
 PAIRS = 8
 # ADR 0086's bar on the reference ratio, which only a new band is still held to.
 BAR = 1.15
+# The absolute ceiling on a band's ratio to the reference: about 15% over the dearest unratcheted band on main (layer
+# 3 at about 1.2x), so the reference's swing between sessions (about 13%) does not reach it (ADR 0124).
+CEILING = 1.40
+# A band over CEILING on main keeps ADR 0086's ratchet ceiling (its measured 1.597x plus 15%) as its own.
+CEILINGS = {"campaign_layer_2": 1.837}
 REFERENCE = "tall_layer"
 FLOOR = "_floor"
 # One-sided 90% Student t for 1 to 9 degrees of freedom (BandCost.T90), and the 10-or-more value.
@@ -128,6 +136,14 @@ def check_pairs(base, branch):
         raise Unjudged(f"the pools hold {len(base.runs)} and {len(branch.runs)} runs: a run of each tree to a pair")
     if len(base.runs) < PAIRS:
         raise Unjudged(f"{len(base.runs)} pairs; the gate judges {PAIRS} or more (tools/cost-pair.sh --pairs {PAIRS})")
+    if len(base.runs) % 2:
+        raise Unjudged(f"{len(base.runs)} pairs: an even number, so A B B A puts each tree first as often")
+    lost = sorted(set(base.bands()) - set(branch.bands()))
+    if lost:
+        raise Unjudged(f"the branch has no readings of {', '.join(lost)}: measure every band the base has")
+    if not branch.has_reference():
+        raise Unjudged(f"the branch pool has no {REFERENCE} and {REFERENCE}{FLOOR}: the ceiling and a new band's bar"
+                       " are judged on them")
     for world in base.worlds & branch.worlds:
         if base.heights[world] != branch.heights[world]:
             raise Unjudged(f"{world} is {base.heights[world]} rows in the base and {branch.heights[world]} in the branch")
@@ -149,35 +165,25 @@ def judge(base, branch, limit=LIMIT):
     lines = []
     over = False
     for band in branch.bands():
-        tracked = ""
-        if branch.has_reference():
-            tracked = f"; {REFERENCE} ratio (tracked) {reference_ratio(branch, band):.3f}x"
-            if base.has_reference() and band in base.worlds:
-                tracked += f", base {reference_ratio(base, band):.3f}x"
+        per_run = [branch.marginal(run, band) / branch.marginal(run, REFERENCE) for run in branch.runs]
+        bound = lower_bound(per_run)
+        tracked = f"{REFERENCE} ratio {reference_ratio(branch, band):.3f}x pooled, at least {bound:.3f}x"
         if band not in base.bands():
-            if not branch.has_reference():
-                raise Unjudged(f"{band} is new (the base has no {band} and {band}{FLOOR}), so it is held to ADR 0086's"
-                               f" bar on {REFERENCE}: measure {REFERENCE} and {REFERENCE}{FLOOR} too")
-            per_run = [branch.marginal(run, band) / branch.marginal(run, REFERENCE) for run in branch.runs]
-            bound = lower_bound(per_run)
-            verdict = "over" if bound > BAR else "within"
-            over |= bound > BAR
-            lines.append(f"{band}: new band, {REFERENCE} ratio at least {bound:.3f}x of {BAR:.2f}x ({verdict})")
+            band_over = bound > BAR
+            over |= band_over
+            lines.append(f"{band}: new band, {tracked} of {BAR:.2f}x ({'over' if band_over else 'within'})")
             continue
+        ceiling = CEILINGS.get(band, CEILING)
         ratios = [branch.marginal(b, band) / base.marginal(a, band) for a, b in zip(base.runs, branch.runs)]
         logs = [math.log(r) for r in ratios]
         geo = math.exp(statistics.fmean(logs))
-        spread = statistics.stdev(logs) if len(logs) > 1 else 0.0
-        verdict = "over" if geo > limit else "within"
-        over |= geo > limit
+        band_over = geo > limit or bound > ceiling
+        over |= band_over
         lines.append(
             f"{band}: {geo:.3f}x the base per filled row (geometric mean of {len(ratios)} pairs, of {limit:.2f}x;"
-            f" pairs {' '.join(f'{r:.3f}' for r in ratios)}; sd of log {spread:.3f};"
-            f" pooled {branch.pooled_marginal(band):.4f} over {base.pooled_marginal(band):.4f} ms per column per row)"
-            f"{tracked} ({verdict})")
-    for band in base.bands():
-        if band not in branch.bands():
-            lines.append(f"{band}: the base's only, not judged")
+            f" pairs {' '.join(f'{r:.3f}' for r in ratios)}; sd of log {statistics.stdev(logs):.3f};"
+            f" pooled {branch.pooled_marginal(band):.4f} over {base.pooled_marginal(band):.4f} ms per column per row);"
+            f" {tracked} of the {ceiling:.3f}x ceiling ({'over' if band_over else 'within'})")
     return lines, over
 
 
