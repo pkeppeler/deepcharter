@@ -68,8 +68,7 @@ final class Consumables {
             case PLASTIC_EXPLOSIVES -> blast(pod, tuning.plasticRadius(), DeepSound.DRILL_PLASTIC);
             case BLASTING_CHARGE -> PodCharge.set(pod, tuning, PodCharge.Kind.BLASTING);
             case SHAPED_CHARGE -> PodCharge.set(pod, tuning, PodCharge.Kind.SHAPED);
-            // enum-default: only the four explosives reach here, from pilot's switch; any other is a bug, refused
-            // loudly
+            // enum-default: only the four explosives reach here, from pilot's switch; any other is a bug
             default -> throw new IllegalStateException(explosive + " is not an explosive");
         };
     }

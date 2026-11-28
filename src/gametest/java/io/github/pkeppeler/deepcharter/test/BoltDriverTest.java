@@ -842,8 +842,7 @@ public class BoltDriverTest {
             if (startedAt[0] < 0) {
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(corridor.stand(11));
-                // It stands on the corridor floor but has not ticked to learn it: in flight the dynamite would drop
-                // (#1644).
+                // On the floor but not yet ticked to learn it: in flight the dynamite would drop (#1644).
                 pod.setOnGround(true);
                 level.addFreshEntity(pod);
                 pilot.player().startRiding(pod, true, false);
@@ -1085,8 +1084,7 @@ public class BoltDriverTest {
                 charter(helper, stranger);
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(corridor.stand(7));
-                // It stands on the corridor floor but has not ticked to learn it: in flight the dynamite would drop
-                // (#1644).
+                // On the floor but not yet ticked to learn it: in flight the dynamite would drop (#1644).
                 pod.setOnGround(true);
                 level.addFreshEntity(pod);
                 pilot.player().startRiding(pod, true, false);
