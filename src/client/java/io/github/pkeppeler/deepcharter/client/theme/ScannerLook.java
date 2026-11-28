@@ -94,14 +94,14 @@ public record ScannerLook(
         int rockGrainLevels,
         Locator locator) {
     /**
-     * The wreck locator's panel (#1676): a title tab that names its key and, open, a dial and two lines under it. Lengths
-     * are GUI pixels.
+     * The wreck locator's panel (#1676): a title tab that names its key and, open, a dial and two lines under it.
+     * Lengths are GUI pixels.
      *
      * @param dialPixels the dial's side, odd so the needle has a middle pixel
      * @param pad space between the panel's edge and what it holds
      * @param gap space between the dial and its lines, and between the panel and the scanner
-     * @param cockpitDrop how far below the top of the cockpit's scanner bezel the panel's top sits, clear of the gauges'
-     *     titles under the Ribbon
+     * @param cockpitDrop how far below the top of the cockpit's scanner bezel the panel's top sits, clear of the
+     *     gauges' titles under the Ribbon
      * @param backColor the panel's face
      * @param frameColor the one-pixel frame round it
      * @param titleColor the title and its key

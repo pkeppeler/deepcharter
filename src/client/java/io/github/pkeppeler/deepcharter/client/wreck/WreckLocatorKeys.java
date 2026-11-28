@@ -7,8 +7,8 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 
 /**
- * The wreck locator's key (#1676): N folds its panel to the title tab and opens it again. It works for anyone aboard a pod
- * whose locator is fitted, with no screen open; elsewhere it does nothing, as the panel is not there.
+ * The wreck locator's key (#1676): N folds its panel to the title tab and opens it again. It works for anyone aboard a
+ * pod whose locator is fitted, with no screen open; elsewhere it does nothing, as the panel is not there.
  */
 public final class WreckLocatorKeys {
     public static final KeyMapping TOGGLE = new KeyMapping(

@@ -31,9 +31,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 
 /**
- * Server GameTests for the wreck locator (#1676), in layer 1. Each test has its own X, at least 700 blocks from the next, so no
- * test's wrecks are in another's reach (tier 2 reaches 256). The locating Mole stands at ({@code x}, {@link #FEET}, {@link #Z});
- * the wrecks lie at offsets from it. Wrecks are Moles at hull 0, which become wrecks as they enter the world.
+ * Server GameTests for the wreck locator (#1676), in layer 1. Each test has its own X, at least 700 blocks from the
+ * next, so no test's wrecks are in another's reach (tier 2 reaches 256). The locating Mole stands at ({@code x}, {@link
+ * #FEET}, {@link #Z}); the wrecks lie at offsets from it. Wrecks are Moles at hull 0, which become wrecks as they enter
+ * the world.
  */
 public class WreckLocatorTest {
     private static final AtomicInteger OWNERS = new AtomicInteger();
@@ -55,7 +56,9 @@ public class WreckLocatorTest {
                 .id();
     }
 
-    /** A Mole at the site's middle with a locator of {@code tier} (0 for none), registered to {@code owner}'s charter. */
+    /**
+     * A Mole at the site's middle with a locator of {@code tier} (0 for none), registered to {@code owner}'s charter.
+     */
     private static PodEntity locating(GameTestHelper helper, ServerLevel level, int x, int tier, MockPlayer owner) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(x + 0.5, FEET, Z + 0.5);
@@ -84,8 +87,10 @@ public class WreckLocatorTest {
         return pod;
     }
 
-    /** Loads the columns of the site and of every offset, then runs {@code body} with the level and a list to put pods in,
-     * discards those pods and succeeds. */
+    /**
+     * Loads the columns of the site and of every offset, then runs {@code body} with the level and a list to put pods
+     * in, discards those pods and succeeds.
+     */
     private static void site(
             GameTestHelper helper, int x, List<BlockPos> offsets, BiConsumer<ServerLevel, List<Entity>> body) {
         ServerLevel level = TestLayers.level(helper, 1);

@@ -28,9 +28,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "wreck-locator" (#1676): a pilot in a Mole with a scanner and a tier 1 wreck locator, in a room in
- * layer 1. The charter's own lost Mole lies in a pocket 17 blocks east, 18 north and 10 down. The panel beside the scanner
- * points to it (NE, 25 m across, DOWN 10 m); the locator's key folds the panel to its title and opens it again; with the
- * wreck gone the panel says no wreck is in reach.
+ * layer 1. The charter's own lost Mole lies in a pocket 17 blocks east, 18 north and 10 down. The panel beside the
+ * scanner points to it (NE, 25 m across, DOWN 10 m); the locator's key folds the panel to its title and opens it again;
+ * with the wreck gone the panel says no wreck is in reach.
  */
 public class WreckLocatorScenario extends EvidenceScenario {
     private static final int X = 6100;
@@ -141,8 +141,8 @@ public class WreckLocatorScenario extends EvidenceScenario {
     }
 
     /**
-     * Waits out the transmissions that boarding fires (each is cut short), then clears the toasts, the chat's wreck report
-     * and the dismount hint, and records a few frames.
+     * Waits out the transmissions that boarding fires (each is cut short), then clears the toasts, the chat's wreck
+     * report and the dismount hint, and records a few frames.
      */
     private void settle(ClientGameTestContext context) {
         for (int round = 0; round < 10; round++) {

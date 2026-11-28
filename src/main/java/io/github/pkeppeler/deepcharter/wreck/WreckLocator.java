@@ -28,8 +28,8 @@ import net.minecraft.world.phys.AABB;
  * down it lies. Tier 1 finds only the wrecks of the pod's own charter, tier 2 any charter's (reaches in {@link
  * WreckTuning}). It never points to the story Prospector, PROSPECTOR-0002, which the Notes lead to.
  *
- * <p>It reads only wrecks the server already has: the loaded ones, live, and the ones {@link WreckSightings} noted where
- * they were last seen. It never loads a chunk to look. With nothing in reach it says so ({@link Reading#NONE}).
+ * <p>It reads only wrecks the server already has: the loaded ones, live, and the ones {@link WreckSightings} noted
+ * where they were last seen. It never loads a chunk to look. With nothing in reach it says so ({@link Reading#NONE}).
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
@@ -134,8 +134,8 @@ public final class WreckLocator {
     }
 
     /**
-     * Server only: the nearest wreck the pod's locator finds now, or {@link Reading#NONE}. Never loads a chunk: it reads
-     * the loaded wrecks and the noted places of the ones that are not loaded.
+     * Server only: the nearest wreck the pod's locator finds now, or {@link Reading#NONE}. Never loads a chunk: it
+     * reads the loaded wrecks and the noted places of the ones that are not loaded.
      */
     public static Reading locate(ServerLevel level, PodEntity pod) {
         int tier = tier(pod);

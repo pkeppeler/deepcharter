@@ -67,8 +67,8 @@ public final class ScannerHud {
     }
 
     /**
-     * The plain panel's box on a GUI {@code guiWidth} x {@code guiHeight}, as {@link #extract} draws it: empty when there is no
-     * map, or the cockpit draws it in its window instead. The wreck locator's panel sits beside it.
+     * The plain panel's box on a GUI {@code guiWidth} x {@code guiHeight}, as {@link #extract} draws it: empty when
+     * there is no map, or the cockpit draws it in its window instead. The wreck locator's panel sits beside it.
      */
     public static Optional<HudKeepClear.Rect> plainBox(Minecraft client, int guiWidth, int guiHeight) {
         ScanSlice scanned = slice;

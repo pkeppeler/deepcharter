@@ -146,7 +146,10 @@ public final class WreckSightings extends SavedData {
         }
     }
 
-    /** The world's sightings if they are readable; otherwise empty, after logging that once. Never throws. Server thread. */
+    /**
+     * The world's sightings if they are readable; otherwise empty, after logging that once. Never throws. Server
+     * thread.
+     */
     static Optional<WreckSightings> readable(MinecraftServer server) {
         WreckSightings sightings = server.getDataStorage().computeIfAbsent(TYPE);
         return sightings.state.isReadable() ? Optional.of(sightings) : Optional.empty();

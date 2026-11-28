@@ -26,11 +26,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 
 /**
- * Client GameTest for the wreck locator's panel (#1676). A seated pilot whose Mole has a scanner and a tier 1 locator, with
- * their charter's wreck 30 blocks east, 40 north and 12 down, sees a small panel beside the scanner that reads NE, 50 m across
- * and 12 m down. On the cockpit's two smallest GUIs it stays inside the GUI and clear of everything else the HUD keeps clear
- * of. The locator's key, pressed through the real input path, folds it to its title tab and opens it again, and the title names
- * the key as the player's bindings have it. With the wreck gone the panel says nothing is in reach.
+ * Client GameTest for the wreck locator's panel (#1676). A seated pilot whose Mole has a scanner and a tier 1 locator,
+ * with their charter's wreck 30 blocks east, 40 north and 12 down, sees a small panel beside the scanner that reads NE,
+ * 50 m across and 12 m down. On the cockpit's two smallest GUIs it stays inside the GUI and clear of everything else
+ * the HUD keeps clear of. The locator's key, pressed through the real input path, folds it to its title tab and opens
+ * it again, and the title names the key as the player's bindings have it. With the wreck gone the panel says nothing is
+ * in reach.
  */
 public class WreckLocatorClientTest implements FabricClientGameTest {
     private static final int[][] GUIS = {{320, 240}, {427, 240}};
@@ -128,8 +129,8 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The panel's box on each of the cockpit's smallest GUIs: inside the GUI, clear of everything else the HUD keeps clear of,
-     * no bigger than the scanner's bezel. Returns its height on the smallest.
+     * The panel's box on each of the cockpit's smallest GUIs: inside the GUI, clear of everything else the HUD keeps
+     * clear of, no bigger than the scanner's bezel. Returns its height on the smallest.
      */
     private static int expectClear(ClientGameTestContext context, boolean open) {
         return context.computeOnClient(client -> {

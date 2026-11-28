@@ -3,11 +3,12 @@ package io.github.pkeppeler.deepcharter.wreck;
 import java.util.List;
 
 /**
- * Tunables for the wreck feature, read as {@code WreckTuning.DEFAULT.thing()}. Add one
- * component per tunable and give it its value where {@code DEFAULT} is built.
+ * Tunables for the wreck feature, read as {@code WreckTuning.DEFAULT.thing()}. Add one component per tunable and give
+ * it its value where {@code DEFAULT} is built.
  *
  * @param locatorRanges the wreck locator's reach in blocks, straight-line from the pod, for tiers 1 and up (#1676)
- * @param locatorOwnOnlyTiers the locator tiers that find only the wrecks of the pod's own charter; the tiers above find any
+ * @param locatorOwnOnlyTiers the locator tiers that find only the wrecks of the pod's own charter; the tiers above find
+ *     any
  * @param locatorScanTicks ticks between two readings of a locator
  */
 public record WreckTuning(List<Integer> locatorRanges, int locatorOwnOnlyTiers, int locatorScanTicks) {

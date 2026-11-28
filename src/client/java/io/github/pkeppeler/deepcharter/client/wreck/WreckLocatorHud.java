@@ -23,11 +23,11 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The wreck locator's panel (#1676), beside the scanner: in the cockpit left of the scanner's bezel, under the Ribbon;
- * on the plain HUD left of the scanner's map, or at top right with no scanner. Open, it holds a dial whose needle points to
- * the nearest wreck (up is the way the pod faces, marked by a tick), the compass point and the metres across to it, and
- * how many metres down or up it lies; with nothing in reach it says so and names the reach. Folded, it is a title tab. The
- * title names the locator's key as the player has bound it ({@link WreckLocatorKeys}). Anyone aboard a pod with a
- * locator sees it, as everyone aboard sees the scanner.
+ * on the plain HUD left of the scanner's map, or at top right with no scanner. Open, it holds a dial whose needle
+ * points to the nearest wreck (up is the way the pod faces, marked by a tick), the compass point and the metres across
+ * to it, and how many metres down or up it lies; with nothing in reach it says so and names the reach. Folded, it is a
+ * title tab. The title names the locator's key as the player has bound it ({@link WreckLocatorKeys}). Anyone aboard a
+ * pod with a locator sees it, as everyone aboard sees the scanner.
  */
 public final class WreckLocatorHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "wreck_locator");
@@ -174,8 +174,9 @@ public final class WreckLocatorHud {
     }
 
     /**
-     * The dial, {@code look.dialPixels()} square at ({@code left}, {@code top}): a ring, a tick at its top for the way the
-     * pod at {@code yaw} faces, and a needle from the middle toward the wreck. With nothing in reach, only the middle.
+     * The dial, {@code look.dialPixels()} square at ({@code left}, {@code top}): a ring, a tick at its top for the way
+     * the pod at {@code yaw} faces, and a needle from the middle toward the wreck. With nothing in reach, only the
+     * middle.
      */
     private static void dial(
             GuiGraphicsExtractor graphics,
