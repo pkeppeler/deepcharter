@@ -381,12 +381,7 @@ public class BlastingChargeTest {
                 pending[0] = expectRefusedAndKept(
                         helper, pilot, "a hull no more than the blast and the drop", "charge_hull_low", "21.2", "15.0");
                 pod[0].setHull(pod[0].maxHull());
-                step[0] = 11;
-            } else if (step[0] == 11) {
-                pod[0].setPos(pod[0].getX(), pod[0].getY() + 3, pod[0].getZ());
-                step[0] = 1;
-            } else if (step[0] == 1 && !pod[0].onGround()) {
-                pending[0] = expectRefusedAndKept(helper, pilot, "a pod in the air", "charge_not_resting");
+                // A pod in the air drops the charge instead (#1644): DroppedChargeTest.
                 step[0] = 2;
             } else if (step[0] == 2 && pod[0].onGround()) {
                 if (!ChargeUse.use(pilot.player(), Consumable.BLASTING_CHARGE).consumesAction()) {

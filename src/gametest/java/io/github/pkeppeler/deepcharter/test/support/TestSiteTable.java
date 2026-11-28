@@ -125,6 +125,8 @@ final class TestSiteTable {
         claim("DrifterTest", 0, 9216, 9232, 9856, 9872);
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
 
+        row("DroppedChargeTest", 1, 9159, 9209, 64, 8, 5375, 5425);
+
         claim("EmptySurfaceTest", 0, 24995, 25005, 24995, 25005);
         claim("EmptySurfaceTest", 1, 25027, 25037, 24995, 25005);
         claim("EmptySurfaceTest", 2, 25059, 25069, 24995, 25005);
@@ -154,6 +156,8 @@ final class TestSiteTable {
         claim("HandBreakTest", 1, 7696, 10414, 7695, 7705);
         claim("HandBreakTest", 2, 7816, 10633, 7695, 7705);
         claim("HandBreakTest", 3, 7836, 10416, 7695, 7705);
+
+        row("HandChargeTest", 1, 8519, 8569, 64, 10, 5375, 5425);
 
         claim("HandbookChaptersSixToNineTest", 0, 7200, 7215, 7200, 7215);
         claim("HandbookChaptersSixToNineTest", 1, 12992, 13007, 12992, 13007);
@@ -574,6 +578,7 @@ final class TestSiteTable {
 
         row("ThrownKitTest", 1, 6983, 7033, 64, 12, 5375, 5425);
         row("ThrownKitTest", 1, 7879, 7929, 64, 8, 5375, 5425);
+        claim("ThrownKitTest", 1, 8455, 8505, 5375, 5425);
 
         claim("TowingTest", 1, 2098, 2102, 2098, 2102);
         claim("TowingTest", 1, 2198, 2202, 2198, 2202);
