@@ -1,11 +1,13 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.List;
 import java.util.Objects;
@@ -19,7 +21,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -83,6 +84,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     static final double DROP_START_ABOVE_FEET = 0.05;
     /** Blocks a tick a dropped charge leaves the pod at, downward, on top of the pod's own fall. */
     static final double DROP_SPEED = 0.1;
+    /** Blocks of the climb left that round down rather than up, so a pod a hair short reads the whole block. */
+    private static final double CLEAR_SLACK = 1e-6;
 
     private Consumable kind = Consumable.THROWN_FLARE;
     private ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
@@ -96,6 +99,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     private PodCharge.@Nullable Fuse fuse;
     /** The ticks a loose charge's fuse burns from when it sticks. */
     private int fuseTicks;
+    /**
+     * Whose blast a loose charge is, for the cave-in it shakes: a dropped one's is its pod's ({@link
+     * PodCharge#blasterOf}), as a seated charge's is; one set by hand is its setter's charter's.
+     */
+    private Optional<CharterId> blaster = Optional.empty();
 
     public ThrownKitEntity(EntityType<? extends ThrownKitEntity> type, Level level) {
         super(type, level);
@@ -110,10 +118,10 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     /**
      * A loose charge dropped from a flying pod by {@code pilot} (#1644), falling from {@code from} at {@code speed}.
      */
-    static ThrownKitEntity dropped(ServerLevel level, ServerPlayer pilot, Consumable kind, Vec3 from, Vec3 speed) {
-        ThrownKitEntity charge = new ThrownKitEntity(
-                level, pilot, new ItemStack(RepairRegistry.item(kind)), kind, ThrownKitTuning.DEFAULT);
-        charge.fuseTicks = RepairTuning.DEFAULT.dropFuseTicks();
+    static ThrownKitEntity dropped(
+            ServerLevel level, PodEntity pod, ServerPlayer pilot, Consumable kind, Vec3 from, Vec3 speed) {
+        ThrownKitEntity charge = loose(level, pilot, kind, RepairTuning.DEFAULT.dropFuseTicks());
+        charge.blaster = PodCharge.blasterOf(pod);
         charge.setPos(from);
         charge.setDeltaMovement(speed);
         return charge;
@@ -125,16 +133,24 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
      */
     static ThrownKitEntity setByHand(
             ServerLevel level, ServerPlayer person, Consumable kind, BlockHitResult hit, ChargeSite site, int ticks) {
-        ThrownKitEntity charge = new ThrownKitEntity(
-                level, person, new ItemStack(RepairRegistry.item(kind)), kind, ThrownKitTuning.DEFAULT);
+        ThrownKitEntity charge = loose(level, person, kind, ticks);
+        charge.blaster = charge.setterCharter(level).map(Charter::id);
         charge.stick(hit);
-        charge.fuse = PodCharge.fuse(
-                LooseCharges.kindOf(kind),
-                site,
-                ticks,
-                RepairTuning.DEFAULT,
-                charge.setterCharter(level).map(Charter::id));
+        charge.light(site);
         return charge;
+    }
+
+    /** A loose charge of {@code kind} for {@code setter}, whose fuse burns {@code ticks} once it sticks. */
+    private static ThrownKitEntity loose(ServerLevel level, ServerPlayer setter, Consumable kind, int ticks) {
+        ThrownKitEntity charge = new ThrownKitEntity(
+                level, setter, new ItemStack(RepairRegistry.item(kind)), kind, ThrownKitTuning.DEFAULT);
+        charge.fuseTicks = ticks;
+        return charge;
+    }
+
+    /** Lights a loose charge's fuse at {@code stuck}, the site of the face it stuck to. */
+    private void light(ChargeSite stuck) {
+        fuse = PodCharge.fuse(LooseCharges.kindOf(kind), stuck, fuseTicks, RepairTuning.DEFAULT, blaster);
     }
 
     @Override
@@ -171,6 +187,15 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     public void onRemoval(RemovalReason reason) {
         if (kind == Consumable.THROWN_DECOY && landed && level() instanceof ServerLevel level) {
             DrawSources.removeDecoy(level, position());
+        }
+        // A dropped charge gone before it landed (below the world, its chunk unloaded) never blew: it goes back to
+        // the dropper, as a fizzled one does. The type is never saved, so a refund cannot come back with the chunk.
+        if (LooseCharges.isLoose(kind)
+                && !landed
+                && level() instanceof ServerLevel
+                && getOwner() instanceof ServerPlayer dropper) {
+            dropper.sendOverlayMessage(Component.translatable("message.deepcharter.repair.charge_lost_dropped"));
+            dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
         }
         super.onRemoval(reason);
     }
@@ -252,25 +277,28 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.4f);
             level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 6, 0.1, 0.1, 0.1, 0.01);
             if (dropper != null) {
+                // The hiss is played to the dropper too, who may hover out of earshot of the floor.
+                level.playSound(null, dropper, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.4f);
                 dropper.sendOverlayMessage(
                         Component.translatable("message.deepcharter.repair." + refused.get() + "_dropped"));
                 dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
             }
+            // Landed already, so the removal does not refund it a second time.
             discard();
             return;
         }
-        fuse = PodCharge.fuse(
-                blast,
-                stuck,
-                fuseTicks,
-                RepairTuning.DEFAULT,
-                setterCharter(level).map(Charter::id));
+        light(stuck);
         if (dropper != null) {
-            Entity above = dropper.getRootVehicle();
-            dropper.sendOverlayMessage(Component.translatable(
-                    "message.deepcharter.repair.charge_landed",
-                    Math.max(0, Math.round(above.getY() - hit.getLocation().y)),
-                    PodCharge.seconds(fuseTicks)));
+            double left = LooseCharges.clearDistance(kind, RepairTuning.DEFAULT)
+                    - (dropper.getRootVehicle().getY() - hit.getLocation().y);
+            int seconds = PodCharge.seconds(fuseTicks);
+            dropper.sendOverlayMessage(
+                    left > 0
+                            ? Component.translatable(
+                                    "message.deepcharter.repair.charge_landed",
+                                    LooseCharges.blocks(Mth.ceil(left - CLEAR_SLACK)),
+                                    seconds)
+                            : Component.translatable("message.deepcharter.repair.charge_landed_clear", seconds));
         }
     }
 
@@ -390,8 +418,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         RepairTuning repair = RepairTuning.DEFAULT;
         // entity-query: round a charge that a ticking projectile landed or a person set, so its chunks are
         // entity-ticking; a person in an unloaded chunk is out of the blast's reach anyway
+        // A person in a pod is shielded by it, as from lava: the pod's hull takes the blast, not them too.
         List<Player> hurt = level.getEntitiesOfClass(
-                Player.class, volume.inflate(repair.chargeReach()), person -> isHurt(level, person, charter));
+                Player.class,
+                volume.inflate(repair.chargeReach()),
+                person -> !(person.getRootVehicle() instanceof PodEntity) && isHurt(level, person, charter));
         for (Player person : hurt) {
             double share = PodCharge.reachShare(volume, person.getBoundingBox(), repair.chargeReach());
             if (share > 0) {

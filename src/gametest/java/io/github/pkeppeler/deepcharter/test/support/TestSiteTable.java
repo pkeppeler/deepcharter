@@ -125,7 +125,7 @@ final class TestSiteTable {
         claim("DrifterTest", 0, 9216, 9232, 9856, 9872);
         claim("DrifterTest", 1, 25992, 26015, 25992, 26015);
 
-        row("DroppedChargeTest", 1, 9159, 9209, 64, 9, 5375, 5425);
+        row("DroppedChargeTest", 1, 9159, 9209, 64, 11, 5375, 5425);
 
         claim("EmptySurfaceTest", 0, 24995, 25005, 24995, 25005);
         claim("EmptySurfaceTest", 1, 25027, 25037, 24995, 25005);

@@ -26,6 +26,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -68,6 +69,8 @@ public class DroppedChargeTest {
     private static final int LAVA_X = 9568;
     private static final int SPARES_X = 9632;
     private static final int CLIMB_X = 9696;
+    private static final int VOID_X = 9760;
+    private static final int HULL_X = 9824;
 
     private interface Verify {
         void check(GameTestHelper helper, ThrowRoom room, PodEntity pod, float hullAtDrop);
@@ -222,13 +225,13 @@ public class DroppedChargeTest {
                             pilot,
                             Component.translatable(
                                     "message.deepcharter.repair.charge_dropped",
-                                    reachText(),
+                                    blocks(TUNING.chargeReach()),
                                     TUNING.dropFuseTicks() / 20));
                     expectLine(
                             h,
                             pilot,
                             Component.translatable(
-                                    "message.deepcharter.repair.charge_landed", HIGH, TUNING.dropFuseTicks() / 20));
+                                    "message.deepcharter.repair.charge_landed_clear", TUNING.dropFuseTicks() / 20));
                     expect(
                             h,
                             pilot.soundsHeardAtPlaces().stream()
@@ -250,8 +253,92 @@ public class DroppedChargeTest {
                 room -> set(room, 0, -1, 0, HazardBlocks.COMPANY_ROCK),
                 Consumable.BLASTING_CHARGE,
                 new int[] {0, -1, 0},
-                (h, room, pod, hull) ->
-                        expectHullLost(h, pod, hull, TUNING.chargeDamage() * (1 - LOW / TUNING.chargeReach())));
+                (h, room, pod, hull) -> {
+                    expectHullLost(h, pod, hull, TUNING.chargeDamage() * (1 - LOW / TUNING.chargeReach()));
+                    // The pod is the pilot's shield: its hull takes the blast, not the pilot too.
+                    ServerPlayer pilot = room.thrower().player();
+                    expect(h, pilot.getHealth() == pilot.getMaxHealth(), "the pilot was hurt: %s", pilot.getHealth());
+                    // The bar counts the climb left from the hover: the reach less the rows over the floor.
+                    expectLine(
+                            h,
+                            room.thrower(),
+                            Component.translatable(
+                                    "message.deepcharter.repair.charge_landed",
+                                    blocks(TUNING.chargeReach() - LOW),
+                                    TUNING.dropFuseTicks() / 20));
+                });
+    }
+
+    /**
+     * A drop that never lands goes back in the pack, and the bar says so: it never blew. The charge is taken out of
+     * the world while it falls, as its chunk unloading under it or the bottom of the world does (both remove it; the
+     * bottom of a layer is too far down for a test to wait out the fall).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDroppedChargeThatNeverLandsIsGivenBack(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        ThrowRoom.start(helper, VOID_X, room -> pod[0] = seat(helper, room, HIGH), room -> {
+            hold(pod[0], hover(room, HIGH));
+            ServerPlayer pilot = room.thrower().player();
+            if (room.ticks() == 2) {
+                expect(
+                        helper,
+                        ChargeUse.use(pilot, Consumable.BLASTING_CHARGE).consumesAction(),
+                        "the charge should drop");
+            } else if (room.ticks() == 3) {
+                List<ThrownKitEntity> kits = room.kits();
+                expect(helper, kits.size() == 1 && !kits.getFirst().landed(), "the charge should be falling");
+                kits.getFirst().remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            } else if (room.ticks() == 5) {
+                expect(
+                        helper,
+                        pilot.getInventory().countItem(RepairRegistry.item(Consumable.BLASTING_CHARGE)) == 1,
+                        "a charge lost before it landed goes back in the pack");
+                expectLine(
+                        helper,
+                        room.thrower(),
+                        Component.translatable("message.deepcharter.repair.charge_lost_dropped"));
+                pod[0].discard();
+                helper.succeed();
+            }
+        });
+    }
+
+    /** As a seated charge is, a drop is refused, and kept, when the pod could not live through its blast. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDropIsRefusedAndKeptOnAHullNoMoreThanTheBlast(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        Component[] expected = {Component.empty()};
+        ThrowRoom.start(
+                helper,
+                HULL_X,
+                room -> {
+                    set(room, 0, -1, 0, HazardBlocks.COMPANY_ROCK);
+                    pod[0] = seat(helper, room, HIGH);
+                },
+                room -> {
+                    hold(pod[0], hover(room, HIGH));
+                    ServerPlayer pilot = room.thrower().player();
+                    if (room.ticks() == 2) {
+                        pod[0].setHull(TUNING.chargeDamage());
+                        expect(
+                                helper,
+                                !ChargeUse.use(pilot, Consumable.BLASTING_CHARGE)
+                                        .consumesAction(),
+                                "a pod with no more hull than the blast should be refused the drop");
+                        expect(
+                                helper,
+                                pilot.getInventory().countItem(RepairRegistry.item(Consumable.BLASTING_CHARGE)) == 1,
+                                "a refused drop stays in the pack");
+                        expected[0] = Component.translatable(
+                                "message.deepcharter.repair.charge_hull_low_dropped", "20", "20.0");
+                    } else if (room.ticks() == 4) {
+                        expect(helper, room.kits().isEmpty(), "a refused drop drops nothing");
+                        expectLine(helper, room.thrower(), expected[0]);
+                        pod[0].discard();
+                        helper.succeed();
+                    }
+                });
     }
 
     /**
@@ -378,7 +465,7 @@ public class DroppedChargeTest {
                             room.thrower(),
                             Component.translatable(
                                     "message.deepcharter.repair.charge_dropped",
-                                    String.valueOf((long) (radius + 1 + TUNING.chargeReach())),
+                                    blocks(radius + 1 + TUNING.chargeReach()),
                                     TUNING.dropFuseTicks() / 20));
                 });
     }
@@ -468,9 +555,13 @@ public class DroppedChargeTest {
                 });
     }
 
-    private static String reachText() {
-        double reach = TUNING.chargeReach();
-        return reach == Math.rint(reach) ? String.valueOf((long) reach) : String.valueOf(reach);
+    /** A distance as the bar says it: "1 block", "3 blocks". */
+    private static Component blocks(double blocks) {
+        return blocks == 1
+                ? Component.translatable("message.deepcharter.repair.distance_one")
+                : Component.translatable(
+                        "message.deepcharter.repair.distance",
+                        blocks == Math.rint(blocks) ? String.valueOf((long) blocks) : String.valueOf(blocks));
     }
 
     private static void expectLine(GameTestHelper helper, MockPlayer person, Component line) {

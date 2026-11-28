@@ -427,7 +427,7 @@ public class HandChargeTest {
                             room.thrower(),
                             Component.translatable(
                                     "message.deepcharter.repair.charge_set_hand_floor",
-                                    reachText(),
+                                    blocks(TUNING.chargeReach()),
                                     TUNING.chargeFuseTicks() / 20));
                     expectLine(h, room.thrower(), Component.translatable("message.deepcharter.repair.charge_count", 1));
                 });
@@ -448,13 +448,17 @@ public class HandChargeTest {
                         room.thrower(),
                         Component.translatable(
                                 "message.deepcharter.repair.charge_set_hand_wall",
-                                reachText(),
+                                blocks(TUNING.chargeReach()),
                                 TUNING.chargeFuseTicks() / 20)));
     }
 
-    private static String reachText() {
-        double reach = TUNING.chargeReach();
-        return reach == Math.rint(reach) ? String.valueOf((long) reach) : String.valueOf(reach);
+    /** A distance as the bar says it: "1 block", "3 blocks". */
+    private static Component blocks(double blocks) {
+        return blocks == 1
+                ? Component.translatable("message.deepcharter.repair.distance_one")
+                : Component.translatable(
+                        "message.deepcharter.repair.distance",
+                        blocks == Math.rint(blocks) ? String.valueOf((long) blocks) : String.valueOf(blocks));
     }
 
     private static void expectLine(GameTestHelper helper, MockPlayer person, Component line) {
@@ -514,6 +518,14 @@ public class HandChargeTest {
                             h, room.level(), room.cell(radius + 1, -1, 0), Blocks.STONE, "beside the cube");
                     ChargeUse.expectBlock(
                             h, room.level(), room.cell(0, -radius - 1, 0), Blocks.STONE, "under the cube");
+                    // The cube stands radius + 1 out from the floor, so the way clear is that and the reach.
+                    expectLine(
+                            h,
+                            room.thrower(),
+                            Component.translatable(
+                                    "message.deepcharter.repair.charge_set_hand_floor",
+                                    blocks(radius + 1 + TUNING.chargeReach()),
+                                    TUNING.chargeFuseTicks() / 20));
                 });
     }
 }

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -93,32 +94,52 @@ public final class LooseCharges {
     }
 
     /**
-     * Blocks over where a dropped {@code item} lands that a hovering pod climbs to be out of its blast: the reach, over
-     * the top of a cube, which stands {@code radius + 1} over the floor it lands on.
+     * Blocks from where {@code item} sticks that a pod or a person goes to be out of its blast: the reach, past the
+     * edge of a cube, which stands {@code radius + 1} out from the face it sticks to (over the floor it lands on, for
+     * a drop). A blasting or shaped charge bores into its face, so the reach alone.
      */
-    static double clearHeight(Consumable item, RepairTuning tuning) {
+    static double clearDistance(Consumable item, RepairTuning tuning) {
         int above = kindOf(item) == PodCharge.Kind.CUBE ? cubeRadius(item, tuning) + 1 : 0;
         return above + tuning.chargeReach();
     }
 
     /**
      * Server only: drops {@code item} from under {@code pod}, which is in flight, for its {@code pilot}. It falls and
-     * sticks where it lands ({@link ThrownKitEntity}). Never refused here: a charge that lands on nothing it can clear
-     * fizzles there and is given back.
+     * sticks where it lands ({@link ThrownKitEntity}). Refused, and kept, only when the pod could not live through
+     * its blast, as a seated charge is ({@code chargeDamage}; no hole opens under a pod in the air, so no drop is
+     * counted): a pod a hair over its slab is in flight, and its charge lands right under it. Where it lands is
+     * not known here: a charge that lands on nothing it can clear fizzles there and is given back.
      */
     static Optional<Component> drop(PodEntity pod, ServerPlayer pilot, Consumable item) {
+        RepairTuning tuning = RepairTuning.DEFAULT;
+        if (pod.hull() <= tuning.chargeDamage()) {
+            return Optional.of(Component.translatable(
+                    "message.deepcharter.repair.charge_hull_low_dropped",
+                    PodCharge.blocksText(tuning.chargeDamage()),
+                    String.format(Locale.ROOT, "%.1f", pod.hull())));
+        }
         ServerLevel level = pilot.level();
         Vec3 under = new Vec3(pod.getX(), pod.getY() + ThrownKitEntity.DROP_START_ABOVE_FEET, pod.getZ());
         Vec3 fall = new Vec3(0, Math.min(0, pod.getDeltaMovement().y) - ThrownKitEntity.DROP_SPEED, 0);
-        level.addFreshEntity(ThrownKitEntity.dropped(level, pilot, item, under, fall));
-        level.playSound(
-                null, pod.getX(), pod.getY(), pod.getZ(), DeepSound.DRILL_DYNAMITE.event(), SoundSource.PLAYERS);
-        RepairTuning tuning = RepairTuning.DEFAULT;
+        level.addFreshEntity(ThrownKitEntity.dropped(level, pod, pilot, item, under, fall));
+        level.playSound(null, pod.getX(), pod.getY(), pod.getZ(), sound(item).event(), SoundSource.PLAYERS);
         pilot.sendOverlayMessage(Component.translatable(
                 "message.deepcharter.repair.charge_dropped",
-                PodCharge.blocksText(clearHeight(item, tuning)),
+                blocks(clearDistance(item, tuning)),
                 PodCharge.seconds(tuning.dropFuseTicks())));
         return Optional.empty();
+    }
+
+    /** The sound of {@code item} going: plastic's own, the dynamite's for the rest, as at rest. */
+    private static DeepSound sound(Consumable item) {
+        return item == Consumable.PLASTIC_EXPLOSIVES ? DeepSound.DRILL_PLASTIC : DeepSound.DRILL_DYNAMITE;
+    }
+
+    /** A distance for the action bar: "1 block", "3 blocks", "2.5 blocks". */
+    static Component blocks(double blocks) {
+        return blocks == 1
+                ? Component.translatable("message.deepcharter.repair.distance_one")
+                : Component.translatable("message.deepcharter.repair.distance", PodCharge.blocksText(blocks));
     }
 
     /**
@@ -139,12 +160,12 @@ public final class LooseCharges {
         RepairTuning tuning = RepairTuning.DEFAULT;
         level.addFreshEntity(ThrownKitEntity.setByHand(level, person, item, hit, site, tuning.chargeFuseTicks()));
         Vec3 at = hit.getLocation();
-        level.playSound(null, at.x, at.y, at.z, DeepSound.DRILL_DYNAMITE.event(), SoundSource.PLAYERS);
+        level.playSound(null, at.x, at.y, at.z, sound(item).event(), SoundSource.PLAYERS);
         person.sendOverlayMessage(Component.translatable(
                 hit.getDirection() == Direction.UP
                         ? "message.deepcharter.repair.charge_set_hand_floor"
                         : "message.deepcharter.repair.charge_set_hand_wall",
-                PodCharge.blocksText(tuning.chargeReach()),
+                blocks(clearDistance(item, tuning)),
                 PodCharge.seconds(tuning.chargeFuseTicks())));
         return Optional.empty();
     }
