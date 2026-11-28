@@ -454,5 +454,9 @@
   "deepcharter.spec.value.radiator": "HEAT x%s",
   "deepcharter.spec.value.scanner": "%s DOWN",
   "deepcharter.spec.value.sounder": "HEARS %s DOWN",
-  "deepcharter.spec.value.spoil_hopper": "KEEPS SPOIL"
+  "deepcharter.spec.value.spoil_hopper": "KEEPS SPOIL",
+  "deepcharter.spec.item.part_locator": "A wreck locator part. Points to the nearest wreck, and how deep.",
+  "deepcharter.spec.item.locator_unit": "Crafted unit. Use it on your pod to fit a tier 1 wreck locator.",
+  "deepcharter.spec.value.locator": "FINDS %s M",
+  "deepcharter.handbook.controls.scanner.locator": "With a wreck locator, %s shows or hides its panel by the map."
 }

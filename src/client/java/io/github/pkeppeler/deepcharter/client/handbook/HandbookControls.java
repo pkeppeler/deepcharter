@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
+import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import java.util.ArrayList;
@@ -120,7 +121,12 @@ public final class HandbookControls {
                                             PodTowing::reachBlocks)))),
             new Sheet("untow", List.of(new Row("free", List.of(options -> options.keyUse)))),
             new Sheet("cargo", List.of(new Row("dump_stack", List.of(options -> options.keyDrop)))),
-            new Sheet("scanner", List.of(new Row("map"), new Row("reach"))),
+            new Sheet(
+                    "scanner",
+                    List.of(
+                            new Row("map"),
+                            new Row("reach"),
+                            new Row("locator", List.of(options -> WreckLocatorKeys.TOGGLE)))),
             new Sheet("comms", List.of(new Row("log", List.of(options -> TransmissionLogKeys.OPEN)))));
 
     private HandbookControls() {}

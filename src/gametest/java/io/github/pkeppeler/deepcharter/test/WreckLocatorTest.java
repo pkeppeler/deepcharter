@@ -49,7 +49,8 @@ public class WreckLocatorTest {
     }
 
     private static CharterId charterOf(GameTestHelper helper, MockPlayer player) {
-        return Charters.charterOfOrThrow(helper.getLevel().getServer(), player.player().getUUID())
+        return Charters.charterOfOrThrow(
+                        helper.getLevel().getServer(), player.player().getUUID())
                 .orElseThrow()
                 .id();
     }
@@ -103,7 +104,9 @@ public class WreckLocatorTest {
     }
 
     private static void expectFound(GameTestHelper helper, WreckLocator.Reading reading, BlockPos offset) {
-        if (!reading.found() || reading.dx() != offset.getX() || reading.dy() != offset.getY()
+        if (!reading.found()
+                || reading.dx() != offset.getX()
+                || reading.dy() != offset.getY()
                 || reading.dz() != offset.getZ()) {
             throw failure(helper, "the locator should point to the wreck at %s, it reads %s", offset, reading);
         }
@@ -140,7 +143,8 @@ public class WreckLocatorTest {
                     if (reading.metresAcross() != 50) {
                         throw failure(helper, "the wreck is 50 m away across, the locator reads %s", reading);
                     }
-                    if (reading.bearingDegrees() != 37 || !reading.compassPoint().equals("NE")) {
+                    if (reading.bearingDegrees() != 37
+                            || !reading.compassPoint().equals("NE")) {
                         throw failure(
                                 helper,
                                 "the wreck bears 37 degrees, NE, the locator reads %s degrees, %s",
@@ -171,7 +175,8 @@ public class WreckLocatorTest {
                 new Case(10, 10, 135, "SE"));
         for (Case c : cases) {
             WreckLocator.Reading reading = new WreckLocator.Reading(true, c.dx(), 3, c.dz());
-            if (reading.bearingDegrees() != c.degrees() || !reading.compassPoint().equals(c.point())) {
+            if (reading.bearingDegrees() != c.degrees()
+                    || !reading.compassPoint().equals(c.point())) {
                 throw failure(
                         helper,
                         "a wreck %s east and %s south bears %s (%s), the reading says %s (%s)",

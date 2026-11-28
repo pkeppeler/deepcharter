@@ -66,7 +66,9 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                     context,
                     "the locator's reading of the wreck",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                            && WreckLocator.reading(pod).map(WreckLocator.Reading::found).orElse(false));
+                            && WreckLocator.reading(pod)
+                                    .map(WreckLocator.Reading::found)
+                                    .orElse(false));
             context.waitTicks(5);
 
             String open = context.computeOnClient(WreckLocatorClientTest::text);
@@ -90,8 +92,8 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
             }
             int foldedHeight = expectClear(context, false);
             if (foldedHeight >= openHeight) {
-                throw new AssertionError("the folded tab (" + foldedHeight + " px) is shorter than the panel ("
-                        + openHeight + " px)");
+                throw new AssertionError(
+                        "the folded tab (" + foldedHeight + " px) is shorter than the panel (" + openHeight + " px)");
             }
 
             context.getInput().pressKey(WreckLocatorKeys.TOGGLE);
@@ -101,9 +103,7 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.level()
                         .getEntitiesOfClass(
-                                PodEntity.class,
-                                player.getBoundingBox().inflate(64),
-                                pod -> pod != player.getVehicle())
+                                PodEntity.class, player.getBoundingBox().inflate(64), pod -> pod != player.getVehicle())
                         .forEach(PodEntity::discard);
             });
             ClientWait.until(
@@ -116,8 +116,8 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
             context.waitTicks(5);
             String none = context.computeOnClient(WreckLocatorClientTest::text);
             if (!none.contains("NO WRECK") || !none.contains("128 m")) {
-                throw new AssertionError("with nothing in reach the panel says so and names its reach, it reads: "
-                        + none);
+                throw new AssertionError(
+                        "with nothing in reach the panel says so and names its reach, it reads: " + none);
             }
             expectClear(context, true);
         }
@@ -145,12 +145,13 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                 }
                 for (HudKeepClear.Rect other : HudKeepClear.rects(client, gui[0], gui[1])) {
                     if (!other.what().equals(box.what()) && other.overlaps(box)) {
-                        throw new AssertionError("the " + (open ? "open" : "folded") + " panel " + box
-                                + " covers the " + other.what() + " " + other + " on " + gui[0] + " x " + gui[1]);
+                        throw new AssertionError("the " + (open ? "open" : "folded") + " panel " + box + " covers the "
+                                + other.what() + " " + other + " on " + gui[0] + " x " + gui[1]);
                     }
                 }
                 CockpitLook look = CockpitLook.current();
-                if (box.width() > look.ribbon().cap().width() || box.height() > look.ribbon().cap().height()) {
+                if (box.width() > look.ribbon().cap().width()
+                        || box.height() > look.ribbon().cap().height()) {
                     throw new AssertionError("the panel " + box + " is no bigger than the scanner's bezel");
                 }
                 if (smallest < 0) {

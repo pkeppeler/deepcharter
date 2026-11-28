@@ -52,6 +52,7 @@ import java.util.Map;
  *     darkened, in a pattern its block's place picks, so uniform rock shows a grain that moves past as the pod digs.
  *     The cell's mean colour does not move, so bands of rock and ore marks keep their contrast; kept small so the grain
  *     reads as texture, not as a mark; {@code 0} turns it off
+ * @param locator the wreck locator's panel beside the scanner (#1676)
  */
 public record ScannerLook(
         int cellPixels,
@@ -90,7 +91,61 @@ public record ScannerLook(
         int rulerLabelColor,
         int rulerLabelBackColor,
         int rulerPodMarkColor,
-        int rockGrainLevels) {
+        int rockGrainLevels,
+        Locator locator) {
+    /**
+     * The wreck locator's panel (#1676): a title tab that names its key and, open, a dial and two lines under it. Lengths
+     * are GUI pixels.
+     *
+     * @param dialPixels the dial's side, odd so the needle has a middle pixel
+     * @param pad space between the panel's edge and what it holds
+     * @param gap space between the dial and its lines, and between the panel and the scanner
+     * @param cockpitDrop how far below the top of the cockpit's scanner bezel the panel's top sits, clear of the gauges'
+     *     titles under the Ribbon
+     * @param backColor the panel's face
+     * @param frameColor the one-pixel frame round it
+     * @param titleColor the title and its key
+     * @param textColor the bearing, distance and depth
+     * @param noneColor the lines that say no wreck is in reach
+     * @param ringColor the dial's ring
+     * @param aheadColor the tick at the top of the dial: the way the pod faces
+     * @param needleColor the needle, toward the wreck
+     */
+    public record Locator(
+            int dialPixels,
+            int pad,
+            int gap,
+            int cockpitDrop,
+            int backColor,
+            int frameColor,
+            int titleColor,
+            int textColor,
+            int noneColor,
+            int ringColor,
+            int aheadColor,
+            int needleColor) {
+        static Locator of(ThemeData d) {
+            int dial = d.integer("locatorDialPixels", 7, 31);
+            if (dial % 2 == 0) {
+                throw d.conflict(
+                        "the dial has an odd side, so the needle has a middle pixel, got " + dial, "locatorDialPixels");
+            }
+            return new Locator(
+                    dial,
+                    d.integer("locatorPad", 0, 10),
+                    d.integer("locatorGap", 0, 20),
+                    d.integer("locatorCockpitDrop", 0, 60),
+                    d.color("locatorBackColor"),
+                    d.color("locatorFrameColor"),
+                    d.color("locatorTitleColor"),
+                    d.color("locatorTextColor"),
+                    d.color("locatorNoneColor"),
+                    d.color("locatorRingColor"),
+                    d.color("locatorAheadColor"),
+                    d.color("locatorNeedleColor"));
+        }
+    }
+
     public static ScannerLook current() {
         return UiTheme.current().scanner();
     }
@@ -137,6 +192,7 @@ public record ScannerLook(
                 d.color("rulerLabelColor"),
                 d.color("rulerLabelBackColor"),
                 d.color("rulerPodMarkColor"),
-                d.integer("rockGrainLevels", 0, 32));
+                d.integer("rockGrainLevels", 0, 32),
+                Locator.of(d));
     }
 }

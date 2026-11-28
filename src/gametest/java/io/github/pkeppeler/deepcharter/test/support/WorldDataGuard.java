@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +60,8 @@ public final class WorldDataGuard implements ModInitializer {
             OutpostData.TYPE,
             OutpostVisits.TYPE,
             WorldFormat.TYPE,
-            PendingStructures.TYPE);
+            PendingStructures.TYPE,
+            WreckSightings.TYPE);
     private static final Map<SavedDataType<?>, SavedData> SEEN = new HashMap<>();
 
     @Override

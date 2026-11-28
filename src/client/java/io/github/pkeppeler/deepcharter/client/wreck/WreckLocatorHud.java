@@ -1,24 +1,215 @@
 package io.github.pkeppeler.deepcharter.client.wreck;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook.Layout;
+import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
-/** Red-first stub of the locator panel (#1676). */
+/**
+ * The wreck locator's panel (#1676), beside the scanner: in the cockpit left of the scanner's bezel, under the Ribbon;
+ * on the plain HUD left of the scanner's map, or at top right with no scanner. Open, it holds a dial whose needle points to
+ * the nearest wreck (up is the way the pod faces, marked by a tick), the compass point and the metres across to it, and
+ * how many metres down or up it lies; with nothing in reach it says so and names the reach. Folded, it is a title tab. The
+ * title names the locator's key as the player has bound it ({@link WreckLocatorKeys}). Anyone aboard a pod with a
+ * locator sees it, as everyone aboard sees the scanner.
+ */
 public final class WreckLocatorHud {
+    private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "wreck_locator");
+    private static final String KEY = "hud.deepcharter.wreck_locator.";
+
+    /** Whether the panel is open; it starts open, so a new locator shows what it does. */
+    private static boolean expanded = true;
+
     private WreckLocatorHud() {}
 
+    public static void init() {
+        HudElementRegistry.addLast(ID, WreckLocatorHud::extract);
+        HudKeepClear.register(WreckLocatorHud::keepClear);
+    }
+
     public static boolean expanded() {
-        return false;
+        return expanded;
     }
 
+    static void toggle() {
+        expanded = !expanded;
+    }
+
+    /** The pod the local player rides, when it has a locator, so there is a panel to show. */
+    private static Optional<PodEntity> pod(Minecraft client) {
+        LocalPlayer player = client.player;
+        return player != null
+                        && player.getVehicle() instanceof PodEntity pod
+                        && WreckLocator.reading(pod).isPresent()
+                ? Optional.of(pod)
+                : Optional.empty();
+    }
+
+    static boolean shown(Minecraft client) {
+        return pod(client).isPresent();
+    }
+
+    private static Component title() {
+        return Component.translatable(KEY + "title", Component.keybind("key.deepcharter.wreck_locator"));
+    }
+
+    /** The two lines under the dial, for {@code pod}'s reading. */
+    private static List<Component> body(PodEntity pod, WreckLocator.Reading reading) {
+        if (!reading.found()) {
+            return List.of(
+                    Component.translatable(KEY + "none"),
+                    Component.translatable(KEY + "reach", WreckLocator.reach(pod)));
+        }
+        Component point =
+                Component.translatable(KEY + "point." + reading.compassPoint().toLowerCase(Locale.ROOT));
+        Component depth = reading.metresDown() > 0
+                ? Component.translatable(KEY + "down", reading.metresDown())
+                : reading.metresUp() > 0
+                        ? Component.translatable(KEY + "up", reading.metresUp())
+                        : Component.translatable(KEY + "level");
+        return List.of(Component.translatable(KEY + "across", point, reading.metresAcross()), depth);
+    }
+
+    /** What the panel says now, the title first: the title alone when folded, and nothing when it is not shown. */
     public static List<Component> lines(Minecraft client) {
-        return List.of();
+        List<Component> lines = new ArrayList<>();
+        pod(client).ifPresent(pod -> {
+            lines.add(title());
+            if (expanded) {
+                lines.addAll(body(pod, WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE)));
+            }
+        });
+        return lines;
     }
 
+    /** The panel's box on a GUI {@code guiWidth} x {@code guiHeight} as it draws now; empty when it is not shown. */
     public static Optional<HudKeepClear.Rect> box(Minecraft client, int guiWidth, int guiHeight) {
-        return Optional.empty();
+        List<Component> lines = lines(client);
+        if (lines.isEmpty()) {
+            return Optional.empty();
+        }
+        ScannerLook.Locator look = ScannerLook.current().locator();
+        Font font = client.font;
+        int inner = 1 + look.pad();
+        int content = font.width(lines.getFirst());
+        int height = 2 * inner + font.lineHeight - 1;
+        if (lines.size() > 1) {
+            int widest = 0;
+            for (Component line : lines.subList(1, lines.size())) {
+                widest = Math.max(widest, font.width(line));
+            }
+            content = Math.max(content, look.dialPixels() + look.gap() + widest);
+            height += 1 + bodyHeight(font, look);
+        }
+        int width = 2 * inner + content;
+        int right;
+        int top;
+        Optional<Layout> seated = CockpitHud.seated(client, guiWidth, guiHeight);
+        if (seated.isPresent()) {
+            right = ScannerHud.hasMap() ? seated.get().cap().left(guiWidth) - look.gap() : guiWidth - look.gap();
+            top = seated.get().cap().top(guiHeight) + look.cockpitDrop();
+        } else {
+            Optional<HudKeepClear.Rect> scanner = ScannerHud.plainBox(client, guiWidth, guiHeight);
+            int margin = ScannerLook.current().margin();
+            right = scanner.map(rect -> rect.x() - look.gap()).orElse(guiWidth - margin);
+            top = scanner.map(HudKeepClear.Rect::y).orElse(margin);
+        }
+        return Optional.of(new HudKeepClear.Rect("wreck locator", right - width, top, width, height));
+    }
+
+    private static int bodyHeight(Font font, ScannerLook.Locator look) {
+        return Math.max(look.dialPixels(), 2 * font.lineHeight);
+    }
+
+    private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        box(client, guiWidth, guiHeight).ifPresent(into::add);
+    }
+
+    public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+        Minecraft client = Minecraft.getInstance();
+        Optional<PodEntity> ridden = pod(client);
+        Optional<HudKeepClear.Rect> placed = box(client, graphics.guiWidth(), graphics.guiHeight());
+        if (ridden.isEmpty() || placed.isEmpty()) {
+            return;
+        }
+        PodEntity pod = ridden.get();
+        HudKeepClear.Rect box = placed.get();
+        ScannerLook.Locator look = ScannerLook.current().locator();
+        Font font = client.font;
+        graphics.fill(box.x(), box.y(), box.right(), box.bottom(), look.frameColor());
+        graphics.fill(box.x() + 1, box.y() + 1, box.right() - 1, box.bottom() - 1, look.backColor());
+        int left = box.x() + 1 + look.pad();
+        int top = box.y() + 1 + look.pad();
+        graphics.text(font, title(), left, top, look.titleColor());
+        if (!expanded) {
+            return;
+        }
+        WreckLocator.Reading reading = WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE);
+        int bodyTop = top + font.lineHeight;
+        int dialTop = bodyTop + (bodyHeight(font, look) - look.dialPixels()) / 2;
+        dial(graphics, look, reading, pod.getYRot(), left, dialTop);
+        int colour = reading.found() ? look.textColor() : look.noneColor();
+        int textLeft = left + look.dialPixels() + look.gap();
+        int textTop = bodyTop + (bodyHeight(font, look) - 2 * font.lineHeight) / 2 + 1;
+        for (Component line : body(pod, reading)) {
+            graphics.text(font, line, textLeft, textTop, colour);
+            textTop += font.lineHeight;
+        }
+    }
+
+    /**
+     * The dial, {@code look.dialPixels()} square at ({@code left}, {@code top}): a ring, a tick at its top for the way the
+     * pod at {@code yaw} faces, and a needle from the middle toward the wreck. With nothing in reach, only the middle.
+     */
+    private static void dial(
+            GuiGraphicsExtractor graphics,
+            ScannerLook.Locator look,
+            WreckLocator.Reading reading,
+            float yaw,
+            int left,
+            int top) {
+        int radius = look.dialPixels() / 2;
+        int cx = left + radius;
+        int cy = top + radius;
+        for (int degrees = 0; degrees < 360; degrees += 10) {
+            double a = Math.toRadians(degrees);
+            dot(
+                    graphics,
+                    cx + (int) Math.round(Math.sin(a) * radius),
+                    cy - (int) Math.round(Math.cos(a) * radius),
+                    look.ringColor());
+        }
+        dot(graphics, cx, top, look.aheadColor());
+        if (reading.found()) {
+            double a = Math.toRadians(reading.relativeDegrees(yaw));
+            for (int step = 1; step < radius; step++) {
+                dot(
+                        graphics,
+                        cx + (int) Math.round(Math.sin(a) * step),
+                        cy - (int) Math.round(Math.cos(a) * step),
+                        look.needleColor());
+            }
+        }
+        dot(graphics, cx, cy, reading.found() ? look.needleColor() : look.noneColor());
+    }
+
+    private static void dot(GuiGraphicsExtractor graphics, int x, int y, int colour) {
+        graphics.fill(x, y, x + 1, y + 1, colour);
     }
 }

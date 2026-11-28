@@ -8,5 +8,21 @@
   "deepcharter.wreck.salvage.unreadable": "The cargo of this wreck is damaged and cannot be read.",
   "hint.deepcharter.right_click_salvage": "Right-click to salvage",
   "death.attack.deepcharter.hull_loss": "%1$s was lost with the pod",
-  "death.attack.deepcharter.hull_loss.player": "%1$s was lost with the pod, fighting %2$s"
+  "death.attack.deepcharter.hull_loss.player": "%1$s was lost with the pod, fighting %2$s",
+  "key.deepcharter.wreck_locator": "Show or hide the wreck locator",
+  "hud.deepcharter.wreck_locator.title": "WRECK [%s]",
+  "hud.deepcharter.wreck_locator.across": "%s %s m",
+  "hud.deepcharter.wreck_locator.down": "DOWN %s m",
+  "hud.deepcharter.wreck_locator.up": "UP %s m",
+  "hud.deepcharter.wreck_locator.level": "LEVEL",
+  "hud.deepcharter.wreck_locator.none": "NO WRECK",
+  "hud.deepcharter.wreck_locator.reach": "IN %s m",
+  "hud.deepcharter.wreck_locator.point.n": "N",
+  "hud.deepcharter.wreck_locator.point.ne": "NE",
+  "hud.deepcharter.wreck_locator.point.e": "E",
+  "hud.deepcharter.wreck_locator.point.se": "SE",
+  "hud.deepcharter.wreck_locator.point.s": "S",
+  "hud.deepcharter.wreck_locator.point.sw": "SW",
+  "hud.deepcharter.wreck_locator.point.w": "W",
+  "hud.deepcharter.wreck_locator.point.nw": "NW"
 }
