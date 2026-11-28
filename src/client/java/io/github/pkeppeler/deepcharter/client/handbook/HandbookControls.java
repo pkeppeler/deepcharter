@@ -121,12 +121,10 @@ public final class HandbookControls {
                                             PodTowing::reachBlocks)))),
             new Sheet("untow", List.of(new Row("free", List.of(options -> options.keyUse)))),
             new Sheet("cargo", List.of(new Row("dump_stack", List.of(options -> options.keyDrop)))),
+            new Sheet("scanner", List.of(new Row("map"), new Row("reach"))),
             new Sheet(
-                    "scanner",
-                    List.of(
-                            new Row("map"),
-                            new Row("reach"),
-                            new Row("locator", List.of(options -> WreckLocatorKeys.TOGGLE)))),
+                    "locator",
+                    List.of(new Row("toggle", List.of(options -> WreckLocatorKeys.TOGGLE)), new Row("reads"))),
             new Sheet("comms", List.of(new Row("log", List.of(options -> TransmissionLogKeys.OPEN)))));
 
     private HandbookControls() {}

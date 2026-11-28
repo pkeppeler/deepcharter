@@ -458,5 +458,7 @@
   "deepcharter.spec.item.part_locator": "A wreck locator part. Points to the nearest wreck, and how deep.",
   "deepcharter.spec.item.locator_unit": "Crafted unit. Use it on your pod to fit a tier 1 wreck locator.",
   "deepcharter.spec.value.locator": "FINDS %s M",
-  "deepcharter.handbook.controls.scanner.locator": "With a wreck locator, %s shows or hides its panel by the map."
+  "deepcharter.handbook.controls.locator.title": "The wreck locator",
+  "deepcharter.handbook.controls.locator.toggle": "%s shows or hides its panel by the scanner.",
+  "deepcharter.handbook.controls.locator.reads": "The needle points to the wreck; up is ahead."
 }
