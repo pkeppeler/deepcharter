@@ -27,7 +27,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 
 /**
- * Evidence scenario "terminal-about" for #1645: the repair station, the fuel pump and the hangar console each say
+ * Evidence scenario "terminal-about" for #1645 and #1681: the repair station, the fuel pump and the hangar console each say
  * what a row does while the player browses it, before buying. A row at a time is focused (the keyboard's way to the
  * same tip the pointer opens), and the tip under the row shows its line. Stills of each screen with a line showing.
  */
@@ -96,9 +96,13 @@ public class TerminalAboutScenario extends EvidenceScenario {
             screenshot(context, "hangar-restore");
             focusRow(context, screen, "SCRAP");
             screenshot(context, "hangar-scrap");
+            focusRow(context, screen, "MOVE PARTS");
+            screenshot(context, "hangar-move-parts");
             context.runOnClient(client -> screen.resize(SMALL_WIDTH, SMALL_HEIGHT));
             focusRow(context, screen, "RESTORE WRECK");
             screenshot(context, "hangar-320-restore");
+            focusRow(context, screen, "MOVE PARTS");
+            screenshot(context, "hangar-320-move-parts");
             // Armed for a minute: the write-off terms stand in the status line, and the tip must leave them clear.
             TerminalView armed = new TerminalView(
                     BlockPos.ZERO,

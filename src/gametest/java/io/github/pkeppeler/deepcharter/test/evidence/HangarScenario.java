@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
@@ -18,6 +20,10 @@ import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -34,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
  * the four parts into the hangar console, which repairs the Mole and gives it to the charter as MOLE-0001, the
  * founder's one Mole. A second Mole is refused, and still refused when the first is a wreck. The wreck is written off,
  * its place is free, and a new Mole is assembled from four parts. Last, a Prospector wreck is restored with no
- * Cicatrium in the pack, on the Company's advance (issue 209).
+ * Cicatrium in the pack, on the Company's advance (issue 209), and the Mole's parts move to it (#1681).
  */
 public class HangarScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -204,6 +210,39 @@ public class HangarScenario extends EvidenceScenario {
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
             hold(context);
             screenshot(context, "prospector-restored-on-the-advance");
+
+            // #1681: the new Mole carries a tier 2 drill, an over-cap tier 3 engine and a tier 4 hull. Move Parts
+            // takes them to the restored Prospector, where the engine works at tier 3 and the hull is held to 3.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                        .orElseThrow()
+                        .id();
+                UUID moleId = HangarData.get(server)
+                        .slotOf(player.getUUID())
+                        .orElseThrow()
+                        .pod();
+                PodEntity mole =
+                        (PodEntity) Objects.requireNonNull(server.overworld().getEntity(moleId));
+                PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.DRILL, 2, charter));
+                PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.ENGINE, 3, charter));
+                PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.HULL, 4, charter));
+            });
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+            ClientWait.screen(context, HangarScreen.class);
+            HangarScreen move = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+            for (int i = 0; i < TYPING_FRAMES && !move.typewriter().done(); i++) {
+                context.waitTicks(TICKS_PER_FRAME);
+                frame(context);
+            }
+            context.clickScreenButton("MOVE PARTS");
+            context.waitTicks(10);
+            context.setScreen(() -> null);
+            // The restore's transmission would stand over the pods and the line the move sends.
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
+            hold(context);
+            screenshot(context, "parts-moved-to-the-prospector");
         }
     }
 

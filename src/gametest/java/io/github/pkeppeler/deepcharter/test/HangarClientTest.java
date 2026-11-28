@@ -20,11 +20,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 
 /**
- * Client GameTest for #222 and #1595: the hangar console shows the price of every action and the state of the player's
- * Mole inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240) and at 320 by 240, the smallest
- * GUI.
+ * Client GameTest for #222, #1595 and #1681: the hangar console shows the price of every action, the state of the
+ * player's Mole and the Move Parts row inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240)
+ * and at 320 by 240, the smallest GUI.
  */
 public class HangarClientTest implements FabricClientGameTest {
     @Override
@@ -85,6 +86,11 @@ public class HangarClientTest implements FabricClientGameTest {
     private static Optional<String> problem(HangarScreen screen, int advanceLeft, String moleKey, int moleArguments) {
         Font font = Minecraft.getInstance().font;
         List<Button> buttons = ClientChecks.buttons(screen);
+        String moveLabel =
+                Component.translatable("screen.deepcharter.hangar.move_parts").getString();
+        if (buttons.stream().noneMatch(button -> button.getMessage().getString().equals(moveLabel))) {
+            return Optional.of("the screen has no " + moveLabel + " button (#1681)");
+        }
         for (Button button : buttons) {
             Optional<String> problem = ClientChecks.buttonLeavesScreen(screen, button)
                     .or(() -> button.getY() < screen.headerBottom()
