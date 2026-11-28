@@ -111,7 +111,7 @@ public class CampaignCostTest {
     /** The only bands a ratchet may hold. */
     private static final Set<CampaignBands.Band> RATCHETED = Set.of(CampaignBands.LAYER_2);
 
-    /** The worlds the gate reads. */
+    /** The worlds the tracked ratios read. */
     private static final List<String> GATED = Stream.concat(
                     WINDOWS.stream().flatMap(window -> Stream.of(window.world(), window.floor())),
                     Stream.of(REFERENCE, REFERENCE_FLOOR))
@@ -148,7 +148,7 @@ public class CampaignCostTest {
         ColumnCost.run(helper, WORLDS, ALL_WORLDS, 0, results -> {});
     }
 
-    /** The measured run and the gate; without {@value #ROUNDS_ENV} it succeeds at once. */
+    /** The measured run and the tracked ratios; without {@value #ROUNDS_ENV} it succeeds at once. */
     @GameTest(maxTicks = MEASURED_MAX_TICKS)
     public void eachBandCostsWhatALayerDoesPerRow(GameTestHelper helper) {
         if (REQUESTED_ROUNDS == null) {
