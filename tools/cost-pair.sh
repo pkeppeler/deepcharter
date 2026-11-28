@@ -50,10 +50,10 @@ if [[ -z $pairs ]]; then
   pairs=$("$here/tools/py" -c 'import sys; sys.path.insert(0, sys.argv[1]); import cost_pair; print(cost_pair.PAIRS)' \
     "$here/tools")
 fi
-worlds=$(IFS=,; echo "$*")
-if [[ -z $worlds ]]; then
-  worlds=campaign_surface,campaign_surface_floor,campaign_layer_1,campaign_layer_1_floor
-  worlds+=,campaign_layer_2,campaign_layer_2_floor,campaign_layer_3,campaign_layer_3_floor
+worlds=("$@")
+if [[ ${#worlds[@]} -eq 0 ]]; then
+  worlds=(campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor
+    campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor)
 fi
 cd "$here"
 sha=$(git rev-parse --verify "$base_ref^{commit}") || { echo "cost-pair.sh: no commit $base_ref" >&2; exit 2; }
@@ -69,8 +69,7 @@ for f in base.tsv branch.tsv; do
   fi
 done
 tree=$out/base-tree
-remove_tree() { git -C "$here" worktree remove --force "$tree" 2>/dev/null || true; }
-trap remove_tree EXIT
+trap 'git -C "$here" worktree remove --force "$tree" 2>/dev/null || true' EXIT
 git worktree add --quiet --detach "$tree" "$sha"
 echo "[cost-pair] base $base_ref ($sha) in $tree, branch $here, $pairs pairs of $rounds rounds, pools in $out"
 
@@ -83,7 +82,7 @@ run_one() { # run_one <tree dir> <pool file>
   local before=0 after=0 status=0
   [[ -e $2 ]] && before=$(wc -l <"$2")
   DEEPCHARTER_COST_WAIT=${DEEPCHARTER_COST_WAIT:-600} DEEPCHARTER_CAMPAIGN_COST_POOL=$2 \
-    "$1/tools/cost-run.sh" campaign "$rounds" ${worlds//,/ } || status=$?
+    "$1/tools/cost-run.sh" campaign "$rounds" "${worlds[@]}" || status=$?
   [[ -e $2 ]] && after=$(wc -l <"$2")
   if [[ $after -le $before ]]; then
     echo "cost-pair.sh: the run in $1 wrote no readings (exit $status)" >&2
