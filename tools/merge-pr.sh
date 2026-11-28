@@ -57,7 +57,9 @@ solo=
 if [[ ${1-} == --solo ]]; then
   solo=${2-}
   shift 2 || true
-  [[ $solo =~ [^[:space:]] ]] || { echo "usage: tools/merge-pr.sh --solo <reason> <pr-number> (--solo needs a reason)" >&2; exit 2; }
+  # A reason that is a flag (`--solo --check 5`) would turn a read-only call into a merge.
+  [[ $solo =~ [^[:space:]] && $solo != --* ]] \
+    || { echo "usage: tools/merge-pr.sh --solo <reason> <pr-number> (--solo needs a reason, not a flag)" >&2; exit 2; }
 fi
 case ${1-} in
   --check) gate_only=1 && mode=merge && shift ;;

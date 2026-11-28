@@ -684,6 +684,11 @@ run_b --solo "   " 1
 exited "solo: a whitespace reason is a usage error" 2
 run_b --solo "P0" 1 2
 exited "solo: --solo with two PRs is a usage error" 2
+for flag in --check --direct --solo; do
+  run_b --solo "$flag" 1
+  exited "solo: $flag as the reason is a usage error" 2
+  printed "solo: $flag as the reason says why" "not a flag"
+done
 not_logged "solo: usage errors never reach the gate" "merge-pr"
 reset
 mkpr 1

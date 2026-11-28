@@ -35,7 +35,7 @@ usage="usage: tools/merge-batch.sh <pr-number> <pr-number>... | --solo <reason> 
 solo=
 if [[ ${1-} == --solo ]]; then
   solo=${2-}
-  [[ $solo =~ [^[:space:]] ]] || { echo "$usage (--solo needs a reason)" >&2; exit 2; }
+  [[ $solo =~ [^[:space:]] && $solo != --* ]] || { echo "$usage (--solo needs a reason, not a flag)" >&2; exit 2; }
   shift 2
 fi
 if [[ $# -lt 1 ]]; then

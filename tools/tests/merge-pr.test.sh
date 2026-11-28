@@ -1082,6 +1082,16 @@ rc=0
 out=$(env MERGE_BATCH="$work/batch" PATH="$work/bin:$PATH" bash "$script" --solo "P0" --check 7 2>&1) || rc=$?
 exited "solo with --check: a usage error" 2
 not_logged "solo with --check: never reaches the batch tool" "^batch"
+# A flag in the reason's place is not a reason: `--solo --check 7` must not merge 7 with "--check" as the reason.
+for flag in --check --direct --preflight --ci --solo; do
+  reset
+  rc=0
+  out=$(env MERGE_BATCH="$work/batch" PATH="$work/bin:$PATH" bash "$script" --solo "$flag" 7 2>&1) || rc=$?
+  exited "solo $flag 7: a flag as the reason is a usage error" 2
+  printed "solo $flag 7: says why" "not a flag"
+  not_logged "solo $flag 7: never reaches the batch tool" "^batch"
+  not_logged "solo $flag 7: never calls gh" "^gh"
+done
 reset
 rc=0
 out=$(env MERGE_BATCH="$work/batch" PATH="$work/bin:$PATH" bash "$script" --direct 7 2>&1) || rc=$?
