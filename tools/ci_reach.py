@@ -414,12 +414,9 @@ class Graph:
         directory = str(Path(path).parent)
         return {t for p in self.sources if str(Path(p).parent) == directory for t in self.referred_by[p] | {p} if t in self.leaves}
 
-    def literals_matching(self, path: str, matches: Callable[[str], bool]) -> set[str]:
-        return {lit for lit in self.sources[path].literals if matches(lit)}
-
     def files_naming(self, matches: Callable[[str], bool]) -> dict[str, set[str]]:
         """Each file with a literal that `matches`, to those literals."""
-        return {p: found for p in self.sources if (found := self.literals_matching(p, matches))}
+        return {p: found for p, s in self.sources.items() if (found := {lit for lit in s.literals if matches(lit)})}
 
 
 @functools.lru_cache(maxsize=4)
