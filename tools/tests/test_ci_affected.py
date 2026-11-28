@@ -130,8 +130,8 @@ class MappingTest(unittest.TestCase):
 
     def test_docs_tools_weights_and_gates_run_no_game_test(self):
         for path in (
-            "docs/design/a.md", "README.md", "tools/merge-pr.sh", ".claude/CLAUDE.md", "gradle/client-test-weights.txt", "gradle/ci-budget.txt",
-            "gradle/keybind-gate.gradle.kts", "gradle/keybind-allowlist.txt", "gradle/literals.gradle.kts",
+            "docs/design/a.md", "README.md", "tools/merge-pr.sh", ".claude/CLAUDE.md", "gradle/client-test-weights.txt", "gradle/client-overhead.txt",
+            "gradle/ci-budget.txt", "gradle/keybind-gate.gradle.kts", "gradle/keybind-allowlist.txt", "gradle/literals.gradle.kts",
         ):
             with self.subTest(path):
                 result = plan([path])
@@ -564,7 +564,7 @@ class RealTreeTest(unittest.TestCase):
     def test_a_known_pr_the_low_fuel_alarm_1699_selects_its_sound_tests(self):
         # #1699's shape on today's tree: it pointed two sound events at new files and changed which alarm the beep plays. The old side is
         # synthetic (today's files with those two edits undone), so the figures are today's, not #1699's; its real ones, planned on the
-        # tree it landed, are in ADR 0122's table (4 server shards and 5 client shards: 26 jobs, from 53).
+        # tree it landed, are in ADR 0122's table (4 server shards and 6 client shards: 27 jobs, from 59, at today's 40 client shards).
         sounds = "src/main/resources/assets/deepcharter/sounds.json"
         beep = "src/client/java/io/github/pkeppeler/deepcharter/client/pod/LowFuelBeep.java"
         events = json.loads((REPO / sounds).read_text())

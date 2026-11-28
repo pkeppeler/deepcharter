@@ -6,7 +6,7 @@ status: accepted
 
 Issue #1721. Amends [ADR 0116](0116-ci-runs-the-affected-tests-on-a-pr-push-and-the-full-suites-on-a-batch.md): the two tiers, the batch, the notices and the merge gate stand; what changes is how `tools/ci_affected.py` decides which GameTest classes a PR push runs.
 
-GitHub's free runners give the account about 20 concurrent jobs. ADR 0116's mapping selected the full suites for almost every gameplay PR: a gameplay push asked for 69 jobs (16 server shards, 34 client shards and the rest), so with six or seven sessions pushing at once runs sat with no job started for 20 minutes or more. Three causes, measured on the last 20 merged PRs:
+GitHub's free runners give the account about 20 concurrent jobs. ADR 0116's mapping selected the full suites for almost every gameplay PR: a gameplay push asked for 75 jobs (16 server shards, 40 client shards since #1718, and the rest), so with six or seven sessions pushing at once runs sat with no job started for 20 minutes or more. Three causes, measured on the last 20 merged PRs:
 
 - **Class granularity through the core.** A file reached every class that names it, transitively. Every feature class is named by `PodEntity`, a registry or a tuning record, which every test names, so any change near the core reached 544 of 556 classes.
 - **The entry-point and mixin rules.** A file `DeepCharter` or a mixin reaches ran its suites whole. Every registered class is reached from `DeepCharter`, so nearly every `src/main` file did.
@@ -30,38 +30,38 @@ A change travels through the reference graph as member names, and stops where fo
 
 ## Measured
 
-The last 20 merged PRs, each planned on the tree its batch landed and diffed against the batch's base. Jobs per push, counting a warm cache (no compile job on the PR tier): `ci.yml`'s setup, plan, seven tool-test parts, `tool-tests` and `build`, plus `build-checks` and three gate jobs when Gradle is needed, plus the server shards; `client-tests.yml`'s changes job, plus its aggregate and shards when it runs. Before is ADR 0116's mapping, after is this one.
+The last 20 merged PRs, each planned on the tree its batch landed and diffed against the batch's base. Jobs per push, counting a warm cache (no compile job on the PR tier): `ci.yml`'s setup, plan, seven tool-test parts, `tool-tests` and `build`, plus `build-checks` and three gate jobs when Gradle is needed, plus the server shards; `client-tests.yml`'s changes job, plus its aggregate and shards when it runs. Before is ADR 0116's mapping, after is this one, both with today's shard counts and budgets (16 server shards, 40 client shards, #1718's weights).
 
 | PR | gameplay | jobs before | jobs after | server after | client after | what still runs whole |
 | --- | --- | --- | --- | --- | --- | --- |
-| #1696 | yes | 69 | 31 | 55 classes, 5 shards | 31 classes, 9 shards |  |
+| #1696 | yes | 75 | 32 | 55 classes, 5 shards | 31 classes, 10 shards |  |
 | #1704 | no | 12 | 12 | 0 classes, 0 shards | 0 classes, 0 shards |  |
-| #1699 | yes | 53 | 26 | 44 classes, 4 shards | 11 classes, 5 shards |  |
-| #1578 | yes | 69 | 69 | full | full | `.github/actions/client-gametest/action.yml` |
-| #1612 | yes | 69 | 69 | full | full | `.github/actions/client-gametest/action.yml` |
-| #1634 | yes | 69 | 30 | 54 classes, 4 shards | 37 classes, 9 shards |  |
+| #1699 | yes | 59 | 27 | 44 classes, 4 shards | 11 classes, 6 shards |  |
+| #1578 | yes | 75 | 75 | full | full | `.github/actions/client-gametest/action.yml` |
+| #1612 | yes | 75 | 75 | full | full | `.github/actions/client-gametest/action.yml` |
+| #1634 | yes | 75 | 31 | 54 classes, 4 shards | 37 classes, 10 shards |  |
 | #1688 | no | 18 | 18 | 1 classes, 1 shards | 0 classes, 0 shards |  |
-| #1655 | yes | 69 | 24 | 25 classes, 2 shards | 20 classes, 5 shards |  |
-| #1654 | yes | 69 | 30 | 63 classes, 5 shards | 31 classes, 8 shards |  |
+| #1655 | yes | 75 | 24 | 25 classes, 2 shards | 20 classes, 5 shards |  |
+| #1654 | yes | 75 | 31 | 63 classes, 5 shards | 31 classes, 9 shards |  |
 | #1643 | no | 16 | 16 | 0 classes, 0 shards | 0 classes, 0 shards |  |
-| #1542 | yes | 69 | 28 | 21 classes, 2 shards | 45 classes, 9 shards |  |
-| #1546 | yes | 69 | 30 | 43 classes, 3 shards | 49 classes, 10 shards |  |
+| #1542 | yes | 75 | 29 | 21 classes, 2 shards | 45 classes, 10 shards |  |
+| #1546 | yes | 75 | 31 | 43 classes, 3 shards | 49 classes, 11 shards |  |
 | #1646 | no | 16 | 16 | 0 classes, 0 shards | 0 classes, 0 shards |  |
-| #1633 | yes | 69 | 69 | full | full | `src/main/resources/data/deepcharter/deepcharter/handbook_chapter/company_property.json` |
+| #1633 | yes | 75 | 75 | full | full | `src/main/resources/data/deepcharter/deepcharter/handbook_chapter/company_property.json` |
 | #1641 | no | 12 | 12 | 0 classes, 0 shards | 0 classes, 0 shards |  |
-| #1170 | no | 69 | 69 | full | full | `gradle.lockfile` |
-| #1193 | no | 69 | 69 | full | full | `.github/workflows/ci.yml` |
-| #1361 | no | 69 | 69 | full | full | `.github/workflows/ci.yml` |
-| #1504 | yes | 69 | 69 | full | full | `.github/workflows/ci.yml` |
-| #1503 | yes | 69 | 69 | full | full | `.github/workflows/ci.yml` |
+| #1170 | no | 75 | 75 | full | full | `gradle.lockfile` |
+| #1193 | no | 75 | 75 | full | full | `.github/workflows/ci.yml` |
+| #1361 | no | 75 | 75 | full | full | `.github/workflows/ci.yml` |
+| #1504 | yes | 75 | 75 | full | full | `.github/workflows/ci.yml` |
+| #1503 | yes | 75 | 75 | full | full | `.github/workflows/ci.yml` |
 
-The median gameplay PR drops from 69 jobs to 30.5. Five of the twelve gameplay PRs still run everything, rightly: they change a workflow, an action, `gradle/gametest.gradle.kts` or a data file. A plan takes 4 to 8 seconds on the real tree.
+The median gameplay PR drops from 75 jobs to 31.5 (58 per cent fewer), and the median over all twenty from 75 to 31. Five of the twelve gameplay PRs still run everything, rightly: they change a workflow, an action, `gradle/gametest.gradle.kts` or a data file. A plan takes 4 to 8 seconds on the real tree.
 
 ## Why
 
 - **Every PR still passes the full suites before it lands.** The batch is the safety net ADR 0116 set up, and it is what lets the PR tier be a useful guess rather than a proof. What this mapping misses costs a red batch and a split, never a broken `main`.
 - **What it misses, by design.** Behaviour the game drives through a hub: a tick in `PodEntity` that now calls a changed class reaches the tests that name the changed member, not every test with a pod. A test that reaches the change only through two or more game classes. A use by reflection, a registry id in data, or a string the match does not see. A name collision only over-selects.
-- **The cut is where the information is.** Following a change into `PodEntity` selected every test; stopping there and at one game class keeps the tests that are about the change, which are the ones likely to catch it. The depth was chosen on the measurement: at one game class the median gameplay push asks for 30.5 jobs, at two for 38, and the extra classes at two were reached through the feature cores (lava watch, the lining, payloads), not through tests of the change.
+- **The cut is where the information is.** Following a change into `PodEntity` selected every test; stopping there and at one game class keeps the tests that are about the change, which are the ones likely to catch it. The depth was chosen on the measurement: at one game class the median gameplay push asks for 31.5 jobs, at two for 39.5, and the extra classes at two were reached through the feature cores (lava watch, the lining, payloads), not through tests of the change.
 - **Lang and assets are data the code names.** Treating them as code that every test may read ran everything for a one-word text change; the literal match, the wholesale-reader tests and the fall-back for a key no code names cover the ways the code reads them.
 
 ## Alternatives
@@ -69,7 +69,7 @@ The median gameplay PR drops from 69 jobs to 30.5. Five of the twelve gameplay P
 - **jdeps on the compiled classes.** Exact for the class graph, but class-level, so it has the same core problem, and it needs the compile job before the plan, which a warm-cache PR push skips today.
 - **Coverage from the batch run** (which classes each test class loads). Precise, but the GameTests of a shard share one JVM, so per-class coverage needs instrumentation of the game and a store of the results, a project of its own.
 - **Package granularity.** A change in `pod/` would select every test that names a `pod` class, which is most of them. It is kept only as the fall-back for init code.
-- **Keep following through hubs, or two game classes deep.** Measured: following through hubs left the median gameplay push at 69 jobs (every change near the core reached the suite); two game classes deep it asks for 38.
+- **Keep following through hubs, or two game classes deep.** Measured: following through hubs left the median gameplay push at the full run (every change near the core reached the suite); two game classes deep it asks for 39.5.
 
 ## Consequences
 

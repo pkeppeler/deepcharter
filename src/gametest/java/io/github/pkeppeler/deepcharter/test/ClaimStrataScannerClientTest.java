@@ -3,7 +3,9 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerTint;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
@@ -153,9 +155,25 @@ public class ClaimStrataScannerClientTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * The scanner draws a tinted rock's cell as its texture times {@link RockTint}'s colour, rounded for the tile cache
+     * (#1551): the neutral tint stays neutral and leaves a pixel alone, the alpha is kept, and a channel is multiplied
+     * over 255.
+     */
+    private static void tintArithmetic() {
+        require(ScannerTint.quantise(RockTint.NEUTRAL) == RockTint.NEUTRAL, "quantise moves the neutral tint");
+        require(ScannerTint.quantise(0x7F8081) == 0x808080, "quantise does not round each channel to a multiple of 4");
+        require(ScannerTint.multiply(0x80FF8040, RockTint.NEUTRAL) == 0x80FF8040, "the neutral tint moves a pixel");
+        int tinted = ScannerTint.multiply(0x80FF8040, 0x808080);
+        require(
+                tinted == 0x80804020,
+                "half grey times 0x80FF8040 is " + Integer.toHexString(tinted) + ", not 80804020 with its alpha kept");
+    }
+
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        tintArithmetic();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             TestServerContext server = singleplayer.getServer();
             server.runCommand("time set midnight");
