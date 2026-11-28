@@ -1,5 +1,5 @@
 """tools/ci_affected.py: which GameTest classes a pull request's changed paths can affect, and when CI runs the suites whole (ADR 0116,
-ADR 0121).
+ADR 0122).
 
 The mapping is tested on a small fixture tree (every rule, and the conservative fall-backs), then on the real tree for what must hold
 whatever the code is: a docs change runs no GameTest, a batch PR runs everything, a change to a test class runs that class, no game file is
@@ -477,7 +477,7 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
     """Over the real tree with a base: a change inside one member (the first string literal in code, not in a comment or an annotation)
     selects a test, or is listed with the reason no test sees it. Files with no such literal are not probed."""
 
-    # A file whose probed member reaches no test, and why. A new entry needs a reason a reviewer can check against ADR 0121.
+    # A file whose probed member reaches no test, and why. A new entry needs a reason a reviewer can check against ADR 0122.
     ALLOWED: dict[str, str] = {
         "src/client/java/io/github/pkeppeler/deepcharter/client/theme/PanelLook.java": "FRAME is drawn by CrtDraw, a hub, which passes it to no test",
         "src/client/java/io/github/pkeppeler/deepcharter/client/ui/PixelDigits.java": "SHEET is drawn by CrtDraw, a hub, which passes it to no test",
@@ -564,7 +564,7 @@ class RealTreeTest(unittest.TestCase):
     def test_a_known_pr_the_low_fuel_alarm_1699_selects_its_sound_tests(self):
         # #1699's shape on today's tree: it pointed two sound events at new files and changed which alarm the beep plays. The old side is
         # synthetic (today's files with those two edits undone), so the figures are today's, not #1699's; its real ones, planned on the
-        # tree it landed, are in ADR 0121's table (4 server shards and 5 client shards: 26 jobs, from 53).
+        # tree it landed, are in ADR 0122's table (4 server shards and 5 client shards: 26 jobs, from 53).
         sounds = "src/main/resources/assets/deepcharter/sounds.json"
         beep = "src/client/java/io/github/pkeppeler/deepcharter/client/pod/LowFuelBeep.java"
         events = json.loads((REPO / sounds).read_text())
