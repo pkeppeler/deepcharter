@@ -91,18 +91,34 @@ def needs_gradle(changed: list[str]) -> bool:
     return any(not _DENY.match(p) or _GRADLE_TOOL.match(p) for p in changed)
 
 
+class BaseUnreadable(Exception):
+    """The base's copy of a path could not be read (a fetch that failed, a bad base): not the same as a path absent at the base."""
+
+
 def working_tree_texts(root: Path, base: str | None, changed: Sequence[str] = ()) -> Texts:
-    """(the file at `base`, the file in the tree), each None when absent; without a base the old side is always None. CI's checkout is
-    blobless, so the base's copies of the changed paths are fetched first, in one batch (a diff fetches what it compares)."""
+    """(the file at `base`, the file in the tree), each None when absent; without a base the old side is always None. A path whose base
+    copy cannot be read raises BaseUnreadable: read as absent, a changed init file would pass for a new one and skip its fall-backs. CI's
+    checkout is blobless, so the base's copies of the changed paths are fetched first, in one batch (a diff fetches what it compares);
+    a failed batch is only slower, as each read fetches its own copy and fails loudly if it cannot."""
     if base is not None and changed:
         subprocess.run(["git", "-C", str(root), "diff", "--numstat", base, "--", *changed], capture_output=True)
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
 
     def texts(path: str) -> tuple[str | None, str | None]:
         new = (root / path).read_text() if (root / path).is_file() else None
         if base is None:
             return None, new
-        shown = subprocess.run(["git", "-C", str(root), "show", f"{base}:{path}"], capture_output=True, text=True)
-        return (shown.stdout if shown.returncode == 0 else None), new
+        listed = git("ls-tree", "--name-only", base, "--", path)  # lists the tree only: no blob is fetched
+        if listed.returncode != 0:
+            raise BaseUnreadable(f"{base}: {listed.stderr.strip()}")
+        if not listed.stdout.strip():
+            return None, new
+        shown = git("show", f"{base}:{path}")
+        if shown.returncode != 0:
+            raise BaseUnreadable(f"{base}:{path}: {shown.stderr.strip()}")
+        return shown.stdout, new
 
     return texts
 
@@ -142,10 +158,12 @@ def _select_java(graph: reach.Graph, java: set[str], texts: Texts, out: Selectio
         out.seeds_changed.add(path)
         # A new file is tested by what the PR changes beside it, and its lines name what it uses, not what it registers. Without a
         # base, every line counts as changed.
-        if base_known and old is None or path in graph.leaves or not graph.is_wiring(path):
+        # A test helper a test mixin names is wired, but it is no init code: only game code registers with the game.
+        if base_known and old is None or path.startswith("src/gametest/") or not graph.is_wiring(path):
             continue
         targets = graph.changed_line_targets(path, old, new)
-        if base_known and not targets:  # it registers nothing it did not, or only what the PR deleted (whose users are seeds already)
+        added = {line.strip() for line in (new or "").splitlines()} - {line.strip() for line in (old or "").splitlines()} - {""}
+        if base_known and not targets and not added:  # it only stops registering what the PR deleted, whose users are seeds already
             continue
         hubs = {t for t in targets if t in graph.hubs}
         if graph.reach(targets, tests_only=hubs) & graph.leaves:
@@ -203,6 +221,12 @@ def _select_assets(graph: reach.Graph, paths: list[str], texts: Texts, out: Sele
             _seed_literals(graph, found, out)
 
 
+def _select(graph: reach.Graph, root: Path, changed: list[str], texts: Texts, out: Selection, base_known: bool) -> None:
+    _select_java(graph, {p for p in changed if _JAVA.match(p) and not _PACKAGE_INFO.search(p)}, texts, out, base_known)
+    _select_lang(graph, root, [p for p in changed if _LANG.match(p)], texts, out)
+    _select_assets(graph, [p for p in changed if _ASSETS.match(p)], texts, out)
+
+
 def plan(
     changed: list[str],
     head_ref: str,
@@ -235,9 +259,13 @@ def plan(
     selection = Selection()
     if not everything:
         graph = reach.graph(root, test_paths(server, client))
-        _select_java(graph, {p for p in changed if _JAVA.match(p) and not _PACKAGE_INFO.search(p)}, texts, selection, base_known)
-        _select_lang(graph, root, [p for p in changed if _LANG.match(p)], texts, selection)
-        _select_assets(graph, assets, texts, selection)
+        try:
+            _select(graph, root, changed, texts, selection, base_known)
+        except BaseUnreadable as error:
+            # Every changed file read whole, as with no base: a wider run, never a narrower one.
+            log(f"the base cannot be read ({error}); reading every changed file whole")
+            selection = Selection()
+            _select(graph, root, changed, working_tree_texts(root, None), selection, base_known=False)
         via: dict[str, str] = {}
         reached = graph.reach(selection.seeds, via, tests_only=selection.tests_only - selection.seeds_changed) | selection.extra_tests
         for path in sorted(reached & graph.leaves):

@@ -5,7 +5,9 @@ The mapping is tested on a small fixture tree (every rule, and the conservative 
 whatever the code is: a docs change runs no GameTest, a batch PR runs everything, a change to a test class runs that class, no game file is
 silent, a tuning value reaches the readers of that value only, and a known PR (#1699) selects what it should."""
 import json
+import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,6 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
 import ci_affected as affected  # noqa: E402
 import ci_reach  # noqa: E402
+import git_env  # noqa: E402
 
 PKG = "src/gametest/java/io/x/test"
 MAIN = "src/main/java/io/x"
@@ -226,6 +229,80 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(["HintTest"], names(result, "server"))
 
 
+class BaseReadTest(unittest.TestCase):
+    """The base's copy of a path: absent is None, and a read that fails is an error, never `absent`. A changed init file read as absent
+    would pass for a new file and skip its package and whole-suite fall-backs."""
+
+    def setUp(self):
+        # The tool's own git calls inherit the environment: a hook's GIT_DIR would point them at the real repository.
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        env = mock.patch.dict(os.environ, git_env.clean_env(Path(self.tmp.name)), clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def repo(self, tmp: str) -> tuple[Path, str]:
+        root = Path(tmp)
+        git = ["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        subprocess.run([*git[:3], "init", "-q"], check=True)
+        (root / "a.txt").write_text("before\n")
+        subprocess.run([*git, "add", "a.txt"], check=True)
+        subprocess.run([*git, "commit", "-qm", "base"], check=True)
+        base = subprocess.run([*git[:3], "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        (root / "a.txt").write_text("after\n")
+        (root / "b.txt").write_text("new\n")
+        return root, base
+
+    def test_present_absent_and_unreadable(self):
+        with self.tmp as tmp:
+            root, base = self.repo(tmp)
+            texts = affected.working_tree_texts(root, base, ["a.txt", "b.txt"])
+            self.assertEqual(("before\n", "after\n"), texts("a.txt"))
+            self.assertEqual((None, "new\n"), texts("b.txt"))
+            with self.assertRaises(affected.BaseUnreadable):
+                affected.working_tree_texts(root, "0" * 40)("a.txt")
+
+    def test_a_listed_copy_that_cannot_be_shown_is_an_error(self):
+        # As a blobless clone whose fetch fails: the tree lists the path, the blob does not come.
+        real = subprocess.run
+
+        def failing_show(args, **kwargs):
+            if "show" in args:
+                return subprocess.CompletedProcess(args, 128, "", "fatal: could not fetch")
+            return real(args, **kwargs)
+
+        with self.tmp as tmp:
+            root, base = self.repo(tmp)
+            with mock.patch.object(affected.subprocess, "run", side_effect=failing_show):
+                with self.assertRaises(affected.BaseUnreadable):
+                    affected.working_tree_texts(root, base)("a.txt")
+
+    def test_an_unreadable_base_plans_every_changed_file_whole(self):
+        pod = "src/main/java/io/x/pod"
+        files = {
+            f"{pod}/PodInit.java": "public class PodInit { static void init() { Lonely.init(); } }\n",
+            f"{pod}/Lonely.java": "public class Lonely { static void init() { } }\n",
+            f"{pod}/PodThing.java": "public class PodThing { static void thing() { } }\n",
+            f"{PKG}/PodThingTest.java": f"public class PodThingTest {{ {GAME_TEST} {{ PodThing.thing(); }} }}\n",
+            f"{MAIN}/DeepCharter.java": "public class DeepCharter { void onInitialize() { PodInit.init(); } }\n",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, text in {**FILES, **files}.items():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text(text)
+
+            def unreadable(path: str) -> tuple[str | None, str | None]:
+                raise affected.BaseUnreadable(path)
+
+            lines: list[str] = []
+            result = affected.plan([f"{pod}/PodInit.java"], "1-x", set(), 16, 34, root, unreadable, log=lines.append)
+            whole = affected.plan([f"{pod}/PodInit.java"], "1-x", set(), 16, 34, root)
+        self.assertEqual(whole, result, "read whole, as with no base")
+        self.assertEqual(["PodThingTest"], names(result, "server"), "the package fall-back still runs: the file is not taken for new")
+        self.assertTrue(any("cannot be read" in line for line in lines))
+
+
 class ResourceTest(unittest.TestCase):
     """Lang keys, sounds and assets reach the Java members that name them."""
 
@@ -396,6 +473,57 @@ class RealTreeSelectionTest(unittest.TestCase):
         self.assertEqual([], stale, "ALLOWED names a file that selects a test now or is gone")
 
 
+class RealTreeMemberSelectionTest(unittest.TestCase):
+    """Over the real tree with a base: a change inside one member (the first string literal in code, not in a comment or an annotation)
+    selects a test, or is listed with the reason no test sees it. Files with no such literal are not probed."""
+
+    # A file whose probed member reaches no test, and why. A new entry needs a reason a reviewer can check against ADR 0121.
+    ALLOWED: dict[str, str] = {
+        "src/client/java/io/github/pkeppeler/deepcharter/client/theme/PanelLook.java": "FRAME is drawn by CrtDraw, a hub, which passes it to no test",
+        "src/client/java/io/github/pkeppeler/deepcharter/client/ui/PixelDigits.java": "SHEET is drawn by CrtDraw, a hub, which passes it to no test",
+        "src/main/java/io/github/pkeppeler/deepcharter/charter/terminal/ContractState.java": (
+            "a decode error in STREAM_CODEC: ContractStatePayload uses it, and the tests reach the payload only through ContractTerminal, "
+            "a second game class"
+        ),
+        "src/main/java/io/github/pkeppeler/deepcharter/layer/HandBreakTuning.java": (
+            "read as LayerTuning.DEFAULT.handBreak().tools(): through LayerTuning, a hub, and HandBreak names no HandBreakTuning"
+        ),
+        "src/main/java/io/github/pkeppeler/deepcharter/upgrade/PartLabel.java": "CODEC is read by PodComponents and ComponentItems, both hubs",
+    }
+
+    @staticmethod
+    def probed(text: str) -> str | None:
+        """The text with its first string literal in code changed, or None when it has none."""
+        for m in ci_reach._COMMENTS.finditer(text):
+            literal = m.group(1)
+            in_annotation = re.search(r"@[\w.]+\s*\((?:[^()]*?=)?\s*\{?\s*$", text[max(0, m.start() - 200) : m.start()])
+            if literal and literal.startswith('"') and not literal.startswith('"""') and not in_annotation:
+                return text[: m.start(1) + 1] + "ci-reach-probe " + text[m.start(1) + 1 :]
+        return None
+
+    def selects_nothing(self, path: str) -> bool | None:
+        text = (REPO / path).read_text()
+        old = self.probed(text)
+        if old is None:
+            return None
+        result = affected.plan([path], "1-slug", set(), 16, 34, texts=lambda p: (old if p == path else None, text))
+        return result["server-count"] == "0" and result["client-count"] == "0"
+
+    def test_a_change_inside_a_member_selects_a_test_unless_listed_with_a_reason(self):
+        files = sorted(
+            str(p.relative_to(REPO))
+            for root in ("src/main/java", "src/client/java")
+            for p in (REPO / root).rglob("*.java")
+            if p.name != "package-info.java" and "/mixin/" not in str(p)
+        )
+        found = {p: self.selects_nothing(p) for p in files}
+        self.assertGreater(sum(v is not None for v in found.values()), 300, "the probe found too few literals to mean anything")
+        silent = [p for p, nothing in found.items() if nothing and p not in self.ALLOWED]
+        self.assertEqual([], silent, "a change inside these reaches no test: a gap in the mapping, or a case to list with its reason")
+        stale = [p for p in self.ALLOWED if found.get(p) is not True]
+        self.assertEqual([], stale, "ALLOWED names a file that selects a test now, has no literal to probe, or is gone")
+
+
 class RealTreeTest(unittest.TestCase):
     full = (16, 34)
 
@@ -434,7 +562,9 @@ class RealTreeTest(unittest.TestCase):
         self.assertLess(selected, everyone / 2, "horizontalSpeed changed: its readers, not every test that names PodTuning")
 
     def test_a_known_pr_the_low_fuel_alarm_1699_selects_its_sound_tests(self):
-        # #1699 pointed two sound events at new files and changed which one the beep plays.
+        # #1699's shape on today's tree: it pointed two sound events at new files and changed which alarm the beep plays. The old side is
+        # synthetic (today's files with those two edits undone), so the figures are today's, not #1699's; its real ones, planned on the
+        # tree it landed, are in ADR 0121's table (4 server shards and 5 client shards: 26 jobs, from 53).
         sounds = "src/main/resources/assets/deepcharter/sounds.json"
         beep = "src/client/java/io/github/pkeppeler/deepcharter/client/pod/LowFuelBeep.java"
         events = json.loads((REPO / sounds).read_text())

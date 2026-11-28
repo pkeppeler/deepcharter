@@ -288,6 +288,12 @@ class Graph:
         """Init or registration code: reached from an entry point or a mixin, and reaching no test even whole."""
         return self._wired(path) and not self.reach({path: WHOLE}, callbacks=False) & self.leaves
 
+    @functools.cache
+    def _registers(self, path: str, names: frozenset[str]) -> bool:
+        """Whether these members of `path` are registration: an entry point or a mixin reaches them, and following them reaches no test.
+        What they call is then called by the game (a HUD element, a tick handler), not by any code a test runs."""
+        return self._wired(path) and not self.reach({path: names}, callbacks=False) & self.leaves
+
     def _wired(self, path: str) -> bool:
         seen, pending = {path}, [path]
         while pending:
@@ -360,7 +366,10 @@ class Graph:
                     found = self.names_of(referrer, names, self.handles(referrer, path))
                     own = self.members(path)
                     used = names & self.tokens(referrer)
-                    if callbacks and found and path not in self.hubs and own is not None and used & own.methods and self.is_wiring(referrer):
+                    if (
+                        callbacks and found and found is not WHOLE and path not in self.hubs and own is not None and used & own.methods
+                        and self._registers(referrer, found)
+                    ):
                         offer(path, WHOLE, depth)  # a callback: the game calls it through what registered it
                         break
                 if found is WHOLE or found:

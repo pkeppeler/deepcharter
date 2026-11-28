@@ -50,6 +50,11 @@ class Members:
         """Each member's simple name and the names its text uses, once parsing is done."""
         return [(simple(k), tokens(t)) for k, t in self.texts.items() if not k.startswith("<")]
 
+    @functools.cached_property
+    def initializers(self) -> list[frozenset[str]]:
+        """The names each initializer block (`static { }`) uses."""
+        return [tokens(t) for k, t in self.texts.items() if k.startswith("<init ")]
+
 
 class Unparsable(Exception):
     pass
@@ -325,8 +330,10 @@ def close_over(members: Members, names: set[str]) -> set[str]:
                 found.add(name)
                 grew = True
         constructors = {members.initialised[f] for f in found if f in members.initialised} - found
-        if constructors:
-            found |= constructors
+        # An initializer that reads a touched name fills its fields differently: those fields are touched too.
+        filled = {f for used in members.initializers if used & found for f in used & members.fields} - found
+        if constructors or filled:
+            found |= constructors | filled
             grew = True
     return found
 
