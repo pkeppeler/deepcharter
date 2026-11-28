@@ -488,7 +488,7 @@ public final class HangarTerminal {
                 : Component.translatable("deepcharter.hangar.parts.many", count);
     }
 
-    /** True when {@code part}, now on {@code pod}, works held to the pod's cap; a part of another charter does not work. */
+    /** True when {@code part}, now on {@code pod}, works held to its cap; another charter's part does not work. */
     private static boolean heldToCap(PartLabel part, PodEntity pod, Charter charter) {
         return part.tier() > pod.chassis().tierCap() && part.charter().equals(charter.id());
     }
