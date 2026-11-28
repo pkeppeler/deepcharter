@@ -87,7 +87,8 @@ public final class WreckLocator {
 
         /** The point of the eight-point compass the wreck bears on: N, NE, E, SE, S, SW, W or NW. */
         public String compassPoint() {
-            return POINTS[Math.floorMod((int) Math.floor((bearing() + 22.5) / 45.0), POINTS.length)];
+            // Each point holds the 45 degrees centred on it: N from 338 to 22, NE from 23 to 67.
+            return POINTS[(bearingDegrees() * 2 + 45) / 90 % POINTS.length];
         }
 
         /**
@@ -165,7 +166,8 @@ public final class WreckLocator {
         }
         WreckSightings.readable(level.getServer()).ifPresent(sightings -> {
             for (WreckSightings.Sighting sighting : sightings.in(level.dimension())) {
-                // A loaded wreck is read live above, wherever it has been towed since it was noted.
+                // entity-query: a loaded wreck is read live above, wherever it was towed since it was noted;
+                // for one not loaded, the note is the reading, so "not loaded" means just that here
                 if (level.getEntity(sighting.pod()) == null && finds(ownOnly, own, sighting.owner(), sighting.lore())) {
                     nearest.consider(sighting.pos());
                 }

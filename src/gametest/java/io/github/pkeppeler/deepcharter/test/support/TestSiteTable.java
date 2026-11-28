@@ -607,9 +607,8 @@ final class TestSiteTable {
         claim("WreckTest", 2, 2400, 2415, 2400, 2415);
         claim("WreckTest", 1, 4597, 4603, 2997, 3003);
 
-        // One area for all the sites: each site's wrecks lie up to 262 blocks off it, and no other test's wreck may be
-        // in
-        // a locator's reach (256).
+        // One area for all the sites: each site's wrecks lie up to 262 blocks off it, and no other test's wreck may
+        // be in a locator's reach (256).
         claim("WreckLocatorTest", 1, -320, 5120, -5520, -4880);
         claim("TransmissionsTest", 1, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28368, 28447, 28368, 28447);

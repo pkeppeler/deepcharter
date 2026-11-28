@@ -91,7 +91,7 @@ public final class WreckLocatorHud {
         List<Component> lines = new ArrayList<>();
         pod(client).ifPresent(pod -> {
             lines.add(title());
-            if (expanded) {
+            if (expanded()) {
                 lines.addAll(body(pod, WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE)));
             }
         });
@@ -157,7 +157,7 @@ public final class WreckLocatorHud {
         int left = box.x() + 1 + look.pad();
         int top = box.y() + 1 + look.pad();
         graphics.text(font, title(), left, top, look.titleColor());
-        if (!expanded) {
+        if (!expanded()) {
             return;
         }
         WreckLocator.Reading reading = WreckLocator.reading(pod).orElse(WreckLocator.Reading.NONE);
