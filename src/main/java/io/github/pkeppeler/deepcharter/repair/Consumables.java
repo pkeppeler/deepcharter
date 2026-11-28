@@ -20,12 +20,12 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
 
 /**
- * What each item does (SPEC sections 10 and 11). All of them but the thrown kit work on the pod the player is piloting, and
- * on no other: an item used on foot, or in a wreck, is refused and kept. The explosives are the exception (ADR 0126): on
- * foot they are set by hand on a floor or a wall ({@link LooseCharges}, through the item's use on a block), so one used at
- * nothing is refused with a line saying where to aim; from the seat of a flying pod they drop. The thrown kit (#985) is the
- * other way round: it is thrown on foot and refused from a seat, and {@link ThrownKit} does it. The air canister (#1194) is
- * neither: it tops up the suit, on foot or in a seat that does not refill it.
+ * What each item does (SPEC sections 10 and 11). All of them but the thrown kit work on the pod the player is piloting,
+ * and on no other: an item used on foot, or in a wreck, is refused and kept. The explosives are the exception (ADR
+ * 0126): on foot they are set by hand on a floor or a wall ({@link LooseCharges}, through the item's use on a block),
+ * so one used at nothing is refused with a line saying where to aim; from the seat of a flying pod they drop. The
+ * thrown kit (#985) is the other way round: it is thrown on foot and refused from a seat, and {@link ThrownKit} does
+ * it. The air canister (#1194) is neither: it tops up the suit, on foot or in a seat that does not refill it.
  */
 final class Consumables {
     private Consumables() {}

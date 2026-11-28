@@ -30,9 +30,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for an explosive used from the seat of a flying pod (#1644, ADR 0126): it drops from under the pod,
- * falls, lands on the first solid block, and goes off {@code RepairTuning.dropFuseTicks} after it lands, with the blast it
- * has from a resting pod, centred where it landed. A pod still hovering in reach takes the hit; a charge that lands on
- * nothing it can clear fizzles, says so and goes back in the pack.
+ * falls, lands on the first solid block, and goes off {@code RepairTuning.dropFuseTicks} after it lands, with the blast
+ * it has from a resting pod, centred where it landed. A pod still hovering in reach takes the hit; a charge that lands
+ * on nothing it can clear fizzles, says so and goes back in the pack.
  *
  * <p>The scene is a {@link ThrowRoom}: a stone floor at {@code FLOOR}, a pod held hovering over {@code (x, Z)}, its
  * middle over the cell {@code (0, -1, 0)} the charge lands on, piloted by the room's person. A blasting or shaped
@@ -87,8 +87,8 @@ public class DroppedChargeTest {
 
     /**
      * Seats the room's person in a pod held {@code rows} over the floor, builds the extras with {@code build}, uses
-     * {@code charge} from the seat, then checks the charge falls, lands, that {@code watched} stands until the drop fuse
-     * is nearly out, and runs {@code verify} once it is past.
+     * {@code charge} from the seat, then checks the charge falls, lands, that {@code watched} stands until the drop
+     * fuse is nearly out, and runs {@code verify} once it is past.
      */
     private static void dropThenBlast(
             GameTestHelper helper,

@@ -687,8 +687,9 @@ public class ThrownKitTest {
     }
 
     /**
-     * A thrown charge sticks to the wall it hits (#1656) instead of turning back and dropping, and blasts into the wall: the
-     * 3 x 3 face round the struck block, {@code depth} deep along the throw, as on a floor it clears the 3 x 3 under it.
+     * A thrown charge sticks to the wall it hits (#1656) instead of turning back and dropping, and blasts into the
+     * wall: the 3 x 3 face round the struck block, {@code depth} deep along the throw, as on a floor it clears the 3 x
+     * 3 under it.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aThrownChargeSticksToTheWallItHitsAndBlastsIntoIt(GameTestHelper helper) {

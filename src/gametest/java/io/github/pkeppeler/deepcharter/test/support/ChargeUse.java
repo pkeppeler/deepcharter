@@ -22,7 +22,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** What the charge tests share: using a consumable in the main hand or on a block face, the hull guard, packing rock round a seated pilot's pod, and checking a block after a charge's blast. */
+/**
+ * What the charge tests share: using a consumable in the main hand or on a block face, the hull guard, packing rock
+ * round a seated pilot's pod, and checking a block after a charge's blast.
+ */
 public final class ChargeUse {
     /** Hull over the guard that {@link #refuseAtGuardThenClearIt} leaves a pod with, so it should just survive its charge. */
     private static final float GUARD_MARGIN = 0.05f;
@@ -41,8 +44,8 @@ public final class ChargeUse {
     }
 
     /**
-     * Puts one {@code charge} in the player's hand, clears its cooldown and uses it on the {@code face} side of {@code struck}, as a right click
-     * on that face does (#1656).
+     * Puts one {@code charge} in the player's hand, clears its cooldown and uses it on the {@code face} side of {@code
+     * struck}, as a right click on that face does (#1656).
      */
     public static InteractionResult useOn(ServerPlayer player, Consumable charge, BlockPos struck, Direction face) {
         player.getInventory()

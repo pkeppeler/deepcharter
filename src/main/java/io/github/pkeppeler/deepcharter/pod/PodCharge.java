@@ -101,7 +101,9 @@ public final class PodCharge {
 
     private PodCharge() {}
 
-    /** A fuse of {@code ticks} for {@code kind} at {@code site}, with {@code tuning}'s blast, set by {@code blaster}. */
+    /**
+     * A fuse of {@code ticks} for {@code kind} at {@code site}, with {@code tuning}'s blast, set by {@code blaster}.
+     */
     public static Fuse fuse(Kind kind, ChargeSite site, int ticks, RepairTuning tuning, Optional<CharterId> blaster) {
         return new Fuse(kind, site, ticks, ticks, tuning.chargeDamage(), tuning.chargeReach(), blaster);
     }
@@ -174,11 +176,11 @@ public final class PodCharge {
     }
 
     /**
-     * Why {@code kind} may not be set at {@code site}, as the reason's lang key after {@code message.deepcharter.repair.}
-     * ({@code charge_no_company_rock}, {@code charge_opens_lava} or {@code charge_no_rock}), or empty when it may: the
-     * refusals every way of placing a charge shares, each way wording them for itself. A blasting charge needs Company
-     * rock somewhere in its volume; a shaped charge needs some column to start in Company rock and none to end on lava;
-     * a cube needs natural rock it may clear.
+     * Why {@code kind} may not be set at {@code site}, as the reason's lang key after {@code
+     * message.deepcharter.repair.} ({@code charge_no_company_rock}, {@code charge_opens_lava} or {@code
+     * charge_no_rock}), or empty when it may: the refusals every way of placing a charge shares, each way wording them
+     * for itself. A blasting charge needs Company rock somewhere in its volume; a shaped charge needs some column to
+     * start in Company rock and none to end on lava; a cube needs natural rock it may clear.
      */
     public static Optional<String> whyNot(ServerLevel level, Kind kind, ChargeSite site) {
         LoadedBlocks blocks = new LoadedBlocks(level);
@@ -326,11 +328,11 @@ public final class PodCharge {
     }
 
     /**
-     * A thrown charge's blast (#985), at once: a blasting charge's at {@code site}, hurting each pod within {@code reach}
-     * of it that {@code hurts} accepts by {@code damage} less its distance share, and clearing rock by the pod's own
-     * rule: only where the volume holds Company rock ({@link #hasCompanyRock}), as a pod's charge is not set anywhere
-     * else. {@code blaster} is the charter that threw it, whose crew the cave-in reaches when PvP is off ({@link
-     * CaveIns#blasted}).
+     * A thrown charge's blast (#985), at once: a blasting charge's at {@code site}, hurting each pod within {@code
+     * reach} of it that {@code hurts} accepts by {@code damage} less its distance share, and clearing rock by the pod's
+     * own rule: only where the volume holds Company rock ({@link #hasCompanyRock}), as a pod's charge is not set
+     * anywhere else. {@code blaster} is the charter that threw it, whose crew the cave-in reaches when PvP is off
+     * ({@link CaveIns#blasted}).
      */
     public static void detonate(
             ServerLevel level,

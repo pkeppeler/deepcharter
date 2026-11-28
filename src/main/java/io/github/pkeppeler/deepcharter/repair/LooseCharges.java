@@ -17,9 +17,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Explosives that no resting pod sets (ADR 0126): dropped from the seat of a flying pod (#1644), or set by hand on a
  * floor or a wall by a person on foot (#1656). Either is a {@link ThrownKitEntity} that sticks to the face it reaches,
- * builds a {@link ChargeSite} from that face and burns a {@link PodCharge.Fuse}, so its blast and refusals are the pod's
- * own. A dropped charge's fuse ({@code RepairTuning.dropFuseTicks}) starts when it lands; a charge set by hand burns
- * {@code chargeFuseTicks} from the moment it is set.
+ * builds a {@link ChargeSite} from that face and burns a {@link PodCharge.Fuse}, so its blast and refusals are the
+ * pod's own. A dropped charge's fuse ({@code RepairTuning.dropFuseTicks}) starts when it lands; a charge set by hand
+ * burns {@code chargeFuseTicks} from the moment it is set.
  *
  * <p>Where a charge sticks to the {@code face} side of the struck block, what it blasts ({@link #siteFor}):
  *
@@ -64,7 +64,10 @@ public final class LooseCharges {
         };
     }
 
-    /** The site of {@code item} stuck to the {@code face} side of {@code struck}; {@code face} is never {@link Direction#DOWN}. */
+    /**
+     * The site of {@code item} stuck to the {@code face} side of {@code struck}; {@code face} is never {@link
+     * Direction#DOWN}.
+     */
     static ChargeSite siteFor(Consumable item, BlockPos struck, Direction face, ThrownKitTuning thrown) {
         RepairTuning tuning = RepairTuning.DEFAULT;
         boolean floor = face == Direction.UP;
@@ -119,9 +122,9 @@ public final class LooseCharges {
     }
 
     /**
-     * Server only: sets {@code item} by hand where {@code person} aims, on the face of {@code hit}. Empty when it is set
-     * (the caller uses the item up), or the reason it was not: the underside of a block, or the refusals of the pod's
-     * charge at that site.
+     * Server only: sets {@code item} by hand where {@code person} aims, on the face of {@code hit}. Empty when it is
+     * set (the caller uses the item up), or the reason it was not: the underside of a block, or the refusals of the
+     * pod's charge at that site.
      */
     static Optional<Component> setByHand(ServerPlayer person, Consumable item, BlockHitResult hit) {
         if (hit.getDirection() == Direction.DOWN) {

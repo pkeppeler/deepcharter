@@ -13,8 +13,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * One of the items of the repair station. A right click uses it, and only the server decides what that does. A person on
- * foot sets an explosive by hand with a right click on a floor or a wall (#1656, {@link LooseCharges#setByHand}).
+ * One of the items of the repair station. A right click uses it, and only the server decides what that does. A person
+ * on foot sets an explosive by hand with a right click on a floor or a wall (#1656, {@link LooseCharges#setByHand}).
  */
 public final class ConsumableItem extends Item {
     private final Consumable consumable;
@@ -33,8 +33,8 @@ public final class ConsumableItem extends Item {
     }
 
     /**
-     * On foot, an explosive aimed at a block face is set there by hand. The client takes the click too, so that it does not
-     * go on to send a plain use that the server would refuse as aimed at nothing.
+     * On foot, an explosive aimed at a block face is set there by hand. The client takes the click too, so that it does
+     * not go on to send a plain use that the server would refuse as aimed at nothing.
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {

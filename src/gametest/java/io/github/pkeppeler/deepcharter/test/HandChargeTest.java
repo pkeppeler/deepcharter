@@ -29,8 +29,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for charges set by hand, on foot (#1656, ADR 0126): a person right-clicks a floor or a wall with a
- * blasting charge, a shaped charge, dynamite or plastic explosives, the charge sticks to that face, a fuse burns, and it
- * blasts into the face by the rules a pod's charge keeps. Refusals keep the item. Each test has its own {@link
+ * blasting charge, a shaped charge, dynamite or plastic explosives, the charge sticks to that face, a fuse burns, and
+ * it blasts into the face by the rules a pod's charge keeps. Refusals keep the item. Each test has its own {@link
  * ThrowRoom}: a stone floor, and a wall the test builds at {@code dz = WALL}.
  *
  * <p>A blasting or shaped charge's face is {@code RepairTuning.looseWidth} cells across each way, from the struck block
@@ -83,8 +83,8 @@ public class HandChargeTest {
 
     /**
      * Builds the room's extras with {@code build}, has the person set {@code charge} on the {@code face} side of {@code
-     * struck} and walk away (unless {@code stay}), checks {@code watched} stands until the fuse is nearly out, then runs
-     * {@code verify} once it is past.
+     * struck} and walk away (unless {@code stay}), checks {@code watched} stands until the fuse is nearly out, then
+     * runs {@code verify} once it is past.
      */
     private static void setThenBlast(
             GameTestHelper helper,
@@ -240,9 +240,9 @@ public class HandChargeTest {
     }
 
     /**
-     * Each refusal keeps the item and says why: plain rock (use dynamite), the underside of a block (a charge bores down
-     * or sideways), a shaped run that ends on lava, nothing in reach to set it on, and dynamite with nothing it can
-     * clear.
+     * Each refusal keeps the item and says why: plain rock (use dynamite), the underside of a block (a charge bores
+     * down or sideways), a shaped run that ends on lava, nothing in reach to set it on, and dynamite with nothing it
+     * can clear.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aChargeSetByHandIsRefusedAndKeptWithTheReason(GameTestHelper helper) {
@@ -466,7 +466,10 @@ public class HandChargeTest {
                 person.actionBarMessages());
     }
 
-    /** Dynamite set by hand clears the natural rock of its cube round the cell in front of the face, as round a pod's feet. */
+    /**
+     * Dynamite set by hand clears the natural rock of its cube round the cell in front of the face, as round a pod's
+     * feet.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void dynamiteSetByHandClearsTheNaturalRockOfItsCubeAndSparesCompanyRock(GameTestHelper helper) {
         cube(helper, DYNAMITE_X, Consumable.DYNAMITE, TUNING.dynamiteRadius());
