@@ -3021,6 +3021,16 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **What it reads.** Only wrecks the server already has. Loaded wrecks are read live (a towed wreck is never pointed at where it used to be). A wreck whose chunk is not loaded is read from where it was last seen (`WreckSightings`, saved): noted when it is made and each time it enters a level (a wreck site's Prospector the moment its chunk is drawn), and again when its chunk unloads; forgotten when it is restored or leaves the world for good (scrapped, written off, or moved to another level, where it is noted anew). It never loads a chunk to look. Range is straight-line from the pod's block. A reading is taken once a second and synced with the pod.
 
+**What it says, and to whom (review, cycle 1).**
+- No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO WRECK: an unpowered pod took no reading, which is not "nothing in reach".
+- Tier 1 says NO OWN WRECK when none of the charter's wrecks is in reach, since a stranger's may be.
+- A wreck on this pod's own cable is skipped: it is the one being brought home, so the needle points to the next.
+- A short high ping (the scanner's ping sound at pitch 1.6, above the sonar's) plays at the pod when a reading first finds a wreck, if anyone is aboard. Otherwise the panel is passive.
+- On foot there is no panel: the locator is a pod part, and the suit has no instrument for it.
+- The reading syncs to every client tracking the pod, not only its riders. Fabric's sync predicates are evaluated when tracking starts and on a change, so a riders-only one would leave a player who boards later with nothing until the next change (the sonar's finding, above). A reading is a few bytes, sent at most once a second and only when it changes.
+
+**Scale.** A reading walks every wreck noted in the pod's level, once a second per locator. That is cheap at tens or hundreds of wrecks; a world with thousands would want the sightings indexed by level and region.
+
 **Trade-offs.** A component slot and the unit's metal at tier 1; $750 at tier 2, between the tier 2 scanner and the sounder's tier 2, since one salvaged hold pays it back. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
 
 **Knobs.** `WreckTuning.locatorRanges` (128, 256), `locatorOwnOnlyTiers` (1: tier 1 finds only the charter's own), `locatorScanTicks` (20); the tier 2 price in `UpgradeTuning`; the panel's look in `theme/scanner.json` (`locator…`).

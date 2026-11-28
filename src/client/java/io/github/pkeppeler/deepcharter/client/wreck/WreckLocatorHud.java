@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -71,9 +72,14 @@ public final class WreckLocatorHud {
 
     /** The two lines under the dial, for {@code pod}'s reading. */
     private static List<Component> body(PodEntity pod, WreckLocator.Reading reading) {
+        if (reading.unpowered()) {
+            return List.of(Component.translatable(KEY + "no_power"), Component.translatable(KEY + "no_reading"));
+        }
         if (!reading.found()) {
+            // Tier 1 finds only the charter's own wrecks, so its "none" says so: a stranger's wreck may lie in reach.
+            boolean ownOnly = WreckTuning.DEFAULT.locatorOwnOnly(WreckLocator.tier(pod));
             return List.of(
-                    Component.translatable(KEY + "none"),
+                    Component.translatable(KEY + (ownOnly ? "none_own" : "none")),
                     Component.translatable(KEY + "reach", WreckLocator.reach(pod)));
         }
         Component point =
@@ -200,11 +206,14 @@ public final class WreckLocatorHud {
         if (reading.found()) {
             double a = Math.toRadians(reading.relativeDegrees(yaw));
             for (int step = 1; step < radius; step++) {
-                dot(
-                        graphics,
-                        cx + (int) Math.round(Math.sin(a) * step),
-                        cy - (int) Math.round(Math.cos(a) * step),
-                        look.needleColor());
+                // Two pixels wide: the line and its neighbour half a pixel to the needle's right.
+                for (double side : new double[] {0, 0.6}) {
+                    dot(
+                            graphics,
+                            cx + (int) Math.round(Math.sin(a) * step + Math.cos(a) * side),
+                            cy - (int) Math.round(Math.cos(a) * step - Math.sin(a) * side),
+                            look.needleColor());
+                }
             }
         }
         dot(graphics, cx, cy, reading.found() ? look.needleColor() : look.noneColor());

@@ -116,7 +116,7 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
                                     .orElse(false));
             context.waitTicks(5);
             String none = context.computeOnClient(WreckLocatorClientTest::text);
-            if (!none.contains("NO WRECK") || !none.contains("128 m")) {
+            if (!none.contains("NO OWN WRECK") || !none.contains("128 m")) {
                 throw new AssertionError(
                         "with nothing in reach the panel says so and names its reach, it reads: " + none);
             }

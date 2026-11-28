@@ -1,14 +1,13 @@
 package io.github.pkeppeler.deepcharter.wreck;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
@@ -21,6 +20,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -36,6 +36,10 @@ import net.minecraft.world.phys.AABB;
  */
 public final class WreckLocator {
     public static final int VERSION = 1;
+    private static final float FOUND_VOLUME = 0.5f;
+    /** Above the sonar's ping (1), so the two are told apart. */
+    private static final float FOUND_PITCH = 1.6f;
+
     private static final String[] POINTS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
     /**
@@ -45,15 +49,12 @@ public final class WreckLocator {
      * @param dx blocks east from the pod's block to the wreck's
      * @param dy blocks up (negative: down)
      * @param dz blocks south (negative: north)
+     * @param unpowered whether the pod has no power (stranded, out of fuel) and so took no reading: then nothing is
+     *     known, which is not the same as nothing in reach
      */
-    public record Reading(boolean found, int dx, int dy, int dz) {
+    public record Reading(boolean found, int dx, int dy, int dz, boolean unpowered) {
         public static final Reading NONE = new Reading(false, 0, 0, 0);
-        public static final MapCodec<Reading> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        Codec.BOOL.fieldOf("found").forGetter(Reading::found),
-                        Codec.INT.fieldOf("dx").forGetter(Reading::dx),
-                        Codec.INT.fieldOf("dy").forGetter(Reading::dy),
-                        Codec.INT.fieldOf("dz").forGetter(Reading::dz))
-                .apply(instance, Reading::new));
+        public static final Reading NO_POWER = new Reading(false, 0, 0, 0, true);
         public static final StreamCodec<ByteBuf, Reading> STREAM = StreamCodec.composite(
                 ByteBufCodecs.BOOL,
                 Reading::found,
@@ -63,7 +64,14 @@ public final class WreckLocator {
                 Reading::dy,
                 ByteBufCodecs.VAR_INT,
                 Reading::dz,
+                ByteBufCodecs.BOOL,
+                Reading::unpowered,
                 Reading::new);
+
+        /** A reading the powered locator took. */
+        public Reading(boolean found, int dx, int dy, int dz) {
+            this(found, dx, dy, dz, false);
+        }
 
         /** Metres across the ground to the wreck, one block to one metre (#1604). */
         public int metresAcross() {
@@ -105,7 +113,12 @@ public final class WreckLocator {
         }
     }
 
-    /** Synced to every client that tracks the pod; not saved, since the next reading replaces it. */
+    /**
+     * Synced to every client that tracks the pod, not only its riders: Fabric's predicates are evaluated when tracking
+     * starts and on a change, so a riders-only one would leave a player who boards later with nothing until the next
+     * change (as the sonar found, mechanics.md). A reading is a few bytes once a second at most. Not saved, since the
+     * next reading replaces it.
+     */
     public static final AttachmentType<Versioned<Reading>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "wreck_locator"),
             builder -> builder.initializer(() -> Versioned.of(Reading.NONE))
@@ -155,7 +168,11 @@ public final class WreckLocator {
         List<PodEntity> loaded =
                 level.getEntitiesOfClass(PodEntity.class, new AABB(from).inflate(range), Wrecks::isWreck);
         for (PodEntity wreck : loaded) {
+            // A wreck on this pod's own cable is the one it is bringing home, not one to find.
+            boolean onOurCable =
+                    PodTowing.towerId(wreck).filter(pod.getUUID()::equals).isPresent();
             if (wreck != pod
+                    && !onOurCable
                     && finds(
                             ownOnly,
                             own,
@@ -216,9 +233,21 @@ public final class WreckLocator {
         if (read.isEmpty()) {
             return;
         }
-        Reading now = PodEvents.isPowered(pod) ? locate(level, pod) : Reading.NONE;
+        Reading now = PodEvents.isPowered(pod) ? locate(level, pod) : Reading.NO_POWER;
         if (!now.equals(read.get())) {
             pod.setAttached(STATE, Versioned.of(now));
+            if (now.found() && !read.get().found() && !pod.getPassengers().isEmpty()) {
+                // A short, high ping when a wreck first comes into reach, so a rider looking ahead hears it.
+                level.playSound(
+                        null,
+                        pod.getX(),
+                        pod.getY(),
+                        pod.getZ(),
+                        DeepSound.SCANNER_PING.event(),
+                        SoundSource.NEUTRAL,
+                        FOUND_VOLUME,
+                        FOUND_PITCH);
+            }
         }
     }
 }

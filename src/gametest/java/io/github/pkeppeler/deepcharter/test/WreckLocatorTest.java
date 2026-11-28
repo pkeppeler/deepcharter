@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -324,6 +325,58 @@ public class WreckLocatorTest {
             WreckLocator.Reading reading = WreckLocator.locate(level, pod);
             if (reading.found()) {
                 throw failure(helper, "a scrapped wreck and a restored pod are not wrecks to find: %s", reading);
+            }
+        });
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    public void aWreckOnThePodsOwnCableIsNotTheOneItPointsTo(GameTestHelper helper) {
+        int x = -800;
+        BlockPos towed = new BlockPos(3, 0, 0);
+        BlockPos farther = new BlockPos(0, -8, 30);
+        MockPlayer owner = owner(helper);
+        site(helper, x, List.of(towed, farther), (level, made) -> {
+            PodEntity pod = locating(helper, level, x, 1, owner);
+            made.add(pod);
+            PodEntity onCable = wreck(level, x, towed, charterOf(helper, owner));
+            made.add(onCable);
+            made.add(wreck(level, x, farther, charterOf(helper, owner)));
+            expectFound(helper, WreckLocator.locate(level, pod), towed);
+            PodTowing.attach(pod, onCable);
+            expectFound(helper, WreckLocator.locate(level, pod), farther);
+        });
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + READ_TICKS + 40)
+    public void aPodWithNoPowerSaysSoAndNotThatNothingIsInReach(GameTestHelper helper) {
+        int x = -1200;
+        BlockPos offset = new BlockPos(10, 0, 10);
+        MockPlayer owner = owner(helper);
+        ServerLevel level = TestLayers.level(helper, 1);
+        PodEntity[] pods = new PodEntity[2];
+        FarChunks.awaitAllEntityTicking(
+                helper, level, List.of(new BlockPos(x, FEET, Z), new BlockPos(x, FEET, Z).offset(offset)), () -> {
+                    pods[0] = locating(helper, level, x, 1, owner);
+                    pods[1] = wreck(level, x, offset, charterOf(helper, owner));
+                    pods[0].setStranded(true);
+                });
+        int[] ticks = {0};
+        TestTicks.each(helper, () -> {
+            if (pods[0] == null || ++ticks[0] < READ_TICKS) {
+                return;
+            }
+            if (ticks[0] == READ_TICKS) {
+                try {
+                    WreckLocator.Reading reading = WreckLocator.reading(pods[0])
+                            .orElseThrow(() -> failure(helper, "a pod with a locator has a reading"));
+                    if (!reading.equals(WreckLocator.Reading.NO_POWER)) {
+                        throw failure(helper, "a stranded pod's locator reads no power, it reads %s", reading);
+                    }
+                } finally {
+                    pods[0].discard();
+                    pods[1].discard();
+                }
+                helper.succeed();
             }
         });
     }

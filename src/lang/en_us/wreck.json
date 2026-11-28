@@ -24,5 +24,8 @@
   "hud.deepcharter.wreck_locator.point.s": "S",
   "hud.deepcharter.wreck_locator.point.sw": "SW",
   "hud.deepcharter.wreck_locator.point.w": "W",
-  "hud.deepcharter.wreck_locator.point.nw": "NW"
+  "hud.deepcharter.wreck_locator.point.nw": "NW",
+  "hud.deepcharter.wreck_locator.none_own": "NO OWN WRECK",
+  "hud.deepcharter.wreck_locator.no_power": "NO POWER",
+  "hud.deepcharter.wreck_locator.no_reading": "NO READING"
 }

@@ -135,8 +135,10 @@ public final class WreckSightings extends SavedData {
 
     private static void note(ServerLevel level, PodEntity pod) {
         readable(level.getServer()).ifPresent(data -> {
-            data.state.orThrow().put(pod.getUUID(), Sighting.of(pod, level));
-            data.setDirty();
+            Sighting seen = Sighting.of(pod, level);
+            if (!seen.equals(data.state.orThrow().put(pod.getUUID(), seen))) {
+                data.setDirty();
+            }
         });
     }
 
