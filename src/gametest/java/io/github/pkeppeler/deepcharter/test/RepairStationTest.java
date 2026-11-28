@@ -697,6 +697,8 @@ public class RepairStationTest {
             // A 2-wide Mole aligned as the drill leaves it sits on a block corner, its footprint the 2 x 2 cells on the
             // -x/-z side of centre. The cube is centred on the footprint's +x/+z cell, centre.
             pod.setPos(centre.getX(), centre.getY(), centre.getZ());
+            // It rests on the arena's stone, but has not ticked to learn it: in flight the dynamite would drop (#1644).
+            pod.setOnGround(true);
             // The cube sits on the row of the pod's feet (#1478), so it reaches radius rows under the pod. A pod is 2.9
             // tall: a cube round its box's middle sits a row higher, and this test then fails on the stone it leaves
             // under the feet.
@@ -791,6 +793,8 @@ public class RepairStationTest {
                 }
                 PodEntity pod = helper.spawn(PodRegistry.typeOf(chassis), new Vec3(3.5, 1, 0.5));
                 pod.setPos(corner.getX() + width / 2.0, corner.getY(), corner.getZ() + width / 2.0);
+                // It rests on the gas slab but has not ticked to learn it: in flight the explosive would drop (#1644).
+                pod.setOnGround(true);
                 PodComponents.register(pod, mole.charter().id());
                 Station station = new Station(mole.pos(), mole.pilot(), mole.charter(), pod);
                 float hull = pod.hull();

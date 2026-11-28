@@ -721,7 +721,8 @@ public class ThrownKitTest {
                                             && kit.getY() > room.cell(0, 0, 0).getY() + 0.5,
                                     "the charge should stick to the wall's face, it came to rest at %s",
                                     kit.position());
-                            row[0] = (int) Math.floor(kit.getY()) - room.cell(0, 0, 0).getY();
+                            row[0] = (int) Math.floor(kit.getY())
+                                    - room.cell(0, 0, 0).getY();
                             landedAt[0] = room.ticks();
                         } else {
                             expect(helper, room.ticks() <= LAND_BUDGET_TICKS, "the charge never landed");

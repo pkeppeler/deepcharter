@@ -50,7 +50,8 @@ public final class ChargeUse {
         player.getCooldowns()
                 .removeCooldown(
                         player.getCooldowns().getCooldownGroup(player.getItemInHand(InteractionHand.MAIN_HAND)));
-        Vec3 at = Vec3.atCenterOf(struck).add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(0.5));
+        Vec3 at = Vec3.atCenterOf(struck)
+                .add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(0.5));
         return player.gameMode.useItemOn(
                 player,
                 player.level(),

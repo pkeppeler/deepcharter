@@ -67,17 +67,22 @@ public final class PodCharge {
     /** Ticks after the blast is due that a widened joint waits before it closes again: a fuse that was lost leaves no crack behind. */
     private static final int CLOSE_GRACE_TICKS = 40;
 
-    /** Which charge: the blasting charge clears a small volume of rock, the shaped charge a Company rock column. */
+    /**
+     * Which charge: the blasting charge clears a small volume of rock, the shaped charge a Company rock column, and a
+     * cube (dynamite or plastic explosives dropped or set by hand, #1644, #1656) the natural rock of its volume and
+     * never Company rock.
+     */
     public enum Kind {
         BLASTING,
-        SHAPED
+        SHAPED,
+        CUBE
     }
 
     /**
      * A burning fuse: the site it will clear, the kind of charge, the numbers of the tuning it was set with, and the
      * charter that set it.
      */
-    record Fuse(
+    public record Fuse(
             Kind kind,
             ChargeSite site,
             int ticksLeft,
@@ -96,6 +101,21 @@ public final class PodCharge {
 
     private PodCharge() {}
 
+    /** A fuse of {@code ticks} for {@code kind} at {@code site}, with {@code tuning}'s blast, set by {@code blaster}. */
+    public static Fuse fuse(Kind kind, ChargeSite site, int ticks, RepairTuning tuning, Optional<CharterId> blaster) {
+        return new Fuse(kind, site, ticks, ticks, tuning.chargeDamage(), tuning.chargeReach(), blaster);
+    }
+
+    /** A distance in blocks as the action bar says it: whole when it is whole. */
+    public static String blocksText(double blocks) {
+        return blocks == Math.rint(blocks) ? String.valueOf((long) blocks) : String.format(Locale.ROOT, "%.1f", blocks);
+    }
+
+    /** The whole seconds of {@code ticks}, rounded up, as a countdown says them. */
+    public static int seconds(int ticks) {
+        return Mth.ceil(ticks / (double) TICKS_PER_SECOND);
+    }
+
     /** The charter whose blast a blast from {@code pod} is: the pod's owner, or the pilot's charter when the pod has none. */
     public static Optional<CharterId> blasterOf(PodEntity pod) {
         return PodComponents.ownerCharter(pod)
@@ -113,9 +133,6 @@ public final class PodCharge {
         if (pod.fuse() != null) {
             return refusal("charge_burning");
         }
-        if (!pod.onGround()) {
-            return refusal("charge_not_resting");
-        }
         ServerLevel level = (ServerLevel) pod.level();
         LoadedBlocks blocks = new LoadedBlocks(level);
         boolean shaped = kind == Kind.SHAPED;
@@ -128,9 +145,9 @@ public final class PodCharge {
             return refusal("charge_not_square");
         }
         ChargeSite site = chosen.get();
-        Optional<Component> refused = refuse(level, blocks, kind, site);
+        Optional<String> refused = whyNot(level, kind, site);
         if (refused.isPresent()) {
-            return refused;
+            return refusal(refused.get());
         }
         float wrecking = wreckingHull(pod, tuning, dropRows(level, blocks, kind, site));
         if (pod.hull() <= wrecking) {
@@ -141,41 +158,42 @@ public final class PodCharge {
                     String.format(Locale.ROOT, "%.1f", wrecking),
                     String.format(Locale.ROOT, "%.1f", pod.hull())));
         }
-        Fuse fuse = new Fuse(
-                kind,
-                site,
-                tuning.chargeFuseTicks(),
-                tuning.chargeFuseTicks(),
-                tuning.chargeDamage(),
-                tuning.chargeReach(),
-                blasterOf(pod));
+        Fuse fuse = fuse(kind, site, tuning.chargeFuseTicks(), tuning, blasterOf(pod));
         pod.setFuse(fuse);
         level.playSound(
                 null, pod.getX(), pod.getY(), pod.getZ(), DeepSound.DRILL_DYNAMITE.event(), SoundSource.PLAYERS);
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
-            double reach = tuning.chargeReach();
             pilot.sendOverlayMessage(Component.translatable(
                     site.facing() == Direction.DOWN
                             ? "message.deepcharter.repair.charge_set"
                             : "message.deepcharter.repair.charge_set_sideways",
-                    reach == Math.rint(reach)
-                            ? String.valueOf((long) reach)
-                            : String.format(Locale.ROOT, "%.1f", reach),
-                    seconds(fuse)));
+                    blocksText(tuning.chargeReach()),
+                    seconds(fuse.ticksLeft())));
         }
         return Optional.empty();
     }
 
     /**
-     * Why {@code kind} may not be set at {@code site}, or empty when it may: the refusals every way of placing a
-     * charge shares. A blasting charge needs Company rock somewhere in its volume; a shaped charge needs some column
-     * to start in Company rock and none to end on lava.
+     * Why {@code kind} may not be set at {@code site}, as the reason's lang key after {@code message.deepcharter.repair.}
+     * ({@code charge_no_company_rock}, {@code charge_opens_lava} or {@code charge_no_rock}), or empty when it may: the
+     * refusals every way of placing a charge shares, each way wording them for itself. A blasting charge needs Company
+     * rock somewhere in its volume; a shaped charge needs some column to start in Company rock and none to end on lava;
+     * a cube needs natural rock it may clear.
      */
-    private static Optional<Component> refuse(ServerLevel level, LoadedBlocks blocks, Kind kind, ChargeSite site) {
-        if (kind == Kind.SHAPED) {
-            return checkShaped(level, blocks, site);
-        }
-        return hasCompanyRock(level, site.low(), site.high()) ? Optional.empty() : refusal("charge_no_company_rock");
+    public static Optional<String> whyNot(ServerLevel level, Kind kind, ChargeSite site) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        return switch (kind) {
+            case SHAPED -> checkShaped(level, blocks, site);
+            case BLASTING ->
+                hasCompanyRock(level, site.low(), site.high())
+                        ? Optional.empty()
+                        : Optional.of("charge_no_company_rock");
+            case CUBE ->
+                BlockPos.betweenClosedStream(site.low(), site.high())
+                                .anyMatch(cell -> clears(level, blocks, Kind.CUBE, cell))
+                        ? Optional.empty()
+                        : Optional.of("charge_no_rock");
+        };
     }
 
     private static boolean holdsCompanyRock(LoadedBlocks blocks, BlockPos cell) {
@@ -201,7 +219,7 @@ public final class PodCharge {
         if (site.facing() != Direction.DOWN) {
             return 0;
         }
-        if (kind == Kind.BLASTING) {
+        if (kind != Kind.SHAPED) {
             return site.depth();
         }
         int deepest = 0;
@@ -213,7 +231,7 @@ public final class PodCharge {
 
     /** Refuses a shaped charge that has no Company rock to start in, or that would open onto lava: some column's run
      * must start at the face and none may end on lava. */
-    private static Optional<Component> checkShaped(ServerLevel level, LoadedBlocks blocks, ChargeSite site) {
+    private static Optional<String> checkShaped(ServerLevel level, LoadedBlocks blocks, ChargeSite site) {
         boolean anyRock = false;
         for (BlockPos start : site.faceCells()) {
             int run = runLength(level, blocks, start, site);
@@ -221,11 +239,11 @@ public final class PodCharge {
             if (run > 0 && run < site.depth()) {
                 BlockPos end = start.relative(site.facing(), run);
                 if (blocks.getBlockState(end).getFluidState().is(FluidTags.LAVA)) {
-                    return refusal("charge_opens_lava");
+                    return Optional.of("charge_opens_lava");
                 }
             }
         }
-        return anyRock ? Optional.empty() : refusal("charge_no_company_rock");
+        return anyRock ? Optional.empty() : Optional.of("charge_no_company_rock");
     }
 
     /** Cells of Company rock in a row along the site's facing from {@code start}, as far as the site goes and no
@@ -251,7 +269,7 @@ public final class PodCharge {
         ServerLevel level = (ServerLevel) pod.level();
         if (fuse.ticksLeft() <= 0) {
             pod.setFuse(null);
-            blast(level, fuse, true, any -> true);
+            burn(level, fuse, any -> true);
             return;
         }
         if (fuse.ticksLeft() % TICKS_PER_SECOND == 0 && fuse.ticksLeft() < fuse.startTicks()) {
@@ -265,8 +283,21 @@ public final class PodCharge {
             level.sendParticles(
                     ParticleTypes.SMOKE, spark.x + back.x, spark.y + back.y, spark.z + back.z, 2, 0.3, 0.3, 0.3, 0.01);
         }
+        pod.setFuse(burn(level, fuse, any -> true).orElse(null));
+    }
+
+    /**
+     * One tick of {@code fuse}, whatever holds it (a pod, or a charge dropped or set by hand): the joints of the
+     * Company rock it will clear widen on their ticks, and once it is out it blasts, hurting each pod {@code hurts}
+     * accepts. Returns the fuse a tick on, or empty once it has blown.
+     */
+    public static Optional<Fuse> burn(ServerLevel level, Fuse fuse, Predicate<PodEntity> hurts) {
+        if (fuse.ticksLeft() <= 0) {
+            blast(level, fuse, true, hurts);
+            return Optional.empty();
+        }
         widenJoints(level, fuse);
-        pod.setFuse(fuse.burned());
+        return Optional.of(fuse.burned());
     }
 
     /**
@@ -289,32 +320,29 @@ public final class PodCharge {
     /** The seconds left, on the pilot's action bar. */
     private static void count(PodEntity pod, Fuse fuse) {
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
-            pilot.sendOverlayMessage(Component.translatable("message.deepcharter.repair.charge_count", seconds(fuse)));
+            pilot.sendOverlayMessage(
+                    Component.translatable("message.deepcharter.repair.charge_count", seconds(fuse.ticksLeft())));
         }
     }
 
-    private static int seconds(Fuse fuse) {
-        return Mth.ceil(fuse.ticksLeft() / (double) TICKS_PER_SECOND);
-    }
-
     /**
-     * A blasting charge's blast that nothing set from a pod (a thrown charge, #985): the volume {@code low} to {@code high} (inclusive corners), hurting
-     * each pod within {@code reach} of it that {@code hurts} accepts by {@code damage} less its distance share, and clearing rock by the pod's own rule:
-     * only where the volume holds Company rock ({@link #hasCompanyRock}), as a pod's charge is not set anywhere else. {@code blaster} is the charter
-     * that threw it, whose crew the cave-in reaches when PvP is off ({@link CaveIns#blasted}).
+     * A thrown charge's blast (#985), at once: a blasting charge's at {@code site}, hurting each pod within {@code reach}
+     * of it that {@code hurts} accepts by {@code damage} less its distance share, and clearing rock by the pod's own
+     * rule: only where the volume holds Company rock ({@link #hasCompanyRock}), as a pod's charge is not set anywhere
+     * else. {@code blaster} is the charter that threw it, whose crew the cave-in reaches when PvP is off ({@link
+     * CaveIns#blasted}).
      */
     public static void detonate(
             ServerLevel level,
-            BlockPos low,
-            BlockPos high,
+            ChargeSite site,
             float damage,
             double reach,
             Predicate<PodEntity> hurts,
             Optional<CharterId> blaster) {
         blast(
                 level,
-                new Fuse(Kind.BLASTING, new ChargeSite(low, high, Direction.DOWN), 0, 0, damage, reach, blaster),
-                hasCompanyRock(level, low, high),
+                new Fuse(Kind.BLASTING, site, 0, 0, damage, reach, blaster),
+                hasCompanyRock(level, site.low(), site.high()),
                 hurts);
     }
 
@@ -356,7 +384,10 @@ public final class PodCharge {
                 level, BoundingBox.encapsulatingPositions(cells).map(AABB::of).orElse(volume), fuse.blaster());
     }
 
-    /** The cells this fuse's blast clears: a shaped charge's runs of Company rock, or a blasting charge's volume of rock that may go. */
+    /**
+     * The cells this fuse's blast clears: a shaped charge's runs of Company rock, or the rock of a blasting charge's or
+     * a cube's volume that may go.
+     */
     private static List<BlockPos> cleared(ServerLevel level, LoadedBlocks blocks, Fuse fuse) {
         List<BlockPos> cells = new ArrayList<>();
         ChargeSite site = fuse.site();
@@ -369,7 +400,7 @@ public final class PodCharge {
             }
         } else {
             for (BlockPos cell : BlockPos.betweenClosed(site.low(), site.high())) {
-                if (clears(level, blocks, cell)) {
+                if (clears(level, blocks, fuse.kind(), cell)) {
                     cells.add(cell.immutable());
                 }
             }
@@ -377,12 +408,13 @@ public final class PodCharge {
         return cells;
     }
 
-    private static boolean clears(ServerLevel level, LoadedBlocks blocks, BlockPos cell) {
+    /** Whether a blast of {@code kind} clears {@code cell}: natural rock, and Company rock unless it is a cube. */
+    private static boolean clears(ServerLevel level, LoadedBlocks blocks, Kind kind, BlockPos cell) {
         if (!changeable(level, blocks, cell)) {
             return false;
         }
         var state = blocks.getBlockState(cell);
-        return state.is(HazardBlocks.UNDIGGABLE) || state.is(HazardBlocks.NATURAL_ROCK);
+        return state.is(HazardBlocks.NATURAL_ROCK) || (kind != Kind.CUBE && state.is(HazardBlocks.UNDIGGABLE));
     }
 
     /** Inside the world, under the ceiling row, and in a loaded chunk: where a blast may change a block at all. */

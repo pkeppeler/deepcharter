@@ -265,39 +265,46 @@ public class HandChargeTest {
                         List<Component> bar = person.actionBarMessages();
                         if (bar.isEmpty() || !bar.getLast().getString().equals(pending[0].getString())) {
                             throw failure(
-                                    helper, "the refusal should read '%s', the bar says %s", pending[0].getString(), bar);
+                                    helper,
+                                    "the refusal should read '%s', the bar says %s",
+                                    pending[0].getString(),
+                                    bar);
                         }
                         pending[0] = null;
                     }
                     switch (step[0]++) {
-                        case 0 -> pending[0] = refusedOn(
-                                helper,
-                                player,
-                                Consumable.BLASTING_CHARGE,
-                                room.cell(0, -1, 0),
-                                Direction.UP,
-                                "charge_no_company_rock_hand");
-                        case 1 -> pending[0] = refusedOn(
-                                helper,
-                                player,
-                                Consumable.BLASTING_CHARGE,
-                                room.cell(0, 2, 0),
-                                Direction.DOWN,
-                                "charge_hand_ceiling");
-                        case 2 -> pending[0] = refusedOn(
-                                helper,
-                                player,
-                                Consumable.SHAPED_CHARGE,
-                                room.cell(4, -1, 0),
-                                Direction.UP,
-                                "charge_opens_lava_hand");
-                        case 3 -> pending[0] = refusedOn(
-                                helper,
-                                player,
-                                Consumable.DYNAMITE,
-                                room.cell(-4, 0, 0),
-                                Direction.UP,
-                                "charge_no_rock_hand");
+                        case 0 ->
+                            pending[0] = refusedOn(
+                                    helper,
+                                    player,
+                                    Consumable.BLASTING_CHARGE,
+                                    room.cell(0, -1, 0),
+                                    Direction.UP,
+                                    "charge_no_company_rock_hand");
+                        case 1 ->
+                            pending[0] = refusedOn(
+                                    helper,
+                                    player,
+                                    Consumable.BLASTING_CHARGE,
+                                    room.cell(0, 2, 0),
+                                    Direction.DOWN,
+                                    "charge_hand_ceiling");
+                        case 2 ->
+                            pending[0] = refusedOn(
+                                    helper,
+                                    player,
+                                    Consumable.SHAPED_CHARGE,
+                                    room.cell(4, -1, 0),
+                                    Direction.UP,
+                                    "charge_opens_lava_hand");
+                        case 3 ->
+                            pending[0] = refusedOn(
+                                    helper,
+                                    player,
+                                    Consumable.DYNAMITE,
+                                    room.cell(-4, 0, 0),
+                                    Direction.UP,
+                                    "charge_no_rock_hand");
                         case 4 -> {
                             InteractionResult result = ChargeUse.use(player, Consumable.BLASTING_CHARGE);
                             expect(helper, !result.consumesAction(), "a charge used at nothing should be refused");
@@ -315,7 +322,12 @@ public class HandChargeTest {
     }
 
     private static Component refusedOn(
-            GameTestHelper helper, ServerPlayer player, Consumable charge, BlockPos struck, Direction face, String key) {
+            GameTestHelper helper,
+            ServerPlayer player,
+            Consumable charge,
+            BlockPos struck,
+            Direction face,
+            String key) {
         InteractionResult result = ChargeUse.useOn(player, charge, struck, face);
         expect(helper, !result.consumesAction(), "%s on %s %s should be refused (%s)", charge, struck, face, key);
         expect(helper, count(player, charge) == 1, "a refused %s must stay in the pack (%s)", charge, key);
@@ -376,7 +388,11 @@ public class HandChargeTest {
                     if (room.ticks() > fuse + SLACK_TICKS) {
                         expect(helper, player.isAlive(), "a charge set by hand killed the person beside it");
                         expect(helper, player.getHealth() < health[0], "a person beside the blast should be hurt");
-                        expect(helper, player.getHealth() >= 1f, "a person keeps half a heart, has %s", player.getHealth());
+                        expect(
+                                helper,
+                                player.getHealth() >= 1f,
+                                "a person keeps half a heart, has %s",
+                                player.getHealth());
                         helper.succeed();
                     }
                 });
@@ -400,7 +416,11 @@ public class HandChargeTest {
                 new int[] {0, -1, 0},
                 (h, room) -> {
                     ServerPlayer player = room.thrower().player();
-                    expect(h, player.getHealth() == health[0], "a person out of reach lost %s health",
+                    // Survival heals over the fuse, so out of reach means no less health than at the start.
+                    expect(
+                            h,
+                            player.getHealth() >= health[0],
+                            "a person out of reach lost %s health",
                             health[0] - player.getHealth());
                     expectLine(
                             h,

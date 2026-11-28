@@ -43,6 +43,34 @@ public record ChargeSite(BlockPos low, BlockPos high, Direction facing) {
     }
 
     /**
+     * The site of a charge stuck to the {@code face} side of {@code struck}, boring into that block, away from the face
+     * (#1644, #1656): its face is the cells {@code from} to {@code to} from {@code struck} along each of the two axes
+     * that lie in the face, counted toward their positive ends, and it is {@code depth} deep. A charge on the underside
+     * of a block would bore up, which no charge does.
+     */
+    public static ChargeSite onFace(BlockPos struck, Direction face, int from, int to, int depth) {
+        Direction facing = face.getOpposite();
+        BlockPos faceLow = struck;
+        BlockPos faceHigh = struck;
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            if (axis != facing.getAxis()) {
+                faceLow = faceLow.relative(axis, from);
+                faceHigh = faceHigh.relative(axis, to);
+            }
+        }
+        return ahead(faceLow, faceHigh, facing, depth);
+    }
+
+    /**
+     * The cube of dynamite or plastic explosives, {@code radius} cells each way round {@code middle} (a pod's feet row,
+     * or the cell in front of the face a stick lies on).
+     */
+    public static ChargeSite cube(BlockPos middle, int radius) {
+        return new ChargeSite(
+                middle.offset(-radius, -radius, -radius), middle.offset(radius, radius, radius), Direction.DOWN);
+    }
+
+    /**
      * The site a charge set from the seat of {@code pod} blasts (ADR 0121): the face of its next sideways slab,
      * {@code aheadDepth} slabs deep, when that face holds Company rock and the pod is square to the compass; the slab
      * under the pod, {@code belowDepth} rows deep, when the face holds none. Empty when the face holds Company rock but

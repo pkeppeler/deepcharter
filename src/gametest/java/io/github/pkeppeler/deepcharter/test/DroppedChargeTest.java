@@ -42,12 +42,13 @@ import net.minecraft.world.phys.Vec3;
 public class DroppedChargeTest {
     private static final RepairTuning TUNING = RepairTuning.DEFAULT;
     private static final int WIDTH = TUNING.looseWidth();
-    /** Rows over the floor a pod hovers out of the blast's reach. */
-    private static final int HIGH = 6;
+    /** Rows over the floor a pod hovers out of the blast's reach, a plastic explosives cube's included. */
+    private static final int HIGH = 7;
     /** Rows over the floor a pod hovers in the blast's reach. */
     private static final int LOW = 2;
     /** Ticks a drop may take to land. */
     private static final int LAND_BUDGET_TICKS = 60;
+
     private static final int SLACK_TICKS = 6;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 400;
@@ -169,6 +170,8 @@ public class DroppedChargeTest {
     private static PodEntity seat(GameTestHelper helper, ThrowRoom room, int rows) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, room.level());
         pod.setPos(hover(room, rows));
+        // No gravity, so the pod stays at its height through the tick as a pilot on the rotor holds it.
+        pod.setNoGravity(true);
         room.level().addFreshEntity(pod);
         expect(helper, room.thrower().player().startRiding(pod), "the person could not board the pod");
         return pod;
@@ -186,8 +189,7 @@ public class DroppedChargeTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aBlastingChargeUsedInFlightFallsAndBlastsTheBoreSquareWhereItLandsAfterItsFuse(
-            GameTestHelper helper) {
+    public void aBlastingChargeUsedInFlightFallsAndBlastsTheBoreSquareWhereItLandsAfterItsFuse(GameTestHelper helper) {
         int bottom = -TUNING.chargeDepth();
         dropThenBlast(
                 helper,
@@ -223,7 +225,10 @@ public class DroppedChargeTest {
                     expect(
                             h,
                             pilot.soundsHeardAtPlaces().stream()
-                                    .anyMatch(sound -> sound.id().equals(DeepSound.DRILL_DYNAMITE.event().location())),
+                                    .anyMatch(sound -> sound.id()
+                                            .equals(DeepSound.DRILL_DYNAMITE
+                                                    .event()
+                                                    .location())),
                             "the drop should be heard, the pilot heard %s",
                             pilot.soundsHeardAtPlaces());
                 });
@@ -262,7 +267,8 @@ public class DroppedChargeTest {
                         expectAir(h, room, room.cell(0, dy, 0), "the column the charge landed on");
                         expectAir(h, room, room.cell(1, dy, 1), "the column across the square");
                     }
-                    ChargeUse.expectBlock(h, room.level(), room.cell(0, -rock - 1, 0), Blocks.STONE, "under the column");
+                    ChargeUse.expectBlock(
+                            h, room.level(), room.cell(0, -rock - 1, 0), Blocks.STONE, "under the column");
                     ChargeUse.expectBlock(
                             h, room.level(), room.cell(1, -1, 0), Blocks.STONE, "stone in the square: the drill's");
                 });
@@ -303,6 +309,14 @@ public class DroppedChargeTest {
                     ChargeUse.expectBlock(
                             h, room.level(), room.cell(0, -radius - 1, 0), Blocks.STONE, "under the cube");
                     expectHullLost(h, pod, hull, 0);
+                    // The cube stands radius + 1 over the floor it lands on, so the climb clear is that and the reach.
+                    expectLine(
+                            h,
+                            room.thrower(),
+                            Component.translatable(
+                                    "message.deepcharter.repair.charge_dropped",
+                                    String.valueOf((long) (radius + 1 + TUNING.chargeReach())),
+                                    TUNING.dropFuseTicks() / 20));
                 });
     }
 
