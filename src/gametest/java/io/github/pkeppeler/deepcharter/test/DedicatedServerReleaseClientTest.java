@@ -10,7 +10,8 @@ import net.minecraft.server.MinecraftServer;
  * A dedicated server is collectable once the test has left it (#914). If the weak reference does not clear, dump the heap
  * ({@code jcmd <pid> GC.heap_dump}) and look for the path to a GC root: {@code DedicatedServerRelease}'s three holders, then
  * anything that keeps a {@code ServerLevel}. It also checks that a server started without a {@code server-port} is not
- * on the default 25565, which two client runs on one machine would both take ({@code DedicatedServerRelease.createServer}).
+ * on the default 25565, which two client runs on one machine would both take
+ * ({@code DedicatedServerRelease.createServer}).
  */
 public class DedicatedServerReleaseClientTest implements FabricClientGameTest {
     private static final long RELEASE_MILLIS = 30_000;
