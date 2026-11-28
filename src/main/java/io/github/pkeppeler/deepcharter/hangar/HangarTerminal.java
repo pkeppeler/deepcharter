@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -32,6 +33,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -403,56 +405,92 @@ public final class HangarTerminal {
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
         Vec3 console = Vec3.atCenterOf(context.pos());
         double radius = HangarTuning.DEFAULT.wreckRadius();
-        // entity-query: wreckRadius round the console the player stands within reach of is within 30 blocks of the
-        // player, which tick at the lowest simulation distance (EntityQueryAuditTest measures it); a miss refuses
+        int reach = (int) radius;
+        // entity-query: the player stands within reach of the console, so the wreckRadius (24 blocks) round it lies
+        // within the entity-ticking distance round the player, which EntityQueryAuditTest measures; a miss refuses
         // before anything moves
-        List<PodEntity> parked =
+        List<PodEntity> owned =
                 context
                         .player()
                         .level()
                         .getEntitiesOfClass(PodEntity.class, new AABB(context.pos()).inflate(radius))
                         .stream()
+                        // A pod whose components cannot be read shows no registration, so it never counts.
                         .filter(pod -> pod.position().distanceTo(console) <= radius
-                                && !Wrecks.isWreck(pod)
-                                && !pod.isVehicle()
                                 && PodComponents.registration(pod)
                                         .map(registration ->
                                                 registration.owner().equals(charter.id()))
                                         .orElse(false))
                         .toList();
-        if (parked.size() != 2) {
-            return refuse("move_needs_two", parked.size());
+        List<PodEntity> parked = owned.stream()
+                .filter(pod -> !Wrecks.isWreck(pod) && !pod.isVehicle())
+                .toList();
+        if (parked.size() > 2) {
+            return refuse("move_too_many", parked.size(), reach);
+        }
+        if (parked.size() < 2) {
+            // Say why a pod of the charter in reach did not count, so the player knows what to fix.
+            MutableComponent refusal =
+                    Component.translatable("deepcharter.hangar.refusal.move_needs_two", parked.size(), reach);
+            long wrecked = owned.stream().filter(Wrecks::isWreck).count();
+            long aboard = owned.stream()
+                    .filter(pod -> !Wrecks.isWreck(pod) && pod.isVehicle())
+                    .count();
+            if (aboard > 0) {
+                refusal.append(Component.translatable("deepcharter.hangar.refusal.move_aboard", aboard));
+            }
+            if (wrecked > 0) {
+                refusal.append(Component.translatable("deepcharter.hangar.refusal.move_wrecked", wrecked));
+            }
+            return Optional.of(refusal);
         }
         PodEntity first = parked.get(0);
         PodEntity second = parked.get(1);
         if (first.chassis().tierCap() == second.chassis().tierCap()) {
-            return refuse("move_same_chassis");
+            return refuse("move_same_cap");
         }
         boolean upward = first.chassis().tierCap() < second.chassis().tierCap();
         PodEntity from = upward ? first : second;
         PodEntity to = upward ? second : first;
         String fromSerial = PodComponents.registration(from).orElseThrow().serial();
         String toSerial = PodComponents.registration(to).orElseThrow().serial();
-        // An unreadable pod has no registration it can show, so the filter above has left it out.
         List<PodComponents.Moved> moved = PodComponents.moveBetterParts(from, to, charter.id());
         if (moved.isEmpty()) {
             return refuse("move_nothing", toSerial, fromSerial);
         }
-        int cap = to.chassis().tierCap();
-        long capped = moved.stream().filter(move -> move.part().tier() > cap).count();
-        context.player()
-                .sendOverlayMessage(
-                        capped > 0
-                                ? Component.translatable(
-                                        "deepcharter.hangar.moved_capped",
-                                        moved.size(),
-                                        fromSerial,
-                                        toSerial,
-                                        capped,
-                                        cap)
-                                : Component.translatable(
-                                        "deepcharter.hangar.moved", moved.size(), fromSerial, toSerial));
+        // A part held to a cap counts on either pod: one that came back can be over the smaller cap too. Each pod's
+        // screen marks which parts; naming them in chat covered this line on a small GUI.
+        long capped = 0;
+        for (PodComponents.Moved move : moved) {
+            capped += heldToCap(move.part(), to, charter) ? 1 : 0;
+            capped += move.displaced()
+                            .filter(own -> heldToCap(own, from, charter))
+                            .isPresent()
+                    ? 1
+                    : 0;
+        }
+        MutableComponent line = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
+        long back = moved.stream().filter(move -> move.displaced().isPresent()).count();
+        if (back > 0) {
+            line.append(Component.translatable("deepcharter.hangar.moved.back", back, fromSerial));
+        }
+        if (capped > 0) {
+            line.append(Component.translatable("deepcharter.hangar.moved.capped", capped));
+        }
+        context.player().sendOverlayMessage(line);
         return Optional.empty();
+    }
+
+    /** "1 part" or "N parts". */
+    private static Component parts(int count) {
+        return count == 1
+                ? Component.translatable("deepcharter.hangar.parts.one")
+                : Component.translatable("deepcharter.hangar.parts.many", count);
+    }
+
+    /** True when {@code part}, now on {@code pod}, works held to the pod's cap; a part of another charter does not work. */
+    private static boolean heldToCap(PartLabel part, PodEntity pod, Charter charter) {
+        return part.tier() > pod.chassis().tierCap() && part.charter().equals(charter.id());
     }
 
     /**
