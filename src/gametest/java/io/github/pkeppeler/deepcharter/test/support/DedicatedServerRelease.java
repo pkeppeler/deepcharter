@@ -51,8 +51,7 @@ public final class DedicatedServerRelease implements ModInitializer {
      * <p>The port is free when picked, not reserved: the probe socket closes before the server binds, so another
      * process can take it in between, and the server then fails to start and the test fails. {@code createServer} binds
      * the port itself and takes no open socket, so the window cannot be closed; it is the few milliseconds of the
-     * server's start, and the kernel hands out ephemeral ports in rotation, so a second run is unlikely to get the same
-     * one.
+     * server's start. {@code DedicatedServerReleaseClientTest} checks the server is not on 25565.
      */
     public static TestDedicatedServerContext createServer(ClientGameTestContext context, Properties properties) {
         Properties withoutWatchdog = new Properties();
