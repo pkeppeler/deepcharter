@@ -60,7 +60,7 @@ import org.slf4j.LoggerFactory;
  * and its floor is the window cut to its bottom 16 rows ({@code campaign_surface_floor} and so on). A band's marginal CPU per filled
  * row is its window's pooled median over its floor's, per row of the difference; {@code tall_layer} (one layer's rock and fill in every
  * row) over {@code tall_layer_floor} is the reference. Each band's ratio to it is tracked, not a gate (ADR
- * 0120): at most {@value BandCost#BAR}x, or for the bands {@link #RATCHETS} holds their own measured ratio plus
+ * 0124): at most {@value BandCost#BAR}x, or for the bands {@link #RATCHETS} holds their own measured ratio plus
  * 15%, on the lower bound of the runs' own ratios ({@link BandCost#lowerBound}). The gate is
  * {@code tools/cost-pair.sh}, which measures a branch and {@code origin/main} interleaved in one session and
  * judges each band against main's. The whole world, {@code campaign_full} per block of height against
@@ -521,7 +521,7 @@ public class CampaignCostTest {
                     POOL_ENV);
             return;
         }
-        // The gate is the paired one (ADR 0120, tools/cost-pair.sh): the ratio to the reference swings with the
+        // The gate is the paired one (ADR 0124, tools/cost-pair.sh): the ratio to the reference swings with the
         // reference between pools, so it is printed and never fails the run.
         List<Ratio> over = ratios.stream().filter(Ratio::over).toList();
         LOGGER.info(

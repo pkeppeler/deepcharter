@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The paired campaign cost gate (ADR 0120, amending ADR 0086): each band of a branch against the same band of a base.
+"""The paired campaign cost gate (ADR 0124, amending ADR 0086): each band of a branch against the same band of a base.
 
 Usage: tools/py tools/cost_pair.py <base-pool> <branch-pool>
 
@@ -11,7 +11,7 @@ For each band (a world W with a floor W_floor in both pools, besides the referen
 CPU per filled row is (mean(W) - mean(W_floor)) / (rows of W - rows of W_floor) over that run's own rounds, and the
 pair's ratio is the branch run's marginal over the base run's. A mean, not a median: the rounds alternate the order
 the worlds start in, a world reads several percent dearer in one order than the other, and the mean of an even
-number of rounds weighs both orders alike in both trees, where a median picks a middle pair of either (ADR 0120). The gate's statistic is the geometric mean of the
+number of rounds weighs both orders alike in both trees, where a median picks a middle pair of either (ADR 0124). The gate's statistic is the geometric mean of the
 pairs' ratios: a band is over when it is above LIMIT. A band only the branch has is new and has no base to pair with:
 it is held to ADR 0086's rule on the branch's own runs (the one-sided 90% lower bound of the runs' ratios to the
 reference over BAR), so its pool needs the reference worlds. The reference's ratio of every band is printed when the
@@ -29,7 +29,7 @@ from pathlib import Path
 
 # A band of the branch may cost at most this many times the base's, per filled row (geometric mean over the pairs).
 LIMIT = 1.05
-# The pairs the gate needs before it judges. Detection odds and the false-fail rate for this count: ADR 0120.
+# The pairs the gate needs before it judges. Detection odds and the false-fail rate for this count: ADR 0124.
 PAIRS = 8
 # ADR 0086's bar on the reference ratio, which only a new band is still held to.
 BAR = 1.15

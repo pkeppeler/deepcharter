@@ -22,7 +22,7 @@
 # pooled bands' tracked ratios once the pool is full (BandCost.Pool.judged: 3 runs of 6 rounds). The
 # script pools nothing and computes no ratio of its own; it ends with the test's verdict line of the
 # last run. The gate is not this: tools/cost-pair.sh runs this script in main's tree and the branch's
-# in turn and judges the pair (ADR 0120).
+# in turn and judges the pair (ADR 0124).
 # --quiet-only is a usage error for campaign, since the test's pool keeps every run.
 #
 # Before a run: refuses to start while the 1-minute load average is above

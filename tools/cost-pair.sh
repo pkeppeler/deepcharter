@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: tools/cost-pair.sh [--pairs N] [--rounds R] [--base <ref>] [--out <dir>] [<world>...]
 #
-# The campaign cost gate (ADR 0120, amending ADR 0086): measures this checkout (the branch) and <ref> (default
+# The campaign cost gate (ADR 0124, amending ADR 0086): measures this checkout (the branch) and <ref> (default
 # origin/main, the base) in one session on this machine, and judges each band of the branch against the base's.
 #
 # It checks the base out into a worktree under <dir>, builds both trees before any reading, then runs
@@ -18,7 +18,7 @@
 #
 # Each run waits for the load average to fall, as cost-run.sh does (DEEPCHARTER_COST_WAIT, default here 600 s), and
 # prints cost-run.sh's lines, LOADED verdict included. Read a LOADED run before trusting the verdict.
-# A base run whose own test fails (a tree older than ADR 0120 asserts its absolute bar once its pool is full) is
+# A base run whose own test fails (a tree older than ADR 0124 asserts its absolute bar once its pool is full) is
 # kept when it wrote its readings.
 #
 # Exit status: cost_pair.py's (0 within, 1 a band over, 2 not judged), 2 for a usage error, and a run's own status
