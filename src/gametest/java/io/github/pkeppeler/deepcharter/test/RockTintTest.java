@@ -26,8 +26,11 @@ import net.minecraft.world.level.block.state.BlockState;
 public class RockTintTest {
     private static final CampaignBands.Band LAYER = CampaignBands.LAYER_1;
     private static final int HALF = LayerBlocks.CLAIM_GRADIENT_LENGTH / 2;
-    /** The most a channel may move between two rows: its whole step over a gradient is under 130 over 64 rows. */
-    private static final int MAX_STEP = 3;
+    /**
+     * The most a channel may move between two rows of a long gradient, as mechanics.md says ("a channel at most 2 a
+     * row"): its whole step over a gradient is under 130 over 64 rows.
+     */
+    private static final int MAX_STEP = 2;
 
     /** The most rows the contour noise and the surface depth move a contact, with a margin. */
     private static final int SHIFT = 14;

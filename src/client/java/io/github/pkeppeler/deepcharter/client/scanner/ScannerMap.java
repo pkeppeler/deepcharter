@@ -174,7 +174,7 @@ final class ScannerMap {
                     fillTile(image, x, y, pixels, oreMark(look, ore));
                 } else {
                     // The scanner draws a rock as the world does: the neutral texture times the colour of its depth.
-                    int tint = quantise(
+                    int tint = ScannerTint.quantise(
                             RockTint.of(slice.state(ahead, up), slice.origin().getY() + up));
                     Optional<int[]> tile =
                             tile(ScannerSprites.of(slice, found, ahead, up), pixels, look.airColor(), tint);
@@ -334,37 +334,11 @@ final class ScannerMap {
                 return Optional.empty();
             }
             for (int i = 0; i < tile.length; i++) {
-                int pixel = index == 0 ? multiply(scaled.get()[i], tint) : scaled.get()[i];
+                int pixel = index == 0 ? ScannerTint.multiply(scaled.get()[i], tint) : scaled.get()[i];
                 tile[i] = over(pixel, tile[i]);
             }
         }
         return Optional.of(tile);
-    }
-
-    /**
-     * {@code rgb} with each channel rounded to a multiple of 4 (255 kept), so the tile cache holds a bounded number of
-     * tints.
-     */
-    static int quantise(int rgb) {
-        int result = 0;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            result |= Math.min(255, ((((rgb >> shift) & 0xFF) + 2) >> 2) << 2) << shift;
-        }
-        return result;
-    }
-
-    /**
-     * {@code argb} with each colour channel multiplied by the same channel of {@code tint} over 255, its alpha kept.
-     */
-    static int multiply(int argb, int tint) {
-        if (tint == RockTint.NEUTRAL) {
-            return argb;
-        }
-        int result = argb & OPAQUE;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            result |= ((((argb >> shift) & 0xFF) * ((tint >> shift) & 0xFF) + 127) / 255) << shift;
-        }
-        return result;
     }
 
     /** The first frame of the sprite's texture file in the active packs, scaled to {@code pixels} square, with alpha; empty when the file cannot be read. */
