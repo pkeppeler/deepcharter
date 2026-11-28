@@ -255,9 +255,9 @@ public class DroppedChargeTest {
     }
 
     /**
-     * Pacing in the player's units (#1644): a stock Mole hovering low over the floor drops plastic explosives, the blast
-     * that stands tallest over where it lands, and the pilot holds the rotor. In the drop fuse it climbs out of reach
-     * and takes nothing. The rows climbed by the blast go to the log.
+     * Pacing in the player's units (#1644): a stock Mole hovering low over the floor drops plastic explosives, the
+     * blast that stands tallest over where it lands, and the pilot holds the rotor. In the drop fuse it climbs out of
+     * reach and takes nothing. The rows climbed by the blast go to the log.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aPilotWhoClimbsAfterTheDropIsClearOfTheTallestBlastBeforeItGoesOff(GameTestHelper helper) {
