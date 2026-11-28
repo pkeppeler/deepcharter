@@ -29,7 +29,7 @@
   "message.deepcharter.repair.charge_dropped": "Charge dropped: CLIMB %s blocks over where it lands, blast %s s after it lands",
   "message.deepcharter.repair.charge_hand_aim": "Aim at a floor or a wall within reach to set this by hand",
   "message.deepcharter.repair.charge_hand_ceiling": "A charge bores down or sideways: set it on a floor or a wall",
-  "message.deepcharter.repair.charge_landed": "Charge landed %s blocks below: blast in %s s",
+  "message.deepcharter.repair.charge_landed": "Charge landed %s blocks below: CLIMB clear, blast in %s s",
   "message.deepcharter.repair.charge_no_company_rock_dropped": "The charge landed on no Company rock and fizzled: it is back in your pack",
   "message.deepcharter.repair.charge_no_company_rock_hand": "No Company rock where you aim: use dynamite for plain rock",
   "message.deepcharter.repair.charge_no_rock_dropped": "The charge landed on nothing it can clear and fizzled: it is back in your pack",

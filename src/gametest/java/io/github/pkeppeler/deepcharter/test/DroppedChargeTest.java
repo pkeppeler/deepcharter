@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.ThrowRoom;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -24,9 +26,12 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for an explosive used from the seat of a flying pod (#1644, ADR 0126): it drops from under the pod,
@@ -40,6 +45,7 @@ import net.minecraft.world.phys.Vec3;
  * square sits.
  */
 public class DroppedChargeTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(DroppedChargeTest.class);
     private static final RepairTuning TUNING = RepairTuning.DEFAULT;
     private static final int WIDTH = TUNING.looseWidth();
     /** Rows over the floor a pod hovers out of the blast's reach, a plastic explosives cube's included. */
@@ -61,6 +67,7 @@ public class DroppedChargeTest {
     private static final int FIZZLE_X = 9504;
     private static final int LAVA_X = 9568;
     private static final int SPARES_X = 9632;
+    private static final int CLIMB_X = 9696;
 
     private interface Verify {
         void check(GameTestHelper helper, ThrowRoom room, PodEntity pod, float hullAtDrop);
@@ -245,6 +252,62 @@ public class DroppedChargeTest {
                 new int[] {0, -1, 0},
                 (h, room, pod, hull) ->
                         expectHullLost(h, pod, hull, TUNING.chargeDamage() * (1 - LOW / TUNING.chargeReach())));
+    }
+
+    /**
+     * Pacing in the player's units (#1644): a stock Mole hovering low over the floor drops plastic explosives, the blast
+     * that stands tallest over where it lands, and the pilot holds the rotor. In the drop fuse it climbs out of reach
+     * and takes nothing. The rows climbed by the blast go to the log.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPilotWhoClimbsAfterTheDropIsClearOfTheTallestBlastBeforeItGoesOff(GameTestHelper helper) {
+        PodEntity[] pod = {null};
+        float[] hull = {0};
+        int[] landedAt = {-1};
+        int fuse = TUNING.dropFuseTicks();
+        ThrowRoom.start(helper, CLIMB_X, room -> pod[0] = seat(helper, room, LOW), room -> {
+            MockPlayer pilot = room.thrower();
+            if (room.ticks() < 2) {
+                hold(pod[0], hover(room, LOW));
+                return;
+            }
+            if (room.ticks() == 2) {
+                hold(pod[0], hover(room, LOW));
+                hull[0] = pod[0].hull();
+                expect(
+                        helper,
+                        ChargeUse.use(pilot.player(), Consumable.PLASTIC_EXPLOSIVES)
+                                .consumesAction(),
+                        "the plastic explosives should drop");
+                pod[0].setNoGravity(false);
+            }
+            pilot.setInput(JUMP);
+            if (landedAt[0] < 0) {
+                if (room.kitLanded()) {
+                    landedAt[0] = room.ticks();
+                }
+                expect(helper, room.ticks() <= LAND_BUDGET_TICKS, "the charge never landed");
+                return;
+            }
+            if (room.ticks() - landedAt[0] == fuse - 1) {
+                LOGGER.info(
+                        "[dropped-charge] a stock Mole holding the rotor from {} rows climbed to {} rows over"
+                                + " the floor in the {} tick fuse; plastic explosives reach {} rows",
+                        LOW,
+                        String.format(
+                                Locale.ROOT,
+                                "%.2f",
+                                pod[0].getY() - room.cell(0, 0, 0).getY()),
+                        fuse,
+                        TUNING.plasticRadius() + 1 + TUNING.chargeReach());
+            }
+            if (room.ticks() - landedAt[0] > fuse + SLACK_TICKS) {
+                pilot.setInput(Input.EMPTY);
+                expectHullLost(helper, pod[0], hull[0], 0);
+                pod[0].discard();
+                helper.succeed();
+            }
+        });
     }
 
     @GameTest(maxTicks = MAX_TICKS)

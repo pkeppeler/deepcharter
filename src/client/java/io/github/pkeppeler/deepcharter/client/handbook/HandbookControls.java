@@ -97,6 +97,14 @@ public final class HandbookControls {
             new Sheet(
                     "blast",
                     List.of(new Row("set", List.of(options -> options.keyUse)), new Row("ahead"), new Row("clear"))),
+            // The blasting page is full at the smallest GUI, so the drop and the use on foot have their own (#1644,
+            // #1656).
+            new Sheet(
+                    "loose",
+                    List.of(
+                            new Row("fly", List.of(options -> options.keyUse)),
+                            new Row("foot", List.of(options -> options.keyUse)),
+                            new Row("throw"))),
             new Sheet(
                     "crew",
                     List.of(

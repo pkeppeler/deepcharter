@@ -299,6 +299,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
 ## 9. On foot
 
 - Hybrid play: leave the pod to explore caverns, fight and build.
+- **Blasting by hand:** a person on foot sets a blasting charge, a shaped charge, dynamite or plastic explosives on a floor or a wall with a right click, then runs clear of the fuse; a thrown charge sticks to the face it hits and blasts into it ([ADR 0126](adr/0126-explosives-drop-from-a-flying-pod-and-charges-are-set-by-hand-on-foot.md)).
 - **Hardness:** the way through pod-only blocks (the breach crust, the grained crust, Company rock, and rock below layer 1) is a pod drill. Any hand tool (pickaxe, axe, shovel, hoe, sword or spear) can brute-force one, in any layer, at 60 seconds a block and a ruinous cost that Unbreaking and Mending cannot lower: a diamond or better tool pays half its durability, and a lesser tool (wood, stone, iron, gold, copper) is destroyed as the block goes. It drops nothing, and the game says what the player is doing wrong ([ADR 0069](adr/0069-a-hand-tool-can-brute-force-a-pod-only-block-at-a-ruinous-cost.md)).
 - **Environment:** heat, pressure and toxic air outside the pod, worse with depth.
 - **Suit timer:** how long you can stay on foot outside a pod or habitable outpost.
@@ -314,7 +315,7 @@ Passengers are allowed. Example: the Prospector's second seat, until the navigat
   2. A pod-mounted charge launcher.
   3. Crewmates clearing from above.
   4. Emergency teleport items.
-- The original's dynamite and plastic explosives (3×3 and 5×5) return as consumables. Neither clears Company Rock. The blasting charge does: set from the seat under the pod, or on the face ahead of a pod square to the rock ([ADR 0121](adr/0121-a-charge-is-set-on-the-face-ahead-of-the-pod-as-well-as-under-it.md)), a fuse, a blast. So does its dearer cousin, the shaped charge, which clears the whole Company Rock column under the pod, or along the facing up to 8 slabs.
+- The original's dynamite and plastic explosives (3×3 and 5×5) return as consumables. Neither clears Company Rock. The blasting charge does: set from the seat under the pod, or on the face ahead of a pod square to the rock ([ADR 0121](adr/0121-a-charge-is-set-on-the-face-ahead-of-the-pod-as-well-as-under-it.md)), or by hand on foot, a fuse, a blast. Used in flight, any explosive drops and goes off 2 seconds after it lands ([ADR 0126](adr/0126-explosives-drop-from-a-flying-pod-and-charges-are-set-by-hand-on-foot.md)). So does its dearer cousin, the shaped charge, which clears the whole Company Rock column under the pod, or along the facing up to 8 slabs.
 - Hazards never delete player-built blocks. Creatures have their own rule (section 13).
 
 ## 11. Getting back up
