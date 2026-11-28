@@ -80,11 +80,11 @@ for dir in "$tree" "$here"; do
 done
 
 run_one() { # run_one <tree dir> <pool file>
-  local before after status=0
-  before=$(wc -l <"$2" 2>/dev/null || echo 0)
+  local before=0 after=0 status=0
+  [[ -e $2 ]] && before=$(wc -l <"$2")
   DEEPCHARTER_COST_WAIT=${DEEPCHARTER_COST_WAIT:-600} DEEPCHARTER_CAMPAIGN_COST_POOL=$2 \
     "$1/tools/cost-run.sh" campaign "$rounds" ${worlds//,/ } || status=$?
-  after=$(wc -l <"$2" 2>/dev/null || echo 0)
+  [[ -e $2 ]] && after=$(wc -l <"$2")
   if [[ $after -le $before ]]; then
     echo "cost-pair.sh: the run in $1 wrote no readings (exit $status)" >&2
     exit $((status == 0 ? 1 : status))

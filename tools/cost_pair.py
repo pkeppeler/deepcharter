@@ -8,8 +8,10 @@ columns, world, height and CPU ms per column. tools/cost-pair.sh fills the two i
 trees' runs interleaved A B B A A B B A ..., so the k-th run of each pool is a pair measured minutes apart.
 
 For each band (a world W with a floor W_floor in both pools, besides the reference) and each pair, the run's marginal
-CPU per filled row is (median(W) - median(W_floor)) / (rows of W - rows of W_floor) over that run's own rounds, and
-the pair's ratio is the branch run's marginal over the base run's. The gate's statistic is the geometric mean of the
+CPU per filled row is (mean(W) - mean(W_floor)) / (rows of W - rows of W_floor) over that run's own rounds, and the
+pair's ratio is the branch run's marginal over the base run's. A mean, not a median: the rounds alternate the order
+the worlds start in, a world reads several percent dearer in one order than the other, and the mean of an even
+number of rounds weighs both orders alike in both trees, where a median picks a middle pair of either (ADR 0120). The gate's statistic is the geometric mean of the
 pairs' ratios: a band is over when it is above LIMIT. A band only the branch has is new and has no base to pair with:
 it is held to ADR 0086's rule on the branch's own runs (the one-sided 90% lower bound of the runs' ratios to the
 reference over BAR), so its pool needs the reference worlds. The reference's ratio of every band is printed when the
@@ -28,7 +30,7 @@ from pathlib import Path
 # A band of the branch may cost at most this many times the base's, per filled row (geometric mean over the pairs).
 LIMIT = 1.05
 # The pairs the gate needs before it judges. Detection odds and the false-fail rate for this count: ADR 0120.
-PAIRS = 6
+PAIRS = 8
 # ADR 0086's bar on the reference ratio, which only a new band is still held to.
 BAR = 1.15
 REFERENCE = "tall_layer"
@@ -87,20 +89,20 @@ class Pool:
     def rounds(self, run, world):
         return len(self._cpu.get((run, world), []))
 
-    def median(self, run, world):
-        return statistics.median(self._cpu[(run, world)])
+    def mean(self, run, world):
+        return statistics.fmean(self._cpu[(run, world)])
 
-    def pooled_median(self, world):
-        return statistics.median(c for (_, w), cpu in self._cpu.items() if w == world for c in cpu)
+    def pooled_mean(self, world):
+        return statistics.fmean(c for (_, w), cpu in self._cpu.items() if w == world for c in cpu)
 
     def marginal(self, run, world):
         floor = world + FLOOR
-        return (self.median(run, world) - self.median(run, floor)) / (self.heights[world] - self.heights[floor])
+        return (self.mean(run, world) - self.mean(run, floor)) / (self.heights[world] - self.heights[floor])
 
     def pooled_marginal(self, world):
         floor = world + FLOOR
         rows = self.heights[world] - self.heights[floor]
-        return (self.pooled_median(world) - self.pooled_median(floor)) / rows
+        return (self.pooled_mean(world) - self.pooled_mean(floor)) / rows
 
     def bands(self):
         return sorted(w for w in self.worlds if w != REFERENCE and w + FLOOR in self.worlds)
@@ -132,6 +134,9 @@ def check_pairs(base, branch, pairs):
         counts = {pool.rounds(run, world) for pool in (base, branch) for run in pool.runs}
         if len(counts) != 1 or 0 in counts:
             raise Unjudged(f"{world} has {sorted(counts)} rounds across the runs: every run takes as many of every world")
+        if counts.pop() % 2:
+            raise Unjudged(f"{world} has an odd number of rounds a run: the mean weighs both world orders alike only"
+                           " over an even number")
 
 
 def reference_ratio(pool, band):
