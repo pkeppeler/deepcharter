@@ -925,9 +925,10 @@ val scanGametestSources = tasks.register("scanGametestSources") {
 	// -PgametestJavaRoot points the scan at another tree, so a test can feed it fixtures.
 	val javaRoot = file(providers.gradleProperty("gametestJavaRoot").getOrElse("src/gametest/java"))
 	val outputFile = layout.buildDirectory.file("generated/gametest-scan/tree.json")
-	inputs.files(fileTree(javaRoot) { include("**/*.java") }).withPropertyName("gametestSources")
-	inputs.files(mainSources).withPropertyName("mainSources")
-	inputs.file(guardSource).withPropertyName("guardSource")
+	// Relative paths, so the build cache key is the same in any checkout directory.
+	inputs.files(fileTree(javaRoot) { include("**/*.java") }).withPropertyName("gametestSources").withPathSensitivity(PathSensitivity.RELATIVE)
+	inputs.files(mainSources).withPropertyName("mainSources").withPathSensitivity(PathSensitivity.RELATIVE)
+	inputs.file(guardSource).withPropertyName("guardSource").withPathSensitivity(PathSensitivity.RELATIVE)
 	outputs.file(outputFile)
 	outputs.cacheIf { true }
 	doLast {
