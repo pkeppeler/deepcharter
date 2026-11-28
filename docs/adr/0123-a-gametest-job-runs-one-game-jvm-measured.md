@@ -4,7 +4,7 @@ status: accepted
 
 # A GameTest job runs one game JVM, because one already keeps the runner busy
 
-Issue #1722. The account runs about 40 jobs at once (ADR 0115), a full run holds about 20 of them through the matrices' `max-parallel`, and a full client suite is 34 jobs on main (#1695, in review, raises it to 40), each paying 85 to 100 s of setup out of its 270 s deadline. The issue's premise was that a client job, one Minecraft client on a 4 vCPU and 16 GB runner, leaves most of the runner idle, so N clients side by side, each with its own run dir and slice of the classes, would cut the job count. Server GameTests were to do the same where it paid. This ADR records what the runners showed: the premise does not hold, so both suites keep one game JVM per job, and the shard counts stay where ADR 0115 and #1695 put them.
+Issue #1722. The account runs about 40 jobs at once (ADR 0115), a full run holds about 20 of them through the matrices' `max-parallel`, and a full client suite is 40 jobs (#1695), each paying 85 to 100 s of setup out of its 270 s deadline. The issue's premise was that a client job, one Minecraft client on a 4 vCPU and 16 GB runner, leaves most of the runner idle, so N clients side by side, each with its own run dir and slice of the classes, would cut the job count. Server GameTests were to do the same where it paid. This ADR records what the runners showed: the premise does not hold, so both suites keep one game JVM per job, and the shard counts stay where ADR 0115 and #1695 put them.
 
 ## Measured
 
@@ -25,22 +25,22 @@ Client runs 46174255509, 46175833543 and 46177005644, and server run 46178056170
 
 ## Jobs per full client suite
 
-Planned with #1695's weights (4,100 s over 139 classes) and its first deadline model (85 s of overhead, a 20 s margin; #1695 has since moved to 87 s, 15 s and 40 shards, which shifts every row alike): (overhead + slowdown × an instance's seconds) × 1.3 + 20 s fits the 270 s deadline, so a job may take 192 s at the measured speed.
+Planned with main's weights (4,106 s over 139 classes) and #1695's deadline model: (overhead + slowdown × an instance's seconds) × 1.3 + 15 s fits the 270 s deadline, so a job may take 196 s at the measured speed. At N=1 the model packs the suite into 40 jobs, the `CLIENT_SHARDS` #1695 set, so it agrees with CI.
 
-- **Overhead** is the time from the job's start to its first test. N=1 takes #1695's 85 s, the p50 of 754 real shard jobs.
-- The experiment's own jobs started later (98 s at N=1) because they skipped steps the real shards have and ran on a busy account, so only their differences carry over. N=2's first test came 5 s after N=1's and N=3's 15 s after, so the model uses 85, 90 and 100 s.
+- **Overhead** is the time from the job's start to its first test. N=1 takes #1695's 87 s, the p50 of `gradle/client-overhead.txt`.
+- The experiment's own jobs started later (98 s at N=1) because they skipped steps the real shards have and ran on a busy account, so only their differences carry over. N=2's first test came 5 s after N=1's and N=3's 15 s after, so the model uses 87, 92 and 102 s.
 - **Two planners.** CI's planner balances shards by weight, then splits each shard by weight across its instances. The contention-aware one places each class where the job's modelled time grows least, counting that an instance runs at full speed once its partner has finished.
-- Both fill jobs up to the 192 s, so every N's worst job sits just under the deadline: about 191 s, which is 248 s at 1.3x, plus the 20 s margin, 268 s of the 270. The job count is what differs.
+- Both fill jobs up to the 196 s, so every N's worst job sits just under the deadline: 196 s is 255 s at 1.3x, plus the 15 s margin, 270 s. The job count is what differs.
 
 | N | Instance holds | Jobs, CI's planner | Jobs, contention-aware planner |
 | --- | --- | --- | --- |
-| 1 | 107 s | 41 | 41 |
-| 2 | (192 - 90) / 1.61 = 63 s | 41 | 36 |
-| 3 | (192 - 100) / 2.27 = 40 s | 42 | 36 |
+| 1 | 109 s | 40 | 40 |
+| 2 | (196 - 92) / 1.61 = 64 s | 39 | 36 |
+| 3 | (196 - 102) / 2.27 = 41 s | 41 | 36 |
 
-- With CI's planner, N=2 saves nothing. The 17 classes heavier than an instance may hold (up to 106 s) each force a light shard.
-- With the contention-aware planner, N=2 models 36 jobs, 12 % fewer. That needs a second planner in Gradle and its Python mirror, and the figure is fragile:
-  - With N=2's start-up at 95 s instead of 90, it is 39 jobs.
+- With CI's planner, N=2 saves one job of 40. The 17 classes heavier than an instance may hold (up to 105 s) each force a light shard.
+- With the contention-aware planner, N=2 models 36 jobs, 10 % fewer. That needs a second planner in Gradle and its Python mirror, and the figure is fragile:
+  - With N=2's start-up at 97 s instead of 92, it is 38 jobs.
   - Each input rests on 20 to 24 jobs of 60 s slices, never on a full suite.
   - Per-class times swing 1.2x to 2.0x with the partner's load, which the 1.3 factor only partly covers.
 
