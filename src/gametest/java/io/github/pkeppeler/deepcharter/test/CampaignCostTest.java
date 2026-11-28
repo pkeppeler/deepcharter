@@ -525,7 +525,7 @@ public class CampaignCostTest {
         // reference between pools, so it is printed and never fails the run.
         List<Ratio> over = ratios.stream().filter(Ratio::over).toList();
         LOGGER.info(
-                "[campaign-cost] judged (tracked, not a gate): {}",
+                "[campaign-cost] judged: {} (tracked, not a gate)",
                 over.isEmpty() ? "every band within its bar" : "over: " + over);
     }
 
