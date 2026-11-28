@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule.Style;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -146,20 +145,7 @@ public final class RockTint {
                     List.of(GARDEN, SPORE_FIELDS, QUIET),
                     List.of(new Contact(Style.INTERBEDDED, 24, 0), new Contact(Style.LONG_GRADIENT, 64, 0))));
 
-    /** Every rock some profile tints. */
-    private static final Set<Block> TINTED = Set.of(
-            LayerBlocks.HARDPAN,
-            LayerBlocks.PACKED_SHALE,
-            LayerBlocks.BLACK_SHALE,
-            LayerBlocks.GREEN_SHALE,
-            LayerBlocks.BASALT_CORE);
-
     private RockTint() {}
-
-    /** Whether {@code rock} is drawn in the neutral grey and takes a tint. */
-    public static boolean tinted(Block rock) {
-        return TINTED.contains(rock);
-    }
 
     /** The colour of {@code rock} where no depth tells: its own, and {@link #NEUTRAL} for a rock that is not tinted. */
     public static int home(Block rock) {
@@ -204,9 +190,6 @@ public final class RockTint {
     }
 
     private static @Nullable Profile profileOf(Block rock) {
-        if (!tinted(rock)) {
-            return null;
-        }
         for (Profile profile : PROFILES) {
             if (profile.rocks().contains(rock)) {
                 return profile;
