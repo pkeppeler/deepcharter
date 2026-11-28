@@ -1,0 +1,163 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorHud;
+import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+
+/**
+ * Client GameTest for the wreck locator's panel (#1676). A seated pilot whose Mole has a scanner and a tier 1 locator, with
+ * their charter's wreck 30 blocks east, 40 north and 12 down, sees a small panel beside the scanner that reads NE, 50 m across
+ * and 12 m down. On the cockpit's two smallest GUIs it stays inside the GUI and clear of everything else the HUD keeps clear
+ * of. The locator's key, pressed through the real input path, folds it to its title tab and opens it again, and the title names
+ * the key as the player's bindings have it. With the wreck gone the panel says nothing is in reach.
+ */
+public class WreckLocatorClientTest implements FabricClientGameTest {
+    private static final int[][] GUIS = {{320, 240}, {427, 240}};
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SURVIVAL);
+                PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
+                pod.setPos(player.position());
+                pod.setNoGravity(true);
+                player.level().addFreshEntity(pod);
+                ScannerPods.fit(server, player, pod, ComponentTrack.SCANNER, 1);
+                ScannerPods.fit(server, player, pod, ComponentTrack.LOCATOR, 1);
+                PodEntity wreck = TestEntities.create(PodRegistry.POD, player.level());
+                wreck.setPos(pod.getBlockX() + 30.5, pod.getBlockY() - 12, pod.getBlockZ() - 39.5);
+                wreck.setNoGravity(true);
+                PodComponents.register(
+                        wreck,
+                        Charters.charterOfOrThrow(server, player.getUUID())
+                                .orElseThrow()
+                                .id());
+                wreck.setHull(0f);
+                player.level().addFreshEntity(wreck);
+                if (!player.startRiding(pod)) {
+                    throw new AssertionError("the player could not mount the new pod");
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the locator's reading of the wreck",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && WreckLocator.reading(pod).map(WreckLocator.Reading::found).orElse(false));
+            context.waitTicks(5);
+
+            String open = context.computeOnClient(WreckLocatorClientTest::text);
+            for (String wanted : List.of("NE", "50 m", "12 m")) {
+                if (!open.contains(wanted)) {
+                    throw new AssertionError("the open panel reads " + wanted + ", it reads: " + open);
+                }
+            }
+            String key = context.computeOnClient(
+                    client -> WreckLocatorKeys.TOGGLE.getTranslatedKeyMessage().getString());
+            if (!open.contains(key)) {
+                throw new AssertionError("the panel's title names the key " + key + ", it reads: " + open);
+            }
+            int openHeight = expectClear(context, true);
+
+            context.getInput().pressKey(WreckLocatorKeys.TOGGLE);
+            ClientWait.until(context, "the panel folded", client -> !WreckLocatorHud.expanded());
+            String folded = context.computeOnClient(WreckLocatorClientTest::text);
+            if (folded.contains("50 m") || !folded.contains(key)) {
+                throw new AssertionError("the folded tab is the title alone, with the key, it reads: " + folded);
+            }
+            int foldedHeight = expectClear(context, false);
+            if (foldedHeight >= openHeight) {
+                throw new AssertionError("the folded tab (" + foldedHeight + " px) is shorter than the panel ("
+                        + openHeight + " px)");
+            }
+
+            context.getInput().pressKey(WreckLocatorKeys.TOGGLE);
+            ClientWait.until(context, "the panel open again", client -> WreckLocatorHud.expanded());
+
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.level()
+                        .getEntitiesOfClass(
+                                PodEntity.class,
+                                player.getBoundingBox().inflate(64),
+                                pod -> pod != player.getVehicle())
+                        .forEach(PodEntity::discard);
+            });
+            ClientWait.until(
+                    context,
+                    "the locator finding nothing",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && WreckLocator.reading(pod)
+                                    .map(reading -> !reading.found())
+                                    .orElse(false));
+            context.waitTicks(5);
+            String none = context.computeOnClient(WreckLocatorClientTest::text);
+            if (!none.contains("NO WRECK") || !none.contains("128 m")) {
+                throw new AssertionError("with nothing in reach the panel says so and names its reach, it reads: "
+                        + none);
+            }
+            expectClear(context, true);
+        }
+    }
+
+    private static String text(Minecraft client) {
+        return WreckLocatorHud.lines(client).stream().map(Component::getString).collect(Collectors.joining(" | "));
+    }
+
+    /**
+     * The panel's box on each of the cockpit's smallest GUIs: inside the GUI, clear of everything else the HUD keeps clear of,
+     * no bigger than the scanner's bezel. Returns its height on the smallest.
+     */
+    private static int expectClear(ClientGameTestContext context, boolean open) {
+        return context.computeOnClient(client -> {
+            int smallest = -1;
+            for (int[] gui : GUIS) {
+                Optional<HudKeepClear.Rect> panel = WreckLocatorHud.box(client, gui[0], gui[1]);
+                if (panel.isEmpty()) {
+                    throw new AssertionError("the panel shows on " + gui[0] + " x " + gui[1]);
+                }
+                HudKeepClear.Rect box = panel.get();
+                if (box.x() < 0 || box.y() < 0 || box.right() > gui[0] || box.bottom() > gui[1]) {
+                    throw new AssertionError("the panel " + box + " leaves the GUI " + gui[0] + " x " + gui[1]);
+                }
+                for (HudKeepClear.Rect other : HudKeepClear.rects(client, gui[0], gui[1])) {
+                    if (!other.what().equals(box.what()) && other.overlaps(box)) {
+                        throw new AssertionError("the " + (open ? "open" : "folded") + " panel " + box
+                                + " covers the " + other.what() + " " + other + " on " + gui[0] + " x " + gui[1]);
+                    }
+                }
+                CockpitLook look = CockpitLook.current();
+                if (box.width() > look.ribbon().cap().width() || box.height() > look.ribbon().cap().height()) {
+                    throw new AssertionError("the panel " + box + " is no bigger than the scanner's bezel");
+                }
+                if (smallest < 0) {
+                    smallest = box.height();
+                }
+            }
+            return smallest;
+        });
+    }
+}
