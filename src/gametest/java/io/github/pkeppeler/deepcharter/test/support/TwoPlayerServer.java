@@ -44,8 +44,7 @@ public final class TwoPlayerServer implements AutoCloseable {
 
     /** Start the server, join the real client, join the mock player, and wait until the client sees both. */
     public static TwoPlayerServer start(ClientGameTestContext context) {
-        // The properties are merged over the harness defaults, so online-mode=false and the rest survive; createServer
-        // picks the port.
+        // Merged over the harness defaults, so online-mode=false and the rest survive.
         Properties properties = new Properties();
         properties.setProperty("max-players", Integer.toString(PLAYER_LIMIT));
         TestDedicatedServerContext server = DedicatedServerRelease.createServer(context, properties);

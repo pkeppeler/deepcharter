@@ -47,11 +47,8 @@ public final class DedicatedServerRelease implements ModInitializer {
      * Creates the dedicated server of a client test, with {@code properties}, no watchdog and, unless they name one, a
      * free port: the default 25565 collides when two client runs share a machine, as the Mac's two client slots allow.
      * Port 0 does not work: {@code connect()} reads the configured port, not the bound one.
-     *
-     * <p>The port is free when picked, not reserved: the probe socket closes before the server binds, so another
-     * process can take it in between, and the server then fails to start and the test fails. {@code createServer} binds
-     * the port itself and takes no open socket, so the window cannot be closed; it is the few milliseconds of the
-     * server's start. {@code DedicatedServerReleaseClientTest} checks the server is not on 25565.
+     * The port is free when picked, not reserved: another process can take it before the server binds, and the test
+     * then fails. {@code createServer} takes no open socket, so that window stays.
      */
     public static TestDedicatedServerContext createServer(ClientGameTestContext context, Properties properties) {
         Properties withoutWatchdog = new Properties();
