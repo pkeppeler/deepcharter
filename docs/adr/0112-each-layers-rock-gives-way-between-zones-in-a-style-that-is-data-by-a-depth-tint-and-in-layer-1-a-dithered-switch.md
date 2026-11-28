@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# Layer 1's rock fades by a depth tint and a dithered switch, and the style of each contact is data
+# Each layer's rock gives way between zones in a style that is data, by a depth tint and, in layer 1, a dithered switch
 
 Issue [#1551](https://github.com/pkeppeler/deepcharter/issues/1551); the strata are [#1277](https://github.com/pkeppeler/deepcharter/issues/1277), the cost gate [ADR 0086](0086-each-campaign-band-is-held-to-one-layers-cost-per-row-and-the-whole-worlds-ratio-is-only-tracked.md), the prefill [ADR 0108](0108-the-campaigns-noise-fill-writes-layer-1s-strata-rock-in-advance.md). The design is in [mechanics.md](../design/mechanics.md#rock-transitions-1551-a).
 
