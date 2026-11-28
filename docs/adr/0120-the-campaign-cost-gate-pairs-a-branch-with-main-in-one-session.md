@@ -27,13 +27,13 @@ ADR 0086 held each band's marginal CPU per filled row to 1.15x `tall_layer`'s, o
 ## Consequences
 
 - A gate run is 16 runs of about 4 minutes on the 4 vCPU container below, plus both trees' builds: about 70 minutes, against ADR 0086's 20. It is opt-in, as before, and no CI job runs it. A PR that changes worldgen cost runs it on a quiet machine (one Gradle job: no other GameTest, client or build) and puts the `[cost-pair]` lines in its body.
-- A run that a foreign process disturbs is visible in its `[cost-run]` line (LOADED) and as one pair far from the others. Its effect on the geometric mean is bounded by the pair count. Pair 1 of the main-against-main session below was LOADED (a leftover Java process from the build) and the gate still passed.
+- A run that a foreign process disturbs is visible in its `[cost-run]` line (LOADED) and as one pair far from the others. Its effect on the geometric mean is bounded by the pair count. The first run of both sessions below was LOADED and the gate still gave the right verdict.
 - The tool measures `origin/main`'s test code against the branch's. A branch that changes the pool format or the world names breaks the pairing, and the judge refuses: pools of other worlds, heights, round sizes or round counts do not pair.
 - ADR 0086's ratchet, `BandCost.lowerBound` and `BandCost.Pool.judged` now only drive the printed tracked figures. Retiring them is a follow-up, not part of the gate.
 
 ## Measured
 
-2026-11-28, a cloud Linux container with 4 vCPU, 15 GB and no other Gradle job. `tools/cost-pair.sh --pairs 10 --rounds 6`, with the default worlds (every band's window and floor, 289 columns a world and round), about 4 minutes a run.
+2026-11-28, a cloud Linux container with 4 vCPU, 15 GB and no other Gradle job. `tools/cost-pair.sh --pairs 10 --rounds 6`, with the default worlds (every band's window and floor, 289 columns a world and round), about 4 minutes a run. Both sessions ended on an earlier draft of the judge (medians, 6 pairs); every figure here is the committed `tools/cost_pair.py` run again on the same pools.
 
 **Main against main.** Base `origin/main` at `8105f17`. The branch is this PR's tree at `32a1993`: the same generator, which changes only the test's log lines and the tools. 10 pairs, 20 runs, one of them LOADED.
 
@@ -49,6 +49,20 @@ ADR 0086 held each band's marginal CPU per filled row to 1.15x `tall_layer`'s, o
 - A bootstrap of 20,000 gates of 8 pairs, drawn with replacement from these pairs, fails 0.7% of them, any band counting (6 pairs: 2.1%; 4 pairs: 5.8%). That draws around the measured means, which are up to 2.5% from 1.00, so it overstates main's false fails.
 - On a normal model centred on no change, with the measured sd, a band fails 8 pairs with probability 1.5% (surface), 0.5% (layer 3), 0.3% (layer 1) and under 0.01% (layer 2). That is at most 2.4% for the four together, so main passes at least 97.6% of gates.
 
-**A seeded 10% regression.** SEEDED_RESULTS
+**A seeded 10% regression.** The branch is this PR's tree at `f8a37a3` with one change, never committed: `ZoneFillFeature.place` spins for 2.8 µs of its thread's CPU per layer 1 row it fills (a layer 1 window has 192 such rows a column and its floor 16). Base `origin/main` at `8105f17`, 10 pairs, one LOADED run (the first, as above).
+
+| Band | Geometric mean of 10 pairs | sd of log ratio | Pairs |
+|---|---|---|---|
+| Surface | 1.004x | 0.052 | 0.987 0.922 0.968 1.024 0.979 0.984 0.992 1.110 1.068 1.014 |
+| **Layer 1** | **1.108x (over)** | 0.052 | 1.095 1.101 1.165 1.161 1.125 0.990 1.077 1.177 1.062 1.138 |
+| Layer 2 | 1.002x | 0.035 | 0.960 1.038 1.018 1.005 1.000 1.037 0.987 1.054 0.977 0.947 |
+| Layer 3 | 1.010x | 0.040 | 0.980 1.091 1.025 1.033 0.959 1.027 1.021 1.029 0.962 0.980 |
+
+- The gate fails it on layer 1 alone (pooled marginal 0.0510 against main's 0.0460 ms per column per row), and the bands the seed does not touch stay within.
+- **Every 8-pair subset of the 10 fails (45 of 45)**, the lowest at 1.092x, as does every 6-pair subset (210 of 210, the lowest at 1.074x).
+- A bootstrap of 20,000 gates of 8 pairs fails 99.8% of them. On the normal model with the measured sd, a band truly at 1.10x fails 8 pairs with probability 99.4%.
+- The seed was set from a first try at 5 µs a row, which read 1.181x over 3 pairs (1.203, 1.163, 1.178): a spinning worker costs the machine more than its own CPU time. 2.8 µs is that try scaled to 10%.
+
+The first run of both sessions was LOADED, by a Java process outside the run at about 240% of a core, and no later run was. The build that `tools/cost-pair.sh` runs just before it is the likely source; the gate passed and failed as it should with it in.
 
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.

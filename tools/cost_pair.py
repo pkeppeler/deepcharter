@@ -121,13 +121,13 @@ def lower_bound(values):
     return mean - t * statistics.stdev(values) / math.sqrt(n)
 
 
-def check_pairs(base, branch, pairs):
+def check_pairs(base, branch):
     if base.columns != branch.columns or len(base.columns) != 1:
         raise Unjudged(f"the pools' rounds are not one size: {sorted(base.columns)} and {sorted(branch.columns)}")
     if len(base.runs) != len(branch.runs):
         raise Unjudged(f"the pools hold {len(base.runs)} and {len(branch.runs)} runs: a run of each tree to a pair")
-    if len(base.runs) < pairs:
-        raise Unjudged(f"{len(base.runs)} pairs; the gate judges {pairs} or more (tools/cost-pair.sh --pairs {pairs})")
+    if len(base.runs) < PAIRS:
+        raise Unjudged(f"{len(base.runs)} pairs; the gate judges {PAIRS} or more (tools/cost-pair.sh --pairs {PAIRS})")
     for world in base.worlds & branch.worlds:
         if base.heights[world] != branch.heights[world]:
             raise Unjudged(f"{world} is {base.heights[world]} rows in the base and {branch.heights[world]} in the branch")
@@ -143,9 +143,9 @@ def reference_ratio(pool, band):
     return pool.pooled_marginal(band) / pool.pooled_marginal(REFERENCE)
 
 
-def judge(base, branch, limit=LIMIT, pairs=PAIRS):
+def judge(base, branch, limit=LIMIT):
     """One line per band and whether any is over; raises Unjudged when the pools cannot be judged."""
-    check_pairs(base, branch, pairs)
+    check_pairs(base, branch)
     lines = []
     over = False
     for band in branch.bands():
