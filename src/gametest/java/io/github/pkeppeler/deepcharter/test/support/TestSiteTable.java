@@ -639,6 +639,7 @@ final class TestSiteTable {
         exempt("CampaignTerrainTest", ownDimension);
         exempt("ClaimFeaturesTest", ownDimension);
         exempt("TheClaimTest", ownDimension);
+        exempt("ZoneFillHostsTest", ownDimension);
         exempt("ContinuityEventTest", "stages only in the Nether, which the guards do not check");
         exempt(
                 "OddChassisTest",
