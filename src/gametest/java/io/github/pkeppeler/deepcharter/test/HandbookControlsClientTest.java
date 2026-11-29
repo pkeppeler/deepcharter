@@ -314,7 +314,7 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The control lines of the language file, key to text: every key under {@link #CONTROLS} but titles and the label. */
+    /** The language file's control lines, key to text: each key under {@link #CONTROLS} but titles and the label. */
     private static Map<String, String> controlLines() {
         Map<String, String> lines = new HashMap<>();
         HandbookChaptersOneToFiveTest.lang().entrySet().stream()
