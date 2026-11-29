@@ -58,7 +58,12 @@ public final class LogCapture {
         static Appender attach() {
             Appender appender = new Appender();
             appender.start();
-            ((org.apache.logging.log4j.core.Logger) LogManager.getLogger(DeepCharter.MOD_ID)).addAppender(appender);
+            org.apache.logging.log4j.core.Logger logger =
+                    (org.apache.logging.log4j.core.Logger) LogManager.getLogger(DeepCharter.MOD_ID);
+            logger.addAppender(appender);
+            // addAppender gives the logger a config of its own that copies the root's additivity, false here: without
+            // this the mod's messages would reach only the capture, not the console or the log files (#1779).
+            logger.setAdditive(true);
             return appender;
         }
 
