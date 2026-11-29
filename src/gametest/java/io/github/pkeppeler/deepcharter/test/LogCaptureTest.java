@@ -32,6 +32,8 @@ public class LogCaptureTest {
         root.addAppender(probe, null, null);
         context.updateLoggers();
         try {
+            // As the attach left it before #1779, so the check holds whichever capture came first in this run.
+            ((Logger) LogManager.getLogger(DeepCharter.MOD_ID)).setAdditive(false);
             LogCapture capture = LogCapture.start(KEY);
             DeepCharter.LOGGER.warn("{} after a capture", KEY);
             expect(helper, capture.warnings().size() == 1, "the capture saw %s", capture.warnings());
