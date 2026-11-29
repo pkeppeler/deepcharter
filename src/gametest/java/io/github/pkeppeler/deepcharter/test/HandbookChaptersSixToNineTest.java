@@ -141,7 +141,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "company_property.title", "Recovering Company Property");
         CANON.put(
                 base + "company_property.text.1",
-                "Somewhere in the Old Workings lies the Prospector, a two-seat pod that went missing some years ago. Find her, tow her home and restore her, and she's yours to fly. Towing takes a tow cable: six iron around a lead. A lead takes five string, and the salvage cloth in lockers and crates spins into string. She has a navigator's seat, so bring a friend! Once she's restored, park her and your Mole within 24 blocks of the hangar console, with nobody aboard, and press Move Parts: your better parts move over to her, and the ones they replace go back to the Mole. Then take her down to the floor of the Workings. You've earned it.");
+                "Somewhere in the Old Workings lies the Prospector, a two-seat pod that went missing some years ago. Find her, tow her home and restore her, and she's yours to fly. Restoring her costs $2,500 and one Einsteinium. Her crew left theirs in the locker in her bay, so take it before you tow her; the repair station sells more. Towing takes a tow cable: six iron around a lead. A lead takes five string, and the salvage cloth in lockers and crates spins into string. She has a navigator's seat, so bring a friend! Once she's restored, park her and your Mole within 24 blocks of the hangar console, with nobody aboard, and press Move Parts: your better parts move over to her, and the ones they replace go back to the Mole. Then take her down to the floor of the Workings. You've earned it.");
         CANON.put(base + "company_property.text.1.margin", "If you hear the song and there's no radio, leave. —R.");
         CANON.put(
                 base + "company_property.margin",
@@ -1044,7 +1044,7 @@ public class HandbookChaptersSixToNineTest {
                     PodEntity wreck = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 5.5));
                     wreck.damageHull(wreck.maxHull());
                     FoundingMoleHangarTest.deposit(helper, owner, FoundingMoleHangarTest.RICH);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, 8);
+                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.EINSTEINIUM, 1);
                     Set<Identifier> none = Set.copyOf(completed(server, owner));
 
                     FoundingMoleHangarTest.expectDone(
