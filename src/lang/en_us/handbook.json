@@ -263,6 +263,8 @@
   "key.deepcharter.catalogue.toggle": "Show or hide the parts catalogue",
   "key.deepcharter.catalogue.uses": "Show what the hovered item is used in",
   "deepcharter.handbook.quest.any": "any",
+  "deepcharter.handbook.quest.item_closed": "No room here for recipes",
+  "deepcharter.handbook.quest.item_closed.fix": "Widen the window or lower the GUI scale",
   "deepcharter.handbook.quest.see_page": "see p. %s",
   "deepcharter.handbook.quest.step": "Step %s",
   "deepcharter.handbook.spec_slip.head": "New spec sheet",

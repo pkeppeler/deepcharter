@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
@@ -11,8 +12,10 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookPages;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.QuestMapTuning;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
+import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
@@ -65,6 +68,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
     /** Chapter 1 has six steps; the first five are done, so the sixth is the current step. */
     private static final int FIRST_CHAPTER_STEPS = 6;
 
+    /** A GUI scale that leaves the 854 by 480 window a GUI of 213 by 120, too small for the catalogue's consoles. */
+    private static final int SMALL_GUI_SCALE = 4;
+
     private static final Identifier IRON = Identifier.parse("minecraft:iron_ingot");
 
     @Override
@@ -97,6 +103,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
             everyStepAClickOpensCarriesTheCueAndNoOtherDoes();
             aClickOnTheCueStillPicksTheStep();
             aCutNameStopsShortOfTheCue();
+            hoveringACardItemLightsItAndAsksForTheHand();
+            aCardItemCarriesTheCueOnlyWhenItsRecipeCanOpen();
+            cardItemsWithLongCountsStayOnTheCardAndApart();
         });
         clickingAnItemOpensItsRecipeInTheCatalogue(context, singleplayer);
     }
@@ -395,6 +404,7 @@ public class QuestMapClientTest implements FabricClientGameTest {
                 lookup != null && lookup.item() == Items.IRON_INGOT && lookup.mode() == CatalogueState.Mode.RECIPES,
                 "a click on the iron icon opens the inventory at iron's recipes, got " + lookup);
         context.setScreen(() -> null);
+        aClickOnACardItemsCueOpensItsRecipe(context);
         everyShippedItemStepShowsItsTargetsAndAClickOpensTheRecipe(context);
         anyOfStepIsOneSlotWhoseIconCyclesAndWhoseClickOpensTheShownRecipe(context);
     }
@@ -1030,6 +1040,200 @@ public class QuestMapClientTest implements FabricClientGameTest {
                     line.box().right() <= cueLeft,
                     "the name's line '" + line.shortText() + "' ends at x "
                             + line.box().right() + ", over the cue at x " + cueLeft);
+        }
+    }
+
+    /**
+     * The icon of the card item whose count reads {@code count}: the icon's box left of the count, from the theme's
+     * gaps.
+     */
+    private static Box cardIcon(Drawn count) {
+        QuestMapTuning q = QuestMapTuning.current();
+        int size = q.itemIconSize();
+        return new Box(count.box().x() - q.itemCountGap() - size, count.box().y() - q.itemCountTop(), size, size);
+    }
+
+    /**
+     * A plain card item's click cue: the single pixels of ink a frame draws in the item's row, from the end of its
+     * count {@code count} to as far right as the cue reaches. Not for an any-of slot, whose cue follows its "any".
+     */
+    private static List<Fill> cardItemCueInk(Frame frame, Drawn count) {
+        QuestMapTuning q = QuestMapTuning.current();
+        Box icon = cardIcon(count);
+        Box after = new Box(
+                count.box().right(),
+                icon.y(),
+                q.itemCountGap() + q.clickCueInset() + q.clickCueSize() + 1,
+                icon.height());
+        return frame.fills().stream()
+                .filter(fill -> fill.box().width() == 1 && fill.box().height() == 1 && contains(after, fill.box()))
+                .toList();
+    }
+
+    /**
+     * #1425: the mouse over an item of the index card fills a box behind both its icon and its count and asks for the
+     * pointing hand; with the mouse away, nothing asks for the hand.
+     */
+    private static void hoveringACardItemLightsItAndAsksForTheHand() {
+        HandbookScreen screen = mapScreen(new HandbookMemory(), 1);
+        Drawn count = drawn(screen, "0/4");
+        Box icon = cardIcon(count);
+        Frame off = DrawnText.frame(screen, -1, -1);
+        Frame on = DrawnText.frame(screen, icon.x() + icon.width() / 2, icon.y() + icon.height() / 2);
+        require(
+                added(on, off).stream()
+                        .anyMatch(fill -> contains(fill.box(), icon) && contains(fill.box(), count.box())),
+                "the hovered item is filled behind its icon " + icon + " and its count " + count.box()
+                        + ", added fills: " + added(on, off));
+        require(on.cursor() == CursorTypes.POINTING_HAND, "the hovered item asks for the hand, got " + on.cursor());
+        require(off.cursor() != CursorTypes.POINTING_HAND, "with the mouse away nothing asks for the hand");
+    }
+
+    /**
+     * #1425: each of the index card's three items carries ink right of its count, the chevron that says a click opens
+     * it. In a window too small for the catalogue, where a click opens no recipe, the chevron stays in disabled ink,
+     * the mouse over the item adds no fill and asks for no hand, and a tooltip says why and how to make room.
+     */
+    private static void aCardItemCarriesTheCueOnlyWhenItsRecipeCanOpen() {
+        HandbookScreen screen = mapScreen(new HandbookMemory(), 1);
+        Frame frame = DrawnText.frame(screen, -1, -1);
+        List<Drawn> counts = frame.text().stream()
+                .filter(drawn -> drawn.text().matches("\\d+/\\d+"))
+                .toList();
+        require(counts.size() == 3, "the card counts its three items, got " + counts);
+        for (Drawn count : counts) {
+            require(
+                    !cardItemCueInk(frame, count).isEmpty(),
+                    "the item counting " + count.text() + " at " + count.box()
+                            + " carries the click cue right of its count");
+        }
+        int disabled = Colors.opaque(HandbookScreenTuning.current().disabledInkColor());
+        require(
+                cardItemCueInk(frame, drawn(screen, "0/4")).stream().noneMatch(fill -> fill.color() == disabled),
+                "with room for the catalogue the cue is not in disabled ink");
+        String closed =
+                Component.translatable("deepcharter.handbook.quest.item_closed").getString();
+        String fix = Component.translatable("deepcharter.handbook.quest.item_closed.fix")
+                .getString();
+        Window window = Minecraft.getInstance().getWindow();
+        window.setGuiScale(SMALL_GUI_SCALE);
+        try {
+            Drawn count = drawn(screen, "0/4");
+            Box icon = cardIcon(count);
+            Frame off = DrawnText.frame(screen, -1, -1);
+            Frame on = DrawnText.frame(screen, icon.x() + icon.width() / 2, icon.y() + icon.height() / 2);
+            List<Fill> cue = cardItemCueInk(off, count);
+            require(
+                    !cue.isEmpty() && cue.stream().allMatch(fill -> fill.color() == disabled),
+                    "with no room for the catalogue the item's chevron is in disabled ink: " + cue);
+            require(
+                    added(on, off).stream().noneMatch(fill -> contains(fill.box(), icon)),
+                    "with no room for the catalogue the item is not lit under the mouse: " + added(on, off));
+            require(
+                    on.cursor() != CursorTypes.POINTING_HAND,
+                    "with no room for the catalogue the item does not ask for the hand, got " + on.cursor());
+            List<String> onText = on.text().stream().map(Drawn::text).toList();
+            require(
+                    onText.contains(closed) && onText.contains(fix),
+                    "the mouse on the item shows why its recipe cannot open and how to make room: " + onText);
+            require(
+                    off.text().stream().map(Drawn::text).noneMatch(closed::equals),
+                    "with the mouse away no tooltip shows");
+            for (Drawn line : on.text()) {
+                if (line.text().equals(closed) || line.text().equals(fix)) {
+                    DrawnText.leavesScreen(screen, line).ifPresent(problem -> {
+                        throw new AssertionError(problem);
+                    });
+                }
+            }
+        } finally {
+            window.setGuiScale(window.calculateScale(0, false));
+        }
+    }
+
+    /** #1425: a click on an item's cue, right of its count and clear of its icon, opens the item's recipes. */
+    private static void aClickOnACardItemsCueOpensItsRecipe(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            HandbookScreen screen = mapScreen(new HandbookMemory(), 1);
+            Drawn count = drawn(screen, "0/4");
+            List<Fill> cue = cardItemCueInk(DrawnText.frame(screen, -1, -1), count);
+            require(!cue.isEmpty(), "the iron item carries the click cue");
+            Box mark = cue.getFirst().box();
+            screen.mouseClicked(mouse(mark.x(), mark.y()), false);
+        });
+        ClientWait.screen(context, InventoryScreen.class);
+        context.waitTicks(3);
+        CataloguePanel panel = CatalogueScene.panel(context);
+        CatalogueState.Lookup lookup =
+                context.computeOnClient(client -> panel.state().lookup());
+        require(
+                lookup != null && lookup.item() == Items.IRON_INGOT && lookup.mode() == CatalogueState.Mode.RECIPES,
+                "a click on the iron item's cue opens the inventory at iron's recipes, got " + lookup);
+        context.setScreen(() -> null);
+    }
+
+    /**
+     * #1425: a card whose items have long counts, one of them an any-of slot, lays them out so that every item's hit
+     * box is inside the card and no two hit boxes overlap. So does a card whose one item is an any-of slot with a
+     * four-digit count, the widest a single item gets: the first item of a row never wraps, so it must fit the row by
+     * itself.
+     */
+    private static void cardItemsWithLongCountsStayOnTheCardAndApart() {
+        HandbookChapter.AnyOf torchOrLantern = new HandbookChapter.AnyOf(
+                List.of(
+                        new HandbookChapter.Choice(Identifier.parse("minecraft:torch"), false),
+                        new HandbookChapter.Choice(Identifier.parse("minecraft:lantern"), false)),
+                64);
+        // Done, so each count reads the need over itself: 128/128, 64/64 and 64/64 any.
+        cardItemsStayOnTheCardAndApart(
+                List.of(
+                        new HandbookChapter.Target(IRON, 128),
+                        new HandbookChapter.Target(Identifier.parse("minecraft:copper_ingot"), 64),
+                        torchOrLantern),
+                List.of("128/128", "64/64"));
+        cardItemsStayOnTheCardAndApart(
+                List.of(new HandbookChapter.AnyOf(torchOrLantern.choices(), 9999)), List.of("9999/9999"));
+    }
+
+    /**
+     * Builds a done step of chapter 1 that asks for {@code targets} and requires its card, which draws {@code counts},
+     * to hold every item's hit box inside itself, no two overlapping.
+     */
+    private static void cardItemsStayOnTheCardAndApart(List<HandbookChapter.TargetSlot> targets, List<String> counts) {
+        Identifier chapterId = chapterId(1);
+        HandbookChapter chapter = new HandbookChapter(
+                1,
+                Component.literal("Title 1"),
+                List.of(new HandbookChapter.Entry(directive(1, 1), Component.literal("Stock up"), targets)));
+        List<HandbookPage> pages = HandbookPages.of(Map.of(chapterId, chapter), Set.of(directive(1, 1)));
+        HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
+        screen.init(WIDTH, HEIGHT);
+        for (int index = 0; index < pages.size(); index++) {
+            if (pages.get(index) instanceof HandbookPage.Chapter) {
+                screen.goTo(index);
+            }
+        }
+        settle(screen);
+        require(texts(screen).containsAll(counts), "setup: the card shows the long counts: " + texts(screen));
+        Rect card = screen.indexCardBox(1);
+        List<Rect> hits = screen.indexCardItemHits(1);
+        require(hits.size() == targets.size(), "the card has its " + targets.size() + " items, got " + hits);
+        for (int i = 0; i < hits.size(); i++) {
+            Rect hit = hits.get(i);
+            require(
+                    hit.x() >= card.x()
+                            && hit.y() >= card.y()
+                            && hit.right() <= card.right()
+                            && hit.bottom() <= card.bottom(),
+                    "item " + i + "'s hit box " + hit + " is inside the card " + card);
+            for (int j = i + 1; j < hits.size(); j++) {
+                Rect other = hits.get(j);
+                boolean apart = hit.right() <= other.x()
+                        || other.right() <= hit.x()
+                        || hit.bottom() <= other.y()
+                        || other.bottom() <= hit.y();
+                require(apart, "items " + i + " and " + j + " have overlapping hit boxes " + hit + " and " + other);
+            }
         }
     }
 }
