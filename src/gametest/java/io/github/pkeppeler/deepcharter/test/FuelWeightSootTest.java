@@ -25,10 +25,12 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
@@ -121,8 +123,8 @@ public class FuelWeightSootTest {
                     + 16 * FuelTuning.DEFAULT.weight().charcoal();
             double lift = PodStats.of(pod).enginePower() - PodEvents.extraMass(pod);
             LOGGER.info(
-                    "[fuel-economy] a pilot with 2 stacks of coal and 1 of charcoal: pod extra mass {} of {} engine power, "
-                            + "lift left {}, pilot's carried mass {}",
+                    "[fuel-economy] a pilot with 2 stacks of coal and 1 of charcoal: pod extra mass {} of {} engine"
+                            + " power, lift left {}, pilot's carried mass {}",
                     PodEvents.extraMass(pod),
                     PodStats.of(pod).enginePower(),
                     lift,
@@ -172,7 +174,8 @@ public class FuelWeightSootTest {
             burn(pod, 1f);
             PodStats sooted = PodStats.of(pod);
             LOGGER.info(
-                    "[fuel-economy] charcoal 4 L of soot: output {}, burn x{}, top speed {} of {}, climb {} of {}, service ${}",
+                    "[fuel-economy] charcoal 4 L of soot: output {}, burn x{}, top speed {} of {}, climb {} of {},"
+                            + " service ${}",
                     EngineSoot.output(4f),
                     EngineSoot.burn(4f),
                     sooted.horizontalSpeed(),
@@ -202,12 +205,13 @@ public class FuelWeightSootTest {
                     EngineSoot.serviceCost(pod));
             // Past the limit: limp mode, which burns double and moves at 30%, and still climbs.
             for (int i = 0; i < 10; i++) {
-                EngineSoot.refuelled(pod, 1f, 1f);
+                EngineSoot.refuelled(pod, 1f, 1f, Identifier.withDefaultNamespace("charcoal"));
             }
             burn(pod, soot.limpLitres() - 4f);
             PodStats limp = PodStats.of(pod);
             LOGGER.info(
-                    "[fuel-economy] charcoal {} L of soot: limp, output {}, burn x{}, top speed {} of {}, climb {} of {}",
+                    "[fuel-economy] charcoal {} L of soot: limp, output {}, burn x{}, top speed {} of {}, climb {} of"
+                            + " {}",
                     EngineSoot.soot(pod),
                     EngineSoot.output(EngineSoot.soot(pod)),
                     EngineSoot.burnMultiplier(pod),
@@ -282,8 +286,7 @@ public class FuelWeightSootTest {
         try {
             player.player().setGameMode(GameType.SURVIVAL);
             fill(pod, player, Items.CHARCOAL, 10);
-            // A reserve tank rescue or a recovery sets the tank to a litre of other fuel: the account says 10 L of
-            // charcoal.
+            // The tank drops to a litre behind the account's back: the account says 10 L of charcoal.
             pod.setFuel(10f);
             burn(pod, 0.5f);
             // Then the pump fills it, and the pod burns a whole tank of pump fuel: none of that is solid.
@@ -295,7 +298,8 @@ public class FuelWeightSootTest {
             expect(
                     helper,
                     EngineSoot.soot(pod) <= 1.5f + 0.001f,
-                    "only the litre that was in the tank (and the 0.5 L burned) is solid: soot should be at most 1.5, got %s",
+                    "only the litre that was in the tank (and the 0.5 L burned) is solid: soot should be at most 1.5,"
+                            + " got %s",
                     EngineSoot.soot(pod));
             helper.succeed();
         } finally {
@@ -310,7 +314,7 @@ public class FuelWeightSootTest {
         MockPlayer pilot = MockPlayers.join(helper, "soot-reader");
         expect(helper, pilot.player().startRiding(pod), "the pilot should mount the pod");
         pod.setFuel(50f);
-        EngineSoot.refuelled(pod, 100f, 1f);
+        EngineSoot.refuelled(pod, 100f, 1f, Identifier.withDefaultNamespace("charcoal"));
         // One more quantum of soot takes the engine over the grace.
         burn(pod, FuelTuning.DEFAULT.soot().graceLitres() - 0.05f);
         Object written = pod.getAttached(EngineSoot.STATE);
@@ -361,11 +365,12 @@ public class FuelWeightSootTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
             float limp = FuelTuning.DEFAULT.soot().limpLitres();
-            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(limp, 0f, 0f)));
+            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(limp, 0f, 0f, Optional.empty())));
             // The helper's level is the test overworld, the surface: the colony, its repair station working.
             WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, stationOnline(), () -> {
                 expect(helper, EngineSoot.launchRefused(pod), "a pod in limp mode at the colony should not launch");
-                pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(limp - 0.5f, 0f, 0f)));
+                pod.setAttached(
+                        EngineSoot.STATE, Versioned.of(new EngineSoot.State(limp - 0.5f, 0f, 0f, Optional.empty())));
                 expect(helper, !EngineSoot.launchRefused(pod), "a pod under the limit launches");
             });
             helper.succeed();
@@ -453,7 +458,8 @@ public class FuelWeightSootTest {
             expect(helper, pilot.player().startRiding(pod), "the pilot should mount the pod");
             pod.setAttached(
                     EngineSoot.STATE,
-                    Versioned.of(new EngineSoot.State(FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f)));
+                    Versioned.of(new EngineSoot.State(
+                            FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f, Optional.empty())));
             Map<String, Runnable> paths = new LinkedHashMap<>();
             paths.put(
                     "launch gate",
@@ -486,7 +492,8 @@ public class FuelWeightSootTest {
             expect(helper, pilot.player().startRiding(pod), "the pilot should mount the pod");
             pod.setAttached(
                     EngineSoot.STATE,
-                    Versioned.of(new EngineSoot.State(FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f)));
+                    Versioned.of(new EngineSoot.State(
+                            FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f, Optional.empty())));
             // A fresh world's repair state: the repair station, which services and scrapes, is not repaired yet.
             sprintWith(helper, new RepairState(), pod, pilot, DRILL_TICKS);
             expect(helper, EngineSoot.isLimp(pod), "the pod should still be limp");
@@ -523,7 +530,8 @@ public class FuelWeightSootTest {
             expect(helper, pilot.player().startRiding(pod), "the pilot should mount the pod");
             pod.setAttached(
                     EngineSoot.STATE,
-                    Versioned.of(new EngineSoot.State(FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f)));
+                    Versioned.of(new EngineSoot.State(
+                            FuelTuning.DEFAULT.soot().limpLitres() + 1f, 0f, 0f, Optional.empty())));
             sprintWith(helper, stationOnline(), pod, pilot, DRILL_TICKS);
             expect(helper, !pod.drilling(), "a pod in limp mode at the colony should not drill");
             expect(helper, helper.getBlockState(below).is(Blocks.STONE), "the floor should be whole");

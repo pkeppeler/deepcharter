@@ -90,7 +90,7 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
         tracks.put(ComponentTrack.DRILL, new Tiers(List.of(2f, 2.8f, 4f, 5f, 7f, 9.5f, 12f), standardPrices));
         tracks.put(ComponentTrack.HULL, new Tiers(List.of(10f, 17f, 30f, 50f, 80f, 120f, 180f), standardPrices));
         tracks.put(ComponentTrack.ENGINE, new Tiers(List.of(150f, 160f, 170f, 180f, 190f, 200f, 210f), standardPrices));
-        tracks.put(ComponentTrack.FUEL_TANK, new Tiers(List.of(10f, 15f, 25f, 40f, 60f, 100f, 150f), standardPrices));
+        tracks.put(ComponentTrack.FUEL_TANK, new Tiers(List.of(10f, 13f, 17f, 22f, 30f, 45f, 65f), standardPrices));
         tracks.put(
                 ComponentTrack.RADIATOR,
                 new Tiers(
@@ -119,8 +119,8 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
         tracks.put(ComponentTrack.SPOIL_HOPPER, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
         // Invented (#339): the liner has no stock part. Its value is the tier number; what each tier does is in
         // PodLinerTuning. Both tiers fit a Mole (cap 2).
-        // Tier 1 is priced with the other tier 2 parts, tier 2 a little under the tier 3 parts: a layer 2 buy each
-        // (EconomyAffordabilityTest).
+        // Tier 1 is priced with the other tier 2 parts, tier 2 a little under the tier 3 parts: a layer 2 buy
+        // each (EconomyAffordabilityTest).
         tracks.put(ComponentTrack.LINER, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 0L, 1000L)));
         // Invented (#373): the seep sounder has no stock part. Its value is the tier number; what each tier does is in
         // PodSounderTuning. Both tiers fit a Mole (cap 2).
@@ -132,8 +132,8 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
         tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
         // Invented (#482, #712): the heat shield has no stock part. Its value is the tier number; what each tier does
         // is in PodHeatShieldTuning. Tier 1 is crafted (FirstTierPartsCostTest, the old $750). Tier 2, the best a Mole
-        // takes, is priced with the other tier 3 parts and tier 3, a Prospector's, at $2,500: two layer 2 runs of a
-        // Prospector
+        // takes, is priced with the other tier 3 parts and tier 3, a Prospector's, at $2,500: two layer 2 runs of
+        // a Prospector
         // with tier 3 parts, about two Prospector restores (EconomyAffordabilityTest).
         tracks.put(ComponentTrack.HEAT_SHIELD, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 0L, 1250L, 2500L)));
         // Invented (#502): every pod ships with the stock console (tier 0). Its value is the share of the signal
@@ -143,6 +143,10 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
         // (FirstTierPartsCostTest prices it against the old $200: two stock layer 1 runs); tiers 2 ($500) and 3
         // ($1,250) are priced with the other parts' tiers 2 and 3.
         tracks.put(ComponentTrack.CONSOLE, new Tiers(List.of(1f, 0.6f, 0.3f, 0f), List.of(0L, 0L, 500L, 1250L)));
+        // Invented (#1676): the wreck locator has no stock part. Its value is the tier number; each tier's reach and
+        // what it finds are in WreckTuning. Tier 1 is crafted; tier 2, which finds any charter's wreck, is $750,
+        // between the tier 2 scanner ($500) and the sounder's tier 2 ($1,000): one salvaged hold pays it back.
+        tracks.put(ComponentTrack.LOCATOR, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 0L, 750L)));
         return tracks;
     }
 }

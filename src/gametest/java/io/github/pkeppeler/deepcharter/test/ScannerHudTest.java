@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
@@ -83,6 +84,7 @@ public class ScannerHudTest implements FabricClientGameTest {
     }
 
     /** Mounts the first player on a new pod with a scanner of {@code scannerTier}, or with none for 0. */
+    // seats-pod: adds the pod and seats the first player in it
     public static void mountFirstPlayer(TestServerContext server, int scannerTier) {
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
@@ -103,6 +105,7 @@ public class ScannerHudTest implements FabricClientGameTest {
      * ahead 4 and 6, gold ahead 5, stone ahead 7, all {@link #GOLD_UP} blocks below the pod's feet.
      * Returns once the client has the ore in its chunk data and the HUD has had time to rescan.
      */
+    // seats-pod: mounts the first player through mountFirstPlayer
     public static void rideWithGoldAhead(ClientGameTestContext context, TestServerContext server, int scannerTier) {
         mountFirstPlayer(server, scannerTier);
         ClientWait.until(
@@ -363,11 +366,13 @@ public class ScannerHudTest implements FabricClientGameTest {
     }
 
     /**
-     * At the default GUI the panel's left edge stays right of the altimeter. It is centred at 213 and "-12,345 ft." is 66 pixels
-     * wide, so it ends at 246.
+     * At the default GUI the panel's left edge stays right of the altimeter. The longest reading is centred on the GUI in the
+     * cockpit's pixel digits (#1539), so it ends half its width past the middle.
      */
     private static void expectPanelClearsAltimeter() {
-        int altimeterRight = 246;
+        int readingWidth = PixelDigits.width(
+                PixelDigits.LONGEST_READING, CockpitLook.current().digits());
+        int altimeterRight = (427 + readingWidth) / 2;
         for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
             ScanArea area = TUNING.area(tier);
             int panelLeft = ScannerHud.cellLeft(427, 240, area, -area.halfWidth()) - 1;

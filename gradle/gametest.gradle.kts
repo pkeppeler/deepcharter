@@ -18,6 +18,9 @@ tasks.named("runGameTest") { dependsOn(deleteGameTestWorld) }
 //   evidence scenario  extends EvidenceScenario               -> fabric-client-gametest
 // Filter: -PclientTests=<name or glob>[,...] keeps only matching client classes, so one client test can run alone (see .claude/skills/deepcharter-conventions/tests.md).
 // Shard: -PclientShard=i/n keeps the i-th of n shards of what is left, so CI runs the suite in parallel jobs (weights: gradle/client-test-weights.txt).
+// -PgametestClasses=<name>[,...] keeps only those server classes, before the shard. -PgametestShard=i/n does the same for the server list (weights: gradle/server-test-weights.txt), keeping together every class that
+// runs a test in the same campaign environment, so that environment's batches are the ones a whole run makes (ADR 0111), except a group heavier
+// than a server shard may be (gradle/ci-budget.txt), which is broken into its classes (#1574).
 // Order: classes are listed sorted by name. The suite must not depend on that order: -PgametestOrder=reverse
 // lists them in reverse name order, to catch a test that leaks world state into a later one.
 //
@@ -64,6 +67,39 @@ object GametestScan {
 	// or the comment line above it.
 	private const val FORCE_MARKER = "// force-ok:"
 	private val chunkForce = Regex("""\b(?:set|update)ChunkForced\s*\(|::\s*(?:set|update)ChunkForced\b|\baddTicket\w*\s*\(\s*TicketType\s*\.\s*FORCED\b""")
+	// A server test that stages at a fixed place of the shared worlds names its columns in test/support/TestSiteTable (#1182), so two tests never
+	// share a column of a layer. TestSites fails a carve or a force outside the caller's claims at run time; this scan is the part a run cannot
+	// see: a server test that calls FarChunks to wait for or force a chunk, adds a chunk ticket itself (addTicket..., #1694), RoomCarver.carve, or holds a coordinate constant (int/long/float/double
+	// whose name is x, z, *X, *Z, *COLUMN, *SITE or *ORIGIN set to a literal of 1000 or more) must be named in the table, as a claim or an exempt.
+	private const val SITE_TABLE = "TestSiteTable.java"
+	private val stagingCall = Regex("""\bFarChunks\s*\.\s*(?:force|pin|release|await\w*|whenBlocksLoaded)\s*\(|\bRoomCarver\s*\.\s*carve\w*\s*\(|\.\s*addTicket\w*\s*\(""")
+	private val coordinateConstant = Regex("""\b(?:int|long|float|double)\s+(\w+)\s*=\s*-?(\d[\d_]*)(?:\.\d+)?[dDfFlL]?\s*;""")
+	private val coordinateName = Regex("""^[xz]$|(?:^|_)[XZ]$|[a-z][XZ]$|(?:^|_)(?:COLUMN|SITE|ORIGIN)$|[a-z](?:Column|Site|Origin)$""")
+	private const val MIN_COORDINATE = 1000
+
+	/** What makes a server test class fixed-site, or null: the first staging call or coordinate constant of its code. */
+	fun fixedSite(code: String): String? {
+		stagingCall.find(code)?.let { return it.value.trimEnd('(').trim() }
+		return coordinateConstant.findAll(code)
+			.firstOrNull { coordinateName.containsMatchIn(it.groupValues[1]) && it.groupValues[2].replace("_", "").toLong() >= MIN_COORDINATE }
+			?.let { "the constant " + it.groupValues[1] }
+	}
+
+	// A pin made by a test class exists only in the shard that holds it (#1482, #1586); outside support/ it is flagged or marked.
+	private val worldPin = Regex("""\bFarChunks\s*\.\s*pin\s*\(|\bColonyChunks\s*\.\s*force\s*\(|\bimport\s+static\s+[\w.]*\b(?:FarChunks\s*\.\s*(?:pin|\*)|ColonyChunks\s*\.\s*(?:force|\*))\s*;""")
+	private val inSupport = Regex("""(?:^|\.)support\.""")
+	// A synchronous chunk load on the server thread (getChunk or getChunkAt, which load or generate the chunk and wait
+	// for it) stalls the one thread that every server GameTest in the batch shares, so a test beside it makes no
+	// progress; the suite spent most of its time there (#1016, #1020). A server test or its support waits with
+	// FarChunks.whenBlocksLoaded or awaitEntityTicking, which load the chunk on the worker threads, or marks the load
+	// with the comment below, with a reason, on its statement or the comment line above it: a load that must happen in
+	// one tick (under a WorldData.with), a chunk of the test's own structure or one an earlier wait loaded, which loads
+	// nothing. A getChunk or getChunkAt call or method reference is flagged; one whose last argument is the literal
+	// false does not load and is exempt. Client tests and evidence (test/evidence) run in a world of their own and are
+	// exempt too.
+	private const val SYNC_LOAD_MARKER = "// sync-load:"
+	private val chunkLoad = Regex("""\bgetChunk(?:At)?\s*\(|::\s*getChunk(?:At)?\b""")
+	private val nonLoadingArgument = Regex(""",\s*false\s*$""")
 	// GameTestHelper.onEachTick queues one runnable per remaining tick of the test's maxTicks, and the runner keeps every finished test until
 	// the run ends, so the suite's live heap grew to 4.4 GB (#548). TestTicks.each keeps one. No suppression: there is no case for the queue.
 	private val onEachTickCall = Regex("""\bonEachTick\b""")
@@ -99,6 +135,58 @@ object GametestScan {
 	private val lightRead = Regex("""\bgetBrightness\s*\(\s*LightLayer\b|\bgetLightEngine\b""")
 	private val deadlineName = Regex("""\bDeadline\s*(?:\[\s*]\s*)*(\w+)""")
 	private val inlineDeadlineAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await\s*\(""")
+
+	// A carve makes LightSync queue a ring re-send. ADR 0092 keeps a pod tracked only for a rider already riding it, already tracking it, and
+	// holding its chunk in view: a pod added, moved before it is ridden, or moved out of the rider's view waits for the send, so the client
+	// pilot is on foot until then (#1249, #1303). The gate cannot tell these from a kept pod, so it matches every seat, add and move. Each
+	// method of a client GameTest or scenario is read in source order as carves, waits and seats, where a call or method reference to a
+	// same-file method stands for that method's steps; a seat after a carve with no wait between fails. The marker goes on the seat's
+	// statement, or on the call that reaches it.
+	// A call to a helper in another class cannot be followed, so a helper that seats a pod (its body matches podSeat) carries SEATS_POD_MARKER, with a
+	// reason, on its declaration or the comment line above it, and a call `Class.helper(...)` from a client test or scenario stands for a seat.
+	// The gate fails an unmarked helper that a client test or scenario calls that way, so the marker cannot be forgotten (#1455).
+	// A static import of a seating helper, or of every member of its class, fails too: the bare call that follows would not be seen.
+	// Heuristic: a call through an object (`scene.seat(...)`) or a base class is not followed, a method is matched by name across its overloads,
+	// and a marked helper is trusted (its marker is not checked against its body).
+	// A helper that reaches a seat through another scanned method needs the marker too. That call is matched by name, so a same-named method
+	// of another class can make a helper a seater; two files with one simple name fail the scan, because helpers are keyed by it.
+	// The order is the text's, so a loop that seats before it carves again is not seen.
+	private const val LIGHT_SETTLED_MARKER = "// light-settled-ok:"
+	private const val SEATS_POD_MARKER = "// seats-pod:"
+	private val qualifiedCall = Regex("""\b([A-Z]\w*)\s*\.\s*(\w+)\s*\(""")
+	private val staticImport = Regex("""\bimport\s+static\s+(?:\w+\s*\.\s*)*([A-Z]\w*)\s*\.\s*(\w+|\*)\s*;""")
+	private val roomCarve = Regex("""\bRoomCarver\s*\.\s*carve\w*\s*\(""")
+	private val podSeat = Regex("""\bstartRiding\s*\(|\baddFreshEntity\s*\(\s*(?:\w+\s*\.\s*)*\w*[pP]od\w*\b|\b\w*[pP]od\w*\s*(?:\((?:[^()]|\([^()]*\))*\)\s*|\[[^\]]*]\s*)?\.\s*(?:setPos|teleportTo|teleport)\s*\(""")
+	private val lightSettledWait = Regex("""\bClientWait\s*\.\s*lightSettled\s*\(""")
+	private val namedCall = Regex("""\b(\w+)\s*\(""")
+	private val methodReference = Regex("""::\s*(\w+)\b""")
+	private val notMethodNames = setOf("if", "for", "while", "switch", "catch", "synchronized", "try", "return", "new", "throw", "super", "this")
+	private val notBeforeMethodName = setOf("new", "return", "throw", "else", "case", "yield", "record", "assert")
+
+	private enum class SettleKind { CARVE, WAIT, SEAT }
+
+	// One step of a method for the light-settled gate, at [at] in the method read; [call] when a call of a same-file method brought it in, so
+	// two steps of one call share [at].
+	private class SettleStep(val kind: SettleKind, val at: Int, val call: Boolean)
+
+	// After a far teleport only a one-tick ticket holds the player's new chunk until the player's own, throttled ticket lands; when the short one lapses first,
+	// the chunk is demoted and an entity added or seated there in that tick is hidden for seconds (#1345, #1352). A client GameTest, evidence scenario or test
+	// helper that teleports a player (`teleportTo` on anything but a pod, a receiver whose name ends in `pod` or `Pod`, such as `realPod()` or `pod[0]`) and
+	// then adds an entity (`addFreshEntity`) or seats one (`startRiding`) in one runOnServer, computeOnServer, serverDo or serverGet block has no wait between
+	// them: teleport in one block, call ClientWait.arrived, then add and seat in the next. A teleport that leaves no chunk cold (in place, into chunks the
+	// player's tickets already hold, or into forced chunks) carries the marker below, with a reason, on its statement or the comment line above it.
+	// Heuristic: a teleport or a seat inside a helper method the block calls is not seen, and the gate does not check that a wait sits between the two blocks,
+	// so a teleport block followed straight by a seat block passes.
+	private const val ARRIVED_MARKER = "// arrived-ok:"
+	private val stagingBlockCall = Regex("""\b(?:runOnServer|computeOnServer|serverDo|serverGet)\s*\(""")
+	private val teleportCall = Regex("""(\b\w*[pP]od\s*(?:\(\s*\)|\[\s*\w+\s*])?\s*\.\s*)?\bteleportTo\s*\(""")
+	private val entityArrival = Regex("""\b(?:startRiding|addFreshEntity)\s*\(""")
+
+	// FarChunks.Deadline.await does not block (#1071, #1085), so a statement starting with `expect(` (`Failures.` prefix or not), `helper.fail(`,
+	// `helper.assert...(` or `throw` directly after `.await(...);` on a Deadline is flagged; comments between them do not count.
+	// Heuristic: only the direct next statement is seen, so any statement in between defeats it, and an assertion inside a helper method is not seen.
+	private const val AWAIT_MARKER = "// await-ok:"
+	private val expectAfterAwait = Regex("""^(?:(?:Failures\s*\.\s*)?expect\s*\(|helper\s*\.\s*(?:fail|assert\w*)\s*\(|throw\b)""")
 
 	// A @GameTest whose dimension constant (read per file) is "deepcharter:campaign_sample" must name a CampaignEnvironments batch (#957); the batches are the
 	// campaign constants of test/support/CampaignEnvironments.java, so a new batch needs no edit here. A dimension spelled as a literal would not be
@@ -160,6 +248,11 @@ object GametestScan {
 		return problems
 	}
 
+	// `.await(` on a name the file declares with a `Deadline` type, or on a `[n]` index of one; null when it declares none.
+	private fun namedDeadlineAwait(text: String): Regex? = deadlineName.findAll(text).map { it.groupValues[1] }.toSet()
+		.takeIf { it.isNotEmpty() }
+		?.let { names -> Regex("""\b(?:${names.joinToString("|")})\s*(?:\[[^\]]*]\s*)?\.\s*await\s*\(""") }
+
 	private fun lightWaitProblems(
 		className: String,
 		text: String,
@@ -176,9 +269,7 @@ object GametestScan {
 			val bodyClose = if (bodyOpen < 0) -1 else closing(text, bodyOpen)
 			if (bodyClose < 0) null else bodyOpen..bodyClose
 		}.toList()
-		val deadlineAwait = deadlineName.findAll(text).map { it.groupValues[1] }.toSet()
-			.takeIf { it.isNotEmpty() }
-			?.let { names -> Regex("""\b(?:${names.joinToString("|")})\s*(?:\[[^\]]*]\s*)?\.\s*await\s*\(""") }
+		val deadlineAwait = namedDeadlineAwait(text)
 		val problems = mutableListOf<String>()
 		for (read in lightRead.findAll(text)) {
 			val at = read.range.first
@@ -191,6 +282,213 @@ object GametestScan {
 			if ((inPoll || noDeadline) && !marked(markedNear, rawLines, line, LIGHT_WAIT_MARKER)) {
 				val where = if (inPoll) "inside thenWaitUntil or succeedWhen, which count ticks" else "in a test method that awaits no FarChunks.Deadline"
 				problems.add("$className:${line + 1} reads block light $where, and the light engine runs on Util.backgroundExecutor(), which other tests' chunk work can starve; wait for it under FarChunks.Deadline (poll from TestTicks.each, see #1042 and #1048), or mark a read that is not a wait with '$LIGHT_WAIT_MARKER <reason>'")
+			}
+		}
+		return problems
+	}
+
+	// The methods declared in [text] (comments and literals blanked): the index of each name, and its body from `{` to `}`.
+	private fun methodBodies(text: String): List<Pair<Int, IntRange>> = namedCall.findAll(text).mapNotNull { match ->
+		val nameAt = match.range.first
+		var before = nameAt - 1
+		while (before >= 0 && text[before].isWhitespace()) before--
+		if (match.groupValues[1] in notMethodNames || before == nameAt - 1 || before < 0) return@mapNotNull null
+		val last = text[before]
+		if (!(last.isLetterOrDigit() || last == '_' || last == '>' || last == ']')) return@mapNotNull null
+		var wordStart = before
+		while (wordStart > 0 && (text[wordStart - 1].isLetterOrDigit() || text[wordStart - 1] == '_')) wordStart--
+		if (text.substring(wordStart, before + 1) in notBeforeMethodName) return@mapNotNull null
+		val paramsClose = closing(text, match.range.last)
+		if (paramsClose < 0) return@mapNotNull null
+		var next = paramsClose + 1
+		while (next < text.length && text[next].isWhitespace()) next++
+		if (text.startsWith("throws", next)) {
+			while (next < text.length && text[next] != '{' && text[next] != ';') next++
+		}
+		if (next >= text.length || text[next] != '{') return@mapNotNull null
+		val bodyClose = closing(text, next)
+		if (bodyClose < 0) null else nameAt to next..bodyClose
+	}.toList()
+
+	// Every method in [files] that seats a pod, itself or through a method it calls (an unqualified call or `Class.method(` that names a method of
+	// the scanned files), as class simple name to method name to whether it carries SEATS_POD_MARKER.
+	private fun seatHelpers(
+		files: List<File>,
+		blankLiterals: (String) -> String,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+	): Map<String, Map<String, Boolean>> {
+		class Helper(val owner: String, val name: String, val marked: Boolean, var seats: Boolean, val callees: Set<Pair<String, String>>)
+		val helpers = mutableListOf<Helper>()
+		for (source in files) {
+			val sourceText = source.readText()
+			val text = literalsAndComments.replace(sourceText) { match ->
+				(if (match.value.startsWith("/")) " " else "\"\"") + match.value.replace(notNewline, "")
+			}
+			val methods = methodBodies(text)
+			if (methods.isEmpty()) continue
+			val rawLines = blankLiterals(sourceText).reader().readLines()
+			val owner = source.nameWithoutExtension
+			fun innermost(at: Int) = methods.filter { at in it.second }.minByOrNull { it.second.last - it.second.first }?.second
+			for ((nameAt, body) in methods) {
+				fun inBody(regex: Regex) = regex.findAll(text, body.first).takeWhile { it.range.first < body.last }.filter { innermost(it.range.first) == body }
+				val callees = inBody(namedCall).filter { it.groupValues[1] !in notMethodNames }.map { owner to it.groupValues[1] }.toSet() +
+					inBody(qualifiedCall).map { it.groupValues[1] to it.groupValues[2] }.toSet()
+				helpers.add(
+					Helper(
+						owner,
+						namedCall.find(text, nameAt)!!.groupValues[1],
+						marked(markedNear, rawLines, lineOf(text, nameAt), SEATS_POD_MARKER),
+						inBody(podSeat).any(),
+						callees,
+					),
+				)
+			}
+		}
+		do {
+			var changed = false
+			for (helper in helpers.filter { !it.seats }) {
+				if (helpers.any { it.seats && (it.owner to it.name) in helper.callees && it !== helper }) {
+					helper.seats = true
+					changed = true
+				}
+			}
+		} while (changed)
+		val found = mutableMapOf<String, MutableMap<String, Boolean>>()
+		for (helper in helpers.filter { it.seats }) {
+			val byName = found.getOrPut(helper.owner) { mutableMapOf() }
+			byName[helper.name] = (byName[helper.name] ?: true) && helper.marked
+		}
+		return found
+	}
+
+	private fun lightSettledProblems(
+		className: String,
+		text: String,
+		rawLines: List<String>,
+		helpers: Map<String, Map<String, Boolean>>,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+	): List<String> {
+		val methods = methodBodies(text)
+		val declared = methods.map { it.first }.toSet()
+		val byName = methods.groupBy { namedCall.find(text, it.first)!!.groupValues[1] }
+		val simpleName = className.substringAfterLast('.')
+		fun owner(at: Int) = methods.filter { at in it.second }.minByOrNull { it.second.last - it.second.first }
+		fun isMarked(at: Int) = marked(markedNear, rawLines, lineOf(text, at), LIGHT_SETTLED_MARKER)
+		// A same-file method named at [at]: a method reference, or a call that is unqualified (not after `new`) or through this. or the class's own name.
+		fun sameFileCall(at: Int, name: String, reference: Boolean): Boolean {
+			if (name !in byName || at in declared) return false
+			if (reference) return true
+			fun wordBefore(end: Int): Pair<Int, String> {
+				var last = end
+				while (last >= 0 && text[last].isWhitespace()) last--
+				var first = last
+				while (first >= 0 && (text[first].isLetterOrDigit() || text[first] == '_')) first--
+				return first to text.substring(first + 1, last + 1)
+			}
+			var before = at - 1
+			while (before >= 0 && text[before].isWhitespace()) before--
+			if (before < 0 || text[before] != '.') return wordBefore(at - 1).second != "new"
+			val (receiverStart, receiver) = wordBefore(before - 1)
+			return (receiver == "this" || receiver == simpleName) && (receiverStart < 0 || text[receiverStart] != '.')
+		}
+		val memo = mutableMapOf<String, List<SettleStep>>()
+		val unmarkedHelpers = sortedSetOf<String>()
+		for (import in staticImport.findAll(text)) {
+			val (owner, member) = import.destructured
+			if (owner != simpleName && (member == "*" && helpers[owner]?.isNotEmpty() == true || helpers[owner]?.containsKey(member) == true)) {
+				unmarkedHelpers.add("$className:${lineOf(text, import.range.first) + 1} imports static $owner.$member, which seats a pod, so a bare call of it escapes the light-settled gate; import $owner and call it qualified ($owner.helper(...)) (#1455)")
+			}
+		}
+		fun steps(body: Pair<Int, IntRange>, stack: Set<String>): List<SettleStep> {
+			val range = body.second
+			fun inBody(regex: Regex) = regex.findAll(text, range.first).takeWhile { it.range.first < range.last }
+			val own = { at: Int -> owner(at) == body }
+			val found = mutableListOf<SettleStep>()
+			for ((kind, regex) in listOf(SettleKind.CARVE to roomCarve, SettleKind.WAIT to lightSettledWait, SettleKind.SEAT to podSeat)) {
+				inBody(regex).map { it.range.first }.filter { own(it) && !(kind == SettleKind.SEAT && isMarked(it)) }
+					.forEach { found.add(SettleStep(kind, it, false)) }
+			}
+			for (call in inBody(qualifiedCall)) {
+				val helper = helpers[call.groupValues[1]]?.get(call.groupValues[2]) ?: continue
+				if (call.groupValues[1] == simpleName || !own(call.range.first)) continue
+				if (!helper) {
+					unmarkedHelpers.add("$className:${lineOf(text, call.range.first) + 1} calls ${call.groupValues[1]}.${call.groupValues[2]}, which seats a pod and carries no '$SEATS_POD_MARKER <reason>', so the light-settled gate cannot see the seat; mark the helper's declaration, and call ClientWait.lightSettled after a carve and before the call (#1455)")
+				} else if (!isMarked(call.range.first)) {
+					found.add(SettleStep(SettleKind.SEAT, call.range.first, false))
+				}
+			}
+			val calls = inBody(namedCall).map { Triple(it.range.first, it.groupValues[1], false) } +
+				inBody(methodReference).map { Triple(it.range.first, it.groupValues[1], true) }
+			for ((at, name, reference) in calls) {
+				if (!own(at) || name in stack || !sameFileCall(at, name, reference)) continue
+				val marked = isMarked(at)
+				val inner = memo.getOrPut(name) { byName.getValue(name).flatMap { steps(it, stack + name) } }
+				inner.filter { !(marked && it.kind == SettleKind.SEAT) }.forEach { found.add(SettleStep(it.kind, at, true)) }
+			}
+			return found.sortedBy { it.at }
+		}
+		val problems = mutableListOf<String>()
+		val reported = mutableSetOf<Int>()
+		for (method in methods) {
+			var carve: SettleStep? = null
+			for (step in steps(method, setOf(namedCall.find(text, method.first)!!.groupValues[1]))) {
+				when (step.kind) {
+					SettleKind.CARVE -> carve = step
+					SettleKind.WAIT -> carve = null
+					SettleKind.SEAT -> {
+						val pending = carve ?: continue
+						val line = lineOf(text, step.at)
+						if ((pending.call && step.call && pending.at == step.at) || !reported.add(line)) continue
+						problems.add("$className:${line + 1} seats a pod after a RoomCarver carve (line ${lineOf(text, pending.at) + 1}) with no ClientWait.lightSettled between them, so a pod first tracked while the carve's chunk re-send is queued reaches its rider only after the send (#1303, ADR 0092); carve, call ClientWait.lightSettled over the room's chunks, then seat, or mark a seat the carve cannot affect with '$LIGHT_SETTLED_MARKER <reason>'")
+					}
+				}
+			}
+		}
+		problems.addAll(unmarkedHelpers)
+		return problems
+	}
+
+	private fun arrivedProblems(
+		className: String,
+		text: String,
+		rawLines: List<String>,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+	): List<String> {
+		val blocks = stagingBlockCall.findAll(text).map { it.range.last to closing(text, it.range.last) }.filter { it.second > 0 }.toList()
+		val arrivals = entityArrival.findAll(text).map { it.range.first }.toList()
+		val problems = mutableListOf<String>()
+		for (teleport in teleportCall.findAll(text)) {
+			if (teleport.groups[1] != null) {
+				continue
+			}
+			val at = teleport.range.first
+			val block = blocks.filter { at > it.first && at < it.second }.maxByOrNull { it.first } ?: continue
+			val line = lineOf(text, at)
+			if (arrivals.any { it > at && it < block.second } && !marked(markedNear, rawLines, line, ARRIVED_MARKER)) {
+				problems.add("$className:${line + 1} teleports a player and then adds or seats an entity in one server block, so a far teleport's one-tick chunk ticket can lapse and hide the entity for seconds (#1345); teleport in one runOnServer, call ClientWait.arrived, then add and seat in the next, or mark a teleport that leaves no chunk cold with '$ARRIVED_MARKER <reason>'")
+			}
+		}
+		return problems
+	}
+
+	private fun awaitThenExpectProblems(
+		className: String,
+		text: String,
+		rawLines: List<String>,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+	): List<String> {
+		val awaits = (namedDeadlineAwait(text)?.findAll(text)?.toList() ?: emptyList()) + inlineDeadlineAwait.findAll(text).toList()
+		val problems = mutableListOf<String>()
+		for (await in awaits.sortedBy { it.range.first }) {
+			val close = closing(text, await.range.last)
+			if (close < 0) continue
+			val afterCall = text.substring(close + 1).trimStart()
+			if (!afterCall.startsWith(";")) continue
+			val next = afterCall.substring(1).trimStart()
+			if (!expectAfterAwait.containsMatchIn(next)) continue
+			val line = lineOf(text, text.length - next.length)
+			if (!marked(markedNear, rawLines, line, AWAIT_MARKER)) {
+				problems.add("$className:${line + 1} follows Deadline.await directly with an assertion (expect, helper.fail or assert, or a throw), but await does not block: while unsettled it sleeps about 2 ms and returns, so this fails on the first unsettled tick; return while unsettled, then assert once settled: `if (!settled) { ...; return; }` (#1071, #1085), or mark a legitimate case with '$AWAIT_MARKER <reason>'")
 			}
 		}
 		return problems
@@ -255,31 +553,63 @@ object GametestScan {
 	/** A class with no entry in client-test-weights.txt counts as this many seconds, so a new class lands in a shard without anyone editing the file. */
 	const val DEFAULT_CLIENT_WEIGHT = 10
 
+	/** An evidence scenario (a name ending in Scenario) does nothing outside tools/record-evidence.sh, so it counts as this many seconds unless the file lists it. */
+	const val SCENARIO_CLIENT_WEIGHT = 1
+
+	/** The same for server-test-weights.txt: about the mean of the listed classes. */
+	const val DEFAULT_SERVER_WEIGHT = 6
+
+	private val campaignEnvironmentUse = Regex("""\bCampaignEnvironments\s*\.\s*(\w+)""")
+
 	/**
-	 * Shard `i/n` (1-based) of [classes]: longest-processing-time-first onto the lightest shard, by [weights] (fully qualified or simple class name to seconds; the full name wins).
-	 * Every shard computes the same partition from the same list, and each class lands in exactly one, so the union of the n shards is the whole list.
+	 * Shard `i/n` (1-based) of [units], each a list of classes that must share a shard: longest-processing-time-first onto the lightest shard,
+	 * by [weights] (fully qualified or simple class name to seconds; the full name wins; a unit weighs the sum of its classes). Every shard
+	 * computes the same partition from the same list, and each unit lands in exactly one, so the union of the n shards is the whole list.
+	 * A unit heavier than [maxUnit] seconds is broken into its classes first.
+	 * [property] and [kind] name the option and the list in a refusal.
 	 */
-	fun shardOf(classes: List<String>, shard: String, weights: Map<String, Int>): List<String> {
+	fun shardOf(units: List<List<String>>, shard: String, weights: Map<String, Int>, defaultWeight: Int, property: String, kind: String, maxUnit: Int = Int.MAX_VALUE): List<String> {
 		val match = Regex("""(\d+)/(\d+)""").matchEntire(shard)
 		val index = match?.groupValues?.get(1)?.toInt() ?: 0
 		val count = match?.groupValues?.get(2)?.toInt() ?: 0
 		if (index < 1 || index > count) {
-			throw GradleException("-PclientShard is '$shard', expected i/n with 1 <= i <= n, like 2/3")
+			throw GradleException("$property is '$shard', expected i/n with 1 <= i <= n, like 2/3")
 		}
-		fun weight(name: String) = weights[name] ?: weights[name.substring(name.lastIndexOf(".") + 1)] ?: DEFAULT_CLIENT_WEIGHT
+		fun weight(name: String) = weights[name] ?: weights[name.substring(name.lastIndexOf(".") + 1)]
+			?: if (name.endsWith("Scenario")) SCENARIO_CLIENT_WEIGHT else defaultWeight
+		fun weight(unit: List<String>) = unit.sumOf { weight(it) }
+		// A unit heavier than [maxUnit] (the campaign classes of an environment kept together) cannot fit a shard whole, so it is
+		// broken into its classes: those runs of the environment's batches cost a little more start-up, which the weights absorb.
+		val parts = units.flatMap { unit -> if (unit.size > 1 && weight(unit) > maxUnit) unit.map { listOf(it) } else listOf(unit) }
 		val loads = IntArray(count)
 		val mine = mutableListOf<String>()
-		for (name in classes.sortedWith(compareBy({ -weight(it) }, { it }))) {
+		for (unit in parts.map { it.sorted() }.sortedWith(compareBy({ -weight(it) }, { it.first() }))) {
 			val target = loads.indices.minBy { loads[it] }
-			loads[target] += weight(name)
+			loads[target] += weight(unit)
 			if (target == index - 1) {
-				mine.add(name)
+				mine.addAll(unit)
 			}
 		}
 		if (mine.isEmpty()) {
-			throw GradleException("-PclientShard=$shard selects no client class: only ${classes.size} class(es) to share among $count shards")
+			throw GradleException("$property=$shard selects no $kind: only ${units.sumOf { it.size }} class(es) to share among $count shards")
 		}
 		return mine
+	}
+
+	/**
+	 * [classes] as shard units: classes that run a test in the same campaign environment ([environments]: class to the CampaignEnvironments
+	 * constants it names) form one unit, transitively; any other class is a unit of its own. A campaign batch holds at most 6 tests
+	 * (TestBatches), so an environment split across shards would run extra, shorter batches; together, it runs the batches a whole run does.
+	 */
+	fun campaignUnits(classes: List<String>, environments: Map<String, Set<String>>): List<List<String>> {
+		val units = mutableListOf<Pair<MutableSet<String>, MutableList<String>>>()
+		for (name in classes.sorted()) {
+			val named = environments[name].orEmpty()
+			val joined = units.filter { (shared, _) -> shared.any { it in named } }
+			units.removeAll(joined)
+			units.add(Pair((named + joined.flatMap { it.first }).toMutableSet(), (joined.flatMap { it.second } + name).toMutableList()))
+		}
+		return units.map { it.second.sorted() }
 	}
 
 	/** Lines of `<simple class name> <seconds>`; blank lines and `#` comments are skipped. */
@@ -293,32 +623,58 @@ object GametestScan {
 			val parts = line.split(Regex("\\s+"))
 			val seconds = parts.getOrNull(1)?.toIntOrNull()
 			if (parts.size != 2 || seconds == null || seconds < 1) {
-				throw GradleException("${file.name}:${number + 1} is '$raw', expected '<client class name> <seconds>'")
+				throw GradleException("${file.name}:${number + 1} is '$raw', expected '<class name> <seconds>'")
 			}
 			weights[parts[0]] = seconds
 		}
 		return weights
 	}
 
-	/**
-	 * One scan of a source tree: the entrypoint lists, ordered, or a GradleException naming every problem. [mainSources] and
-	 * [guardSource] are the files WorldDataGuard must list every saved-data record of the mod in, or it misses a swap of a new one.
-	 */
-	fun scan(
+	/** The number on the line `<name> <number>` of gradle/ci-budget.txt (comments and blank lines skipped). */
+	fun parseBudget(file: File, name: String): Int {
+		for (raw in file.readLines()) {
+			val parts = raw.substringBefore("#").trim().split(Regex("\\s+"))
+			if (parts.size == 2 && parts[0] == name) {
+				return parts[1].toDouble().toInt()
+			}
+		}
+		throw GradleException("${file.name} has no '$name' line")
+	}
+
+	/** What one pass over a source tree finds: the lists before any filter or shard, and each server class's campaign environments. */
+	class ScannedTree(val server: List<String>, val client: List<String>, val environments: Map<String, Set<String>>) {
+		/** The scan task's output file (scanGametestSources), which generateGametestModJson reads back with [fromJson]. */
+		fun toJson(): String = JsonOutput.prettyPrint(JsonOutput.toJson(mapOf("server" to server, "client" to client, "environments" to environments.toSortedMap().mapValues { it.value.sorted() })))
+
+		companion object {
+			fun fromJson(text: String): ScannedTree {
+				val json = JsonSlurper().parseText(text) as Map<*, *>
+				fun names(key: String) = (json[key] as List<*>).map { it as String }
+				val environments = (json["environments"] as Map<*, *>).entries.associate { (k, v) -> k as String to (v as List<*>).map { it as String }.toSet() }
+				return ScannedTree(names("server"), names("client"), environments)
+			}
+		}
+	}
+
+	/** One pass over a source tree: the entrypoint lists, or a GradleException naming every problem. */
+	fun scanTree(
 		javaRoot: File,
-		clientFilter: String?,
-		clientShard: String?,
-		clientWeights: Map<String, Int>,
-		order: String,
 		mainSources: Collection<File>,
 		guardSource: File,
 		blankLiterals: (String) -> String,
 		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
-	): GametestFound {
+	): ScannedTree {
 		val javaFiles = javaRoot.walkTopDown().filter { it.isFile && it.name.endsWith(".java") }.toList().sorted()
-		val server = mutableListOf<String>()
+		var server = mutableListOf<String>()
+		// Server class to the campaign environments it names, for -PgametestShard.
+		val serverEnvironments = mutableMapOf<String, Set<String>>()
 		var client = mutableListOf<String>()
 		val problems = mutableListOf<String>()
+		for ((name, same) in javaFiles.filter { it.name != "package-info.java" }.groupBy { it.nameWithoutExtension }.filter { it.value.size > 1 }) {
+			problems.add("${same.joinToString(" and ") { javaRoot.toPath().relativize(it.toPath()).toString() }} share the simple name $name, which the light-settled gate keys its cross-class seat helpers by; rename one (#1455)")
+		}
+		val helpers = seatHelpers(javaFiles, blankLiterals, markedNear)
+		val siteTable = javaFiles.firstOrNull { it.name == SITE_TABLE }?.readText() ?: ""
 		val campaignEnvironments = javaFiles.filter { it.name == "CampaignEnvironments.java" }
 			.flatMap { file -> campaignEnvironmentName.findAll(file.readText()).map { it.groupValues[1] }.toList() }
 		for (source in javaFiles) {
@@ -389,12 +745,38 @@ object GametestScan {
 					}
 				}
 			}
+			if (!inSupport.containsMatchIn(className)) {
+				for (pin in worldPin.findAll(text)) {
+					val line = lineOf(text, pin.range.first)
+					if (!marked(markedNear, rawLines, line, FORCE_MARKER)) {
+						problems.add("$className:${line + 1} pins chunks for the world's life from a test class, and a server shard loads only the test classes it holds, so the pin is missing in every shard that does not hold this class (#1586: the colony pad was unpinned in three of four shards); register it from a test-mod entrypoint in test/support (like ColonyPadPin), which every shard loads, or mark a pin that only this class needs with '$FORCE_MARKER <reason>'")
+					}
+				}
+			}
+			if (!isClientSide && !className.contains(".test.evidence.")) {
+				for (load in chunkLoad.findAll(text)) {
+					val open = load.range.last
+					// A method reference has no argument list, so it has no non-loading form either.
+					val arguments = if (text[open] == '(') text.substring(open + 1, closing(text, open).coerceAtLeast(open + 1)) else ""
+					val line = lineOf(text, load.range.first)
+					if (!nonLoadingArgument.containsMatchIn(arguments) && !marked(markedNear, rawLines, line, SYNC_LOAD_MARKER)) {
+						problems.add("$className:${line + 1} loads a chunk synchronously on the server thread, which stalls every test in the batch; wait for it with FarChunks.whenBlocksLoaded(helper, chunks, body) or FarChunks.awaitEntityTicking(helper, level, pos, body) (test/support), which load it on the worker threads, or mark a load that must be synchronous, or of a chunk that is loaded already, with '$SYNC_LOAD_MARKER <why>'")
+					}
+				}
+			}
 			if (source.name != "DedicatedServerRelease.java") {
 				for (raw in rawCreateServer.findAll(text)) {
 					problems.add("$className:${lineOf(text, raw.range.first) + 1} creates a dedicated server with worldBuilder().createServer, which keeps a watchdog thread holding the stopped server (#914); use DedicatedServerRelease.createServer(context, properties) (test/support)")
 				}
 			}
 			problems.addAll(oneShotProblems(className, text, rawLines, markedNear))
+			if (isClientSide) {
+				problems.addAll(lightSettledProblems(className, text, rawLines, helpers, markedNear))
+			}
+			if (clientImplements.containsMatchIn(text) || className.contains(".test.support.") || className.contains(".test.evidence.")) {
+				problems.addAll(arrivedProblems(className, text, rawLines, markedNear))
+			}
+			problems.addAll(awaitThenExpectProblems(className, text, rawLines, markedNear))
 			if (!isClientSide && gameTestAnnotation.containsMatchIn(text)) {
 				problems.addAll(lightWaitProblems(className, text, rawLines, markedNear))
 			}
@@ -403,10 +785,18 @@ object GametestScan {
 				continue
 			}
 			val isServer = gameTestAnnotation.containsMatchIn(text)
+			if (isServer && !isClientSide) {
+				fixedSite(text)?.let { staging ->
+					if (!siteTable.contains("\"$simpleName\"")) {
+						problems.add("$className stages at a fixed place ($staging) but $SITE_TABLE (test/support) names no \"$simpleName\"; claim its block columns with claim or row so no other test shares them, or exempt it with the reason it needs no claim (#1182)")
+					}
+				}
+			}
 			if (isServer && isClientSide) {
 				problems.add("$className has both an @GameTest method and is a client GameTest; split it in two")
 			} else if (isServer) {
 				server.add(className)
+				serverEnvironments[className] = campaignEnvironmentUse.findAll(text).map { it.groupValues[1] }.filter { it in campaignEnvironments }.toSet()
 			} else if (isClientSide) {
 				client.add(className)
 			} else if (simpleName.endsWith("Test") || simpleName.endsWith("Scenario")) {
@@ -432,6 +822,51 @@ object GametestScan {
 			throw GradleException("gametest entrypoints:\n  " + problems.joinToString("\n  "))
 		}
 
+		return ScannedTree(server, client, serverEnvironments)
+	}
+
+	/**
+	 * One scan of a source tree: the entrypoint lists, ordered, or a GradleException naming every problem. [trees] holds the passes over
+	 * trees already scanned (the pass does not depend on the filter or the shard): the fixture runner, whose cases shard one real tree
+	 * in turn, passes one map for the whole run; a build's own scan passes none, since a Gradle daemon keeps this object between builds
+	 * and a map kept here would serve a tree from before the sources changed. [mainSources] and
+	 * [guardSource] are the files WorldDataGuard must list every saved-data record of the mod in, or it misses a swap of a new one.
+	 */
+	fun scan(
+		javaRoot: File,
+		clientFilter: String?,
+		clientShard: String?,
+		clientWeights: Map<String, Int>,
+		serverFilter: String?,
+		serverShard: String?,
+		serverWeights: Map<String, Int>,
+		serverUnitLimit: Int,
+		order: String,
+		mainSources: Collection<File>,
+		guardSource: File,
+		blankLiterals: (String) -> String,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+		trees: MutableMap<String, ScannedTree> = mutableMapOf(),
+	): GametestFound {
+		val tree = trees.getOrPut(javaRoot.canonicalPath) { scanTree(javaRoot, mainSources, guardSource, blankLiterals, markedNear) }
+		return select(tree, clientFilter, clientShard, clientWeights, serverFilter, serverShard, serverWeights, serverUnitLimit, order)
+	}
+
+	/** The entrypoint lists of one scanned tree after the filters and the shards, ordered: cheap, so each CI shard does it on the one scan (#1724). */
+	fun select(
+		tree: ScannedTree,
+		clientFilter: String?,
+		clientShard: String?,
+		clientWeights: Map<String, Int>,
+		serverFilter: String?,
+		serverShard: String?,
+		serverWeights: Map<String, Int>,
+		serverUnitLimit: Int,
+		order: String,
+	): GametestFound {
+		var server = tree.server.toMutableList()
+		var client = tree.client.toMutableList()
+		val serverEnvironments = tree.environments
 		if (clientFilter != null) {
 			val terms = clientFilter.split(",").map { it.trim() }
 			if (terms.any { it.isEmpty() }) {
@@ -453,7 +888,22 @@ object GametestScan {
 			client = client.filter { kept.contains(it) }.toMutableList()
 		}
 		if (clientShard != null) {
-			client = shardOf(client, clientShard, clientWeights).toMutableList()
+			client = shardOf(client.map { listOf(it) }, clientShard, clientWeights, DEFAULT_CLIENT_WEIGHT, "-PclientShard", "client class").toMutableList()
+		}
+		if (serverFilter != null) {
+			val names = serverFilter.split(",").map { it.trim() }
+			if (names.any { it.isEmpty() }) {
+				throw GradleException("-PgametestClasses is '$serverFilter', expected comma-separated server GameTest class names")
+			}
+			val simple = { className: String -> className.substring(className.lastIndexOf(".") + 1) }
+			val unmatched = names.filter { name -> server.none { simple(it) == name || it == name } }
+			if (unmatched.isNotEmpty()) {
+				throw GradleException("-PgametestClasses name(s) ${unmatched.joinToString(", ") { "'$it'" }} match no server GameTest class")
+			}
+			server = server.filter { simple(it) in names || it in names }.toMutableList()
+		}
+		if (serverShard != null) {
+			server = shardOf(campaignUnits(server, serverEnvironments), serverShard, serverWeights, DEFAULT_SERVER_WEIGHT, "-PgametestShard", "server GameTest class", serverUnitLimit).toMutableList()
 		}
 
 		fun ordered(names: List<String>): List<String> = if (order == "reverse") names.sorted().reversed() else names.sorted()
@@ -461,18 +911,35 @@ object GametestScan {
 	}
 }
 
-val generateGametestModJson = tasks.register("generateGametestModJson") {
+// The scan of the gametest sources, before any filter or shard: its own task so that a CI shard, whose -PclientShard or -PgametestShard
+// differs from the compile job's, finds it UP-TO-DATE in the downloaded build/ and .gradle/ (or in the build cache) and only selects its
+// shard from the result, instead of scanning the whole tree again for 9 to 15 s (#1724). A scan problem fails this task.
+val scanGametestSources = tasks.register("scanGametestSources") {
 	@Suppress("UNCHECKED_CAST")
 	val blankLiterals = project.extra["blankLiterals"] as (String) -> String
 	@Suppress("UNCHECKED_CAST")
 	val markedNear = project.extra["markedNear"] as (List<String>, Int, (String) -> Boolean) -> Boolean
-	val generatedGametestResources = layout.buildDirectory.dir("generated/gametest-resources")
-	val template = file("src/gametest/fabric.mod.template.json")
 	// WorldDataGuard must list every saved-data record of the mod, or it misses a swap of a new one.
 	val mainSources = fileTree("src/main/java") { include("**/*.java") }
 	val guardSource = file("src/gametest/java/io/github/pkeppeler/deepcharter/test/support/WorldDataGuard.java")
 	// -PgametestJavaRoot points the scan at another tree, so a test can feed it fixtures.
 	val javaRoot = file(providers.gradleProperty("gametestJavaRoot").getOrElse("src/gametest/java"))
+	val outputFile = layout.buildDirectory.file("generated/gametest-scan/tree.json")
+	// Relative paths, so the build cache key is the same in any checkout directory.
+	inputs.files(fileTree(javaRoot) { include("**/*.java") }).withPropertyName("gametestSources").withPathSensitivity(PathSensitivity.RELATIVE)
+	inputs.files(mainSources).withPropertyName("mainSources").withPathSensitivity(PathSensitivity.RELATIVE)
+	inputs.file(guardSource).withPropertyName("guardSource").withPathSensitivity(PathSensitivity.RELATIVE)
+	outputs.file(outputFile)
+	outputs.cacheIf { true }
+	doLast {
+		val tree = GametestScan.scanTree(javaRoot, mainSources.files, guardSource, blankLiterals, markedNear)
+		outputFile.get().asFile.writeText(tree.toJson())
+	}
+}
+
+val generateGametestModJson = tasks.register("generateGametestModJson") {
+	val generatedGametestResources = layout.buildDirectory.dir("generated/gametest-resources")
+	val template = file("src/gametest/fabric.mod.template.json")
 	val order = providers.gradleProperty("gametestOrder").getOrElse("name")
 	if (order !in listOf("name", "reverse")) {
 		throw GradleException("-PgametestOrder is '$order', expected name or reverse")
@@ -486,14 +953,26 @@ val generateGametestModJson = tasks.register("generateGametestModJson") {
 	inputs.property("clientShard", clientShard).optional(true)
 	val weightsFile = file("gradle/client-test-weights.txt")
 	inputs.file(weightsFile).withPropertyName("clientWeights")
+	// -PgametestClasses=<name>[,...] keeps only those server GameTest classes (simple or full names), before -PgametestShard (CI's PR tier).
+	val serverFilter = providers.gradleProperty("gametestClasses").orNull
+	inputs.property("gametestClasses", serverFilter).optional(true)
+	// -PgametestShard=i/n keeps the i-th of n balanced shards of the server list, weighted by server-test-weights.txt (CI's build shards).
+	val serverShard = providers.gradleProperty("gametestShard").orNull
+	inputs.property("gametestShard", serverShard).optional(true)
+	val serverWeightsFile = file("gradle/server-test-weights.txt")
+	inputs.file(serverWeightsFile).withPropertyName("serverWeights")
+	// A campaign group heavier than a server shard may be is broken into its classes (gradle/ci-budget.txt).
+	val budgetFile = file("gradle/ci-budget.txt")
+	inputs.file(budgetFile).withPropertyName("ciBudget")
 	val outputFile = generatedGametestResources.map { it.file("fabric.mod.json") }
-	val sources = fileTree(javaRoot) { include("**/*.java") }
-	inputs.files(sources).withPropertyName("gametestSources")
+	// The scan's output, which also makes this task depend on it.
+	val scanned = files(scanGametestSources)
+	inputs.files(scanned).withPropertyName("scannedTree")
 	inputs.file(template).withPropertyName("template")
-	inputs.files(mainSources).withPropertyName("mainSources")
 	outputs.file(outputFile)
 	doLast {
-		val found = GametestScan.scan(javaRoot, clientFilter, clientShard, GametestScan.parseWeights(weightsFile), order, mainSources.files, guardSource, blankLiterals, markedNear)
+		val tree = GametestScan.ScannedTree.fromJson(scanned.singleFile.readText())
+		val found = GametestScan.select(tree, clientFilter, clientShard, GametestScan.parseWeights(weightsFile), serverFilter, serverShard, GametestScan.parseWeights(serverWeightsFile), GametestScan.parseBudget(budgetFile, "server-shard-seconds"), order)
 		var json = template.readText()
 		mapOf("SERVER_TESTS" to found.server, "CLIENT_TESTS" to found.client).forEach { (token, names) ->
 			val placeholder = "\"@$token@\""
@@ -506,7 +985,7 @@ val generateGametestModJson = tasks.register("generateGametestModJson") {
 	}
 }
 
-// -PfixtureCases=<json file>: [{"name", "root", "clientTests" (string or null), "clientShard" (optional "i/n"), "clientWeights" (optional {class: seconds}), "gate" (absent, or "entity_query", "fixed_pos", "record_holder", "keep_clear", "null_marked" or "null_marked_roots" to run that gate over the tree instead)}, ...]. Runs the scan over each tree and writes
+// -PfixtureCases=<json file>: [{"name", "root", "clientTests" (string or null), "clientShard" (optional "i/n"), "clientWeights" (optional {class: seconds}), "serverFilter" (optional comma-separated server class names), "serverShard" and "serverWeights" (the same for the server list), "serverUnitLimit" (optional seconds above which a campaign group is broken into its classes), "gate" (absent, or "entity_query", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked" or "null_marked_roots" to run that gate over the tree instead)}, ...]. Runs the scan over each tree and writes
 // -PfixtureResults=<json file>: {name: {"ok", "message", "server", "client"}}. A tree the scan rejects is a result, not a build failure.
 tasks.register("checkGametestFixtures") {
 	@Suppress("UNCHECKED_CAST")
@@ -529,6 +1008,20 @@ tasks.register("checkGametestFixtures") {
 	@Suppress("UNCHECKED_CAST")
 	val keepClearProblems = project.extra["keepClearProblems"] as (File, File, (List<String>, Int, (String) -> Boolean) -> Boolean) -> List<String>
 	val keepClearAdvice = project.extra["keepClearAdvice"] as String
+	// The orphan-comment gate's scan (orphan-comment-gate.gradle.kts), run the same way.
+	@Suppress("UNCHECKED_CAST")
+	val orphanCommentProblems = project.extra["orphanCommentProblems"] as (Iterable<File>, File) -> List<String>
+	val orphanCommentAdvice = project.extra["orphanCommentAdvice"] as String
+	// The keybind gate's scan (keybind-gate.gradle.kts), run the same way.
+	@Suppress("UNCHECKED_CAST")
+	val keybindProblems = project.extra["keybindProblems"] as (File) -> List<String>
+	val keybindAdvice = project.extra["keybindAdvice"] as String
+	// The vanilla-sound gate's scan (vanilla-sound-gate.gradle.kts), run the same way.
+	@Suppress("UNCHECKED_CAST")
+	val vanillaSoundProblems = project.extra["vanillaSoundProblems"] as (File, (String) -> String, (List<String>) -> List<String>, (List<String>, Int, (String) -> Boolean) -> Boolean) -> List<String>
+	@Suppress("UNCHECKED_CAST")
+	val codeLines = project.extra["codeLines"] as (List<String>) -> List<String>
+	val vanillaSoundAdvice = project.extra["vanillaSoundAdvice"] as String
 	// The null-marked gate's scan (null-marked-gate.gradle.kts), run the same way.
 	@Suppress("UNCHECKED_CAST")
 	val nullMarkedProblems = project.extra["nullMarkedProblems"] as (File, File) -> List<String>
@@ -545,6 +1038,7 @@ tasks.register("checkGametestFixtures") {
 			throw GradleException("-PfixtureCases and -PfixtureResults are required: $cases")
 		}
 		val report = linkedMapOf<String, Map<String, Any>>()
+		val trees = mutableMapOf<String, GametestScan.ScannedTree>()
 		for (c in JsonSlurper().parse(cases) as List<*>) {
 			c as Map<*, *>
 			val name = c["name"] as String
@@ -585,6 +1079,33 @@ tasks.register("checkGametestFixtures") {
 					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
 					continue
 				}
+				if (c["gate"] == "orphan_comment") {
+					val root = File(c["root"] as String)
+					val problems = orphanCommentProblems(root.walkTopDown().toList(), root)
+					if (problems.isNotEmpty()) {
+						throw GradleException("One-word orphan comment lines. $orphanCommentAdvice\n  " + problems.joinToString("\n  "))
+					}
+					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
+					continue
+				}
+				if (c["gate"] == "keybind") {
+					val root = File(c["root"] as String)
+					val problems = keybindProblems(root)
+					if (problems.isNotEmpty()) {
+						throw GradleException("Custom keys without an allow-list entry. $keybindAdvice\n  " + problems.joinToString("\n  "))
+					}
+					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
+					continue
+				}
+				if (c["gate"] == "vanilla_sound") {
+					val root = File(c["root"] as String)
+					val problems = vanillaSoundProblems(root, blankLiterals, codeLines, markedNear)
+					if (problems.isNotEmpty()) {
+						throw GradleException("Banned vanilla sounds. $vanillaSoundAdvice\n  " + problems.joinToString("\n  "))
+					}
+					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
+					continue
+				}
 				if (c["gate"] == "null_marked_roots") {
 					// The roots the real gate scans, as project-relative paths in the message.
 					report[name] = linkedMapOf("ok" to true, "message" to nullMarkedRoots.files.filter { it.isDirectory }.sorted().joinToString("\n") { it.relativeTo(projectRoot).path }, "server" to emptyList<String>(), "client" to emptyList<String>())
@@ -599,7 +1120,8 @@ tasks.register("checkGametestFixtures") {
 					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
 					continue
 				}
-				val found = GametestScan.scan(File(c["root"] as String), c["clientTests"] as String?, c["clientShard"] as String?, (c["clientWeights"] as Map<*, *>? ?: emptyMap<String, Int>()).entries.associate { it.key as String to (it.value as Number).toInt() }, "name", mainSources.files, guardSource, blankLiterals, markedNear)
+				fun weights(key: String) = (c[key] as Map<*, *>? ?: emptyMap<String, Int>()).entries.associate { it.key as String to (it.value as Number).toInt() }
+				val found = GametestScan.scan(File(c["root"] as String), c["clientTests"] as String?, c["clientShard"] as String?, weights("clientWeights"), c["serverFilter"] as String?, c["serverShard"] as String?, weights("serverWeights"), (c["serverUnitLimit"] as Number?)?.toInt() ?: Int.MAX_VALUE, "name", mainSources.files, guardSource, blankLiterals, markedNear, trees)
 				report[name] = linkedMapOf("ok" to true, "message" to "", "server" to found.server, "client" to found.client)
 			} catch (e: GradleException) {
 				report[name] = linkedMapOf("ok" to false, "message" to e.message!!, "server" to emptyList<String>(), "client" to emptyList<String>())

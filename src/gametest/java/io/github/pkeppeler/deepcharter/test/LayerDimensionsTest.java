@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -11,6 +12,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -179,7 +181,11 @@ public class LayerDimensionsTest {
                 helper,
                 Depth.of(surface, TestLayers.band(surface, TestLayers.SURFACE).minY()),
                 127);
-        expectInt(helper, Depth.feet(1000), 3280);
+        // #1604: the reading is metres, one to a block, negative below sea level, with its thousands grouped.
+        if (!Altimeter.number(1234).equals("-1,234") || !Altimeter.number(-5).equals("5")) {
+            throw helper.assertionException("the altimeter reads 1,234 blocks deep as -1,234 and 5 up as 5, got "
+                    + Altimeter.number(1234) + " and " + Altimeter.number(-5));
+        }
         helper.succeed();
     }
 
@@ -276,15 +282,25 @@ public class LayerDimensionsTest {
     }
 
     /** The motion-blocking heightmap counts the mod's blocks as ground (#350): goto stands the player on one, not inside it. */
-    @GameTest
-    public void gotoStandsOnAModBlock(GameTestHelper helper) throws CommandSyntaxException {
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void gotoStandsOnAModBlock(GameTestHelper helper) {
+        FarChunks.whenBlocksLoaded(
+                helper, List.of(new FarChunks.At(TestLayers.level(helper, 2), 300_000 >> 4, 300_000 >> 4)), () -> {
+                    try {
+                        gotoStandsOnAModBlockLoaded(helper);
+                    } catch (CommandSyntaxException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+    }
+
+    private static void gotoStandsOnAModBlockLoaded(GameTestHelper helper) throws CommandSyntaxException {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock =
                 MockPlayers.join(server, "layer-goto-block", helper.getLevel(), helper.absoluteVec(Vec3.ZERO));
         try {
             ServerLevel layer = TestLayers.level(helper, 2);
             mock.teleportTo(layer, TestLayers.vec(1, 300_000.5, 100, 300_000.5), 0, 0);
-            layer.getChunk(300_000 >> 4, 300_000 >> 4);
             BlockPos block = new BlockPos(300_000, TestLayers.band(layer, 2).maxY() - 2, 300_000);
             // The command stands on the highest place with room over it: the band's rock has none here, so two cells
             // are opened over the block.

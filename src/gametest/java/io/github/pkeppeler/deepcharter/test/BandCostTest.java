@@ -19,7 +19,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 
-/** The arithmetic of ADR 0086's campaign cost gate ({@link BandCost}), on made-up readings: no world is generated. */
+/** The arithmetic of ADR 0086's tracked cost ratios ({@link BandCost}), on made-up readings: no world is generated. */
 public class BandCostTest {
     private static final double EPSILON = 1e-9;
     private static final String TREE = "tree";

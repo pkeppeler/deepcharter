@@ -46,8 +46,16 @@ public class PodChunkLoadTest {
     /** No neighbour updates: a block set at a chunk edge with them loads the chunk next door, which would load it before the test starts. */
     private static final int BUILD_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
-    private static final int FIRST_CHUNK_X = 462;
-    private static final int FIRST_CHUNK_Z = 475;
+    /**
+     * The first site's chunk. A site and its eight neighbours are 48 x 48 columns that nothing else may load or hold
+     * (the test fails when
+     * a neighbour is loaded), so they are claimed in TestSiteTable, away from every test that forces chunks (#1694:
+     * RetainedOnFootTest's
+     * tickets at 7424 loaded the neighbours of the sites that stood there).
+     */
+    private static final int FIRST_CHUNK_X = 3500;
+
+    private static final int FIRST_CHUNK_Z = 3500;
     /** Chunks between two tests' sites, so one test's loaded chunk is never another's neighbour. */
     private static final int SITE_SPACING = 4;
     /**
@@ -220,8 +228,8 @@ public class PodChunkLoadTest {
     private static void tickAtTheEdge(
             GameTestHelper helper, ServerLevel level, Site site, int ticks, Supplier<PodEntity> spawn, Runnable check) {
         ChunkPos home = site.chunk();
-        // force-ok: a radius-0 ticket keeps the neighbours unloaded; FarChunks.force would load them; removed in the
-        // finally
+        // force-ok: a radius-0 ticket keeps the neighbours unloaded; FarChunks.force would load them; removed in
+        // the finally
         level.getChunkSource().addTicketWithRadius(TicketType.FORCED, home, 0);
         PodEntity[] pod = {null};
         int[] ticked = {0};

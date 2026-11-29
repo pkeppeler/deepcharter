@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
-import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -115,15 +114,12 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         // shipped level holds whole bands, so this changes nothing there.
         low = Math.max(low, chunk.getMinY());
         high = Math.min(high, chunk.getMinY() + chunk.getHeight() - 1);
-        // The rolls and the states they place do not change from block to block, and the rock hardly does: a layer is
-        // mostly one state, so its ore states are worked out once for each new rock. A section that holds nothing but
-        // ground is not read block by block: its blocks are only rolled for, and the few that place something are read.
+        // The rolls and the states they place do not change from block to block, and a zone holds few rocks, so each
+        // rock's ore states are worked out once (ZoneFillHosts). A section that holds nothing but ground is not read
+        // block by block: its blocks are only rolled for, and the few that place something are read.
         double[] oreFloors = floors(ores);
         double[] hazardFloors = floors(hazards);
-        @Nullable BlockState[] oreStates = new BlockState[ores.size()];
-        @Nullable BlockState[] hazardStates = new BlockState[hazards.size()];
-        @Nullable BlockState lastRock = null;
-        boolean lastIsGround = false;
+        ZoneFillHosts hosts = new ZoneFillHosts(ores.size(), hazards.size());
         for (int index = chunk.getSectionIndex(low); index <= chunk.getSectionIndex(high); index++) {
             LevelChunkSection section = chunk.getSection(index);
             if (section.hasOnlyAir() || !section.maybeHas(state -> state.is(LayerBlocks.GROUND))) {
@@ -137,13 +133,7 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                         @Nullable BlockState rock = null;
                         if (!onlyGround) {
                             rock = section.getBlockState(x, y & 15, z);
-                            if (rock != lastRock) {
-                                lastRock = rock;
-                                lastIsGround = rock.is(LayerBlocks.GROUND);
-                                Arrays.fill(oreStates, null);
-                                Arrays.fill(hazardStates, null);
-                            }
-                            if (!lastIsGround) {
+                            if (!hosts.select(rock)) {
                                 continue;
                             }
                         }
@@ -154,21 +144,18 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                         }
                         if (rock == null) {
                             rock = section.getBlockState(x, y & 15, z);
-                            if (rock != lastRock) {
-                                lastRock = rock;
-                                lastIsGround = true;
-                                Arrays.fill(oreStates, null);
-                                Arrays.fill(hazardStates, null);
-                            }
+                            hosts.select(rock);
                         }
                         BlockState state;
                         if (ore >= 0) {
+                            @Nullable BlockState[] oreStates = hosts.oreStates();
                             state = oreStates[ore];
                             if (state == null) {
                                 state = ores.get(ore).block().in(rock);
                                 oreStates[ore] = state;
                             }
                         } else {
+                            @Nullable BlockState[] hazardStates = hosts.hazardStates();
                             state = hazardStates[hazard];
                             if (state == null) {
                                 Block block = hazards.get(hazard).block();

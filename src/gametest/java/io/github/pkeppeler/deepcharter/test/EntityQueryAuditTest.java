@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.IsolatedBatches;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
@@ -97,7 +98,7 @@ public class EntityQueryAuditTest {
                             pod[0] = made.getUUID();
                         },
                         () -> {
-                            int counted = HangarData.get(server).podCount(charter);
+                            int counted = HangarData.get(server).held(charter).size();
                             if (counted != 1) {
                                 throw failure(
                                         helper,
@@ -113,8 +114,11 @@ public class EntityQueryAuditTest {
     /**
      * The caps on figures count them with an entity query, which is right only because a figure is not saved: it is gone when its chunk
      * unloads, so no figure ever stands in a chunk that is not loaded. If figures are ever saved, the caps must move to saved data.
+     * It fills the Nether's whole band of figures, which {@code LamplessFigureTest}'s Nether test also counts, so it
+     * is a batch of
+     * its own ({@link IsolatedBatches#FIGURE_BAND_CAP}).
      */
-    @GameTest(maxTicks = CYCLE_TICKS)
+    @GameTest(maxTicks = CYCLE_TICKS, environment = IsolatedBatches.FIGURE_BAND_CAP)
     public void aFigureIsGoneWhenItsChunkUnloadsSoTheCapsNeedNoSavedCount(GameTestHelper helper) {
         ServerLevel level = ClientLight.serverLevel(helper.getLevel().getServer(), Level.NETHER);
         BlockPos far = new BlockPos(16_040, 100, 16_040); // fixed-pos: the Nether, which is not a layer
@@ -333,17 +337,17 @@ public class EntityQueryAuditTest {
         CharterId charter = CharterId.random();
         PodEntity pod = TestEntities.create(PodRegistry.POD, helper.getLevel(), EntitySpawnReason.TRIGGERED);
         PodComponents.register(pod, charter);
-        if (HangarData.get(server).podCount(charter) != 0) {
+        if (HangarData.get(server).held(charter).size() != 0) {
             throw failure(helper, "a pod that never entered the world counts for its charter");
         }
         pod.setPos(helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
         helper.getLevel().addFreshEntity(pod);
         try {
-            if (HangarData.get(server).podCount(charter) != 1) {
+            if (HangarData.get(server).held(charter).size() != 1) {
                 throw failure(
                         helper,
                         "a pod in the world should count once, counted %d",
-                        HangarData.get(server).podCount(charter));
+                        HangarData.get(server).held(charter).size());
             }
         } finally {
             pod.discard();
@@ -362,8 +366,8 @@ public class EntityQueryAuditTest {
         int before = server.getPlayerList().getSimulationDistance();
         server.getPlayerList().setSimulationDistance(3);
         MockPlayer mock = MockPlayers.join(helper, "simulation-distance");
-        // The player stands in the last block column of its chunk, so 30 blocks east is the far end of the second chunk
-        // beyond.
+        // The player stands in the last block column of its chunk, so 30 blocks east is the far end of the second
+        // chunk beyond.
         Vec3 at = TestLayers.vec(TestLayers.SURFACE, 17_007.5, 100, 17_000.5);
         BlockPos podPos = BlockPos.containing(at.x + 30, at.y, at.z);
         FarChunks.Deadline deadline = FarChunks.deadline();
