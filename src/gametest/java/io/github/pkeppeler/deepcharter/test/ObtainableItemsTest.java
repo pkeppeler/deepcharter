@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
@@ -456,7 +457,7 @@ public class ObtainableItemsTest {
 
     /**
      * What our code hands a player outside any loot table or recipe, each read from the terminal that hands it out, so
-     * a sale that is no longer registered stops counting: the consumables the repair station has a buy row for, the
+     * a sale that is no longer registered stops counting: the consumables and restore catalysts the repair station has a buy row for, the
      * parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code Derivation}), the
      * crates the ore processor presses from spoil, and the handbook each player is given on join
      * ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}).
@@ -474,6 +475,12 @@ public class ObtainableItemsTest {
                 items.add(BuiltInRegistries.ITEM.getValue(consumable.itemId()));
             }
         }
+        Set<String> catalystRows = catalystRows();
+        for (HangarTuning.Catalyst catalyst : HangarTuning.DEFAULT.catalysts()) {
+            if (catalystRows.contains(CatalystShop.ware(catalyst))) {
+                items.add(OreRegistry.item(catalyst.ore()));
+            }
+        }
         if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {
             for (ComponentTrack track : ComponentTrack.values()) {
                 if (track.maxTier() > 1) {
@@ -486,6 +493,17 @@ public class ObtainableItemsTest {
         }
         items.add(HandbookRegistry.HANDBOOK);
         return items;
+    }
+
+    /** The ware ids of the catalyst rows the repair station has, while its catalyst shop is registered. */
+    private static Set<String> catalystRows() {
+        Set<String> rows = new HashSet<>();
+        if (TerminalActions.registered(TerminalTypes.REPAIR_STATION).contains(CatalystShop.BUY_CATALYST)) {
+            TerminalWares.of(TerminalTypes.REPAIR_STATION).stream()
+                    .filter(ware -> ware.action().equals(CatalystShop.BUY_CATALYST))
+                    .forEach(ware -> rows.add(ware.id()));
+        }
+        return rows;
     }
 
     /** Every item of ours is reached or written off in {@link #UNOBTAINABLE}, and no entry there is reached. */
@@ -567,9 +585,17 @@ public class ObtainableItemsTest {
                 dead.add("a pod burns " + id(fuel));
             }
         }
-        Item catalyst = OreRegistry.item(HangarTuning.DEFAULT.catalyst());
-        if (!derived.contains(catalyst)) {
-            dead.add("the hangar's restore takes " + id(catalyst));
+        // Every restore catalyst (the Prospector's Einsteinium, #1679) is yielded by the world, and the repair station
+        // also sells it, so a second restore or a sold locker never locks a crew out.
+        Set<String> shopRows = catalystRows();
+        for (HangarTuning.Catalyst catalyst : HangarTuning.DEFAULT.catalysts()) {
+            Item ore = OreRegistry.item(catalyst.ore());
+            if (!derived.contains(ore)) {
+                dead.add("the hangar's restore takes " + id(ore));
+            }
+            if (!shopRows.contains(CatalystShop.ware(catalyst))) {
+                dead.add("the repair station sells no " + id(ore) + ", which the hangar's restore takes");
+            }
         }
         expect(helper, unread.isEmpty(), "recipes of ours list no ingredient for this audit to read: %s", unread);
         expect(helper, dead.isEmpty(), "these ask for items the campaign world never yields: %s", dead);
