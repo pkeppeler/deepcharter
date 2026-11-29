@@ -402,7 +402,7 @@ public class M2SliceTest {
                         first.stopRiding();
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
 
-                        // The hangar console restores it, for money and the catalyst.
+                        // The hangar console restores it, for money and the Einsteinium of its bay's locker (#1679).
                         TerminalBlock.place(
                                 helper.getLevel(),
                                 terminal,
@@ -410,9 +410,7 @@ public class M2SliceTest {
                                 3);
                         wreck.setPos(Vec3.atBottomCenterOf(terminal).add(3, 0, 3));
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
-                        for (int i = 0; i < 3; i++) {
-                            first.getInventory().add(OreRegistry.stack(OreType.CICATRIUM));
-                        }
+                        first.getInventory().add(OreRegistry.stack(OreType.EINSTEINIUM));
                         expectDone(
                                 helper,
                                 Terminals.act(first, terminal, HangarTerminal.RESTORE_WRECK, new CompoundTag()),

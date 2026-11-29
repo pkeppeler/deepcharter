@@ -61,7 +61,7 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 3. Meet the Mole (repairing the founding pod)
 
-> In the hangar you'll find the Mole, the first pod Prosperity ever put to work. She needs a little love before she flies again. Each repair the hangar lists brings her closer. (If another charter has already repaired her, build your own: a tread assembly, a rotor hub, a drill head and a fuel injector, crafted from iron, copper and redstone, make one Mole for each of us at the hangar console, at no fee. A wrecked Mole keeps its owner's place, so tow her home to restore or scrap her. If you cannot bring her home, the console can write her off.)
+> In the hangar you'll find the Mole, the first pod Prosperity ever put to work. She needs a little love before she flies again. Each repair the hangar lists brings her closer. (If another charter has already repaired her, build your own: a tread assembly, a rotor hub, a drill head and a fuel injector, crafted from iron, copper and redstone, make one Mole for each of us at the hangar console, at no fee. A wrecked Mole keeps its owner's place, so tow her home to restore her for $100 or scrap her. If you cannot bring her home, the console can write her off.)
 >
 > *Directives (draft):* Repair the Mole. · Board the Mole.
 >
@@ -93,7 +93,7 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 7. Staying Safe on the Claim (layer 1's hazards)
 
-> The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, and hard landings. Your hull takes the damage, so repair it at the colony. Accidents happen! The Continuity Plan returns you to work at no cost to you.
+> The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, and hard landings. Your hull takes the damage, so repair it at the colony. When it runs low, a falling whoop sounds at any depth, faster as it empties. Accidents happen! The Continuity Plan returns you to work at no cost to you.
 >
 > *Directives (draft):* Repair your hull at the colony. · Reach the Deep Claim.
 >
@@ -109,7 +109,7 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 9. Recovering Company Property (the Prospector)
 
-> Somewhere in the Old Workings lies the Prospector, a two-seat pod that went missing some years ago. Find her, tow her home and restore her, and she's yours to fly. She has a navigator's seat, so bring a friend! Then take her down to the floor of the Workings. You've earned it.
+> Somewhere in the Old Workings lies the Prospector, a two-seat pod that went missing some years ago. Find her, tow her home and restore her, and she's yours to fly. Restoring her costs $2,500 and one Einsteinium. Her crew left theirs in the locker in her bay, so take it before you tow her; the repair station sells more. She has a navigator's seat, so bring a friend! Then take her down to the floor of the Workings. You've earned it.
 >
 > *Directives (draft):* Find the Prospector. · Tow the Prospector to the colony. · Restore the Prospector. · Reach the floor of the Old Workings.
 >

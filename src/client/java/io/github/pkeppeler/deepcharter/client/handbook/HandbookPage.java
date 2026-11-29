@@ -9,10 +9,11 @@ import net.minecraft.resources.Identifier;
 
 /** One page of the handbook, in the order it is bound. The Notes tab is not a page: the screen draws it apart. */
 public sealed interface HandbookPage {
-    /** The number of the chapter {@code page} belongs to, its text or its map, or 0 for any other page. */
+    /** The number of the chapter {@code page} belongs to (its text, controls or map), or 0 for any other. */
     static int chapterNumber(HandbookPage page) {
         return switch (page) {
             case ChapterText text -> text.number();
+            case ChapterControls controls -> controls.number();
             case Chapter chapter -> chapter.number();
             default -> 0;
         };
@@ -66,6 +67,14 @@ public sealed interface HandbookPage {
      * {@code parts}. Text that does not fit one sheet runs on to more ({@link SheetFlow}).
      */
     record ChapterText(int number, Identifier id, HandbookChapter chapter, int part, int parts)
+            implements HandbookPage {}
+
+    /**
+     * Sheet {@code part} of {@code parts} of the controls a full chapter brings ({@link HandbookControls}), after its
+     * text and before its page of directives. Lines that do not fit one sheet of paper run on to more ({@link
+     * SheetFlow}).
+     */
+    record ChapterControls(int number, Identifier id, HandbookChapter chapter, int part, int parts)
             implements HandbookPage {}
 
     /** One pencil path on the pencil sheet: the path, and whether the charter has reached the place it points to. */
