@@ -13,14 +13,14 @@ import net.minecraft.resources.Identifier;
  * <ul>
  * <li>A crafted Mole pays no fee: its price is the four parts ({@link HangarParts}), and each member has one (ADR
  * 0117).
- * <li>A Mole wreck's restore, $100 and no catalyst: the Mole is exempt from the catalyst rule (SPEC section 4, #1609), so a
- * crew that loses its Mole before layer 2 can always restore it.
- * <li>The Prospector's restore, $2,500 and 1 Einsteinium (the user's price, #1679): about eight layer 2 runs of a Mole with
- * tier 2 parts, the onboarding's last and dearest buy. A Mole finds about one Einsteinium in a hundred runs, so each wreck bay's
- * locker holds the one its Prospector needs ({@code loot_table/chests/wreck_locker.json}).
- * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and no
- * member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than a rescue
- * could.
+ * <li>A Mole wreck's restore, $100 and no catalyst: the Mole is exempt from the catalyst rule (SPEC section 4, #1609),
+ * so a crew that loses its Mole before layer 2 can always restore it.
+ * <li>The Prospector's restore, $2,500 and 1 Einsteinium (the user's price, #1679): about five and a half layer 2 runs
+ * of a Mole with tier 2 parts, the onboarding's last and dearest buy. A Mole finds about one Einsteinium in a hundred
+ * runs, so each wreck bay's locker holds the one its Prospector needs ({@code loot_table/chests/wreck_locker.json}).
+ * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and
+ * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
+ * a rescue could.
  * </ul>
  *
  * @param restoreCosts      what the hangar charges to restore a wreck, by chassis id
@@ -52,10 +52,10 @@ public record HangarTuning(
             2_000,
             24_000);
 
-    /** The dollars that restoring a wreck takes, the rare ore it uses up from the pack if any, and the transmission it fires, if any. */
+    /** What restoring a wreck takes: dollars, the rare ore it uses up from the pack if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
 
-    /** A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least one. */
+    /** A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least 1. */
     public record Catalyst(OreType ore, int count) {
         public Catalyst {
             if (count < 1) {

@@ -63,8 +63,9 @@ public class EconomyAffordabilityTest {
     /** The radiator matters from layer 3 on, and its first purchase, tier 2 now that tier 1 is crafted, costs what the others' tier 3 does: this many layer 2 runs of a Mole with tier 2 parts, at most. */
     private static final int RADIATOR_RUNS = 5;
     /**
-     * The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. The user's $2,500
-     * (#1679) is 5.5 runs of $452, at the top of the band: the restore is the onboarding's last and dearest buy.
+     * The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. The
+     * user's $2,500 (#1679) is 5.5 runs of $452, at the top of the band: the restore is the onboarding's last and
+     * dearest buy.
      */
     private static final int RESTORE_RUNS_MIN = 3;
 
@@ -730,9 +731,9 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * #1679: the Prospector restore takes Einsteinium, not Cicatrium, and no advance. A Mole crew mines too little of it in layer 2
-     * (Prospector's Run is the only zone that holds it), so each wreck bay's locker holds the restore's Einsteinium
-     * (LootTableDropsTest). This pins the price and logs the ore's pace beside the money's.
+     * #1679: the Prospector restore takes Einsteinium, not Cicatrium, and no advance. A Mole crew mines too little of
+     * it in layer 2 (Prospector's Run is the only zone that holds it), so each wreck bay's locker holds the restore's
+     * Einsteinium (LootTableDropsTest). This pins the price and logs the ore's pace beside the money's.
      */
     @GameTest
     public void theProspectorRestoreTakesOneEinsteiniumAndNoCicatrium(GameTestHelper helper) {

@@ -7,9 +7,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The hangar terminal's price and Mole status lines as the screen draws them ({@link DrawnText}). A block opens with the text of its lang
- * key before the first argument and closes with the line that ends in the last word of the key's text after the last argument. The
- * screen must be laid out. Client thread.
+ * The hangar terminal's price and Mole status lines as the screen draws them ({@link DrawnText}). A block opens with
+ * the text of its lang key before the first argument and closes with the line that ends in the last word of the key's
+ * text after the last argument. The screen must be laid out. Client thread.
  */
 public final class HangarDrawn {
     private static final String ARGUMENT = "\u0000";

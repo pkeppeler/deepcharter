@@ -430,8 +430,8 @@ public class ProspectorChassisTest {
     }
 
     /**
-     * #1679: the Prospector's catalyst is Einsteinium. Cicatrium in the pack does not pay it, and the refusal names the ore that is
-     * missing; one Einsteinium does, and the Cicatrium stays in the pack.
+     * #1679: the Prospector's catalyst is Einsteinium. Cicatrium in the pack does not pay it, and the refusal names the
+     * ore that is missing; one Einsteinium does, and the Cicatrium stays in the pack.
      */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
     public void aProspectorRestoreTakesEinsteiniumAndCicatriumDoesNotPayIt(GameTestHelper helper) {

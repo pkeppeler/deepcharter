@@ -716,8 +716,8 @@ public class FoundingMoleHangarTest {
     }
 
     /**
-     * #1679 retired the Company's advance. A hangar saved with the record of it loads readable with its other fields, and the next
-     * save drops the record: nothing reads it any more.
+     * #1679 retired the Company's advance. A hangar saved with the record of it loads readable with its other fields,
+     * and the next save drops the record: nothing reads it any more.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aHangarSavedWithTheRetiredAdvanceLoadsWithItsOtherFieldsAndDropsIt(GameTestHelper helper) {

@@ -308,9 +308,9 @@ public class LootTableDropsTest {
     }
 
     /**
-     * #1679: every bay's locker holds the Einsteinium that restoring its Prospector takes, so the crew that reaches a wreck can
-     * restore it. Layer 2's ore gives about one Einsteinium in a hundred runs of a Mole (EconomyAffordabilityTest), which no crew waits
-     * for. Exactly that much, so a locker is no seam to sell.
+     * #1679: every bay's locker holds the Einsteinium that restoring its Prospector takes, so the crew that reaches a
+     * wreck can restore it. Layer 2's ore gives about one Einsteinium in a hundred runs of a Mole
+     * (EconomyAffordabilityTest), which no crew waits for. Exactly that much, so a locker is no seam to sell.
      */
     @GameTest
     public void aWreckLockerHoldsTheEinsteiniumThatRestoringItsProspectorTakes(GameTestHelper helper) {
