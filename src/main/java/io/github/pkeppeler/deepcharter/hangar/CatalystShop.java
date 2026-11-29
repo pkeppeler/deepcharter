@@ -15,10 +15,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The repair station sells the catalysts that restores take (#1679), one at a time, at {@link HangarTuning.Catalyst#price}.
- * Each wreck bay's locker holds the first for free; this is the way to a second restore, to a locker that was sold or
- * looted, and to a world whose lockers were opened before they held one. The price is above the ore's sale value, so
- * selling a catalyst and buying it back always loses money. Every refusal comes before the spend.
+ * The repair station sells the catalysts that restores take (#1679), one at a time, at {@link
+ * HangarTuning.Catalyst#price}. Each wreck bay's locker holds the first for free; this is the way to a second restore,
+ * to a locker that was sold or looted, and to a world whose lockers were opened before they held one. The price is
+ * above the ore's sale value, so selling a catalyst and buying it back always loses money. Every refusal comes before
+ * the spend.
  */
 public final class CatalystShop {
     /** Buy one of the catalyst ore {@code args.ore}, an ore item id. */
