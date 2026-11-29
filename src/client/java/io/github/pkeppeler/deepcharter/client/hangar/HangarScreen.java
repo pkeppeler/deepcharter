@@ -103,7 +103,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .about(Component.translatable("screen.deepcharter.hangar.about.move_parts")));
         // The restore prices are text under the restore button, wrapped to the screen, so no price can run off
         // its edge.
-        // The Mole restores for money alone (#1609); the Prospector's line names its catalyst (#1679).
         HangarTuning.RestoreCost mole = tuning.restoreCost(Chassis.MOLE);
         HangarTuning.RestoreCost prospector = tuning.restoreCost(Chassis.PROSPECTOR);
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
