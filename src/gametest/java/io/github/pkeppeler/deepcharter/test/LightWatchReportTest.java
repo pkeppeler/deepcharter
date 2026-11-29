@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
+import java.util.Objects;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ChunkHolder;
@@ -83,6 +84,8 @@ public class LightWatchReportTest {
     /**
      * Once the hold is over, nothing in its 3x3 is watched, the loaded chunk that does not tick included. When that
      * chunk comes to tick, with no player there to be sent it, it is watched again; a player then still gets it.
+     *
+     * <p>How long the hold lasts depends on the light engine's latency (#1776), so the watches' end is counted from it.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS * 2)
     public void aWatchOnALoadedChunkThatDoesNotTickEndsWithTheHoldAndStartsAgainWhenItTicks(GameTestHelper helper) {
@@ -90,9 +93,10 @@ public class LightWatchReportTest {
         ChunkPos drawn = new ChunkPos(DORMANT_SITE.x() + 1, DORMANT_SITE.z());
         ChunkPos rim = new ChunkPos(DORMANT_SITE.x() + 2, DORMANT_SITE.z());
         FarChunks.Deadline deadline = FarChunks.deadline(FarChunks.WAIT_SECONDS);
+        FarChunks.Deadline[] lit = {null};
         MockPlayer[] mock = {null};
         int[] phase = {0};
-        int[] heldFor = {0};
+        int[] sinceHold = {0};
         TestTicks.each(helper, () -> {
             switch (phase[0]) {
                 case 0 -> {
@@ -107,27 +111,41 @@ public class LightWatchReportTest {
                         throw failure(helper, "%s ticks, so the case proves nothing", rim);
                     }
                     LightSync.holdSendUntilLit(level, drawn);
+                    lit[0] = FarChunks.deadline(FarChunks.WAIT_SECONDS);
                     phase[0] = 1;
                 }
                 case 1 -> {
+                    boolean released = level.getChunkSource().chunkMap.getChunkToSend(drawn.pack()) != null;
+                    Objects.requireNonNull(lit[0], "set when the hold was drawn")
+                            .await(helper, level, released, () -> "the light never released the hold of " + drawn);
+                    if (released) {
+                        phase[0] = 2;
+                    }
+                }
+                case 2 -> {
                     List<ChunkPos> watched = ChunkPos.rangeClosed(drawn, 1)
                             .filter(near -> LightSync.watching(level, near))
                             .toList();
                     if (watched.isEmpty()) {
                         FarChunks.force(helper, level, rim.x(), rim.z());
-                        phase[0] = 2;
-                    } else if (LightSync.timedOut(heldFor[0]++ - GRACE_TICKS)) {
-                        throw failure(helper, "%s are still watched long after the hold of %s", watched, drawn);
-                    }
-                }
-                case 2 -> {
-                    boolean ticks = ticking(level, rim);
-                    deadline.await(helper, level, ticks, () -> rim + " did not come to tick once forced");
-                    if (ticks) {
-                        phase[0] = 3; // the server's end of tick runs before the next check
+                        phase[0] = 3;
+                    } else if (LightSync.timedOut(sinceHold[0]++ - GRACE_TICKS)) {
+                        throw failure(
+                                helper,
+                                "%s are still watched %d ticks after the hold of %s ended",
+                                watched,
+                                sinceHold[0],
+                                drawn);
                     }
                 }
                 case 3 -> {
+                    boolean ticks = ticking(level, rim);
+                    deadline.await(helper, level, ticks, () -> rim + " did not come to tick once forced");
+                    if (ticks) {
+                        phase[0] = 4; // the server's end of tick runs before the next check
+                    }
+                }
+                case 4 -> {
                     if (!LightSync.watching(level, rim)) {
                         throw failure(helper, "%s came to tick and is not watched again", rim);
                     }
@@ -142,7 +160,7 @@ public class LightWatchReportTest {
                                     DORMANT_SITE.getMiddleBlockZ()),
                             0f,
                             0f);
-                    phase[0] = 4;
+                    phase[0] = 5;
                 }
                 default -> {
                     boolean sent = mock[0] != null && mock[0].chunksSent().contains(rim);
