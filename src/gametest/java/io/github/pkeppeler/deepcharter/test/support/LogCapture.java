@@ -26,6 +26,10 @@ public final class LogCapture {
         if (key.isEmpty()) {
             throw new IllegalArgumentException("a log capture needs a key that is unique to its test");
         }
+        // The logger's config is its own once the capture is attached, and it copied the root's additivity, false
+        // here: without this the mod's messages would reach only the capture, not the console or the log files (#1779).
+        // Set on every start, so that LogCaptureTest checks it whichever capture attached first.
+        logger().setAdditive(true);
         return new LogCapture(APPENDER.events.size(), key);
     }
 
@@ -39,11 +43,16 @@ public final class LogCapture {
     }
 
     private List<String> messages(Level level) {
-        List<Event> events = APPENDER.events;
+        // A snapshot: a sublist of the live list would throw once another test logs meanwhile.
+        List<Event> events = List.copyOf(APPENDER.events);
         return events.subList(from, events.size()).stream()
                 .filter(event -> event.level() == level && event.message().contains(key))
                 .map(Event::message)
                 .toList();
+    }
+
+    private static org.apache.logging.log4j.core.Logger logger() {
+        return (org.apache.logging.log4j.core.Logger) LogManager.getLogger(DeepCharter.MOD_ID);
     }
 
     private record Event(Level level, String message) {}
@@ -58,7 +67,7 @@ public final class LogCapture {
         static Appender attach() {
             Appender appender = new Appender();
             appender.start();
-            ((org.apache.logging.log4j.core.Logger) LogManager.getLogger(DeepCharter.MOD_ID)).addAppender(appender);
+            logger().addAppender(appender);
             return appender;
         }
 
