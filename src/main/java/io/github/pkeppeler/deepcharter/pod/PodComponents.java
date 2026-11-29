@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -291,6 +292,69 @@ public final class PodComponents {
                         pod.getZ(),
                         ComponentItems.stackOf(track, label))));
         return replaced;
+    }
+
+    /**
+     * One track's part that {@link #moveBetterParts} moved, and the part it displaced on the target, which went back
+     * to the source in its place (empty when the target had the stock part or none).
+     */
+    public record Moved(ComponentTrack track, PartLabel part, Optional<PartLabel> displaced) {}
+
+    /**
+     * The tracks on which {@code from} holds a part of {@code charter} that is better for {@code to} than the part
+     * there: no part (the stock one or none), a void part of another charter, or a part of the charter of a lower tier.
+     * Server only; changes nothing. Equal tiers stay where they are.
+     */
+    private static List<Moved> betterParts(PodEntity from, PodEntity to, CharterId charter) {
+        State source = Versioned.orThrow(from, STATE);
+        State target = Versioned.orThrow(to, STATE);
+        List<Moved> moves = new ArrayList<>();
+        for (ComponentTrack track : ComponentTrack.values()) {
+            PartLabel part = source.parts().get(track);
+            if (part == null || !part.charter().equals(charter)) {
+                continue;
+            }
+            Optional<PartLabel> there = Optional.ofNullable(target.parts().get(track));
+            boolean better = there.map(own -> !own.charter().equals(charter) || own.tier() < part.tier())
+                    .orElse(true);
+            if (better) {
+                moves.add(new Moved(track, part, there));
+            }
+        }
+        return List.copyOf(moves);
+    }
+
+    /**
+     * Server only: moves every part {@link #betterParts} names from {@code from} to {@code to}, and puts the part each
+     * one displaces on {@code from} in its place, so no part drops or is lost and each keeps its charter and serial
+     * (#1681). A track the target holds as well or better stays as it is on both pods, so {@code from} keeps its stock
+     * parts where nothing came back. Fuel and hull follow on both pods, as for any change. Returns what moved.
+     */
+    public static List<Moved> moveBetterParts(PodEntity from, PodEntity to, CharterId charter) {
+        requireServer(from);
+        requireServer(to);
+        if (from == to) {
+            throw new IllegalArgumentException("a pod cannot move parts to itself: " + from.getUUID());
+        }
+        List<Moved> moves = betterParts(from, to, charter);
+        if (moves.isEmpty()) {
+            return moves;
+        }
+        change(to, state -> {
+            Map<ComponentTrack, PartLabel> parts = new EnumMap<>(ComponentTrack.class);
+            parts.putAll(state.parts());
+            moves.forEach(move -> parts.put(move.track(), move.part()));
+            return new State(state.registration(), parts);
+        });
+        change(from, state -> {
+            Map<ComponentTrack, PartLabel> parts = new EnumMap<>(ComponentTrack.class);
+            parts.putAll(state.parts());
+            for (Moved move : moves) {
+                move.displaced().ifPresentOrElse(own -> parts.put(move.track(), own), () -> parts.remove(move.track()));
+            }
+            return new State(state.registration(), parts);
+        });
+        return moves;
     }
 
     /**

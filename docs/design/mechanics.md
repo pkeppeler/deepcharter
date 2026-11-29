@@ -1573,7 +1573,7 @@ The minutes use these (A) assumptions: the player sprints at 5.612 blocks a seco
 **Economy impact.** The total a charter pays for a tier 2 scanner falls by $200 (it no longer buys tier 1), and a charter's first run is now seen. No other price moves, so `EarlyRunModel` and the early-run bands of `EconomyAffordabilityTest` are unchanged: the scanner's tier 1 is skipped in the early tier 1 band (it costs no money), and the tier 2 band is the one that guards it. This makes the default **easier** on the dollars and **harder** on the bootstrap: +4 iron, +2 copper and +2 redstone to the 30, 22 and 12 of the kit (+13% crates, +1.3 minutes). Unpacked and early-game columns for the run itself are unchanged.
 
 **Open questions.**
-- Should a charter be able to take a unit back out of a pod (to move it to a spare)? Today a tier 2 purchase drops the replaced part and a chassis change carries the parts over (SPEC section 7), so a unit is not needed for that.
+- Should a charter be able to take a unit back out of a pod (to move it to a spare)? Today a tier 2 purchase drops the replaced part, and the hangar's Move Parts carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)), so a unit is not needed for that.
 - Should the unit be craftable by a second charter member who has no pod yet? Today it needs only the player's own charter's pod, so anyone can craft one.
 
 ## Crafted first-tier parts (#536, A)
@@ -1660,7 +1660,7 @@ The heat shield's Goldium is the slow one: the sales forgone are 4.4 minutes of 
 **Economy impact.** The default is **easier** on the dollars (about $1,500 not spent on the first six, and every hazard answer's old price too) and **harder** on the bootstrap and the dig (about 30 more crates, 12 minutes, for the first six, and ore kept out of the sales for the hazard units). None before the first run. The early-game column of `EconomyAffordabilityTest` is now "every tier 1 costs no money"; the radiator's first purchase is its tier 2, $1,250, four layer 2 runs. The unpacked column is unchanged: no part is needed to start.
 
 **Open questions.**
-- Should a unit be reclaimable from a pod, to move it to a spare? Not today: a tier 2 purchase drops the part it replaces as an item, and a chassis change carries the parts over (SPEC section 7).
+- Should a unit be reclaimable from a pod, to move it to a spare? Not today: a tier 2 purchase drops the part it replaces as an item, and Move Parts at the hangar carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)).
 - A second charter breaks the same shared crates, so salvage thins with the crew; the press (#470) renews it. Watch the 160-crate survey.
 - Breaking layer 1 ore by hand still works (it is vanilla), but nothing asks for it. Is the withdrawal too easy a way to keep ore, so that a pilot never sells the good ore? The price of a unit is the sale given up, so keeping is not free; watch the account at the milestone demo.
 
@@ -3006,6 +3006,25 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 - Should a wreck a charter-mate owns be scrappable by another member? Today the charter owns the wreck, so any member at the console can scrap it.
 - A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
 - Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
+
+## Moving parts to a bigger chassis (#1681, A)
+
+**Problem.** SPEC section 7 promised that parts "move over when you change chassis", and nothing did it: a crew that restored the Prospector flew it on stock parts while the Mole kept everything they had paid for.
+
+**The rule.** At the hangar console, **Move Parts** takes exactly two of the charter's working pods parked within the console's reach (24 blocks, the restore's reach), with nobody aboard, on chassis of different caps. On each track, the smaller pod's part of the charter moves to the bigger pod when it is better there: the bigger pod has the stock part or none, a void part of another charter, or a lower tier of the charter's own. The part it displaces goes back to the smaller pod in its place. A track the bigger pod already holds as well or better stays as it is on both. No part drops, none is used up and none costs money. Each part keeps its charter and serial, and a moved tank or hull keeps the litres and the damage taken, as any fit does. A part above a pod's cap works held to the cap, on either pod: a part that goes back to the smaller pod can be over its cap too. The action bar says how many moved, how many went back and how many are capped ("Moved 3 parts to PROSPECTOR-0001; 2 back to MOLE-0002; 3 held to a cap"), and each pod's screen marks which parts are held, saying of each that it "works at the chassis' best tier". Naming them in chat was tried: on a 427-wide GUI the chat lines covered the action-bar line. A refusal names what to fix: how many pods are ready, and how many of the charter's pods in reach have someone aboard or are wrecks; three or more ready pods; two of the same cap; nothing better to move. The action-bar line is the move's cue, as it is for assemble and restore: no sound.
+
+**Why a swap, not a trade-in.** #1661 makes a bought tier use up the old part. A move is not a purchase: it is the charter's own parts changing pods, so nothing is consumed. Swapping the displaced part back keeps the smaller pod a working spare, the "old tool keeps a niche" rung, and a Mole keeps its owner's place (#1595) so it stays useful as a second pod. The smaller pod keeps its stock part wherever nothing came back.
+
+**The ladder.** By hand: Move Parts, which needs both pods home and parked. Mastery: each later chassis' higher cap makes the move worth more, since parts bought above the Mole's cap (#1672) start working on the Prospector.
+
+**Trade-offs.** Both pods must be at the colony, so a chassis change is a trip home. The pod you move from flies on what it gets back, so the spare is weaker.
+
+**Knobs.** `HangarTuning.wreckRadius` (the reach, shared with restore and scrap). Code: `HangarTerminal.moveParts`, `PodComponents.moveBetterParts`. Guards: `MovePartsTest`, `HangarClientTest`, `TerminalWaresTest` (no sale).
+
+**Open questions.**
+- One track at a time is not offered: the console sends no arguments, so the server never trusts a choice from the client. A per-track move would need the screen to list both pods' parts. Worth it once there are three chassis in a fleet.
+- A move only goes up a chassis. Moving parts back down (a Prospector wrecked, the crew flying the Mole) is not offered; the parts would work capped anyway.
+- With three or more of the charter's pods parked, the console refuses and asks for two. A fleet may want to pick.
 
 ## The wreck locator (#1676, user decision and A)
 
