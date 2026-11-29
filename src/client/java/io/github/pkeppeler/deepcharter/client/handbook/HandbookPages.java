@@ -28,7 +28,7 @@ public final class HandbookPages {
      * The cover, the issue slip, the Founder's letter, the contents (one page for each {@link #CONTENTS_PER_PAGE}
      * chapters), the controls pages ({@link HandbookControls}), the pages of each chapter, the end page, then the pages
      * of Appendix A. A chapter the player may read in full has a page for each text key the language file holds for it
-     * ({@link HandbookScreen#textKey}), then its controls page if {@link HandbookControls} binds one into it, then its
+     * ({@link HandbookScreen#textKey}), then a page for each sheet of controls {@link HandbookControls} binds into it, then its
      * page of directives; any other chapter has its page of directives only.
      * Appendix A has a page for each key of {@link HandbookScreen#contractKey}.
      *
@@ -69,8 +69,10 @@ public final class HandbookPages {
                     pages.add(new HandbookPage.ChapterText(
                             index + 1, chapter.getKey(), chapter.getValue(), part, textParts));
                 }
-                if (HandbookControls.inChapter(chapter.getKey())) {
-                    pages.add(new HandbookPage.ChapterControls(index + 1, chapter.getKey(), chapter.getValue()));
+                int controlParts = HandbookControls.sheets(chapter.getKey());
+                for (int part = 1; part <= controlParts; part++) {
+                    pages.add(new HandbookPage.ChapterControls(
+                            index + 1, chapter.getKey(), chapter.getValue(), part, controlParts));
                 }
             }
             pages.add(new HandbookPage.Chapter(

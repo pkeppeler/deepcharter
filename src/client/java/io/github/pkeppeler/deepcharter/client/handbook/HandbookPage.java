@@ -70,10 +70,12 @@ public sealed interface HandbookPage {
             implements HandbookPage {}
 
     /**
-     * The controls a full chapter brings ({@link HandbookControls}), after its text and before its page of directives.
-     * Lines that do not fit one sheet run on to more ({@link SheetFlow}).
+     * Sheet {@code part} of {@code parts} of the controls a full chapter brings ({@link HandbookControls}), after its
+     * text and before its page of directives. Lines that do not fit one sheet of paper run on to more ({@link
+     * SheetFlow}).
      */
-    record ChapterControls(int number, Identifier id, HandbookChapter chapter) implements HandbookPage {}
+    record ChapterControls(int number, Identifier id, HandbookChapter chapter, int part, int parts)
+            implements HandbookPage {}
 
     /** One pencil path on the pencil sheet: the path, and whether the charter has reached the place it points to. */
     record PencilEntry(PencilPath path, boolean done) {}

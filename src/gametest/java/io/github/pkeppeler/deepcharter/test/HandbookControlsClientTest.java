@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
@@ -27,20 +29,39 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Options;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
 
 /**
  * Client GameTest for the handbook's controls (#1260, #1414), on the shipped handbook with every chapter full. The
- * controls pages follow the contents. Every control line of the language file is drawn once in the whole book: a line
- * whose key names a chapter ({@code deepcharter.handbook.controls.<chapter path>.*}) on that chapter's pages, any other
- * on the controls pages, with each {@code %s} filled by a bound key in brackets. The Mole and scanner chapters have
- * such lines. A rebind changes the key a page names. Every controls sheet fits the default window and the smallest
- * GUI. Every key of the mod, and every vanilla key the pod's input path reads, is named on a sheet. A world is loaded
- * only for the synced chapter registry; the screens are built by hand and read from the text they draw.
+ * controls pages follow the contents and hold what a player needs before the Mole. What the Mole brings is bound into
+ * the chapter where the player meets it ({@link #CHAPTER_OF_SHEET}). Every control line of the language file is drawn
+ * once in the whole book, in the section its sheet belongs to, with each {@code %s} filled by a bound key in brackets.
+ * A rebind changes the key a page names. Every controls sheet fits the default window and the smallest GUI. Every key
+ * of the mod, and every vanilla key the pod's input path reads, is named on a sheet, and no two of the mod's keys share
+ * a default. The cockpit sheet names each gauge by its title (#1436), and the fuel tab's lists the abbreviations
+ * (#1438). A world is loaded only for the synced chapter registry; the screens are built by hand and read from the
+ * text they draw.
  */
 public class HandbookControlsClientTest implements FabricClientGameTest {
     private static final String CONTROLS = "deepcharter.handbook.controls.";
     /** The section of the book the controls pages make; a chapter's section is its id's path. */
     private static final String FRONT = "the controls pages";
+
+    /**
+     * Where each sheet bound into a chapter belongs (#1414): the sheet's name, as its language keys name it, to the
+     * chapter's id path. A sheet not listed belongs on the controls pages.
+     */
+    private static final Map<String, String> CHAPTER_OF_SHEET = Map.of(
+            "flying", "meet_the_mole",
+            "pod_screen", "meet_the_mole",
+            "cockpit", "meet_the_mole",
+            "fuel_tab", "fuel_is_life",
+            "tow", "fuel_is_life",
+            "cargo", "every_sale_counts",
+            "scanner", "seeing_below",
+            "blast", "staying_safe",
+            "loose", "staying_safe",
+            "locator", "company_property");
 
     private static final int WIDTH = 427;
     private static final int HEIGHT = 240;
@@ -63,11 +84,15 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
                 theControlsPagesFollowTheContents(pages);
+                everyChapterWithControlsIsInTheBook(pages);
                 everyControlLineIsDrawnOnceWhereItsKeySays(pages);
-                theMoleAndScannerChaptersHaveControlLines(pages);
                 aRebindChangesWhatThePageShows(pages, client.options);
+                theFlyingSheetNamesTheSprintBoost(pages);
                 everyControlsSheetFitsTheDefaultWindowAndTheSmallestGui(pages);
                 everyModKeyAndEveryPodInputKeyIsOnASheet(client.options);
+                noModKeyDefaultsToAKeyAnotherKeyHas(client.options);
+                theCockpitSheetNamesEveryCockpitTitle(pages);
+                theFuelTabSheetListsTheAbbreviations(pages);
             });
         }
     }
@@ -94,14 +119,15 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
     /**
      * Each control line of the language file (a key under {@code deepcharter.handbook.controls.} that is not a title or
      * the page label) is drawn exactly once in the book, with every {@code %s} filled by a key in brackets, and in the
-     * section its key names. So a line dropped from the sheets, or left on the controls pages after it moved, fails.
+     * section {@link #CHAPTER_OF_SHEET} puts it. So a line dropped from the sheets, or left on the controls pages after
+     * it moved, fails.
      */
     private static void everyControlLineIsDrawnOnceWhereItsKeySays(List<HandbookPage> pages) {
         Map<String, String> sections = sectionTexts(pages, walk(pages, WIDTH, HEIGHT));
         Map<String, String> lines = controlLines();
         require(!lines.isEmpty(), "the language file has control lines");
         for (Map.Entry<String, String> line : lines.entrySet()) {
-            String section = sectionOf(line.getKey(), sections);
+            String section = sectionOf(line.getKey());
             Pattern drawn = filled(line.getValue());
             int count = 0;
             for (String text : sections.values()) {
@@ -119,24 +145,22 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The Mole chapter and the scanner chapter each have control lines of their own. */
-    private static void theMoleAndScannerChaptersHaveControlLines(List<HandbookPage> pages) {
+    /** Every chapter {@link #CHAPTER_OF_SHEET} binds a sheet into is in the shipped handbook. */
+    private static void everyChapterWithControlsIsInTheBook(List<HandbookPage> pages) {
         Set<String> chapters = sectionTexts(pages, List.of()).keySet();
-        for (String chapter : List.of("meet_the_mole", "seeing_below")) {
+        for (String chapter : Set.copyOf(CHAPTER_OF_SHEET.values())) {
             require(chapters.contains(chapter), "setup: the shipped handbook has the chapter " + chapter);
-            require(
-                    controlLines().keySet().stream().anyMatch(key -> key.startsWith(CONTROLS + chapter + ".")),
-                    "the " + chapter + " chapter has control lines (" + CONTROLS + chapter + ".*)");
         }
     }
 
     /**
-     * The handbook's own key, a mod key of the catalogue and two vanilla keys of the Mole are each rebound: the section
-     * that names them shows the new key, not the old.
+     * The handbook's own key, the catalogue's spec sheet and materials keys and two vanilla keys of the Mole are each
+     * rebound: the section that names them shows the new key, not the old.
      */
     private static void aRebindChangesWhatThePageShows(List<HandbookPage> pages, Options options) {
         rebind(pages, HandbookKeys.OPEN, InputConstants.KEY_J, FRONT, "[H]", "[J]");
         rebind(pages, CatalogueKeys.SPEC_SHEET, InputConstants.KEY_K, FRONT, "[J]", "[K]");
+        rebind(pages, CatalogueKeys.MATERIALS, InputConstants.KEY_N, FRONT, "[M]", "[N]");
         rebind(pages, options.keyUp, InputConstants.KEY_I, "meet_the_mole", "[W]", "[I]");
         rebind(pages, options.keySprint, InputConstants.KEY_O, "meet_the_mole", "[Left Control]", "[O]");
     }
@@ -194,6 +218,78 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
                         && !(page instanceof HandbookPage.Chapter));
     }
 
+    /** Pod sprint (#1276) is on the flying sheet: it names sprint held with W, the keys that boost the pod. */
+    private static void theFlyingSheetNamesTheSprintBoost(List<HandbookPage> pages) {
+        String sheet = sheetText(pages, "flying");
+        require(
+                sheet.contains("[Left Control]") && sheet.contains("with [W] to sprint"),
+                "the flying sheet should name sprint with W: " + sheet);
+    }
+
+    /**
+     * The legend of the cockpit's readouts on the Mole's cockpit sheet names every gauge by the title its tab shows, and
+     * names the plate's cart as the ore in the bay: that number carries no gauge's icon, since it is not the LOAD
+     * gauge's weight.
+     */
+    private static void theCockpitSheetNamesEveryCockpitTitle(List<HandbookPage> pages) {
+        String sheet = sheetText(pages, "cockpit");
+        for (CockpitHud.Meter gauge : CockpitHud.Meter.values()) {
+            require(
+                    sheet.contains(gauge.title().getString()),
+                    "the Mole's cockpit sheet names the " + gauge.title().getString() + " gauge: " + sheet);
+        }
+        require(
+                sheet.contains("cart is the ore in the bay"),
+                "the Mole's cockpit sheet says the plate's cart is the ore in the bay: " + sheet);
+    }
+
+    /**
+     * Pairs of the mod's keys that share a default on purpose: the catalogue's R acts on a hovered item in a screen,
+     * where the lining key does nothing.
+     */
+    private static final Set<Set<String>> SHARED_DEFAULTS =
+            Set.of(Set.of("key.deepcharter.catalogue.recipes", "key.deepcharter.line_slab"));
+
+    /**
+     * #1712: no two keys of the mod default to the same key, unless the pair is in {@link #SHARED_DEFAULTS}: a clash
+     * makes one press do two things (the comms log on J opened over the spec sheet's J). The comms log, which works
+     * anywhere in the world, also shares its default with no vanilla key. Vanilla's own overlaps with the mod's keys
+     * (its F3 combinations, O and G) are not checked here.
+     */
+    private static void noModKeyDefaultsToAKeyAnotherKeyHas(Options options) {
+        List<String> clashes = new ArrayList<>();
+        KeyMapping[] all = options.keyMappings;
+        for (int i = 0; i < all.length; i++) {
+            for (int j = i + 1; j < all.length; j++) {
+                KeyMapping a = all[i];
+                KeyMapping b = all[j];
+                boolean bothMod = a.getName().startsWith("key.deepcharter.")
+                        && b.getName().startsWith("key.deepcharter.");
+                boolean log = a == TransmissionLogKeys.OPEN || b == TransmissionLogKeys.OPEN;
+                if ((bothMod || log)
+                        && !a.getDefaultKey().equals(InputConstants.UNKNOWN)
+                        && a.getDefaultKey().equals(b.getDefaultKey())
+                        && !SHARED_DEFAULTS.contains(Set.of(a.getName(), b.getName()))) {
+                    clashes.add(a.getName() + " and " + b.getName() + " both default to "
+                            + a.getDefaultKey().getName());
+                }
+            }
+        }
+        require(clashes.isEmpty(), "keys share a default: " + clashes);
+    }
+
+    /** The fuel tab's sheet says the FUEL tab names the burning fuel and lists the abbreviations (#1438). */
+    private static void theFuelTabSheetListsTheAbbreviations(List<HandbookPage> pages) {
+        String sheet = sheetText(pages, "fuel_tab");
+        require(
+                sheet.contains("FUEL tab names the burning fuel"),
+                "the fuel tab's sheet says the FUEL tab names the burning fuel: " + sheet);
+        for (String key : CockpitHud.SHORT_KEYS) {
+            String name = Component.translatable(key).getString();
+            require(sheet.contains(name + ":"), "the fuel tab's sheet lists '" + name + ":' (" + key + "): " + sheet);
+        }
+    }
+
     /**
      * Every key of the mod, and every vanilla key the pod's input path reads (driving, climbing and drilling down), is
      * named on some sheet, so a new key cannot go unlisted.
@@ -229,10 +325,31 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         return lines;
     }
 
-    /** Where a control line belongs: the chapter its key's sheet is named for, or else the controls pages. */
-    private static String sectionOf(String key, Map<String, String> sections) {
-        String sheet = key.substring(CONTROLS.length(), key.indexOf('.', CONTROLS.length()));
-        return sections.containsKey(sheet) ? sheet : FRONT;
+    /** Where a control line belongs: the chapter its key's sheet is bound into, or else the controls pages. */
+    private static String sectionOf(String key) {
+        return CHAPTER_OF_SHEET.getOrDefault(sheetOf(key), FRONT);
+    }
+
+    /** The sheet a language key under {@link #CONTROLS} belongs to. */
+    private static String sheetOf(String key) {
+        return key.substring(CONTROLS.length(), key.indexOf('.', CONTROLS.length()));
+    }
+
+    /**
+     * The text drawn on the sheets of controls named {@code sheet}, joined in order: each sheet of paper of it draws
+     * its title.
+     */
+    private static String sheetText(List<HandbookPage> pages, String sheet) {
+        String title = Component.translatable(CONTROLS + sheet + ".title").getString();
+        List<String> texts = new ArrayList<>();
+        for (Stop stop : walk(pages, WIDTH, HEIGHT)) {
+            List<String> drawn = stop.drawn().stream().map(Drawn::text).toList();
+            if (isControls(stop.page()) && drawn.contains(title)) {
+                texts.addAll(drawn);
+            }
+        }
+        require(!texts.isEmpty(), "the book draws the " + sheet + " sheet, titled '" + title + "'");
+        return normal(String.join(" ", texts));
     }
 
     /** {@code template} as drawn: each {@code %s} a bound key's name in brackets, any run of spaces one space. */

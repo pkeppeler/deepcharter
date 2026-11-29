@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_LEFT;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_RIGHT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
@@ -67,7 +68,7 @@ public class PodDrillTest {
     private static final int Z = 3000;
     private static final int FLOOR = TestLayers.worldY(1, 60);
     private static final float EAST = -90f;
-    /** The columns of the alignment tests, 64 apart; no other test stages from here. */
+    /** The columns of the alignment tests, 64 apart. */
     private static final int ALIGN_X = 9300;
 
     /**
@@ -175,7 +176,11 @@ public class PodDrillTest {
         });
     }
 
-    /** The pod faces 35 degrees off east at the wall: it turns to the grid before the bore, then bores straight. */
+    /**
+     * The pod faces 35 degrees off east at the wall: it turns to the grid before the bore, then bores straight. W
+     * alone up to the wall, so it meets the wall still 35 off; once the drill engages, D is held too, turning away from
+     * east, and the drill must override it.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void aSidewaysBoreTurnsThePodToTheGridFirst(GameTestHelper helper) {
         int x = ALIGN_X;
@@ -184,14 +189,19 @@ public class PodDrillTest {
         ServerLevel level = TestLayers.level(helper, 1);
         room(level, x, floor, 4);
         wall(level, x + 2, x + 5, Z, floor, floor + 10);
-        Rig rig = Rig.await(
-                helper, level, new Vec3(x + 0.3, floor, Z + 0.3), EAST + 35f, "drill-turns-to-grid", FORWARD_LEFT);
+        Rig rig =
+                Rig.await(helper, level, new Vec3(x + 0.3, floor, Z + 0.3), EAST + 35f, "drill-turns-to-grid", FORWARD);
         boolean[] turning = {false};
+        boolean[] turnKeyHeld = {false};
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent()) {
                 return;
             }
             PodEntity pod = rig.pod.get();
+            if (pod.drilling() && !turnKeyHeld[0]) {
+                rig.pilot.setInput(FORWARD_RIGHT);
+                turnKeyHeld[0] = true;
+            }
             // The pod slides along the wall while it turns, so the slab is wherever it ends: any two columns of the
             // wall's face.
             boolean bored =
@@ -497,10 +507,10 @@ public class PodDrillTest {
 
     @GameTest
     public void drillTimeIsHardnessTimesDepthFactor(GameTestHelper helper) {
-        // Stone is 1.5: the original's 1.2 s a tile at the surface, doubling at 1,000 ft.
+        // Stone is 1.5: the original's 1.2 s a tile at the surface, doubling at its 1,000 ft, which is 305 m (#1604).
         expectTicks(helper, PodDrill.drillTicks(PodStats.base(), 1.5f, 0), 24);
-        expectTicks(helper, PodDrill.drillTicks(PodStats.base(), 1.5f, 1000), 48);
-        expectTicks(helper, PodDrill.drillTicks(PodStats.base(), 1.5f, 3000), 96);
+        expectTicks(helper, PodDrill.drillTicks(PodStats.base(), 1.5f, 305), 48);
+        expectTicks(helper, PodDrill.drillTicks(PodStats.base(), 1.5f, 915), 96);
         // Above sea level the depth is negative: the drill gets no faster for it.
         expectTicks(helper, PodDrill.drillTicks(PodStats.base(), 1.5f, -500), 24);
         // Crust is hardness 5: slower than stone at the same depth.
@@ -706,8 +716,7 @@ public class PodDrillTest {
                 start[0] = pod.hull();
             }
             if (!level.getBlockState(pocket).is(HazardBlocks.GAS_POCKET)) {
-                float whole =
-                        GasHazard.damage(Depth.feet(Depth.of(level, pocket.getY())), PodComponents.radiatorRatio(pod));
+                float whole = GasHazard.damage(Depth.of(level, pocket.getY()), PodComponents.radiatorRatio(pod));
                 float lost = start[0] - pod.hull();
                 rig.pilot.releaseInput();
                 pod.discard();
@@ -793,12 +802,21 @@ public class PodDrillTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void theLastLayersCrustIsNotDrilled(GameTestHelper helper) {
-        int x = 3576;
+        lastCrustIsNotDrilled(helper, 3576, LayerBlocks.BREACH_CRUST);
+    }
+
+    /** A grained floor under the last layer leads nowhere either, whatever that floor's layer data says (#1022). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theLastLayersGrainedCrustIsNotDrilled(GameTestHelper helper) {
+        lastCrustIsNotDrilled(helper, 4216, LayerBlocks.GRAINED_CRUST);
+    }
+
+    private static void lastCrustIsNotDrilled(GameTestHelper helper, int x, Block crust) {
         ServerLevel two = TestLayers.level(helper, CampaignBands.lastLayer());
         int floor = TestLayers.band(two, CampaignBands.lastLayer()).minY();
-        RoomCarver.carve(two, x - 2, x + 2, floor, floor + 2, Z - 2, Z + 2, LayerBlocks.BREACH_CRUST);
+        RoomCarver.carve(two, x - 2, x + 2, floor, floor + 2, Z - 2, Z + 2, crust);
         RoomCarver.carve(two, x - 2, x + 2, floor + 3, floor + 10, Z - 2, Z + 2, Blocks.AIR);
-        Rig rig = Rig.await(helper, two, new Vec3(x, floor + 3, Z), 0f, "drill-last-crust", SPRINT);
+        Rig rig = Rig.await(helper, two, new Vec3(x, floor + 3, Z), 0f, "lastcrust-" + x, SPRINT);
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent()) {
                 return;
@@ -811,7 +829,7 @@ public class PodDrillTest {
                 return;
             }
             if (!pod.onGround()
-                    || !two.getBlockState(new BlockPos(x, floor + 2, Z)).is(LayerBlocks.BREACH_CRUST)) {
+                    || !two.getBlockState(new BlockPos(x, floor + 2, Z)).is(crust)) {
                 throw failure(helper, "the pod should be standing on intact crust, it is at %s", pod.position());
             }
             pod.discard();
@@ -995,7 +1013,7 @@ public class PodDrillTest {
         return PodDrill.drillTicks(
                 PodStats.base(),
                 Blocks.STONE.defaultBlockState().getDestroySpeed(level, BlockPos.ZERO),
-                Depth.feet(Depth.of(level, y)));
+                Depth.of(level, y));
     }
 
     private static void expectNear(GameTestHelper helper, int actual, int expected, String label) {

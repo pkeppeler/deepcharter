@@ -33,12 +33,12 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Evidence scenario "m2-quest-map" for #847: the handbook's quest map, in the real game with the shipped chapters. A
- * player on a charter has done five of chapter 1's seven steps, the last of them just now (the step popup); the card of
- * the sixth shows the scanner unit it asks for. Then the first two chapters are done, and chapter 3's map, with the
- * chapters after it redacted, is shown whole. Every page carries the tabs: the stills show them on the Founder's letter
- * (the intro), on a chapter text page and on the maps, and a step with a very long line shows its popup grown to fit it
- * (#962). Then the controls pages, and the first of them again with the handbook key rebound (#1260). Last, with
- * chapters 4 and 5 done too, every page of the Mole and scanner chapters but their maps, where their controls are
+ * player on a charter has done five of chapter 1's steps, the last of them, the charcoal (#1423), just now (the step
+ * popup); the card of the sixth shows the iron it asks for. Then the first two chapters are done, and chapter 3's map,
+ * with the chapters after it redacted, is shown whole. Every page carries the tabs: the stills show them on the
+ * Founder's letter (the intro), on a chapter text page and on the maps, and a step with a very long line shows its
+ * popup grown to fit it (#962). Then the controls pages, and the first of them again with the handbook key rebound
+ * (#1260). Last, with chapters 4 to 8 done too, every page but the map of each chapter that has controls bound into it
  * (#1414).
  */
 public class QuestMapScenario extends EvidenceScenario {
@@ -98,7 +98,7 @@ public class QuestMapScenario extends EvidenceScenario {
             screenshot(context, "quest-map-chapter-1");
 
             // the scanner step done, the current step is the light: a torch or a lantern, two items to click
-            complete(context, singleplayer, 1, 6);
+            complete(context, singleplayer, 1, 7);
             open(context, 1);
             context.runOnClient(client -> client.gui.toastManager().clear());
             hold(context);
@@ -135,10 +135,17 @@ public class QuestMapScenario extends EvidenceScenario {
                         HandbookKeys.OPEN, HandbookKeys.OPEN.getDefaultKey().getValue()));
             }
 
-            complete(context, singleplayer, 4, Integer.MAX_VALUE);
-            complete(context, singleplayer, 5, Integer.MAX_VALUE);
+            for (int chapter = 4; chapter <= 8; chapter++) {
+                complete(context, singleplayer, chapter, Integer.MAX_VALUE);
+            }
             context.runOnClient(client -> client.gui.toastManager().clear());
-            for (String chapter : List.of("meet_the_mole", "seeing_below")) {
+            for (String chapter : List.of(
+                    "meet_the_mole",
+                    "fuel_is_life",
+                    "every_sale_counts",
+                    "seeing_below",
+                    "staying_safe",
+                    "company_property")) {
                 List<HandbookPage> pages = context.computeOnClient(client -> pagesBeforeTheMap(client, chapter));
                 for (int part = 0; part < pages.size(); part++) {
                     HandbookPage target = pages.get(part);

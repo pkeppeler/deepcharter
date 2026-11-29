@@ -27,6 +27,9 @@ import net.minecraft.world.entity.Entity;
  * going down a breach, coming up into the colony), in the version for how deep that is, and at no other.
  */
 public class HymnMomentsTest {
+    /** An empty environment, so the global reset test runs in a batch of its own. */
+    private static final String STOPPED = "deepcharter-test:hymn_moments_stopped";
+
     private static final int DRAIN_TICKS = 3;
 
     private static Identifier id(String path) {
@@ -193,7 +196,13 @@ public class HymnMomentsTest {
         });
     }
 
-    @GameTest
+    /**
+     * The reset is static: it wipes every player's hymn, queued phrase and phrase hold, not only this test's.
+     * In a shared batch it dropped the queued phrases of MachineAndChapterStingsTest's tests that were waiting
+     * out a terminal's chord, whenever this test started after them (#1745's batch). An environment of its own
+     * runs it in a batch of its own, so it wipes no other test's state.
+     */
+    @GameTest(environment = STOPPED)
     public void aStoppedServerForgetsWhichHymnsWerePlayingSoTheNextCrossingPlaysAgain(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer pilot = MockPlayers.join(helper, "Restarter");

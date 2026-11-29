@@ -15,6 +15,7 @@ from pathlib import Path
 SOUNDS = Path(__file__).resolve().parent.parent / "sounds"
 sys.path.insert(0, str(SOUNDS))
 
+import dsp  # noqa: E402
 import first_sounds  # noqa: E402
 import recipes  # noqa: E402
 import soundgen  # noqa: E402
@@ -58,13 +59,39 @@ class CommittedSoundsTest(unittest.TestCase):
             self.assertLess(error / energy, 0.25, f"{name}: the OGG is not the sound its recipe makes")
 
 
+SOUND_TUNING = Path(__file__).resolve().parents[2] / "src/main/java/io/github/pkeppeler/deepcharter/sound/SoundTuning.java"
+
+
+def ticks_played(name):
+    """How long the recipe's sound plays, in ticks, rounded up."""
+    return math.ceil(len(recipes.render(name).left) / recipes.RATE * 20)
+
+
+def tuning(field):
+    """A number in SoundTuning.DEFAULT, by the record component's name."""
+    java = SOUND_TUNING.read_text()
+    fields = re.search(r"record SoundTuning\((.*?)\)\s*\{", java, re.S).group(1)
+    names = [part.split()[-1] for part in re.split(r",(?![^<]*>)", fields)]
+    values = re.split(r",(?![^(]*\))", re.search(r"new SoundTuning\((.*?)\);", java, re.S).group(1))
+    return int(values[names.index(field)])
+
+
 class HymnLengthTest(unittest.TestCase):
     def test_the_game_knows_how_long_each_hymn_plays(self):
         # HymnMoments does not start a hymn on top of the player's last one; it counts SoundTuning.hymnTicks, which must match the files.
-        java = (Path(__file__).resolve().parents[2] / "src/main/java/io/github/pkeppeler/deepcharter/sound/SoundTuning.java").read_text()
-        ticks = [int(n) for n in re.search(r"hymnTicks\b.*?List\.of\(([\d, ]+)\)", java, re.S).group(1).split(",")]
-        made = [math.ceil(len(recipes.render(f"hymn/{name}").left) / recipes.RATE * 20) for name in ("colony", "layer_1", "layer_2")]
+        ticks = [int(n) for n in re.search(r"hymnTicks\b.*?List\.of\(([\d, ]+)\)", SOUND_TUNING.read_text(), re.S).group(1).split(",")]
+        made = [ticks_played(f"hymn/{name}") for name in ("colony", "layer_1", "layer_2")]
         self.assertEqual(made, ticks)
+
+    def test_the_game_knows_how_long_the_chapter_phrase_plays(self):
+        # The chapter phrase follows the hymns' rule (#1267): HymnMoments counts SoundTuning.chapterPhraseTicks, which must match the file.
+        ticks = tuning("chapterPhraseTicks")
+        self.assertEqual(ticks_played("hymn/chapter"), ticks)
+        self.assertTrue(3 * 20 <= ticks <= 5 * 20, f"the phrase lasts {ticks} ticks, not 3 to 5 seconds")
+
+    def test_the_game_knows_how_long_the_online_chord_plays(self):
+        # No chapter phrase starts while a machine's chord rings (#1267): HymnMoments holds them for SoundTuning.terminalOnlineTicks.
+        self.assertEqual(ticks_played("terminal/online"), tuning("terminalOnlineTicks"))
 
 
 class GateTest(unittest.TestCase):
@@ -164,6 +191,113 @@ class RecipeTest(unittest.TestCase):
         lengths = [len(recipes.render(f"hymn/{name}").left) for name in ("colony", "layer_1", "layer_2")]
         self.assertEqual(sorted(lengths), lengths)
         self.assertEqual(3, len(set(lengths)))
+
+
+class BreachSoundTest(unittest.TestCase):
+    """#1293: a crust breach and a cave-in sound like rock giving way, not like an explosion."""
+
+    @staticmethod
+    def rms(signal, at, length):
+        window = signal[round(at * recipes.RATE) : round((at + length) * recipes.RATE)]
+        return math.sqrt(sum(v * v for v in window) / len(window))
+
+    def test_the_breach_lasts_four_to_six_seconds_and_the_cave_in_is_shorter(self):
+        breach = len(recipes.render("breach/rumble").left) / recipes.RATE
+        cave_in = len(recipes.render("layer/cave_in").left) / recipes.RATE
+        self.assertTrue(4.0 <= breach <= 6.0, breach)
+        self.assertLess(cave_in, breach)
+
+    def test_the_breach_gives_with_no_bright_transient(self):
+        # The fracture is sub-bass: above 2 kHz, the half second around it holds a sliver of what the whole of it holds, and no sample
+        # of that band is near the peak.
+        left = recipes.render("breach/rumble").left
+        bright = dsp.filt(left, "hp", 2000, 0.7)
+        around = bright[round(1.0 * recipes.RATE) : round(1.5 * recipes.RATE)]
+        self.assertLess(max(abs(v) for v in around), 0.08 * max(abs(v) for v in left))
+        low = dsp.filt(left, "lp", 120, 0.7)
+        self.assertGreater(self.rms(low, 1.05, 0.4), 3 * self.rms(bright, 1.05, 0.4))
+
+    def test_the_breach_strains_before_it_gives_and_dies_into_near_silence(self):
+        left = recipes.render("breach/rumble").left
+        self.assertLess(self.rms(left, 0.0, 0.25), self.rms(left, 0.6, 0.25), "the strain rises")
+        self.assertLess(self.rms(left, 0.6, 0.25), self.rms(left, 1.05, 0.25), "the give is the loudest part")
+        top = self.rms(left, 1.05, 0.25)
+        self.assertLess(self.rms(left, 4.0, 0.25), top / 10)
+        self.assertLess(self.rms(left, len(left) / recipes.RATE - 0.3, 0.25), top / 100, "the tail ends in near silence")
+
+    def test_the_cave_in_is_a_dull_thump_and_a_dying_rockfall(self):
+        left = recipes.render("layer/cave_in").left
+        bright = dsp.filt(left, "hp", 3000, 0.7)
+        self.assertLess(max(abs(v) for v in bright), 0.08 * max(abs(v) for v in left))
+        self.assertGreater(self.rms(left, 0.0, 0.3), 4 * self.rms(left, 2.0, 0.3))
+        self.assertLess(self.rms(left, len(left) / recipes.RATE - 0.3, 0.25), self.rms(left, 0.0, 0.3) / 100)
+
+
+class ChannelTest(unittest.TestCase):
+    def channels(self, name):
+        return first_sounds.ogg_channels(soundgen.OUT / f"{name}.ogg")
+
+    def test_only_the_sounds_listed_mono_are_mono(self):
+        for name in recipes.RECIPES:
+            self.assertEqual(1 if name in recipes.MONO else 2, self.channels(name), name)
+
+
+class FuelAlarmTest(unittest.TestCase):
+    """#1597: the low-fuel alarms are our own harsh pulses, and critical is plainly more urgent than low."""
+
+    @staticmethod
+    def sounding(name):
+        """The sounding part, not the klaxon's gap."""
+        return recipes.render(name).left[: dsp.seconds(0.3)]
+
+    @classmethod
+    def rms(cls, name):
+        left = cls.sounding(name)
+        return math.sqrt(sum(v * v for v in left) / len(left))
+
+    @classmethod
+    def crossings(cls, name):
+        left = cls.sounding(name)
+        return sum(1 for a, b in zip(left, left[1:]) if (a < 0) != (b < 0)) / (len(left) / recipes.RATE)
+
+    def test_critical_is_louder_denser_and_higher_than_low(self):
+        self.assertGreater(self.rms("alarm/fuel_critical"), self.rms("alarm/fuel_low") * 1.15)
+        self.assertGreater(self.crossings("alarm/fuel_critical"), self.crossings("alarm/fuel_low") * 1.3)
+
+    def test_each_pulse_has_its_designed_length(self):
+        # LowFuelBeep repeats the buzzer every 30 ticks and the klaxon every 10; the klaxon is its whole period.
+        self.assertIn(ticks_played("alarm/fuel_low"), (6, 7))
+        self.assertEqual(10, ticks_played("alarm/fuel_critical"))
+
+    def test_the_klaxon_leaves_a_gap_for_the_pods_other_cues(self):
+        left = recipes.render("alarm/fuel_critical").left
+        sounding, gap = left[: dsp.seconds(0.3)], left[dsp.seconds(0.3) :]
+        self.assertEqual(dsp.seconds(0.2), len(gap))
+        self.assertEqual(0.0, max(abs(v) for v in gap))
+        self.assertGreater(sum(abs(v) for v in sounding) / len(sounding), 0.1)
+
+    def test_peaks_leave_headroom_and_critical_is_louder(self):
+        low = max(abs(v) for v in recipes.render("alarm/fuel_low").left)
+        critical = max(abs(v) for v in recipes.render("alarm/fuel_critical").left)
+        self.assertAlmostEqual(0.7, low, places=2)
+        self.assertAlmostEqual(0.85, critical, places=2)
+
+    @staticmethod
+    def bright(signal):
+        """The share of a signal's energy above 1.5 kHz: a buzz has it in its harmonics, a plain tone does not."""
+        high = dsp.filt(signal, "hp", 1500, 0.7)
+        return sum(v * v for v in high) / sum(v * v for v in signal)
+
+    def test_each_alarm_is_a_buzz_and_a_plain_tone_is_not(self):
+        # Measured: 0.18 for the buzzer, 0.41 for the klaxon. A sine of the alarm's pitch measures 0.006 to 0.10.
+        for name, floor, pitch in (("alarm/fuel_low", 0.12, 415.0), ("alarm/fuel_critical", 0.3, 880.0)):
+            self.assertGreater(self.bright(recipes.render(name).left), floor, name)
+            self.assertLess(self.bright(dsp.sine(dsp.seconds(0.3), pitch)), floor, f"a sine at {pitch} Hz")
+
+    def test_neither_alarm_maps_to_a_vanilla_sound(self):
+        sounds = json.loads((SOUNDS.parent.parent / "src/main/resources/assets/deepcharter/sounds.json").read_text())
+        for event, file in (("fuel.low", "alarm/fuel_low"), ("alarm.fuel_critical", "alarm/fuel_critical")):
+            self.assertEqual([{"name": f"deepcharter:{file}"}], sounds[event]["sounds"], event)
 
 
 if __name__ == "__main__":

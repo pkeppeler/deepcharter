@@ -275,7 +275,7 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A page of a chapter as a short word: {@code text:<id>:<part>}, {@code controls:<id>} or {@code
+     * A page of a chapter as a short word: {@code text:<id>:<part>}, {@code controls:<id>:<part>} or {@code
      * chapter:<id>:<visibility>}; any other page is its class name.
      */
     private static String describe(HandbookPage page) {
@@ -283,7 +283,7 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
             case HandbookPage.ChapterText text ->
                 "text:" + text.id().getPath() + ":" + text.part() + "/" + text.parts();
             case HandbookPage.ChapterControls controls ->
-                "controls:" + controls.id().getPath();
+                "controls:" + controls.id().getPath() + ":" + controls.part() + "/" + controls.parts();
             case HandbookPage.Chapter chapter -> "chapter:" + chapter.id().getPath() + ":" + chapter.visibility();
             default -> page.getClass().getSimpleName();
         };
@@ -328,7 +328,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Once meet_the_mole is full, its pages are its text, then its controls page, then its page of directives (#1414).
+     * Once meet_the_mole is full, its pages are its text, then its sheets of controls, then its page of directives
+     * (#1414).
      * While it is a preview no page of controls is bound into any chapter.
      */
     private static void aChaptersControlsPageFollowsItsTextOnlyWhenFull() {
@@ -336,8 +337,12 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                 .filter(page -> HandbookPage.chapterNumber(page) == 3)
                 .map(HandbookScreenClientTest::describe)
                 .toList();
-        List<String> expected =
-                List.of("text:meet_the_mole:1/1", "controls:meet_the_mole", "chapter:meet_the_mole:FULL");
+        List<String> expected = List.of(
+                "text:meet_the_mole:1/1",
+                "controls:meet_the_mole:1/3",
+                "controls:meet_the_mole:2/3",
+                "controls:meet_the_mole:3/3",
+                "chapter:meet_the_mole:FULL");
         require(full.equals(expected), "meet_the_mole's pages should be " + expected + ", got " + full);
         require(
                 HandbookPages.of(realChapters(), done(1)).stream()
@@ -841,7 +846,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
         }
     }
 
-    private static int handbookSlot(Inventory inventory) {
+    /** The hotbar slot of the handbook, or -1. Shared with SeatedTerminalsClientTest. */
+    static int handbookSlot(Inventory inventory) {
         for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
             if (HandbookItems.isHandbook(inventory.getItem(slot))) {
                 return slot;

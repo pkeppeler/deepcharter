@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -44,7 +45,7 @@ public class FuelSootScenario extends EvidenceScenario {
     private static void soot(TestSingleplayerContext singleplayer, float litres) {
         singleplayer.getServer().runOnServer(server -> {
             PodEntity pod = podOf(server.getPlayerList().getPlayers().getFirst());
-            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(litres, 0f, 0f)));
+            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(litres, 0f, 0f, Optional.empty())));
         });
     }
 

@@ -146,8 +146,8 @@ public class RetainedTest {
                     for (int y = -1; y <= ARENA_HEIGHT; y++) {
                         boolean shell =
                                 y == -1 || y == ARENA_HEIGHT || Math.abs(u) == HALF + 1 || Math.abs(v) == HALF + 1;
-                        // room-carver: a closed arena of its own stone shell in the overworld test structure, not layer
-                        // rock
+                        // room-carver: a closed arena of its own stone shell in the overworld test structure, not
+                        // layer rock
                         level.setBlock(
                                 origin.offset(u, y, v), (shell ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 3);
                     }
@@ -497,7 +497,13 @@ public class RetainedTest {
                 helper.succeed();
             }
         });
-        FarChunks.awaitEntityTicking(helper, level, origin, () -> made[0] = Arena.build(helper, level, origin, false));
+        // The treads drill through the arena's west wall and on, into the chunks beyond it (#1089): a pod drives up to
+        // 0.4 blocks a tick, about 48 in the 120 ticks it is watched.
+        FarChunks.awaitAllEntityTicking(
+                helper,
+                level,
+                List.of(origin, origin.west(16), origin.west(32), origin.west(48)),
+                () -> made[0] = Arena.build(helper, level, origin, false));
     }
 
     /**
@@ -586,8 +592,8 @@ public class RetainedTest {
         });
         FarChunks.awaitEntityTicking(helper, level, origin, () -> {
             made[0] = Arena.build(helper, level, origin, false);
-            // A bore of stone under the pod, so that it drills for as long as the test needs and does not fall into the
-            // void.
+            // A bore of stone under the pod, so that it drills for as long as the test needs and does not fall into
+            // the void.
             for (int u = -HALF; u <= HALF; u++) {
                 for (int v = -HALF; v <= HALF; v++) {
                     for (int y = BORE_DEPTH; y < 0; y++) {
@@ -861,10 +867,14 @@ public class RetainedTest {
 
     /**
      * The rail's figure of Prospector's Run is fixed lore: a level full of the game's own figures, or one that just lost one, still takes it.
-     * Run in the Nether, where no other figure test counts and the spawner does not tick.
+     * The fill is made, counted and discarded in one callback, so no other test sees the Nether's band full (the
+     * natural figures are
+     * counted apart from the rail's, which {@code LamplessFigureTest}'s Nether test reads). The spawner does not tick
+     * there.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void theRailsFigureIsNotHeldBackByTheFiguresOfTheCaverns(GameTestHelper helper) {
+        // cap-shared: the figures are made, counted and discarded in one callback, so no other test sees the full band.
         ServerLevel nether = ClientLight.serverLevel(helper.getLevel().getServer(), Level.NETHER);
         BlockPos spot = slot(12);
         FarChunks.awaitEntityTicking(helper, nether, spot, () -> {
