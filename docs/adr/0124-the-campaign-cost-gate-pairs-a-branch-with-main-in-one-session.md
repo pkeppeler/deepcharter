@@ -10,32 +10,41 @@ ADR 0086 held each band's marginal CPU per filled row to 1.15x `tall_layer`'s, o
 
 ## Decision
 
-- **The gate pairs.** `tools/cost-pair.sh` checks `origin/main` out into a worktree beside the branch and builds both before any reading. It then runs `CampaignCostTest`'s measured run once per tree per pair, through each tree's own `tools/cost-run.sh`, 6 rounds a run. The runs are interleaved A B B A A B B A ... (A is main), so a drift over the session falls on both trees alike, and each tree's runs go to its own pool file. Both trees measure the same regions: a round's centre depends only on its index.
-- **The statistic.** For each band and pair, the run's marginal CPU per filled row is `(mean(window) - mean(floor)) / rows`, over that run's rounds (ADR 0086's window and floor), and the pair's ratio is the branch run's over the main run's. A band is **over when the geometric mean of its pairs' ratios is above 1.05**. `tools/cost_pair.py` judges, and it needs **8 pairs**, an even number of rounds a run and as many in every run.
+- **The gate pairs.** `tools/cost-pair.sh` fetches `origin/main`, checks out the branch's **merge base** with it into a worktree beside the branch, and builds both before any reading. It then runs `CampaignCostTest`'s measured run once per tree per pair, through each tree's own `tools/cost-run.sh`, 6 rounds a run, over every band's window and floor and the reference (`tall_layer` and its floor). The runs are interleaved A B B A A B B A ... (A is the base), so a drift over the session falls on both trees alike, and each tree's runs go to its own pool file. Both trees measure the same regions: a round's centre depends only on its index.
+- **Against the merge base, not main's tip.** The pairs then measure the branch's own change. Main's tip would charge the branch for what landed on main since it branched, in either direction, and a branch that is behind would be judged on someone else's work. The body line names the base it was measured against.
+- **The statistic.** For each band and pair, the run's marginal CPU per filled row is `(mean(window) - mean(floor)) / rows`, over that run's rounds (ADR 0086's window and floor), and the pair's ratio is the branch run's over the base run's. `tools/cost_pair.py` judges, and it needs **10 pairs** (an even number), an even number of rounds a run and as many in every run. A band is **over when either holds**:
+  - the geometric mean of its pairs' ratios is above **1.05x**;
+  - the one-sided 90% lower bound of the branch runs' own ratios to `tall_layer` is above its **ceiling**: 1.40x, and layer 2's ADR 0086 ratchet ceiling (1.837x) for layer 2.
 - **A mean, not a median, over a run's rounds.** The rounds alternate the order the worlds start in, and a world reads differently in one order than the other: layer 2's floor read about 5.5 to 7 ms in the rounds in one order and about 4 ms in the other, in every run. The mean of an even number of rounds weighs both orders alike, and does so in both trees. A median of 6 picks the middle two, which can be from either order. On the same 10 pairs (below), the mean's pair scatter (sd of the log ratio) was 0.030 to 0.064 per band and the median's 0.044 to 0.084. A trimmed mean (dropping a run's lowest and highest round) was in between, 0.034 to 0.075, because it unbalances the orders too.
-- **1.05 sits halfway** between no change and a 10% regression on the log scale. The 8 pairs make both errors small at the measured scatter (below), and they are what main's 19-in-20 pass needs across all four bands at once.
-- **A new band** has no main to pair with. It is held to ADR 0086's rule on the branch's own runs: the one-sided 90% lower bound of the runs' ratios to `tall_layer` must not be over 1.15x. The branch names every window and floor and `tall_layer tall_layer_floor` to `tools/cost-pair.sh`, and the judge refuses a new band measured without them. The reference's ratio is also printed for every band when it is measured, as a tracked figure.
-- **`CampaignCostTest` no longer asserts on a cost.** It still prints each band's ratio to `tall_layer`, ADR 0086's lower bound and layer 2's ratchet, as tracked figures. Its "judged" line says "tracked, not a gate", and the measured run never fails on them.
+- **1.05 sits halfway** between no change and a 10% regression on the log scale. 10 pairs is the smallest even count at which main passed at least 19 gates in 20, over the four bands at once, in each of the two main-against-main sessions below. The first session alone allowed 8; the second, whose layer 1 scattered almost twice as much, did not.
+- **The ceiling stops creep.** 1.05x a PR lets cost grow by up to 5% per PR with no PR ever failing. The ceiling is an absolute bound on the same statistic ADR 0086 used, loose enough that the reference's swing between sessions does not reach it. Main reads layer 1 at about 1.15x to 1.22x and layer 3 at about 1.2x; 1.40x is about 15% over the dearest unratcheted band. Layer 2, already over 1.40x, keeps the ratchet ceiling it had. A band that creeps up to its ceiling fails there, whatever its pairs say.
+- **A new band** has no base to pair with. It is held to ADR 0086's 1.15x on the same lower bound, not the ceiling.
+- **A disturbed pair is measured again.** When `cost-run.sh` marks either run of a pair LOADED (a foreign process over `DEEPCHARTER_COST_MAX_LOAD` cores), both runs' readings are cut from the pools and the pair runs again, up to twice more; a pair LOADED three times stops the session (exit 3). A base run whose own test fails but wrote its readings is kept: a base older than this ADR asserts its absolute bar once its pool is full. A branch run that fails stops the session.
+- **The merge gate asks for the verdict.** A PR that changes a worldgen path (`tools/cost-paths.txt`, the one list) needs a body line `Cost pair (<sha>): every band within, N pairs against <base>`, which the tool prints on a clean tree. The merge gate (`check_cost_pair`) refuses the PR without it, or when `<sha>` is not an ancestor of the head, or when a worldgen path changed after `<sha>`. A cost the PR means to add (a new hall, a denser feature) is `Cost pair (<sha>): over, accepted: <why>`, with a reason the reviewer judges; the ceiling is not waived by it. Like the gate sweep's line, it is a prompt to measure, not proof the run happened.
+- **`CampaignCostTest` no longer asserts on a cost.** A JVM of one tree can only judge that tree's own pool, and the only statistic it has there is the ratio to `tall_layer` this ADR moves out of the gate. The verdict needs both trees' pools, so it lives in `tools/cost_pair.py`. The test still prints each band's ratio to `tall_layer`, ADR 0086's lower bound and layer 2's ratchet, as tracked figures.
 
 ## Why
 
 - **The denominator moves with the machine and the session.** A ratio to `tall_layer` measured in another JVM or another hour carries both worlds' noise, and the two do not cancel. A pair's two runs are minutes apart on one machine, so most of what moves `tall_layer` between pools moves both trees together. The scatter that is left is each run's own.
-- **Against main, not against a reference world.** What a PR has to answer is whether it made generation dearer. A branch that leaves a band alone reads 1.00x main by construction, whatever that band's ratio to a reference layer is. A band that is dear by design (layer 2, over ADR 0086's bar) is no longer re-judged on every PR.
-- **The amendment to ADR 0086 rejected ABAB pairing.** That attempt compared three pooled ratios to `tall_layer`, one per tree, so it kept the noisy denominator and paired nothing. Here each run is paired with its neighbour, and the reference is out of the statistic.
+- **Against the base, not against a reference world.** What a PR has to answer is whether it made generation dearer. A branch that leaves a band alone reads 1.00x the base by construction, whatever that band's ratio to a reference layer is. The ceiling is loose for that reason: it is there for drift over many PRs, not as a PR's test.
+- **The amendment to ADR 0086 rejected ABAB pairing.** That attempt compared three pooled ratios to `tall_layer`, one per tree, so it kept the noisy denominator and paired nothing. Here each run is paired with its neighbour, and the reference is out of the paired statistic.
 - **Rejected: recalibrating the absolute bar** from a distribution of main's pools. To pass main 19 times in 20, the bar has to sit above main's pool-to-pool spread, and the reference alone swung 13% in one day. A 10% regression then passes most of the time. The bar would also have to be measured again every time a band's cost changes on purpose.
 
 ## Consequences
 
-- A gate run is 16 runs of about 4 minutes on the 4 vCPU container below, plus both trees' builds: about 70 minutes, against ADR 0086's 20. It is opt-in, as before, and no CI job runs it. A PR that changes worldgen cost runs it on a quiet machine (one Gradle job: no other GameTest, client or build) and puts the `[cost-pair]` lines in its body.
-- A run that a foreign process disturbs is visible in its `[cost-run]` line (LOADED) and as one pair far from the others. Its effect on the geometric mean is bounded by the pair count. The first run of both sessions below was LOADED and the gate still gave the right verdict.
-- The tool measures `origin/main`'s test code against the branch's. A branch that changes the pool format or the world names breaks the pairing, and the judge refuses: pools of other worlds, heights, round sizes or round counts do not pair.
-- ADR 0086's ratchet, `BandCost.lowerBound` and `BandCost.Pool.judged` now only drive the printed tracked figures. Retiring them is a follow-up, not part of the gate.
+- A gate run is 20 runs of about 6 minutes on the 4 vCPU container below (the reference is in every run, and each run first waits for the load to fall), plus both trees' builds: about two hours, against ADR 0086's 20 minutes, and more when a pair is LOADED and runs again. That is the price of a verdict main passes 19 times in 20 at the scatter measured. It is opt-in and no CI job runs it; the merge gate only reads its line.
+- The body line's sha must be the head's ancestor with no worldgen change after it, so a worldgen PR measures last, after review fixes to its worldgen code.
+- The tool measures the base's test code against the branch's. A branch that changes the pool format or the world names breaks the pairing, and the judge refuses: pools of other worlds, heights, round sizes or round counts do not pair, and a band the branch no longer measures is refused, not passed.
+- ADR 0086's ratchet, `BandCost.lowerBound` and `BandCost.Pool.judged` now only drive the printed tracked figures; the ceiling's arithmetic is `cost_pair.lower_bound`. Retiring the Java copy is a follow-up, not part of the gate.
 
 ## Measured
 
-2026-11-28, a cloud Linux container with 4 vCPU, 15 GB and no other Gradle job. `tools/cost-pair.sh --pairs 10 --rounds 6`, with the default worlds (every band's window and floor, 289 columns a world and round), about 4 minutes a run. Both sessions ended on an earlier draft of the judge (medians, 6 pairs); every figure here is the committed `tools/cost_pair.py` run again on the same pools.
+2026-11-28 and 29, a cloud Linux container with 4 vCPU, 15 GB and no other Gradle job, 289 columns a world and round, 6 rounds a run.
 
-**Main against main.** Base `origin/main` at `8105f17`. The branch is this PR's tree at `32a1993`: the same generator, which changes only the test's log lines and the tools. 10 pairs, 20 runs, one of them LOADED.
+- **Sessions 1 and 3** (main against main, then the seeded regression) ran `tools/cost-pair.sh --pairs 10 --rounds 6` against `origin/main`'s tip, over every band's window and floor, without the reference, about 4 minutes a run. The merge base, the ceiling and the LOADED re-run came after review. They ended on an earlier draft of the judge (medians, 6 pairs); every paired figure here is the committed statistic on the same pools.
+- **Session 2** (main against main, about four hours later, on a fresh container and a newer main) ran the tool as committed at its head, at its defaults then (8 pairs, the reference in every run).
+
+**Session 1: main against main.** Base `origin/main` at `8105f17`. The branch is this PR's tree at `32a1993`: the same generator, which changes only the test's log lines and the tools. 10 pairs, one LOADED run.
 
 | Band | Geometric mean of 10 pairs | sd of log ratio | Pairs |
 |---|---|---|---|
@@ -44,12 +53,32 @@ ADR 0086 held each band's marginal CPU per filled row to 1.15x `tall_layer`'s, o
 | Layer 2 | 1.025x | 0.030 | 0.996 1.010 0.989 1.053 1.039 1.031 1.028 0.981 1.063 1.066 |
 | Layer 3 | 0.999x | 0.054 | 0.950 1.031 0.942 1.004 1.062 0.936 1.043 0.936 1.052 1.049 |
 
-- Every band is within, on all 10 pairs.
-- **Every 8-pair subset of the 10 passes (45 of 45)**, and every 6-pair subset (210 of 210). The highest band geometric mean over the 8-pair subsets is 1.035x.
-- A bootstrap of 20,000 gates of 8 pairs, drawn with replacement from these pairs, fails 0.7% of them, any band counting (6 pairs: 2.1%; 4 pairs: 5.8%). That draws around the measured means, which are up to 2.5% from 1.00, so it overstates main's false fails.
-- On a normal model centred on no change, with the measured sd, a band fails 8 pairs with probability 1.5% (surface), 0.5% (layer 3), 0.3% (layer 1) and under 0.01% (layer 2). That is at most 2.4% for the four together, so main passes at least 97.6% of gates.
+Every band is within, so the session is one passing 10-pair gate. Every 8-pair subset of the 10 passes as well (45 of 45; the highest band geometric mean 1.035x).
 
-**A seeded 10% regression.** The branch is this PR's tree at `f8a37a3` with one change, never committed: `ZoneFillFeature.place` spins for 2.8 µs of its thread's CPU per layer 1 row it fills (a layer 1 window has 192 such rows a column and its floor 16). Base `origin/main` at `8105f17`, 10 pairs, one LOADED run (the first, as above).
+**Session 2: main against main, another hour.** Base the merge base `3310c5f` (`origin/main`, after #1552); branch this PR at `5f44933`, the same generator. 8 pairs; pair 1 had a LOADED run and was cut and measured again.
+
+| Band | Geometric mean of 8 pairs | sd of log ratio | Pairs | `tall_layer` ratio, lower bound, ceiling |
+|---|---|---|---|---|
+| Surface | 1.014x | 0.057 | 0.969 1.065 0.920 1.033 1.103 0.983 1.032 1.016 | 0.672x, 0.662x, 1.40x |
+| Layer 1 | 0.995x | 0.095 | 1.157 1.106 0.950 1.030 0.970 0.993 0.870 0.918 | 1.270x, 1.236x, 1.40x |
+| Layer 2 | 1.004x | 0.055 | 1.051 0.997 0.927 1.108 0.965 1.006 0.972 1.021 | 1.542x, 1.511x, 1.837x |
+| Layer 3 | 0.983x | 0.061 | 1.007 1.087 0.965 1.024 0.985 0.893 0.921 0.996 | 1.162x, 1.150x, 1.40x |
+
+Every band is within, on both rules: one passing gate. Layer 1 scattered almost twice as much as in session 1, and its pairs fell across the session (1.157 first, 0.870 and 0.918 last), a drift A B B A spreads but does not remove.
+
+**The false-fail rate.** A bootstrap of 20,000 gates, drawn with replacement from a session's pairs, a gate failing when any of the four bands is over 1.05x:
+
+| Pairs a gate | Session 1 (10 pairs) | Session 2 (8 pairs) | Both (18 pairs) | Both, each band's pairs centred on 1.00 |
+|---|---|---|---|---|
+| 8 | 0.7% | 7.9% | 2.0% | 3.8% |
+| 10 | 0.3% | 5.0% | 0.9% | 2.1% |
+| 12 | 0.1% | 3.0% | 0.4% | 1.2% |
+
+- At 10 pairs, main fails 0.9% of gates on the two sessions' pairs together, and 5.0% on session 2's alone, the worse of the two hours. That is the rate of two sessions of 18 pairs in all, on one kind of machine, for the four bands at once; a noisier machine or hour fails more.
+- The centred column takes out each band's measured offset from 1.00 (up to 2.5%), which may be noise or a real difference between the trees' JVMs.
+- 8 pairs, which session 1 alone allowed, fails 7.9% of gates at session 2's scatter, more than one in 20. 12 pairs would cost another 25 minutes for about half the false fails.
+
+**Session 3: a seeded 10% regression.** The branch is this PR's tree at `f8a37a3` with one change, never committed: `ZoneFillFeature.place` spins for 2.8 µs of its thread's CPU per layer 1 row it fills (a layer 1 window has 192 such rows a column and its floor 16). Base `origin/main` at `8105f17`, 10 pairs, one LOADED run (the first).
 
 | Band | Geometric mean of 10 pairs | sd of log ratio | Pairs |
 |---|---|---|---|
@@ -58,11 +87,11 @@ ADR 0086 held each band's marginal CPU per filled row to 1.15x `tall_layer`'s, o
 | Layer 2 | 1.002x | 0.035 | 0.960 1.038 1.018 1.005 1.000 1.037 0.987 1.054 0.977 0.947 |
 | Layer 3 | 1.010x | 0.040 | 0.980 1.091 1.025 1.033 0.959 1.027 1.021 1.029 0.962 0.980 |
 
-- The gate fails it on layer 1 alone (pooled marginal 0.0510 against main's 0.0460 ms per column per row), and the bands the seed does not touch stay within.
-- **Every 8-pair subset of the 10 fails (45 of 45)**, the lowest at 1.092x, as does every 6-pair subset (210 of 210, the lowest at 1.074x).
-- A bootstrap of 20,000 gates of 8 pairs fails 99.8% of them. On the normal model with the measured sd, a band truly at 1.10x fails 8 pairs with probability 99.4%.
+- The 10-pair gate fails it on layer 1 alone (pooled marginal 0.0510 against main's 0.0460 ms per column per row), and the bands the seed does not touch stay within.
+- A bootstrap of 20,000 gates of 10 pairs fails 99.9% of them; every 8-pair subset of the 10 fails too (45 of 45, the lowest at 1.092x).
+- On a normal model, a band truly at 1.10x fails 10 pairs with probability 99.8% at this session's scatter (sd 0.052), and 94% at session 2's layer 1 scatter (0.095), the worst measured.
 - The seed was set from a first try at 5 µs a row, which read 1.181x over 3 pairs (1.203, 1.163, 1.178): a spinning worker costs the machine more than its own CPU time. 2.8 µs is that try scaled to 10%.
 
-The first run of both sessions was LOADED, by a Java process outside the run at about 240% of a core, and no later run was. The build that `tools/cost-pair.sh` runs just before it is the likely source; the gate passed and failed as it should with it in.
+**LOADED runs.** The first run of all three sessions was LOADED, by a Java process outside the run at about 240% of a core, and no later run was; the build `tools/cost-pair.sh` runs just before it is the likely source. Sessions 1 and 3 kept that run and still gave the right verdicts; session 2's tool cut the pair and measured it again.
 
 Analysis scripts and the pools are not committed: the pools are machine data, and the numbers above are what they gave.

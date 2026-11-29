@@ -12,6 +12,8 @@ refuse() {
 source "$(dirname "${BASH_SOURCE[0]}")/gh-rest.sh"
 # shellcheck source=gate-paths.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-paths.sh"
+# shellcheck source=cost-paths.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cost-paths.sh"
 
 pr_field() { pr_get "$pr" "$1"; }
 
@@ -164,6 +166,44 @@ check_gate_sweep() {
     || refuse "has a 'Gate sweep ($swept)' line for a commit that is not an ancestor of the head $sha (compare: $status): the branch was rebased or reset since the sweep; run tools/gate-sweep.sh $pr again and update the line"
 }
 
+# A PR that changes worldgen (tools/cost-paths.txt says which paths) must carry the paired cost gate's verdict (ADR 0124): a
+# body line `Cost pair (<sha>): every band within, N pairs against <base sha>` as tools/cost-pair.sh prints it, or, for a
+# cost the PR means to add, `Cost pair (<sha>): over, accepted: <why>` with a reason of three words or more for the reviewer
+# to judge. <sha> is the head the gate measured; it must be an ancestor of (or be) the current head, and no worldgen path
+# may change between the two. The line is a prompt to measure, not proof the run happened. A PR numbered below
+# COST_PAIR_FIRST_PR was open before the rule and is exempt. Needs $pr_files, $pr, $sha and $body.
+COST_PAIR_FIRST_PR=1738
+check_cost_pair() {
+  local cost_file= path previous line measured verdict answer status
+  [[ $pr -ge $COST_PAIR_FIRST_PR ]] || return 0
+  while IFS=$'\t' read -r _ path previous; do
+    if is_cost_path "$path"; then cost_file=$path; break; fi
+    if is_cost_path "$previous"; then cost_file=$previous; break; fi
+  done <<<"$pr_files"
+  [[ -n $cost_file ]] || return 0
+  line=$(grep -E '^Cost pair \([0-9a-f]{7,40}\): ' <<<"$body" | head -1 | tr -d '\r' || true)
+  measured=$(sed -nE 's/^Cost pair \(([0-9a-f]{7,40})\): .*/\1/p' <<<"$line")
+  verdict=${line#*): }
+  verdict=${verdict%%[[:space:].]}
+  if [[ ! $verdict =~ ^every\ band\ within,\ [0-9]+\ pairs\ against\ [0-9a-f]{7,40}$ ]] \
+    && ! { [[ $verdict =~ ^over,\ accepted:\ ([^\<].*)$ ]] && [[ $(wc -w <<<"${BASH_REMATCH[1]}") -ge 3 ]]; }; then
+    measured=
+  fi
+  [[ -n $measured ]] \
+    || refuse "changes worldgen ($cost_file) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>' or 'Cost pair (<sha>): over, accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints"
+  # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
+  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files[]?.filename)' 2>/dev/null) || answer=
+  status=$(head -1 <<<"$answer")
+  [[ -n $status ]] \
+    || refuse "has a 'Cost pair ($measured)' line, but that sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/cost-pair.sh again and update the line"
+  [[ $status == identical || $status == ahead ]] \
+    || refuse "has a 'Cost pair ($measured)' line for a commit that is not an ancestor of the head $sha (compare: $status): run tools/cost-pair.sh again at the head and update the line"
+  while IFS= read -r path; do
+    ! is_cost_path "$path" \
+      || refuse "has a 'Cost pair ($measured)' line, but the worldgen path $path changed after it: run tools/cost-pair.sh again at the head and update the line"
+  done < <(tail -n +2 <<<"$answer")
+}
+
 # All the body and label checks, for a caller that does not need them interleaved with others
 # (tools/mark-review-passed.sh). Needs $sha.
 check_pr_body_and_labels() {
@@ -175,4 +215,5 @@ check_pr_body_and_labels() {
   check_map_fresh
   check_px_review
   check_gate_sweep
+  check_cost_pair
 }

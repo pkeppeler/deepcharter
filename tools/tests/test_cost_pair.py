@@ -47,15 +47,15 @@ def layer1(*values, reference=0.05):
 
 class CostPairTest(unittest.TestCase):
     def test_equal_trees_are_within(self):
-        lines, over = c.judge(pool("a", layer1(*[0.06] * 8)), pool("b", layer1(*[0.06] * 8)))
+        lines, over = c.judge(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10)))
         self.assertFalse(over)
         self.assertIn("1.000x the base", lines[0])
         self.assertIn("tall_layer ratio 1.200x pooled, at least 1.200x of the 1.400x ceiling (within)", lines[0])
 
     def test_the_geometric_mean_of_the_pairs_is_judged(self):
-        base = pool("a", layer1(*[0.06] * 8))
+        base = pool("a", layer1(*[0.06] * 10))
         # Pairs read 1.0 and 1.12 in turn: geometric mean sqrt(1.12) = 1.058, over 1.05.
-        branch = pool("b", layer1(*[0.06, 0.0672] * 4))
+        branch = pool("b", layer1(*[0.06, 0.0672] * 5))
         lines, over = c.judge(base, branch)
         self.assertTrue(over)
         self.assertIn(f"{math.sqrt(1.12):.3f}x", lines[0])
@@ -63,20 +63,20 @@ class CostPairTest(unittest.TestCase):
         self.assertFalse(within)
 
     def test_a_pair_is_its_own_runs_whatever_the_level_of_another_pair(self):
-        # The machine is 20% slower for pairs 5 to 8; each pair's two runs see the same machine, so the bands match.
-        runs = [{L1: 0.06, REF: 0.05}] * 4 + [{L1: 0.072, REF: 0.06}] * 4
+        # The machine is 20% slower for pairs 6 to 10; each pair's two runs see the same machine, so the bands match.
+        runs = [{L1: 0.06, REF: 0.05}] * 5 + [{L1: 0.072, REF: 0.06}] * 5
         _, over = c.judge(pool("a", runs), pool("b", runs))
         self.assertFalse(over)
 
     def test_a_ten_percent_slower_band_is_over(self):
-        lines, over = c.judge(pool("a", layer1(*[0.06] * 8)), pool("b", layer1(*[0.066] * 8)))
+        lines, over = c.judge(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.066] * 10)))
         self.assertTrue(over)
         self.assertIn("1.100x", lines[0])
         self.assertTrue(lines[0].endswith("(over)"))
 
     def test_a_band_over_its_ceiling_is_over_however_it_pairs(self):
         # Layer 1 at 1.5x the reference in both trees: no change against main, but over the 1.40x ceiling.
-        dear = layer1(*[0.075] * 8)
+        dear = layer1(*[0.075] * 10)
         lines, over = c.judge(pool("a", dear), pool("b", dear))
         self.assertTrue(over)
         self.assertIn("1.000x the base", lines[0])
@@ -84,48 +84,48 @@ class CostPairTest(unittest.TestCase):
 
     def test_the_ceiling_is_judged_on_the_runs_lower_bound(self):
         # Runs at 1.2x and 1.6x the reference in turn: the mean 1.4x is over the ceiling, but the runs disagree.
-        runs = layer1(*[0.06, 0.08] * 4)
+        runs = layer1(*[0.06, 0.08] * 5)
         _, over = c.judge(pool("a", runs), pool("b", runs))
         self.assertFalse(over)
 
     def test_a_ratcheted_band_has_its_own_ceiling(self):
-        heights_runs = [{"campaign_layer_2": 0.08, REF: 0.05}] * 8
+        heights_runs = [{"campaign_layer_2": 0.08, REF: 0.05}] * 10
         lines, over = c.judge(pool("a", heights_runs), pool("b", heights_runs))
         self.assertFalse(over)
         self.assertIn("at least 1.600x of the 1.837x ceiling (within)", lines[0])
 
     def test_too_few_pairs_are_not_judged(self):
-        with self.assertRaisesRegex(c.Unjudged, "6 pairs; the gate judges 8"):
-            c.judge(pool("a", layer1(*[0.06] * 6)), pool("b", layer1(*[0.06] * 6)))
+        with self.assertRaisesRegex(c.Unjudged, "8 pairs; the gate judges 10"):
+            c.judge(pool("a", layer1(*[0.06] * 8)), pool("b", layer1(*[0.06] * 8)))
 
     def test_an_odd_number_of_pairs_is_not_judged(self):
-        with self.assertRaisesRegex(c.Unjudged, "9 pairs: an even number"):
-            c.judge(pool("a", layer1(*[0.06] * 9)), pool("b", layer1(*[0.06] * 9)))
+        with self.assertRaisesRegex(c.Unjudged, "11 pairs: an even number"):
+            c.judge(pool("a", layer1(*[0.06] * 11)), pool("b", layer1(*[0.06] * 11)))
 
     def test_pools_of_other_run_counts_do_not_pair(self):
-        with self.assertRaisesRegex(c.Unjudged, "10 and 8 runs"):
-            c.judge(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 8)))
+        with self.assertRaisesRegex(c.Unjudged, "12 and 10 runs"):
+            c.judge(pool("a", layer1(*[0.06] * 12)), pool("b", layer1(*[0.06] * 10)))
 
     def test_unequal_rounds_are_not_judged(self):
         with self.assertRaisesRegex(c.Unjudged, "rounds across the runs"):
-            c.judge(pool("a", layer1(*[0.06] * 8), rounds=2), pool("b", layer1(*[0.06] * 8), rounds=4))
+            c.judge(pool("a", layer1(*[0.06] * 10), rounds=2), pool("b", layer1(*[0.06] * 10), rounds=4))
 
     def test_an_odd_number_of_rounds_is_not_judged(self):
         with self.assertRaisesRegex(c.Unjudged, "odd number of rounds"):
-            c.judge(pool("a", layer1(*[0.06] * 8), rounds=3), pool("b", layer1(*[0.06] * 8), rounds=3))
+            c.judge(pool("a", layer1(*[0.06] * 10), rounds=3), pool("b", layer1(*[0.06] * 10), rounds=3))
 
     def test_a_band_of_another_height_in_the_branch_is_not_judged(self):
         taller = dict(HEIGHTS, campaign_layer_1=208)
         with self.assertRaisesRegex(c.Unjudged, "campaign_layer_1 is 192 rows in the base and 208 in the branch"):
-            c.judge(pool("a", layer1(*[0.06] * 8)), pool("b", layer1(*[0.06] * 8), heights=taller))
+            c.judge(pool("a", layer1(*[0.06] * 10)), pool("b", layer1(*[0.06] * 10), heights=taller))
 
     def test_a_band_the_branch_lost_is_not_judged(self):
-        base = pool("a", [{L1: 0.06, "campaign_layer_2": 0.08, REF: 0.05}] * 8)
+        base = pool("a", [{L1: 0.06, "campaign_layer_2": 0.08, REF: 0.05}] * 10)
         with self.assertRaisesRegex(c.Unjudged, "no readings of campaign_layer_2"):
-            c.judge(base, pool("b", layer1(*[0.06] * 8)))
+            c.judge(base, pool("b", layer1(*[0.06] * 10)))
 
     def test_a_branch_without_the_reference_is_not_judged(self):
-        bare = [{L1: 0.06}] * 8
+        bare = [{L1: 0.06}] * 10
         with self.assertRaisesRegex(c.Unjudged, "no tall_layer"):
             c.judge(pool("a", bare), pool("b", bare))
 
@@ -133,7 +133,7 @@ class CostPairTest(unittest.TestCase):
         # Every run reads each world 15% dearer in its odd rounds; the mean of an even number weighs both alike.
         def skewed(tree):
             out = []
-            for r in readings(tree, layer1(*[0.06] * 8), rounds=4):
+            for r in readings(tree, layer1(*[0.06] * 10), rounds=4):
                 odd = sum(1 for o in out if (o.run, o.world) == (r.run, r.world)) % 2 == 0
                 out.append(c.Reading(r.run, r.tree, r.columns, r.world, r.height, r.cpu * (1.15 if odd else 1.0)))
             return c.Pool(tree, out)
@@ -148,11 +148,11 @@ class CostPairTest(unittest.TestCase):
             c.Pool("base", mixed)
 
     def test_a_new_band_is_held_to_the_reference_bar(self):
-        base = pool("a", [{REF: 0.05}] * 8)
-        lines, over = c.judge(base, pool("b", layer1(*[0.05] * 8)))
+        base = pool("a", [{REF: 0.05}] * 10)
+        lines, over = c.judge(base, pool("b", layer1(*[0.05] * 10)))
         self.assertFalse(over)
         self.assertIn("campaign_layer_1: new band", lines[0])
-        _, over = c.judge(base, pool("b", layer1(*[0.06] * 8)))
+        _, over = c.judge(base, pool("b", layer1(*[0.06] * 10)))
         self.assertTrue(over)
 
     def test_the_lower_bound_takes_the_t_of_ten_or_more_runs(self):
@@ -168,7 +168,7 @@ class CostPairTest(unittest.TestCase):
             files = []
             for name, value in (("a", 0.06), ("b", 0.066)):
                 path = Path(tmp) / f"{name}.tsv"
-                rows = readings(name, layer1(*[value] * 8))
+                rows = readings(name, layer1(*[value] * 10))
                 path.write_text(
                     "".join(f"{r.run}\t{r.tree}\t{r.columns}\t{r.world}\t{r.height}\t{r.cpu}\n" for r in rows),
                     encoding="utf-8")

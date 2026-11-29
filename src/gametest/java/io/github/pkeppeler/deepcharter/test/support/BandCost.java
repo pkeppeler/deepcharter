@@ -18,8 +18,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The arithmetic of the campaign cost gate (ADR 0086): each band's marginal CPU per filled row, against {@code tall_layer}'s, on
- * medians pooled over every round of {@value #RUNS} runs. {@code CampaignCostTest} measures the worlds and asserts;
+ * The arithmetic of ADR 0086's ratios: each band's marginal CPU per filled row, against {@code tall_layer}'s, on
+ * medians pooled over every round of {@value #RUNS} runs. Since ADR 0124 they are tracked, not a gate:
+ * {@code CampaignCostTest} measures the worlds and prints them, and the gate is {@code tools/cost-pair.sh}.
  * {@code BandCostTest} checks this on made-up readings.
  */
 public final class BandCost {

@@ -33,7 +33,7 @@ from pathlib import Path
 # A band of the branch may cost at most this many times the base's, per filled row (geometric mean over the pairs).
 LIMIT = 1.05
 # The pairs the gate needs before it judges. Detection odds and the false-fail rate for this count: ADR 0124.
-PAIRS = 8
+PAIRS = 10
 # ADR 0086's bar on the reference ratio, which only a new band is still held to.
 BAR = 1.15
 # The absolute ceiling on a band's ratio to the reference: about 15% over the dearest unratcheted band on main (layer

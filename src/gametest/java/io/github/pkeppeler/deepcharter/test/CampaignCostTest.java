@@ -441,8 +441,8 @@ public class CampaignCostTest {
     private static void report(GameTestHelper helper, Map<String, List<Measurement>> results) {
         String tree = tree();
         LOGGER.info(
-                "[campaign-cost] {} columns per world and round, run {} of tree {}; gate (ADR 0086): each band's CPU per filled"
-                        + " row at most {}x {}'s, or its ratchet",
+                "[campaign-cost] {} columns per world and round, run {} of tree {}; tracked, not a gate (ADR 0124):"
+                        + " each band's CPU per filled row against {}x {}'s, or its ratchet",
                 ColumnCost.measuredColumns(),
                 RUN,
                 tree,
