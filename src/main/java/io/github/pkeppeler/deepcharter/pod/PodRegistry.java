@@ -26,7 +26,7 @@ public final class PodRegistry {
 
     /**
      * Seats are Java, not look data, because the server places passengers and a dedicated server has no models. Each
-     * one is the {@code seat_*} bone of the chassis model, in blocks: the rider's feet sit at the bone's pivot, which is
+     * one is the {@code seat_*} bone of the chassis model, in blocks: the rider's feet sit at the bone's pivot,
      * {@link #SEAT_FEET} up, so its hips rest on the cab's floor, and far enough back that its legs end under the dash.
      * {@code PodSeatsClientTest} holds the two together; ADR 0040 and ADR 0127.
      */
