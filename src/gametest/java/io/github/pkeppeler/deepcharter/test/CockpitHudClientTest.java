@@ -626,8 +626,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             throw new AssertionError("A stranded pod's warning is a row of the plate, got " + rows);
         }
         if (rows.stream()
-                .anyMatch(
-                        row -> row.contains("hud.deepcharter.pod.hull") || row.contains("hud.deepcharter.pod.fuel"))) {
+                .anyMatch(row -> row.contains("hud.deepcharter.pod.hull")
+                        || row.contains("hud.deepcharter.pod.fuel")
+                        || row.contains("hud.deepcharter.pod.burns_pump")
+                        || row.contains("hud.deepcharter.pod.burns_solid"))) {
             throw new AssertionError("The four values are in the tally, not listed again, got " + rows);
         }
         singleplayer.getServer().runOnServer(server -> {
@@ -1645,7 +1647,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 .stream()
                 .map(line -> ((TranslatableContents) line.text().getContents()).getKey())
                 .toList());
-        for (String key : Stream.of("hull", "fuel", "cargo", "depth")
+        // The fuel line with fuel in the tank also says what burns (#1438): pump fuel here.
+        for (String key : Stream.of("hull", "burns_pump", "cargo", "depth")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .toList()) {
             if (!keys.contains(key)) {
