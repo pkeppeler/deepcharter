@@ -237,7 +237,7 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
                 PodStatusHud.readout(ClientSession.player(client), pod));
     }
 
-    /** The plate never has a row of what burns: the FUEL tab names it, and a row would push the plate over the hotbar. */
+    /** The plate never has a row of what burns: the FUEL tab names it, and a row would push it over the hotbar. */
     private static List<String> plateProblems(Minecraft client) {
         List<CockpitHud.Row> rows = rows(client);
         return rows.stream().anyMatch(row -> FUEL_KEYS.contains(key(row.first().text())))

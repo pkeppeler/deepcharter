@@ -47,9 +47,9 @@ public final class PodStatusHud {
     }
 
     /**
-     * The pod's own lines: the four values, the fuel's saying what the engine burns ({@link Kind#BASE}), then the slag the lining has,
-     * and whether the pod is stranded (#963). The hull is shown as points out of the most the pod's parts allow: the
-     * client works the maximum out itself, from the synced component state ({@link
+     * The pod's own lines: the four values, the fuel's saying what the engine burns ({@link Kind#BASE}), then the slag
+     * the lining has, and whether the pod is stranded (#963). The hull is shown as points out of the most the pod's
+     * parts allow: the client works the maximum out itself, from the synced component state ({@link
      * io.github.pkeppeler.deepcharter.pod.PodComponents#STATE}).
      */
     private static List<Line> statusLines(PodEntity pod) {
