@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
@@ -35,7 +36,7 @@ public final class HandbookControls {
 
         /** A line that names no key. */
         Row(String name) {
-            this(name, List.of());
+            this(name, List.of(), List.of());
         }
     }
 
@@ -76,6 +77,16 @@ public final class HandbookControls {
                             // The drive sheet is full at the smallest GUI, so the boost is told here (#1276).
                             new Row("sprint", List.of(options -> options.keySprint, options -> options.keyUp)))),
             new Sheet("cockpit", List.of(new Row("readouts"))),
+            new Sheet(
+                    "fuel_tab",
+                    List.of(
+                            new Row("burning"),
+                            new Row(
+                                    "names",
+                                    List.of(),
+                                    CockpitHud.SHORT_KEYS.stream()
+                                            .<Supplier<Object>>map(key -> () -> Component.translatable(key))
+                                            .toList()))),
             new Sheet("seat", List.of(new Row("terminal", List.of(options -> options.keyUse)))),
             new Sheet(
                     "drive",

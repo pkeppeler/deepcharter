@@ -626,8 +626,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             throw new AssertionError("A stranded pod's warning is a row of the plate, got " + rows);
         }
         if (rows.stream()
-                .anyMatch(
-                        row -> row.contains("hud.deepcharter.pod.hull") || row.contains("hud.deepcharter.pod.fuel"))) {
+                .anyMatch(row -> row.contains("hud.deepcharter.pod.hull")
+                        || row.contains("hud.deepcharter.pod.fuel")
+                        || row.contains("hud.deepcharter.pod.burns_pump")
+                        || row.contains("hud.deepcharter.pod.burns_solid"))) {
             throw new AssertionError("The four values are in the tally, not listed again, got " + rows);
         }
         singleplayer.getServer().runOnServer(server -> {
@@ -1041,10 +1043,13 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 .map(contents -> ((TranslatableContents) contents).getKey())
                 .collect(Collectors.toSet());
         Set<String> expected = new TreeSet<>(PodStatusHud.KINDS.keySet());
-        // The plain HUD's four lines; the plate shows the same four values as its tally (tally_*).
+        // The plain HUD's four lines; the plate shows the same four values as its tally (tally_*), and the FUEL tab
+        // what the fuel line says burns (#1438).
         expected.removeAll(Set.of(
                 "hud.deepcharter.pod.hull",
                 "hud.deepcharter.pod.fuel",
+                "hud.deepcharter.pod.burns_pump",
+                "hud.deepcharter.pod.burns_solid",
                 "hud.deepcharter.pod.cargo",
                 "hud.deepcharter.pod.depth"));
         expected.add("hud.deepcharter.pod.signal_failing");
@@ -1513,9 +1518,14 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 problems.add(where + ": the " + name + " title " + Arrays.toString(title)
                         + " covers the scanner window or the room under the altimeter's recess");
             }
-            if (box.width() - font.width(gauge.title()) < look.iconWidth() + look.iconGap()
-                    || box.height() < look.titleTextHeight()) {
-                problems.add(where + ": the " + name + " title's tab does not hold its icon and title");
+            // The FUEL tab names what burns (#1438): it must hold the widest of the titles it can show.
+            List<Component> titles = gauge == CockpitHud.Meter.FUEL ? CockpitHud.fuelTitles() : List.of(gauge.title());
+            for (Component text : titles) {
+                if (box.width() - font.width(text) < look.iconWidth() + look.iconGap()
+                        || box.height() < look.titleTextHeight()) {
+                    problems.add(where + ": the " + name + " title's tab does not hold its icon and '"
+                            + text.getString() + "'");
+                }
             }
             for (int[] other : placed) {
                 if (overlap(new int[] {title[0] - 1, title[1], title[2] + 1, title[3]}, other)) {
@@ -1637,7 +1647,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 .stream()
                 .map(line -> ((TranslatableContents) line.text().getContents()).getKey())
                 .toList());
-        for (String key : Stream.of("hull", "fuel", "cargo", "depth")
+        // The fuel line with fuel in the tank also says what burns (#1438): pump fuel here.
+        for (String key : Stream.of("hull", "burns_pump", "cargo", "depth")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .toList()) {
             if (!keys.contains(key)) {
