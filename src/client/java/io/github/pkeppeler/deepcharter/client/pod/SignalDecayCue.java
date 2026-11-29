@@ -13,8 +13,8 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 
 /**
  * What the signal decay (#502) sounds like to the pilot, which is the one thing the decay does not take away: a crackle on the line that comes faster the deeper the pod
- * is, a heartbeat when the cab goes dark, and, while the decay is on and the hull is low, the hull alarm. A pilot who has lost every readout still hears that the hull is
- * going and that something is on the line.
+ * is, and a heartbeat when the cab goes dark. A pilot who has lost every readout still hears that something is on the line, and the hull alarm
+ * ({@link HullAlarmCue}, which sounds everywhere) that the hull is going.
  */
 public final class SignalDecayCue {
     private static final float QUIET = 0.4f;
@@ -22,7 +22,6 @@ public final class SignalDecayCue {
     private static final float HIGH_PITCH = 1.1f;
 
     private static int sinceCrackle;
-    private static int sinceAlarm;
     private static boolean dark;
 
     private SignalDecayCue() {}
@@ -44,8 +43,7 @@ public final class SignalDecayCue {
             reset();
             return;
         }
-        CockpitLook look = CockpitLook.current();
-        DecayLook decay = look.decay();
+        DecayLook decay = CockpitLook.current().decay();
         long seed = pod.getUUID().getLeastSignificantBits();
         if (intensity >= 1 && !dark) {
             client.getSoundManager().play(SimpleSoundInstance.forUI(DeepSound.POD_SIGNAL_LOST.event(), 1.0f));
@@ -63,17 +61,10 @@ public final class SignalDecayCue {
                             (float) (LOW_PITCH + (HIGH_PITCH - LOW_PITCH) * intensity),
                             (float) (QUIET + (1 - QUIET) * intensity)));
         }
-        if (pod.maxHull() > 0
-                && pod.hull() / pod.maxHull() <= look.hullLowFraction()
-                && ++sinceAlarm >= decay.alarmTicks()) {
-            sinceAlarm = 0;
-            client.getSoundManager().play(SimpleSoundInstance.forUI(DeepSound.ALARM_HULL_CRITICAL.event(), 1.0f));
-        }
     }
 
     private static void reset() {
         sinceCrackle = 0;
-        sinceAlarm = 0;
         dark = false;
     }
 }

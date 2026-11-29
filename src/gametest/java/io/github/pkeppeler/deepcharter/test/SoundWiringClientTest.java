@@ -7,6 +7,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -16,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -305,6 +307,34 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     heard,
                     "alarm.fuel_critical at the urgent level",
                     client -> heard.count("alarm.fuel_critical") > klaxons);
+
+            // #1664: the hull alarm. The pod's hull has been full since the pilot sat down, and the alarm sounds on
+            // the first tick of a low hull, so none has sounded yet.
+            require(heard.count("alarm.hull_critical") == 0, "a full hull sounded the hull alarm");
+            // Under the low fraction, on the surface, far from any layer floor (no signal decay), it sounds.
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+                pod.setHull(pod.maxHull() * 0.2f);
+            });
+            await(
+                    context,
+                    heard,
+                    "alarm.hull_critical at a fifth of the hull, away from any floor",
+                    client -> client.player != null
+                            && client.player.getVehicle() instanceof PodEntity pod
+                            && SignalDecay.intensity(pod) == 0
+                            && heard.count("alarm.hull_critical") > 0);
+            // Exactly at the fraction the hull gauge warns from, it still sounds.
+            long hullAlarms = heard.count("alarm.hull_critical");
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+                pod.setHull(pod.maxHull() * (float) CockpitLook.current().hullLowFraction());
+            });
+            await(
+                    context,
+                    heard,
+                    "alarm.hull_critical at the low fraction",
+                    client -> heard.count("alarm.hull_critical") > hullAlarms);
             singleplayer
                     .getServer()
                     .runOnServer(server ->

@@ -608,6 +608,24 @@ def fuel_critical():
     return dsp.normalize(dsp.widen(pulse + gap, 4), 0.85)
 
 
+def hull_critical():
+    """The low-hull alarm (#1664): a 0.3 s whoop, a square sweeping down from 1.5 kHz to 420 Hz over a square an octave under it, rattled and hard-driven.
+
+    Unlike the fuel buzzers (saws that hold a pitch), it falls, so a pilot tells the two apart without looking. `HullAlarm` repeats it
+    faster as the hull empties, every 8 ticks at the fastest, so the whole whoop is shorter than that.
+    """
+    count = dsp.seconds(0.3)
+    freqs = [1500.0 * (420.0 / 1500.0) ** (i / count) for i in range(count)]
+    voices = []
+    for ratio, level in ((1.0, 1.0), (0.5, 0.6)):
+        phases = dsp.phase_of([f * ratio for f in freqs])
+        voices.append([level if (p / dsp.TAU) % 1.0 < 0.5 else -level for p in phases])
+    rattle = [0.55 + 0.45 * v for v in dsp.sine(count, 34)]
+    raw = dsp.times(dsp.plus(*voices), rattle)
+    harsh = dsp.filt(dsp.shape(raw, 6), "hp", 260, 0.7)
+    return dsp.normalize(dsp.widen(dsp.fade(harsh, 0.003, 0.03), 4), 0.85)
+
+
 def rest():
     """Three seconds of silence: the placeholder of the layers' music slots, so the drone beds are all a layer plays until a score is dropped in."""
     count = dsp.seconds(3.0)
@@ -652,6 +670,7 @@ RECIPES = {
     "layer/cave_in": cave_in,
     "alarm/fuel_low": fuel_low,
     "alarm/fuel_critical": fuel_critical,
+    "alarm/hull_critical": hull_critical,
     "music/rest": rest,
     "continuity/needle": needle,
     "continuity/lamp_out": lamp_out,

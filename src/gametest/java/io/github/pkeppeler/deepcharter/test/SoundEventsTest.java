@@ -51,6 +51,7 @@ public class SoundEventsTest {
             "song.dark",
             "fuel.low",
             "alarm.fuel_critical",
+            "alarm.hull_critical",
             "continuity.laugh",
             "continuity.needle",
             "continuity.lamp_out",
