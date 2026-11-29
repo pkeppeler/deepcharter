@@ -147,7 +147,7 @@ public final class HandbookControls {
             new ChapterSheets(
                     "every_sale_counts",
                     List.of(new Sheet("cargo", List.of(new Row("dump_stack", List.of(options -> options.keyDrop)))))),
-            new ChapterSheets("seeing_below", List.of(new Sheet("scanner", List.of(new Row("on"), new Row("reach"))))),
+            new ChapterSheets("seeing_below", List.of(new Sheet("scanner", List.of(new Row("on"))))),
             new ChapterSheets(
                     "staying_safe",
                     List.of(

@@ -352,13 +352,16 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         return normal(String.join(" ", texts));
     }
 
-    /** {@code template} as drawn: each {@code %s} a bound key's name in brackets, any run of spaces one space. */
+    /**
+     * {@code template} as drawn: each slot ({@code %s} or {@code %1$s}) a bound key's name in brackets or a tuned value
+     * with no space in it, any run of spaces one space.
+     */
     private static Pattern filled(String template) {
         List<String> parts = new ArrayList<>();
-        for (String part : normal(template).split("%s", -1)) {
+        for (String part : normal(template).split("%(\\d+\\$)?s", -1)) {
             parts.add(Pattern.quote(part));
         }
-        return Pattern.compile(String.join("\\[[^\\]]+\\]", parts));
+        return Pattern.compile(String.join("(?:\\[[^\\]]+\\]|[^\\s\\[]+)", parts));
     }
 
     /**
