@@ -143,6 +143,10 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
         // (FirstTierPartsCostTest prices it against the old $200: two stock layer 1 runs); tiers 2 ($500) and 3
         // ($1,250) are priced with the other parts' tiers 2 and 3.
         tracks.put(ComponentTrack.CONSOLE, new Tiers(List.of(1f, 0.6f, 0.3f, 0f), List.of(0L, 0L, 500L, 1250L)));
+        // Invented (#1676): the wreck locator has no stock part. Its value is the tier number; each tier's reach and
+        // what it finds are in WreckTuning. Tier 1 is crafted; tier 2, which finds any charter's wreck, is $750,
+        // between the tier 2 scanner ($500) and the sounder's tier 2 ($1,000): one salvaged hold pays it back.
+        tracks.put(ComponentTrack.LOCATOR, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 0L, 750L)));
         return tracks;
     }
 }
