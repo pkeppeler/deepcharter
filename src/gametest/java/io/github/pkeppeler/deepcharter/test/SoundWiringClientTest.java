@@ -7,7 +7,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
-import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -324,17 +323,21 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                             && client.player.getVehicle() instanceof PodEntity pod
                             && SignalDecay.intensity(pod) == 0
                             && heard.count("alarm.hull_critical") > 0);
-            // Exactly at the fraction the hull gauge warns from, it still sounds.
+            // Nearly empty, it keeps sounding (HullAlarmTest pins the pace and the edge at the low fraction).
             long hullAlarms = heard.count("alarm.hull_critical");
-            singleplayer.getServer().runOnServer(server -> {
-                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
-                pod.setHull(pod.maxHull() * (float) CockpitLook.current().hullLowFraction());
-            });
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
+                            .setHull(1f));
             await(
                     context,
                     heard,
-                    "alarm.hull_critical at the low fraction",
+                    "alarm.hull_critical at a nearly empty hull",
                     client -> heard.count("alarm.hull_critical") > hullAlarms);
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+                pod.setHull(pod.maxHull());
+            });
             singleplayer
                     .getServer()
                     .runOnServer(server ->

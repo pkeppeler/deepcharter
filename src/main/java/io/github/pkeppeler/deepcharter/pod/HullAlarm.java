@@ -23,6 +23,7 @@ public final class HullAlarm {
         if (maxHull <= 0) {
             return OptionalInt.empty();
         }
+        // The share in float, as CockpitReading divides it, so the alarm and the hull gauge turn on the same tick.
         double share = Math.max(0.0, hull / maxHull);
         if (share > lowFraction) {
             return OptionalInt.empty();

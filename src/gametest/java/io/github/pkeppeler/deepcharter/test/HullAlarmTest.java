@@ -13,7 +13,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
  * to {@link HullAlarm#FAST_TICKS} at an empty hull. Above the fraction, or for a pod with no hull to read, it is silent.
  */
 public class HullAlarmTest {
-    private static final double LOW = 0.3;
+    // A share a float holds exactly, so a hull at it is at it (the gauge and the alarm both divide in float).
+    private static final double LOW = 0.25;
     private static final float MAX = 100f;
 
     private static OptionalInt interval(float hull) {
@@ -25,9 +26,9 @@ public class HullAlarmTest {
         expect(helper, interval(MAX).isEmpty(), "a full hull sounds the alarm: %s", interval(MAX));
         expect(
                 helper,
-                interval(30.5f).isEmpty(),
+                interval(25.5f).isEmpty(),
                 "a hull just above the low fraction sounds the alarm: %s",
-                interval(30.5f));
+                interval(25.5f));
         helper.succeed();
     }
 
@@ -35,17 +36,17 @@ public class HullAlarmTest {
     public void theAlarmStartsAtTheLowFractionAtItsSlowestPace(GameTestHelper helper) {
         expect(
                 helper,
-                interval(30f).equals(OptionalInt.of(HullAlarm.SLOW_TICKS)),
+                interval(25f).equals(OptionalInt.of(HullAlarm.SLOW_TICKS)),
                 "a hull at the low fraction repeats every %s ticks, not %s",
                 HullAlarm.SLOW_TICKS,
-                interval(30f));
+                interval(25f));
         helper.succeed();
     }
 
     @GameTest
     public void theAlarmQuickensAsTheHullFalls(GameTestHelper helper) {
         int previous = Integer.MAX_VALUE;
-        for (float hull = 30f; hull >= 0f; hull -= 2.5f) {
+        for (float hull = 25f; hull >= 0f; hull -= 2.5f) {
             OptionalInt ticks = interval(hull);
             expect(helper, ticks.isPresent(), "a hull of %s under the low fraction makes no alarm", hull);
             expect(
@@ -63,7 +64,7 @@ public class HullAlarmTest {
                 "an empty hull repeats every %s ticks, not %s",
                 HullAlarm.FAST_TICKS,
                 interval(0f));
-        int half = interval(15f).orElseThrow();
+        int half = interval(12.5f).orElseThrow();
         expect(
                 helper,
                 half > HullAlarm.FAST_TICKS && half < HullAlarm.SLOW_TICKS,
