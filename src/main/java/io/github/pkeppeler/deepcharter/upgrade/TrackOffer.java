@@ -101,11 +101,6 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
                 .toList();
     }
 
-    /** The tiers for sale, lowest first: by the rules, at most the one above the tier held. */
-    public List<Integer> forSale() {
-        return rows().stream().filter(Row::forSale).map(Row::tier).toList();
-    }
-
     /** The next tier up from the one held, from tier 2; empty when the top tier is held. */
     public Optional<Integer> next() {
         int tier = Math.max(2, held() + 1);

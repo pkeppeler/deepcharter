@@ -178,6 +178,14 @@ public class UpgradeOfferTest {
         helper.succeed();
     }
 
+    /** The tiers the offer sells, lowest first. */
+    private static List<Integer> forSale(TrackOffer offer) {
+        return offer.rows().stream()
+                .filter(TrackOffer.Row::forSale)
+                .map(TrackOffer.Row::tier)
+                .toList();
+    }
+
     private static List<String> argsOf(Component component) {
         if (!(component.getContents() instanceof TranslatableContents translatable)) {
             throw new AssertionError("not a lang key: " + component);
@@ -193,13 +201,13 @@ public class UpgradeOfferTest {
             for (int installed = 0; installed <= track.maxTier(); installed++) {
                 for (int effective : List.of(0, Math.min(installed, MOLE_CAP))) {
                     TrackOffer offer = TrackOffer.of(pod(track, installed, effective), track);
-                    if (offer.forSale().contains(1) || offer.next().equals(Optional.of(1))) {
+                    if (forSale(offer).contains(1) || offer.next().equals(Optional.of(1))) {
                         throw failure(
                                 helper,
                                 "%s with tier %d fitted offers the crafted tier 1: %s",
                                 track.id(),
                                 installed,
-                                offer.forSale());
+                                forSale(offer));
                     }
                 }
             }
@@ -235,14 +243,14 @@ public class UpgradeOfferTest {
                 fitted.rows().stream().map(TrackOffer.Row::state).toList();
         if (fitted.lock() != TrackOffer.Lock.NONE
                 || fitted.lockLine().isPresent()
-                || !fitted.forSale().equals(List.of(2))
+                || !forSale(fitted).equals(List.of(2))
                 || !states.equals(List.of(TrackOffer.Row.State.FOR_SALE, TrackOffer.Row.State.OVER_CAP))) {
             throw failure(
                     helper,
                     "a fitted scanner sells tier 2 and shows tier 3 over the cap, got %s, %s, %s, %s",
                     fitted.lock(),
                     fitted.lockLine(),
-                    fitted.forSale(),
+                    forSale(fitted),
                     states);
         }
         helper.succeed();
@@ -250,7 +258,7 @@ public class UpgradeOfferTest {
 
     private static void expectLocked(GameTestHelper helper, TrackOffer offer, TrackOffer.Lock lock, String line) {
         String shown = offer.lockLine().map(Component::getString).orElse("<none>");
-        if (offer.lock() != lock || !shown.equals(line) || !offer.forSale().isEmpty()) {
+        if (offer.lock() != lock || !shown.equals(line) || !forSale(offer).isEmpty()) {
             throw failure(
                     helper,
                     "%s: expected %s with '%s' and nothing for sale, got %s with '%s' and %s",
@@ -259,7 +267,7 @@ public class UpgradeOfferTest {
                     line,
                     offer.lock(),
                     shown,
-                    offer.forSale());
+                    forSale(offer));
         }
     }
 
@@ -314,7 +322,7 @@ public class UpgradeOfferTest {
                         for (int tier = 1; tier <= track.maxTier(); tier++) {
                             boolean sold =
                                     TierRefusal.of(track, tier, held, cap).isEmpty();
-                            if (sold != offer.forSale().contains(tier)) {
+                            if (sold != forSale(offer).contains(tier)) {
                                 throw failure(
                                         helper,
                                         "%s at %d/%d cap %d: the server %s tier %d, the offer %s",
@@ -324,7 +332,7 @@ public class UpgradeOfferTest {
                                         cap,
                                         sold ? "sells" : "refuses",
                                         tier,
-                                        offer.forSale());
+                                        forSale(offer));
                             }
                         }
                     }
