@@ -113,8 +113,8 @@ public final class SeamSender {
 
     /**
      * The chunks a rider's crossing skipped that it still holds as it was sent them: in its view since, unchanged, and
-     * not yet offered to it again. Kept past the missed window, since vanilla can offer one when it comes to tick,
-     * which under load is long after the crossing ({@link #takeHeldWhenReady}). Server thread only.
+     * not yet offered to it again. Kept past the missed window, since vanilla can offer one when it comes to tick, which
+     * under load is long after the crossing ({@link #takeHeldWhenReady}). Server thread only.
      */
     private static final Map<UUID, Held> HELD = new HashMap<>();
 
