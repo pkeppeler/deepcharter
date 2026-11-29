@@ -35,11 +35,11 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 
 /**
- * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen, with the tier now installed; the right column
- * lists the parts of the chosen track with their prices. Each row shows the server's own rule ({@link UpgradeRefusal#of}):
- * a tier above the pod's cap names the chassis that takes it, a tier past the next is locked, and a purchase names the part
- * it trades in. The screen decides nothing: the server checks every purchase, and answers with a new
- * {@link UpgradeView}.
+ * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen,
+ * with the tier now installed; the right column lists the parts of the chosen track with their prices. Each row shows
+ * the server's own rule ({@link UpgradeRefusal#of}): a tier above the pod's cap names the chassis that takes it, a tier
+ * past the next is locked, and a purchase names the part it trades in. The screen decides nothing: the server checks
+ * every purchase, and answers with a new {@link UpgradeView}.
  *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */

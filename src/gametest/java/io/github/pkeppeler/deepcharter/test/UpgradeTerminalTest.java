@@ -52,9 +52,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #73: a purchase debits the price less the trade-in of the part it replaces, which is used up (#1661);
- * a new hull refills the hull and a new tank the fuel; a tier above the pod's cap is refused (#1672); tiers are sold in
- * order, over the crafted tier 1 (#1610); a refused purchase changes nothing.
+ * Server GameTests for #73: a purchase debits the price less the trade-in of the part it replaces, which is used up
+ * (#1661); a new hull refills the hull and a new tank the fuel; a tier above the pod's cap is refused (#1672); tiers
+ * are sold in order, over the crafted tier 1 (#1610); a refused purchase changes nothing.
  *
  * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The world's repair
  * state is swapped for one with the upgrade terminal repaired for the length of a test, which does all its work in its first tick.
@@ -67,7 +67,9 @@ public class UpgradeTerminalTest {
     /** A founded charter with a mock player standing at the terminal and a pod of the charter parked beside it. */
     private record Scene(MockPlayer mock, ServerPlayer player, CharterId charter, BlockPos terminal, PodEntity pod) {}
 
-    /** #1661: the old part is traded in, used up for a quarter of its price off the new one; nothing drops or is given. */
+    /**
+     * #1661: the old part is traded in, used up for a quarter of its price off the new one; nothing drops or is given.
+     */
     @GameTest
     public void anUpgradeTradesInTheOldPartForAQuarterOfItsPrice(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
@@ -160,7 +162,10 @@ public class UpgradeTerminalTest {
         });
     }
 
-    /** #1672: the terminal does not sell a tier above the pod's chassis cap, and says the cap and the chassis that takes it. */
+    /**
+     * #1672: the terminal does not sell a tier above the pod's chassis cap, and says the cap and the chassis that takes
+     * it.
+     */
     @GameTest
     public void aTierAboveTheCapIsRefusedNamingTheCapAndTheChassis(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
@@ -260,7 +265,9 @@ public class UpgradeTerminalTest {
         });
     }
 
-    /** #1610: tier N is sold only over the charter's tier N-1; a skipped tier is refused, naming the tier to buy first. */
+    /**
+     * #1610: tier N is sold only over the charter's tier N-1; a skipped tier is refused, naming the tier to buy first.
+     */
     @GameTest
     public void aSkippedTierIsRefusedNamingTheTierToBuyFirst(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
@@ -576,8 +583,8 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * A void part of another charter unlocks no tier and is not traded in (#1610, #1661): the crafted unit goes over it,
-     * and it drops, being that charter's property; then tier 2 sells over the unit.
+     * A void part of another charter unlocks no tier and is not traded in (#1610, #1661): the crafted unit goes over
+     * it, and it drops, being that charter's property; then tier 2 sells over the unit.
      */
     @GameTest
     public void aVoidPartOfAnotherCharterUnlocksNothingAndIsNotTradedIn(GameTestHelper helper) {
@@ -1021,7 +1028,10 @@ public class UpgradeTerminalTest {
         return new Scene(mock, player, charter, terminal, pod);
     }
 
-    /** Fits the charter's crafted tier 1 of {@code track}, as its unit would: the tier the terminal sells tier 2 over (#1610). */
+    /**
+     * Fits the charter's crafted tier 1 of {@code track}, as its unit would: the tier the terminal sells tier 2 over
+     * (#1610).
+     */
     private static void fitUnit(GameTestHelper helper, Scene scene, ComponentTrack track) {
         PodComponents.install(
                 scene.pod(), ComponentItems.mint(helper.getLevel().getServer(), track, 1, scene.charter()));

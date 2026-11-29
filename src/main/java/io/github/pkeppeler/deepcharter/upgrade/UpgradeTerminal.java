@@ -26,17 +26,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The upgrade terminal (SPEC section 7): a charter buys a part for the pod of its own that is parked at the terminal. The part
- * is paid from the charter's account, stamped for the charter, and installed at once. The part it replaces is traded in:
- * used up, for {@link UpgradeTuning#tradeInCredit} off the price (#1661).
- * As in the original, a new hull refills the hull and a new tank refills the tank. {@code PodComponents.install} alone does not:
- * it keeps the litres and the damage, because other callers need that.
+ * The upgrade terminal (SPEC section 7): a charter buys a part for the pod of its own that is parked at the terminal.
+ * The part is paid from the charter's account, stamped for the charter, and installed at once. The part it replaces is
+ * traded in: used up, for {@link UpgradeTuning#tradeInCredit} off the price (#1661). As in the original, a new hull
+ * refills the hull and a new tank refills the tank. {@code PodComponents.install} alone does not: it keeps the litres
+ * and the damage, because other callers need that.
  *
  * <p>A pod is parked at the terminal as {@link Terminals#parkedPods} says, and is the player's to use as
  * {@link PodComponents#mayAccess} says. The charter's own pod wins over an unowned one; within each, the nearer wins.
  *
- * <p>Which tiers it sells is {@link UpgradeRefusal#of}: never the crafted tier 1 ({@link PartUnits}), never a tier above
- * the pod's chassis cap (#1672), and each tier only over the tier below of the charter's (#1610).
+ * <p>Which tiers it sells is {@link UpgradeRefusal#of}: never the crafted tier 1 ({@link PartUnits}), never a tier
+ * above the pod's chassis cap (#1672), and each tier only over the tier below of the charter's (#1610).
  *
  * <p>Terminals have already checked distance, membership and repair when a handler here runs. The args are untrusted: the track
  * and tier are read defensively.
