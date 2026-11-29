@@ -9,8 +9,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 /**
  * Server GameTests for #1664: when the low-hull alarm sounds and how fast it repeats. It sounds at or under the low
- * fraction the hull gauge warns at, wherever the pod is, and quickens from {@link HullAlarm#SLOW_TICKS} at the fraction
- * to {@link HullAlarm#FAST_TICKS} at an empty hull. Above the fraction, or for a pod with no hull to read, it is silent.
+ * fraction the hull gauge warns at, wherever the pod is, and quickens from {@link HullAlarm#SLOW_TICKS} at the
+ * fraction to {@link HullAlarm#FAST_TICKS} at an empty hull. Above the fraction, or for a pod with no hull to read, it
+ * is silent.
  */
 public class HullAlarmTest {
     // A share a float holds exactly, so a hull at it is at it (the gauge and the alarm both divide in float).

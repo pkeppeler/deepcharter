@@ -24,7 +24,8 @@ import net.minecraft.resources.Identifier;
  * @param lowColor a gauge that is in warning: fuel at the low-fuel beep, hull under {@code hullLowFraction}, a load the rotor cannot climb with; the load gauge's
  *     limit mark and the overloaded lamp
  * @param offColor an unlit bar segment or lamp
- * @param hullLowFraction the share of the hull from which and below the hull gauge warns and the hull alarm sounds (#1664)
+ * @param hullLowFraction the share of the hull from which and below the hull gauge warns and the hull alarm sounds
+ *     (#1664)
  * @param heatRisePerTick how fast the heat gauge climbs toward 1 while lava burns the hull, per client tick
  * @param heatFallPerTick how fast it falls back to 0 when the hull stops burning, per client tick
  * @param plateGap the space between the inside of the readout plate sprite's border and its text, on each side

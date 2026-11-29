@@ -13,8 +13,8 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 
 /**
  * What the signal decay (#502) sounds like to the pilot, which is the one thing the decay does not take away: a crackle on the line that comes faster the deeper the pod
- * is, and a heartbeat when the cab goes dark. A pilot who has lost every readout still hears that something is on the line, and the hull alarm
- * ({@link HullAlarmCue}, which sounds everywhere) that the hull is going.
+ * is, and a heartbeat when the cab goes dark. A pilot who has lost every readout still hears that something is on
+ * the line, and the hull alarm ({@link HullAlarmCue}, which sounds everywhere) that the hull is going.
  */
 public final class SignalDecayCue {
     private static final float QUIET = 0.4f;
