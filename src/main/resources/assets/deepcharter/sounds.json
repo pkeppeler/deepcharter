@@ -66,8 +66,8 @@
 	"mothership.idle": { "sounds": [{ "name": "minecraft:block.beacon.ambient", "type": "event", "pitch": 0.6 }] },
 	"mothership.leave": { "sounds": [{ "name": "minecraft:entity.firework_rocket.launch", "type": "event" }] },
 
-	"alarm.fuel_critical": { "sounds": [{ "name": "deepcharter:alarm/fuel_critical" }] },
-	"alarm.hull_critical": { "sounds": [{ "name": "minecraft:block.note_block.bass", "type": "event", "pitch": 0.6 }] },
+	"alarm.fuel_critical": { "sounds": [{ "name": "deepcharter:alarm/fuel_critical" }], "subtitle": "subtitles.deepcharter.alarm.fuel_critical" },
+	"alarm.hull_critical": { "sounds": [{ "name": "deepcharter:alarm/hull_critical" }], "subtitle": "subtitles.deepcharter.alarm.hull_critical" },
 
 	"music.layer_1": { "sounds": [{ "name": "deepcharter:music/rest" }] },
 	"music.layer_2": { "sounds": [{ "name": "deepcharter:music/rest" }] },
