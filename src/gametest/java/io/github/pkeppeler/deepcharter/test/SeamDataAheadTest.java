@@ -674,10 +674,9 @@ public class SeamDataAheadTest {
     }
 
     /**
-     * A chunk the crossing skipped is not sent again when vanilla offers it as it comes to tick (#1694), which under
-     * load can be long after the crossing and past the missed window: the area's ticket can lapse before the player's
-     * own take over. A chunk that changed since it was sent is sent. The offers are made on demand, as vanilla makes
-     * them.
+     * A chunk the crossing skipped is not sent again when vanilla offers it as it comes to tick (#1694), which under load
+     * can be long after the crossing and past the missed window: the area's ticket can lapse before the player's own take
+     * over. A chunk that changed since it was sent is sent. The offers are made on demand, as vanilla makes them.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aSkippedChunkOfferedAsItComesToTickIsNotSentAgain(GameTestHelper helper) {

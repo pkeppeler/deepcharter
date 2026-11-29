@@ -112,9 +112,9 @@ public final class SeamSender {
     private static final Map<UUID, Skipped> RECENT = new HashMap<>();
 
     /**
-     * The chunks a rider's crossing skipped that it still holds as it was sent them: in its view since, unchanged, and
-     * not yet offered to it again. Kept past the missed window, since vanilla can offer one when it comes to tick, which
-     * under load is long after the crossing ({@link #takeHeldWhenReady}). Server thread only.
+     * The chunks a rider's crossing skipped that it still holds as it was sent them: in its view since, unchanged, and not
+     * yet offered to it again. Kept past the missed window, since vanilla can offer one when it comes to tick, which under
+     * load is long after the crossing ({@link #takeHeldWhenReady}). Server thread only.
      */
     private static final Map<UUID, Held> HELD = new HashMap<>();
 
@@ -297,10 +297,9 @@ public final class SeamSender {
 
     /**
      * Whether vanilla's offer of {@code chunk} to {@code player} when the chunk comes to tick is skipped, because the
-     * player holds it from its crossing (#1694). A chunk sent ahead ticks at the crossing only if its ticket still
-     * holds it; under load the area's ticket can lapse before the player's own take over, and the chunk is offered to
-     * every player tracking it once it ticks again. Each chunk is skipped once at most: by a later offer, the chunk has
-     * stopped ticking since, and the rider is sent it.
+     * player holds it from its crossing (#1694). A chunk sent ahead ticks at the crossing only if its ticket still holds
+     * it; under load the area's ticket can lapse before the player's own take over, and the chunk is offered to every
+     * player tracking it once it ticks again. Each chunk is skipped once at most: a later offer is a later change.
      */
     public static boolean takeHeldWhenReady(ServerPlayer player, LevelChunk chunk) {
         Held held = HELD.get(player.getUUID());
