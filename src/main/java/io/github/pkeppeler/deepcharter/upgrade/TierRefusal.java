@@ -56,8 +56,8 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
     }
 
     /**
-     * The line the player reads: the cap and the smallest shipped chassis that takes the tier for {@link Kind#OVER_CAP},
-     * the tier to buy or the unit to craft first for {@link Kind#SKIPS_TIER}.
+     * The line the player reads: the cap and the smallest shipped chassis that takes the tier for {@link
+     * Kind#OVER_CAP}, the tier to buy or the unit to craft first for {@link Kind#SKIPS_TIER}.
      */
     public Component message() {
         String key = kind.translationKey();
@@ -81,7 +81,7 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
         return Component.translatable(chassisKey(chassis));
     }
 
-    /** The lang key of a chassis' name, {@code deepcharter.chassis.<id>}; every shipped chassis has one (a test pins it). */
+    /** The lang key of a chassis' name, {@code deepcharter.chassis.<id>}; a test pins one for each shipped chassis. */
     public static String chassisKey(Chassis chassis) {
         return "deepcharter.chassis." + chassis.id();
     }
