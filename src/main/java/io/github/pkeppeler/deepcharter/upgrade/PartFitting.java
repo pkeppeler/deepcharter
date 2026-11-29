@@ -116,7 +116,8 @@ public final class PartFitting {
     /**
      * Fits a tier 1 part of {@code track}, for a unit the caller has already taken from the player; only after {@link
      * #check}. The pod screen ({@code PodMenu}) and the right-click shortcut both fit through here. Fires {@link
-     * UpgradeEvents#FITTED} after the change. A replaced part (a void one of another charter, say) drops as an item.
+     * UpgradeEvents#FITTED} after the change. The only part {@link #check} lets it replace is a void one of another
+     * charter: that drops as an item, because it is that charter's property, not a trade-in (#1661).
      */
     public static void fit(ServerPlayer player, PodEntity pod, ComponentTrack track) {
         MinecraftServer server = player.level().getServer();

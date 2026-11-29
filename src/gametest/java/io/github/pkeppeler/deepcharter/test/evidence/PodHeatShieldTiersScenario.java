@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.evidence.PodHeatShieldScenari
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -55,6 +57,17 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             UpgradeTerminalClientTest.Scene scene =
                     singleplayer.getServer().computeOnServer(UpgradeTerminalClientTest::setUp);
+            // The crafted tier 1 shield, which tier 2 is sold over (#1610).
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
+                PodComponents.install(
+                        mole,
+                        ComponentItems.mint(
+                                server,
+                                ComponentTrack.HEAT_SHIELD,
+                                1,
+                                PodComponents.registration(mole).orElseThrow().owner()));
+            });
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
             ClientWait.screen(context, UpgradeScreen.class);
             UpgradeScreen screen = context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
@@ -64,10 +77,10 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
                     client -> screen.typewriter().done(),
                     client -> "typewriter text '" + screen.typewriter().text() + "'");
             context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.HEAT_SHIELD));
-            context.clickScreenButton("HEAT SHIELD  T0");
+            context.clickScreenButton("HEAT SHIELD  T1");
             hold(context);
             screenshot(context, "heat-shield-prices");
-            context.clickScreenButton("BUY TIER 2  $1250");
+            context.clickScreenButton("BUY TIER 2  $1063  TRADES IN T1 (-$187)");
             ClientWait.until(
                     context,
                     "the heat shield tier 2 installed",
@@ -75,14 +88,7 @@ public class PodHeatShieldTiersScenario extends EvidenceScenario {
                             .anyMatch(slot -> slot.track() == ComponentTrack.HEAT_SHIELD && slot.installed() == 2));
             hold(context);
             screenshot(context, "heat-shield-tier-2");
-            context.clickScreenButton("BUY TIER 3  $2500  (WORKS AS TIER 2)");
-            ClientWait.until(
-                    context,
-                    "the heat shield tier 3 installed",
-                    client -> screen.upgrade().orElseThrow().pod().orElseThrow().slots().stream()
-                            .anyMatch(slot -> slot.track() == ComponentTrack.HEAT_SHIELD && slot.installed() == 3));
-            hold(context);
-            screenshot(context, "heat-shield-tier-3-on-a-mole");
+            // A Mole cannot take tier 3 (#1672): the row names the Prospector, which the rest of the clip flies.
             context.setScreen(() -> null);
 
             singleplayer.getServer().runOnServer(server -> {

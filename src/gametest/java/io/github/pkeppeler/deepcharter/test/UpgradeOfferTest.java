@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.TrackOffer;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
@@ -177,6 +178,14 @@ public class UpgradeOfferTest {
         helper.succeed();
     }
 
+    /** The tiers the offer sells, lowest first. */
+    private static List<Integer> forSale(TrackOffer offer) {
+        return offer.rows().stream()
+                .filter(TrackOffer.Row::forSale)
+                .map(TrackOffer.Row::tier)
+                .toList();
+    }
+
     private static List<String> argsOf(Component component) {
         if (!(component.getContents() instanceof TranslatableContents translatable)) {
             throw new AssertionError("not a lang key: " + component);
@@ -192,23 +201,23 @@ public class UpgradeOfferTest {
             for (int installed = 0; installed <= track.maxTier(); installed++) {
                 for (int effective : List.of(0, Math.min(installed, MOLE_CAP))) {
                     TrackOffer offer = TrackOffer.of(pod(track, installed, effective), track);
-                    if (offer.forSale().contains(1) || offer.next().equals(Optional.of(1))) {
+                    if (forSale(offer).contains(1) || offer.next().equals(Optional.of(1))) {
                         throw failure(
                                 helper,
                                 "%s with tier %d fitted offers the crafted tier 1: %s",
                                 track.id(),
                                 installed,
-                                offer.forSale());
+                                forSale(offer));
                     }
                 }
             }
         }
-        // A stock drill is sold tier 2 and up (ADR 0053): only the scanner waits for its crafted tier.
-        List<Integer> drill = TrackOffer.of(pod(ComponentTrack.DRILL, 0, 0), ComponentTrack.DRILL)
-                .forSale();
-        if (!drill.equals(List.of(2, 3, 4, 5, 6))) {
-            throw failure(helper, "a stock drill should be offered tiers 2 to 6, got %s", drill);
-        }
+        // A stock drill waits for its crafted tier too (#1610): every track does now, not only the scanner.
+        expectLocked(
+                helper,
+                TrackOffer.of(pod(ComponentTrack.DRILL, 0, 0), ComponentTrack.DRILL),
+                TrackOffer.Lock.FIT_FIRST,
+                "FIT A CRAFTED DRILL UNIT FIRST");
         helper.succeed();
     }
 
@@ -228,23 +237,28 @@ public class UpgradeOfferTest {
                 TrackOffer.Lock.FIT_FIRST,
                 "FIT A CRAFTED SCANNER UNIT FIRST");
 
+        // A fitted scanner on a Mole sells tier 2 alone (#1610), and tier 3 is a row over the cap (#1672).
         TrackOffer fitted = TrackOffer.of(pod(ComponentTrack.SCANNER, 1, 1), ComponentTrack.SCANNER);
+        List<TrackOffer.Row.State> states =
+                fitted.rows().stream().map(TrackOffer.Row::state).toList();
         if (fitted.lock() != TrackOffer.Lock.NONE
                 || fitted.lockLine().isPresent()
-                || !fitted.forSale().equals(List.of(2, 3, 4))) {
+                || !forSale(fitted).equals(List.of(2))
+                || !states.equals(List.of(TrackOffer.Row.State.FOR_SALE, TrackOffer.Row.State.OVER_CAP))) {
             throw failure(
                     helper,
-                    "a fitted scanner unlocks tiers 2 to 4, got %s, %s, %s",
+                    "a fitted scanner sells tier 2 and shows tier 3 over the cap, got %s, %s, %s, %s",
                     fitted.lock(),
                     fitted.lockLine(),
-                    fitted.forSale());
+                    forSale(fitted),
+                    states);
         }
         helper.succeed();
     }
 
     private static void expectLocked(GameTestHelper helper, TrackOffer offer, TrackOffer.Lock lock, String line) {
         String shown = offer.lockLine().map(Component::getString).orElse("<none>");
-        if (offer.lock() != lock || !shown.equals(line) || !offer.forSale().isEmpty()) {
+        if (offer.lock() != lock || !shown.equals(line) || !forSale(offer).isEmpty()) {
             throw failure(
                     helper,
                     "%s: expected %s with '%s' and nothing for sale, got %s with '%s' and %s",
@@ -253,7 +267,7 @@ public class UpgradeOfferTest {
                     line,
                     offer.lock(),
                     shown,
-                    offer.forSale());
+                    forSale(offer));
         }
     }
 
@@ -275,8 +289,55 @@ public class UpgradeOfferTest {
                 .nextLine()
                 .map(Component::getString)
                 .orElse("<none>");
-        if (!capped.equals("TIER 3 WORKS AS TIER 2 IN THIS POD")) {
-            throw failure(helper, "a Mole at its cap gains nothing from tier 3, got '%s'", capped);
+        if (!capped.equals("TIER 2 IS THE BEST THIS CHASSIS WORKS")) {
+            throw failure(helper, "a Mole at its cap is told so, got '%s'", capped);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The screen cannot disagree with the server: every row's refusal is {@link TierRefusal#of} for the tier the rules
+     * count as held, and every tier the server sells is a row for sale, for every track, part, cap and void part.
+     */
+    @GameTest
+    public void theOfferIsTheServersRule(GameTestHelper helper) {
+        for (int cap : List.of(2, 3)) {
+            for (ComponentTrack track : ComponentTrack.values()) {
+                for (int installed = 0; installed <= track.maxTier(); installed++) {
+                    for (int effective : List.of(0, Math.min(installed, cap))) {
+                        TrackOffer offer = TrackOffer.of(pod(track, installed, effective, cap), track);
+                        int held = effective > 0 ? installed : 0;
+                        for (TrackOffer.Row row : offer.rows()) {
+                            if (!row.refusal().equals(TierRefusal.of(track, row.tier(), held, cap))) {
+                                throw failure(
+                                        helper,
+                                        "%s at %d/%d cap %d: row %s",
+                                        track.id(),
+                                        installed,
+                                        effective,
+                                        cap,
+                                        row);
+                            }
+                        }
+                        for (int tier = 1; tier <= track.maxTier(); tier++) {
+                            boolean sold =
+                                    TierRefusal.of(track, tier, held, cap).isEmpty();
+                            if (sold != forSale(offer).contains(tier)) {
+                                throw failure(
+                                        helper,
+                                        "%s at %d/%d cap %d: the server %s tier %d, the offer %s",
+                                        track.id(),
+                                        installed,
+                                        effective,
+                                        cap,
+                                        sold ? "sells" : "refuses",
+                                        tier,
+                                        forSale(offer));
+                            }
+                        }
+                    }
+                }
+            }
         }
         helper.succeed();
     }
@@ -303,11 +364,15 @@ public class UpgradeOfferTest {
      * tracks.
      */
     private static UpgradeView.Pod pod(ComponentTrack track, int installed, int effective) {
+        return pod(track, installed, effective, MOLE_CAP);
+    }
+
+    private static UpgradeView.Pod pod(ComponentTrack track, int installed, int effective, int cap) {
         List<UpgradeView.Slot> slots = Arrays.stream(ComponentTrack.values())
                 .map(each -> each == track
                         ? new UpgradeView.Slot(each, installed, effective)
                         : new UpgradeView.Slot(each, 0, 0))
                 .toList();
-        return new UpgradeView.Pod("MOLE-0001", MOLE_CAP, slots);
+        return new UpgradeView.Pod("MOLE-0001", cap, slots);
     }
 }

@@ -304,9 +304,14 @@ public class SpecSheetsTest {
         Item part = ComponentItems.item(ComponentTrack.HULL);
         PodEntity[] pod = new PodEntity[1];
         MockPlayer buyer = atTerminal(helper, TerminalTypes.UPGRADE_TERMINAL, "SpecPartBuyer", terminal -> {
-            // A Mole of the buyer's charter parked at the terminal, which is what the terminal fits a part to.
-            pod[0] = helper.spawn(PodRegistry.POD, new Vec3(3.5, 1, 0.5));
+            // A Prospector of the buyer's charter parked at the terminal, which is what the terminal fits a part to:
+            // its
+            // cap takes tier 3 (#1672), and its crafted tier 1 hull is what tier 2 is sold over (#1610).
+            pod[0] = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3.5, 1, 0.5));
             PodComponents.register(pod[0], terminal.charter());
+            PodComponents.install(
+                    pod[0],
+                    ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.HULL, 1, terminal.charter()));
             for (int tier = 2; tier <= 3; tier++) {
                 CompoundTag args = new CompoundTag();
                 args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());

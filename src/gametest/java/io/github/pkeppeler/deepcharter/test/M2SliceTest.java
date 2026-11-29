@@ -47,6 +47,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.util.ArrayList;
@@ -322,6 +323,8 @@ public class M2SliceTest {
                         CompoundTag args = new CompoundTag();
                         args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.LIGHTS.id());
                         args.putInt(UpgradeTerminal.TIER_KEY, 2); // tier 1 is crafted and not sold (#536)
+                        // Tier 2 is sold over the crafted tier 1 (#1610).
+                        PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying lights");
 
                         // Chapter 6: the scanner crafted in chapter 1 is fitted to the Mole, then ore in view from the

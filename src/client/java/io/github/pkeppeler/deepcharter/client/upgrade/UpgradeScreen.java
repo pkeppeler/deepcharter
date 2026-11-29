@@ -13,11 +13,13 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.TrackOffer;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
@@ -30,6 +32,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
@@ -42,8 +45,9 @@ import net.minecraft.util.Mth;
  * with the tier now installed. The right column says what the chosen track does, what the pod has fitted and what the
  * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. The crafted
  * tier 1 is not a row: a track that waits for it shows its next purchase locked and a line naming the unit, which opens
- * the unit's recipe. A tier above the pod's cap is marked as working at the cap, so the player pays knowing it. The
- * screen decides nothing: the server checks every purchase, and answers with a new {@link UpgradeView}.
+ * the unit's recipe. Each tier row follows the server's own rule ({@link TierRefusal#of}, through {@link
+ * TrackOffer}). The screen decides nothing: the server checks every purchase, and answers with a new {@link
+ * UpgradeView}.
  *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */
@@ -179,27 +183,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         }
         int row = column.rowsTop();
         long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
-        for (int tier : offer.forSale()) {
-            long price = UpgradeTuning.DEFAULT.price(selected, tier);
-            Component label = buyLabel(offer, tier, price, tierWidth);
+        for (TrackOffer.Row shown : offer.rows()) {
+            int tier = shown.tier();
+            long price = UpgradeTuning.DEFAULT.priceOver(selected, tier, offer.held());
+            Row wording = row(offer, shown, price, tierWidth);
             ComponentTrack track = selected;
             CrtButton button = addRenderableWidget(
-                    new CrtButton(tierX, row, tierWidth, rowHeight, label, pressed -> buy(track, tier)));
+                    new CrtButton(tierX, row, tierWidth, rowHeight, wording.label(), pressed -> buy(track, tier)));
+            wording.tip().ifPresent(tip -> button.setTooltip(Tooltip.create(tip)));
             // An unregistered pod (no serial) takes no parts: they would be void.
-            button.active = balance >= price && !pod.serial().isEmpty();
-            row += PITCH;
-        }
-        if (offer.lock() == TrackOffer.Lock.FIT_FIRST) {
-            int tier = offer.next().orElseThrow();
-            CrtButton locked = addRenderableWidget(new CrtButton(
-                    tierX,
-                    row,
-                    tierWidth,
-                    rowHeight,
-                    Component.translatable(
-                            "screen.deepcharter.upgrade.locked", tier, UpgradeTuning.DEFAULT.price(selected, tier)),
-                    pressed -> {}));
-            locked.active = false;
+            button.active = shown.forSale() && balance >= price && !pod.serial().isEmpty();
             row += PITCH;
         }
         Optional<Component> unlock = offer.lockLine();
@@ -222,7 +215,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     /**
      * The right column of a track: the lines over its tiers (what it does, what is fitted, the next tier's gain),
-     * wrapped to the column, then a row for each tier for sale, the locked tier and the unit's line, then its note.
+     * wrapped to the column, then a row for each tier above the one held ({@link TrackOffer#rows}) and the unit's line,
+     * then its note.
      */
     private record Column(List<String> lines, int rowsTop, int bottom) {}
 
@@ -234,35 +228,93 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 tierWidth));
         lines.addAll(wrap(offer.fittedLine(), tierWidth));
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
-        int rows = offer.forSale().size()
-                + (offer.lock() == TrackOffer.Lock.FIT_FIRST ? 1 : 0)
-                + (offer.lockLine().isPresent() ? 1 : 0);
+        int rows = offer.rows().size() + (offer.lockLine().isPresent() ? 1 : 0);
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
         return new Column(
                 lines, rowsTop, rowsTop + rows * PITCH + note(offer.track()).size() * font.lineHeight);
     }
 
+    /** A tier row's label, and what its tooltip adds when the row is too narrow for all of it. */
+    private record Row(Component label, Optional<Component> tip) {}
+
     /**
-     * A tier's buy row. An engine row also says what the part lifts (#1544) at the tier the pod works it at. A row too
-     * narrow for its label gives up the long cap note, then any note, to keep the rest inside the button.
+     * A tier's row, by the server's own rule ({@link TierRefusal#of}): for sale, naming the part it trades in and the
+     * credit (#1661); locked behind the tier below (#1610); or above the cap, naming the chassis that takes it (#1672).
+     * A row for sale over a part of the charter's carries the list price, the credit and what is paid in its tooltip,
+     * whatever its label had room for. An engine row also says what the part lifts (#1544) at the tier the pod works
+     * it at, and when no wording leaves it room the lift goes to the tooltip.
      */
-    private Component buyLabel(TrackOffer offer, int tier, long price, int tierWidth) {
-        List<Component> notes = tier > offer.cap()
-                ? List.of(
-                        offer.capped(tier),
-                        Component.translatable("screen.deepcharter.upgrade.capped_short", offer.cap()),
-                        Component.empty())
-                : List.of(Component.empty());
+    private Row row(TrackOffer offer, TrackOffer.Row shown, long price, int tierWidth) {
+        int tier = shown.tier();
+        int held = offer.held();
         List<Component> wordings = new ArrayList<>();
-        for (Component note : notes) {
-            MutableComponent label = Component.translatable("screen.deepcharter.upgrade.buy", tier, price, note);
-            if (offer.track() == ComponentTrack.ENGINE) {
-                label.append(Component.translatable(
-                        "screen.deepcharter.upgrade.lifts", PodLoad.shownEngineLift(Math.min(tier, offer.cap()))));
+        List<Component> tips = new ArrayList<>();
+        switch (shown.state()) {
+            case FOR_SALE -> {
+                if (held > 0) {
+                    long credit = UpgradeTuning.DEFAULT.tradeInCredit(offer.track(), held);
+                    for (String note : List.of(
+                            "screen.deepcharter.upgrade.trade_in", "screen.deepcharter.upgrade.trade_in_short")) {
+                        wordings.add(Component.translatable(
+                                "screen.deepcharter.upgrade.buy",
+                                tier,
+                                price,
+                                Component.translatable(note, held, credit)));
+                    }
+                    tips.add(Component.translatable(
+                            "screen.deepcharter.upgrade.trade_in.tip", price + credit, held, credit, price));
+                }
+                wordings.add(Component.translatable("screen.deepcharter.upgrade.buy", tier, price, ""));
             }
-            wordings.add(label);
+            case LOCKED -> {
+                if (held == 0) {
+                    // Tier 2, waiting for the unit the line under it names.
+                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked", tier, price));
+                } else {
+                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order", tier, held + 1));
+                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
+                }
+            }
+            case OVER_CAP ->
+                wordings.add(Component.translatable(
+                        "screen.deepcharter.upgrade.over_cap",
+                        tier,
+                        Chassis.smallestTaking(tier)
+                                .map(chassis -> Component.translatable(
+                                        "screen.deepcharter.upgrade.over_cap.needs",
+                                        TierRefusal.chassisName(chassis)
+                                                .getString()
+                                                .toUpperCase(Locale.ROOT)))
+                                .orElseGet(() -> Component.translatable("screen.deepcharter.upgrade.over_cap.none"))));
         }
-        return fitting(wordings, tierWidth);
+        // An over-cap row lifts nothing in this pod, so it says no lift.
+        if (offer.track() != ComponentTrack.ENGINE || shown.state() == TrackOffer.Row.State.OVER_CAP) {
+            return new Row(fitting(wordings, tierWidth), joined(tips));
+        }
+        String lift = PodLoad.shownEngineLift(Math.min(tier, offer.cap()));
+        List<Component> withLift = new ArrayList<>();
+        for (Component wording : wordings) {
+            withLift.add(wording.copy().append(Component.translatable("screen.deepcharter.upgrade.lifts", lift)));
+        }
+        Optional<Component> roomy = withLift.stream()
+                .filter(wording -> CrtText.width(font, wording.getString()) <= tierWidth - LABEL_ROOM)
+                .findFirst();
+        if (roomy.isPresent()) {
+            return new Row(roomy.get(), joined(tips));
+        }
+        tips.add(Component.translatable("screen.deepcharter.upgrade.lifts.tip", lift));
+        return new Row(fitting(wordings, tierWidth), joined(tips));
+    }
+
+    private static Optional<Component> joined(List<Component> lines) {
+        if (lines.isEmpty()) {
+            return Optional.empty();
+        }
+        MutableComponent tip = Component.empty();
+        for (int i = 0; i < lines.size(); i++) {
+            tip.append(i == 0 ? Component.empty() : Component.literal("\n")).append(lines.get(i));
+        }
+        return Optional.of(tip);
     }
 
     /**

@@ -61,6 +61,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -704,6 +705,16 @@ public class M2SliceScenario extends EvidenceScenario {
                 if (!used.consumesAction()) {
                     throw new AssertionError("the scanner unit should fit the Mole");
                 }
+                // The crafted tier 1 lights too, which the tier 2 bought below is sold over (#1610).
+                PodComponents.install(
+                        fitting,
+                        ComponentItems.mint(
+                                server,
+                                ComponentTrack.LIGHTS,
+                                1,
+                                PodComponents.registration(fitting)
+                                        .orElseThrow()
+                                        .owner()));
                 return null;
             });
             awaitServer(server -> directiveDone(server, "seeing_below/install_scanner"));
@@ -711,11 +722,10 @@ public class M2SliceScenario extends EvidenceScenario {
             click("SCANNER  T1");
             snap(HOLD_FRAMES);
             still("25-scanner-fitted");
-            click("LIGHTS  T0");
+            click("LIGHTS  T1");
             snap(2);
-            click("BUY TIER 2  $375"); // tier 1 is crafted and not sold (#536)
-            awaitServer(server -> PodComponents.partOf(pod(server, mole.get()), ComponentTrack.LIGHTS)
-                    .isPresent());
+            click("BUY TIER 2  $344  TRADES IN T1 (-$31)"); // over the crafted tier 1 (#536, #1610)
+            awaitServer(server -> PodComponents.effectiveTier(pod(server, mole.get()), ComponentTrack.LIGHTS) == 2);
             snap(HOLD_FRAMES);
             still("26-lights-bought");
             ctx.setScreen(() -> null);

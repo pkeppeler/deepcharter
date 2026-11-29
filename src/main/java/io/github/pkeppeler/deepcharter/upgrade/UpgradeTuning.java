@@ -8,10 +8,15 @@ import java.util.Objects;
 /**
  * Tunables for the upgrade feature, read as {@code UpgradeTuning.DEFAULT.thing()}.
  *
- * @param tracks     for each {@link ComponentTrack}, what each tier is worth and costs
+ * @param tracks       for each {@link ComponentTrack}, what each tier is worth and costs
+ * @param tradeInShare the share of the old part's worth a purchase takes off the new part's price, for the part it
+ *                     trades in (#1661: a quarter, the user's call of 2026-11-28, so trading in is not pure loss)
+ * @param craftedWorth for each {@link ComponentTrack}, what its crafted tier 1 is worth in a trade-in, in dollars: it
+ *                     has no price, since it is not sold, so this stands in for one
  */
-public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
-    public static final UpgradeTuning DEFAULT = new UpgradeTuning(defaultTracks());
+public record UpgradeTuning(
+        Map<ComponentTrack, Tiers> tracks, double tradeInShare, Map<ComponentTrack, Long> craftedWorth) {
+    public static final UpgradeTuning DEFAULT = new UpgradeTuning(defaultTracks(), 0.25, defaultCraftedWorth());
 
     /**
      * One track's table, with one entry for each tier from 0 (stock) up. {@code values} are the original's reference
@@ -32,6 +37,17 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
 
     public UpgradeTuning {
         tracks = Map.copyOf(tracks);
+        craftedWorth = Map.copyOf(craftedWorth);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            Long worth = craftedWorth.get(track);
+            if (worth == null || worth < 0) {
+                throw new IllegalArgumentException("track " + track.id() + " needs a crafted worth of 0 or more");
+            }
+        }
+        if (!(tradeInShare >= 0 && tradeInShare < 1)) {
+            throw new IllegalArgumentException(
+                    "a trade-in takes 0 up to under 1 of the old price, got " + tradeInShare);
+        }
         for (ComponentTrack track : ComponentTrack.values()) {
             Tiers tiers = tracks.get(track);
             if (tiers == null || tiers.values().size() != track.maxTier() + 1) {
@@ -56,6 +72,31 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
         return tiers(track).prices().get(requireTier(track, tier));
     }
 
+    /**
+     * What a part of {@code tier} is worth in a trade-in: its price, or for the crafted tier 1, which is not sold, its
+     * {@link #craftedWorth}. Tier 0 (the stock part or none) is worth nothing.
+     */
+    public long worth(ComponentTrack track, int tier) {
+        if (tier == 1) {
+            return Objects.requireNonNull(
+                    craftedWorth.get(track), () -> "track " + track.id() + " has no crafted worth");
+        }
+        return price(track, tier);
+    }
+
+    /**
+     * What the terminal takes off the price of a new part for the part of {@code oldTier} it trades in (#1661): {@link
+     * #tradeInShare} of the old part's {@link #worth}, rounded down.
+     */
+    public long tradeInCredit(ComponentTrack track, int oldTier) {
+        return (long) Math.floor(worth(track, oldTier) * tradeInShare);
+    }
+
+    /** What a part of {@code tier} costs over a part of {@code oldTier} of the charter's, which it trades in. */
+    public long priceOver(ComponentTrack track, int tier, int oldTier) {
+        return price(track, tier) - tradeInCredit(track, oldTier);
+    }
+
     /** True when every pod has a stock part of {@code track} (tier 0); the scanner, lights and hazards have none. */
     public boolean hasStock(ComponentTrack track) {
         return value(track, 0) > 0f;
@@ -76,6 +117,34 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
                     "track " + track.id() + " has tiers 0 to " + track.maxTier() + ", got " + tier);
         }
         return tier;
+    }
+
+    /**
+     * What each crafted tier 1 stands for in dollars: the price it had before it was crafted (#483, #536), which its
+     * recipe's minutes are tuned to (FirstTierPartsCostTest), and for the wreck locator, crafted from the bootstrap's
+     * metal like the scanner, the scanner's. A trade-in takes a quarter of it, about $50 off a tier 2 (#1661).
+     */
+    private static Map<ComponentTrack, Long> defaultCraftedWorth() {
+        Map<ComponentTrack, Long> worth = new EnumMap<>(ComponentTrack.class);
+        for (ComponentTrack track : List.of(
+                ComponentTrack.DRILL,
+                ComponentTrack.HULL,
+                ComponentTrack.ENGINE,
+                ComponentTrack.FUEL_TANK,
+                ComponentTrack.CARGO_BAY,
+                ComponentTrack.SCANNER,
+                ComponentTrack.BRACE,
+                ComponentTrack.CONSOLE,
+                ComponentTrack.LOCATOR)) {
+            worth.put(track, 200L);
+        }
+        worth.put(ComponentTrack.RADIATOR, 500L);
+        worth.put(ComponentTrack.LIGHTS, 125L);
+        worth.put(ComponentTrack.SPOIL_HOPPER, 100L);
+        worth.put(ComponentTrack.LINER, 500L);
+        worth.put(ComponentTrack.SOUNDER, 400L);
+        worth.put(ComponentTrack.HEAT_SHIELD, 750L);
+        return worth;
     }
 
     /**

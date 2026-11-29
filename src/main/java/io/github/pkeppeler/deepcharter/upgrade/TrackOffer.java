@@ -8,23 +8,56 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
- * What the upgrade terminal offers a parked pod on one track (#1440): what is fitted, the tiers it sells, and what
- * locks them. The crafted tier 1 is never offered (ADR 0048, ADR 0053). The server decides every purchase ({@link
- * UpgradeTerminal#buy}); this mirrors its rules so the screen shows only what it would sell.
+ * What the upgrade terminal offers a parked pod on one track (#1440): what is fitted, a row for each tier above it, and
+ * what locks them. Every row's rule is {@link TierRefusal#of}, the one {@link UpgradeTerminal#buy} decides by, so the
+ * screen and the server cannot disagree. The crafted tier 1 is never a row (ADR 0048, ADR 0053).
  *
  * @param track the track
  * @param slot  the pod's part on it, as the view carries it
  * @param cap   the best tier the pod's chassis works a part at
  */
 public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
-    /** Why the track offers nothing to buy yet. */
+    /** Why the track offers nothing to buy yet: the charter has no part of it fitted, so tier 2 waits for the unit. */
     public enum Lock {
-        /** Not locked: the tiers above what is fitted are for sale. */
+        /** A part of the charter's is fitted: the rows follow from it. */
         NONE,
-        /** The tiers above the crafted one are sold only over it ({@link ComponentTrack#needsFirstTier}). */
+        /** Tier 2 is sold only over the crafted tier 1 (#1610), which is not fitted. */
         FIT_FIRST,
         /** The track's one tier is crafted, so there is nothing to buy. */
         CRAFT_ONLY
+    }
+
+    /**
+     * A tier the screen shows above what is fitted: for sale, or not and why.
+     *
+     * @param tier    the tier
+     * @param refusal why the terminal would refuse it, or empty when it sells it
+     */
+    public record Row(int tier, Optional<TierRefusal> refusal) {
+        /** What a row says: the rows start above the tier held and at tier 2, so no other refusal reaches one. */
+        public enum State {
+            FOR_SALE,
+            /** Sold only over the tier below, which is not held (#1610). */
+            LOCKED,
+            /** Above the pod's chassis cap (#1672). */
+            OVER_CAP
+        }
+
+        public Row {
+            refusal.filter(r -> r.kind() == TierRefusal.Kind.CRAFTED || r.kind() == TierRefusal.Kind.NOT_AN_UPGRADE)
+                    .ifPresent(r -> {
+                        throw new IllegalArgumentException("a tier row is never " + r.kind() + ": tier " + tier);
+                    });
+        }
+
+        public State state() {
+            return refusal.map(r -> r.kind() == TierRefusal.Kind.OVER_CAP ? State.OVER_CAP : State.LOCKED)
+                    .orElse(State.FOR_SALE);
+        }
+
+        public boolean forSale() {
+            return refusal.isEmpty();
+        }
     }
 
     /** The offer of {@code track} to {@code pod}. */
@@ -41,35 +74,37 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
         return slot.effective() > 0;
     }
 
+    /** The tier the rules count as held: the part's when it counts, 0 for the stock part, none or a void part. */
+    public int held() {
+        return fitted() ? slot.installed() : 0;
+    }
+
+    /** {@link Lock#FIT_FIRST} exactly when {@link TierRefusal#of} refuses tier 2 for want of the unit. */
     public Lock lock() {
-        if (fitted()) {
-            return Lock.NONE;
-        }
         if (track.maxTier() == 1) {
-            return Lock.CRAFT_ONLY;
+            return fitted() ? Lock.NONE : Lock.CRAFT_ONLY;
         }
-        return track.needsFirstTier() ? Lock.FIT_FIRST : Lock.NONE;
+        boolean wantsUnit = TierRefusal.of(track, 2, held(), cap)
+                .filter(refusal -> refusal.kind() == TierRefusal.Kind.SKIPS_TIER && held() == 0)
+                .isPresent();
+        return wantsUnit ? Lock.FIT_FIRST : Lock.NONE;
     }
 
     /**
-     * The tiers for sale, lowest first: those above the part fitted, never the crafted tier 1, and none while locked.
+     * A row for each tier above the one held, from tier 2, up to the first one over the cap: that one names the chassis
+     * that takes it, and the tiers past it would say no more.
      */
-    public List<Integer> forSale() {
-        if (lock() != Lock.NONE) {
-            return List.of();
-        }
-        int above = fitted() ? slot.installed() : 0;
-        return IntStream.rangeClosed(Math.max(2, above + 1), track.maxTier())
-                .boxed()
+    public List<Row> rows() {
+        int last = Math.min(track.maxTier(), cap + 1);
+        return IntStream.rangeClosed(Math.max(2, held() + 1), last)
+                .mapToObj(tier -> new Row(tier, TierRefusal.of(track, tier, held(), cap)))
                 .toList();
     }
 
-    /**
-     * The next purchase: the lowest tier for sale, or tier 2 while it waits for the crafted tier; empty when nothing is
-     * left to buy.
-     */
+    /** The next tier up from the one held, from tier 2; empty when the top tier is held. */
     public Optional<Integer> next() {
-        return lock() == Lock.FIT_FIRST ? Optional.of(2) : forSale().stream().findFirst();
+        int tier = Math.max(2, held() + 1);
+        return tier <= track.maxTier() ? Optional.of(tier) : Optional.empty();
     }
 
     /** What the pod has on the track: a tier, the stock part, or nothing. */
@@ -86,9 +121,8 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
     }
 
     /**
-     * What the next purchase does, in numbers ({@link UpgradeStat#gains}), against what the pod works at now; that it
-     * is no better in this pod when the cap holds it back; or that the top tier is fitted. Empty while the track is
-     * locked.
+     * What the next tier does, in numbers ({@link UpgradeStat#gains}), against what the pod works at now; that the pod
+     * holds the best tier its chassis works (#1672); or that the top tier is fitted. Empty while the track is locked.
      */
     public Optional<Component> nextLine() {
         if (lock() != Lock.NONE) {
@@ -99,13 +133,11 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
             return Optional.of(Component.translatable("screen.deepcharter.upgrade.top"));
         }
         int tier = next.get();
-        int works = Math.min(tier, cap);
-        if (works <= slot.effective()) {
-            return Optional.of(Component.translatable("screen.deepcharter.upgrade.next.capped", tier, cap));
+        if (tier > cap) {
+            return Optional.of(Component.translatable("screen.deepcharter.upgrade.top_here", cap));
         }
         return Optional.of(Component.translatable(
-                        "screen.deepcharter.upgrade.next", tier, UpgradeStat.gains(track, slot.effective(), works))
-                .append(capped(tier)));
+                "screen.deepcharter.upgrade.next", tier, UpgradeStat.gains(track, slot.effective(), tier)));
     }
 
     /** What unlocks the track, naming its crafted unit; empty when it is not locked. */

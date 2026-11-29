@@ -258,10 +258,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
             lines.add(Component.translatable("screen.deepcharter.pod.dump_tip", drop, drop));
         }
         if (hovered != null && isPart(hovered)) {
-            ComponentItems.trackOf(stack)
-                    .flatMap(menu::condition)
-                    .ifPresent(condition -> lines.add(Component.translatable("screen.deepcharter.pod.condition."
-                            + condition.name().toLowerCase(Locale.ROOT))));
+            ComponentItems.trackOf(stack).ifPresent(track -> lines.addAll(menu.conditionLines(track)));
         }
         return lines;
     }

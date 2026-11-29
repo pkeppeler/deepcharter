@@ -26,19 +26,20 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The upgrade terminal (SPEC section 7): a charter buys a part for the pod of its own that is parked at the terminal. The part
- * is paid from the charter's account, stamped for the charter, and installed at once; the part it replaces drops from the pod.
- * As in the original, a new hull refills the hull and a new tank refills the tank. {@code PodComponents.install} alone does not:
- * it keeps the litres and the damage, because other callers need that.
+ * The upgrade terminal (SPEC section 7): a charter buys a part for the pod of its own that is parked at the terminal.
+ * The part is paid from the charter's account, stamped for the charter, and installed at once. The part it replaces is
+ * traded in: used up, for {@link UpgradeTuning#tradeInCredit} off the price (#1661). As in the original, a new hull
+ * refills the hull and a new tank refills the tank. {@code PodComponents.install} alone does not: it keeps the litres
+ * and the damage, because other callers need that.
  *
  * <p>A pod is parked at the terminal as {@link Terminals#parkedPods} says, and is the player's to use as
  * {@link PodComponents#mayAccess} says. The charter's own pod wins over an unowned one; within each, the nearer wins.
  *
- * <p>Tier 1 of every track is crafted ({@link PartUnits}), so the terminal does not sell it. The scanner ({@link ComponentTrack#needsFirstTier})
- * sells the tiers above only to a pod that has the crafted part fitted for the buying charter.
+ * <p>Which tiers it sells is {@link TierRefusal#of}: never the crafted tier 1 ({@link PartUnits}), never a tier
+ * above the pod's chassis cap (#1672), and each tier only over the tier below of the charter's (#1610).
  *
  * <p>Terminals have already checked distance, membership and repair when a handler here runs. The args are untrusted: the track
- * and tier are read defensively, and a part above the chassis' cap is allowed (it is shown and applied as capped).
+ * and tier are read defensively.
  */
 public final class UpgradeTerminal {
     /** The action: buy the part named by {@link #TRACK_KEY} and {@link #TIER_KEY}. */
@@ -84,9 +85,6 @@ public final class UpgradeTerminal {
         if (tier < 1 || tier > track.maxTier()) {
             return Optional.of(UpgradeRefusal.BAD_REQUEST.message());
         }
-        if (tier == 1) {
-            return Optional.of(UpgradeRefusal.CRAFTED.message());
-        }
         Charter charter = Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow();
         PodEntity pod;
         switch (parked(player, charter, terminal)) {
@@ -102,14 +100,14 @@ public final class UpgradeTerminal {
             // A part there would be void, and the refill would make the purchase a repair.
             return Optional.of(UpgradeRefusal.NOT_REGISTERED.message());
         }
-        Optional<PartLabel> held = PodComponents.partOf(pod, track, charter.id());
-        if (track.needsFirstTier() && held.isEmpty()) {
-            // The crafted first tier is what a later tier replaces: buying past it would sell a scanner to a pod that
-            // never had one.
-            return Optional.of(UpgradeRefusal.NEEDS_FIRST_TIER.message());
-        }
-        if (held.isPresent() && held.get().tier() >= tier) {
-            return Optional.of(UpgradeRefusal.NOT_AN_UPGRADE.message());
+        // A void part of another charter counts as nothing: not the charter's to trade in, and it unlocks no tier.
+        int held = PodComponents.partOf(pod, track, charter.id())
+                .map(PartLabel::tier)
+                .orElse(0);
+        int cap = pod.chassis().tierCap();
+        Optional<TierRefusal> refusal = TierRefusal.of(track, tier, held, cap);
+        if (refusal.isPresent()) {
+            return Optional.of(refusal.get().message());
         }
         // Everything that can throw or refuse comes before the spend, so a charge always buys an install. A serial
         // burnt by a later refusal is harmless.
@@ -118,11 +116,13 @@ public final class UpgradeTerminal {
         }
         ItemStack part = ComponentItems.mint(server, track, tier, charter.id());
         Optional<CharterRefusal> unpaid =
-                Charters.spend(server, charter.id(), UpgradeTuning.DEFAULT.price(track, tier));
+                Charters.spend(server, charter.id(), UpgradeTuning.DEFAULT.priceOver(track, tier, held));
         if (unpaid.isPresent()) {
             return Optional.of(unpaid.get().message());
         }
-        PodComponents.installAndDropReplaced(pod, part);
+        // The rule above leaves only the charter's own part of the tier below to replace: it is traded in, used up for
+        // the credit taken off the price (#1661), so nothing drops.
+        PodComponents.install(pod, part);
         refill(pod, track);
         UpgradeEvents.BOUGHT.invoker().onBought(server, player, pod, track, tier);
         return Optional.empty();
