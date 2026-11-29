@@ -357,6 +357,12 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
     }
 
     @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        Vec3 beside = PodDismount.beside(this, passenger);
+        return beside != null ? beside : super.getDismountLocationForPassenger(passenger);
+    }
+
+    @Override
     protected boolean couldAcceptPassenger() {
         return getPassengers().size() < chassis.seats();
     }

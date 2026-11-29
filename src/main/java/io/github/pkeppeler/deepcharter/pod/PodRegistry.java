@@ -21,7 +21,10 @@ public final class PodRegistry {
     /** How far a rider hangs below its seat (the player's vehicle attachment), so a seat this high puts its rider's feet on the pod's floor. */
     private static final double SEAT_HEIGHT = 0.6;
 
-    /** A seated rider's feet, in model pixels up: its hips, 11.25 higher, rest on the cab's floor (#1683). */
+    /**
+     * A seated rider's feet, in model pixels up: its hips, 11.25 higher, rest on the cab's floor (#1683). The same as
+     * {@code SEAT_FEET} in {@code tools/pod_concepts.py}, which places the seat bones.
+     */
     private static final double SEAT_FEET = 2.5;
 
     /**

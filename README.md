@@ -186,7 +186,7 @@ The repair station also sells a kit for use on foot: flares and decoys to throw,
 
 Tallies are brass counting drones that click over ore in layers 1 and 2. One that trails your pod clamps to the cargo hatch and takes a sample of the cheapest ore. The cutter breaks it, and a lit pod draws none ([creatures](docs/CREATURES.md#tallies)).
 
-The Prospector's second seat, beside the pilot's, is the navigator's. Press V to ping the sonar and G to mark an echo on the pilot's HUD. Real things echo, hollow things such as the Retained do not, and a ping is loud ([the sonar](docs/design/mechanics.md#the-navigators-sonar-988-a)).
+The Prospector's second seat, on the right beside the pilot's, is the navigator's: the first aboard pilots and the second navigates. Press V to ping the sonar and G to mark an echo on the pilot's HUD. Real things echo, hollow things such as the Retained do not, and a ping is loud ([the sonar](docs/design/mechanics.md#the-navigators-sonar-988-a)).
 
 ### 18. Recipes, spec sheets and the quest map
 

@@ -1499,7 +1499,7 @@ PROSPECTOR_HEIGHT = 46.4
 # model; the seat offsets that put a rider in the cab are in PodRegistry, and PodSeatsClientTest holds them to the seat bones and the
 # rider to the cab.
 CAB_FLOOR = 13
-SEAT_FEET = 2.5
+SEAT_FEET = 2.5  # PodRegistry.SEAT_FEET is the same number
 MOLE_SILL = 17
 MOLE_CEILING = 33
 MOLE_ROOF = 35
