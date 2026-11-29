@@ -612,7 +612,7 @@ def hull_critical():
     """The low-hull alarm (#1664): a 0.3 s whoop, a square sweeping down from 1.5 kHz to 420 Hz over a square an octave under it, rattled and hard-driven.
 
     Unlike the fuel buzzers (saws that hold a pitch), it falls, so a pilot tells the two apart without looking. `HullAlarm` repeats it
-    faster as the hull empties, every 8 ticks at the fastest, so the whole whoop is shorter than that.
+    faster as the hull empties, every 12 ticks at the fastest, so the whole whoop is shorter than that.
     """
     count = dsp.seconds(0.3)
     freqs = [1500.0 * (420.0 / 1500.0) ** (i / count) for i in range(count)]
