@@ -100,8 +100,7 @@ public final class UpgradeTerminal {
             // A part there would be void, and the refill would make the purchase a repair.
             return Optional.of(UpgradeRefusal.NOT_REGISTERED.message());
         }
-        // A void part of another charter counts as nothing: it is not the charter's to trade in, and it unlocks no
-        // tier.
+        // A void part of another charter counts as nothing: not the charter's to trade in, and it unlocks no tier.
         int held = PodComponents.partOf(pod, track, charter.id())
                 .map(PartLabel::tier)
                 .orElse(0);

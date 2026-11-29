@@ -195,8 +195,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                             .anyMatch(drawn -> drawn.text().contains("BURNS THE PACK'S BRICKS FIRST"))),
                     "the heat shield's tier 3 note says it burns the pack first");
 
-            // A part the account cannot pay for is dead: the engine's tier 2, over its fitted tier 1, on an empty
-            // account.
+            // A part the account cannot pay for is dead: the engine's tier 2, over its fitted tier 1, with no money.
             singleplayer
                     .getServer()
                     .runOnServer(server2 -> require(
