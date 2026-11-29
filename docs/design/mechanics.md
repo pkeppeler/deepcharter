@@ -1780,7 +1780,7 @@ The price was not run at $60: counted from the zone tables, 5.4 charges at $60 a
 **What never fails (the fair channels).** A pilot who dies in the dark must see why.
 - **The hull lamp and the burning lamp** always show the pod's real state. They are what is killing the pilot now. The decay never faults them.
 - **The tag.** A dark plate is not blank: it is a one-line tag, so the pilot knows the instruments are being taken and not that the game broke.
-- **The hull alarm.** `alarm.hull_critical` (an existing sound nothing played) beeps every second while the decay is on and the hull is under the low fraction.
+- **The hull alarm.** `alarm.hull_critical` sounds whenever the hull is at or under the low fraction, in the decay or not (#1664, `HullAlarm`); the decay never silences it.
 - **Lore, in the handbook** ("Staying Safe", page 3) says what the pilot will see and what stays true.
 - The bezel of the scanner and the band of the ribbon are the cab's, not the signal's: they are drawn through every fault.
 
@@ -1841,12 +1841,11 @@ Reading:
 
 For a person the early-game cost is the dark display and the noise: a first dive has no sounder or brace to lose, so the scanner and the gauges are the loss, and the first answer, the console unit (2 Bronzium of the layer 1 haul, 2 copper, 2 redstone, 1.9 minutes), is as dear as the other hazard units; it was a $200 purchase before #542 made every tier 1 part crafted. (A) The user can veto the strength at the milestone demo: the knobs below are one record and one theme file.
 
-**Tuning knobs.** `SignalDecayTuning`: the per-layer onset and blackout, the threshold of each instrument, `maxFaultChance` (0.75), `jumpShare` (0.5). `UpgradeTuning` `CONSOLE`: the shares (1, 0.6, 0.3, 0) and the prices (tier 1 is crafted, 0 at the terminal); `recipe/console_unit.json`. `cockpit.json` `decay*`: cell length (3 ticks), dead colour, scanner static (`decayBaseNoise` 0.7, `decayStaticDots` 400, size, alpha, bands), tag colours, crackle gaps, alarm gap. Sounds: `pod.signal_crackle`, `pod.signal_lost`, and the existing `alarm.hull_critical`.
+**Tuning knobs.** `SignalDecayTuning`: the per-layer onset and blackout, the threshold of each instrument, `maxFaultChance` (0.75), `jumpShare` (0.5). `UpgradeTuning` `CONSOLE`: the shares (1, 0.6, 0.3, 0) and the prices (tier 1 is crafted, 0 at the terminal); `recipe/console_unit.json`. `cockpit.json` `decay*`: cell length (3 ticks), dead colour, scanner static (`decayBaseNoise` 0.7, `decayStaticDots` 400, size, alpha, bands), tag colours, crackle gaps. Sounds: `pod.signal_crackle` and `pod.signal_lost`; the hull alarm is its own cue (#1664).
 
 **Open questions.**
 - Should the Prospector's immunity be a Mole tier of its own, so the Mole is not the pod that always flies blind in the last slab? The Mole's tier 2 leaves 1.8 slabs in layer 1.
 - Should layer 3 and deeper get a wider band, or a different fault (the gauges lying in a way that is wrong but plausible)? The table's last row repeats until they exist.
-- The hull alarm sounds only in the decay. Should it sound anywhere the hull is low, or is that for a later pass on the cockpit's audio?
 
 ### The shaped charge (#526, A)
 

@@ -128,7 +128,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "staying_safe.title", "Staying Safe on the Claim");
         CANON.put(
                 base + "staying_safe.text.1",
-                "The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, and hard landings. Your hull takes the damage, so repair it at the colony. Accidents happen! The Continuity Plan returns you to work at no cost to you.");
+                "The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, and hard landings. Your hull takes the damage, so repair it at the colony. When it runs low, a falling whoop sounds at any depth, faster as it empties. Accidents happen! The Continuity Plan returns you to work at no cost to you.");
         CANON.put(base + "staying_safe.margin", "Not listed: what's in the Workings. —R.");
         CANON.put("deepcharter.handbook.directive.staying_safe.repair_hull", "Repair your hull at the colony.");
         CANON.put("deepcharter.handbook.directive.staying_safe.reach_deep_claim", "Reach the Deep Claim.");

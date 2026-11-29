@@ -1,4 +1,6 @@
 {
+  "subtitles.deepcharter.alarm.fuel_critical": "Fuel alarm",
+  "subtitles.deepcharter.alarm.hull_critical": "Hull alarm",
   "subtitles.deepcharter.ambient.surface_groan": "Metal groans far away",
   "subtitles.deepcharter.ambient.creak": "Rock creaks",
   "subtitles.deepcharter.ambient.knock": "Something knocks",

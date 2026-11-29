@@ -300,5 +300,43 @@ class FuelAlarmTest(unittest.TestCase):
             self.assertEqual([{"name": f"deepcharter:{file}"}], sounds[event]["sounds"], event)
 
 
+HULL_ALARM = Path(__file__).resolve().parents[2] / "src/main/java/io/github/pkeppeler/deepcharter/pod/HullAlarm.java"
+
+
+def crossing_rate(signal):
+    """Zero crossings a second: a rough pitch."""
+    return sum(1 for a, b in zip(signal, signal[1:]) if (a < 0) != (b < 0)) / (len(signal) / recipes.RATE)
+
+
+class HullAlarmTest(unittest.TestCase):
+    """#1664: the low-hull alarm is a harsh cockpit whoop of our own, plainly not one of the fuel alarms."""
+
+    NAME = "alarm/hull_critical"
+
+    def test_the_whoop_fits_the_fastest_repeat(self):
+        # HullAlarm repeats it every FAST_TICKS at an empty hull: one whoop must end before the next starts.
+        fast = int(re.search(r"FAST_TICKS = (\d+);", HULL_ALARM.read_text()).group(1))
+        self.assertLess(ticks_played(self.NAME), fast)
+
+    def test_the_pitch_falls_and_the_fuel_alarms_do_not(self):
+        # The fuel buzzer holds one pitch and the klaxon steps once; the hull whoop sweeps down through its length.
+        left = recipes.render(self.NAME).left
+        third = len(left) // 3
+        self.assertGreater(crossing_rate(left[:third]), crossing_rate(left[-third:]) * 1.5)
+        buzzer = recipes.render("alarm/fuel_low").left
+        self.assertLess(crossing_rate(buzzer[: len(buzzer) // 3]), crossing_rate(buzzer[-(len(buzzer) // 3) :]) * 1.5)
+
+    def test_it_is_a_harsh_alarm_not_a_plain_tone(self):
+        left = recipes.render(self.NAME).left
+        self.assertGreater(FuelAlarmTest.bright(left), 0.2)
+
+    def test_it_is_as_loud_as_the_klaxon(self):
+        self.assertAlmostEqual(0.85, max(abs(v) for v in recipes.render(self.NAME).left), places=2)
+
+    def test_the_event_maps_to_our_own_sound(self):
+        sounds = json.loads((SOUNDS.parent.parent / "src/main/resources/assets/deepcharter/sounds.json").read_text())
+        self.assertEqual([{"name": f"deepcharter:{self.NAME}"}], sounds["alarm.hull_critical"]["sounds"])
+
+
 if __name__ == "__main__":
     unittest.main()
