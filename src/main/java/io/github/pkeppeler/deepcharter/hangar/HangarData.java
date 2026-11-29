@@ -134,8 +134,7 @@ public final class HangarData extends SavedData {
                         CharterId.CODEC.optionalFieldOf("founder").forGetter(State::founder),
                         Codec.BOOL.fieldOf("founded").forGetter(State::founded),
                         Held.CODEC.listOf().fieldOf("held").forGetter(State::held),
-                        // Older data's "advanced" list (the Company advance, retired by #1679) is ignored and not
-                        // saved.
+                        // Older data's "advanced" list (the retired Company advance, #1679) is not read.
                         Slot.CODEC.listOf().optionalFieldOf("moles", List.of()).forGetter(State::moles),
                         UUIDUtil.CODEC
                                 .listOf()
