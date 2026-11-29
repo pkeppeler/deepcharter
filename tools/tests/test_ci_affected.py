@@ -291,7 +291,6 @@ class RealTreeSelectionTest(unittest.TestCase):
 
     # A file that selects no test, and why. A new entry needs a reason a reviewer can check.
     ALLOWED: dict[str, str] = {
-        "src/main/java/io/github/pkeppeler/deepcharter/wreck/WreckTuning.java": "a tuning record that no other file names (no code reads it yet)",
     }
 
     @classmethod
