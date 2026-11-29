@@ -72,7 +72,9 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                                 .isEmpty(),
                         "funding should succeed");
                 // Limp, so both soot rows show, and enough soot for a four-digit service.
-                scene.pod().setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(SOOT, 0f, 0f)));
+                scene.pod()
+                        .setAttached(
+                                EngineSoot.STATE, Versioned.of(new EngineSoot.State(SOOT, 0f, 0f, Optional.empty())));
             });
             ClientWait.until(
                     context,

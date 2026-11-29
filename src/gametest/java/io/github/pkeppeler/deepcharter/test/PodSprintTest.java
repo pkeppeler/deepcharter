@@ -36,6 +36,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -255,7 +256,8 @@ public class PodSprintTest {
                 pod.setYRot(EAST);
                 level.addFreshEntity(pod);
                 if (lane.soot > 0) {
-                    pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(lane.soot, 0f, 0f)));
+                    pod.setAttached(
+                            EngineSoot.STATE, Versioned.of(new EngineSoot.State(lane.soot, 0f, 0f, Optional.empty())));
                 }
                 if (lane.tier > 0) {
                     ScannerPods.fit(level.getServer(), lane.pilot.player(), pod, ComponentTrack.ENGINE, lane.tier);

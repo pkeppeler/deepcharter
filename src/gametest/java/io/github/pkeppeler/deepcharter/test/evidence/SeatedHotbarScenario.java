@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -186,7 +187,8 @@ public class SeatedHotbarScenario extends EvidenceScenario {
             ScannerPods.fit(server, player, pod, ComponentTrack.LINER, 1);
             pod.setAttached(
                     EngineSoot.STATE,
-                    Versioned.of(new EngineSoot.State(FuelTuning.DEFAULT.soot().limpLitres(), 0f, 0f)));
+                    Versioned.of(
+                            new EngineSoot.State(FuelTuning.DEFAULT.soot().limpLitres(), 0f, 0f, Optional.empty())));
             pod.setAttached(PodLining.STATE, Versioned.of(new PodLining.State(3, 6, 0, false, true)));
             pod.setStranded(true);
             BlockPos feet = pod.blockPosition();
