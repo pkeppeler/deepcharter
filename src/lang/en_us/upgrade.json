@@ -77,13 +77,15 @@
   "deepcharter.upgrade.refusal.over_cap": "This pod works parts up to tier %s: a tier %s part needs a %s",
   "deepcharter.upgrade.refusal.over_cap.none": "This pod works parts up to tier %s, and no chassis takes a tier %s part yet",
   "deepcharter.upgrade.refusal.skips_tier": "Buy tier %s first: the terminal sells tiers in order",
-  "deepcharter.upgrade.refusal.skips_tier.unit": "Craft a %s and fit it first: tier 2 is sold over tier 1",
+  "deepcharter.upgrade.refusal.skips_tier.unit": "Craft the %s and fit it first: tier 2 is sold over tier 1",
   "screen.deepcharter.upgrade.below": "TIER %s  BELOW THE FITTED PART",
   "screen.deepcharter.upgrade.locked": "TIER %s  LOCKED: BUY TIER %s FIRST",
   "screen.deepcharter.upgrade.locked_unit": "TIER %s  LOCKED: FIT TIER 1 FIRST",
   "screen.deepcharter.upgrade.over_cap": "TIER %s  %s",
   "screen.deepcharter.upgrade.over_cap.needs": "NEEDS A %s",
   "screen.deepcharter.upgrade.over_cap.none": "NO CHASSIS TAKES IT YET",
-  "screen.deepcharter.upgrade.trade_in": "  TRADES IN T%s",
-  "screen.deepcharter.upgrade.trade_in_short": "  -T%s"
+  "screen.deepcharter.upgrade.trade_in": "  TRADES IN T%s (-$%s)",
+  "screen.deepcharter.upgrade.trade_in_short": "  T%s -$%s",
+  "screen.deepcharter.upgrade.trade_in.tip": "List price $%s. The tier %s part you have is traded in for $%s off: you pay $%s.",
+  "screen.deepcharter.upgrade.lifts.tip": "Lifts %s in this pod."
 }

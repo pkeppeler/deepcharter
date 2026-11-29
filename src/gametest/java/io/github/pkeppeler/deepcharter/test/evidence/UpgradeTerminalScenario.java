@@ -73,7 +73,7 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "hull-fitted");
 
-            context.clickScreenButton("BUY TIER 2  $500  TRADES IN T1");
+            context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)");
             ClientWait.until(
                     context,
                     "a hull installed at tier 2",

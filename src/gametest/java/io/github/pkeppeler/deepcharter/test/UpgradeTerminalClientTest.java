@@ -112,10 +112,11 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(withHull, ComponentTrack.HULL));
             List<String> fittedHull = labels(context, withHull);
             require(
-                    fittedHull.contains("TIER 1  INSTALLED") && fittedHull.contains("BUY TIER 2  $500  TRADES IN T1"),
+                    fittedHull.contains("TIER 1  INSTALLED")
+                            && fittedHull.contains("BUY TIER 2  $450  TRADES IN T1 (-$50)"),
                     "a fitted hull shows tier 1 installed and tier 2 for sale, trading it in, got " + fittedHull);
 
-            context.clickScreenButton("BUY TIER 2  $500  TRADES IN T1");
+            context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)");
             ClientWait.until(
                     context,
                     "the tier 2 install label",
@@ -126,9 +127,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                 boolean dropped = !pod.level()
                         .getEntitiesOfClass(ItemEntity.class, new AABB(scene.terminal()).inflate(20))
                         .isEmpty();
-                return installed && !dropped && account(server2) == ACCOUNT - 500;
+                return installed && !dropped && account(server2) == ACCOUNT - 450;
             });
-            require(tradedIn, "the tier 2 hull is installed, the tier 1 traded in with nothing dropped, for $500");
+            require(tradedIn, "the tier 2 hull is installed, the tier 1 traded in with nothing dropped, for $450");
 
             // #483: the scanner's tier 1 is crafted, so its row is not for sale and the next tier waits for it to
             // be fitted.
@@ -162,9 +163,9 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(fitted, ComponentTrack.SCANNER));
             List<String> after = labels(context, fitted);
             require(
-                    after.contains("TIER 1  INSTALLED") && after.contains("BUY TIER 2  $500  TRADES IN T1"),
+                    after.contains("TIER 1  INSTALLED") && after.contains("BUY TIER 2  $450  TRADES IN T1 (-$50)"),
                     "a fitted scanner shows tier 1 installed and tier 2 for sale, got " + after);
-            context.clickScreenButton("BUY TIER 2  $500  TRADES IN T1");
+            context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)");
             ClientWait.until(
                     context,
                     "the tier 2 install label",

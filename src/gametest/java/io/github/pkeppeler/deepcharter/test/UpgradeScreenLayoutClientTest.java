@@ -3,14 +3,20 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.requireNone;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -23,6 +29,9 @@ import net.minecraft.network.chat.Component;
 /**
  * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240): with a button for every
  * track that fits (the list scrolls, and each track in {@code ComponentTrack} is scrolled to in turn), and whichever track is chosen, every button lies inside the screen, none overlaps another, and the Close button is among them.
+ *
+ * <p>Then with a Prospector holding tier 2 of each track, whose next rows are the longest (price, trade-in, credit and,
+ * for the engine, lift), at the default window and at the smallest GUI, 320 x 240, where no label may be clipped.
  *
  * <p>Kept beside {@code ScreenLayoutClientTest} (#381), which checks the same fit for every screen, because this one also holds the screen to an 8 pixel
  * bottom margin and counts one button per track.
@@ -65,6 +74,49 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 context.runOnClient(client -> checkLayout(screen, track));
             }
             context.runOnClient(client -> checkScrolling(screen));
+
+            // The longest rows (#1661, #1672): a Prospector holding tier 2 of every track it can, so each track's next
+            // row names its price, the part it trades in and its credit, and the engine's its lift too; then the same
+            // at the smallest GUI, 320 wide.
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
+                CharterId charter =
+                        PodComponents.registration(mole).orElseThrow().owner();
+                PodEntity prospector = TestEntities.create(PodRegistry.PROSPECTOR, server.overworld());
+                prospector.setPos(mole.position());
+                mole.discard();
+                server.overworld().addFreshEntity(prospector);
+                PodComponents.register(prospector, charter);
+                for (ComponentTrack track : ComponentTrack.values()) {
+                    PodComponents.install(
+                            prospector, ComponentItems.mint(server, track, Math.min(2, track.maxTier()), charter));
+                }
+            });
+            for (int[] size : new int[][] {{WIDTH, HEIGHT}, {320, HEIGHT}}) {
+                context.setScreen(() -> null);
+                context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
+                ClientWait.screen(context, UpgradeScreen.class);
+                UpgradeScreen held =
+                        context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+                ClientWait.until(
+                        context,
+                        "the Prospector's cap in the view",
+                        client -> held.upgrade()
+                                .flatMap(view -> view.pod())
+                                .map(pod -> pod.cap() == 3)
+                                .orElse(false));
+                context.runOnClient(client -> held.resize(size[0], size[1]));
+                require(held.width == size[0], "the screen is " + size[0] + " wide, got " + held.width);
+                for (ComponentTrack track : ComponentTrack.values()) {
+                    context.runOnClient(client -> UpgradeShown.reveal(held, track));
+                    String name = context.computeOnClient(
+                            client -> Component.translatable("deepcharter.upgrade.track." + track.id())
+                                    .getString());
+                    context.clickScreenButton(name + "  T" + Math.min(2, track.maxTier()));
+                    ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(held, track));
+                    context.runOnClient(client -> checkLayout(held, track));
+                }
+            }
             context.setScreen(() -> null);
         }
     }
@@ -127,8 +179,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                                         .getString())),
                 "a Close button");
         for (Button button : buttons) {
-            String when = "with " + track.id() + " chosen";
+            String when = "with " + track.id() + " chosen at " + screen.width + " wide";
             requireNone(when, ClientChecks.buttonLeavesScreen(screen, button));
+            requireNone(when, ClientChecks.labelClipped(button));
             requireNone(when, ClientChecks.widgetOverlaps(button, buttons));
             require(
                     ClientChecks.Box.of(button).bottom() <= HEIGHT - 8,

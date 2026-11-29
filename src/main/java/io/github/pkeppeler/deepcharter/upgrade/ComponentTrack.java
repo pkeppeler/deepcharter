@@ -13,7 +13,7 @@ import net.minecraft.util.StringRepresentable;
  * tier 1 or more. The scanner, lights, spoil hopper, liner, sounder, brace, heat shield and wreck locator have no
  * stock part: their tier 0 is "none".
  * Tier 1 of every track is a crafted unit fitted by use ({@link PartUnits}, ADR 0048 and ADR 0053), so the upgrade
- * terminal sells tier 2 and up, each over the tier below ({@link UpgradeRefusal#of}, #1610).
+ * terminal sells tier 2 and up, each over the tier below ({@link TierRefusal#of}, #1610).
  */
 public enum ComponentTrack implements StringRepresentable {
     DRILL("drill", 6),

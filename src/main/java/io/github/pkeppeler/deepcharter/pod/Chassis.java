@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 
@@ -22,6 +24,13 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     /** Every chassis the game ships: the ones with a look, a hangar price and a place in the handbook. A test mod may register more in {@link PodRegistry}. */
     public static List<Chassis> all() {
         return SHIPPED;
+    }
+
+    /** The shipped chassis with the smallest cap that works a part of {@code tier} in full, if any does. */
+    public static Optional<Chassis> smallestTaking(int tier) {
+        return SHIPPED.stream()
+                .filter(chassis -> chassis.tierCap() >= tier)
+                .min(Comparator.comparingInt(Chassis::tierCap));
     }
 
     public Chassis {

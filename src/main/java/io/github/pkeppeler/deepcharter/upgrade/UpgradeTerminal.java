@@ -35,7 +35,7 @@ import net.minecraft.world.item.ItemStack;
  * <p>A pod is parked at the terminal as {@link Terminals#parkedPods} says, and is the player's to use as
  * {@link PodComponents#mayAccess} says. The charter's own pod wins over an unowned one; within each, the nearer wins.
  *
- * <p>Which tiers it sells is {@link UpgradeRefusal#of}: never the crafted tier 1 ({@link PartUnits}), never a tier
+ * <p>Which tiers it sells is {@link TierRefusal#of}: never the crafted tier 1 ({@link PartUnits}), never a tier
  * above the pod's chassis cap (#1672), and each tier only over the tier below of the charter's (#1610).
  *
  * <p>Terminals have already checked distance, membership and repair when a handler here runs. The args are untrusted: the track
@@ -105,9 +105,9 @@ public final class UpgradeTerminal {
                 .map(PartLabel::tier)
                 .orElse(0);
         int cap = pod.chassis().tierCap();
-        Optional<UpgradeRefusal> refusal = UpgradeRefusal.of(track, tier, held, cap);
+        Optional<TierRefusal> refusal = TierRefusal.of(track, tier, held, cap);
         if (refusal.isPresent()) {
-            return Optional.of(refusal.get().message(track, tier, cap));
+            return Optional.of(refusal.get().message());
         }
         // Everything that can throw or refuse comes before the spend, so a charge always buys an install. A serial
         // burnt by a later refusal is harmless.

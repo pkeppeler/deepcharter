@@ -724,7 +724,7 @@ public class M2SliceScenario extends EvidenceScenario {
             still("25-scanner-fitted");
             click("LIGHTS  T1");
             snap(2);
-            click("BUY TIER 2  $375  TRADES IN T1"); // over the crafted tier 1 (#536, #1610)
+            click("BUY TIER 2  $344  TRADES IN T1 (-$31)"); // over the crafted tier 1 (#536, #1610)
             awaitServer(server -> PodComponents.effectiveTier(pod(server, mole.get()), ComponentTrack.LIGHTS) == 2);
             snap(HOLD_FRAMES);
             still("26-lights-bought");

@@ -44,7 +44,7 @@ public class TerminalPanelUseScenario extends EvidenceScenario {
                     context, "the hull track lit", client -> UpgradeShown.isChosen(upgrade, ComponentTrack.HULL));
             hold(context);
             screenshot(context, "upgrade-hull");
-            context.clickScreenButton("BUY TIER 2  $500  TRADES IN T1"); // over the crafted tier 1 (#536, #1610)
+            context.clickScreenButton("BUY TIER 2  $450  TRADES IN T1 (-$50)"); // over the crafted tier 1 (#536, #1610)
             ClientWait.until(
                     context,
                     "tier 2 installed",
