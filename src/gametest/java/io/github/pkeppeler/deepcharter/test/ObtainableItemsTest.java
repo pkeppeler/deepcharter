@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -19,15 +20,23 @@ import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
+import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -115,17 +124,17 @@ import org.slf4j.LoggerFactory;
  * {@code deepcharter:obtainable} item tag is what the world yields, derived here from the world itself.
  *
  * <p>The derivation starts from what our code hands out (the terminals' sales, the handbook), the blocks the world is
- * made of (the campaign noise settings and
- * the features of our biomes, the colony's structure files, the layer structures as they generate, the colony's fill),
- * the creatures our biomes and our code spawn, and the loot tables we ship, and closes over: breaking a block (its loot
- * table, with a tool that can harvest it), crafting (a recipe whose every ingredient has an obtainable item and whose
- * station is obtainable makes its results obtainable), placing a block item and breaking it again, a tool's block
- * transform (stripping a log), copper weathering, a bucket of a fluid the world holds, and the composter. It fails,
+ * made of (the campaign noise settings and the features of our biomes, the colony's structure files, the layer
+ * structures as they generate, the colony's fill), the creatures our biomes and our code spawn, and the loot tables we
+ * ship, and closes over: breaking a block (its loot table, with a tool that can harvest it), crafting (a recipe whose
+ * every ingredient has an obtainable item and whose station is obtainable makes its results obtainable), placing a
+ * block item and breaking it again, a tool's block transform (stripping a log), copper weathering, a bucket of a fluid
+ * the world holds, the composter, and fitting a crafted unit to a pod, which gives up its part. It fails,
  * naming the source to teach it, when the world holds something it does not walk: a vanilla structure in one of our
  * biomes, or a loot table of ours it cannot roll.
  *
  * <p>The same walk audits craftability (#1603): every item of ours is reached or named in {@link #UNOBTAINABLE} with
- * why, and every item a recipe of ours, a handbook step or a terminal asks for is reached.
+ * why, and every item a recipe of ours, a handbook step, a pod's tank or a terminal asks for is reached.
  */
 public class ObtainableItemsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ObtainableItemsTest.class);
@@ -446,19 +455,35 @@ public class ObtainableItemsTest {
     }
 
     /**
-     * What our code hands a player outside any loot table or recipe: every consumable the repair station sells, every
-     * part the upgrade terminal mints, the crates the ore processor presses from spoil and the handbook each player is
-     * given.
+     * What our code hands a player outside any loot table or recipe, each read from the terminal that hands it out, so
+     * a sale that is no longer registered stops counting: the consumables the repair station has a buy row for, the
+     * parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code Derivation}), the
+     * crates the ore processor presses from spoil, and the handbook each player is given on join
+     * ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}).
      */
     private static Set<Item> codeSources() {
         Set<Item> items = new LinkedHashSet<>();
+        Set<String> repairRows = new HashSet<>();
+        if (TerminalActions.registered(TerminalTypes.REPAIR_STATION).contains(RepairStation.BUY)) {
+            TerminalWares.of(TerminalTypes.REPAIR_STATION).stream()
+                    .filter(ware -> ware.action().equals(RepairStation.BUY))
+                    .forEach(ware -> repairRows.add(ware.id()));
+        }
         for (Consumable consumable : Consumable.values()) {
-            items.add(BuiltInRegistries.ITEM.getValue(consumable.itemId()));
+            if (repairRows.contains(RepairStation.ware(consumable))) {
+                items.add(BuiltInRegistries.ITEM.getValue(consumable.itemId()));
+            }
         }
-        for (ComponentTrack track : ComponentTrack.values()) {
-            items.add(ComponentItems.item(track));
+        if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {
+            for (ComponentTrack track : ComponentTrack.values()) {
+                if (track.maxTier() > 1) {
+                    items.add(ComponentItems.item(track));
+                }
+            }
         }
-        items.add(SurfaceBlocks.SALVAGE_CRATE.asItem());
+        if (TerminalActions.registered(TerminalTypes.ORE_PROCESSOR).contains(OreProcessor.PRESS_CRATES)) {
+            items.add(SurfaceBlocks.SALVAGE_CRATE.asItem());
+        }
         items.add(HandbookRegistry.HANDBOOK);
         return items;
     }
@@ -494,19 +519,26 @@ public class ObtainableItemsTest {
     }
 
     /**
-     * Every ingredient of a recipe of ours, every slot of a handbook step and the hangar's restore catalyst has an item
-     * the world yields: a tag or a choice needs one, not all.
+     * Every ingredient of a recipe of ours, every slot of a handbook step, every pod fuel and the hangar's restore
+     * catalyst has an item the world yields: a tag or a choice needs one, not all. A recipe of ours with no ingredient
+     * to read (a special one) fails too, since it would pass here unread.
      */
     private static void auditNeeded(GameTestHelper helper, MinecraftServer server, Set<Item> derived) {
         ContextMap context = SlotDisplayContext.fromLevel(helper.getLevel());
         Set<String> dead = new TreeSet<>();
+        Set<String> unread = new TreeSet<>();
         server.reloadableRegistries()
                 .lookup()
                 .lookupOrThrow(Registries.RECIPE)
                 .listElements()
                 .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
                 .forEach(holder -> {
-                    for (Ingredient ingredient : holder.value().placementInfo().ingredients()) {
+                    List<Ingredient> ingredients =
+                            holder.value().placementInfo().ingredients();
+                    if (holder.value().isSpecial() || ingredients.isEmpty()) {
+                        unread.add(holder.key().identifier().toString());
+                    }
+                    for (Ingredient ingredient : ingredients) {
                         List<ItemStack> accepted = ingredient.display().resolveForStacks(context);
                         if (accepted.stream().noneMatch(stack -> derived.contains(stack.getItem()))) {
                             dead.add("recipe " + holder.key().identifier() + " takes "
@@ -528,11 +560,46 @@ public class ObtainableItemsTest {
                 }
             }
         }
+        List<Item> fuels = shippedFuels(server);
+        expect(helper, !fuels.isEmpty(), "the mod's own %s lists no fuel, so this audit read the wrong pack", FUEL_TAG);
+        for (Item fuel : fuels) {
+            if (!derived.contains(fuel)) {
+                dead.add("a pod burns " + id(fuel));
+            }
+        }
         Item catalyst = OreRegistry.item(HangarTuning.DEFAULT.catalyst());
         if (!derived.contains(catalyst)) {
             dead.add("the hangar's restore takes " + id(catalyst));
         }
+        expect(helper, unread.isEmpty(), "recipes of ours list no ingredient for this audit to read: %s", unread);
         expect(helper, dead.isEmpty(), "these ask for items the campaign world never yields: %s", dead);
+    }
+
+    private static final Identifier FUEL_TAG = Identifier.fromNamespaceAndPath(
+            DeepCharter.MOD_ID, "tags/item/" + PodFuelItems.TAG.location().getPath() + ".json");
+
+    /**
+     * The fuels the mod's own pack tags, read from its file: the test pack adds fuels the campaign never yields
+     * (blaze rods, flint, feathers) for the fuel tests, and those are not the campaign's.
+     */
+    private static List<Item> shippedFuels(MinecraftServer server) {
+        List<Item> fuels = new ArrayList<>();
+        for (Resource resource : server.getResourceManager().getResourceStack(FUEL_TAG)) {
+            if (!resource.sourcePackId().equals(DeepCharter.MOD_ID)) {
+                continue;
+            }
+            try (var reader = resource.openAsReader()) {
+                JsonParser.parseReader(reader)
+                        .getAsJsonObject()
+                        .getAsJsonArray("values")
+                        .forEach(value -> BuiltInRegistries.ITEM
+                                .getOptional(Identifier.parse(value.getAsString()))
+                                .ifPresent(fuels::add));
+            } catch (IOException e) {
+                throw new UncheckedIOException("reading " + FUEL_TAG, e);
+            }
+        }
+        return fuels;
     }
 
     /** Every block in the site's bounds now. */
@@ -738,6 +805,7 @@ public class ObtainableItemsTest {
                 transforms();
                 craft();
                 compost();
+                fitParts();
                 grew = obtainable.size() != items || blocks.size() != placed;
             }
             return obtainable;
@@ -965,6 +1033,15 @@ public class ObtainableItemsTest {
                     shapeless.ingredients().size() <= 4;
                 default -> false;
             };
+        }
+
+        /** A crafted unit fitted to a pod becomes a tier 1 part, which the pod's screen gives up as an item. */
+        private void fitParts() {
+            for (ComponentTrack track : ComponentTrack.values()) {
+                if (obtainable.contains(PartUnits.unit(track))) {
+                    obtainable.add(ComponentItems.item(track));
+                }
+            }
         }
 
         /** A composter turns any compostable item into bone meal. */
