@@ -2,7 +2,11 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -12,12 +16,11 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -34,30 +37,22 @@ public class HangarClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
-            // The advance line shows while the charter has advance left, and is gone once it is used.
             // Each state of the player's Mole has its own status line, which must fit as the others do.
             record Shown(
-                    int advanceLeft,
-                    HangarView.MoleState mole,
-                    int writeOffTicksLeft,
-                    int armedTicksLeft,
-                    String key,
-                    int arguments) {}
+                    HangarView.MoleState mole, int writeOffTicksLeft, int armedTicksLeft, String key, int arguments) {}
             for (Shown shown : new Shown[] {
-                new Shown(3, HangarView.MoleState.NONE, 0, 0, "screen.deepcharter.hangar.mole.none", 0),
-                new Shown(0, HangarView.MoleState.WORKING, 0, 0, "screen.deepcharter.hangar.mole.working", 0),
-                new Shown(3, HangarView.MoleState.WRECKED, 0, 0, "screen.deepcharter.hangar.mole.wrecked", 0),
+                new Shown(HangarView.MoleState.NONE, 0, 0, "screen.deepcharter.hangar.mole.none", 0),
+                new Shown(HangarView.MoleState.WORKING, 0, 0, "screen.deepcharter.hangar.mole.working", 0),
+                new Shown(HangarView.MoleState.WRECKED, 0, 0, "screen.deepcharter.hangar.mole.wrecked", 0),
                 // Armed for five minutes, so the screen is still armed when the test has looked.
-                new Shown(3, HangarView.MoleState.WRECKED, 0, 6_000, "screen.deepcharter.hangar.mole.armed", 2),
-                new Shown(
-                        0, HangarView.MoleState.WRITING_OFF, 24_000, 0, "screen.deepcharter.hangar.mole.writing_off", 1)
+                new Shown(HangarView.MoleState.WRECKED, 0, 6_000, "screen.deepcharter.hangar.mole.armed", 2),
+                new Shown(HangarView.MoleState.WRITING_OFF, 24_000, 0, "screen.deepcharter.hangar.mole.writing_off", 1)
             }) {
-                int advanceLeft = shown.advanceLeft();
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
                         HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(new HangarView(
-                                advanceLeft, shown.mole(), shown.writeOffTicksLeft(), shown.armedTicksLeft())),
+                        Optional.<TerminalFeature>of(
+                                new HangarView(shown.mole(), shown.writeOffTicksLeft(), shown.armedTicksLeft())),
                         List.of());
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
                     context.setScreen(() -> new HangarScreen(view));
@@ -70,9 +65,8 @@ public class HangarClientTest implements FabricClientGameTest {
                             client -> screen.typewriter().done(),
                             client -> "typewriter text '" + screen.typewriter().text() + "'");
                     ClientChecks.requireNone(
-                            "with " + advanceLeft + " advance left, at " + size[0] + " by " + size[1],
-                            context.computeOnClient(
-                                    client -> problem(screen, advanceLeft, shown.key(), shown.arguments())));
+                            "with the Mole " + shown.mole() + ", at " + size[0] + " by " + size[1],
+                            context.computeOnClient(client -> problem(screen, shown.key(), shown.arguments())));
                 }
             }
             context.setScreen(() -> null);
@@ -80,11 +74,11 @@ public class HangarClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Every button and price, advance or Mole status line lies inside the screen, a button holds its whole label, and
-     * no price line is under a button.
+     * Every button and price or Mole status line lies inside the screen, a button holds its whole label, no price line
+     * is under a button, and the prices are the hangar's: a Mole for money alone (#1609), a Prospector for money and
+     * Einsteinium with no Company advance (#1679).
      */
-    private static Optional<String> problem(HangarScreen screen, int advanceLeft, String moleKey, int moleArguments) {
-        Font font = Minecraft.getInstance().font;
+    private static Optional<String> problem(HangarScreen screen, String moleKey, int moleArguments) {
         List<Button> buttons = ClientChecks.buttons(screen);
         String moveLabel =
                 Component.translatable("screen.deepcharter.hangar.move_parts").getString();
@@ -103,7 +97,6 @@ public class HangarClientTest implements FabricClientGameTest {
             }
         }
         List<DrawnText.Drawn> priceLines = HangarDrawn.priceLines(screen);
-        List<DrawnText.Drawn> advanceLines = HangarDrawn.advanceLines(screen);
         List<DrawnText.Drawn> moleLines = HangarDrawn.moleLines(screen, moleKey, moleArguments);
         if (moleLines.isEmpty()) {
             return Optional.of("the screen shows no line for " + moleKey);
@@ -111,25 +104,28 @@ public class HangarClientTest implements FabricClientGameTest {
         if (priceLines.isEmpty()) {
             return Optional.of("the screen shows no restore prices");
         }
-        if (advanceLeft > 0 == advanceLines.isEmpty()) {
-            return Optional.of(
-                    "with " + advanceLeft + " advance left the screen shows " + advanceLines.size() + " advance lines");
+        String prices =
+                String.join(" ", priceLines.stream().map(DrawnText.Drawn::text).toList());
+        HangarTuning.RestoreCost mole = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE);
+        HangarTuning.RestoreCost prospector = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR);
+        String einsteinium = OreRegistry.stack(OreType.EINSTEINIUM)
+                .getHoverName()
+                .getString()
+                .toUpperCase(Locale.ROOT);
+        String cicatrium =
+                OreRegistry.stack(OreType.CICATRIUM).getHoverName().getString().toUpperCase(Locale.ROOT);
+        if (!prices.contains("MOLE $" + HangarTerminal.money(mole.money()) + ",")
+                || !prices.contains("PROSPECTOR $" + HangarTerminal.money(prospector.money()))
+                || !prices.contains(einsteinium)
+                || prices.contains(cicatrium)) {
+            return Optional.of("the restore prices read '" + prices + "', not a Mole for $"
+                    + HangarTerminal.money(mole.money()) + " alone and a Prospector for $"
+                    + HangarTerminal.money(prospector.money()) + " and " + einsteinium);
         }
-        if (priceLines.stream().anyMatch(advanceLines::contains)) {
-            return Optional.of("the advance runs on in the price lines " + priceLines);
-        }
-        if (!advanceLines.isEmpty()) {
-            int lastPrice =
-                    priceLines.stream().mapToInt(line -> line.box().y()).max().orElseThrow();
-            int firstAdvance =
-                    advanceLines.stream().mapToInt(line -> line.box().y()).min().orElseThrow();
-            if (firstAdvance < lastPrice + font.lineHeight) {
-                return Optional.of("the advance starts at " + firstAdvance
-                        + ", not on a line of its own below the prices that end at " + (lastPrice + font.lineHeight));
-            }
+        if (DrawnText.of(screen).stream().anyMatch(line -> line.text().contains("ADVANCE"))) {
+            return Optional.of("the screen still shows the Company's advance (#1679): " + DrawnText.of(screen));
         }
         List<DrawnText.Drawn> drawn = new ArrayList<>(priceLines);
-        drawn.addAll(advanceLines);
         drawn.addAll(moleLines);
         for (DrawnText.Drawn line : drawn) {
             Optional<String> problem = ClientChecks.textLeavesScreen(

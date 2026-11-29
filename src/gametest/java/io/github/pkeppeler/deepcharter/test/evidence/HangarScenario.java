@@ -4,16 +4,24 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
@@ -24,6 +32,8 @@ import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -42,8 +52,8 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "m2-hangar" for #77 and #1595: the derelict Mole stands dark in the colony hangar. A charter puts
  * the four parts into the hangar console, which repairs the Mole and gives it to the charter as MOLE-0001, the
  * founder's one Mole. A second Mole is refused, and still refused when the first is a wreck. The wreck is written off,
- * its place is free, and a new Mole is assembled from four parts. Last, a Prospector wreck is restored with no
- * Cicatrium in the pack, on the Company's advance (issue 209), and the Mole's parts move to it (#1681).
+ * its place is free, and a new Mole is assembled from four parts. Last, a Prospector wreck is restored for $2,500 and
+ * one Einsteinium, the one its bay's locker holds (#1679), and the Mole's parts move to it (#1681).
  */
 public class HangarScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -53,6 +63,8 @@ public class HangarScenario extends EvidenceScenario {
     private static final long ACCOUNT = 5_000;
     /** Far off the window, so no slot is hovered and no tooltip covers the still. */
     private static final double OFF_SCREEN = -10_000;
+    /** Ticks a chat line stays up, with a margin: vanilla fades a chat line out after 200 ticks. */
+    private static final int HINT_TICKS = 220;
 
     @Override
     protected String name() {
@@ -179,8 +191,8 @@ public class HangarScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "the-new-mole-in-the-bay");
 
-            // Issue 209: a Prospector wreck beside the console, restored on the Company's advance with no Cicatrium in
-            // the pack.
+            // #1679: a Prospector wreck beside the console. The pack holds no Einsteinium yet, so the first press is
+            // refused; the Einsteinium is bought at the repair station, and the second press restores it.
             Vec3 wreckAt = Vec3.atBottomCenterOf(console.west(6));
             UUID prospectorId = singleplayer.getServer().computeOnServer(server -> {
                 PodEntity wreck = TestEntities.create(PodRegistry.PROSPECTOR, server.overworld());
@@ -195,13 +207,37 @@ public class HangarScenario extends EvidenceScenario {
             screenshot(context, "a-prospector-wreck-by-the-console");
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
-            HangarScreen advance = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !advance.typewriter().done(); i++) {
+            HangarScreen prices = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+            for (int i = 0; i < TYPING_FRAMES && !prices.typewriter().done(); i++) {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
             }
             hold(context);
-            screenshot(context, "the-company-advance-on-the-console");
+            screenshot(context, "the-restore-prices-on-the-console");
+            // With no Einsteinium in the pack the restore is refused, and the action bar says where to get one.
+            long refusedAt = singleplayer.getServer().computeOnServer(HangarScenario::balance);
+            context.clickScreenButton("RESTORE WRECK");
+            context.waitTicks(10);
+            context.setScreen(() -> null);
+            // The founding's welcome transmission would stand over the action bar.
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
+            hold(context);
+            screenshot(context, "restore-refused-without-einsteinium");
+            if (singleplayer.getServer().computeOnServer(HangarScenario::balance) != refusedAt) {
+                throw new AssertionError("the refused restore took money");
+            }
+
+            buyEinsteinium(context, singleplayer, tuning);
+
+            lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+            ClientWait.screen(context, HangarScreen.class);
+            HangarScreen again = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+            for (int i = 0; i < TYPING_FRAMES && !again.typewriter().done(); i++) {
+                context.waitTicks(TICKS_PER_FRAME);
+                frame(context);
+            }
             long restorePrice = tuning.restoreCost(Chassis.PROSPECTOR).money();
             long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
             context.clickScreenButton("RESTORE WRECK");
@@ -210,12 +246,15 @@ public class HangarScenario extends EvidenceScenario {
                     context,
                     singleplayer,
                     server -> balance(server) == before - restorePrice + Transmission.Bonus.B3.amount());
-            // The server's answer is a new view, which the screen takes in place: close it after that.
-            context.waitTicks(20);
+            // The server's answer is a new view, which the screen takes in place: close it after that. T17's
+            // transmission would stand over the confirmation on the action bar, so it is put away.
+            context.waitTicks(5);
             context.setScreen(() -> null);
+            context.runOnClient(client -> TransmissionOverlay.reset());
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
-            hold(context);
-            screenshot(context, "prospector-restored-on-the-advance");
+            context.waitTicks(5);
+            frame(context);
+            screenshot(context, "prospector-restored-with-einsteinium");
 
             // #1681. Before the Mole has anything better, a press is refused, with the longest of the move's lines.
             pressMoveParts(context, console);
@@ -267,6 +306,68 @@ public class HangarScenario extends EvidenceScenario {
             screenshot(context, "prospector-parts-capped");
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * The repair station sells the Einsteinium (#1679). SHORTCUT: the colony's terminals are repaired from the server,
+     * and the account is granted the station's price, as if earned. The row is scrolled into view, shown, and bought.
+     */
+    private void buyEinsteinium(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, HangarTuning tuning) {
+        HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
+        BlockPos station = singleplayer.getServer().computeOnServer(server -> {
+            RepairState repairs = RepairState.get(server);
+            for (TerminalType type : List.of(
+                    TerminalTypes.FUEL_PUMP,
+                    TerminalTypes.ORE_PROCESSOR,
+                    TerminalTypes.UPGRADE_TERMINAL,
+                    TerminalTypes.REPAIR_STATION)) {
+                if (!repairs.repaired(type)) {
+                    type.parts()
+                            .forEach(part -> repairs.insert(type, part).ifPresent(refusal -> {
+                                throw new AssertionError("repairing " + type.id() + ": " + refusal);
+                            }));
+                }
+            }
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            Charters.deposit(
+                    server,
+                    Charters.charterOfOrThrow(server, player.getUUID())
+                            .orElseThrow()
+                            .id(),
+                    catalyst.price());
+            return Colony.anchor(server, ColonyAnchor.REPAIR_STATION)
+                    .orElseThrow(() -> new AssertionError("the colony has no repair station"));
+        });
+        Vec3 at = Vec3.atBottomCenterOf(station.west(2));
+        teleportLooking(singleplayer, at, at.add(0, 1.62, 0), Vec3.atCenterOf(station.above()));
+        context.waitTicks(20);
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(station)));
+        ClientWait.screen(context, RepairStationScreen.class);
+        RepairStationScreen screen =
+                context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
+        context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+        }
+        // The catalysts are the list's last rows: scroll to its end.
+        context.runOnClient(client -> {
+            for (int i = 0; i < screen.rowCount(); i++) {
+                screen.mouseScrolled(0, 0, 0, -1);
+            }
+        });
+        hold(context);
+        screenshot(context, "einsteinium-for-sale-at-the-repair-station");
+        String name =
+                OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
+        long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
+        context.clickScreenButton("BUY " + name + " $" + HangarTerminal.money(catalyst.price()));
+        await(context, singleplayer, server -> balance(server) == before - catalyst.price());
+        context.setScreen(() -> null);
+        // The first ore in the pack brings the "Ore is heavy" line to chat, over where the restore's confirmation
+        // shows: let it fade first.
+        context.waitTicks(HINT_TICKS); // tick-wait: a chat line's display time
     }
 
     /** Opens the console, presses Move Parts and closes it, so the action bar's line shows over the world. */

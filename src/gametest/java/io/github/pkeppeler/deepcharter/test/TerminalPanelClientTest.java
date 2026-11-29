@@ -249,13 +249,6 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                     String.valueOf(line.box().y())
                 });
             }
-            for (DrawnText.Drawn line : HangarDrawn.advanceLines(hangar)) {
-                lines.add(new String[] {
-                    line.text(),
-                    String.valueOf(line.box().x()),
-                    String.valueOf(line.box().y())
-                });
-            }
         } else if (screen instanceof RepairStationScreen repair) {
             for (RepairStationScreen.TextLine line : repair.textLines()) {
                 lines.add(new String[] {line.text(), String.valueOf(line.x()), String.valueOf(line.y())});
