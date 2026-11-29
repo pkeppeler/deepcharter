@@ -45,8 +45,9 @@ import net.minecraft.util.Mth;
  * with the tier now installed. The right column says what the chosen track does, what the pod has fitted and what the
  * next tier gains in numbers (#1440, {@link TrackOffer}), then lists the tiers for sale with their prices. The crafted
  * tier 1 is not a row: a track that waits for it shows its next purchase locked and a line naming the unit, which opens
- * the unit's recipe. Each tier row follows the server's own rule ({@link TierRefusal#of}, through {@link TrackOffer}). The
- * screen decides nothing: the server checks every purchase, and answers with a new {@link UpgradeView}.
+ * the unit's recipe. Each tier row follows the server's own rule ({@link TierRefusal#of}, through {@link
+ * TrackOffer}). The screen decides nothing: the server checks every purchase, and answers with a new {@link
+ * UpgradeView}.
  *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */
