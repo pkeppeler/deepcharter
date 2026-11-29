@@ -9,16 +9,25 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -105,7 +114,8 @@ import org.slf4j.LoggerFactory;
  * loaded, so it cannot be crafted, while a tag ingredient with one listed member keeps its recipe; and the list in the
  * {@code deepcharter:obtainable} item tag is what the world yields, derived here from the world itself.
  *
- * <p>The derivation starts from every item of ours, the blocks the world is made of (the campaign noise settings and
+ * <p>The derivation starts from what our code hands out (the terminals' sales, the handbook), the blocks the world is
+ * made of (the campaign noise settings and
  * the features of our biomes, the colony's structure files, the layer structures as they generate, the colony's fill),
  * the creatures our biomes and our code spawn, and the loot tables we ship, and closes over: breaking a block (its loot
  * table, with a tool that can harvest it), crafting (a recipe whose every ingredient has an obtainable item and whose
@@ -113,6 +123,9 @@ import org.slf4j.LoggerFactory;
  * transform (stripping a log), copper weathering, a bucket of a fluid the world holds, and the composter. It fails,
  * naming the source to teach it, when the world holds something it does not walk: a vanilla structure in one of our
  * biomes, or a loot table of ours it cannot roll.
+ *
+ * <p>The same walk audits craftability (#1603): every item of ours is reached or named in {@link #UNOBTAINABLE} with
+ * why, and every item a recipe of ours, a handbook step or a terminal asks for is reached.
  */
 public class ObtainableItemsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ObtainableItemsTest.class);
@@ -286,8 +299,10 @@ public class ObtainableItemsTest {
                     .listElements()
                     .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
                     .forEach(holder -> creatures.add(holder.value()));
-            Set<Item> derived = new Derivation(helper, world, creatures).run();
+            Set<Item> derived = new Derivation(helper, world, creatures, codeSources()).run();
             compare(helper, derived);
+            auditOurs(helper, derived);
+            auditNeeded(helper, server, derived);
             helper.succeed();
         });
     }
@@ -359,6 +374,165 @@ public class ObtainableItemsTest {
                     unlisted,
                     unyielded);
         }
+    }
+
+    // ---------------------------------------------------------------- the craftability audit (#1603)
+
+    private static final String FIXTURE = "a Company fixture: it stands in the colony, an outpost or a layer structure"
+            + " and has no loot table, so breaking it gives nothing";
+    private static final String ORE_BLOCK = "an ore block: it breaks to its ore, and the world has no silk touch";
+    private static final String GROUND = "ground or a hazard the dig clears: it breaks to nothing";
+
+    /**
+     * The items of ours the world never yields on purpose, each with why. One the walk reaches, or one a recipe, step
+     * or terminal asks for, fails the audit: a stale entry hides nothing, and a needed item cannot be written off here.
+     */
+    private static final Map<String, String> UNOBTAINABLE = unobtainable();
+
+    private static Map<String, String> unobtainable() {
+        Map<String, String> why = new TreeMap<>();
+        for (String fixture : List.of(
+                "brace",
+                "brass_trim",
+                "cable",
+                "canteen",
+                "company_lamp",
+                "concrete_footing",
+                "conduit",
+                "contract_terminal",
+                "enamel_sign",
+                "floodlight",
+                "fuel_pump",
+                "furnace_hatch",
+                "gauge_panel",
+                "grating",
+                "hangar_console",
+                "hazard_band",
+                "lattice_girder",
+                "mine_track",
+                "ore_car",
+                "ore_processor",
+                "pipe",
+                "pipe_brass",
+                "railing",
+                "repair_station",
+                "riveted_plate",
+                "riveted_plate_red",
+                "steel_beam",
+                "steel_ladder",
+                "upgrade_terminal",
+                "wall_lamp",
+                "window_glass")) {
+            why.put(fixture, FIXTURE);
+        }
+        for (String ore : List.of(
+                "bronzium_ore",
+                "cicatrium_ore",
+                "einsteinium_ore",
+                "goldium_ore",
+                "ironium_ore",
+                "platinium_ore",
+                "silverium_ore")) {
+            why.put(ore, ORE_BLOCK);
+        }
+        for (String ground : List.of("breach_crust", "grained_crust", "company_rock", "gas_pocket", "overgrowth")) {
+            why.put(ground, GROUND);
+        }
+        why.put("great_stalk", "a giant fungus trunk: it breaks to fungal stalk");
+        why.put("great_stalk_cap", "a giant fungus cap: it breaks to fungal stalk");
+        why.put("note", "a Note is read where it lies (N01 to N10) and has no loot table");
+        why.put("salvage_heap", "a broken store's leftovers: breaking it drops its contents, never the heap");
+        return Map.copyOf(why);
+    }
+
+    /**
+     * What our code hands a player outside any loot table or recipe: every consumable the repair station sells, every
+     * part the upgrade terminal mints, the crates the ore processor presses from spoil and the handbook each player is
+     * given.
+     */
+    private static Set<Item> codeSources() {
+        Set<Item> items = new LinkedHashSet<>();
+        for (Consumable consumable : Consumable.values()) {
+            items.add(BuiltInRegistries.ITEM.getValue(consumable.itemId()));
+        }
+        for (ComponentTrack track : ComponentTrack.values()) {
+            items.add(ComponentItems.item(track));
+        }
+        items.add(SurfaceBlocks.SALVAGE_CRATE.asItem());
+        items.add(HandbookRegistry.HANDBOOK);
+        return items;
+    }
+
+    /** Every item of ours is reached or written off in {@link #UNOBTAINABLE}, and no entry there is reached. */
+    private static void auditOurs(GameTestHelper helper, Set<Item> derived) {
+        Set<String> unreached = new TreeSet<>();
+        Set<String> stale = new TreeSet<>();
+        Set<String> ours = new TreeSet<>();
+        BuiltInRegistries.ITEM.listElements().forEach(holder -> {
+            Identifier key = holder.key().identifier();
+            if (!key.getNamespace().equals(DeepCharter.MOD_ID)) {
+                return;
+            }
+            ours.add(key.getPath());
+            boolean written = UNOBTAINABLE.containsKey(key.getPath());
+            if (derived.contains(holder.value()) && written) {
+                stale.add(key.getPath());
+            } else if (!derived.contains(holder.value()) && !written) {
+                unreached.add(key.getPath());
+            }
+        });
+        Set<String> unknown = new TreeSet<>(UNOBTAINABLE.keySet());
+        unknown.removeAll(ours);
+        expect(
+                helper,
+                unreached.isEmpty(),
+                "items of ours have no source in the campaign world (no drop, sale, hand-out or recipe from what it"
+                        + " yields): %s. Give each a source or a recipe, or name it in UNOBTAINABLE with why",
+                unreached);
+        expect(helper, stale.isEmpty(), "UNOBTAINABLE names items the world does yield; remove %s", stale);
+        expect(helper, unknown.isEmpty(), "UNOBTAINABLE names items that do not exist: %s", unknown);
+    }
+
+    /**
+     * Every ingredient of a recipe of ours, every slot of a handbook step and the hangar's restore catalyst has an item
+     * the world yields: a tag or a choice needs one, not all.
+     */
+    private static void auditNeeded(GameTestHelper helper, MinecraftServer server, Set<Item> derived) {
+        ContextMap context = SlotDisplayContext.fromLevel(helper.getLevel());
+        Set<String> dead = new TreeSet<>();
+        server.reloadableRegistries()
+                .lookup()
+                .lookupOrThrow(Registries.RECIPE)
+                .listElements()
+                .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
+                .forEach(holder -> {
+                    for (Ingredient ingredient : holder.value().placementInfo().ingredients()) {
+                        List<ItemStack> accepted = ingredient.display().resolveForStacks(context);
+                        if (accepted.stream().noneMatch(stack -> derived.contains(stack.getItem()))) {
+                            dead.add("recipe " + holder.key().identifier() + " takes "
+                                    + accepted.stream()
+                                            .map(stack -> id(stack.getItem()))
+                                            .toList());
+                        }
+                    }
+                });
+        for (Holder.Reference<HandbookChapter> chapter : HandbookChapters.all(server)) {
+            for (HandbookChapter.Entry entry : chapter.value().directives()) {
+                for (HandbookChapter.TargetSlot slot : entry.targets()) {
+                    if (slot.items().stream().noneMatch(derived::contains)) {
+                        dead.add("step " + entry.id() + " asks for "
+                                + slot.items().stream()
+                                        .map(ObtainableItemsTest::id)
+                                        .toList());
+                    }
+                }
+            }
+        }
+        Item catalyst = OreRegistry.item(HangarTuning.DEFAULT.catalyst());
+        if (!derived.contains(catalyst)) {
+            dead.add("the hangar's restore takes " + id(catalyst));
+        }
+        expect(helper, dead.isEmpty(), "these ask for items the campaign world never yields: %s", dead);
     }
 
     /** Every block in the site's bounds now. */
@@ -531,7 +705,7 @@ public class ObtainableItemsTest {
         private final Set<String> transformed = new HashSet<>();
         private final Set<EntityType<?>> creatures;
 
-        Derivation(GameTestHelper helper, Set<Block> world, Set<EntityType<?>> creatures) {
+        Derivation(GameTestHelper helper, Set<Block> world, Set<EntityType<?>> creatures, Set<Item> handedOut) {
             this.helper = helper;
             this.level = helper.getLevel();
             this.server = level.getServer();
@@ -540,10 +714,7 @@ public class ObtainableItemsTest {
             this.context = SlotDisplayContext.fromLevel(level);
             blocks.addAll(world);
             this.creatures = creatures;
-            BuiltInRegistries.ITEM
-                    .listElements()
-                    .filter(holder -> !holder.key().identifier().getNamespace().equals(Identifier.DEFAULT_NAMESPACE))
-                    .forEach(holder -> obtainable.add(holder.value()));
+            obtainable.addAll(handedOut);
         }
 
         Set<Item> run() {
