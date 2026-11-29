@@ -1551,7 +1551,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 **The ladder.**
 1. **By hand: crafted.** A scanner unit, 4 iron, 2 copper and 2 redstone in a 3 by 3 grid (`recipe/scanner_unit.json`), made in the bootstrap from the yard's scrap. Using it on the player's own charter's pod fits a tier 1 scanner stamped for the charter ([ADR 0048](../adr/0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md)).
-2. **The pod: bought.** Tier 2 (the thermal tier, $500) and above are bought at the upgrade terminal and need the tier 1 part fitted first. A tier 2 purchase replaces the tier 1 part, which drops.
+2. **The pod: bought.** Tier 2 (the thermal tier, $500) and above are bought at the upgrade terminal and need the tier 1 part fitted first. A tier 2 purchase trades the tier 1 part in ([below](#the-upgrade-terminals-tier-rules-1672-1610-1661-user-decisions-and-a)).
 3. **Mastery.** None: no chassis makes the scanner unnecessary.
 
 **What the other first-tier pieces are today.** The Mole's own first-tier pieces are not separately crafted: the hangar's four parts (tread assembly, rotor hub, drill head, fuel injector, `HangarParts`) repair the founding Mole, and the Mole then has its stock tier 0 parts. They go into the hangar console. The scanner has no stock tier, so it is the one first-tier piece with a crafted item of its own, and nothing else is changed here.
@@ -1575,12 +1575,12 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 The minutes use these (A) assumptions: the player sprints at 5.612 blocks a second; the trip is to the middle of the yard (130 blocks from the colony) and back, once; each crate costs 2 seconds to reach (a patch spreads over 4 blocks) and 1.8 to break by hand (1.5 times its 1.2 hardness); one furnace cooks one ingot at a time at 10 seconds each, which dominates; crafting is 5 seconds a part. A second furnace halves the smelting, which takes the scanner's added minutes from 1.3 to 0.8. The kit before the scanner is about 12 minutes from the colony, so the scanner is made on the same trip, about a tenth later, and is fitted before the first run instead of after the second.
 
-**Knobs.** `recipe/scanner_unit.json` (the metal); `UpgradeTuning` (scanner tier 1 price 0, tier 2 $500); `ComponentTrack.needsFirstTier()` (the scanner's). The guards: `ScannerCostTest` (at most 8 crates in 9 starts of 10, at most 25% more crates than the kit and at most 2 minutes more), and `EconomyAffordabilityTest`'s tier 2 band.
+**Knobs.** `recipe/scanner_unit.json` (the metal); `UpgradeTuning` (scanner tier 1 price 0, tier 2 $500); `UpgradeRefusal.of` (tier 2 over tier 1, now every track's rule, #1610). The guards: `ScannerCostTest` (at most 8 crates in 9 starts of 10, at most 25% more crates than the kit and at most 2 minutes more), and `EconomyAffordabilityTest`'s tier 2 band.
 
 **Economy impact.** The total a charter pays for a tier 2 scanner falls by $200 (it no longer buys tier 1), and a charter's first run is now seen. No other price moves, so `EarlyRunModel` and the early-run bands of `EconomyAffordabilityTest` are unchanged: the scanner's tier 1 is skipped in the early tier 1 band (it costs no money), and the tier 2 band is the one that guards it. This makes the default **easier** on the dollars and **harder** on the bootstrap: +4 iron, +2 copper and +2 redstone to the 30, 22 and 12 of the kit (+13% crates, +1.3 minutes). Unpacked and early-game columns for the run itself are unchanged.
 
 **Open questions.**
-- Should a charter be able to take a unit back out of a pod (to move it to a spare)? Today a tier 2 purchase drops the replaced part, and the hangar's Move Parts carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)), so a unit is not needed for that.
+- Should a charter be able to take a unit back out of a pod (to move it to a spare)? Today a tier 2 purchase trades the replaced part in (#1661), and the hangar's Move Parts carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)), so a unit is not needed for that.
 - Should the unit be craftable by a second charter member who has no pod yet? Today it needs only the player's own charter's pod, so anyone can craft one.
 
 ## Crafted first-tier parts (#536, A)
@@ -1589,7 +1589,7 @@ The minutes use these (A) assumptions: the player sprints at 5.612 blocks a seco
 
 **The ladder.**
 1. **By hand: crafted.** A unit for each track, from salvage metal and, for the hazard answers, ore withdrawn from the pod's cargo at the ore processor (`recipe/<track>_unit.json`), fitted by using it on the player's own charter's pod ([ADR 0053](../adr/0053-tier-1-of-every-pod-part-is-a-crafted-unit-fitted-by-use-like-the-scanners.md)). The part is a tier 1 `part_<track>`, stamped and numbered like a bought one.
-2. **The pod: bought.** Tier 2 and up are purchases at the upgrade terminal, at the prices they had, with no tier 1 needed (only the scanner needs its tier 1 first).
+2. **The pod: bought.** Tier 2 and up are purchases at the upgrade terminal, at the prices they had. Tier 2 of every track is sold only over the crafted tier 1 (#1610; until then only the scanner needed it), and trades it in ([below](#the-upgrade-terminals-tier-rules-1672-1610-1661-user-decisions-and-a)).
 3. **Mastery.** Unchanged: a later chassis' higher cap makes the tier 1 and 2 parts a cheaper spare pod's.
 
 **The recipes** (I iron ingot, C copper ingot, R redstone, B block of copper, nine ingots at a bench; N Ironium, Z Bronzium, S Silverium, G Goldium). Metal is the yard's: scrap melts to ingots, and redstone is a crate's. Ore is the dig's: the pod brings it up in its cargo.
@@ -1660,14 +1660,14 @@ How soon the ore is in the cargo is a second guard: the expected haul of the zon
 
 The heat shield's Goldium is the slow one: the sales forgone are 4.4 minutes of runs, but the ore turns up over about seven layer 2 runs, and the pilot earns on those runs as always.
 
-**Knobs.** `recipe/<track>_unit.json` (the materials); `ComponentTrack`'s `needsFirstTier` flag (the scanner); `UpgradeTuning` (tier 1 prices 0, tier 2 from $375). The guards: `FirstTierPartsCostTest` (the recipes' ingredients, that each ore lies in its hazard's zone and is in the haul of at most 8 runs of it, the crates for the whole set, the minutes against the old prices), `OreProcessorTest` (the withdrawal and its refusals), `OreProcessorClientTest` (the list and its layout), `PartFittingTest`, `UpgradeTerminalTest`, and `EconomyAffordabilityTest`'s tier 2 bands.
+**Knobs.** `recipe/<track>_unit.json` (the materials); `UpgradeRefusal.of` (the tier rules); `UpgradeTuning` (tier 1 prices 0, tier 2 from $375). The guards: `FirstTierPartsCostTest` (the recipes' ingredients, that each ore lies in its hazard's zone and is in the haul of at most 8 runs of it, the crates for the whole set, the minutes against the old prices), `OreProcessorTest` (the withdrawal and its refusals), `OreProcessorClientTest` (the list and its layout), `PartFittingTest`, `UpgradeTerminalTest`, and `EconomyAffordabilityTest`'s tier 2 bands.
 
-**The hazard answers cost more on the money path.** Without a unit, the way to a hazard answer by money is its tier 2, since tier 1 is not sold: lights $125 becomes $375, sounder $400 becomes $1,000, liner $500 becomes $1,000; the spoil hopper, brace and heat shield (one-tier parts) have no money route at all. Tier 1 is crafted for every part by the user's decision (2026-10-12), so this stays. What makes it fair is WITHDRAW ORE: the unit's ore is the run's own haul, kept instead of sold, so the crafted route costs the sales it forgoes, 0.99 to 1.14 of the minutes the old price took, and it needs no new chore. A charter that wants the part sooner can sell nothing and craft the moment the ore is in the cargo.
+**No part has a money route past its unit.** Since #1610 tier 2 is sold only over the crafted tier 1, so a charter crafts every track's unit before it buys anything on that track. (Until then a charter could skip a unit and buy tier 2, at $375 for the lights, $1,000 for the sounder and the liner.) Tier 1 is crafted for every part by the user's decision (2026-10-12), so this stays. What makes it fair is WITHDRAW ORE: the unit's ore is the run's own haul, kept instead of sold, so the crafted route costs the sales it forgoes, 0.99 to 1.14 of the minutes the old price took, and it needs no new chore. A charter that wants the part sooner can sell nothing and craft the moment the ore is in the cargo.
 
 **Economy impact.** The default is **easier** on the dollars (about $1,500 not spent on the first six, and every hazard answer's old price too) and **harder** on the bootstrap and the dig (about 30 more crates, 12 minutes, for the first six, and ore kept out of the sales for the hazard units). None before the first run. The early-game column of `EconomyAffordabilityTest` is now "every tier 1 costs no money"; the radiator's first purchase is its tier 2, $1,250, four layer 2 runs. The unpacked column is unchanged: no part is needed to start.
 
 **Open questions.**
-- Should a unit be reclaimable from a pod, to move it to a spare? Not today: a tier 2 purchase drops the part it replaces as an item, and Move Parts at the hangar carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)).
+- Should a unit be reclaimable from a pod, to move it to a spare? Not today: a tier 2 purchase trades in the part it replaces (#1661), and Move Parts at the hangar carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)).
 - A second charter breaks the same shared crates, so salvage thins with the crew; the press (#470) renews it. Watch the 160-crate survey.
 - Breaking layer 1 ore by hand still works (it is vanilla), but nothing asks for it. Is the withdrawal too easy a way to keep ore, so that a pilot never sells the good ore? The price of a unit is the sale given up, so keeping is not free; watch the account at the milestone demo.
 
@@ -3051,7 +3051,7 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Why a swap, not a trade-in.** #1661 makes a bought tier use up the old part. A move is not a purchase: it is the charter's own parts changing pods, so nothing is consumed. Swapping the displaced part back keeps the smaller pod a working spare, the "old tool keeps a niche" rung, and a Mole keeps its owner's place (#1595) so it stays useful as a second pod. The smaller pod keeps its stock part wherever nothing came back.
 
-**The ladder.** By hand: Move Parts, which needs both pods home and parked. Mastery: each later chassis' higher cap makes the move worth more, since parts bought above the Mole's cap (#1672) start working on the Prospector.
+**The ladder.** By hand: Move Parts, which needs both pods home and parked. Mastery: each later chassis' higher cap makes the move worth more: the terminal sells a pod no tier above its cap (#1672), so the Mole's parts move up and the Prospector buys on from there.
 
 **Trade-offs.** Both pods must be at the colony, so a chassis change is a trip home. The pod you move from flies on what it gets back, so the spare is weaker.
 
@@ -3061,6 +3061,31 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 - One track at a time is not offered: the console sends no arguments, so the server never trusts a choice from the client. A per-track move would need the screen to list both pods' parts. Worth it once there are three chassis in a fleet.
 - A move only goes up a chassis. Moving parts back down (a Prospector wrecked, the crew flying the Mole) is not offered; the parts would work capped anyway.
 - With three or more of the charter's pods parked, the console refuses and asks for two. A fleet may want to pick.
+
+## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
+
+**Problem.** Three playtest findings at the friends server (2026-11-27). Two Moles carried tier 3 engines that did nothing: the terminal sold a tier above the chassis cap and applied it capped, so the money bought nothing. A player skipped from tier 1 to tier 3 on a track with nothing between. And every purchase dropped the part it replaced as an item, a free spare nobody asked for.
+
+**The rules** (`UpgradeRefusal.of`, which the server decides by and the screen draws by):
+- **No tier above the cap** (#1672, user decision 2026-11-27: refuse, not confirm). The terminal refuses a tier above the parked pod's chassis cap, and the line names the cap and the smallest shipped chassis that takes the tier ("This pod works parts up to tier 2: a tier 3 part needs a Prospector"), or says no chassis takes it yet. The row on the screen says the same (TIER 3  NEEDS A PROSPECTOR) and cannot be pressed.
+- **Tiers in order** (#1610). Tier N of a track is sold only to a pod with the charter's tier N-1 of that track fitted, for every track. Tier 2 waits for the crafted tier 1, as the scanner's always did. The refusal names the tier to buy first, or the unit to craft for tier 2; the screen marks the row LOCKED with the same reason. A void part of another charter counts as nothing.
+- **Trade-in** (#1661, user decisions 2026-11-27 and 2026-11-28). A bought tier uses up the part it replaces: nothing drops or comes back. The terminal takes a quarter of the old part's price off the new one (`UpgradeTuning.tradeInShare`), and the row says what it trades in (BUY TIER 3  $1125  TRADES IN T2). The order rule means a purchase only ever replaces the charter's own tier below.
+
+**Calls made here (A).**
+- The crafted tier 1 has no price ($0 in `UpgradeTuning`), so trading it in brings nothing: tier 2 costs its full price. The credit is a quarter of a *price*, and the unit cost crates and ore, not dollars. The alternative is to credit a quarter of the old tier 1 price the recipes are tuned to ($200 for most tracks, `FirstTierPartsCostTest`), $50 off a tier 2; it is one tuning table away if the user wants the first trade-in to count.
+- Tier 1 with no pod parked now answers "park a pod" before "crafted, not sold": the rule needs the pod's part.
+- Fitting a crafted unit by hand already refuses a pod that holds the charter's part of the track. The one part a unit can replace is a void part of another charter, and that still drops: it is the other charter's property, not the fitter's to trade in.
+- Moving parts between pods stays possible with Move Parts at the hangar (#1681): a swap, not a trade-in. A part over a pod's cap can still reach it that way (a swap back to the Mole), so the cap marking stays: the pod screen's tooltip names the tier fitted and the tier it works at, and a capped engine says what it lifts in this pod, since the part's own "Lifts" line is its full tier's.
+- `ComponentTrack.needsFirstTier` is gone: it was the scanner's exception and is now every track's rule.
+
+**Trade-offs.** A charter must climb each ladder rung by rung, so a big account buys reach only as fast as it can afford each step, and the steps below are spent. The trade-in softens that by a quarter. A Mole can no longer bank parts for a future Prospector at the terminal; the Prospector buys its own tier 3s.
+
+**Economy impact.** **Harder** on the dollars for a charter that skipped units or tiers: tier 2 now needs every unit crafted (the units cost crates and ore, `FirstTierPartsCostTest`), and a pod pays each rung below the one it wants. **Easier** for a charter that climbs in order: each rung from tier 3 up costs a quarter of the rung below less (tier 3 $1,125 over tier 2, tier 4 $4,688 over tier 3). `EconomyAffordabilityTest` buys its ladders in order and still passes. Unpacked and early-game columns are unchanged: no part is needed to start, and the first purchases are tier 2s over crafted units at their full price.
+
+**Knobs.** `UpgradeTuning.tradeInShare` (0.25); `UpgradeRefusal.of` (the rules). Guards: `UpgradeTerminalTest` (the refusals and their lines, the in-order ladder on a Prospector, the trade-in price and no drop), `UpgradeTerminalClientTest` (the rows), `PodScreenTest` (the capped tooltip).
+
+**Open questions.**
+- Should the screen show the trade-in credit in dollars? The row shows the net price and the part traded in; the credit would crowd the engine row's lift.
 
 ## The wreck locator (#1676, user decision and A)
 

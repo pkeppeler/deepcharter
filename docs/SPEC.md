@@ -230,6 +230,7 @@ A pod is a vehicle with seats. There is no walkable interior while it moves. See
 - Tiered parts installed in a chassis: drill, hull, engine, fuel tank, radiator, cargo bay, scanner, lights.
 - They move over when you change chassis: with both pods parked at the hangar, the console's Move Parts puts each track's better part on the bigger pod and swaps the part it replaces back to the smaller one, so nothing is lost. Parts keep their charter and serial ([#1681](https://github.com/pkeppeler/deepcharter/issues/1681)).
 - Each chassis caps component tiers: a part above the cap works at the cap. Restoring a salvaged chassis takes money plus catalysts.
+- The upgrade terminal sells a pod no tier above its chassis cap, and sells each tier only over the charter's tier below (tier 2 over the crafted tier 1). A purchase trades in the part it replaces: it is used up, for a quarter of its price off the new part (user decisions of 2026-11-27 and 2026-11-28, #1672, #1610, #1661).
 
 ### Getting more pods
 
