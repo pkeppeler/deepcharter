@@ -16,8 +16,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
  * Evidence scenario "m2-upgrade-terminal" for #73: a charter with a Mole parked at the upgrade terminal reads the hull
- * track bare: tier 1 crafted, tier 2 locked until it is fitted (#1610), tier 3 needing a Prospector and tier 4 no
- * chassis yet (#1672). The crafted tier 1 goes in, and tier 2 is bought, trading it in (#1661). Stills of each.
+ * track bare: tier 2 locked until the crafted tier 1 is fitted (#1610), and tier 3 needing a Prospector
+ * (#1672). The crafted tier 1 goes in, and tier 2 is bought, trading it in (#1661). Stills of each.
  */
 public class UpgradeTerminalScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;

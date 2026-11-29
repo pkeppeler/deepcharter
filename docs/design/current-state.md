@@ -263,7 +263,7 @@ Lit and unlit in a dark room (the lights part is a light source round the pod; i
 | | |
 |---|---|
 | Source | `main/pod/PodRegistry.java`, `main/pod/Chassis.java` (width 2.9, height 2.9, 2 seats), `client/pod/PodGeoRenderer.java` |
-| Model | `geckolib/models/pod/prospector.geo.json`: longer, two seats in tandem, a winch, wider cutters. |
+| Model | `geckolib/models/pod/prospector.geo.json`: longer, two seats side by side, a winch, wider cutters. |
 | Texture | `textures/entity/pod/prospector.png` and `prospector_glowmask.png` |
 | Variants | As the Mole's, with the cluster from T3 (the Prospector's cap). The wreck is scorched, with one lamp lit. |
 | Vanilla | no |

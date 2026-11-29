@@ -78,7 +78,7 @@ You do not have to climb home for fuel or a buyer. Use an outpost kit on the flo
 
 ![The upgrade terminal showing hull prices](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/upgrade-terminal.png?raw=true)
 
-Every terminal is a Hatch machine panel: a green screen in a riveted steel frame, with a status strip along the bottom. Money buys better parts there: tier 2 and up of the drill, hull, engine, tank, radiator, cargo, scanner, lights, liner, seep sounder and breach brace. Tier 1 of every part is crafted, not sold: you craft a unit from salvage metal, and for the lights, hopper, brace, sounder, liner and heat shield a little ore that you withdraw from your pod's cargo at the ore processor, and fit it by using it on your pod. The spoil hopper, breach brace and heat shield are crafted only. The hangar holds your pods and sells a new one. Wrecks you find deeper down become better pods.
+Every terminal is a Hatch machine panel: a green screen in a riveted steel frame, with a status strip along the bottom. Money buys better parts there: tier 2 and up of the drill, hull, engine, tank, radiator, cargo, scanner, lights, liner, seep sounder, heat shield, console and wreck locator. Tier 1 of every part is crafted, not sold: you craft a unit from salvage metal, and for the lights, hopper, brace, sounder, liner and heat shield a little ore that you withdraw from your pod's cargo at the ore processor, and fit it by using it on your pod. The spoil hopper and breach brace are crafted only. The terminal says what each part does, what your pod has fitted, and what the next tier gains. The hangar holds your pods and sells a new one. Wrecks you find deeper down become better pods.
 
 ![The Mole's cutter changes from a tricone to stacked rings to a fluted auger as two drill upgrades are bought](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-cutter-swap.gif?raw=true)
 
@@ -186,7 +186,7 @@ The repair station also sells a kit for use on foot: flares and decoys to throw,
 
 Tallies are brass counting drones that click over ore in layers 1 and 2. One that trails your pod clamps to the cargo hatch and takes a sample of the cheapest ore. The cutter breaks it, and a lit pod draws none ([creatures](docs/CREATURES.md#tallies)).
 
-The second seat of the Prospector is the navigator's. Press V to ping the sonar and G to mark an echo on the pilot's HUD. Real things echo, hollow things such as the Retained do not, and a ping is loud ([the sonar](docs/design/mechanics.md#the-navigators-sonar-988-a)).
+The Prospector's second seat, on the right beside the pilot's, is the navigator's: the first aboard pilots and the second navigates. Press V to ping the sonar and G to mark an echo on the pilot's HUD. Real things echo, hollow things such as the Retained do not, and a ping is loud ([the sonar](docs/design/mechanics.md#the-navigators-sonar-988-a)).
 
 ### 18. Recipes, spec sheets and the quest map
 

@@ -69,7 +69,6 @@
   "decayLostColor": "#FF3A2A",
   "decayCueSlowTicks": 70,
   "decayCueFastTicks": 12,
-  "decayAlarmTicks": 20,
   "ribbonWarn": "#FFB02E",
   "sinkShowShare": 0.6,
   "sinkWarnShare": 0.75,

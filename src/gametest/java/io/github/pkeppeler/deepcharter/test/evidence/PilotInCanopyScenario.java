@@ -29,10 +29,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "pilot-in-canopy" for #382 and #400 (the Mole is 2.9 tall, so the pilot sits upright), in a stone hall that light blocks fill with full light. For each pod: two close stills
- * from outside (a three-quarter view from the front and one from the side), where a mock pilot, and for the Prospector a mock navigator,
- * show through the panes and not over the roof; then the real player pilots the pod, and first person looks ahead, down and up, which
- * frames the canopy, the sill and the cutter, and never looks from inside the hull.
+ * Evidence scenario "pilot-in-canopy" for #382 and #400 (the Mole is 2.9 tall, so the pilot sits upright), #1683 (each
+ * rider sits in the cab, not cut by the hull) and #1684 (the Prospector's crew side by side), in a stone hall that
+ * light blocks fill with full light. For each pod: five stills from outside (a three-quarter view from the front, one
+ * close from the side, one level broadside, one head-on and one from above the drill), where a mock pilot, and for the
+ * Prospector a mock navigator beside it, show through the panes and not over the roof; then the real player takes each
+ * seat in turn (the navigator's beside a mock pilot), and first person looks ahead, down and up, which frames the
+ * canopy, the sill and the cutter, and never looks from inside the hull. The navigator also turns to its left, where
+ * the pilot sits.
  */
 public class PilotInCanopyScenario extends EvidenceScenario {
     private static final int X = 1500;
@@ -47,6 +51,8 @@ public class PilotInCanopyScenario extends EvidenceScenario {
     private static final float LEVEL = 0f;
     private static final float LOOK_DOWN = 55f;
     private static final float LOOK_UP = -55f;
+    /** A quarter turn to the left of a pod facing south (+z): east, where the pilot's seat is. */
+    private static final float TO_THE_LEFT = -90f;
 
     /** A camera outside the pod: where it stands from the pod's feet (x to the pod's left, z ahead), and the cab point it looks at. */
     private record Shot(String name, Vec3 camera, Vec3 target) {}
@@ -59,13 +65,19 @@ public class PilotInCanopyScenario extends EvidenceScenario {
                     PodRegistry.POD,
                     List.of(
                             new Shot("front-three-quarter", new Vec3(2.6, 2.6, 1.6), new Vec3(0, 1.45, -0.4)),
-                            new Shot("side-close", new Vec3(2.6, 2.0, -0.4), new Vec3(0, 1.6, -0.4)))),
+                            new Shot("side-close", new Vec3(2.6, 2.0, -0.4), new Vec3(0, 1.6, -0.4)),
+                            new Shot("broadside", new Vec3(3.2, 1.4, -0.4), new Vec3(0, 1.4, -0.4)),
+                            new Shot("head-on", new Vec3(0, 2.4, 4.0), new Vec3(0, 1.5, -0.4)),
+                            new Shot("high", new Vec3(0, 3.1, 3.0), new Vec3(0, 1.65, -0.4)))),
             new Subject(
                     "prospector",
                     PodRegistry.PROSPECTOR,
                     List.of(
                             new Shot("front-three-quarter", new Vec3(3.4, 2.5, 1.9), new Vec3(0, 1.7, -0.55)),
-                            new Shot("side-close", new Vec3(3.4, 2.5, -0.55), new Vec3(0, 2.0, -0.55)))));
+                            new Shot("side-close", new Vec3(3.4, 2.5, -0.55), new Vec3(0, 2.0, -0.55)),
+                            new Shot("broadside", new Vec3(4.2, 1.5, -0.6), new Vec3(0, 1.5, -0.6)),
+                            new Shot("head-on", new Vec3(0, 2.5, 4.6), new Vec3(0, 1.6, -0.6)),
+                            new Shot("high", new Vec3(0, 3.3, 3.4), new Vec3(0, 1.75, -0.6)))));
 
     @Override
     protected String name() {
@@ -98,7 +110,9 @@ public class PilotInCanopyScenario extends EvidenceScenario {
                                     .is(Blocks.STONE_BRICKS));
             for (Subject subject : SUBJECTS) {
                 fromOutside(context, singleplayer, subject);
-                fromInside(context, singleplayer, subject);
+                for (int seat = 0; seat < PodRegistry.chassisOf(subject.type()).seats(); seat++) {
+                    fromInside(context, singleplayer, subject, seat);
+                }
             }
         }
     }
@@ -151,23 +165,31 @@ public class PilotInCanopyScenario extends EvidenceScenario {
                 client -> ClientLight.clientLevel(client).getEntity(pod.getId()) == null);
     }
 
-    /** The real player pilots the pod, and the camera is the pilot's eye: level, down and up. */
-    private void fromInside(ClientGameTestContext context, TestSingleplayerContext singleplayer, Subject subject) {
+    /**
+     * The real player takes seat {@code seat} (beside a mock pilot for the navigator's), and the camera is that rider's
+     * eye: level, down and up.
+     */
+    private void fromInside(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Subject subject, int seat) {
         PodEntity[] made = {null};
+        MockPlayer[] pilot = {null};
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             // arrived-ok: back to the hall the player arrived in at the start
             player.teleportTo(server.overworld(), X + 0.5, FLOOR_Y, Z + 0.5, Set.of(), POD_YAW, 0f, true);
             PodEntity pod = pod(server.overworld(), subject);
+            if (seat > 0) {
+                pilot[0] = board(server, pod, "Pilot");
+            }
             if (!player.startRiding(pod)) {
-                throw new AssertionError("the pilot could not board the " + subject.id());
+                throw new AssertionError("the player could not board seat " + seat + " of the " + subject.id());
             }
             made[0] = pod;
         });
         PodEntity pod = made[0];
         ClientWait.until(
                 context,
-                "the pilot aboard the " + subject.id() + " on the client",
+                "the player aboard the " + subject.id() + " on the client",
                 client -> ClientLight.clientLevel(client).getEntity(pod.getId()) instanceof PodEntity shown
                         && ClientSession.player(client).getVehicle() == shown);
         for (float pitch : new float[] {LEVEL, LOOK_DOWN, LOOK_UP}) {
@@ -180,16 +202,35 @@ public class PilotInCanopyScenario extends EvidenceScenario {
                 client.gui.toastManager().clear();
             });
             settle(context);
-            screenshot(context, subject.id() + "-first-person" + (pitch == LEVEL ? "" : pitch > 0 ? "-down" : "-up"));
+            screenshot(
+                    context,
+                    subject.id() + "-first-person" + (seat > 0 ? "-navigator" : "")
+                            + (pitch == LEVEL ? "" : pitch > 0 ? "-down" : "-up"));
+            frame(context);
+        }
+        if (seat > 0) {
+            // The navigator turns to its left: the pilot sits there, beside it, not ahead of it.
+            context.runOnClient(client -> {
+                ClientSession.player(client).setYRot(POD_YAW + TO_THE_LEFT);
+                ClientSession.player(client).yRotO = POD_YAW + TO_THE_LEFT;
+                ClientSession.player(client).setXRot(LEVEL);
+                ClientSession.player(client).xRotO = LEVEL;
+            });
+            settle(context);
+            screenshot(context, subject.id() + "-first-person-navigator-left");
             frame(context);
         }
         singleplayer.getServer().runOnServer(server -> {
             server.getPlayerList().getPlayers().getFirst().stopRiding();
+            if (pilot[0] != null) {
+                pilot[0].player().stopRiding();
+                pilot[0].leave();
+            }
             pod.discard();
         });
         ClientWait.until(
                 context,
-                "the pilot off the pod",
+                "the player off the pod",
                 client -> ClientLight.clientLevel(client).getEntity(pod.getId()) == null
                         && ClientSession.player(client).getVehicle() == null);
     }

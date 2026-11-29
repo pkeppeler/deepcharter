@@ -56,6 +56,9 @@ public enum BoneRole {
             Map.entry("shin", FIXED),
             Map.entry("foot", FIXED),
             Map.entry("winch", FIXED),
+            // A seat bone has no cubes: its pivot is where a seated rider's feet are, which the seat offsets in
+            // PodRegistry must match (PodSeatsClientTest, #1683).
+            Map.entry("seat", FIXED),
             Map.entry("drill_mount", DRILL_MOUNT),
             Map.entry("drill_head", DRILL_HEAD),
             Map.entry("drill_ring", DRILL_RING),

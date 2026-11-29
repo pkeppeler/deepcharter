@@ -4,22 +4,33 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 ## Cicatrium pacing (issue 209)
 
-**Problem.** The Prospector restore costs $1,390 and 3 Cicatrium (it was $1,500 before #319's drive-down fuel; see Hard landings). The money takes about 4 layer 2 runs (PR 206). Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so a deepest-zone run finds about 0.06 and 3 take about 50 runs. SPEC section 7 puts the Prospector at the end of onboarding, for every charter.
+**Superseded by [Restore costs](#restore-costs-1609-1679-user-decisions) (#1679).** The Prospector restore cost $1,390 and 3 Cicatrium. Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so 3 took about 50 runs of the deepest zone, and the Company advanced each charter the first 3 against its contract: spent once per charter, never put in a pack, shown as one line under the console's restore prices. At the friends playtest the advance was missed and the crew read Cicatrium as an impossible prerequisite. #1679 took Cicatrium and the advance out of the restore. The rejected alternatives still hold for any later catalyst: a rate that pays out in a few runs makes the ore the best sale (3 in 4 runs needed 13 times the deepest zone's rate), and a cheaper restore makes the catalyst a trinket.
 
-**The advance.** The Company advances each charter the first 3 Cicatrium of its Prospector, against its contract. The hangar restore spends the advance for whatever the pack lacks (the pack's Cicatrium goes first). It is spent once per charter, recorded per charter in the hangar's saved data. It is never put in the pack, so it cannot be sold. The console shows what is left of it in one line of its own below the restore prices, and drops the line once it is used. A partly used advance (the pack covered some of a restore) leaves the rest for a later Prospector restore. It fits the lore: the Company pays bonuses and issues advances, and a debt "against your contract" is how it keeps hands.
+## Restore costs (#1609, #1679, user decisions)
 
-**Why not the others.**
-- A guaranteed source in the world (ore in a wreck bay): it exists once per world, so only the first charter gets it. Every charter has its own onboarding.
-- Tuning the ore rate: 3 in 4 runs needs about 0.0077 per block, 13 times the deepest zone's rate, which makes Cicatrium ($1,500) the best ore to sell.
-- Lowering the restore's cost: it makes the catalyst a trinket.
+**Problem.** Two playtest findings. A crew that lost its only Mole in layer 1 could not restore it, because the restore took a layer 2 ore (#1609; #1634 had already made the Mole restore money-only in code, this pins it with tests and text). The Prospector restore's Cicatrium read as impossible, the Company advance went unnoticed, and the user asked for an expensive restore that takes Einsteinium instead (#1679).
 
-**Selling.** There is nothing to sell: the advance is consumed by the restore. The ore's $1,500 value and its catalyst role are unchanged. A test caps what a run's Cicatrium may be worth against its other income.
+**The prices (user decisions, 2026-11-27 and 2026-11-28).**
+- A Mole wreck restores for $100 and no catalyst. SPEC section 4: every chassis after the Mole needs a rare material. A Mole restore never refuses for ore, and the refusal names a catalyst only for a chassis that has one.
+- A Prospector wreck restores for $2,500 and 1 Einsteinium, every time: no Company advance, no Cicatrium. Read as one Einsteinium a restore; a later chassis gets its own catalyst and price when it is built.
+- Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390). A write-off ($2,000) is no longer dearer than a Prospector restore; it is a Mole's way out, twenty Mole restores, so it still costs more than the tow it skips.
 
-**Knobs.** `HangarTuning.RestoreCost.advance` (3, next to `catalysts`; a test requires advance >= catalysts for the Prospector). The money price. The ore chances in `fill_shift_change.json` and `fill_prospectors_run.json`.
+**Where the Einsteinium comes from (A).** Einsteinium is in Prospector's Run only (0.0082% per block), so a Mole run there finds about 0.011 of one: one in about 91 runs, more than ten times the money's wait. The user's amount is one, so the amount cannot close that gap, and a rate ten times higher makes Einsteinium ($2,000) the best sale in layer 2. So there are two sources:
+- **Free, once per wreck:** every wreck bay's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
+- **Bought, any time (orchestrator decision in review, A):** the repair station sells one Einsteinium for $3,000 (`HangarTuning.Catalyst.price`, `CatalystShop`). It covers what the locker cannot: a second restore of a Prospector that wrecked again, a locker whose Einsteinium was sold or looted, and a world whose wreck lockers were opened before this change (they rolled no Einsteinium). Nobody is ever locked out of a restore by the ore, only priced.
+
+**Trade-offs.**
+- A locker's Einsteinium sells for $2,000 at the colony ($1,600 at an outpost), the best single sale in a bay. That stays: the station's $3,000 is above it (the `Catalyst` record refuses a price at or under the ore's value), so selling the locker's one and buying it back loses at least $1,000. A crew that sells it has chosen money over that bay's free restore.
+- A restore with a bought Einsteinium costs $5,500, about 12 layer 2 runs. That is the price of having sold or spent the free one.
+- Cicatrium has no use but sale now. It stays in the ore tables for SPEC's later catalysts (every couple of component tiers).
+- Saved hangars keep an `advanced` list from before; it is ignored on load and dropped on the next save (a GameTest pins it).
+
+**What the player is told.** The console lists both prices ("RESTORE PRICES: MOLE $100, PROSPECTOR $2,500 AND 1 EINSTEINIUM"). A refusal short of the ore names where to get it ("Need 1 Einsteinium: her bay's locker has one, or the repair station sells it"); short of the money and the ore together, one line names both ("Needs $2,500 and 1 Einsteinium; her bay's locker has the Einsteinium"). Both fit the action bar at the 427-wide GUI, which does not wrap. The confirmation names what it took ("Wreck restored for $2,500 and 1 Einsteinium").
+
+**Knobs.** `HangarTuning.RestoreCost` (money, an optional `Catalyst` of ore, count and the station's price, the transmission). The locker's Einsteinium pool in `wreck_locker.json`. `LootTableDropsTest` fails if the locker's Einsteinium stops matching the Prospector restore's catalyst; `EconomyAffordabilityTest` if the station's price falls to the ore's value.
 
 **Open questions.**
-- Should a later chassis restore (the Badger) carry an advance too, or is Cicatrium from the ore the intended wait there?
-- Should an unspent advance lapse if a charter restores a Mole wreck first? Today it does not: only the Prospector has one.
+- Is $2,500 at the top of the band right once layer 2 incomes are retuned? It moves with the run's net.
 
 ## Lava and the bore (#231, #232, #288)
 
@@ -104,7 +115,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 3. The heat-shield hull cuts what lava costs (#232). The hand rung keeps a niche: it is the cheapest counterplay, and it makes a safe highway for the charter.
 
 **The mechanic.**
-- **The spoil hopper.** The stock pod keeps no spoil: SPEC section 7 says only ore is kept, and the hopper is the "keep stone" upgrade it allows. The hopper is a part of its own track (`spoil_hopper`, one tier) that the upgrade terminal sells for $100, one early layer 1 run of a stock Mole (`EconomyAffordabilityTest`), so a charter has it before Deep Claim, where lava starts. Without it the drill destroys stone and dirt as before. The user chose this form (#313).
+- **The spoil hopper.** The stock pod keeps no spoil: SPEC section 7 says only ore is kept, and the hopper is the "keep stone" upgrade it allows. The hopper is a part of its own track (`spoil_hopper`, one tier) that was sold for $100 at first, one early layer 1 run of a stock Mole, so a charter had it before Deep Claim, where lava starts. Since #536 it is crafted only: a spoil hopper unit, fitted by use ([Crafted first-tier parts](#crafted-first-tier-parts-536-a)). Without it the drill destroys stone and dirt as before. The user chose this form (#313).
 - **Spoil.** With a hopper the drill keeps one spoil for each block of waste rock it bores: the blocks in the tag `deepcharter:waste_rock` (stone and dirt). The bay holds 64, and a drill past that loses the rock, as it loses ore past a full cargo bay. Spoil is not cargo, so it takes no ore slot. It is a pod attachment (`PodLining.State`), and it cuts lift like ore does (0.1 mass each).
 - **Slag brick.** The processor's new button, MAKE SLAG BRICK, turns 2 spoil into 1 brick, for no money ([#363](#liner-bricks-363-a)), from every pod the charter may use that is parked at the processor. The bricks go to each pod's rack (24, 0.2 mass each) and, when a rack is full, to the buyer's pack (a stack is 64). The processor's title row shows the racks against their size and the bricks in the pack, so the result stays on screen, and the pod screen shows its rack (#1649). It makes only the bricks that have a place to go. A brick is a plain full block, so lava neither flows into it nor replaces it. It drops itself when broken by hand. The drill bores it and gets nothing.
 - **Lining.** The key R, from the pilot's seat (`key.deepcharter.line_slab`). The pod places one brick every 8 ticks, and stops while it does: no drive, no climb, no drill (the pod keeps its power, its lights and its fuel burn). Another press stops it. The cells, in order: lava first, then open cells beside lava, then the rest, lowest first.
@@ -1589,7 +1600,7 @@ The minutes use these (A) assumptions: the player sprints at 5.612 blocks a seco
 
 **The ladder.**
 1. **By hand: crafted.** A unit for each track, from salvage metal and, for the hazard answers, ore withdrawn from the pod's cargo at the ore processor (`recipe/<track>_unit.json`), fitted by using it on the player's own charter's pod ([ADR 0053](../adr/0053-tier-1-of-every-pod-part-is-a-crafted-unit-fitted-by-use-like-the-scanners.md)). The part is a tier 1 `part_<track>`, stamped and numbered like a bought one.
-2. **The pod: bought.** Tier 2 and up are purchases at the upgrade terminal, at the prices they had. Tier 2 of every track is sold only over the crafted tier 1 (#1610; until then only the scanner needed it), and trades it in ([below](#the-upgrade-terminals-tier-rules-1672-1610-1661-user-decisions-and-a)).
+2. **The pod: bought.** Tier 2 and up are purchases at the upgrade terminal, at the prices they had. Tier 2 of every track is sold only over the crafted tier 1 (#1610; until then only the scanner needed it), and trades it in ([below](#the-upgrade-terminals-tier-rules-1672-1610-1661-user-decisions-and-a)). The terminal shows no row for the crafted tier (#1440): for each track it says what the part does, what is fitted and what the next tier gains, from the stats the track moves (`UpgradeStat`), and a track with no unit fitted, or crafted only, shows a line naming the unit that opens its recipe.
 3. **Mastery.** Unchanged: a later chassis' higher cap makes the tier 1 and 2 parts a cheaper spare pod's.
 
 **The recipes** (I iron ingot, C copper ingot, R redstone, B block of copper, nine ingots at a bench; N Ironium, Z Bronzium, S Silverium, G Goldium). Metal is the yard's: scrap melts to ingots, and redstone is a crate's. Ore is the dig's: the pod brings it up in its cargo.
@@ -1769,7 +1780,7 @@ The price was not run at $60: counted from the zone tables, 5.4 charges at $60 a
 **What never fails (the fair channels).** A pilot who dies in the dark must see why.
 - **The hull lamp and the burning lamp** always show the pod's real state. They are what is killing the pilot now. The decay never faults them.
 - **The tag.** A dark plate is not blank: it is a one-line tag, so the pilot knows the instruments are being taken and not that the game broke.
-- **The hull alarm.** `alarm.hull_critical` (an existing sound nothing played) beeps every second while the decay is on and the hull is under the low fraction.
+- **The hull alarm.** `alarm.hull_critical` sounds whenever the hull is at or under the low fraction, in the decay or not (#1664, `HullAlarm`); the decay never silences it.
 - **Lore, in the handbook** ("Staying Safe", page 3) says what the pilot will see and what stays true.
 - The bezel of the scanner and the band of the ribbon are the cab's, not the signal's: they are drawn through every fault.
 
@@ -1830,12 +1841,11 @@ Reading:
 
 For a person the early-game cost is the dark display and the noise: a first dive has no sounder or brace to lose, so the scanner and the gauges are the loss, and the first answer, the console unit (2 Bronzium of the layer 1 haul, 2 copper, 2 redstone, 1.9 minutes), is as dear as the other hazard units; it was a $200 purchase before #542 made every tier 1 part crafted. (A) The user can veto the strength at the milestone demo: the knobs below are one record and one theme file.
 
-**Tuning knobs.** `SignalDecayTuning`: the per-layer onset and blackout, the threshold of each instrument, `maxFaultChance` (0.75), `jumpShare` (0.5). `UpgradeTuning` `CONSOLE`: the shares (1, 0.6, 0.3, 0) and the prices (tier 1 is crafted, 0 at the terminal); `recipe/console_unit.json`. `cockpit.json` `decay*`: cell length (3 ticks), dead colour, scanner static (`decayBaseNoise` 0.7, `decayStaticDots` 400, size, alpha, bands), tag colours, crackle gaps, alarm gap. Sounds: `pod.signal_crackle`, `pod.signal_lost`, and the existing `alarm.hull_critical`.
+**Tuning knobs.** `SignalDecayTuning`: the per-layer onset and blackout, the threshold of each instrument, `maxFaultChance` (0.75), `jumpShare` (0.5). `UpgradeTuning` `CONSOLE`: the shares (1, 0.6, 0.3, 0) and the prices (tier 1 is crafted, 0 at the terminal); `recipe/console_unit.json`. `cockpit.json` `decay*`: cell length (3 ticks), dead colour, scanner static (`decayBaseNoise` 0.7, `decayStaticDots` 400, size, alpha, bands), tag colours, crackle gaps. Sounds: `pod.signal_crackle` and `pod.signal_lost`; the hull alarm is its own cue (#1664).
 
 **Open questions.**
 - Should the Prospector's immunity be a Mole tier of its own, so the Mole is not the pod that always flies blind in the last slab? The Mole's tier 2 leaves 1.8 slabs in layer 1.
 - Should layer 3 and deeper get a wider band, or a different fault (the gauges lying in a way that is wrong but plausible)? The table's last row repeats until they exist.
-- The hull alarm sounds only in the decay. Should it sound anywhere the hull is low, or is that for a later pass on the cockpit's audio?
 
 ### The shaped charge (#526, A)
 

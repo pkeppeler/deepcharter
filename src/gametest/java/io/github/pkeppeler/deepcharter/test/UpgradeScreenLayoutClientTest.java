@@ -27,11 +27,13 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240): with a button for every
- * track that fits (the list scrolls, and each track in {@code ComponentTrack} is scrolled to in turn), and whichever track is chosen, every button lies inside the screen, none overlaps another, and the Close button is among them.
+ * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240)
+ * and at the narrowest screen a GUI scale gives (320 x 240): with a button for every track that fits (the list
+ * scrolls, and each track in {@code ComponentTrack} is scrolled to in turn), and whichever track is chosen, every
+ * button lies inside the screen, holds its whole label, overlaps no other, and the Close button is among them.
  *
  * <p>Then with a Prospector holding tier 2 of each track, whose next rows are the longest (price, trade-in, credit and,
- * for the engine, lift), at the default window and at the smallest GUI, 320 x 240, where no label may be clipped.
+ * for the engine, lift), at both sizes.
  *
  * <p>Kept beside {@code ScreenLayoutClientTest} (#381), which checks the same fit for every screen, because this one also holds the screen to an 8 pixel
  * bottom margin and counts one button per track.
@@ -39,6 +41,8 @@ import net.minecraft.network.chat.Component;
 public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
     private static final int WIDTH = 427;
     private static final int HEIGHT = 240;
+    /** The narrowest screen a GUI scale gives (#1440): GUI scale 3 of a 960 wide window, the rows' least room. */
+    private static final int NARROW = 320;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -72,12 +76,15 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 context.clickScreenButton(name + "  T0");
                 ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(screen, track));
                 context.runOnClient(client -> checkLayout(screen, track));
+                context.runOnClient(client -> screen.resize(NARROW, HEIGHT));
+                context.runOnClient(client -> checkLayout(screen, track));
+                context.runOnClient(client -> screen.resize(WIDTH, HEIGHT));
             }
             context.runOnClient(client -> checkScrolling(screen));
 
             // The longest rows (#1661, #1672): a Prospector holding tier 2 of every track it can, so each track's next
             // row names its price, the part it trades in and its credit, and the engine's its lift too; then the same
-            // at the smallest GUI, 320 wide.
+            // at the smallest GUI.
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
                 CharterId charter =
@@ -92,7 +99,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                             prospector, ComponentItems.mint(server, track, Math.min(2, track.maxTier()), charter));
                 }
             });
-            for (int[] size : new int[][] {{WIDTH, HEIGHT}, {320, HEIGHT}}) {
+            for (int[] size : new int[][] {{WIDTH, HEIGHT}, {NARROW, HEIGHT}}) {
                 context.setScreen(() -> null);
                 context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
                 ClientWait.screen(context, UpgradeScreen.class);
@@ -179,7 +186,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                                         .getString())),
                 "a Close button");
         for (Button button : buttons) {
-            String when = "with " + track.id() + " chosen at " + screen.width + " wide";
+            String when = "with " + track.id() + " chosen, at " + screen.width + " x " + screen.height;
             requireNone(when, ClientChecks.buttonLeavesScreen(screen, button));
             requireNone(when, ClientChecks.labelClipped(button));
             requireNone(when, ClientChecks.widgetOverlaps(button, buttons));

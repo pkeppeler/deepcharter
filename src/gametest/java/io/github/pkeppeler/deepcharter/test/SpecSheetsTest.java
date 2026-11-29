@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheetPayload;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheetPopups;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -437,8 +439,8 @@ public class SpecSheetsTest {
         SpecSheet radiator = SpecSheets.of(ComponentItems.item(ComponentTrack.RADIATOR));
         expect(
                 helper,
-                argsOf(radiator.ratings().get(2).value()).equals(List.of("0.75")),
-                "tier 2 of the radiator takes the heat down to 0.75, got %s",
+                argsOf(radiator.ratings().get(2).value()).equals(List.of("75")),
+                "tier 2 of the radiator takes the heat down to 75%%, got %s",
                 radiator.ratings().get(2));
         SpecSheet scanner = SpecSheets.of(ComponentItems.item(ComponentTrack.SCANNER));
         expect(
@@ -615,7 +617,7 @@ public class SpecSheetsTest {
         PodStats stock = PodStats.base();
         for (ComponentTrack track : ComponentTrack.values()) {
             SpecSheet sheet = SpecSheets.of(ComponentItems.item(track));
-            boolean hasStock = UpgradeTuning.DEFAULT.value(track, 0) > 0f;
+            boolean hasStock = UpgradeTuning.DEFAULT.hasStock(track);
             for (int tier = 1; tier <= Math.min(track.maxTier(), Chassis.PROSPECTOR.tierCap()); tier++) {
                 PodComponents.install(pod, ComponentItems.mint(server, track, tier, owner));
                 int fitted = PodComponents.effectiveTier(pod, track);
@@ -623,10 +625,13 @@ public class SpecSheetsTest {
                 List<String> expected = switch (track) {
                     case DRILL -> List.of(figure(stock.ticksPerHardness() / now.ticksPerHardness()));
                     case HULL -> List.of(figure(now.maxHull()));
-                    case ENGINE -> List.of(figure(now.enginePower()));
+                    // What the engine lifts, as the pod's LOAD gauge reads it (#1544).
+                    case ENGINE ->
+                        List.of(OreEncumbrance.shown(
+                                OreEncumbrance.tenths(PodLoad.of(pod, now).climbLimit())));
                     case FUEL_TANK -> List.of(figure(now.tankLitres()));
                     case CARGO_BAY -> List.of(Integer.toString(now.cargoSlots()));
-                    case RADIATOR -> List.of(figure(PodComponents.radiatorRatio(pod)));
+                    case RADIATOR -> List.of(figure(PodComponents.radiatorRatio(pod) * 100f));
                     case SCANNER ->
                         List.of(Integer.toString(
                                 ScannerTuning.DEFAULT.area(fitted).down()));

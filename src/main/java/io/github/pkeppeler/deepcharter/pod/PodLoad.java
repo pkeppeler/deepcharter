@@ -98,9 +98,14 @@ public record PodLoad(float load, float limit, float climbLimit) {
      * does not depend on it.
      */
     public static String shownEngineLift(int tier) {
+        return OreEncumbrance.shown(engineLiftTenths(tier));
+    }
+
+    /** What an engine part of {@code tier} lifts, in tenths: the number {@link #shownEngineLift} writes. */
+    public static int engineLiftTenths(int tier) {
         PodStats fitted = PodComponents.withPart(PodStats.base(), ComponentTrack.ENGINE, tier);
-        return OreEncumbrance.shown(OreEncumbrance.tenths(
-                climbLimit(fitted, PodTuning.DEFAULT.movement().gravity())));
+        return OreEncumbrance.tenths(
+                climbLimit(fitted, PodTuning.DEFAULT.movement().gravity()));
     }
 
     /** Whether the held rotor cannot climb: the load is at or over the climb limit. The cockpit's OVERLOADED. */

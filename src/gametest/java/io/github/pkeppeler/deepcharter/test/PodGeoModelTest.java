@@ -93,7 +93,7 @@ public class PodGeoModelTest {
         expect(
                 helper,
                 hatches == 2,
-                "the Prospector has one hatch for each of its two seats in tandem, has %s",
+                "the Prospector has one hatch over each of its two seats, side by side, has %s",
                 hatches);
         GeoModel mole = read(helper, look(helper, Chassis.MOLE).modelFile());
         double[] longHull = prospector.restBounds(bone -> !GeoMeasure.inCutter(prospector, bone, null));
