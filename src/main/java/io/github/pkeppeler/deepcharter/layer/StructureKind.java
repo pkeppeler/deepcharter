@@ -189,7 +189,10 @@ public enum StructureKind {
         }
     };
 
-    /** The crew's locker in a wreck bay: scrap, and rarely a wax cylinder ({@code loot_table/chests/wreck_locker.json}). */
+    /**
+     * The crew's locker in a wreck bay: scrap, the one Einsteinium that restoring the bay's Prospector takes (#1679),
+     * and now and then a wax cylinder ({@code loot_table/chests/wreck_locker.json}).
+     */
     private static final ResourceKey<LootTable> WRECK_LOCKER = ResourceKey.create(
             Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "chests/wreck_locker"));
 

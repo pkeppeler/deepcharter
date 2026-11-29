@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -173,6 +174,7 @@ public final class HandbookScreen extends Screen {
             switch (this.pages.get(index)) {
                 case HandbookPage.Pencil pencil -> firstPencil = firstPencil < 0 ? index : firstPencil;
                 case HandbookPage.ChapterText text -> firstPages.putIfAbsent(text.number(), index);
+                case HandbookPage.ChapterControls controls -> firstPages.putIfAbsent(controls.number(), index);
                 case HandbookPage.Chapter chapter -> {
                     firstPages.putIfAbsent(chapter.number(), index);
                     byNumber.put(chapter.number(), chapter);
@@ -338,6 +340,7 @@ public final class HandbookScreen extends Screen {
         Identifier viewed = switch (pages.get(page)) {
             case HandbookPage.Chapter chapter when chapter.visibility() == HandbookVisibility.FULL -> chapter.id();
             case HandbookPage.ChapterText text -> text.id();
+            case HandbookPage.ChapterControls controls -> controls.id();
             default -> null;
         };
         if (viewed != null && !isRead.test(viewed) && reported.add(viewed)) {
@@ -677,7 +680,7 @@ public final class HandbookScreen extends Screen {
                 goTo(firstPageOf(chapter));
                 return true;
             }
-            QuestMap.CardItem item = card.itemAt(event.x(), event.y());
+            QuestMap.CardItem item = cardItemUnder(chapter, event.x(), event.y());
             if (item != null) {
                 CatalogueScreens.open(item.shown(cycleTicks));
                 return true;
@@ -724,10 +727,21 @@ public final class HandbookScreen extends Screen {
         if (notesTab) {
             drawNotes(graphics);
         } else {
-            int hoveredStep = flipTicks == 0 && pages.get(shown) instanceof HandbookPage.Chapter chapter
-                    ? stepUnder(chapter, mouseX, mouseY)
-                    : -1;
-            drawPage(graphics, shown, shownSheet, hoveredStep);
+            HandbookPage.Chapter under =
+                    flipTicks == 0 && pages.get(shown) instanceof HandbookPage.Chapter chapter ? chapter : null;
+            int hoveredStep = under == null ? -1 : stepUnder(under, mouseX, mouseY);
+            QuestMap.CardItem atMouse = under == null ? null : cardItemAt(under, mouseX, mouseY);
+            boolean opens = CatalogueScreens.canOpen();
+            drawPage(graphics, shown, shownSheet, hoveredStep, opens ? atMouse : null);
+            if (atMouse != null && !opens) {
+                // The item's recipe has no room to open, so its cue is disabled; say why, and how to make room.
+                graphics.setTooltipForNextFrame(
+                        font,
+                        List.of(tr("quest.item_closed"), tr("quest.item_closed.fix")),
+                        Optional.empty(),
+                        mouseX,
+                        mouseY);
+            }
             Buttons built = widgets();
             PaperDraw.centered(
                     graphics,
@@ -744,10 +758,15 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Draws sheet {@code onSheet} (from 0) of page {@code index}; on a chapter's map, step {@code hoveredStep} is under
-     * the mouse.
+     * Draws sheet {@code onSheet} (from 0) of page {@code index}; on a chapter's map, step {@code hoveredStep} and the
+     * index card's item {@code hoveredItem} are under the mouse.
      */
-    private void drawPage(GuiGraphicsExtractor graphics, int index, int onSheet, int hoveredStep) {
+    private void drawPage(
+            GuiGraphicsExtractor graphics,
+            int index,
+            int onSheet,
+            int hoveredStep,
+            QuestMap.@Nullable CardItem hoveredItem) {
         switch (pages.get(index)) {
             case HandbookPage.Cover cover -> drawCover(graphics);
             case HandbookPage.Slip slip -> drawSlip(graphics);
@@ -755,7 +774,9 @@ public final class HandbookScreen extends Screen {
             case HandbookPage.Contents contents -> drawContents(graphics, contents);
             case HandbookPage.Controls controls -> drawControls(graphics, controls);
             case HandbookPage.ChapterText text -> drawFlowing(graphics, chapterTextFlow(text), index, onSheet);
-            case HandbookPage.Chapter chapter -> drawChapter(graphics, chapter, hoveredStep);
+            case HandbookPage.ChapterControls controls ->
+                drawFlowing(graphics, chapterControlsFlow(controls), index, onSheet);
+            case HandbookPage.Chapter chapter -> drawChapter(graphics, chapter, hoveredStep, hoveredItem);
             case HandbookPage.Pencil pencil -> drawPencil(graphics, pencil);
             case HandbookPage.Appendix appendix -> drawAppendix(graphics);
             case HandbookPage.Contract contract -> drawFlowing(graphics, contractFlow(contract), index, onSheet);
@@ -922,6 +943,7 @@ public final class HandbookScreen extends Screen {
     private int chapterNumberAt(int pageIndex) {
         return switch (pages.get(pageIndex)) {
             case HandbookPage.ChapterText text -> text.number();
+            case HandbookPage.ChapterControls controls -> controls.number();
             case HandbookPage.Chapter chapter -> chapter.number();
             default -> throw new IllegalArgumentException("page " + pageIndex + " is not a chapter page");
         };
@@ -953,6 +975,27 @@ public final class HandbookScreen extends Screen {
                 heading(tr("chapter.label", text.number()), text.chapter().title()),
                 inked(Component.translatable(textKey(text.id(), text.part())), tuning().inkColor()),
                 textMarginKey(text.id(), text.part()));
+    }
+
+    /**
+     * A chapter's controls page: the chapter's label and the sheet's title, then each line, with the keys the player
+     * has bound now, a paragraph gap after each. Its margin note, if the language file has one, is keyed as the title
+     * with {@code .margin} after it.
+     */
+    private Flow chapterControlsFlow(HandbookPage.ChapterControls controls) {
+        List<SheetFlow.Line> body = new ArrayList<>();
+        for (Component line : HandbookControls.lines(controls.id(), controls.part(), Minecraft.getInstance().options)) {
+            List<SheetFlow.Line> inked = inked(line, tuning().inkColor());
+            body.addAll(inked.subList(0, inked.size() - 1));
+            SheetFlow.Line last = inked.getLast();
+            body.add(new SheetFlow.Line(last.pitch() + tuning().paragraphGap(), last.draw()));
+        }
+        return new Flow(
+                heading(
+                        tr("chapter.label", controls.number()),
+                        Component.translatable(HandbookControls.titleKey(controls.id(), controls.part()))),
+                body,
+                HandbookControls.titleKey(controls.id(), controls.part()) + ".margin");
     }
 
     /**
@@ -997,9 +1040,13 @@ public final class HandbookScreen extends Screen {
                 .toList();
     }
 
-    private void drawChapter(GuiGraphicsExtractor graphics, HandbookPage.Chapter chapter, int hoveredStep) {
+    private void drawChapter(
+            GuiGraphicsExtractor graphics,
+            HandbookPage.Chapter chapter,
+            int hoveredStep,
+            QuestMap.@Nullable CardItem hoveredItem) {
         if (chapter.visibility() != HandbookVisibility.CLASSIFIED) {
-            drawMap(graphics, chapter, hoveredStep);
+            drawMap(graphics, chapter, hoveredStep, hoveredItem);
             return;
         }
         int y = PaperDraw.wrapped(
@@ -1132,6 +1179,29 @@ public final class HandbookScreen extends Screen {
         return null;
     }
 
+    // test-seam: the box of the index card of a chapter's picked step, which the layout test holds every item's hit
+    // box inside
+    public Rect indexCardBox(int chapterNumber) {
+        return rect(indexCard(chapterPage(chapterNumber)).box());
+    }
+
+    // test-seam: the hit box of each item of the index card of a chapter's picked step, in order, which no drawn text
+    // shows; the layout test holds them inside the card and clear of each other
+    public List<Rect> indexCardItemHits(int chapterNumber) {
+        return indexCard(chapterPage(chapterNumber)).items().stream()
+                .map(item -> rect(item.hit()))
+                .toList();
+    }
+
+    private HandbookPage.Chapter chapterPage(int chapterNumber) {
+        return Objects.requireNonNull(
+                chapters.get(chapterNumber), () -> "chapter " + chapterNumber + " has no chapter page");
+    }
+
+    private static Rect rect(QuestMap.Rect box) {
+        return new Rect(box.x(), box.y(), box.w(), box.h());
+    }
+
     // test-seam: the number the first impression rests on, which no drawn text shows: how many pixels of the sheet a
     // chapter's map leaves unused (negative when it would overflow). The fits test holds it at 0 or more for every
     // shipped chapter
@@ -1168,10 +1238,32 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * A chapter's heading, then its quest map with step {@code hoveredStep} under the mouse, then the index card of
-     * the step the player has picked.
+     * The item of {@code chapter}'s index card under screen point ({@code x}, {@code y}); null off the items, or when
+     * the chapter is not in full and so has no card.
      */
-    private void drawMap(GuiGraphicsExtractor graphics, HandbookPage.Chapter chapter, int hoveredStep) {
+    private QuestMap.@Nullable CardItem cardItemAt(HandbookPage.Chapter chapter, double x, double y) {
+        return chapter.visibility() == HandbookVisibility.FULL
+                ? indexCard(chapter).itemAt(x, y)
+                : null;
+    }
+
+    /**
+     * The item of {@code chapter}'s index card whose recipe a click at screen point ({@code x}, {@code y}) opens; null
+     * off the items, or when the window has no room for the catalogue.
+     */
+    private QuestMap.@Nullable CardItem cardItemUnder(HandbookPage.Chapter chapter, double x, double y) {
+        return CatalogueScreens.canOpen() ? cardItemAt(chapter, x, y) : null;
+    }
+
+    /**
+     * A chapter's heading, then its quest map with step {@code hoveredStep} under the mouse, then the index card of
+     * the step the player has picked, with its item {@code hoveredItem} under the mouse.
+     */
+    private void drawMap(
+            GuiGraphicsExtractor graphics,
+            HandbookPage.Chapter chapter,
+            int hoveredStep,
+            QuestMap.@Nullable CardItem hoveredItem) {
         boolean full = chapter.visibility() == HandbookVisibility.FULL;
         MapFrame frame = mapFrame(chapter);
         int y = PaperDraw.wrapped(
@@ -1221,7 +1313,15 @@ public final class HandbookScreen extends Screen {
             HandbookChapter.Entry step = QuestMap.shown(chapter, memory.picked(chapter.number()));
             QuestMap.Card card = indexCard(chapter);
             QuestMap.drawCard(
-                    graphics, font, card, step, tr("quest.step", card.stepNumber()), seePageLink(chapter), cycleTicks);
+                    graphics,
+                    font,
+                    card,
+                    step,
+                    tr("quest.step", card.stepNumber()),
+                    seePageLink(chapter),
+                    cycleTicks,
+                    CatalogueScreens.canOpen(),
+                    hoveredItem);
         }
     }
 
@@ -1316,6 +1416,7 @@ public final class HandbookScreen extends Screen {
         sheetStarts = pages.stream()
                 .map(content -> switch (content) {
                     case HandbookPage.ChapterText text -> flowStarts(chapterTextFlow(text));
+                    case HandbookPage.ChapterControls controls -> flowStarts(chapterControlsFlow(controls));
                     case HandbookPage.Contract contract -> flowStarts(contractFlow(contract));
                     default -> List.of(0);
                 })
