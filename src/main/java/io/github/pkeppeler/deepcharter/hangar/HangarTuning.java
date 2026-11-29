@@ -52,7 +52,7 @@ public record HangarTuning(
             2_000,
             24_000);
 
-    /** What restoring a wreck takes: dollars, the rare ore it uses up from the pack if any, and the transmission it fires. */
+    /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
 
     /** A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least 1. */
