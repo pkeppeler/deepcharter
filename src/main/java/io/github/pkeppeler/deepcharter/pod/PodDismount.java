@@ -55,9 +55,9 @@ final class PodDismount {
     }
 
     /**
-     * Whether standing at {@code feet} would hurt {@code rider}: the block at its feet or the floor under them is one its type
-     * takes harm from (lava, fire, magma, cactus and the like, as vanilla's own safe dismount asks), or the feet stand in a
-     * fluid. {@link DismountHelper#canDismountTo} checks only for room.
+     * Whether standing at {@code feet} would hurt {@code rider}: the block at its feet or the floor under them is one
+     * its type takes harm from (lava, fire, magma, cactus and the like, as vanilla's own safe dismount asks), or the
+     * feet stand in a fluid. {@link DismountHelper#canDismountTo} checks only for room.
      */
     private static boolean hazardous(Level level, LivingEntity rider, Vec3 feet) {
         BlockPos at = BlockPos.containing(feet);

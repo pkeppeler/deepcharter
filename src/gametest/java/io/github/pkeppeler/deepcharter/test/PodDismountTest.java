@@ -35,8 +35,8 @@ public class PodDismountTest {
     private static final int FLOOR_SIZE = 9;
     private static final int MIDDLE = 4;
     /**
-     * Ground beside a Prospector at {@link #MIDDLE} facing south (+z), as {minX, minZ, maxX, maxZ}: its box spans 3.05 to 5.95 on
-     * both axes, so its left (+x), its right and behind it (-z) start a block clear of it.
+     * Ground beside a Prospector at {@link #MIDDLE} facing south (+z), as {minX, minZ, maxX, maxZ}: its box spans 3.05
+     * to 5.95 on both axes, so its left (+x), its right and behind it (-z) start a block clear of it.
      */
     private static final int[] LEFT = {6, 0, 8, 8};
 
