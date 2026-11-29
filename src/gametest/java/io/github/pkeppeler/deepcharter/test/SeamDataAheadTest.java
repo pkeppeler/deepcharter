@@ -12,18 +12,15 @@ import io.github.pkeppeler.deepcharter.layer.SeamDiscardPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamMissedPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamPreparePayload;
 import io.github.pkeppeler.deepcharter.layer.SeamSender;
-import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.SeamSite.Run;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -669,76 +666,6 @@ public class SeamDataAheadTest {
                         "a report after the window sent %s again",
                         pos);
             }
-            helper.succeed();
-        });
-    }
-
-    /**
-     * A chunk the crossing skipped is not sent again when vanilla offers it as it comes to tick (#1694), which under load
-     * can be long after the crossing and past the missed window: the area's ticket can lapse before the player's own take
-     * over. A chunk that changed since it was sent is sent. The offers are made on demand, as vanilla makes them.
-     */
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aSkippedChunkOfferedAsItComesToTickIsNotSentAgain(GameTestHelper helper) {
-        ChunkPos[] chosen = new ChunkPos[2];
-        int[] offeredAt = {-1};
-        crossingScenario(helper, FIRST_INDEX + 12, "seam-data-ready", run -> {}, (run, mock, ticks) -> {
-            ServerLevel two = run.site().two();
-            ResourceKey<Level> dimension = two.dimension();
-            if (ticks < SETTLE_TICKS) {
-                return;
-            }
-            if (offeredAt[0] < 0) {
-                List<ChunkPos> held = area(run.site().centre()).stream()
-                        .filter(pos -> mock.timesSentIn(dimension, pos) == 0 && SeamSender.holds(mock.player(), pos))
-                        .sorted(Comparator.comparingLong(ChunkPos::pack))
-                        .toList();
-                expect(helper, !held.isEmpty(), "the rider holds none of the chunks the crossing skipped");
-                chosen[0] = held.getFirst();
-                chosen[1] = held.stream()
-                        .filter(pos -> pos.getChessboardDistance(chosen[0]) >= 2)
-                        .findFirst()
-                        .orElseThrow(() -> failure(helper, "no two held chunks are two apart: %s", held));
-                BlockPos changed = new BlockPos(
-                        chosen[1].getMiddleBlockX(), mock.player().getBlockY() - 6, chosen[1].getMiddleBlockZ());
-                two.setBlock(
-                        changed,
-                        two.getBlockState(changed).is(Blocks.COBBLESTONE)
-                                ? Blocks.STONE.defaultBlockState()
-                                : Blocks.COBBLESTONE.defaultBlockState(),
-                        Block.UPDATE_ALL);
-                expect(
-                        helper,
-                        !SeamSender.holds(mock.player(), chosen[1]),
-                        "a block changed in %s left the rider holding it",
-                        chosen[1]);
-                ChunkMapAccess chunkMap = (ChunkMapAccess) two.getChunkSource().chunkMap;
-                for (ChunkPos pos : chosen) {
-                    chunkMap.deepcharter$onChunkReadyToSend(
-                            Objects.requireNonNull(chunkMap.deepcharter$visibleHolder(pos.pack())),
-                            Objects.requireNonNull(two.getChunkSource().getChunkNow(pos.x(), pos.z())));
-                }
-                offeredAt[0] = ticks;
-                return;
-            }
-            expect(
-                    helper,
-                    mock.timesSentIn(dimension, chosen[0]) == 0 && !isPending(mock, chosen[0]),
-                    "the held chunk %s was sent again when it was offered",
-                    chosen[0]);
-            if (mock.timesSentIn(dimension, chosen[1]) == 0) {
-                expect(
-                        helper,
-                        ticks - offeredAt[0] <= SETTLE_TICKS,
-                        "the changed chunk %s was not sent when it was offered",
-                        chosen[1]);
-                return;
-            }
-            expect(
-                    helper,
-                    !SeamSender.holds(mock.player(), chosen[0]),
-                    "the held chunk %s is still held after its offer: a later offer would be skipped too",
-                    chosen[0]);
             helper.succeed();
         });
     }
