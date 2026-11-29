@@ -585,8 +585,9 @@ public class ObtainableItemsTest {
                 dead.add("a pod burns " + id(fuel));
             }
         }
-        // Every restore catalyst (the Prospector's Einsteinium, #1679) is yielded by the world, and the repair station
-        // also sells it, so a second restore or a sold locker never locks a crew out.
+        // Every restore catalyst (the Prospector's Einsteinium, #1679) is obtainable, and the repair station sells it,
+        // so a second restore or a sold locker never locks a crew out. The derived set counts the shop as a source, so
+        // this is not a check of world yield: LootTableDropsTest covers the locker's one, and the ore tables the veins.
         Set<String> shopRows = catalystRows();
         for (HangarTuning.Catalyst catalyst : HangarTuning.DEFAULT.catalysts()) {
             Item ore = OreRegistry.item(catalyst.ore());
