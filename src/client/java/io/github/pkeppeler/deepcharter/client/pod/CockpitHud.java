@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
@@ -64,6 +66,9 @@ import org.jspecify.annotations.Nullable;
  * <p>While the pod sinks fast, a SINK plate hangs under the band's middle (#1432, {@link CockpitReading#sink}, coloured
  * by {@link #sinkColor}). It reads the depth gauge's signal, as the altimeter does. Its title is the plate's own, a bar
  * beside it, so it needs no tab.
+ * <p>While solid fuel is left in the tank the plate says so on a row of its own, after the fuel's icon (#1438): it
+ * burns first, and it is what soots the engine. Pump fuel, the usual, gets no row: a row across the plate always would
+ * take the status past its budget ({@code tools/cockpit_ribbon.py}).
  */
 public final class CockpitHud {
     /** How many warning lamps the Ribbon has: low fuel, low hull, burning, any other warning of the readout, and overloaded. */
@@ -168,6 +173,19 @@ public final class CockpitHud {
             return bar.apply(layout);
         }
     }
+
+    private static final String PUMP_TITLE = "deepcharter.fuel.short.pump";
+
+    /**
+     * The lang key of every short name the FUEL tab can show besides FUEL, in the order the handbook's fuel tab sheet
+     * lists them; the sheet and the tab's size both read it.
+     */
+    public static final List<String> SHORT_KEYS = List.of(
+            PUMP_TITLE,
+            "deepcharter.fuel.short.minecraft.coal",
+            "deepcharter.fuel.short.minecraft.charcoal",
+            "deepcharter.fuel.short.deepcharter.biofuel",
+            "deepcharter.fuel.short.mix");
 
     private static double heat;
     /** Client ticks the SINK plate stays up: reset while the pod sinks past its show share, counted down after. */
@@ -354,7 +372,7 @@ public final class CockpitHud {
                 () -> loadGauge(graphics, layout, decay, reading, look));
         bar(graphics, decay, layout, Meter.DEPTH, reading.depth(), false, look);
         bar(graphics, decay, layout, Meter.HEAT, reading.heat(), false, look);
-        titles(graphics, client.font, layout, look);
+        titles(graphics, client.font, layout, look, pod);
         if (sinkShown(pod) && decay.fault(Part.DEPTH) != Fault.DROP) {
             double bar = Math.min(
                     1.0, reading.sink() * look.sink().limit() / look.sink().segments());
@@ -525,27 +543,58 @@ public final class CockpitHud {
                 + 2 * look.titleGap()
                 + look.iconWidth()
                 + look.iconGap()
-                + font.width(gauge.title());
+                + titleWidth(font, gauge);
         int height = border.top() + border.bottom() + 2 * look.titleGap() + look.titleTextHeight();
         Decal area = gauge.bar(layout).area();
         int left = area.left(guiWidth) + Math.floorDiv(area.width() - width, 2);
         return new Box(left, layout.band().top(guiHeight) + layout.titleY(), width, height);
     }
 
+    /**
+     * The title on {@code gauge}'s tab for {@code pod}: the gauge's word, except that the FUEL tab names what the
+     * engine burns (#1438), as {@link PodStatusHud#burnsLine} does: the short name of the solid fuel still in the tank,
+     * "PUMP" for pump fuel, and the plain "FUEL" for an empty tank, where nothing burns.
+     */
+    public static Component title(Meter gauge, PodEntity pod) {
+        if (gauge != Meter.FUEL || !(pod.fuel() > 0f)) {
+            return gauge.title();
+        }
+        return EngineSoot.solidLeft(pod)
+                .map(EngineSoot.Solid::shortName)
+                .orElseGet(() -> Component.translatable(PUMP_TITLE));
+    }
+
+    /**
+     * The width of the text of {@code gauge}'s tab: the FUEL tab's is that of the widest title it can show, so it keeps
+     * its size as the title changes.
+     */
+    private static int titleWidth(Font font, Meter gauge) {
+        return (gauge == Meter.FUEL ? fuelTitles() : List.of(gauge.title()))
+                .stream().mapToInt(font::width).max().orElseThrow();
+    }
+
+    /** Every title the FUEL tab can show. */
+    public static List<Component> fuelTitles() {
+        return Stream.concat(Stream.of(Meter.FUEL.title()), SHORT_KEYS.stream().map(Component::translatable))
+                .toList();
+    }
+
     /** Each gauge's title: the cab's labels, not the signal's, so they stay when a gauge goes dark. */
-    private static void titles(GuiGraphicsExtractor graphics, Font font, Layout layout, CockpitLook look) {
+    private static void titles(
+            GuiGraphicsExtractor graphics, Font font, Layout layout, CockpitLook look, PodEntity pod) {
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
         for (Meter gauge : Meter.values()) {
             if (!gauge.bar(layout).on()) {
                 continue;
             }
+            Component title = title(gauge, pod);
             Box box = titleBox(font, layout, look, gauge, graphics.guiWidth(), graphics.guiHeight());
             CrtDraw.sprite(graphics, layout.sprite("tab"), box.left(), box.top(), box.width(), box.height());
             int x = box.left() + border.left() + look.titleGap();
             int y = box.top() + border.top() + look.titleGap();
             int color = gauge.color(look);
             icon(graphics, layout, look, gauge.icon(), x, y, color);
-            graphics.text(font, gauge.title(), x + look.iconWidth() + look.iconGap(), y, color);
+            graphics.text(font, title, x + look.iconWidth() + look.iconGap(), y, color);
         }
     }
 
@@ -662,7 +711,10 @@ public final class CockpitHud {
         }
     }
 
-    /** One row of the plate: cells drawn side by side, {@link CockpitLook#tallyGap} apart. Only the tally's cells carry icons. */
+    /**
+     * One row of the plate: cells drawn side by side, {@link CockpitLook#tallyGap} apart. Only the tally's cells and
+     * the solid fuel's carry icons.
+     */
     public record Row(List<Cell> cells) {
         public static Row of(Line line) {
             return new Row(List.of(new Cell(line, null)));
@@ -684,8 +736,9 @@ public final class CockpitHud {
 
     /**
      * The rows of the plate: the tally on one row (hull, fuel and depth each in its gauge's colour after its gauge's
-     * icon, and the bay's ore count in the cargo colour after the {@link Icon#CART}), and under it every other line of
-     * the readout, so the numbers stay where they are as lines come and go.
+     * icon, and the bay's ore count in the cargo colour after the {@link Icon#CART}), the solid fuel still in the tank
+     * after the fuel's icon, and under them every other line of the readout, so the numbers stay where they are as
+     * lines come and go.
      */
     public static List<Row> rows(PodEntity pod, CockpitReading reading, CockpitLook look, List<Line> readout) {
         boolean fuelLow = PodFuel.isLow(pod.fuel());
@@ -716,6 +769,9 @@ public final class CockpitHud {
                                         Altimeter.readingNumber(pod.level(), pod.getBlockY())),
                                 look.depthColor()),
                         Meter.DEPTH.icon())))));
+        PodStatusHud.solidLine(pod)
+                .ifPresent(text ->
+                        rows.add(new Row(List.of(new Cell(new Line(text, look.fuelColor()), Meter.FUEL.icon())))));
         readout.stream().filter(line -> line.kind() != Kind.BASE).map(Row::of).forEach(rows::add);
         return rows;
     }

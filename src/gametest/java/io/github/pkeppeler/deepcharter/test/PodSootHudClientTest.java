@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -109,7 +110,7 @@ public class PodSootHudClientTest implements FabricClientGameTest {
         singleplayer.getServer().runOnServer(server -> {
             PodEntity pod =
                     TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
-            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(soot, 0f, 0f)));
+            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(soot, 0f, 0f, Optional.empty())));
         });
         ClientWait.until(
                 context,
