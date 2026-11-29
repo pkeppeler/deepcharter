@@ -21,8 +21,10 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240): with a button for every
- * track that fits (the list scrolls, and each track in {@code ComponentTrack} is scrolled to in turn), and whichever track is chosen, every button lies inside the screen, none overlaps another, and the Close button is among them.
+ * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240)
+ * and at the narrowest screen a GUI scale gives (320 x 240): with a button for every track that fits (the list
+ * scrolls, and each track in {@code ComponentTrack} is scrolled to in turn), and whichever track is chosen, every
+ * button lies inside the screen, holds its whole label, overlaps no other, and the Close button is among them.
  *
  * <p>Kept beside {@code ScreenLayoutClientTest} (#381), which checks the same fit for every screen, because this one also holds the screen to an 8 pixel
  * bottom margin and counts one button per track.
@@ -30,6 +32,8 @@ import net.minecraft.network.chat.Component;
 public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
     private static final int WIDTH = 427;
     private static final int HEIGHT = 240;
+    /** The narrowest screen a GUI scale gives (#1440): GUI scale 3 of a 960 wide window, the rows' least room. */
+    private static final int NARROW = 320;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -63,6 +67,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 context.clickScreenButton(name + "  T0");
                 ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(screen, track));
                 context.runOnClient(client -> checkLayout(screen, track));
+                context.runOnClient(client -> screen.resize(NARROW, HEIGHT));
+                context.runOnClient(client -> checkLayout(screen, track));
+                context.runOnClient(client -> screen.resize(WIDTH, HEIGHT));
             }
             context.runOnClient(client -> checkScrolling(screen));
             context.setScreen(() -> null);
@@ -127,8 +134,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                                         .getString())),
                 "a Close button");
         for (Button button : buttons) {
-            String when = "with " + track.id() + " chosen";
+            String when = "with " + track.id() + " chosen, at " + screen.width + " x " + screen.height;
             requireNone(when, ClientChecks.buttonLeavesScreen(screen, button));
+            requireNone(when, ClientChecks.labelClipped(button));
             requireNone(when, ClientChecks.widgetOverlaps(button, buttons));
             require(
                     ClientChecks.Box.of(button).bottom() <= HEIGHT - 8,

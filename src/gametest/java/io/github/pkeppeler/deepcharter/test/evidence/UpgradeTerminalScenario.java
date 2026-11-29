@@ -11,7 +11,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /**
  * Evidence scenario "m2-upgrade-terminal" for #73: a charter with a pod parked at the upgrade terminal reads the hull prices, buys a
- * tier 2 hull (tier 1 is crafted, not sold), then a tier 4 hull, which the Mole works at tier 2 and the screen says so. Stills of the prices and of the cap.
+ * tier 2 hull (the terminal sells no tier 1: that part is crafted), then a tier 4 hull, which the Mole works at
+ * tier 2 and the screen says so. Stills of the prices and of the cap.
  */
 public class UpgradeTerminalScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -43,7 +44,7 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "hull-prices");
 
-            // Tier 1 is crafted and not sold (#536): the row says so, and the first purchase is tier 2.
+            // Tier 1 is crafted and not sold (#536), so it has no row (#1440): the first purchase is tier 2.
             context.clickScreenButton("BUY TIER 2  $500");
             ClientWait.until(
                     context,
