@@ -11,6 +11,7 @@
 # sources and downloaded 288 POMs while configuring. A slow runner is 1.3 times slower in all of it, and the worst job must stay under
 # `worst-job-seconds` (280 s, 20 s under the limit) there, and a client shard also client-deadline-margin-seconds under its deadline:
 # (65 + 120) * 1.3 = 241 s.
+# A job runs one game JVM: one client already keeps a 4 vCPU runner 82 % busy, and N side by side saves at most one job with CI's planner (ADR 0123, #1722).
 job-limit-minutes 5
 slow-runner-factor 1.3
 # The most any job may take at that factor, under the limit of 300 s.
