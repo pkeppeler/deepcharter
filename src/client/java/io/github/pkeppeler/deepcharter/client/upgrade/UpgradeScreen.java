@@ -172,7 +172,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             Optional<UpgradeRefusal> refusal = UpgradeRefusal.of(selected, tier, held, pod.cap());
             // The longest label first; an engine row gives up its notes, then its cap note, to keep its lift inside
             // the button.
-            List<Component> labels = labels(pod, slot, held, offered, price, refusal);
+            List<Component> labels = labels(pod, held, offered, price, refusal);
             MutableComponent label = Component.empty();
             for (Component candidate : labels) {
                 label = candidate.copy();
@@ -204,12 +204,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
      * (#1672), or for sale, naming the part it trades in (#1661). The refusal is the server's own rule.
      */
     private static List<Component> labels(
-            UpgradeView.Pod pod,
-            UpgradeView.Slot slot,
-            int held,
-            int tier,
-            long price,
-            Optional<UpgradeRefusal> refusal) {
+            UpgradeView.Pod pod, int held, int tier, long price, Optional<UpgradeRefusal> refusal) {
         if (refusal.isEmpty()) {
             if (held == 0) {
                 return List.of(Component.translatable("screen.deepcharter.upgrade.buy", tier, price, ""));
@@ -227,15 +222,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             Component.translatable("screen.deepcharter.upgrade.trade_in_short", held)),
                     Component.translatable("screen.deepcharter.upgrade.buy", tier, price, ""));
         }
+        if (held == tier) {
+            // The part fitted, crafted tier 1 included.
+            return List.of(
+                    Component.translatable("screen.deepcharter.upgrade.installed", tier)
+                            .append(capped(tier, pod.cap())),
+                    Component.translatable("screen.deepcharter.upgrade.installed", tier));
+        }
         return switch (refusal.get()) {
             case CRAFTED -> List.of(Component.translatable("screen.deepcharter.upgrade.crafted", tier));
-            case NOT_AN_UPGRADE ->
-                slot.installed() == tier
-                        ? List.of(
-                                Component.translatable("screen.deepcharter.upgrade.installed", tier)
-                                        .append(capped(tier, pod.cap())),
-                                Component.translatable("screen.deepcharter.upgrade.installed", tier))
-                        : List.of(Component.translatable("screen.deepcharter.upgrade.below", tier));
+            case NOT_AN_UPGRADE -> List.of(Component.translatable("screen.deepcharter.upgrade.below", tier));
             case SKIPS_TIER ->
                 List.of(
                         tier == 2
