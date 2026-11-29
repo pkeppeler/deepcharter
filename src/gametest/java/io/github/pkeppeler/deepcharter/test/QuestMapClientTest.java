@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.QuestMapTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
+import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
@@ -1053,8 +1054,8 @@ public class QuestMapClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A plain card item's click cue: the single pixels of ink a frame draws in the item's row, from the end of its count
-     * {@code count} to as far right as the cue reaches. Not for an any-of slot, whose cue follows its "any".
+     * A plain card item's click cue: the single pixels of ink a frame draws in the item's row, from the end of its
+     * count {@code count} to as far right as the cue reaches. Not for an any-of slot, whose cue follows its "any".
      */
     private static List<Fill> cardItemCueInk(Frame frame, Drawn count) {
         QuestMapTuning q = QuestMapTuning.current();
@@ -1089,9 +1090,9 @@ public class QuestMapClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1425: each of the index card's three items carries ink right of its count, the chevron that says a click opens it. In a
-     * window too small for the catalogue, where a click opens no recipe, no item carries that ink, and the mouse over
-     * one adds no fill and asks for no hand.
+     * #1425: each of the index card's three items carries ink right of its count, the chevron that says a click opens
+     * it. In a window too small for the catalogue, where a click opens no recipe, the chevron stays in disabled ink, the
+     * mouse over the item adds no fill and asks for no hand, and a tooltip says why and how to make room.
      */
     private static void aCardItemCarriesTheCueOnlyWhenItsRecipeCanOpen() {
         HandbookScreen screen = mapScreen(new HandbookMemory(), 1);
@@ -1106,6 +1107,14 @@ public class QuestMapClientTest implements FabricClientGameTest {
                     "the item counting " + count.text() + " at " + count.box()
                             + " carries the click cue right of its count");
         }
+        int disabled = Colors.opaque(HandbookScreenTuning.current().disabledInkColor());
+        require(
+                cardItemCueInk(frame, drawn(screen, "0/4")).stream().noneMatch(fill -> fill.color() == disabled),
+                "with room for the catalogue the cue is not in disabled ink");
+        String closed =
+                Component.translatable("deepcharter.handbook.quest.item_closed").getString();
+        String fix = Component.translatable("deepcharter.handbook.quest.item_closed.fix")
+                .getString();
         Window window = Minecraft.getInstance().getWindow();
         window.setGuiScale(SMALL_GUI_SCALE);
         try {
@@ -1113,15 +1122,30 @@ public class QuestMapClientTest implements FabricClientGameTest {
             Box icon = cardIcon(count);
             Frame off = DrawnText.frame(screen, -1, -1);
             Frame on = DrawnText.frame(screen, icon.x() + icon.width() / 2, icon.y() + icon.height() / 2);
+            List<Fill> cue = cardItemCueInk(off, count);
             require(
-                    cardItemCueInk(off, count).isEmpty(),
-                    "with no room for the catalogue the item carries no cue: " + cardItemCueInk(off, count));
+                    !cue.isEmpty() && cue.stream().allMatch(fill -> fill.color() == disabled),
+                    "with no room for the catalogue the item's chevron is in disabled ink: " + cue);
             require(
-                    added(on, off).isEmpty(),
+                    added(on, off).stream().noneMatch(fill -> contains(fill.box(), icon)),
                     "with no room for the catalogue the item is not lit under the mouse: " + added(on, off));
             require(
                     on.cursor() != CursorTypes.POINTING_HAND,
                     "with no room for the catalogue the item does not ask for the hand, got " + on.cursor());
+            List<String> onText = on.text().stream().map(Drawn::text).toList();
+            require(
+                    onText.contains(closed) && onText.contains(fix),
+                    "the mouse on the item shows why its recipe cannot open and how to make room: " + onText);
+            require(
+                    off.text().stream().map(Drawn::text).noneMatch(closed::equals),
+                    "with the mouse away no tooltip shows");
+            for (Drawn line : on.text()) {
+                if (line.text().equals(closed) || line.text().equals(fix)) {
+                    DrawnText.leavesScreen(screen, line).ifPresent(problem -> {
+                        throw new AssertionError(problem);
+                    });
+                }
+            }
         } finally {
             window.setGuiScale(window.calculateScale(0, false));
         }
@@ -1149,27 +1173,38 @@ public class QuestMapClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1425: a card whose items have long counts, one of them an any-of slot, lays them out so that every item's hit box
-     * is inside the card and no two hit boxes overlap.
+     * #1425: a card whose items have long counts, one of them an any-of slot, lays them out so that every item's hit
+     * box is inside the card and no two hit boxes overlap. So does a card whose one item is an any-of slot with a
+     * four-digit count, the widest a single item gets: the first item of a row never wraps, so it must fit the row by
+     * itself.
      */
     private static void cardItemsWithLongCountsStayOnTheCardAndApart() {
+        HandbookChapter.AnyOf torchOrLantern = new HandbookChapter.AnyOf(
+                List.of(
+                        new HandbookChapter.Choice(Identifier.parse("minecraft:torch"), false),
+                        new HandbookChapter.Choice(Identifier.parse("minecraft:lantern"), false)),
+                64);
+        // Done, so each count reads the need over itself: 128/128, 64/64 and 64/64 any.
+        cardItemsStayOnTheCardAndApart(
+                List.of(
+                        new HandbookChapter.Target(IRON, 128),
+                        new HandbookChapter.Target(Identifier.parse("minecraft:copper_ingot"), 64),
+                        torchOrLantern),
+                List.of("128/128", "64/64"));
+        cardItemsStayOnTheCardAndApart(
+                List.of(new HandbookChapter.AnyOf(torchOrLantern.choices(), 9999)), List.of("9999/9999"));
+    }
+
+    /**
+     * Builds a done step of chapter 1 that asks for {@code targets} and requires its card, which draws {@code counts},
+     * to hold every item's hit box inside itself, no two overlapping.
+     */
+    private static void cardItemsStayOnTheCardAndApart(List<HandbookChapter.TargetSlot> targets, List<String> counts) {
         Identifier chapterId = chapterId(1);
         HandbookChapter chapter = new HandbookChapter(
                 1,
                 Component.literal("Title 1"),
-                List.of(new HandbookChapter.Entry(
-                        directive(1, 1),
-                        Component.literal("Stock up"),
-                        List.of(
-                                new HandbookChapter.Target(IRON, 128),
-                                new HandbookChapter.Target(Identifier.parse("minecraft:copper_ingot"), 64),
-                                new HandbookChapter.AnyOf(
-                                        List.of(
-                                                new HandbookChapter.Choice(Identifier.parse("minecraft:torch"), false),
-                                                new HandbookChapter.Choice(
-                                                        Identifier.parse("minecraft:lantern"), false)),
-                                        64)))));
-        // Done, so each count reads the need over itself: 128/128, 64/64 and 64/64 any.
+                List.of(new HandbookChapter.Entry(directive(1, 1), Component.literal("Stock up"), targets)));
         List<HandbookPage> pages = HandbookPages.of(Map.of(chapterId, chapter), Set.of(directive(1, 1)));
         HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
         screen.init(WIDTH, HEIGHT);
@@ -1179,12 +1214,10 @@ public class QuestMapClientTest implements FabricClientGameTest {
             }
         }
         settle(screen);
-        require(
-                texts(screen).containsAll(List.of("128/128", "64/64")),
-                "setup: the card shows the long counts: " + texts(screen));
+        require(texts(screen).containsAll(counts), "setup: the card shows the long counts: " + texts(screen));
         Rect card = screen.indexCardBox(1);
         List<Rect> hits = screen.indexCardItemHits(1);
-        require(hits.size() == 3, "the card has its three items, got " + hits);
+        require(hits.size() == targets.size(), "the card has its " + targets.size() + " items, got " + hits);
         for (int i = 0; i < hits.size(); i++) {
             Rect hit = hits.get(i);
             require(

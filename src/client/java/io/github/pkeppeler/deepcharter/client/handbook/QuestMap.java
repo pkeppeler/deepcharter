@@ -449,8 +449,8 @@ final class QuestMap {
     }
 
     /**
-     * Draws {@code card}. When {@code clickable}, a click on an item opens its recipe, so each item carries the {@link
-     * ClickCue} over its hit box, lit on item {@code hovered}, which is null when the mouse is on none.
+     * Draws {@code card}. Each item carries the {@link ClickCue} over its hit box: live when {@code opens}, since a click
+     * then opens its recipe, and lit on item {@code hovered}, null when the mouse is on none; disabled otherwise.
      */
     static void drawCard(
             GuiGraphicsExtractor graphics,
@@ -460,7 +460,7 @@ final class QuestMap {
             Component stepLabel,
             String link,
             int ticks,
-            boolean clickable,
+            boolean opens,
             @Nullable CardItem hovered) {
         HandbookScreenTuning t = HandbookScreenTuning.current();
         QuestMapTuning q = QuestMapTuning.current();
@@ -508,9 +508,11 @@ final class QuestMap {
                 t.inkColor());
         for (CardItem item : card.items()) {
             Rect icon = item.box();
-            if (clickable) {
-                Rect hit = item.hit();
+            Rect hit = item.hit();
+            if (opens) {
                 ClickCue.draw(graphics, hit.x(), hit.y(), hit.right(), hit.bottom(), item.equals(hovered));
+            } else {
+                ClickCue.drawDisabled(graphics, hit.right(), hit.y(), hit.bottom());
             }
             graphics.fakeItem(new ItemStack(item.shown(ticks)), icon.x(), icon.y());
             boolean met = item.have() >= item.need();

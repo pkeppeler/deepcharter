@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -727,8 +728,18 @@ public final class HandbookScreen extends Screen {
             HandbookPage.Chapter under =
                     flipTicks == 0 && pages.get(shown) instanceof HandbookPage.Chapter chapter ? chapter : null;
             int hoveredStep = under == null ? -1 : stepUnder(under, mouseX, mouseY);
-            QuestMap.CardItem hoveredItem = under == null ? null : cardItemUnder(under, mouseX, mouseY);
-            drawPage(graphics, shown, shownSheet, hoveredStep, hoveredItem);
+            QuestMap.CardItem atMouse = under == null ? null : cardItemAt(under, mouseX, mouseY);
+            boolean opens = CatalogueScreens.canOpen();
+            drawPage(graphics, shown, shownSheet, hoveredStep, opens ? atMouse : null);
+            if (atMouse != null && !opens) {
+                // The item's recipe has no room to open, so its cue is disabled; say why, and how to make room.
+                graphics.setTooltipForNextFrame(
+                        font,
+                        List.of(tr("quest.item_closed"), tr("quest.item_closed.fix")),
+                        Optional.empty(),
+                        mouseX,
+                        mouseY);
+            }
             Buttons built = widgets();
             PaperDraw.centered(
                     graphics,
@@ -1201,19 +1212,21 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Whether a click on an item of {@code chapter}'s index card opens its recipe: the card is up, on a chapter in
-     * full, and the window has room for the catalogue.
+     * The item of {@code chapter}'s index card under screen point ({@code x}, {@code y}); null off the items, or when
+     * the chapter is not in full and so has no card.
      */
-    private static boolean itemsOpen(HandbookPage.Chapter chapter) {
-        return chapter.visibility() == HandbookVisibility.FULL && CatalogueScreens.canOpen();
+    private QuestMap.@Nullable CardItem cardItemAt(HandbookPage.Chapter chapter, double x, double y) {
+        return chapter.visibility() == HandbookVisibility.FULL
+                ? indexCard(chapter).itemAt(x, y)
+                : null;
     }
 
     /**
-     * The item of {@code chapter}'s index card under screen point ({@code x}, {@code y}), the one whose recipe a click
-     * there opens; null off the items or when the items open nothing ({@link #itemsOpen}).
+     * The item of {@code chapter}'s index card whose recipe a click at screen point ({@code x}, {@code y}) opens; null
+     * off the items, or when the window has no room for the catalogue.
      */
     private QuestMap.@Nullable CardItem cardItemUnder(HandbookPage.Chapter chapter, double x, double y) {
-        return itemsOpen(chapter) ? indexCard(chapter).itemAt(x, y) : null;
+        return CatalogueScreens.canOpen() ? cardItemAt(chapter, x, y) : null;
     }
 
     /**
@@ -1281,7 +1294,7 @@ public final class HandbookScreen extends Screen {
                     tr("quest.step", card.stepNumber()),
                     seePageLink(chapter),
                     cycleTicks,
-                    itemsOpen(chapter),
+                    CatalogueScreens.canOpen(),
                     hoveredItem);
         }
     }

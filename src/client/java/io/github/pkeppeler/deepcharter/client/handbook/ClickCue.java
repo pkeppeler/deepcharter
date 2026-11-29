@@ -7,9 +7,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 /**
  * The handbook's mark of a thing a click opens (#1413), carried by the quest map's steps and the index card's items
  * (#1425): a chevron in faint ink inside the thing's right edge, and under the mouse a highlight behind it, the chevron
- * in full ink and the pointing hand. Its sizes are {@link QuestMapTuning#clickCueSize()} and {@link
- * QuestMapTuning#clickCueInset()}; its colours are the paper's hover fill, faint ink and ink in {@link
- * HandbookScreenTuning}.
+ * in full ink and the pointing hand. A thing a click would open but cannot now, as a card item in a window too small
+ * for the catalogue, keeps its chevron in disabled ink, with no highlight and no hand. Its sizes are {@link
+ * QuestMapTuning#clickCueSize()} and {@link QuestMapTuning#clickCueInset()}; its colours are the paper's hover fill,
+ * faint ink, ink and disabled ink in {@link HandbookScreenTuning}.
  */
 final class ClickCue {
     private ClickCue() {}
@@ -28,15 +29,27 @@ final class ClickCue {
      */
     static void draw(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, boolean hovered) {
         HandbookScreenTuning t = HandbookScreenTuning.current();
-        QuestMapTuning q = QuestMapTuning.current();
         if (hovered) {
             graphics.fill(left, top, right, bottom, t.hoverFillColor());
             graphics.requestCursor(CursorTypes.POINTING_HAND);
         }
+        chevron(graphics, right, top, bottom, hovered ? t.inkColor() : t.faintInkColor());
+    }
+
+    /**
+     * Marks the box with right edge {@code right}, from {@code top} to {@code bottom}, exclusive, as one a click would
+     * open but cannot now: the chevron alone, in disabled ink.
+     */
+    static void drawDisabled(GuiGraphicsExtractor graphics, int right, int top, int bottom) {
+        chevron(graphics, right, top, bottom, HandbookScreenTuning.current().disabledInkColor());
+    }
+
+    private static void chevron(GuiGraphicsExtractor graphics, int right, int top, int bottom, int color) {
+        QuestMapTuning q = QuestMapTuning.current();
         int size = q.clickCueSize();
         int tipX = right - 1 - q.clickCueInset();
         int midY = (top + bottom - 1) / 2;
-        int ink = Colors.opaque(hovered ? t.inkColor() : t.faintInkColor());
+        int ink = Colors.opaque(color);
         PaperDraw.line(graphics, tipX - size, midY - size, tipX, midY, ink, 1, 0);
         PaperDraw.line(graphics, tipX - size, midY + size, tipX, midY, ink, 1, 0);
     }
