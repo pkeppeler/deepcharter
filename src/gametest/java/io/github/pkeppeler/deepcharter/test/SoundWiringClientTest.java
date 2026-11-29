@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -58,9 +59,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for #71: a listener on the sound manager confirms that each wired event plays. The pod loops, the
- * low-fuel beep, the terminal music, the typewriter, the sale, the purchase, the error and the music of every layer, and (#249) the Lamp
- * Hymn on founding a charter and the drone bed of every layer, which the client starts by itself from the biome's {@code ambient_sounds}.
- * Event ids are literals on purpose: they are what the private audio pack is keyed by.
+ * low-fuel buzzer and the critical klaxon, the terminal music, the typewriter, the sale, the purchase, the error and
+ * the music of every layer, and (#249) the Lamp Hymn on founding a charter and the drone bed of every layer, which the
+ * client starts by itself from the biome's {@code ambient_sounds}. Event ids are literals on purpose: they are what the
+ * private audio pack is keyed by.
  */
 public class SoundWiringClientTest implements FabricClientGameTest {
     private static final int SETTLE_TICKS = 60;
@@ -115,7 +117,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     /** A mock pilot's pod: the real client hears its engine, rotor and drill, once each while the state lasts. */
     private static void podLoops(ClientGameTestContext context, Heard heard) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
-            int podId = two.server().computeOnServer(server -> {
+            Vec3 at = new Vec3(X, FLOOR_Y, Z - 1);
+            two.server().runOnServer(server -> {
                 ServerLevel level = server.overworld();
                 for (int x = X - 4; x <= X + 5; x++) {
                     for (int z = Z - 4; z <= Z + 4; z++) {
@@ -133,8 +136,11 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                         .findFirst()
                         .orElseThrow();
                 real.teleportTo(level, X + 3.5, FLOOR_Y, Z - 3.5, Set.of(), 0, 0, true);
-                Vec3 at = new Vec3(X, FLOOR_Y, Z - 1);
                 two.mock().teleportTo(level, at, 0, 0);
+            });
+            ClientWait.arrived(context, two.server());
+            int podId = two.server().computeOnServer(server -> {
+                ServerLevel level = server.overworld();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(at);
                 level.addFreshEntity(pod);
@@ -146,8 +152,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     "the pod in the client's level",
                     client -> ClientLight.clientLevel(client).getEntity(podId) != null);
 
-            // The client loads the pod a few times while the teleported player's chunks settle; count from the settled
-            // pod.
+            // The client loads the pod a few times while the teleported player's chunks settle; count from the
+            // settled pod.
             ClientWait.until(
                     context,
                     "the pod idling with its engine sound heard",
@@ -274,21 +280,38 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             // Founding the charter (setUp) is the arrival at the colony: the hymn plays, once, to the founder.
             await(context, heard, "hymn.colony on founding the charter", client -> heard.count("hymn.colony") == 1);
 
-            // Riding a nearly empty pod beeps.
+            // Riding a pod below the urgent fuel level sounds the klaxon.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 require(
                         player.startRiding(TestEntities.require(server.overworld(), scene.podId())),
                         "the player could not mount the pod");
             });
+            await(context, heard, "alarm.fuel_critical", client -> heard.count("alarm.fuel_critical") > 0);
+            // Above the urgent level but still low, the slower buzzer sounds instead.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
+                            .setFuel(15f));
             await(context, heard, "fuel.low", client -> heard.count("fuel.low") > 0);
+            // Exactly at the urgent level counts as urgent: the klaxon sounds again.
+            long klaxons = heard.count("alarm.fuel_critical");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
+                            .setFuel(PodTuning.DEFAULT.fuel().urgentFuelPercent()));
+            await(
+                    context,
+                    heard,
+                    "alarm.fuel_critical at the urgent level",
+                    client -> heard.count("alarm.fuel_critical") > klaxons);
             singleplayer
                     .getServer()
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().stopRiding());
 
-            // A terminal: music while it is open, letters while it types, and a sound for a sale, an error and a
-            // purchase.
+            // A terminal: music while it is open, letters while it types, and a sound for a sale, an error and
+            // a purchase.
             open(context, scene.processor());
             await(
                     context,

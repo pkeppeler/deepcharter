@@ -106,7 +106,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **The mechanic.**
 - **The spoil hopper.** The stock pod keeps no spoil: SPEC section 7 says only ore is kept, and the hopper is the "keep stone" upgrade it allows. The hopper is a part of its own track (`spoil_hopper`, one tier) that was sold for $100 at first, one early layer 1 run of a stock Mole, so a charter had it before Deep Claim, where lava starts. Since #536 it is crafted only: a spoil hopper unit, fitted by use ([Crafted first-tier parts](#crafted-first-tier-parts-536-a)). Without it the drill destroys stone and dirt as before. The user chose this form (#313).
 - **Spoil.** With a hopper the drill keeps one spoil for each block of waste rock it bores: the blocks in the tag `deepcharter:waste_rock` (stone and dirt). The bay holds 64, and a drill past that loses the rock, as it loses ore past a full cargo bay. Spoil is not cargo, so it takes no ore slot. It is a pod attachment (`PodLining.State`), and it cuts lift like ore does (0.1 mass each).
-- **Slag brick.** The processor's new button, MAKE SLAG BRICK, turns 2 spoil into 1 brick, for no money ([#363](#liner-bricks-363-a)), from every pod the charter may use that is parked at the processor. The bricks go to each pod's rack (32, 0.2 mass each) and, when a rack is full, to the buyer's pack (a stack is 64). It makes only the bricks that have a place to go. A brick is a plain full block, so lava neither flows into it nor replaces it. It drops itself when broken by hand. The drill bores it and gets nothing.
+- **Slag brick.** The processor's new button, MAKE SLAG BRICK, turns 2 spoil into 1 brick, for no money ([#363](#liner-bricks-363-a)), from every pod the charter may use that is parked at the processor. The bricks go to each pod's rack (24, 0.2 mass each) and, when a rack is full, to the buyer's pack (a stack is 64). The processor's title row shows the racks against their size and the bricks in the pack, so the result stays on screen, and the pod screen shows its rack (#1649). It makes only the bricks that have a place to go. A brick is a plain full block, so lava neither flows into it nor replaces it. It drops itself when broken by hand. The drill bores it and gets nothing.
 - **Lining.** The key R, from the pilot's seat (`key.deepcharter.line_slab`). The pod places one brick every 8 ticks, and stops while it does: no drive, no climb, no drill (the pod keeps its power, its lights and its fuel burn). Another press stops it. The cells, in order: lava first, then open cells beside lava, then the rest, lowest first.
   - The ring: the air and fluid cells beside the footprint (2 wide and 3 tall for a Mole since #400), from the slab below the pod to the top of its box.
   - The floor: lava in the footprint's cells in the slab below and the one under it. The drill bores no liquid, and the pod touches lava the moment it sinks onto it.
@@ -305,12 +305,12 @@ Read from the code, not invented. The pilot's whole counterplay to seeing a pock
 
 | What | Where | What it does for gas |
 |---|---|---|
-| The blast | `GasHazard.java:41` (`damage`), `OreTuning.java:17` | Hull cost is depth in feet times the radiator factor times 0.05 (about 20 at the top of Deep Claim). Pods within a block of the pocket take it; a pocket mined by the drill or by hand vents (`GasHazard.java:29`, `PodDrill.java:210`). |
+| The blast | `GasHazard.java:41` (`damage`), `OreTuning.java:17` | Hull cost is depth in metres times the radiator factor times 0.164, the 0.05 a foot it was before depth read in metres (#1604; about 20 at the top of Deep Claim). Pods within a block of the pocket take it; a pocket mined by the drill or by hand vents (`GasHazard.java:29`, `PodDrill.java:210`). |
 | Scanner, tier 3 and up | `ScannerTuning.java:23` (`gasTier` 3), `ScanSlice.java:85,120`, `ScannerHud.java:140` | Shows a pocket as a magenta cell in the slice (one block thick, in the pod's facing plane). Below tier 3 a pocket reads as rock. Price $1,250. **A Mole cannot fit it:** the Mole takes parts to tier 2 (`UpgradeTuning.java:14`), so the Mole sees no gas in layers 1 and 2. A Prospector (cap 3) can. |
 | Radiator | `PodComponents.java:177`, `UpgradeTuning.java:91` | Gas and lava both read it. A Mole's best is tier 2: gas costs 0.75 of the hull ($500 for 0.9, $1,250 for 0.75). |
 | Hull part | `PodComponents.java:133`, `UpgradeTuning.java:88` | More hull to spend; a soak, not an answer. |
 | Hull nanobots | `Consumable.java:22`, `RepairTuning.java:18` | +30 hull for $345, from the seat, once per use. A soak. |
-| Dynamite, plastic explosives | `Consumables.java:38,71` | Clear natural rock, gas pockets included, within 1 (dynamite, $100) or 2 (plastic, $300) of the pod's middle, with no blast, because they remove the block instead of mining it. A Mole reaches the slab under its feet. It works blind: a Mole sees no pocket to aim at. |
+| Dynamite, plastic explosives | `Consumables.pilot`, `Consumables.blast` | Clear natural rock, gas pockets included, within 1 (dynamite, $120 since #1458) or 2 (plastic, $400) of the row the pod's feet are in, with no blast, because they remove the block instead of mining it. So dynamite clears the slab under the pod and plastic the two slabs under it, for every chassis, and both leave the roof over a 3-row cab standing. Before [#1478](https://github.com/pkeppeler/deepcharter/issues/1478) the cube sat round the middle of the pod's box, which is a row above the feet of a 2.9-tall pod, so dynamite cleared no row under it. It works blind without a sounder: a Mole sees no pocket to aim at. |
 | Handbook | `handbook.json:133,138` | "Hazards that can't be seen with the eye will show on higher-tier scanners"; "gas pockets you can't [see]". It names the danger and points at the scanner; it names no other counterplay. |
 
 There is no gas line on the status HUD, no sound, no vent block and no consumable that finds a pocket. So for a Mole the bot's counterplay is none, and for a Prospector it is to see a pocket in the slice and step aside.
@@ -370,7 +370,7 @@ Even a pilot who steers round every pocket the scanner shows reaches layer 2 in 
 
 **The seep sounder.** A new Mole-fittable part (a new component track, tiers 1 and 2), the gas ladder's rung 2. The ladder:
 1. **By hand (exists).** Steer round a pocket the Prospector's scanner shows, or throw dynamite blind. It teaches the danger and costs a lot.
-2. **The part.** The sounder tells the pilot where a pocket is. Tier 1, $400: every pocket in the 2 x 2 footprint, in the 2 slabs below, shows as a HUD line "SEEPAGE <slabs>" (a gas-coloured line like "HULL BURNING") and a hiss that quickens as the drill nears. The pilot steps aside by hand, or spends dynamite on it, which finally has an aim. It costs 5% of the drill's speed. Tier 2, $1,000: reaches 4 slabs below and 2 blocks to each side, so a sidestep is checked too, and the drill bleeds a marked pocket before it bores it (a 3 second pause; the blast then costs a quarter of the hull). It costs 10% of the drill's speed. Dread comes from the hiss, not the number.
+2. **The part.** The sounder tells the pilot where a pocket is. Tier 1, $400: every pocket in the 2 x 2 footprint, in the 2 slabs below, shows as a HUD line "SEEPAGE <slabs>" (a gas-coloured line like "HULL BURNING") and a hiss that quickens as the drill nears. The pilot steps aside by hand, or spends dynamite on it, which finally has an aim (dynamite clears the slab under the pod, plastic two slabs). It costs 5% of the drill's speed. Tier 2, $1,000: reaches 4 slabs below and 2 blocks to each side, so a sidestep is checked too, and the drill bleeds a marked pocket before it bores it (a 3 second pause; the blast then costs a quarter of the hull). It costs 10% of the drill's speed. Dread comes from the hiss, not the number.
 3. **Mastery.** A Prospector's tier 3 scanner draws pockets on the map and makes the sounder unneeded; the sounder stays the cheap Mole part.
 
 **Trade-offs.** Drill speed (5% and 10%, like the liner's 10% and 15%), one part slot, and a pause at tier 2.
@@ -399,7 +399,7 @@ Even a pilot who steers round every pocket the scanner shows reaches layer 2 in 
 **Problem.** Gas caps the dive to layer 2 even for a pilot who steers round every pocket the game shows, and a Mole cannot be shown any ([Gas and the bore](#gas-and-the-bore-368-a)). The sounder is the gas ladder's rung 2: a Mole part that tells the pilot where a pocket is before the drill opens it.
 
 **The part.** A new component track, `sounder`, tiers 1 and 2 (a Mole takes both). No stock part: tier 0 is none. The numbers are `PodSounderTuning`; the prices are `UpgradeTuning`.
-- **Tier 1, $400.** Marks the nearest gas pocket in the pod's 2 x 2 footprint in the 2 slabs under its feet. The HUD shows "SEEPAGE <slabs>" (the slabs down to it), and the pod hisses, every 12 ticks for each slab away, so the hiss quickens as the drill nears. No reach to the side. The pilot steps aside by hand, or spends dynamite on the slab, which now has an aim. Costs 5% of drill speed.
+- **Tier 1, $400.** Marks the nearest gas pocket in the pod's 2 x 2 footprint in the 2 slabs under its feet. The HUD shows "SEEPAGE <slabs>" (the slabs down to it), and the pod hisses, every 12 ticks for each slab away, so the hiss quickens as the drill nears. No reach to the side. The pilot steps aside by hand, or spends dynamite on the slab, which now has an aim: dynamite clears SEEPAGE 1, plastic explosives SEEPAGE 2. Costs 5% of drill speed.
 - **Tier 2, $1,000.** Marks the footprint 4 slabs down, and the 2 blocks beyond each edge of the footprint (north, south, east, west) from the top of the pod's box to the slab under its feet, which is what a sidestep of 2 blocks bores and lands on. The HUD adds "SEEPAGE BESIDE E S" for the sides that have a pocket in them. It also bleeds: when the drill is about to bore a slab with a pocket in it, it waits 3 seconds (60 ticks, the HUD shows "BLEEDING SEEPAGE"), then bores it, and the blast costs the pod the larger of 45% of its most hull and half the blast, and never more than the blast (a stock Mole: 45 of 100 hull, or half of a blast of more than 90). Costs 10% of drill speed.
 - **Mastery.** A Prospector's tier 3 scanner draws the pockets in its slice, so the sounder stays the cheap Mole part.
 - **A pocket the sounder shows looks like stone.** The part is the only tell: a pocket has no texture of its own. The marks are read by the server each tick (`PodSounder`, from the loaded blocks only) and synced to the pilot as a versioned attachment (`pod_sounder`). A pod with no power marks nothing.
@@ -468,20 +468,22 @@ What else the part did to the bores:
 1. **A pod could not drive back down its own shaft.** The hull paid by distance fallen, so a braked fall cost the hull of a free one and a stock hull survived 23 blocks of 192. [Hard landings (#319)](#hard-landings-319-a) changed the rule to impact speed: a braked descent is safe and costs fuel (`EarlyRunModel.driveDownLitres`), which the layer 2 runs now include.
 2. **A bore down has to carry its fuel.** There is no pump underground. The only field refuel is a fuel item fed to the parked pod (coal 2 L, charcoal 1 L, biofuel 3 L; see [Solid fuel](#solid-fuel-1280-a)), by reading the code, not tried in play.
 
-Burn of a one-way bore of all 192 slabs, in the deepest zone, with no climb (`EarlyRunModel.boreLitres`): **139 L**. The tank tier sets how many tank-fulls that is:
+Burn of a one-way bore of all 192 slabs, in the deepest zone, with no climb (`EarlyRunModel.boreLitres`): **139 L** when the section was written; **20 L** after #963 and **29 L** after #1596 raised the burn by 1 / 0.7. The tank tier sets how many tank-fulls that is:
 
 | Tank tier | Litres | Tanks for the bore |
 |---|---|---|
-| 0 (stock) | 10 | 14 |
-| 1 | 15 | 10 |
-| 2 (the Mole's best) | 25 | 6 |
-| 3 | 40 | 4 |
-| 4 | 60 | 3 |
-| 5 | 100 | 2 |
-| 6 | 150 | 1 |
+| 0 (stock) | 10 | 3 |
+| 1 | 13 | 3 |
+| 2 (the Mole's best) | 17 | 2 |
+| 3 | 22 | 2 |
+| 4 | 30 | 1 |
+| 5 | 45 | 1 |
+| 6 | 65 | 1 |
 
-- **Once is possible.** A Mole with the tier 2 tank bores layer 1 on its 25 L plus about 57 fuel items (114 L) fed at the bottom, or 45 with a reserve tank. That is one stack of coal. The pod arrives in layer 2 empty, with a 192-block climb behind it.
-- **Repeatedly is not.** A second layer 2 run starts at the surface again, and the shaft cannot be driven down. Each run would be a fresh 139 L bore. The Prospector restore's runs (`EconomyAffordabilityTest`) need a pod that can start a run at the shaft bottom: by the braked drive down (#319), or an outpost with a fuel pump and a sell terminal there (SPEC section 11, built at depth). Both are built: [Hard landings (#319)](#hard-landings-319-a) and [Outposts (#320)](#outposts-at-the-layer-1-floor-320-a).
+The tanks column is as of #1596 (29 L, tanks of 10, 13, 17, 22, 30, 45 and 65 L; they were 15, 25, 40, 60, 100 and 150 L above the stock 10 L, and 3, 2, 1, 1, 1, 1, 1 refills). The Decision below is the 139 L history: its argument still holds at 29 L.
+
+- **Once is possible.** Now (#1596, 29 L), a Mole with the tier 2 tank of 17 L bores layer 1 with 6 coal (12 L) fed on the way and arrives about empty, or with a reserve tank and arrives with about 13 L. When this section was written (139 L), the same pod needed its tank of 25 L, as tier 2 was then, plus about 57 fuel items (114 L), or 45 with a reserve tank. Either way a 192-block climb is behind it.
+- **Repeatedly is not.** A second layer 2 run starts at the surface again, and the shaft cannot be driven down. Each run would be a fresh bore. The Prospector restore's runs (`EconomyAffordabilityTest`) need a pod that can start a run at the shaft bottom: by the braked drive down (#319), or an outpost with a fuel pump and a sell terminal there (SPEC section 11, built at depth). Both are built: [Hard landings (#319)](#hard-landings-319-a) and [Outposts (#320)](#outposts-at-the-layer-1-floor-320-a).
 - **Model limits (A).** The bore is counted from the top of the layer. The rock starts at y 150 to 170, so the true bore is shorter, by a tenth or less. The bore also takes the dearest zone's drill time for all of it. Both overstate the litres.
 
 **Decision (A).** No tuning change. A tuning fix cannot work: to bore 139 L on one tank the tier would have to be 6 ($125,000), and to make a 192-block drop survivable the fall damage would have to be near zero, which removes the hazard. Both fixes are new mechanics, so they are not built here (follow-up issues in the PR). `EconomyAffordabilityTest` now pins the numbers above and the Prospector run count, so a change to fuel, tanks, hull, fall damage or layer 1's height shows here.
@@ -494,7 +496,7 @@ Burn of a one-way bore of all 192 slabs, in the deepest zone, with no climb (`Ea
 
 **Trade-offs.** Impact-speed damage makes falls readable and gives the rotor a second job, but it softens the fall hazard in the layers below. Outposts give the charter something to build and defend, but need layer 2's terminals, so they cannot be the first fix.
 
-**Knobs.** `PodTuning.Movement` (`hardLandingSpeed` 0.7, `hullDamagePerSpeed` 70), `PodTuning.Fuel` (`tankLitres` 10, the burn rates), `UpgradeTuning` tank and hull values and prices, `pod_fuel/*.json`, the layer height (192).
+**Knobs.** `PodTuning.Movement` (`hardLandingSpeed` 0.7, `hullDamagePerSpeed` 50), `PodTuning.Fuel` (`tankLitres` 10, the burn rates), `UpgradeTuning` tank and hull values and prices, `pod_fuel/*.json`, the layer height (192).
 
 **Open questions.**
 - Is the first descent meant to be the one-way bore with a stack of coal? The handbook's chapter 8 ("Your first breach") should say so if it is.
@@ -511,12 +513,19 @@ Burn of a one-way bore of all 192 slabs, in the deepest zone, with no climb (`Ea
 2. **Fuel grades.** Charcoal gives 1 L, coal 2 L, biofuel 3 L (`pod_fuel/*.json`). Biofuel is the best solid per slot (48 L, against coal's 32 and charcoal's 16) and per mass, as the user asked ("more than coal"). It costs three stalk mash and three cooks for 3 L.
 3. **Soot.** Burning solid fuel leaves soot in the engine (`soot` in `pod_fuel/*.json`: charcoal 1 L of soot a litre burned, coal 0.75, biofuel 0.1, pump fuel none). The soot is a pod attachment (`EngineSoot`, ADR 0097), and the engine pays for it in steps:
    - **Up to 3 L** (the grace): nothing.
-   - **3 to 12 L**: the engine loses top speed and climb speed, in a straight line to 50% at 12 L, and burns more fuel, to +50%. At 4 L that is 5.6% slower and 5.6% more fuel; at 7.5 L, 25% and 25%. The pod's readout says so from the first percent: "ENGINE SOOTED 8 L: 25% SLOWER, 25% MORE FUEL". Engine power is untouched, so the lift is.
+   - **3 to 12 L**: the engine loses top speed and climb speed, in a straight line to 50% at 12 L, and burns more fuel, to +50%. At 4 L that is 5.6% slower and 5.6% more fuel; at 7.5 L, 25% and 25%. The pod's readout says so from the first percent: "ENGINE SOOTED 8 L: 25% SLOWER, 25% MORE FUEL". The loss was 29% between #1276 and #1594, to keep the pod ahead of a runner; #1594 retired that rule, so it is 50% again (see [Pod sprint](#pod-sprint-1276-1594-a)). Engine power is untouched, so the lift is.
    - **12 L and over: limp mode.** 30% of the speed and climb, twice the burn, and the readout says "ENGINE CLOGGED: LIMP MODE". The pod never stops, so one deep down can always climb home: the user's rule was a loss of efficiency until a service at the colony, not a stranding.
    - **At the colony the gate is hard, once the repair station works.** A pod in limp mode on the surface will not drill (launch): the pilot reads "Clogged. Repair station: service it, or scrape the flue (free)." and sprint does nothing. Driving, flying and the station are free, so it can reach the station. Both ways out are the repair station's, the last terminal of the repair chain, so until it is repaired (or its saved state cannot be read) the gate is off: a limp pod launches, slow and thirsty, and no line sends the pilot to a station that does not work. The HUD's limp line names no station for the same reason.
 4. **Service.** The repair station's SERVICE ENGINE row clears the soot for **$10 a litre**, dearer than hull repair (the parked pod, the charter's account, a refusal for a clean engine, a wreck or unreadable soot). The row shows only once the pod has a litre or more of soot. A service of a full limp engine is $120, a trip's haul. **An account short of the whole bill buys a part service**: as many whole litres as it pays for ("SERVICE 3/13 L ($30)" from $35), so the service never refuses only because the bill is bigger than the account. Short of $10 the row says "SERVICE: $10 A LITRE" and cannot be pressed.
-5. **The free flue scrape (no softlock).** Limp mode holds a pod at the colony, and a charter with $0 cannot pay for a litre, so a first-tank pilot on coal would be stuck. A pod in limp mode at the colony's repair station gets a second row, "SCRAPE FLUE (FREE, SLOW)" (`FlueScrape`). The pilot waits at the station for **60 s** (the row counts down) with the pod parked there, and the scrape leaves **11 L**, a litre under the limit: the pod launches, 44% slower and burning 44% more, and the paid service is still the way to a clean engine. It costs time, not money. It stops and clears nothing if the pilot walks out of the station's reach or leaves the game, or the pod is driven off, flies or drills; the pilot hears why. The server decides on the pod's tick, as the Company recovery's wait does. The row is not offered, and the action is refused, below the limit, away from the colony, or while a scrape runs.
+5. **The free flue scrape (no softlock).** Limp mode holds a pod at the colony, and a charter with $0 cannot pay for a litre, so a first-tank pilot on coal would be stuck. A pod in limp mode at the colony's repair station gets a second row, "SCRAPE FLUE (FREE, SLOW)" (`FlueScrape`). The pilot waits at the station for **60 s** (the row counts down) with the pod parked there, and the scrape leaves **11 L**, a litre under the limit: the pod launches, 26% slower and burning 44% more, and the paid service is still the way to a clean engine. It costs time, not money. It stops and clears nothing if the pilot walks out of the station's reach or leaves the game, or the pod is driven off, flies or drills; the pilot hears why. The server decides on the pod's tick. The row is not offered, and the action is refused, below the limit, away from the colony, or while a scrape runs.
 6. **Biofuel (#1288).** Three stalk mash (the colony's campfire meal, `deepcharter:stalk_meal`, cooked from a fungal stalk) are fermented into one biofuel, shapeless, at the crafting grid. Stalks grow on crater floors and in layer 1's caves ([SPEC](../SPEC.md)). The old recipe (four crops) and the `biofuel_crops` tag are gone. It is the cleanest solid, not clean: its soot is 0.1 L a litre, a seventh of coal's.
+7. **Reading what burns (#1438).** A playtester's engine sooted after a pump fill: charcoal fed earlier was still in the tank, and solid litres burn first, so nothing told them why. The soot account now keeps the solid fuel's item id while it holds one fuel (version 2 of the attachment; version 1 loads with no name, and a mix of fuels has none). The rule itself is unchanged.
+   - The plain readout's fuel line always says what burns, in the FUEL tab's short names: "Fuel 78% (PUMP)", or "Fuel 70% (CHAR 3 L)" with the solid litres left (rounded up; MIX for a mix), and it changes back when the last litre has burned. An empty tank's line is the plain "Fuel 0%". It adds no line: at 320 x 240 a sprinting, sooted pod's readout has no room for one above vanilla's title.
+   - The cockpit's FUEL title tab always names the burning fuel, in place of the word, so the status budget does not grow: the tab holds 4 letters (a 34 px tab with its icon, as it did for "FUEL"), and at the least GUI it stands 2 px from the HULL tab. PUMP is pump fuel, COAL `minecraft:coal`, CHAR `minecraft:charcoal`, BIO `deepcharter:biofuel`, MIX a mix or a datapack fuel with no short name (lang keys `deepcharter.fuel.short.*`, each at most the width of "FUEL", which `tools/tests/test_cockpit_ribbon.py` checks, and the tab is sized for the widest). An empty tank reads plain FUEL, not PUMP: nothing burns, and PUMP would claim pump fuel does. The handbook's controls sheet after the cockpit's lists the names.
+   - The cockpit's plate gets no row for it: the tab already names the fuel, a row in the calm state would take the status from 8.6% of a 427 x 240 screen to 9.9%, past the 9% budget (`tools/cockpit_ribbon.py`), and a row only for solid fuel pushed a full plate over the seated hotbar at 854 x 480. The solid litres left show on the plain readout and the pump's screen.
+   - The first-soot line names the cause: soot from coal or charcoal burned earlier, solid fuel burns first, and only a service clears soot, not a pump fill.
+   - The pump's screen says, under its header, "CHARCOAL STILL IN THE TANK BURNS FIRST: 3 L" and "ENGINE SOOTED: SERVICE AT THE REPAIR STATION" (soot past the grace) for the pod it fills, so the pilot reads it before paying and after.
+   - The HUD's soot line does not add the solid litres still to burn: the fuel line above it already says them, and the soot line is the plain readout's widest.
 
 **What the player pays.** Per litre, over the services the engine forces (`FuelTripEconomyTest` burns a fuel until the engine has been forced into limp mode and serviced three times, paying the real bill):
 
@@ -560,7 +569,7 @@ Before: coal, charcoal and biofuel 2 L, stack 64, no mass: 128 L a slot. Coal an
 
 So a broke pilot scrapes once, makes one slow trip, and pays for a near-full service out of its haul. The scrape is not a way to skip the service: it leaves the engine a litre from the limit, so a pilot who only scrapes runs about the last third of every trip limp, at 30% speed and twice the burn.
 
-**For #1276 (pod sprint).** Sprint should multiply the burn per second on top of the engine's soot factor: `PodFuel.tick` takes `drainPercentPerTick x EngineSoot.burnMultiplier`, so a sprint multiplier is one more factor beside it. The soot a litre leaves is per litre, so a sprinting pod on charcoal soots faster per block: +40% speed at 1.8 times the burn is 29% more litres a block, and so 29% more soot. A limp engine's top speed is 30% of the clean one, so a sprint on top of it still loses to a clean engine's cruise. Headroom: the output and burn curves, the grace and the limit are `FuelTuning.Soot`, and the per-litre soot is data.
+**Pod sprint (#1276).** Built as planned here: sprint multiplies the burn per second beside the engine's soot factor, so a sprinting pod on charcoal soots 29% more per block. [Pod sprint](#pod-sprint-1276-1594-a) has the numbers.
 
 **Trade-offs.** A stack of 16 and a weight make a bore with carried fuel a real load, and the soot makes charcoal the poorest fuel. Coal is the best of the solids at cash a litre among the sooty ones, with one source (the colony's coal blocks). Biofuel is the best per slot and the cleanest, and the dearest in effort. Limp mode is a pace penalty and a trip to the station, never a stranding, and the flue scrape means it is never a softlock: money buys a clean engine, time buys a slow one. The service is paid at the colony, so a pilot who burns solid fuel at depth pays when they come home.
 
@@ -612,7 +621,7 @@ The net rose 19 percent, so every price pinned in runs of a layer 2 run got rela
 | Liner tier 2 | $1,000 | 3.33 | 2.75 | at most 4 |
 | Seep sounder tier 2 | $1,000 | 3.20 | 2.67 | at most 4 |
 | Hull nanobots | $345 | 0.99 | 0.83 | 0.25 to 1 |
-| Plastic explosives | $300 | 0.86 | 0.73 | 0.25 to 1 |
+| Plastic explosives | $300 ($400 since #1458: 0.88 of today's $455) | 0.86 | 0.73 | 0.25 to 1 |
 | Quantum teleporter | $690 | 1.98 | 1.67 | 1.5 to 2 |
 | Matter transmitter | $1,390 before, $1,500 after | 3.99 | 3.63 | 3.5 to 4 |
 | Tier 3 drill | $1,250 | 3.59 | 3.02 | none (logged against the bitten slab) |
@@ -635,7 +644,7 @@ Every band holds after the change. The matter transmitter is the one price that 
 
 **Calibration.** The old rule cost 10 hull for a 6-block fall and 30 for 10. The new one costs about 14 and 31 (free fall; 70 hull per block per tick). It is cheaper than the old rule from about 12 blocks on, because speed tops out and distance does not.
 
-**Knobs.** `PodTuning.Movement` `hardLandingSpeed` (0.7) and `hullDamagePerSpeed` (70), also `PodStats` (a part may change them), `theme/hud.json` `podHardLandingColor`, `lang pod.json` `hud.deepcharter.pod.hard_landing`, `EarlyRunModel.DRIVE_DOWN_SINK` (0.6, the model's assumed braked speed).
+**Knobs.** `PodTuning.Movement` `hardLandingSpeed` (0.7) and `hullDamagePerSpeed` (70; 50 between [#1432](#the-sink-gauge-1432-a) and #1593), also `PodStats` (a part may change them), `theme/hud.json` `podHardLandingColor`, `lang pod.json` `hud.deepcharter.pod.hard_landing`, `EarlyRunModel.DRIVE_DOWN_SINK` (0.6, the model's assumed braked speed).
 
 **Trade-offs.**
 - It softens cavern falls: in the deeper layers a fall now hurts by speed, not depth. A pit of 20 blocks costs 56 hull, a fall of 40 or more wrecks a stock pod, and none of it grows with depth beyond that. The fall hazard is now "did you brake", so a hazard that wants depth to matter needs another source (a hull plating that cuts the speed damage, or a ceiling that drops).
@@ -647,6 +656,33 @@ Every band holds after the change. The matter transmitter is the one price that 
 - Should a part cut the speed damage (a landing-gear track), or lift `hardLandingSpeed`? It would be the hand-to-mastery step of the ladder: brake by hand, then buy a hull that lands hard.
 - Should a free fall with a pilot hurt the pilot before the wreck? Today the wreck kills the crew.
 - Should the HUD show the sink speed as a number as well as the warning?
+
+## The SINK gauge (#1432, A)
+
+**Problem.** Playtesters on the friends server could not tell how fast the pod was sinking until it hit. #1432 gave the pod a rotor ground cushion, a cheaper hard landing and a gauge. [#1593](https://github.com/pkeppeler/deepcharter/issues/1593) (user decision, 2026-11-27, at the friends playtest) reverted the first two: landings were too easy, and managing the touchy rotor was a good mechanic. The gauge stays.
+
+**The buffer is a speed (user decision, 2026-11-25).** A landing is free at or under a sink of 14 blocks a second (`hardLandingSpeed` 0.7 a tick). A speed and not a drop height, because a gauge can show it while the pod falls and the pilot can act on it; a drop height is known only once the pod has landed, and the same drop is soft or hard by how the pilot braked. The cockpit shows it: while the pod is airborne and sinking, a SINK plate hangs under the ribbon's middle, below the altimeter, once the sink reaches 0.6 of the buffer (`sinkShowShare`, 8.4 blocks a second: a block bored straight down drops the pod one block, which peaks near 0.43, so drilling down never blinks it), with a bar of the sink against the buffer and the buffer marked (the bar runs to 4/3 of it). It is green under three quarters of the buffer, amber (`ribbonWarn`) up to it and red (`lowColor`) past it, and stays up for a second after the sink falls under that, so a feathered hover does not blink it. It reads the depth gauge's signal, as the altimeter does, so the signal decay darkens it. The plain HUD keeps its "HARD LANDING" line.
+
+**Reverted by #1593 (A).** There is no ground cushion: the rotor does not brake a sink near the ground, so a pilot who lets go of a hover more than 4 blocks up lands over the buffer, and a soft landing is the pilot's rotor work again (tap jump, or feather it). The hull cost is 3.5 hull for each block a second over the buffer (`hullDamagePerSpeed` 70, as before #1432):
+
+| Touchdown | Hull lost of 100 |
+|---|---|
+| buffer + 1 block a second (15) | 3.5 |
+| buffer + 5 blocks a second (19) | 17.5 |
+| free fall of 10 blocks (23) | 31 |
+| free fall of the layer 1 shaft (65) | 180 (wreck) |
+| free-fall terminal speed (78.4) | 225 (wreck) |
+
+A free fall wrecks a stock pod from about 47 blocks, a 40-block fall costs about 93 hull, and a fall of the layer 1 shaft costs about 182. These follow the model v ← (v + 0.08) · 0.98 a tick, which reproduces the measured free falls.
+
+**Hull tiers.** The hull track multiplies `maxHull` by its tier's ratio to the stock part (`UpgradeTuning`: 100, then 170 at tier 1 and 300 at tier 2). A fall of the layer 1 shaft (about 182 hull) and a landing at terminal speed (225) wreck a stock pod and a tier 1 hull, and only tier 2 survives them, as before #1432.
+
+**Ladder.** By hand: watch the SINK gauge and feather the rotor. Later: a landing-skid part that deepens the buffer (the open question of [Hard landings](#hard-landings-319-a)), and a hull that shrugs off a hard landing.
+
+**Knobs.** `PodTuning.Movement` `hullDamagePerSpeed` (70); `theme/cockpit.json` `ribbonWarn`, `sinkShowShare` (0.6), `sinkWarnShare` (0.75), `sinkBarW`, `sinkBarH`, `sinkSegments` (4), `sinkLimit` (3), `sinkBarGap`, `sinkHoldTicks` (20).
+
+**Open question.**
+- Should a loaded pod's rotor brake less? Left to #1449's load against lift.
 
 ## The void under a broken breach crust (#333, interim)
 
@@ -738,13 +774,44 @@ The no-brace columns were measured again on the merged code and give the sounder
 - Should the brace burn spoil from the hopper before ore? Cargo holds only ore, spoil sits in the hopper, and bricks now cost spoil (#394).
 - Should the surface station sell a cheap layer 1 hull patch, so the warning has a by-hand answer short of Hull Nanobots?
 
+## The void below (#1387, A)
+
+**Problem.** The brace patches the hull to the crust's price plus its reserve of 4, so a braced pod crosses the crust with 4 to 15 hull. A cave under the crust then lands it hard: a free fall of 4 blocks or more costs hull (4 blocks about 1), and a 9-block fall costs about 19, which wrecks it. The crust warning had said the pilot was covered (`HULL 32, IT TAKES 24`), so the death read as the HUD lying. The only cue was the amber HARD LANDING line, about 10 ticks into the fall. Natural caves in layer 1 (#1300) make open space under the drill common.
+
+**The cue (by hand, every pod).** Counterplay, not a nerf: the hard landing stays ([Hard landings](#hard-landings-319-a)), and braking with the rotor becomes a choice the pilot makes before the breakthrough.
+- **The crust warning prices the drop.** The warning reads the open space under the crust, below the pod's footprint, and adds what a free fall into it would cost on landing: `CRUST 2 DOWN  HULL 26, IT TAKES 24 + DROP 19`, and `IN THE CRUST  HULL 26, IT TAKES 8 + DROP 19` in the crust. It shows when the hull is no more than the crust rows left plus the drop. Over solid rock, or over a drop that lands soft (3 blocks or less), the line is as before, with no drop part.
+- **The drill sounds hollow.** For the last 2 rows before the drill breaks through into a drop that lands hard, the drill-down loop plays at a higher pitch. That holds anywhere, not only at the crust. A pilot who listens can stop, and brake with the rotor in the fall.
+- **How the drop is priced.** `VoidBelow.dropCost` runs the pod's own fall: gravity 0.08 and drag 0.98 from `PodTuning.Movement`, from rest, over the blocks of the fall. It prices the sink speed at the end with `HardLanding.hullDamage`, so it reads the pod's own `hardLandingSpeed` and `hullDamagePerSpeed`. A fall of 3 blocks or less costs 0, 4 blocks about 1, 6 about 10, 9 about 19, and 20 about 40. The fall lands on the highest rock under any cell of the footprint. A fluid counts as a floor, and so does a block in an unloaded chunk or past the bottom of the level, so an unknown is never priced as open. The read stops at 64 blocks, so a deeper fall is priced as 64 (about 84 hull, more than a stock hull). The server and the client read the same blocks, so the HUD and the tests agree.
+- **Not across a seam yet.** The probe reads one level. In the campaign world the layers are bands of one level (layer 1 at Y -256 to -65, layer 2 at -512 to -257), so the space under layer 1's crust is layer 2's rock and is read. Where the next layer lies in another level, past a seam ([ADR 0085](../adr/0085-depth-is-one-axis-over-a-stack-of-tall-dimensions-and-the-dimension-machinery-stays.md), [ADR 0089](../adr/0089-a-seam-is-crossed-by-a-swap-to-a-client-world-built-ahead-and-the-teleport-with-its-fade-is-the-fallback.md)), the bottom of the level ends the read as rock, so no drop is priced and the drill never sounds hollow there. Reading the level beyond the seam is #1459.
+
+**The ladder.**
+1. By hand: this section. The warning prices the drop, and the drill sounds hollow before it.
+2. A sensor: the scanner shows cavities with their depth, and a `VOID BELOW` line shows when the drop would land hard at the current hull (#1392).
+3. Mastery: brace tier 2 patches to the crust plus the drop, or a breakout arrest part fires the rotor after the last crust row. The hull track covers both (#1393).
+
+**Trade-offs.**
+- The pilot who heeds the warning still pays: the rotor burns fuel in the fall, and a pod with no power cannot brake.
+- The brace still patches only to the crust's price plus its reserve. Covering the drop is rung 3.
+- The hollow pitch gives away a cave under the drill anywhere in a layer. That is the by-hand stage the ladder wants, and the scanner rung adds the depth and the reach.
+
+**Knobs.** `VoidBelowTuning`: `hollowRows` (2), `scanBlocks` (64), `hollowPitch` (1.4). `lang pod.json` `hud.deepcharter.pod.crust_ahead_drop` and `crust_in_drop`.
+
+**Decisions (A).**
+- **The drop goes on the crust warning, not on a line of its own.** It is the cost the warning left out. A second line would make the plate taller where it already carries the brace's line.
+- **Only a drop that lands hard is priced or heard.** A soft drop costs nothing, so a cue for it would teach the pilot to ignore the cue.
+- **2 rows of hollow pitch.** The drill takes over a second a row in layer 1, so the pilot hears it for at least one whole row before the breakthrough.
+- **A pitch, not a new sound.** The hollow drill is the drill-down recipe's own loop at pitch 1.4 ([ADR 0057](../adr/0057-every-shipped-sound-is-built-from-a-committed-recipe-and-a-layers-drone-lives-in-its-biome-data.md)), so no new OGG and no new recipe. A skin that replaces the drill sound keeps the cue.
+- **Unknown blocks are rock.** An unloaded chunk or the bottom of a level ends the read, so the cue never invents a drop.
+
+**Open question.** The issue asked whether the brace's warning should reference the void cue. It now carries the drop's price; the brace's own lines are unchanged.
+
 ## Bore size and the economy (#399)
 
 **Problem.** The Mole is 1.9 wide and tall and bores 2 x 2. Cab and HUD ergonomics may want a larger pod, and a Prospector is 2.9 and bores 3 x 3. Nothing in the code may assume either size, so a chassis of any width and height has to scale the economy by the rules below. `Chassis` holds the two sizes; `OddChassisTest` and `TallChassisTest` run every behaviour on two test-only chassis, 3.9 x 2.9 (a 4-wide, 3-tall bore) and 1.9 x 3.9 (a 2-wide, 4-tall bore).
 
 **The bore.** `W = ceil(width)` blocks on both horizontal axes, `H = ceil(height)` blocks tall (`Chassis.boreWidth`, `boreHeight`; `PodFootprint` is the pod's cells). A pod is centred in its bore. Width is both the pod's width and depth; only width and height may differ. One downward step bores `W x W` cells (`Chassis.slabCells`), one sideways step `W x H`.
 
-**Drill time per slab.** The time does not grow with the bore. A slab takes the time of its hardest block: `ticks = ceil(hardness x ticksPerHardness x (1 + max(0, depthFeet) / 1000))` for that block (`PodDrill.drillTicks`). A wider bore is slower only because it is more likely to hold something harder than stone: with `p` the zone's ore chance, the chance a slab holds ore is `1 - (1 - p)^(W x W)`, and a slab with ore takes the ore's hardness (`EarlyRunModel.slabSeconds`). A Mole (4 cells) at `p` = 0.02 meets ore in 8% of slabs, a 4-wide pod (16 cells) in 28%.
+**Drill time per slab.** The time does not grow with the bore. A slab takes the time of its hardest block: `ticks = ceil(hardness x ticksPerHardness x (1 + max(0, depth) / doublingDepth))` for that block, depth in metres and `doublingDepth` 305 m, the original's 1,000 ft (`PodDrill.drillTicks`). A wider bore is slower only because it is more likely to hold something harder than stone: with `p` the zone's ore chance, the chance a slab holds ore is `1 - (1 - p)^(W x W)`, and a slab with ore takes the ore's hardness (`EarlyRunModel.slabSeconds`). A Mole (4 cells) at `p` = 0.02 meets ore in 8% of slabs, a 4-wide pod (16 cells) in 28%.
 
 **Ore per slab.** `W x W x p x yield` (`EarlyRunModel.run`). A 4 x 4 bore brings four times a Mole's ore from each slab for the same fuel per second, so the cargo bay fills in a quarter of the slabs. Bigger pods get their ore from a bigger bay and tank, which is what the chassis and its price are for, not from the drill.
 
@@ -1183,6 +1250,11 @@ A full rack of 24 buys about 10 s of lava at tier 1, 14 s at tier 2 and 19 s at 
 
 **Knobs.** `TowTuning`: `lineLength` (5), `reachSpare` (0.5), `gravity` (0.08), `drag` (0.97), `groundFriction` (0.6). The chain's own look is `theme/tow.json` (`linkLength` 0.28, `linkWidth` 0.2, `linkOverlap` 1.35, `tint`, `minBlockLight` 7).
 
+**Hooked on foot (#1605, A).** The cable used to be fitted from the seat, and in the friends playtest it never hooked: a seated player's crosshair meets their own hull, so the click only ever picked the pod they sat in ("a pod cannot tow itself"). The user's call: the player gets out and connects the two pods on foot ([ADR 0119](../adr/0119-the-tow-cable-is-hooked-on-foot-by-right-clicking-one-pod-then-the-other.md)). With the cable in hand, a right-click picks the **tower** (a chain is drawn from it to the person, and the action bar says what to click next) and a second right-click on another pod hooks it as the towed pod, a wreck too; a wreck cannot be picked first. A click on empty ground, the cable leaving the hands, boarding a pod or 30 seconds (`TowTuning.pickTicks`) ends the pick, and a refused second click says why and keeps it. Right-clicking a towed pod frees it, as before. The cable does nothing from a seat, and says so. Pins: `TowCableOnFootTest`, `TowCableOnFootClientTest` (real right-clicks on the crosshair, a crewmate seated in the tow).
+
+
+**Taught at the moment it matters (#1600, A).** Nothing pointed at the cable when a pod was stuck, and with one crafted Mole a player (#1595, #1634) a crewmate's tow is the way back. Three cues, no new mechanic. `PodRescueHint` watches each pod: stranded in a layer, or left there by its pilot low on fuel (`PodFuel.isLow`), the owner charter's online members get one line with the pod's name, the layer and the place (`deepcharter.pod.rescue.*`); a deep wreck's report adds `deepcharter.wreck.tow_hint`. It speaks once per stay in a layer and resets on the surface or on a cable (a pod refuelled and stranded again in one stay is not told twice), says nothing on the surface (a walk), nothing for a healthy pod whose pilot steps out, and nothing for an unowned pod. The handbook's Fuel Is Life chapter has a page on the recipe and the procedure (hold the cable, 30 s, the reach), and a controls page covers hooking it. The recipe book is unchanged: the lead from holding string, the cable from the Prospector step; a quest card names only what its step asks for (SPEC). The charter line rescues no one (ADR 0104): it only says what the game already allows.
+
 **Open questions.**
 - The towed pod does not turn to face its tower. A wreck hanging from a Mole could pitch and yaw with the line.
 - A pilot in the towed pod cannot steer it. A tow that a rider can brake (a drag on the line) would be a counter to a tower that outpaces its tow.
@@ -1287,7 +1359,7 @@ The helmet lamp is a 2 by 2 pixel lens in the hard hat's bracket, dull amber, no
 | A lamp toggle (lamp off to save fuel) | an input, a packet and a cost on `PodFuel` | The lamp costs no fuel today, so there is nothing to save; the lights part is the choice. A follow-up if the lamp is given a fuel cost |
 | A flare (a consumable thrown to draw it away) | an item, a recipe, a repair-station price | A good rung 2.5 for a pilot with no lights. A follow-up |
 | A dynamic light that moves with the helmet lamp | a light block that follows it and a ledger | The glowmask already shows from afar with vanilla lighting; a follow-up |
-| Outrun it | none | It is already true on the way to the pod: 3 against 4 blocks a second |
+| Outrun it | none | It is already true on the way to the pod: 3 against 4 blocks a second (8 sprinting, [Pod sprint](#pod-sprint-1276-1594-a)) |
 
 **Measured.** All from the data the game runs on; the run model is `EarlyRunModel` (see [Fuel per descent](#fuel-per-descent-289-a)) and the tests are `RetainedEconomyTest` and `RetainedTest`.
 - **A stock Mole in layer 1** (whole run: 16 slabs, $115 net, 9.66 litres): a grip met after the cue and killed by the cutter takes 0.45 litres (4.7 per cent of the run); without the cue, 0.68 (7.0); nobody answers, 9.5 (98.4 per cent: 0 slabs). A lights part costs $125, which is 1.08 unanswered grabs.
@@ -1313,10 +1385,10 @@ The helmet lamp is a 2 by 2 pixel lens in the hard hat's bracket, dull amber, no
 **What it does.**
 
 1. **Where.** In layers 1 and 2, within 48 blocks (square) of the Conduit's axis. The casing is solid rock, so a Tally appears in dark open air near a pod or a person that holds ore, 10 to 20 blocks off, and flies down the bore. It never breaks a block and never touches the casing.
-2. **What draws it.** A pod with a pilot, power, no lights and ore in the bay; or a person on foot in the dark (block light under 3) who carries ore. A pod or person with no ore draws nothing: there is nothing to sample.
+2. **What draws it.** A pod with a pilot, power, no lights and ore in the bay; or a person on foot in the dark (block light under 3) who carries ore and holds no light in either hand (the `deepcharter:hand_lights` rule the Retained keep to). A pod or person with no ore draws nothing: there is nothing to sample.
 3. **Sensed.** A click every couple of seconds, an amber eye the size of a pin, and a scanner that reads it as ore: a block of ore that moves. The pilot gets one line when one finds the pod.
 4. **The skim.** A Tally that trails its mark for 30 seconds clamps to the cargo hatch (a person's pack on foot), holds it for 3 seconds (2 on foot), takes the **cheapest** ore held as a "quality sample" and flies off. One sample per Tally.
-5. **Counters.** The cutter bites it on the hatch while the pod drills and breaks it in 1 second, so a pilot who reads the clamp line and drills into rock loses nothing. On foot one blow breaks it, however light. A lit pod draws none. It drops nothing.
+5. **Counters.** The cutter bites it on the hatch while the pod drills and breaks it in 1 second, so a pilot who reads the clamp line and drills into rock loses nothing. On foot one blow breaks it, however light. A lit pod draws none, and neither does a person with a light in hand. It drops nothing.
 
 **The ladder.** By hand: the cutter and a blow teach it. Automated: a lights part keeps it off a pod. Mastery: none needed; it stays a tax. Outrunning it works too: a pod that leaves its sense for 5 seconds drops it.
 
@@ -1344,7 +1416,7 @@ The modelled rows rest on three guesses, none measured: a 4-minute run, half of 
 **Rules worth stating.**
 
 - A Tally latches only from beside its mark (within `trailGapBlocks + 1`). One that cannot get there, walled off in a pocket, keeps trailing and never clamps, and it never passes through rock.
-- Once clamped it takes its sample even if the pilot leaves, a parked pod included; it lets go only when its pod or person is removed (a log-off) or it is broken. A light does not free it.
+- Once clamped it takes its sample even if the pilot leaves, a parked pod included; it lets go only when its pod or person is removed (a log-off) or it is broken. A light does not free it, and that holds on foot too: a torch taken up after the clamp keeps further Tallies off but does not free the person.
 - Layers 1 and 2 only. The Conduit beyond the Ramp is act 3.
 - Not in Peaceful: a Tally neither comes nor skims there.
 - A pod flown by a creative player draws none.
@@ -1364,7 +1436,7 @@ The modelled rows rest on three guesses, none measured: a 4-minute run, half of 
 - **Cling.** A figure whose box is within 1.5 blocks of the person takes hold: it stands at their side, faces them, and follows them as they move. The person reads "Something has hold of you. It slows you and eats at your hunger. Strike it off."
 - **Weight.** The grip weighs on the person as 20 units of ore: the same modifier, cap and Overburdened status that carried ore gives ([OreEncumbrance](../../src/main/java/io/github/pkeppeler/deepcharter/ore/OreEncumbrance.java)), so they walk at 60 per cent of their speed, 4.3 blocks a second down to 2.6, and the status shows level 4. It adds to any ore they carry, up to the cap of 80 per cent.
 - **Drain.** The grip takes a point of hunger every 6 seconds, as the game's own exhaustion (so the saturation goes first), and takes nothing once the food bar is at 6, a bar of 3 drumsticks. It never starves anyone. At 6 a person cannot sprint, as in the vanilla game; they can still walk and eat. Natural regeneration stops below 18, so a held person stops healing after the first points.
-- **Ending.** Only the figure's death ends the grip. A light in hand, a lit cell and boarding a pod do not. A held person who climbs into a pod keeps draining in the seat while the figure trails (no physics, 8 blocks a second); only its death frees them. The figure has 12 health and takes any blow from a player, so the held person's own blow ends it as a crewmate's does. A person who dies, leaves, changes level or turns creative is let go of, and so is one on Peaceful: a figure neither draws nor holds a person there, and a grip ends when the difficulty turns Peaceful. A teleport within one level (the Company winch of #965) keeps the grip, as only the figure's death frees: the figure trails at its latch speed with no physics, never jumping to the person, and the weight stays on them. The drain runs in the figure's own tick, and a figure ticks only where a player is near, so a short teleport should keep it trailing and draining until it catches up, while a long one (the winch from the bottom) leaves it behind in a chunk that does not tick: the drain stops, the weight stays, and the figure stands there until its chunk unloads (see below). The paid winch is a way out of a grip: it carries the person out of the figure's reach, and the figure cannot follow. A teleport to another level frees at once. A relog, or the figure's chunk unloading, frees the person, the same weakness as the pod grip; the weight is read from the live figure every tick, so a rejoin carries none. Nothing here is saved, as a figure is not.
+- **Ending.** Only the figure's death ends the grip. A light in hand, a lit cell and boarding a pod do not. A held person who climbs into a pod keeps draining in the seat while the figure trails (no physics, 8 blocks a second); only its death frees them. The figure has 12 health and takes any blow from a player, so the held person's own blow ends it as a crewmate's does. A person who dies, leaves, changes level or turns creative is let go of, and so is one on Peaceful: a figure neither draws nor holds a person there, and a grip ends when the difficulty turns Peaceful. A teleport within one level (a matter transmitter home, for one) keeps the grip, as only the figure's death frees: the figure trails at its latch speed with no physics, never jumping to the person, and the weight stays on them. The drain runs in the figure's own tick, and a figure ticks only where a player is near, so a short teleport should keep it trailing and draining until it catches up, while a long one (home from the bottom) leaves it behind in a chunk that does not tick: the drain stops, the weight stays, and the figure stands there until its chunk unloads (see below). A teleporter is a bought way out of a grip: it carries the person out of the figure's reach, and the figure cannot follow. A teleport to another level frees at once. A relog, or the figure's chunk unloading, frees the person, the same weakness as the pod grip; the weight is read from the live figure every tick, so a rejoin carries none. Nothing here is saved, as a figure is not.
 - **Seated.** A person in a pod's seat is the pod's business: the dark pod draws the figure, not them.
 
 **Counterplay, on the ladder.**
@@ -1417,7 +1489,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 - The mod's own ore outcrops on the surface: they make the pod the second thing a player meets, and ore is a heavy item for a pod to haul (ADR 0008).
 - Raw iron and copper in the crates: it skips the furnace, which is the first thing the bootstrap teaches.
 
-**Knobs.** The yard's radii (`density_function/surface/yard.json`, `min_inclusive` 100 and `max_exclusive` 160); the crates' rarity and spread (`placed_feature/salvage_litter.json`: one patch to 2 chunks, 8 tries within 4 blocks); the loot (`loot_table/blocks/salvage_crate.json`: planks 1 to 3, sticks 0 to 2, cloth 0 or 1, scrap iron 0 to 2, scrap copper 0 to 2, redstone 0 or 1); how many stalks and where (`placed_feature/fungal_stalks.json`: heights 36 to 58, 3 tries and 6 scatters to a chunk; `fungal_stalks_cave.json` for layer 1); a stalk's height (`feature/fungal_stalk_column.json`, 2 to 6).
+**Knobs.** The yard's radii (`density_function/surface/yard.json`, `min_inclusive` 100 and `max_exclusive` 160); the crates' rarity and spread (`placed_feature/salvage_litter.json`: one patch to 2 chunks, 8 tries within 4 blocks); the loot (`loot_table/blocks/salvage_crate.json`: planks 1 to 3, sticks 0 to 2, cloth 0 or 1, scrap iron 0 to 2, scrap copper 0 to 2, redstone 0 or 1); how many stalks and where (`placed_feature/fungal_stalks.json`: heights 36 to 58, 3 tries and 6 scatters to a chunk; `fungal_stalks_cave.json` for layer 1); a stalk's height (`feature/fungal_stalk_column.json`, 2 to 6; layer 1's `feature/fungal_stalk_cave.json` grows the same stalk kept in its chunk).
 
 **Measured.** From the data the game runs on, by `SalvageBootstrapTest` with its fixed seeds: 12 crates carry the first goals (tools, a torch and a lantern, the fuel pump's two parts); 60 crates carry all four terminals (63 scrap iron, 63 scrap copper, 28 redstone against 23, 21 and 13 needed). A 12-chunk survey of a fresh world finds 160 crates, none nearer than 100 blocks, the farthest at 162.8 blocks, and 47 stalk columns on crater floors, none with its base above y 60.
 
@@ -1508,7 +1580,7 @@ The minutes use these (A) assumptions: the player sprints at 5.612 blocks a seco
 **Economy impact.** The total a charter pays for a tier 2 scanner falls by $200 (it no longer buys tier 1), and a charter's first run is now seen. No other price moves, so `EarlyRunModel` and the early-run bands of `EconomyAffordabilityTest` are unchanged: the scanner's tier 1 is skipped in the early tier 1 band (it costs no money), and the tier 2 band is the one that guards it. This makes the default **easier** on the dollars and **harder** on the bootstrap: +4 iron, +2 copper and +2 redstone to the 30, 22 and 12 of the kit (+13% crates, +1.3 minutes). Unpacked and early-game columns for the run itself are unchanged.
 
 **Open questions.**
-- Should a charter be able to take a unit back out of a pod (to move it to a spare)? Today a tier 2 purchase drops the replaced part and a chassis change carries the parts over (SPEC section 7), so a unit is not needed for that.
+- Should a charter be able to take a unit back out of a pod (to move it to a spare)? Today a tier 2 purchase drops the replaced part, and the hangar's Move Parts carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)), so a unit is not needed for that.
 - Should the unit be craftable by a second charter member who has no pod yet? Today it needs only the player's own charter's pod, so anyone can craft one.
 
 ## Crafted first-tier parts (#536, A)
@@ -1595,39 +1667,40 @@ The heat shield's Goldium is the slow one: the sales forgone are 4.4 minutes of 
 **Economy impact.** The default is **easier** on the dollars (about $1,500 not spent on the first six, and every hazard answer's old price too) and **harder** on the bootstrap and the dig (about 30 more crates, 12 minutes, for the first six, and ore kept out of the sales for the hazard units). None before the first run. The early-game column of `EconomyAffordabilityTest` is now "every tier 1 costs no money"; the radiator's first purchase is its tier 2, $1,250, four layer 2 runs. The unpacked column is unchanged: no part is needed to start.
 
 **Open questions.**
-- Should a unit be reclaimable from a pod, to move it to a spare? Not today: a tier 2 purchase drops the part it replaces as an item, and a chassis change carries the parts over (SPEC section 7).
+- Should a unit be reclaimable from a pod, to move it to a spare? Not today: a tier 2 purchase drops the part it replaces as an item, and Move Parts at the hangar carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)).
 - A second charter breaks the same shared crates, so salvage thins with the crew; the press (#470) renews it. Watch the 160-crate survey.
 - Breaking layer 1 ore by hand still works (it is vanilla), but nothing asks for it. Is the withdrawal too easy a way to keep ore, so that a pilot never sells the good ore? The price of a unit is the sale given up, so keeping is not free; watch the account at the milestone demo.
 
 ## The deepest point (#476)
 
-A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in feet, like the HUD. "Reach layer 3", which opens the Morale Initiative, means reaching the top of layer 3 (`LayerChain.topDepth(3)`, depth 575, the bottom row of layer 2's crust): a charter has drilled through the crust, or come down the Kells' shaft.
+A charter's deepest point is the greatest depth any online member in survival or adventure has stood at on the surface or in a layer, read once a second with `Depth.of` (the HUD's depth). `/deepcharter charter info` prints it in metres, like the HUD. "Reach layer 3", which opens the Morale Initiative, means reaching the top of layer 3 (`LayerChain.topDepth(3)`, depth 575, the bottom row of layer 2's crust): a charter has drilled through the crust, or come down the Kells' shaft.
 
 ## Company Rock and the straight shaft (#509, A)
 
 **Problem.** Company Rock is the one block the drill refuses ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)). A Mole's 2 x 2 bore meets it in about 1 slab in 13 in Stone Benches and 1 in 10 in Deep Claim, so a straight shaft is one in ten thousand and the only answer is the bot's: step two blocks aside and drill on. That costs fuel and time, breaks the shaft the charter would like to keep as a highway, and sends the pod into the next pocket of gas. The user (2026-10-11) asked for the rock to be destroyable and for a straight shaft to be possible with enough purchases. Motherload cleared rocks with dynamite and C4, and the Company sells you the means to break its own rock ([ADR 0050](../adr/0050-company-rock-can-be-blasted-and-the-drill-still-refuses-it.md)).
 
 **The ladder.**
-1. **The blasting charge** (built, this section): $40, set from the seat on the slab under the pod, a 3 second fuse, clears Company Rock and natural rock in the bore square, 2 slab rows deep. The pilot climbs clear or takes the hull hit.
-2. **The shaped charge** (built, [#526](https://github.com/pkeppeler/deepcharter/issues/526), [ADR 0052](../adr/0052-the-prospectors-best-drill-bites-company-rock-and-a-shaped-charge-clears-a-column.md)): $100, sold at the repair station. The same set-up, fuse, reach and damage as rung 1, and a directed blast: in each column of the bore square it clears the Company Rock from the slab under the pod down to the first block that is not Company Rock, at most 8 rows. It costs more than two blasting charges ($80) and less than three ($120), and one climb and one fuse replace them in a thick stretch. See [The shaped charge](#the-shaped-charge-526-a).
+1. **The blasting charge** (built, this section): $60 ($40 before [#1458](#explosive-tiers-1458-a)), set from the seat on the slab under the pod, a 3 second fuse, clears Company Rock and natural rock in the bore square, 4 slab rows deep (2 before #1458). The pilot climbs clear or takes the hull hit.
+2. **The shaped charge** (built, [#526](https://github.com/pkeppeler/deepcharter/issues/526), [ADR 0052](../adr/0052-the-prospectors-best-drill-bites-company-rock-and-a-shaped-charge-clears-a-column.md)): $160 ($100 before #1458), sold at the repair station. The same set-up, fuse, reach and damage as rung 1, and a directed blast: in each column of the bore square it clears the Company Rock from the slab under the pod down to the first block that is not Company Rock, at most 12 rows (8 before #1458). It costs more than two blasting charges ($120) and less than three ($180), and one climb and one fuse replace them in a thick stretch. See [The shaped charge](#the-shaped-charge-526-a).
 3. **A drill that bites** (built, #526, ADR 0052): the drill at tier 3 or more, as the chassis' cap leaves it (a Prospector's best; a Mole never), bores Company Rock slowly. It takes ten times as long as stone, burns three times the fuel and heats the hull. It needs no consumables, so a pilot who digs a lot stops buying charges; a pilot who needs one slab, or flies a Mole, buys a charge. See [The drill that bites](#the-drill-that-bites-526-a).
 
 **The mechanic (rung 1).**
 - **Where it is sold.** The repair station, with dynamite and plastic explosives. Dynamite and plastic still skip Company Rock (they are the answer to stone and gas); the charge is the one thing that does not.
-- **Setting it.** A right click with the charge in hand, while piloting a pod that rests on the ground (`PodCharge.set`). It is refused, and kept, when the pod is in the air, when a charge is already burning, when the hull is no more than the blast's damage (a charge is never a suicide button), or when no Company Rock is in the blast: dynamite is the tool for plain rock.
-- **The blast volume** is the bore square (2 x 2 for a Mole) under the pod's feet, `chargeDepth` 2 rows deep. A margin of 1 was built first and measured worse: the 4 x 4 chamber it opens is more air for the liner to ring (rack ran dry in 61 bores of 100 against 6 with no margin, below).
+- **Setting it.** A right click with the charge in hand, while piloting a pod that rests on the ground (`PodCharge.set`). In the air it drops instead and goes off where it lands ([#1644](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)). It is refused, and kept, when a charge is already burning, when the hull is no more than the blast's damage plus the hard landing of the drop to the bottom of the hole it opens (a charge is never a suicide button; before [#1458](#explosive-tiers-1458-a) it counted the blast alone), or when no Company Rock is in the blast: dynamite is the tool for plain rock. The guard is for a pod left sitting on its charge, which takes the whole blast and then falls into the hole with no rotor; a pilot who holds the rotor hovers clear of both. It reads the drop as `HardLanding` would land it, with the pod's own landing stats (`PodCharge.wreckingHull`): a blasting charge drops the pod its full depth, 4 rows, which lands at 0.717 blocks a tick, just over the hard-landing speed, and costs 1.20 (hard landings cost 70 a block a tick over the threshold), so the guard is 21.20. A shaped charge drops it its deepest column run, up to 12 rows, which lands at 1.195 and costs 34.65, so the guard over a full column is 54.65; a run of 3 rows or less lands under the hard-landing speed and costs nothing. Before #1593 the ground cushion of #1432 braked these drops, and the guards were 20 and 30.19.
+- **The blast volume** is the bore square (2 x 2 for a Mole) under the pod's feet, `chargeDepth` rows deep (2 here, 4 since [#1458](#explosive-tiers-1458-a)). A margin of 1 was built first and measured worse: the 4 x 4 chamber it opens is more air for the liner to ring (rack ran dry in 61 bores of 100 against 6 with no margin, below).
 - **What goes.** Blocks of `deepcharter:undiggable` (Company Rock) and `deepcharter:natural_rock` (stone, deepslate, tuff, ores and gas pockets), and only in loaded chunks and under the ceiling row. Spared: slag bricks, lining, liner rings, any structure or build, the breach crust, bedrock, every fluid. A gas pocket in the volume goes with the blast and vents no more (the same rule as a pocket in a gas blast, so a charge is also a safe way to clear a pocket the pilot knows of). Lava is not touched, and the hole lets it flow in as a bore does. Ore in the volume is destroyed, not collected: the cost of the rule that a blast does not gather (dynamite does the same).
-- **Hurts the pod too close.** A pod within `chargeReach` (3 blocks) of the volume takes `chargeDamage` (20 hull) times its share of the way in: 20 for a pod that sat on the blast, 10 for one 1.5 blocks away, none beyond 3. Every pod in reach takes it, the setter's too, and another charter's (the risk of a shared shaft); a wreck takes nothing. The action bar warns "Charge set: CLIMB CLEAR" when the charge is set. The seated pilot is shielded, as from lava (#288).
+- **Hurts the pod too close.** A pod within `chargeReach` (3 blocks) of the volume takes `chargeDamage` (20 hull) times its share of the way in: 20 for a pod that sat on the blast, 10 for one 1.5 blocks away, none beyond 3. Every pod in reach takes it, the setter's too, and another charter's (the risk of a shared shaft); a wreck takes nothing. The action bar warns "Charge set under the pod: CLIMB 3 blocks clear" when the charge is set (#1613). The seated pilot is shielded, as from lava (#288).
 - **Feedback.** The action bar counts the fuse down once a second ("Charge set: blast in 3"), the joints of the Company Rock the blast will clear widen and glow hotter in two steps, a third and two thirds of the way through the fuse (#539, [ADR 0056](../adr/0056-company-rock-has-a-host-state-and-a-crack-state-so-its-look-follows-its-layer-and-a-blast.md): a state, no block entity; they close again if no blast follows), flames and smoke rise from the slab every fourth tick, the fuse sound is dynamite's primed sound and the blast is the plastic explosives' (no new audio). The fuse lives on the pod and is not saved: a pod that unloads before the blast loses its charge.
+- **Sideways (#1613, [ADR 0121](../adr/0121-a-charge-is-set-on-the-face-ahead-of-the-pod-as-well-as-under-it.md), A).** A pod boring sideways into a Company Rock band had to go round or down. Now, when the pod's next sideways slab holds Company Rock, the same right click sets the charge on that face, even with Company Rock under the pod too: the pilot aims with the facing. The pod must be square to the compass (within `alignDegrees` of its nearest compass direction); off it, the charge is refused with "Turn to face north, east, south or west to blast the face ahead, or turn off the wall to blast below", never quietly set under the pod. In a bore the grid has already squared the pod. With no Company Rock ahead, the charge goes under the pod as before. The blasting charge clears the bore's face, 2 x 3 for a Mole, `chargeSideDepth` (2) slabs along the facing, by the same tags; the shaped charge clears Company Rock along the facing to the first other block, at most `shapedSideDepth` (8) slabs (it stays at 8, not the 12 of the downward run: a sideways run is a tunnel, and a tunnel of 12 slabs for one charge leaves nothing to bore). The pod stands at the face, so the way out is backing away: out of `chargeReach` in the fuse spares the hull, and the bar says "Charge set on the face ahead: BACK AWAY 3 blocks, blast in 3 s" (under the pod: "CLIMB 3 blocks clear"). The hull guard counts the blast alone (nothing drops), and its refusal says so. The refusals hold: lava at the end of a shaped run, no Company Rock on the face or under the pod. Lining, bricks, structures, bedrock, crust and fluids stay. The blast is computed from a `ChargeSite` (volume and facing) that `ChargeSite.forPod` picks, not from the pod, so a charge dropped from flight (#1644) or set by hand (#1656) only builds a site. The handbook's controls page "The Mole: blasting" teaches it. Tests: `SidewaysChargeTest`. Knobs: `RepairTuning` `chargeSideDepth`, `shapedSideDepth`; the spec sheet shows CLEARS BELOW and CLEARS AHEAD.
 - **The way out is the rotor.** A pod climbs by its rotor, and the rotor's lift is the engine power less the bay's mass, so a pod with a light bay clears the reach in about a second and a pod with a full bay of heavy ore barely moves in 3 seconds. That is the trade-off: sell or jettison before you blast, or pay hull. The measurements below hold the bot to a bot's skill: it holds the rotor and never jettisons.
 
-**Trade-offs.** $40 a charge, a 3 second stop with the rotor held (fuel), and hull for a pod that is slow to leave. The default build is no harder than on main: the charge is a new purchase and changes nothing for a pod without it. Steering round the rock stays free, and costs a ragged shaft.
+**Trade-offs.** $40 a charge ($60 since [#1458](#explosive-tiers-1458-a)), a 3 second stop with the rotor held (fuel), and hull for a pod that is slow to leave. The default build is no harder than on main: the charge is a new purchase and changes nothing for a pod without it. Steering round the rock stays free, and costs a ragged shaft.
 
-**Tuning knobs.** `RepairTuning` `chargeFuseTicks` (60), `chargeDepth` (2), `chargeDamage` (20), `chargeReach` (3). The price: `Consumable.BLASTING_CHARGE` ($40), held by `EconomyAffordabilityTest` to a quarter to one stock layer 1 run ($115), and a straight layer 1 shaft (5.4 refused slabs counted from the zone tables, $217) to at most two. Skins: the item icon (`item/blasting_charge`), its lang keys, the three refusal messages.
+**Tuning knobs.** `RepairTuning` `chargeFuseTicks` (60), `chargeDepth` (2; 4 since #1458), `chargeDamage` (20), `chargeReach` (3). The price: `Consumable.BLASTING_CHARGE` ($40; $60 since #1458), held by `EconomyAffordabilityTest` to a quarter to one stock layer 1 run ($115), and a straight layer 1 shaft (5.4 refused slabs counted from the zone tables, $217) to at most two (three since [#1458](#explosive-tiers-1458-a)). Skins: the item icon (`item/blasting_charge`), its lang keys, the three refusal messages.
 
 ### Blasting charges vs. a straight shaft: measured
 
-#509. `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, seed 0, braking on, the bot that never reacts to lava, gas `ignore` (the sounder column steps round gas as the bot of #442 does). Switch: `DEEPCHARTER_LAVA_BORES_CHARGES=1` (the bot sets a real blasting charge through the item's use path whenever Company Rock refuses the slab under it, holds the rotor to hover clear, drills on after the blast; a bot without the switch sidesteps). The runs are deterministic. Every run now prints a `straight shafts` line.
+#509. Stale since #1458: these runs are of the build of #509, at $40 and 2 rows. The current ones are in [Explosive tiers](#explosive-tiers-1458-a). `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, seed 0, braking on, the bot that never reacts to lava, gas `ignore` (the sounder column steps round gas as the bot of #442 does). Switch: `DEEPCHARTER_LAVA_BORES_CHARGES=1` (the bot sets a real blasting charge through the item's use path whenever Company Rock refuses the slab under it, holds the rotor to hover clear, drills on after the blast; a bot without the switch sidesteps). The runs are deterministic. Every run now prints a `straight shafts` line.
 
 | 100 bores | Sidestep (main) | Charges | Liner 2 + sounder 2, rack 24, sidestep | Liner 2 + sounder 2, rack 24, charges |
 |---|---|---|---|---|
@@ -1663,7 +1736,7 @@ The price was not run at $60: counted from the zone tables, 5.4 charges at $60 a
 
 **Open questions.**
 - **Gas.** A charge clears a pocket without hurting the pod. Should the sounder bot blast the pockets it hears, in place of stepping aside? It would make the sounder a reason to buy charges, and a straight shaft a whole-column promise. Not built: it changes the gas ladder (#368, #373), which has its own numbers.
-- **Sideways.** Rung 1 blasts only down. A drift that meets Company Rock still steps round it. The shaped charge could take the pod's facing.
+- **Sideways.** Built in #1613 (see Setting it above): both charges take the pod's facing.
 - **Jettison.** A pilot who must hover could drop ore first (the cargo jettison exists). The bot never does, so the loaded-pod figure above is a bound.
 - **The look.** The Company Rock look is its own round ([#503](https://github.com/pkeppeler/deepcharter/issues/503), PR #523); it should read as blastable. Not touched here.
 
@@ -1770,10 +1843,10 @@ For a person the early-game cost is the dark display and the noise: a first dive
 
 **The mechanic.** `PodCharge.Kind.SHAPED`, sold at the repair station, set exactly as a blasting charge is (from the seat, pod resting, a 60 tick fuse, "CLIMB CLEAR"). At the blast, each column of the pod's bore square is walked down from the slab under the pod: Company Rock goes, and the walk stops at the first block that is not Company Rock or after `shapedDepth` rows. Stone, ore, bricks, lining, structures, bedrock and fluids are never touched, and a gas pocket under the run is left shut. Reach 3 blocks and damage 20 hull as for rung 1, from the whole column (a pod standing on it takes the lot).
 
-**Refusals** (the item is kept; lang keys in `repair.json`, tests in `ShapedChargeTest`): a charge already burning, a pod in the air, hull of 20 or less, no Company Rock starting under the pod in any column (`charge_no_company_rock`; a blasting charge would clear one on the second row, this one cannot start), and a column's run that ends on lava (`charge_opens_lava`).
+**Refusals** (the item is kept; lang keys in `repair.json`, tests in `ShapedChargeTest`): a charge already burning, a pod in the air, hull no more than the blast's 20 plus the drop down the deepest run (`charge_hull_low`; see [Setting it](#company-rock-and-the-straight-shaft-509-a)), no Company Rock starting under the pod in any column (`charge_no_company_rock`; a blasting charge would clear one on the second row, this one cannot start), and a column's run that ends on lava (`charge_opens_lava`).
 
 **Counterplay for what it could open.**
-- **Lava.** Refused, and the message names the way round: a blasting charge, whose hole is shallow and wide, still works and lets lava flow as a bore does. The thermal scanner (tier 2) marks the lava a pilot should not open.
+- **Lava.** Refused, and the message names the way round: a blasting charge, whose hole is `chargeDepth` rows deep (4) and no wider than the bore, still works and lets lava flow as a bore does. The thermal scanner (tier 2) marks the lava a pilot should not open.
 - **Gas.** A pocket below the run is not cleared. The drill then meets it, and the sounder (#373) is the answer, as for any pocket.
 - **A cavern below.** The pod drops into it. The hard-landing rule applies; the climb-clear rule means the pilot is already hovering when the rock goes, which is the way to ride it out.
 - **Another pod in the shaft below** is inside the volume and takes the damage by distance, as in rung 1.
@@ -1782,13 +1855,13 @@ For a person the early-game cost is the dark display and the noise: a first dive
 
 | | Blasting charge | Shaped charge |
 |---|---|---|
-| Price | $40 | $100 (layer 1 net $115: 0.87 runs, in the band 0.25 to 1) |
-| Rows cleared | 2 (any Company Rock or natural rock) | up to 8 (Company Rock only, contiguous from the top) |
-| Rows per dollar | 20 $/row | 12.5 $/row at 8 rows, 33 $/row at 3 rows |
-| Break-even against blasting charges | | 3 rows (3 blasting charges are $120 for 6 rows; the shaped charge is $100 for as many as 8) |
+| Price | $60 ($40 before #1458) | $160 ($100 before #1458; a layer 2 net of $455: 0.35 runs, in the band 0.25 to 1) |
+| Rows cleared | 4 (2 before #1458; any Company Rock or natural rock) | up to 12 (8 before #1458; Company Rock only, contiguous from the top) |
+| Dollars a row | $15 a row | $13.33 a row at 12 rows, $32 a row at 5 rows |
+| Break-even against blasting charges | | 9 rows (2 blasting charges are $120 for 8 rows, 3 are $180 for 12; the shaped charge is $160 for as many as 12) |
 | Fuse, reach, damage | 3 s, 3 blocks, 20 hull | the same |
 
-**Why $100 and 8 rows.** `EconomyAffordabilityTest` holds the price over two blasting charges and under three: the shaped charge is the buy for a stretch of three or more slabs, never for a short one. 8 rows is four blasting charges and the cap is what a cavern or a lava pocket one row past the rock would cost: a deeper blast is a longer unknown drop. Tuning knob: `RepairTuning.shapedDepth`.
+**Why $100 and 8 rows** (now $160 and 12, [#1458](#explosive-tiers-1458-a)). `EconomyAffordabilityTest` holds the price over two blasting charges and under three: the shaped charge is the buy for a stretch of three or more slabs, never for a short one. 8 rows was four blasting charges and the cap is what a cavern or a lava pocket one row past the rock would cost: a deeper blast is a longer unknown drop. Tuning knob: `RepairTuning.shapedDepth`.
 
 ### The drill that bites (#526, A)
 
@@ -1808,6 +1881,99 @@ For a person the early-game cost is the dark display and the noise: a first dive
 | Dollars | | $21.82 (8.85 L at $1, 12.98 hull at $1) | $20 |
 
 The bite is 9.6 times slower than stone and costs about a charge's price per slab ($21.82 against $20, in fuel and hull repair); the tier 3 drill itself costs $1,250, 3.6 layer 2 runs of $348. The tier buys freedom from carrying charges, not a discount: charges stay the cheaper, quicker answer for a few slabs (3 s fuse against an 8.65 s bite), and the bite is the one that never runs out. A full stock hull reaches the 20 hull floor after about 6 slabs, so a long bite wants repair stops. The first tuning had 1 and then 0.5 hull a second ($17.50 and $13.17 a slab), and made the bite cheaper and handier than a charge, so charges had no niche. A radiator cuts the heat (tier 3: 0.6). The test holds a bitten slab between one and two times a charge's price per slab. Tuning knobs: `PodRockBiteTuning` (`minTier` 3, `hardness` 15, `fuelMultiplier` 3, `heatHullPerSecond` 1.5, `hullFloor` 20).
+
+## Explosive tiers (#1458, A)
+
+**Problem.** The user's playtest (2026-11-26): each explosive should blast bigger than the one below it, and dynamite, plastic explosives and the charges should cost more, so explosives are a deliberate spend and not a routine one. On main the ladder was out of order. Dynamite cleared a 3 x 3 x 3 cube round the pod and plastic a 5 x 5 x 5 cube, but the blasting charge, the buy that clears Company Rock, opened only the bore square 2 rows deep: 8 blocks under a Mole, a third of a stick of dynamite. A thrown charge (3 x 3, 2 rows) cleared more than a Mole's seated charge.
+
+**What "bigger" means for each rung (A).** A blast has two sizes, and the ladder rises in the one a pod buys explosives for.
+- **Depth, the rows cleared under the pod's feet.** A pod digs down. Dynamite's cube sits round the pod's feet row ([#1478](https://github.com/pkeppeler/deepcharter/issues/1478), after this design was first written), so it clears 1 slab below the feet and plastic 2: dynamite is the answer to a drift, a cave wall and a known gas pocket, and a slab of the floor. The blasting charge clears 4 (it was 2), the shaped charge up to 12 (it was 8). Depth rises at every rung.
+- **Cells, the blocks cleared.** The dynamite's cube is smaller than the plastic's, and the blasting charge's hole is smaller than the shaped charge's. The charges are not compared with the plastic's cube in cells: a charge is no wider than the bore, because a wider chamber is more air for the liner to ring ([Blasting charges vs. a straight shaft](#blasting-charges-vs-a-straight-shaft-measured): a 4 x 4 chamber took the lined bores that reached layer 2 from 77 to 31). A charge buys depth and Company Rock, not width.
+- **What it clears.** Dynamite and plastic still skip Company Rock (they are the answer to stone and gas); the charges are still the only blast that clears it. No change, so no ADR.
+- **The thrown charge** is a fighting round, not the shaft tool. It now clears 1 row of its 3 x 3 (9 cells), under a Mole's seated charge (4 rows, 16 cells) in both sizes. It still clears only where its volume holds Company Rock, and its fuse, reach and damage are unchanged.
+
+`ExplosiveTiersTest` holds the ladder for every chassis: depth rises dynamite < plastic < blasting < shaped, cells rise within each pair, the thrown charge is under every seated charge in both, and the price rises with the blast in each pair (dynamite and plastic, the blasting and the shaped charge). A retune that breaks it fails.
+
+**Before and after.** Cells and depth are for a Mole (a Prospector's charges are 3 x 3: 36 and up to 108 cells). Runs are the price over the net of the run of the layer the item is for, from `EarlyRunModel`: a stock layer 1 run nets $124, a Mole with tier 2 parts in layer 2 nets $455 (`EconomyAffordabilityTest`, measured in the model, not in a bore).
+
+| | Before: blast | Before: price | After: blast | After: price | $ a cell, before / after | Share of a run, before / after |
+|---|---|---|---|---|---|---|
+| Dynamite | 3 x 3 x 3 (27), 1 row down | $100 | the same | **$120** | $3.70 / $4.44 | 0.81 / 0.97 of a layer 1 run |
+| Plastic explosives | 5 x 5 x 5 (125), 2 rows down | $300 | the same | **$400** | $2.40 / $3.20 | 0.66 / 0.88 of a layer 2 run |
+| Blasting charge | 2 x 2 x 2 (8), 2 rows down | $40 | **2 x 2 x 4 (16), 4 rows down** | **$60** | $5.00 / $3.75 ($20 / $15 a row) | 0.32 / 0.49 of a layer 1 run |
+| Shaped charge | up to 2 x 2 x 8 (32) of Company Rock | $100 | **up to 2 x 2 x 12 (48)** | **$160** | $3.13 / $3.33 at a full column | 0.22 / 0.35 of a layer 2 run |
+| Thrown charge | 3 x 3 x 2 (18) | $55 | **3 x 3 x 1 (9)** | **$65** | $3.06 / $7.22 | 0.44 / 0.53 of a layer 1 run |
+
+**Prices (A).** Each price rises, each stays in its band, and the dearer item of each pair is the bigger blast.
+- **Dynamite $120**, just under a stock layer 1 run: the first run still pays for the first stick, with a few dollars over. Its blast is unchanged, so it is now dearer a cell; it is the first-run answer, and a pilot who needs one pays a run's net for it.
+- **Plastic $400**, 0.88 of a layer 2 run, the plastic's layer. Unchanged blast.
+- **Blasting charge $60.** It now clears twice the rows. Three pins hold the price. The drill that bites ([#526](#the-drill-that-bites-526-a)) must cost no less a row than a charge, or the charge loses its niche: at $60 a row is $15 against the bitten slab's $21.41 (1.4 times; the band is 1 to 2). The thrown charge must cost more than a seated one, for its reach (`ThrownKitPacingTest`, #985), and its band tops out at $68. And a straight layer 1 shaft must stay a purchase a charter can make: at $60 it measures $271 (2.2 stock runs) and counts $299 (2.4), over the old guard of two. The guard rose from two runs to three (A): the shaft is a deliberate spend now, and still one the charter keeps. A first price of $80 measured $361 (2.9 runs) and counted $399 (3.2), and broke the thrown charge's pin; $70 also broke it.
+- **Shaped charge $160**, over two blasting charges ($120) and under three ($180), the pin of #526, and 12 rows is the three blasting charges it replaces (`shapedDepth` >= 3 x `chargeDepth`). It is a layer 2 and 3 tool, and at $160 it is past a stock layer 1 run, so `EconomyAffordabilityTest` now holds it to a layer 2 run's band (0.25 to 1) like the plastic.
+- **Thrown charge $65**, in its band of 0.35 to 0.55 of a layer 1 run and over the blasting charge, the rule of #985: a throw pays for reaching from a distance, not for its blast, which is now the smallest. A cell of it is dear, because what a throw buys is its fight (`ThrownKitPacingTest`: the Hush solo, 2 charges and 4 decoys, is now $230, 51% of a layer 2 run, in its band of 30% to 70%; a Listener, a decoy and a charge, $90, 20%).
+
+The price order inside each pair follows the blast. Across them it does not: a blasting charge ($60) is cheaper than a stick of dynamite ($120) and clears fewer cells (16 against 27), more rows down and Company Rock. A straight shaft needs several charges and the bite holds a row's price, so a charge cannot cost a stick's price.
+
+**A straight layer 1 shaft: measured.** `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, `DEEPCHARTER_LAVA_BORES_CHARGES=1`, seed 0, braking on, gas `ignore`; the liner column adds `_LINER=2`, `_SOUNDER=2`, `_BRICKS=24`. Main is `a1cb037a`, run on 2026-11-26 with the same harness; the table in [Blasting charges vs. a straight shaft](#blasting-charges-vs-a-straight-shaft-measured) is from #509 and is stale (the game has moved since: main now measures 5.0 charges a bore there, not 5.3).
+
+| 100 bores | Charges, main ($40, 2 rows) | Charges, #1458 ($60, 4 rows) | Liner 2 + sounder 2, charges, main | Liner 2 + sounder 2, charges, #1458 |
+|---|---|---|---|---|
+| Charges a bore (p10 / p50 / p90) | 5.0 (2 / 5 / 8) | 4.5 (2 / 4 / 7) | 8.7 (4 / 9 / 12) | 7.9 (4 / 8 / 11) |
+| Cost a bore | $202 | $271 ($361 at $80) | $350 | $474 ($630 at $80) |
+| Never stepped aside from a refused slab | 92 | 89 | 87 | 93 |
+| Reached layer 2 | 0 | 0 | 71 | **78** |
+| Died | 100 | 100 | 29 | 22 |
+| Hull lost to charges a bore | 0.9 | 1.0 | 40.2 | 34.2 |
+| Pod ticks a bore | 5,490 | 5,072 | 11,174 | 10,118 |
+
+**Reading.**
+- **Twice the depth saves about a tenth of the charges, not half.** Company Rock comes a slab here and a slab there, so the rows a deep blast clears past the refused one seldom hold any: 4.5 charges against 5.0. The renewal count in `EconomyAffordabilityTest` predicts the same tenth (5.4 to 5.0); it counts higher than the bot because no unlined bore lives to the crust. So the shaft's price follows the charge's: $271 a bore at $60, a third more than main's $202, 2.2 stock runs.
+- **The deeper hole costs the pod nothing more.** Hull lost to charges is 1.0 a bore against 0.9, and no death's last loss was a charge, in either column. The pod hovers clear during the fuse and then drops 4 rows instead of 2, a fall the rotor brakes as any other ([Hard landings](#hard-landings-319-a)). A pod left sitting on the blast takes its 20 hull and then falls the 4 rows, a landing that costs 1.2: 21.2 hull in all. So the hull guard now counts the drop (below, Rules kept), and `BlastingChargeTest` and `ShapedChargeTest` hold it over a full 4-row and 12-row hole with nothing under the pod: refused at the guard, survived 0.05 over it. One `BlastingChargeTest` case still props the pod on planks, to count the blast's 20 alone.
+- **A few more unlined bores step aside.** 11 of 100 against 8; in the lined column fewer do (7 against 13). The bot sidesteps when a charge is refused, and in these runs a pod with hull at or under 20 was refused one (the guard is now 20; the runs were not repeated for it); unlined, almost every bore is burning in lava by then. The cause of the 3 was not traced.
+- **The deeper charge helps the lined shaft.** With the tier 2 liner and sounder, 78 bores of 100 reach layer 2 against 71, 22 die against 29 (crust deaths 5 against 11), and the pod loses 34 hull a bore to charges against 40, in 10,118 ticks against 11,174. Fewer fuses means fewer hovers of a heavy pod, and the hole is no wider, so the liner rings no more air: its rack never ran dry. The width the liner punished at #509 stays out; the depth it does not mind is the size the charge grew in.
+- **The runs that cost.** Every charge of these runs was set at $80, the first price tried; the counts do not read the price, and the $60 costs are the measured counts times $60.
+
+**The cave-in shake (A).** Its charter and PvP rules are unchanged: a blast shakes the roof over a person on foot of the blaster's charter, or anyone where the server allows PvP, never a person in a seat. Its reach now scales with the blast: `CaveIns.blasted` takes the volume the blast broke (for a charge, the box round the cells it cleared, or its whole volume when it cleared none; for dynamite and plastic, their cube), and the 12 blocks of `shakeReach` count from that volume's edge, not its middle. A dynamite blast so reaches 13.5 blocks from its middle along an axis, a plastic one 14.5, a blasting charge's column 12 from each of its sides and 12 under its bottom row, which is 3 rows deeper than before. That reads right: the roof shakes where the rock broke, and a bigger blast breaks more. The bolt driver's pacing (`BoltDriverPacingTest`) blasts a point and is unchanged. `BoltDriverTest.aBiggerBlastShakesFartherBecauseTheReachIsCountedFromItsEdge` pins it: a person beyond 12 of a plastic blast's middle and within 12 of its edge is shaken, one beyond 12 of its edge is not.
+
+**Harder than main.** Every explosive costs more, so the default build pays more for the same clearing: dynamite a fifth more, plastic a third, a straight layer 1 shaft a third more ($202 to $271 measured), and a thick Company Rock column in layer 2 60% more ($100 to $160, for 12 rows instead of 8). Unpacked, the early game still affords its first stick from its first run ($120 of $124), and a first charge from half a run. Sidestepping Company Rock stays free.
+
+**Rules kept.** A charge is never a suicide button for a pod left sitting on it, counting the drop to the bottom of the hole it opens (a cavern already below that is the pilot's to sound, as under the drill's last slab): it is refused at a hull no more than the blast's 20 plus the hard landing of that drop (21.20 for a blasting charge; up to 54.65 for a shaped charge over a full 12-row column; [Setting it](#company-rock-and-the-straight-shaft-509-a)), and the action bar warns to climb clear. Before, the guard was the blast alone. A drop of 3 rows or less lands under the hard-landing speed, so a charge that digs that little was safe, but a shaped charge over a full 12-row column could wreck a pod with up to 54.65 hull. So the guard now counts the drop. A blast does not gather ore: ore in a volume is destroyed, as before. Dynamite and plastic skip Company Rock.
+
+**Knobs.** `RepairTuning` `dynamiteRadius` (1), `plasticRadius` (2), `chargeDepth` (4, was 2), `shapedDepth` (12, was 8); `ThrownKitTuning.Charge` `depth` (1, new: it shared `chargeDepth` before); `CaveInTuning.shakeReach` (12, from the blast's edge); the prices in `Consumable`; `EconomyAffordabilityTest.STRAIGHT_SHAFT_RUNS` (3, was 2).
+
+**Pins.** `ExplosiveTiersTest` (the ladder), `EconomyAffordabilityTest` (the bands, the straight shaft, the shaped charge's pair, the bite), `RepairStationTest` (the prices and the dynamite's and plastic's cubes), `BlastingChargeTest` and `ShapedChargeTest` (the charges' volumes), `ThrownKitTest` (the thrown charge's volume), `BoltDriverTest` (the shake from the edge). Evidence: the `explosive-tiers` scenario cuts each hole open.
+
+**Open questions.**
+- A pilot who wants a cell-for-cell bigger hole than plastic, with Company Rock in it, has none: the charges are held to the bore by the liner. A later rung could be a charge that clears the plastic's cube and Company Rock, sold deep, where a chamber is a camp and not a shaft.
+- Dynamite clears one slab under a pod's feet and plastic two, so neither is a way down a shaft. A pilot who buys one to get down learns that from the hole; the handbook's spec sheet says "cube" and the size, not where the cube sits.
+
+## Explosives without a resting pod: dropped in flight and set by hand (#1644, #1656, A)
+
+**Problem.** At the friends playtest (2026-11-27) the user asked for two things the charges could not do. A pilot in flight had no way to blast below: the charges were refused in the air, and dynamite in the air cleared only the air round the pod. And a person on foot could not use a blasting charge at all, though the hand stage of clearing a blockage (SPEC section 10, "climb out and plant explosives") always meant one. [ADR 0126](../adr/0126-explosives-drop-from-a-flying-pod-and-charges-are-set-by-hand-on-foot.md) records the rules; the user's picks are the 2 second fuse from landing, that a pod hovering in reach takes the hit, that both placing and throwing work on foot, and that a thrown charge sticks to walls.
+
+**One blast.** Each new way builds a `ChargeSite` from the face the charge sticks to and burns the pod's `PodCharge.Fuse`, so the joints widen, the blast and the cave-in are the pod's, and the refusals (`PodCharge.whyNot`) are the pod's too. `LooseCharges.siteFor` is the only new geometry:
+
+| Charge | Dropped (lands on a floor) | Set by hand on a floor | Set by hand on a wall |
+|---|---|---|---|
+| Blasting charge | 2 x 2 bore square from the struck block toward +x, +z, 4 rows down | the same | 2 x 2 face opening upward from the struck block, 2 slabs in |
+| Shaped charge | Company rock runs of that square, up to 12 rows | the same | runs along the facing, up to 8 slabs |
+| Dynamite / plastic | natural rock in the 3 x 3 x 3 / 5 x 5 x 5 cube round the cell over the floor | the same | the cube round the cell in front of the wall |
+| Thrown charge | (thrown only) the 3 x 3 under it, 1 row | (thrown only) | the 3 x 3 face round the struck block, 1 slab in |
+
+**Dropped (#1644).** The charge leaves from under the pod with the item's sprite and the charge's sound, falls as a thrown item does, and sticks to the first face it reaches. Its fuse, `dropFuseTicks` (2 s), starts when it lands. The bar says how high to climb: "Charge dropped: CLIMB 3 blocks over where it lands" (5 for dynamite, 6 for plastic, whose cubes stand 2 and 3 rows over the floor), then on landing the climb left from where the pod is ("Charge landed: CLIMB 1 block more", or "you are clear"), and counts down. A pod still in reach when it goes off takes the hit; its pilot does not, shielded by the pod. As from the seat, a pod with no more hull than the blast (20) is refused the drop. A pod a hair over its slab counts as flying, so its charge lands right under it, behind that guard. A charge lost before it lands (out of the bottom of the world, an unloaded chunk) goes back in the pack. The cave-in a drop shakes is its pod's charter's, as a seated charge's is. Where the pod's charge would be refused, a dropped one fizzles, says why, and goes back in the pack, as a drowned flare does (A): the pilot could not see the floor it landed on, and a lost $160 for a guess would teach nothing the line does not. Lava, structures and lining are untouched as always.
+
+**Pacing, measured.** `DroppedChargeTest` drops plastic, the tallest blast, from a stock Mole hovering 2 rows over the floor and holds the rotor: the pod is 9.1 rows up when it goes off, clear of the 6 it needs, and takes nothing. A Mole climbs at up to 0.35 blocks a tick, so even the plastic's 6 rows take about 1 of the 2 seconds. Modelled, not measured: a laden pod climbs slower, and one too heavy to lift should not drop over its own feet.
+
+**Set by hand (#1656).** A right click on a floor or a wall sets the charge there (`ConsumableItem.useOn`), refusals keep it, and the fuse is the pod's 3 s. The face is the Mole's 2 x 2 bore square, laid toward the positive ends of the face's two axes (A): on a wall a click at the foot of the wall opens a 2 x 2 hole a person walks through. The bar names the way and the distance from the charge, as the pod's lines do, counting a cube's reach past the face: "Charge on the floor: GET 3 blocks from the charge", "Charge on the wall: BACK AWAY 3 blocks from the charge" (5 for dynamite, 6 for plastic). A charge on the underside of a block is refused: no charge bores up. Dynamite and plastic come too (A): the cube is the same code, and on foot they clear plain rock a hand tool takes a minute a block on, at a price that is no shortcut.
+
+**Who is hurt (A).** A loose charge hurts by the thrown charge's rule, not the seated one: pods the setter's charter may use, and people in reach, never fatally, the setter and their crew always and others where PvP is on. A seated charge still hurts every pod in reach. A loose charge has no pod to hold it to a shaft; a charge on foot is a fighting tool too, and the thrown charge's rule is the one written for that.
+
+**Ladder.** By hand on foot is the first rung of clearing a blockage (SPEC section 10); the drop is the pilot's way to blast below without landing; the charge launcher (layer 4) fires the same charges from the seat at range.
+
+**Taught.** The handbook's controls page "Charges: flying, on foot", after "The Mole: blasting": "Flying, [use] drops it: climb before it blasts", "On foot, [use] it on a floor or wall, then run", "A thrown charge sticks". The spec sheets of the four explosives say they drop in flight and are set on foot; the thrown charge's says it sticks.
+
+**Knobs.** `RepairTuning` `dropFuseTicks` (40), `looseWidth` (2); the depths, fuse and reach are the pod's. **Tests:** `DroppedChargeTest`, `HandChargeTest`, and `ThrownKitTest` (a charge sticks to a wall).
+
+**Open.** Whether a dropped charge should be steerable (a pilot moving sideways throws it forward), and whether the charge launcher replaces the drop at layer 4.
 
 ## The Kells' shaft (#716, A)
 
@@ -1971,29 +2137,29 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 
 **The draw.** Each layer's floor is a boundary. One hash of the world seed and the boundary's own Y (the lowest row of its crust) decides it, and about a third come out grained (`grainDecoyChance`). The Y is the identity, not the band's place in the list: the bands are fixed in Y, so a band added anywhere redraws no other boundary, and no chunk is asked: every chunk reaches the same answer. A chunk pass (`GrainedCrustPass`, a placed feature of the unbuilt-depth biome, which every column of the campaign world holds) swaps the breach crust that the material rule lays for the grained crust where the draw says so. The grained crust takes the breach crust's place in the floor rows, so it carries the same hardening (#1110 below): bedrock's blast resistance, immovable, and wither- and dragon-immune.
 
-**Layer data.** A `deepcharter:bands` layer takes `floor_crust`: `draw` (the default), `normal` or `grained`. A seam's layer sets `grained`; the first breach (layer 1 to 2) sets `normal`, because handbook chapter 8 teaches it. Layer 2's floor is `normal` until layer 3's band gives it a boundary to draw for (#1022, waits on #972), so nothing in the live game is a decoy yet.
+**Layer data.** A `deepcharter:bands` layer takes `floor_crust`: `draw` (the default), `normal` or `grained`. A seam's layer sets `grained`; the first breach (layer 1 to 2) sets `normal`, because handbook chapter 8 teaches it. Layers 2 and 3 say nothing of their floors, so both are drawn, and only layer 1's floor is `normal`. No seam's layer data exists yet (seams are #217), so nothing sets `grained` in the shipped data.
+
+**The rules a grained floor keeps.** A grained floor is as hard to get through as a breach crust, or a player could skip the breach by picking through it. A hand tool treats it as a pod-only block at the same cost (`HandBreak`, ADR 0069), a charge does not open it (it is not Company rock or natural rock, and it has bedrock's blast resistance), and the drill refuses the last layer's floor whichever crust it is (`PodDrill`), so the protection never depends on the last floor's layer data. A drill bores a grained floor above the last layer as any rock, with none of the breach crust's hull damage.
 
 **Ladder.** None: a decoy is the same block with the same rules as a seam, so no counterplay tells them apart. A decoy that squeezes less would give the seam away.
 
 **Trade-offs.** A decoy costs the player nothing they would not pay at a seam, but it is a crust that the drill must bore straight down through, and one a pod cannot park on. The drill takes no crust hull damage through a grained crust (that is the breach crust's), only the squeeze if the pod stops. A generated grained crust next to fluid already in the world is not flagged changed (worldgen sends no neighbour update), so it absorbs only once that fluid flows; crust rows are rock-sealed in practice.
 
-**Knobs.** `grainDecoyChance` (1/3). **Open questions.** Whether the crust of the last layer (nothing below it) should be refused to the drill as the breach crust is: a grained one is not, today.
+**Knobs.** `grainDecoyChance` (1/3). **Open questions.** None.
 
 
 ## Company rations (#838, A)
 
 **Problem.** A new player's first playtest found no food anywhere and starved before reaching the first crop. The surface has no animals or plants, and the first terminal repair takes real time.
 
-**The answer.** The Company feeds its hands, in four sources and one renewable one. All of it is free: no money, no charter state.
+**The answer.** The Company feeds its hands, in five sources, two of them endless (the canteen and stalk mash). All of it is free: no money, no charter state.
 - **Starting tins.** Every player is given 3 Company rations once, with the handbook on first join. A ledger on the player (`ColonyRations.LEDGER`, kept on death) records it, so a later join, a death or a respawn gives none.
 - **Ore cars.** Each ore car on the colony's track holds 2 tins, a one-time find for whoever opens it first. The car's block state `looted` stores it (the world holds only the block), and a looted car is drawn without its heaped ore. A later use says it is empty. Per car, not per charter or per player: it is a find, the cars are few, and the crew shares it.
-- **The canteen.** A dispenser in the Lamp and Pick gives each player 1 ration per in-game day (the overworld clock over 24,000 ticks), tracked per player in the ledger, so it holds across restarts. A second use the same day is refused. It gives no light, so the bar stays a dark room.
+- **The canteen.** A dispenser in the Lamp and Pick gives a ration on every use, with no limit and no record (#1439: one a day was too little for a hungry player, and the limit stopped no problem). It gives no light, so the bar stays a dark room.
 - **Crates.** A salvage crate holds one ration one time in four.
 - **Stalk mash.** A fungal stalk cooks into stalk mash on a campfire (30 s) or in a smoker (5 s). It fills little (3 hunger, little saturation), so a ration is better, but it never runs out. The furnace still turns a stalk into charcoal (the campfire's fuel), so the recipes do not clash.
 
-**Daylight cycle off.** With the daylight cycle off the overworld clock stands still, so the canteen serves each player once until the clock moves.
-
-**Trade-offs.** The ration fills as much as bread (5 hunger, 4 saturation) and a stack of them keeps, so a dig is feedable. A crew cannot pool the canteen: it is one ration per player a day. Starvation is slow, so no one is forced to the canteen at once.
+**Trade-offs.** The ration fills as much as bread (5 hunger, 4 saturation) and a stack of them keeps, so a dig is feedable. Food is free at the colony, so hunger costs a trip back to the Lamp and Pick, not money: the pressure is how far a dig runs from the canteen and how many tins it carries.
 
 **Knobs.** `ColonyRations.STARTING_RATIONS` (3), `OreCarBlock.TINS` (2), the crate's `p` (0.25) in `salvage_crate.json`, the food values in `ColonyRations`, the cooking times in `stalk_meal_*.json`.
 
@@ -2117,9 +2283,11 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 
 **Knobs.** `SonarTuning.noiseBlocks` (48) is the radius, `lureTicks` (200) the hold; the tags are the signatures. **Open questions.** Should a ping also wake things that are not the Sleeper's? (CREATURES.md says the sonar burst does.) Neither is built.
 
-## The first tank and the Company recovery (#963, A)
+## The first tank, and no Company recovery (#963, #1430, A)
 
-**Problem.** The third playtest: the first pod "can only dig like 10 blocks before it runs out of fuel", then sits dark at the bottom of the shaft. The burn rates came from the original's per-second values (0.063, 0.19 and 0.32 L/s on a 10 L tank), but our drill takes 2.4 s a block in layer 1 (24 ticks of stone, slowed by depth, plus the pod's settling), so the same seconds bought far fewer blocks. Nobody had measured a tank in blocks. And a pilot who ran dry, broke and alone had no way out at all.
+> **Superseded in part by [#1596](#fuel-lasts-30-shorter-and-the-tank-ladder-is-flatter-1596).** The burn rates, the minutes a tank lasts ("four minutes" below is now three) and the trip table here are #963's. The no-recovery rule stands.
+
+**Problem.** The third playtest: the first pod "can only dig like 10 blocks before it runs out of fuel", then sits dark at the bottom of the shaft. The burn rates came from the original's per-second values (0.063, 0.19 and 0.32 L/s on a 10 L tank), but our drill takes 2.4 s a block in layer 1 (24 ticks of stone, slowed by depth, plus the pod's settling), so the same seconds bought far fewer blocks. Nobody had measured a tank in blocks. And a pilot who ran dry, broke and alone had no way out at all: #963 first answered that with a Company recovery, which #1430 took out again (below).
 
 **Measured** (`PodFuelTripTest`: the real stock pod, the real drill and a scripted pilot's inputs, in plain layer 1 stone; the pad is the top of layer 1, so a trip starts with the braked fall to the stone).
 
@@ -2142,18 +2310,100 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 
 **Harder or easier.** Easier on the first hour (a first tank carries a real trip), and about 10% easier on money per run. Nothing is harder.
 
-**The Company recovery.** A pod stranded with a pilot aboard starts a clock (one versioned attachment, `company_recovery`, holding the game time it began; the HUD reads the time left from it). The HUD shows `WINCH IN 58s  FEE $30  REFUEL TO CANCEL` (the fee is for the layer the pod is in), and the pilot gets one short overlay line when the pod strands ("Stranded: winch in 60s, $30. Refuel to cancel"), another when the crew has come ("Winched home. Fee $30", or the short form with what was paid), and the lines are width-checked against the narrowest GUI (`PodRecoveryHudClientTest`). A minute later, if the pod is still dry, the crew hauls pod and pilot to the colony (`Teleports`, the machinery of the emergency teleporters) and leaves a litre of fuel to drive to the pump. The rule is [ADR 0073](../adr/0073-the-company-winches-a-stranded-pod-home-for-a-fee-that-the-hull-pays-when-the-account-cannot.md). The fee is settled before the pod moves (spent first, refunded if the landing is blocked), the landing is within 6 blocks of the pad with the world spawn as the fallback, and an unreadable clock is read as no wait and rewritten, so the net never switches off. It costs, every time:
-- The minute in the dark, with a fuel item, a reserve tank or a friend's fuel ending it early. The clock stops when the pod has fuel again.
-- $30 a layer deep (layer 1 $30, layer 2 $60), taken from the pod's owner charter (the pilot's, for an unowned pod) up to what the account holds. The account never goes negative ([ADR 0007](../adr/0007-charters-are-one-versioned-saved-data.md)), so there is no debt: what the account cannot pay is taken from the hull at the repair station's $1 a point, so money and hull cost the same, and never below 10 hull so the rescue cannot wreck the pod. A dry, broke, solo pilot comes home with 70 hull from layer 1, 40 from layer 2 and 10 from layer 3 on (`CompanyRecoveryTest`).
-- The ore in the bay, which stays where the pod stopped as spilled ore (nothing mined teleports, SPEC section 11) that lies about 32 minutes (vanilla's `setExtendedLifetime`), so a full bay is a trip back down to fetch it within half an hour. A seated pilot cannot move ore out of the bay (the cargo screen is read-only), so there is nothing to carry out.
+**No Company recovery (#1430).** #963 shipped a Company winch crew: a minute after a pod stranded with its pilot aboard, the crew hauled pod and pilot to the colony for $30 a layer, with the hull paying what the account could not ([ADR 0073](../adr/0073-the-company-winches-a-stranded-pod-home-for-a-fee-that-the-hull-pays-when-the-account-cannot.md)). The user took it out after the friends-server playtest: a paid rescue makes stranding too easy ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). There is no rescue, free or paid, and no guaranteed way out in its place. A stranded pod stays dark where it stopped until it is refuelled (a fuel item or a reserve tank) or a crewmate tows it home; the pilot can also leave it and come back with fuel, where the shaft allows. #963's case, a solo pilot dry at the bottom of a shaft with nothing, can now cost the pod and its ore. Not getting stuck is the player's job, and that is the mechanic.
 
-**Trade-offs.** Cheaper than a tow (no second pod) and dearer than a refuel ($30 to $60 and a minute against $10), so carrying fuel is still right and the beep is still an order. The ore loss is the real cost for a pilot with a full bay, the hull for a broke one. The reserve tank's 25 L is now 2.5 tanks, and 14.7 minutes of the first trip's mix: a reserve is a whole second trip, which is what it is for, and its $100 price is under a stock layer 1 run.
+**Amended for #1434: a parked pod burns nothing.** The user's call (2026-11-25, from a playtest): the idle burn runs only while a player is aboard, pilot or passenger. A pod with nobody aboard burns no fuel, so a pod left at the pad, in a shaft or under tow keeps its tank; on a tow the tower burns its own fuel, as before. A pilot who logs out takes a solo pod with them, so it burns nothing; with others aboard, the pod burns for them. Only the burn stops: the pod stays powered, and these side effects are accepted: a parked pod with a lights part keeps lighting its area indefinitely, which suppresses vanilla mob spawns nearby and lifts the dark for `Tally.draws(Player)` near it; the tether winch stays free while the pilot is out on foot, which is what the tether is for (park at a shaft top and winch back up at no cost); creatures are unaffected, because `LamplessFigure.draws` and `Tally.draws(pod)` need a player rider. Fuel is still the clock of a trip, because a trip has someone aboard. Pin: `PodCargoFuelTest`.
 
-**Knobs.** `RecoveryTuning` (`delayTicks` 1200, `feePerLayer` 30, `minHull` 10, `splashLitres` 1, `scatter` 6, `spill` extended), `PodTuning.Fuel` (the three rates), `PodRockBiteTuning.fuelMultiplier`, `EarlyRunModel.PRICING_RUN_TANK_SHARE`.
+**Trade-offs.** The fuel clock now has teeth: the beep is an order, and the retune above is what makes it fair, since a first tank carries a real trip and the tone leaves four times the climb home. The reserve tank's 25 L is 2.5 tanks, and 14.7 minutes of the first trip's mix: a reserve is a whole second trip, which is what it is for, and its $100 price is under a stock layer 1 run. Co-op pays: a crewmate with a tow cable or a fuel item is the only rescue there is.
 
-**Pins.** `PodFuelTripTest` (the tank in the pilot's units, the beep, the ladder), `CompanyRecoveryTest` (the fee, the hull share, the clock's clearing paths, the real minute, an unreadable clock, a refused landing), `PodRecoveryHudClientTest` (the countdown line).
+**Knobs.** `PodTuning.Fuel` (the three rates), `PodRockBiteTuning.fuelMultiplier`, `EarlyRunModel.PRICING_RUN_TANK_SHARE`.
 
-**Open questions.** Whether a hauled pod should also owe a "parking" fee at the pad; whether a second pod in reach should be able to answer the call before the crew (the tow line already does). Neither is built. The ownership rule: the crew moves a pod only for the pilot aboard it and charges only the pod's owner charter, so it never moves or charges anyone else's.
+**Pins.** `PodFuelTripTest` (the tank in the pilot's units, the beep, the ladder). `PodAttachmentTest` loads a pod saved with the old recovery clock and checks it is dropped.
+
+## Fuel lasts 30% shorter, and the tank ladder is flatter (#1596)
+
+**Problem.** The friends playtest (2026-11-27): one stock tank almost got a pod through layer 1 (93 of its 98 blocks of stone), and with the tier 2 tank "a deep mining trip needs no thought about fuel at all". The user's decisions: in game chat (2026-11-27), keep the stock tank at 10 L but make it last as long as 7 L did (the burn is 1 / 0.7 times higher); on the issue (2026-11-28), on top of that, flatten the tank ladder so tier 2 no longer makes fuel a non-issue, starting from 10, 13, 17, 22, 30, 45 and 65 L for tiers 0 to 6 (was 10, 15, 25, 40, 60, 100 and 150 L). Those sizes are kept: the first trip still comes home and every tier still gains at least 1.25x over the one below. So a stock tank lasts 70% of its old time, and a bigger tank lasts 70% of what its new, smaller litres lasted before (tier 2: 5.1 minutes of the mix, was 10.6).
+
+**The change.** `PodTuning.Fuel`: 0.009, 0.027 and 0.046 L/s (idle, moving, drilling) become 0.01286, 0.03857 and 0.06571. `UpgradeTuning`: the tank track's litres. Nothing else in `src/main` moves except the Company rock cutter's multiplier (below).
+
+**Measured** (`PodFuelTripTest`, #1594's speeds, the stock Mole, plain layer 1 stone; the same script before and after).
+
+| Row | Before | After |
+|---|---|---|
+| Straight bore on one stock tank | 93 blocks, 230 s, then stranded | 66 blocks, 160 s, then stranded |
+| First trip: 40 blocks down, a side tunnel at 20 and at 40, home on the rotor | 156.7 s, 6.1 L burned, home with 3.9 L (39%) | 156.7 s, 8.8 L burned, home with 1.2 L (12%) |
+| What a stock tank of that mix lasts | 4.2 min | 3.0 min |
+| Climb home from 40 blocks down | 0.48 L in 18 s | 0.69 L in 18 s |
+| Low-fuel tone (21%, 2.1 L) | 4.3 times the climb home | 3.0 times the climb home |
+| A full tank, idle, driving, drilling (tier 0) | 1,111 s, 370 s, 217 s | 778 s, 259 s, 152 s |
+| Tank tiers 1 to 6, minutes of that mix | 6.4, 10.6, 17.0, 25.5, 42.5, 63.7 | 3.9, 5.1, 6.5, 8.9, 13.4, 19.3 |
+| Reserve tank (+25 L) with a stock tank | 14.9 min | 10.4 min |
+
+All rows are measured. Each tier's gain over the one below is now 1.3x to 1.5x (was 1.5x to 1.7x, 1.5x to 1.6x above): `MIN_TIER_GAIN` in the test is 1.25. The first trip still comes home, but with a thin 12% of the tank: a pilot who turns round at the low-fuel tone has 3 times the climb home left, and a pilot who ignores it is stranded sooner. Pins: a stock tank drills 60 to 75 blocks and 125 to 190 s (so it no longer nearly gets through layer 1), the first trip is home with at least 10%, the tone leaves twice the climb home, and the same litres last 70% as long in each activity.
+
+**What it moves in the economy (the decisions).**
+- **Pump price.** Kept at $1 a litre. A trip burns 1.43 times the litres, so a stock layer 1 run's fuel is $1.98 where it was $1.39; the run nets $368 where it netted $370 (surface start) and $452 where $455 (outpost start). Fuel is under 1% of a run, so no part price moves.
+- **The pricing run.** `EarlyRunModel.PRICING_RUN_TANK_SHARE` goes from a seventh to 1 / 4.9 of the tank, so a run is the same trip (the same slabs, 48 and 31) and "runs to afford" keeps its meaning. The model prices a run on the old tank ladder (`PRICING_TANK_LITRES_BY_TIER`): a real pod can make the same trip on a smaller tank, and the user asked for less fuel, not dearer parts.
+- **Tank part prices** are kept ($500, $1,250, $5,000, $25,000, $125,000 for tiers 2 to 6; tier 1 is crafted from 7 iron and 1 copper), so a litre of tank costs about 2.5 to 3 times what it did: tier 2 is $125 for each litre over tier 1, where it was $50. That is the user's point (a bigger tank should matter less), and each tier is still worth its price: tier 1 adds 30% to every trip for a cheap craft, tier 2 adds 70% over stock for $500, under 1.4 stock runs, where engine tier 2 adds 13% for the same $500. Cutting the tank's prices would give it a price list of its own, unlike every other track, and lower the step to the Mole's best tank.
+- **The Company rock cutter** burned 21 times the drilling rate, and now burns 14.7 times, so a bitten slab costs the same litres and about a blasting charge.
+- **Field fuel items** keep their litres (coal 2, charcoal 1, biofuel 3): a litre is a litre of tank, so each item lasts 70% as long as before, like the tank. The measured effect is in the favour of the pump: a pump trip out-earns coal by 16% a minute (it was 11%), because a coal pilot reaches the limit after 21 trips where it was 30.
+- **Soot and limp thresholds** keep their litres (grace 3, limp 12, a scrape leaves 11): soot is per litre burned, so a trip fouls the engine 1.4 times faster, a coal pilot is serviced every 7 trips where it was every 10, and the free scrape is as before. This is harder on solid fuel and was left because the stock trip still reaches the limit only after several trips, and the pump is the answer to it.
+- **The return gauge** (the low-fuel tone) stays at 21%, which still leaves 3 times the climb home from 40 blocks and 2.1 L, the whole climb from the bottom of layer 1.
+- **Tank refills for a one-way bore of layer 1** (`EconomyAffordabilityTest`): 29 L (was 20 L), so 3, 3, 2, 2, 1, 1, 1 tanks by tier (was 3, 2, 1, 1, 1, 1, 1).
+
+**Harder or easier.** Harder on fuel, deliberately: a stock tank is 30% shorter, tier 2 is 17 L (was 25), and every tier above is smaller. Money is as it was.
+
+**Knobs.** `PodTuning.Fuel` (the three rates), `UpgradeTuning` (the tank litres), `PodRockBiteTuning.fuelMultiplier`, `EarlyRunModel.PRICING_RUN_TANK_SHARE` and `PRICING_TANK_LITRES_BY_TIER`.
+
+## Overgrowth (#974, A)
+
+**Problem.** The Fungal Hollows are the Sleeper's growth, and a bore is a hole in it ([CREATURES.md](../CREATURES.md#overgrowth)). A hazard that is not a mob and needs no new sensor: leave a bore alone and it heals over. It must read before it costs, never trap anyone, and never take a block a player built (SPEC section 10: hazards never delete player-built blocks).
+
+**What it does.** A bore that nobody visits grows over with the `overgrowth` block, from the walls inward, a few cells at a time. It is a soft full block with no drop.
+
+**The look (A).** Growth, not a cube set in a hole. The block is damp, dark moss in the layer palette: clumped greens (the `moss` ramp), dark pits, pale tufts and a ragged border so neighbouring cells merge into one mat. It is one id with a weighted blockstate over five textures chosen by position, three moss and two with a pale mould colony (a soft round bloom with a fuzzy halo, the `mold` ramp), so a bore's lining reads as patches. Round it goes a film, `overgrowth_veneer`, a vanilla multiface block (as glow lichen is): a thin cutout layer on the faces of the rock, so the growth seems to creep over a surface. The film glows faintly in the dark, as a warning: its models give the faces a `light_emission` of 6 (out of 15), so it is drawn that bright in the dark, but it gives no block light (the block's light level is 0), so it lights nothing, not the bore, the pod or a mob spawn. The full `overgrowth` block does not glow.
+
+| Where | What the film does |
+|---|---|
+| Ahead of the fill | A pending bore cell that a pass weighs but does not fill gets film on its rock faces, about a third of them bare. The growth front shows on the walls before the plug arrives, which is the warning |
+| Round a plug | When a cell grows, each air cell within 2 of it takes a film with a chance that falls with distance (`spillNearPercent` beside it, `spillFarPercent` further out), fixed by the cell: partial and ragged round a closed mouth, never a frame |
+| On a roof | A film on the face of a ceiling hangs 6/16 of a block of strands (crossed cutout planes inside the cell, so vanilla lights them as an air cell, not as a black quad of the opaque block) |
+| Variation | Each face picks moss or mould (4 to 1) by position through the blockstate |
+
+The film has no collision, breaks at once by hand or by the drill, drops nothing, blocks no light, has no rating, and has no item. It needs no state of its own: a check every `filmCheckTicks` removes it (leaving water if it was waterlogged) unless growth stands within `filmReach` of it, or it is a pending bore cell of a chunk unvisited for the delay. A film never retreats because of a chunk it cannot see: an unloaded cell in reach counts as held. It counts as air to a cave-in and to the roof-bolt driver (a thin film is no roof and does not fill the cell under one), and a block is placed into its cell like glow lichen. So a cut plug takes its film within 2 s, and a visit takes the film ahead of the fill (but not what standing growth still holds). The film is placed only where growth could be: inside the hollows biome tag, and never within `holdReach` of a lining block. The closing rules and timings of the growth are unchanged.
+
+| Situation | What happens | Counterplay |
+|---|---|---|
+| A bore goes unvisited for 5 minutes | The film starts: the cells that touch rock fill first, then the cells that touch the film | Come back before it closes, or line it |
+| A player stands within 32 blocks of the bore | Nothing grows, and the clock starts over | Visiting is the cheapest counterplay |
+| A pod or a player stands in a cell | That cell is skipped | None needed: it never walls anyone in |
+| A lining block (slag brick) is within 2 blocks of a cell | That cell never grows | Line the shaft |
+| A placed block (a liner, a slag brick, a torch, a floor) is in the way | It is never replaced: growth only fills air | None needed |
+| The cell is outside a `fungal_hollows` biome | Nothing grows | None needed |
+
+**The ladder.**
+1. By hand: cut it on foot. It has no tool requirement and a hardness of 1 (stone is 1.5): 1.5 s with an empty hand, a quarter of a second with an iron axe (it is in `mineable/axe`). It drops nothing.
+2. The drill: re-bore it. The drill goes through at the speed of the soft block and burns **3 times** its fuel while a slab with growth in it is under the bit, as the Company rock cutter does. A slab of growth costs about twice the fuel of a slab of stone (hardness 1.0 against 1.5 is 2/3 of the ticks, at 3 times the rate; the drill test pins the ratio). It stacks with the Company rock cutter's multiplier on a mixed slab (both burn their extra: 1 + 2 + 2 = 5 times). A pod with no power never reaches the extra burn: the drill returns before it. So a long unvisited shaft is a real bill, and a pod that comes back early pays nothing.
+3. Mastery: lining a shaft keeps it open for good. A lining block within 2 blocks of a cell holds that cell open, so a brick every 5 blocks of shaft is all it takes, and the brick never wears. It is a reason to carry bricks into a dig that has no lava: the lava ladder already makes slag brick the lining, and the Hollows give it a second use.
+
+**What a bore is (A).** An air cell that a pod drill or a hand cut out of natural rock (the tag `natural_rock`), the surface's waste rock (dirt), Company rock (the tag `undiggable`; it is not in `natural_rock`) or growth. Breach crust is cut through `BreachService`, not this path, and does not make a bore. A mark is pending until growth fills the cell (or a placed block does); cutting the growth marks it again. A chunk with no pending mark is not tracked. The drill and the hand-break event mark the cell in an attachment on its chunk, only when the cell is in a hollows biome, so a world with no hollows biome (the layers above, whose zones are not in the tag) never writes anything and pays nothing. The tag `deepcharter:fungal_hollows` lists the three zones of layer 3 (garden, spore fields and quiet). Why not "any air next to rock": it would close natural caves too, which are the layer's own space, and the Drifters live in them. Why not a scan of the drill's path: a cell mark is the same cost, survives a tow or a respawn, and says exactly what to regrow.
+
+**Visits (A).** A player who is not a spectator (creative players count as visitors) within `visitRadius` blocks (3D) of any bore cell of a chunk visits the chunk; a pod counts through its pilot. The chunk keeps one last-visit time, written at most every 30 s, so a chunk is saved when a visit is stamped and when growth fills a cell, not every tick. An empty parked pod does not hold the growth back: it would need an entity query on the tick path (m2-rules.md), and the pod itself is safe, since growth never fills a cell an entity is in. Growth only runs in a chunk that is loaded and ticking, as random ticks do.
+
+**Never traps (A).** The player who could be walled in is within the radius, so nothing grows near them; a player who is not in the level (logged out) is not: leaving counts as a visit, and joining clears the growth from the feet and head cells, which stay pending; an entity in a cell stops that cell; the drill bores growth; a hand cuts it. A parked pod can be boxed in by growth above it, and then the pilot cuts it from the seat's side on foot: that is rung 1.
+
+**Sensed (A).** The film is the warning: moss cells show on the walls long before a bore closes (the 3 x 3 bore below takes 2 minutes to close from the first cell), and a growth cell sheds a spore into an open side now and then. The film on the rock ahead of the plug means a bore is closing, and it clears once the bore is visited again (a visit takes the film ahead of the fill, not what standing growth still holds).
+
+**Knobs (`OvergrowthTuning`).** `delayTicks` (6000, 5 minutes), `visitRadius` (32), `passTicks` (100), `cellsPerPass` (3, for the whole chunk), `holdReach` (2), `visitStampTicks` (600), `maxLooks` (48, the cells one pass weighs: a chunk of thousands costs a scan of its keys and 48 block reads). Chunks pass on their own tick of the 100, by chunk hash, `drillFuelMultiplier` (3), `hardness` (1.0). The film: `filmReach` (2, how far it spills from a grown cell and how near growth must stand to hold it), `filmCheckTicks` (40), `spillNearPercent` (70), `spillFarPercent` (35), `filmBarePercent` (33, the share of rock faces a filmed cell leaves bare). Data: the biome tag `deepcharter:fungal_hollows` (the zones of layer 3), the block tag `deepcharter:lining` (slag brick), `minecraft:mineable/axe`.
+
+**Pacing: measured.** `OvergrowthTest.theBoreGrowsAtTheMeasuredPace`: a 3 x 3 bore 8 cells long (72 cells), cut in a stone box in a test biome of the tag, with no player near, left to the clock on the real tick path. The test passes only if the first cell grows 6000 to 6100 ticks after the cut and the bore closes within 8 passes of the fewest possible (23 passes). Its log line: `[overgrowth] pacing: first growth 6077 ticks (303.9 s) after the bore was cut; closed (72 cells) 2300 ticks (115.0 s) after the first`. The whole class runs in about 25 s of wall time, the pacing test taking a few seconds of it (the server ticks unthrottled).
+
+| What | Ticks | Time |
+|---|---|---|
+| Unvisited until the first cell grows | 6077 | 5:04 |
+| First cell to a closed bore (72 cells at 3 every 100 ticks) | 2300 | 1:55 |
+
+**Open questions.** Whether the scanner should mark growth (it reads as rock to sonar at present); whether the liner part should ring a shaft with a brick even without lava, so the part that "keeps it open for good" does so with no pilot; the lore name and the Sleeper's reason (the lore session, #12).
 
 ## Drifters and the alarm (#973, A)
 
@@ -2169,6 +2419,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 - **Popping it.** A drifter has 4 health: an arrow pops it, a fist takes four blows. A blow, a projectile or an explosion pops it where it floats; the fall, fire and the void's friends do not. **A pop at range is safe:** the gas is 4.5 blocks round, so a pilot or a person 6 or more blocks off loses nothing. A pop **raises the alarm**; a burst on touch does not (it was not killed).
 - **The alarm.** Killing a drifter rings the alarm of its **zone** (a third of a layer by height, the cut the layer's biomes use; no zone names needed) for **3 minutes** from the last kill (a second kill starts it again, it never stacks). While it rings: a source draws drifters **three times as often**, may have **one more alive**, and the zone's drifters hear **half again as far**. It shows plainly: a deep drone beats every 5 seconds for every person in the zone, a person on foot is told once when it rises (*"The hollows are awake. More will come to the sound of you."*), and the pilot's readout carries *"ALARM: THE HOLLOWS ARE AWAKE 143 S"*.
 - **Cadence and caps.** A *source* is a drilling pod with a person aboard, **once however many sit in it**, plus one for the people on foot who make a noise, together, however many they are. Each source looks every 5 seconds and places a drifter at the chance of its zone: top 0.25 a minute, middle 0.33, bottom 0.5. One source may have 1 alive in its zone (2 under the alarm), so two pods hold two; the zone holds at most **2, 3 and 4** (top, middle, bottom), whatever the sources. No packs, no farming (a kill pays nothing and raises the alarm), no experience, no loot.
+- **Forms (#1204).** Each placement draws one of three forms, a jellyfish, a spore sac or a chain, by weight (equal thirds, `DrifterTuning.Spawn.variantWeights`) from the same seeded source of chance as the place, rolled after it, so the weights never move where a drifter appears (the roll takes one draw, so later rolls in the same tick do shift). The form is synced and changes only the look; the hitbox, the gas and every number above are the same for all three until the sizes follow the drawn bodies (#1203).
 - **The game's switches.** The mod places drifters itself, so it honours `spawn_mobs` and Peaceful: nothing is placed while the rule is off or on Peaceful, and a drifter on Peaceful removes itself. A place is in the source's own zone and in the world's bounds.
 - **Sonar.** Sonar does not exist yet. The entity type tag `deepcharter:sonar_echo/empty_cave` names the drifter as the thing sonar reads as empty cave; the sonar work (#924) reads the tag.
 
@@ -2187,7 +2438,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 | First tell to contact, at the edge of hearing (28 blocks) | about 17 s; 26 s under the alarm (42 blocks) | 27 blocks at 1.6 a second |
 | First tell to burst, already beside the hull | 3.2 to 3.5 s (the tell, 60 ticks) | `aDrifterBurstsWhenAPodDrillsBesideItButNotBeforeTheTell`: 64 to 69 ticks |
 | Hull lost by a pilot who ignores one (sits in the one cloud) | 23.85 of 100 (24 %) | `theGasEatsTheHullOfAPodWithAPersonAboard...` |
-| Hull lost leaving at once (the pod drives 4 blocks a second, the cloud is 4.5 round) | about 0.3 to 3 | the first tick costs 0.15 hull; `the gas had cost the hull 0.30 1 ticks after the burst` |
+| Hull lost leaving at once (the pod drives 4 blocks a second, the cloud is 4.5 round; a sprint at 8 is out in half the time) | about 0.3 to 3 | the first tick costs 0.15 hull; `the gas had cost the hull 0.30 1 ticks after the burst` |
 | Hull lost by a pilot who ignores a chain (alarm, 3 clouds over the same hull) | up to 72 (a wreck is 100) | 3 clouds at 24; the zone holds 2 to 4 |
 | Placements a run, top / middle / bottom zone | 1.00 / 1.33 / 1.99 (expected 1.00 / 1.33 / 2.00) | `DrifterPacingTest`, 20,000 runs each, through the spawner's own roll |
 | The same under the alarm | 3.00 / 4.00 / 5.99 | the same, alarm ringing |
@@ -2195,7 +2446,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 | Drifters a zone holds, one source / two sources / alarm, one source | 1 / 2 / 2 (up to the cap 2, 3, 4) | `driftersKeyOnTheTagAndAreCountedByPodsAndCappedByZone` |
 | The alarm | 3600 ticks from the last kill, 180 s on the readout, ends | `theAlarmShowsDronesAndEnds` runs all 3,600 ticks |
 
-**Priced against the hazards that exist.** Lava is 10 hull a second, for as long as the pod touches it, times the radiator. A gas pocket's blast is 0.05 hull a foot of depth, once: 25 hull at 500 feet, 50 at 1,000. One cloud is 3 a second for at most 8 seconds: less than a gas pocket in the layers the Hollows sit at, a tenth of lava's rate, and a pilot who drives clear takes a few points. The pocket is a surprise; the cloud has 10 seconds of tell and answers to a verb. Chained, it can wreck a pod that ignores it (the CREATURES.md line "can wreck a pod that ignores them, but never in one hit and never without a tell"): one cloud is a quarter of a Mole, never a hit.
+**Priced against the hazards that exist.** Lava is 10 hull a second, for as long as the pod touches it, times the radiator. A gas pocket's blast is 0.164 hull a metre of depth, once: 25 hull at 152 m, 50 at 305 m. One cloud is 3 a second for at most 8 seconds: less than a gas pocket in the layers the Hollows sit at, a tenth of lava's rate, and a pilot who drives clear takes a few points. The pocket is a surprise; the cloud has 10 seconds of tell and answers to a verb. Chained, it can wreck a pod that ignores it (the CREATURES.md line "can wreck a pod that ignores them, but never in one hit and never without a tell"): one cloud is a quarter of a Mole, never a hit.
 
 **Decisions (A).**
 - **The alarm is session-only; no ADR 0077.** The alarm is held in memory, never saved, and the readout attachment is not persistent. A restart forgets up to 3 minutes of alarm. That is the same class as the hold and the fuse (session state), the player loses nothing they could keep (no item, no progress, no account), and the worst case is a calm minute after a reload. Saving it would need a versioned `SavedData` and a decode fallback for a state that cannot be worth a migration. If the alarm ever has to survive a restart (a persistent zone state, the "while nobody is near" visits of #927), ADR 0077 is reserved for that move.
@@ -2252,7 +2503,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 **Problem.** CREATURES section 8 gives on-foot play a bolt driver, a mining roof-bolter that fires bolts and sets roof bolts "against cave-ins". No cave-in existed: SPEC section 11 lists them as a hazard (blocking a stretch of shaft rather than erasing it) and nothing in the game dropped a roof. So the driver's second half had nothing to answer. Both halves are built here: the hazard, small and readable, and the counter.
 
 **The cave-in (`CaveIns`).** The natural rock over a person on foot comes down.
-- It starts when a blast goes off near them: dynamite, plastic explosives, the blasting and shaped charges and a thrown charge all shake the roof over each person on foot within 12 blocks, if the server allows PvP or the person is on the charter that set the blast off (the pod's owner, or its pilot's charter; the thrower's, for a thrown charge), so no crew is griefed by another's blast. `CaveIns.shake` is the call an earthquake or a creature would make later; nothing starts one on its own yet ([ADR 0081](../adr/0081-a-blast-shakes-the-roof-over-a-person-on-foot-and-roof-bolts-hold-it.md)).
+- It starts when a blast goes off near them: dynamite, plastic explosives, the blasting and shaped charges and a thrown charge all shake the roof over each person on foot within 12 blocks (of the rock the blast broke since [#1458](#explosive-tiers-1458-a), so a bigger blast shakes farther; of its middle before), if the server allows PvP or the person is on the charter that set the blast off (the pod's owner, or its pilot's charter; the thrower's, for a thrown charge), so no crew is griefed by another's blast. `CaveIns.shake` is the call an earthquake or a creature would make later; nothing starts one on its own yet ([ADR 0081](../adr/0081-a-blast-shakes-the-roof-over-a-person-on-foot-and-roof-bolts-hold-it.md)).
 - The roof is the first block over their head within 5 blocks, within 3 blocks flat of where they stood, when it is natural rock with air under it. A person in a pod seat is not shaken (the pod is the cover). Rock a person built, Company rock and the grained crust are never a roof.
 - It warns for 60 ticks (3 s, the warning every hazard here gives): the roof creaks every 10 ticks, sheds dust, and the person is told. Then the loose roof falls as falling rock and lies where it lands, so a collapsed stretch is a heap in the tunnel to mine through, not a hole. Rock that would land on a person shatters on them instead (a falling block settles inside the cell of whatever stands there, which entombed them): it hurts by the blocks it fell, 1 health each up to 6, never takes their last health, and leaves no block. Rock that lands on a snow layer or a plant overwrites it.
 - The roof is read again at the fall: a roof bolt set while it creaks saves what it reaches.
@@ -2302,7 +2553,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 
 **Towing.** With the line clipped, using the tether on a second pod hooks that pod to the first with the tow cable's own cable and rules (`PodTowing`, ADR 0022 and 0049): the charter must be allowed at it, it must be in the tow line's reach, and a pod tows one pod. A wreck is towable. Using it on a towed pod frees it. The person need not ride the tower, so a crew can hook a wreck from the ground and then drive off with it.
 
-**Noise.** A hauling winch reports to `PodTether.NOISE` (position and `noiseRadius` 40) every 10 ticks, and plays a clank. Nothing listens yet: `creature/DrawSources` (#990) is not on main, and #1027 moves the winch's noise there and deletes the event.
+**Noise.** A hauling winch plays a clank and sounds a decoy in `creature/DrawSources` (ADR 0078, #1027) at the pod: `noiseRadius` (40) of pull, renewed every `noiseInterval` (10) ticks and lasting two ticks past the next renewal, so it has no gap. A creature drawn to the drill that asks `DrawSources.noiseTarget` while within that radius is sent to the winch instead, the same way as to a thrown decoy. Stopping the winch or unhooking removes its decoy at once, and a snagged or stalled winch (no clank) lapses within the interval. One entry per winch: a renewal replaces the last, since the pod may have moved.
 
 **Ends.** A clip is a session's: it is not saved, and holds only the pod's UUID. It ends on the next tick when the person dies, boards a pod, changes level, or their pod is removed, unloads or is wrecked; a person who reconnects starts free.
 
@@ -2318,13 +2569,13 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 
 **Problem.** CREATURES section 8 gives the operator flares, decoys and charge rounds, and a crew on foot has nothing: the Hush's solo answer is "fused charges and thrown decoys on timers", the Great Listener's is "set a decoy, plant, retreat", and the Retained on foot are kept off by a light in hand, which is also the thing a person needs both hands for. The kit is the operator's rounds by hand, and every throw is bought (pillar 1).
 
-**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept. It flies like a snowball and lands on the top face of a block; a wall or a creature turns it back and it drops.
+**The three.** Each is a consumable the repair station sells, used from the hand on foot. A throw from a seat is refused and kept. It flies like a snowball. A flare or a decoy lands on the top face of a block; a wall or a creature turns it back and it drops. A charge sticks to the face it hits, wall or floor, and blasts into it ([#1656](#explosives-without-a-resting-pod-dropped-in-flight-and-set-by-hand-1644-1656-a)); a ceiling or a creature turns it back.
 
 | Item | Lands, then | Reads as | Costs |
 |---|---|---|---|
 | Flare | stands a burning light block for 90 s | real block light, so every rule that reads block light sees it (the natural spawn, the Retained on foot at block light under 3); and a pod or a person on foot within 10 blocks counts as lit from the tick the flare lands, while the block stands, so neither draws a Retained: the light engine publishes the block's light a tick or more later, and the person is not left open till then (#1073). A flare that finds no footing (water, a solid cell) goes out and comes back to the thrower | $12 |
 | Decoy | rings a bell every second for 45 s | a noise source: `DrawSources.noiseTarget` hands a creature within 40 blocks the decoy instead of the drill. Drifters (#918) steer at it, and it is on sale | $25 |
-| Charge | burns a 3 second fuse, then blasts | the pod's blasting charge, through `PodCharge.detonate`: the 3 x 3 column under it, 2 rows deep, clears Company rock and natural rock only where the column holds Company rock, spares what is built, bedrock and fluids, hurts a pod in reach by distance | $55 |
+| Charge | burns a 3 second fuse, then blasts | the pod's blasting charge, through `PodCharge.detonate`: the 3 x 3 column under it, 1 row deep (2 before [#1458](#explosive-tiers-1458-a), when it shared the seated charge's depth), clears Company rock and natural rock only where the column holds Company rock, spares what is built, bedrock and fluids, hurts a pod in reach by distance | $65 ($55 before #1458) |
 
 **Ladder.** By hand: the kit is the hand stage of the operator's flare rounds, decoy rounds and charge launcher (layer 4 and the Badger), which fire the same three from a seat at range. A crew with the operator throws less; a solo player on foot throws more.
 
@@ -2337,8 +2588,8 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 | Flat throw, level with the eyes (measured) | lands 11 blocks away after 11 ticks | 8 to 16 |
 | Lob, 15 degrees up (measured) | lands 24 blocks away after 25 ticks | 14 to 30 |
 | Holding a dark stretch for five minutes (modelled fight, measured burn) | 4 flares, $48, 11% of a layer 2 run | 2 to 6 throws, 5% to 25% |
-| The Hush, solo: a three minute tow under decoys, two charges | 6 throws, $210, 46% of a layer 2 run | 4 to 10 throws, 30% to 70% |
-| A Listener: a decoy, a charge | 2 throws, $80, 18% of a layer 2 run | 2 to 3 throws, 10% to 35% |
+| The Hush, solo: a three minute tow under decoys, two charges | 6 throws, $230, 51% of a layer 2 run ($210 before #1458) | 4 to 10 throws, 30% to 70% |
+| A Listener: a decoy, a charge | 2 throws, $90, 20% of a layer 2 run ($80 before #1458) | 2 to 3 throws, 10% to 35% |
 | One flare against the Retained's cadence (measured burn) | 90 s against a 20 s wait after a kill: 4.5 gaps | 3 to 10 |
 | A decoy's lifetime (measured) | 45 s | 20 s to 90 s |
 | A charge's fuse against the walk out of its reach (measured fuse, modelled walk) | 61 ticks against 24 | at least twice, at most 6 s |
@@ -2350,7 +2601,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 - The decoy's hook is `DrawSources.noiseTarget(level, from, drillAt)`: `Drifter.steer` calls it, so the decoy is on sale (#975); the Listeners and the Hush add their own call when they land.
 - A flare that finds no footing goes out and is given back, with a message: a throw into a flooded bore is a lesson, not a loss.
 - Friendly fire is deliberate. A thrown charge hurts the thrower and their own charter's crew (the fuse and the GET CLEAR bar warn them), and other players only where the server allows PvP. It never hurts a pod that another charter owns; an unowned pod and one of the thrower's charter are hurt as the pod's own charge hurts them.
-- A thrown charge clears rock only where its column holds Company rock, the pod's own rule, kept in one place in `PodCharge`: otherwise a $55 throw would be dynamite that outranges the seat.
+- A thrown charge clears rock only where its column holds Company rock, the pod's own rule, kept in one place in `PodCharge`: otherwise a $65 throw would be dynamite that outranges the seat.
 - Thrown things are not saved. A throw whose chunk unloads is spent, as the pod's fuse is; a flare's block is saved and burns out on its own, though after a restart it no longer keeps a pod from being drawn to the dark.
 
 **Open questions.** Whether a decoy should wake the Retained's cousins (Tallies click toward noise); whether a thrown charge should break a creature's grip on a pod when it lands on the hull; a suit lamp that makes the flare optional on foot.
@@ -2392,7 +2643,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 | Grating | 2 | 0 | 0 | 2 |
 | Vanilla blocks, regolith, stalks, glowcaps, ore, rubble | 0 | 0 | 0 | 0 |
 
-**The readout and the sheet.** Where a depth asks something, holding a block and aiming at a block puts a word two lines under the crosshair (`PlacementReadoutHud`, fading as the block readout does): HOLDS HERE or WILL NOT HOLD UNATTENDED, and for the last "Short on: heat, quake". A block's tooltip, its spec sheet, states "Rated: heat 2, pressure 2, flooding 2, quake 2"; a block rated nothing has no such line. Where a block holds comes with the first layer that asks.
+**The readout and the sheet.** Where a depth asks something, holding a block and aiming at a block puts a word above the hotbar, two lines under the top of the block readout (`PlacementReadoutHud`, fading as the block readout does): HOLDS HERE or WILL NOT HOLD UNATTENDED, and for the last "Short on: heat, quake". A block's tooltip, its spec sheet, states "Rated: heat 2, pressure 2, flooding 2, quake 2"; a block rated nothing has no such line. Where a block holds comes with the first layer that asks.
 
 **Left to others.** SHELTERED and its shelter hook are #926's: they need the shell's exposure, so that issue adds them with its rule. Whether an outpost's shell holds its layer comes with its first caller, the suit timer and uninhabitable outposts ([#993](https://github.com/pkeppeler/deepcharter/issues/993)).
 
@@ -2440,7 +2691,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 
 **Tuning knobs.** The noise in `campaign.json` (column threshold 0.40, 0.62 in the Quiet; shelf thickness and holes), `line_hollows.json` (`depth`), the glowcap counts in `glowcaps_<zone>.json`, the fills in `fill_<zone>.json`, `LayerTuning.glowcapLight`.
 
-**Look calls.** The user picked from the concept stills (#1147): the shipped fog, glow, ambient light, bare Quiet and cold basalt with lava kept in the rock stay; the spore gas is the denser haze. The giant fungi are to mix stalks, parasols and spires ([#1202](https://github.com/pkeppeler/deepcharter/issues/1202)); until then only the stalks grow. Drifters and Overgrowth are #975 and #976.
+**Look calls.** The user picked from the concept stills (#1147): the shipped fog, glow, ambient light, bare Quiet and cold basalt with lava kept in the rock stay; the spore gas is the denser haze. The giant fungi grow mixed ([#1202](https://github.com/pkeppeler/deepcharter/issues/1202)): great stalks, parasols and spire clusters, weighted per zone. The Garden grows all three forms, the Spore Fields mostly spires, and the Quiet lone parasols, with some spires and no great stalks. Each giant stays inside its own chunk, at most 15 blocks across, and glows: a parasol's rim and gills, a spire cluster's tips. Drifters and Overgrowth are #975 and #976.
 
 **Open questions.** The Garden and the Spore Fields borrow layer 2's drone and music until layer 3 has its own; the Quiet is silent on purpose.
 
@@ -2463,7 +2714,7 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 
 **Outposts.** `OutpostHabitability.of(level, outpost)` reads the hall's shell, its 442 cells less the 405 inside, against the row at the hall's middle: habitable when a row exists and every block of the shell meets it on the suit's axes, heat, pressure and flooding. Quake is not judged: a shortfall there does not leak air, it is a structural risk. A gap (air or a fluid) is not judged; it is the creature rule's exposure ([#926](https://github.com/pkeppeler/deepcharter/issues/926)), which later replaces the box with its flood fill. Inside a hall that holds, the suit refills. Inside one that does not it runs at `leakShare` (0.5), half the outside rate however many blocks fall short, so an unrated hall doubles a person's time, and dripping water shows the seep. No fluid is placed and nothing is destroyed. The kit's hall leaves its crust pit and rock hatch open, so against a row of heat 2 it holds only once they are patched with slag brick.
 
-**The risk line.** One line under the header of the outpost's fuel pump and sell terminal: "SHELL HOLDS: SUIT REFILLS HERE" in phosphor, "SHELL LEAKS: heat, pressure (14 blocks): SUIT RUNS AT 50%" in amber (the share is `leakShare`, so it follows the tuning, and the axes are never quake), or "NOTHING IS RATED AT THIS DEPTH". Hidden where the depth asks nothing, so today it shows only in the unbuilt depth. A guest sees the line the owner does.
+**The risk line.** One line under the header of the outpost's fuel pump and sell terminal: "SHELL HOLDS: SUIT REFILLS HERE" in phosphor, "SHELL LEAKS: heat, pressure (14 blocks): SUIT RUNS AT 50%" in amber (the share is `leakShare`, so it follows the tuning, and the axes are never quake), or "NOTHING IS RATED AT THIS DEPTH". Hidden where the depth asks nothing, so today it shows only in layer 3 and the unbuilt depth. A guest sees the line the owner does.
 
 **Pacing in player units (`SuitPacingTest` prints `[suit-pacing]` lines; whole seconds until the reserve is spent).**
 
@@ -2479,20 +2730,20 @@ A default build is not harder than on main: no Sleeper creature is shipped, so n
 | A row (2,3,3), submerged | 30 s | modelled |
 | A row (5,3,0), dry | 40 s | modelled |
 
-The test fails if a built row that asks something (from layer 3 on) leaves a stock suit under 60 s dry, and it shows the check refusing a row that does (the unbuilt depth's).
+The test fails if a built row that asks something (from layer 3 on) leaves a stock suit under 60 s dry, and it shows the check refusing a row that does (the unbuilt depth's). [Layer 3's row](#environment-ratings-989-a) gives a stock suit 90 s dry.
 
 **Decisions (A).**
 - The environment is the depth's row, and the suit is rated like a block: one table for what a block and a person must hold.
 - Costs are summed, not maxed; a hall leaks at half, whatever the number of bad blocks; the capacity is 180 s.
 - A hall is judged for the suit on heat, pressure and flooding only. A hall short on quake alone shelters the suit and its risk line says it holds: quake is a structural risk, not a leak, and is left to a later change.
-- The suit is inert in layers 1 and 2 and on the surface, and its breach is harmless where the depth asks nothing. The only place this is harder than before is the unbuilt depth below layer 2, which no early run reaches: the unpacked and the early-game columns are unchanged.
+- The suit is inert in layers 1 and 2 and on the surface, and its breach is harmless where the depth asks nothing. The places this is harder than before are layer 3 and the unbuilt depth below it, which no early run reaches: the unpacked and the early-game columns are unchanged.
 - "Water seeps in" is particles and the drain, with no real water: placing fluid would delete a player's blocks.
 - Flooding is answered by the air track (#1064, "oxygen and toxins"), so the SPEC's four suit tracks stay four.
 - The air holds only where the suit is active, so a swim at the surface is as it was.
 
 **Knobs.** `SuitTuning.DEFAULT` (capacity, base and per-level costs, the stock suit's ratings, the uncharted row, `leakShare`, refill, warning times, breach damage and cadence), `RatingTuning.DEFAULT` (the rows), `theme/suit.json` (the gauge).
 
-**Open questions.** What layer 3 asks (its worldgen's to say, and this test holds it to a minute); whether a hall's leak should grow with its worst axis rather than stay a flat share.
+**Open questions.** Whether a hall's leak should grow with its worst axis rather than stay a flat share. (Layer 3 now asks heat 1, pressure 2, flooding 1 and quake 2, `RatingTuning`: a stock suit lasts 90 s there dry, modelled, over this test's minute.)
 
 ## Suit tracks (#1064, A)
 
@@ -2547,19 +2798,42 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 
 **Open questions.** Whether the refill should grow with capacity once the canister exists; whether a toxin axis should join the air track or stand alone.
 
+
+## The breach and the cave-in sound like rock, not blasts (#1293, A)
+
+**Problem.** A crossing and a cave-in both played vanilla's explosion, which reads as a cartoon blast, and neither is one. Nothing explodes: a crust gives way under the drill, and a roof falls.
+
+**The breach (`breach.rumble`, `breach/rumble`, about 5.6 s).** Built by `breach_rumble` in `tools/sounds/recipes.py`, in three parts:
+
+1. **Strain** (to 1 s): a low groan (a saw sliding 44 to 74 Hz under a rising band) climbs in volume, with six dry ticks and a few creaks.
+2. **The give** (at 1.05 s): a sub-bass fracture (a sine falling 62 to 26 Hz with a 12 ms soft start) and a muffled thud, so it is felt more than heard. A short dry crackle of small stones (500 to 1,400 Hz) rides it, and nothing is bright.
+3. **The fall-through** (to the end): a dark cave tail (noise under a lowpass sliding 220 to 70 Hz), a trickle of debris that thins out, one faint metallic ping (a bar's inharmonic partials at 640 Hz) at 2.9 s, and a low dissonant tone (55, 58.3 and 77.8 Hz) that swells to a little past 2.5 s and dies. The last second fades to silence, so the layer's drone and the Lamp Hymn (`HymnMoments`, played at the same crossing) have the room.
+
+It plays to the pilot only, as the rumble did, from `BreachEffects.begin`: a crossing moves the pilot, so a sound at the old place would be left behind. Volume 0.7 in `sounds.json` and 0.8 at the call put its peak next to the hymn's.
+
+**The cave-in (`cave_in.collapse`, `layer/cave_in`, about 3.7 s).** `cave_in` in the same file: a muffled thump, a rockfall of stones and heavier blocks that thins over two seconds, two lesser thuds as the big ones land, and a thin trickle of debris. Dull throughout (nothing above 3.5 kHz to speak of). It plays at the collapse, from `CaveIns.fall`, and is encoded mono (`recipes.MONO`), because the game pans and fades only a mono sound: from 15 blocks away it is quieter and comes from the side the rock fell on, so you hear where it fell. The breach stays stereo, as it plays to the pilot and has no place.
+
+**The other blasts (#1557, A).** `checkVanillaSoundGate` found four more vanilla aliases in `sounds.json` and a vanilla music and cave mood in the overworld dimension type. The blasts now reuse the cave-in's rock fall, pitched by size: `pod.explosion` (gas in the hull) at 0.8, `drill.dynamite` at 1.0 and `drill.plastic` at 1.25, so a bigger charge sounds like more rock coming down, not a blast. `creature.approach` is the layer's creak at 0.7. The dimension type's cave mood is `ambient.layer_1_creak` and its music slot `music.layer_1`, with no creative-mode track. A skin or the private audio pack still replaces each by id.
+
+**Knobs.** The recipes' constants and seeds (2520, 2521, 2522); each sound's `volume` in `sounds.json`; the call's volume and pitch in `BreachEffects.begin` and `CaveIns.fall`. A skin replaces the OGGs.
+
+**Tests.** `test_soundgen.py` (`BreachSoundTest`: length, no bright transient at the give, the strain rising, the tail ending in near silence; the PCM hash and decode checks cover both recipes; `ChannelTest`: the cave-in OGG is mono and the breach OGG is stereo), `BoltDriverTest` (a collapse plays `cave_in.collapse` near it and no explosion), `BreachFadeHoldClientTest` (a crossing starts `breach.rumble` and not the explosion), `SoundEventsTest`.
+
 ## The Claim: caves, strata and abandoned shafts (#1277, A)
 
 **Problem.** The playtest: "in the initial part of digging down, it seems there are no caves. When it's all solid block on the scanner, it looks like the pod isn't moving." The dig from the colony crossed about 120 rows of solid regolith rock under the surface, and layer 1 was one rock from top to floor, so neither the wall nor the scanner showed progress.
 
-**Caves.** One density term, `density_function/claim_caves.json`, added to the campaign's final density outside its interpolation, so a narrow cave stays narrow: pockets (the cave cheese noise over a threshold), tall fissures (a vertically stretched noise near zero) and narrow passages (two ridge noises near zero, as vanilla's noodles). A mask noise sets each narrow term's width, so a fissure or a passage pinches out rather than ending square. Each threshold is a gradient over depth, so the caves open up on the way down. The surface band's underground gets sparse pockets alone, from y -60 (4 rows over the band's floor) to y 20, well under the deepest ground (the pit's floor, about y 42), so nothing opens to the sky and the colony's pad is never undercut. 26.3 samples both branches of a `range_choice` over the whole volume, so the term costs the same at every row of every band, whether it carves there or not; it keeps the per-block part to the narrow terms, and the pockets are one interpolator for both bands. That costs the surface about 1.25x main's cost a row; a density function that skips the rows outside its band is [#1367](https://github.com/pkeppeler/deepcharter/issues/1367). Layer 3's halls stay the showpiece.
+**Caves.** One density term, `density_function/claim_caves.json`, added to the campaign's final density outside its interpolation, so a narrow cave stays narrow: pockets (the cave cheese noise over a threshold), tall fissures (a vertically stretched noise near zero) and narrow passages (two ridge noises near zero, as vanilla's noodles). A mask noise sets each narrow term's width, so a fissure or a passage pinches out rather than ending square. Each threshold is a gradient over depth, so the caves open up on the way down. The surface band's underground gets sparse pockets alone, from y -60 (4 rows over the band's floor) to y 20, well under the deepest ground (the pit's floor, about y 42), so nothing opens to the sky and the colony's pad is never undercut. 26.3 samples both branches of a `range_choice` over the whole volume, so the term's corner noise costs the same at every row of every band, whether it carves there or not (#1300 measured the surface at about 1.25x main's cost a row); a density function that skips the rows outside its band is [#1367](https://github.com/pkeppeler/deepcharter/issues/1367). The per-block part is the narrow terms, and the pockets are one interpolator for both bands. Each narrow term is one `deepcharter:narrow_cave` function (#1472), float for float the vanilla expression it replaced, which leaves an interpolation cell shut without working out its blocks when the cell's corners prove it shut. Layer 1's noise fill writes the strata's rock in advance ([ADR 0108](../adr/0108-the-campaigns-noise-fill-writes-layer-1s-strata-rock-in-advance.md)), so the material rule's rewrite of every row is mostly a block over itself, which is skipped. With both, ADR 0086's gate reads the surface at 0.74x and layer 1 at 1.07x of a reference layer's cost a row (numbers in PR #1490). Layer 3's halls stay the showpiece.
 
-**Strata.** Each zone of layer 1 has its own rock, laid by the campaign's material rule: Topsoil Claims' hardpan (olive: green enough to stand apart from the packed shale on the scanner, dark enough that Ironium's and Goldium's flecks stand out of it), Stone Benches' packed shale (as before) and Deep Claim's black shale (cold blue-grey, the step to layer 2's grey-green). The contact lies 6 rows under the zone's edge, moved up to 6 rows either way by a contour noise (`noise/claim_contact.json`, read once a column, in steps of one row) and raised by the column's surface depth (0 to about 5 rows, a slow wave across the claim), and a thin bed of the lower rock lies 2 to 4 rows above it and follows it, so the transition reads as bedding, not a ruled line. One material rule of our own, `deepcharter:strata` (`StrataRule`, `material_rule/claim_strata.json`), lays all of it: it works out a column's contacts once and then compares rows, because each vanilla condition a rule tests costs about the same at every block, and a contour made of noise bins doubled layer 1's cost per row. The textures are layer 1's Grain in each rock's own ramp. On the scanner the three are at least 20 apart in RGB at the cells' size, and each is at least 25 from open space, so a cave in the black shale still reads (`ClaimStrataScannerClientTest`). An ore and Company rock take the stratum as their host (ADR 0055's `Host`, two values added).
+**Strata.** Each zone of layer 1 has its own rock, laid by the campaign's material rule: Topsoil Claims' hardpan (olive: green enough to stand apart from the packed shale on the scanner, dark enough that Ironium's and Goldium's flecks stand out of it), Stone Benches' packed shale (as before) and Deep Claim's black shale (cold blue-grey, the step to layer 2's grey-green). Each contact is centred 6 rows under the zone's edge, moved up to 6 rows either way by a contour noise (`noise/claim_contact.json`, read once a column, in steps of one row) and raised by the column's surface depth (0 to about 5 rows, a slow wave across the claim). Both of layer 1's zone contacts are long gradients of 64 rows: the rock gives way to the next by a dither and its colour drifts with it ([Rock transitions](#rock-transitions-1551-a)). A sharp contact, the style these began as and still the default, has a thin bed of the lower rock 2 rows thick, 2 rows above the line. One material rule of our own, `deepcharter:strata` (`StrataRule`, `material_rule/claim_strata.json`), lays all of it: it works out a column's contacts once and then compares rows, because each vanilla condition a rule tests costs about the same at every block, and a contour made of noise bins doubled layer 1's cost per row. The three rocks are drawn in one grey and tinted by depth (`RockTint`); their home colours are the old ramps' middle shades. On the scanner the three are at least 20 apart in RGB at the cells' size, and each is at least 25 from open space, so a cave in the black shale still reads (`ClaimStrataScannerClientTest`). An ore and Company rock take the stratum as their host (ADR 0055's `Host`, two values added).
 
 **Abandoned shafts.** About one chunk in ten of layer 1 holds a first-generation shaft (`ClaimShaftFeature`): a hand-dug 3 x 3 hollow 12 to 30 rows deep, stalk-plank timbering every five rows with a fifth rotted out, a ladder with rungs gone, candle niches with burnt-out stubs, a prayer card in a fifth of the niches in Topsoil Claims and over half in the Deep Claim, a lunch pail at the end of a short drift at the foot, and now and then a salvage crate. Its top is a rubble plug where the collar fell in, or an open mouth where the rock's top or a cave is over it. It cuts through whatever caves it meets. The lunch pail and the prayer card are blocks of their own, which drop themselves.
 
 **Hooks (A).** Abandoned, not deadly: no new hazard. Seams of ore (3 to 8 blocks) on the faces of caves and shafts (`CaveOreFeature`), six tries a chunk, by the zone fill's tables with Silverium twice, Goldium four times and Platinium three times as likely: a cave is worth a look on the scanner. A few salvage crates on a cave floor: two tries a chunk, each finding a floor only where a cave is under it, so a cache is an odd find, wood and scrap a long way from the yard.
 
-**In-chunk.** Every new feature writes only its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)); `TheClaimTest` checks every placement step and every shaft's bounds. The shafts seal their shell before they carve (the M2 rules). They stand in decoration step 10, which no other band uses, so no feature reseeds.
+**Cave stalks (#1401).** Topsoil Claims' stalks (`fungal_stalks_cave`) pick the zone's own rows, 128 to 191 of the layer, four tries a chunk. They had picked rows 10 to 150, and the biome check dropped every try under the zone, so almost none grew. Measured at #1453, about twenty times as many grow now, nearly all with 12 or more open rows over them: they stand on the floor of the open room over the rock's top, about a clump to a chunk, with a great stalk now and then, where a crew can see and fell them. The caves under the rock's top stay all but bare: a try grows only where its row is open, and only about 6% of those rows are. A roof filter (rock within a few rows over the stalk) would keep them to those caves, where they would be all but unseen and no great stalk has room; the room was chosen instead.
+
+**In-chunk.** Every new feature writes only its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)); `TheClaimTest` checks every placement step and every shaft's bounds. Topsoil Claims' older cave stalks (`fungal_stalks_cave`) keep to their chunk too (#1348), and `ClaimCaveStalksTest` checks every block they write. The shafts seal their shell before they carve (the M2 rules). They stand in decoration step 10, which no other band uses, so no feature reseeds.
 
 **The cost references.** `tall_baseline`, `tall_surface`, `tall_layer` and `tall_layer_floor` read layer 1's biomes for their zones. They now read frozen copies (`reference_<zone>`, test pack only) with main's features, so the per-band reference stays what it was and a layer's new content is charged to its band, not to the bar.
 
@@ -2567,28 +2841,255 @@ The test fails if a built row that asks something (from layer 3 on) leaves a sto
 
 **Open questions.** The layer 1 dimension (outside the campaign world) keeps one rock and the old caves. The strata's grain (#1272) and a depth ruler on the scanner come next.
 
+## Rock transitions (#1551, A)
+
+**Problem.** Rock changed between zones in one way, a wavy line with a thin bed, so a descent read as a ruled step. The user wants the first layer's change to be almost imperceptible: digging down you feel the rock slowly change colour without being sure, and only a higher-tier scanner, which shows a wider view, makes it certain.
+
+**Styles.** A contact of the strata rule names its style in data (`material_rule/*.json`, `StrataRule.Style`), with the rows it spans, centred on the contact and moved by the column's contour noise as before:
+
+| Style | Rows | The lower rock |
+|---|---|---|
+| `sharp` | none | The old line: a thin bed of it 2 to 3 rows over the contact |
+| `short_gradient` | 12 to 20 | Its chance rises evenly from 0 to 1 with depth, by the dither of a hash of the block's position |
+| `long_gradient` | 48 to 128 | The same, and the rock's colour drifts with it (below) |
+| `interbedded` | 12 to 64 | Bands of it in the upper rock, one in each cycle of 6 rows, one row thicker each cycle |
+
+A gradient adds one integer hash to a block in its rows and samples no noise (a rule with no amplitude, like layer 3's beds, reads neither the noise nor the surface depth): the column's contour noise is still read once a column, and the prefill (ADR 0108) guesses a gradient's block from the same hash. No dither is a band, because the hash has none.
+
+**Mapping.**
+
+| Boundary | Style | Rows | Why |
+|---|---|---|---|
+| Layer 1: Topsoil Claims to Stone Benches (hardpan to packed shale), contact 6 rows under the zone's edge | long gradient | 64 | The user's ask: the first layer's change is a drift |
+| Layer 1: Stone Benches to Deep Claim (packed shale to black shale) | long gradient | 64 | Same. A zone is 64 rows, so two gradients of 64 lie end to end and the rock is changing for 128 of layer 1's 192 rows; 100 would overlap |
+| Layer 1's floor, centred 11 rows over it (black shale to layer 2's green shale) | short gradient | 16 | The edge of a layer is felt, so it is a short blur, not a drift. It ends at the last rock row, so the crust meets green |
+| Layer 3's top, centred 12 rows under layer 2's crust (green shale to basalt core) | interbedded | 25 | The deep eases into the basalt in beds, a different hand from the claim's. Layer 3's caverns keep their columns, which line only basalt |
+| Layer 2: Upper Levels to Shift Change, on the zone's edge (tint only) | sharp | | The Old Workings are mine levels: a level's floor is a ruled line, and its thin khaki bed is the first stain of the iron water below |
+| Layer 2: Shift Change to Prospector's Run (tint only) | short gradient | 16 | The stain gives way to the deep's cold over a short blur, so a pilot coming down the Run feels the change in a few slabs |
+| Layer 3: the Garden to the Spore Fields, across the rock shelf between the two halls (tint only) | interbedded | 24 | The spores' cast seeps into the basalt in beds that thicken downward, read on the shelf's face from either hall |
+| Layer 3: the Spore Fields to the Quiet (tint only) | long gradient | 64 | The Quiet creeps in: the colour drains so slowly over the lower hall that only a wide scan makes it certain, as layer 1's drift |
+| Any contact with no entry | sharp | | The default |
+
+Every style is in the game, and no two layers use the same pair: layer 1 drifts, layer 2 is ruled then blurred, layer 3 is banded then drifts. Layer 3's top beds of green shale (blocks) span 25 rows and its Garden's beds of colour span 24: the block beds are centred 12 rows under layer 2's crust and take that row's odd count; the tint's lie on a zone's edge and take whole cycles of 6.
+
+**Zone colours (layers 2 and 3).** Each of these layers has one rock, so a zone differs from the next in colour alone, and its contacts are tint-only: the same block either side, so worldgen does nothing for them (no rule, no block switch, no noise read) and they cost nothing to generate. The colour a zone's rock is multiplied by:
+
+| Zone | Colour | Why |
+|---|---|---|
+| Upper Levels | grey-green (the green shale's home colour, as layer 2 always looked) | Continuity with the green that speckles into layer 1's floor |
+| Shift Change | warm khaki | The old workings' water ran iron here, where Cicatrium first appears |
+| Prospector's Run | cold slate-blue | The deep's light reaching up toward layer 3's blue-black |
+| The Garden | cold blue-black (the basalt core's home colour, as layer 3 always looked) | The user's pick of cold basalt (#1147) |
+| The Spore Fields | a spore-teal cast | The zone of the spore haze and the most gas pockets |
+| The Quiet | drained grey with a cold violet edge | The silent hall: colour leaves the rock as sound leaves the air |
+
+Neighbouring zones are at least 40 apart in tint (of 441); on the scanner the texture scales that down, most in layer 3's dark basalt, so its zones read as a shift of cast more than a step, as the layer's darkness wants. The Quiet's drained grey sits close to the scanner's open-space colour, so the scanner barely tells it from a cavern: it is a colour for the world, seen in the lamp's light on a wall or a drilled face, more than for the scanner. Green shale out of layer 2's rows (layer 1's floor, layer 3's top beds) keeps its home colour. Layer 3's columns are not tinted: only the core behind them, which a drill opens, shows the zone.
+
+**Colour, not blocks.** The long gradient's drift is a render-time tint (`RockTint`), not intermediate rock blocks. The hardpan, the packed shale and the black shale are drawn in one neutral grey, and a client block colour multiplies it by a colour that moves in a straight line in RGB from one rock's colour to the next over a gradient, by the block's height. The switch between the two rock blocks is dithered over the same rows, and a block of either has the same colour there, so no speckle shows: only the colour moves, a channel at most 2 a row. The rocks are the same blocks as before (hardness, drill time, spoil, drops, tags), so no pacing moves. The scanner multiplies each rock cell's texture by the same function at the cell's height, so a wide scan shows the drift and a tier-1 slice, a few rows tall, barely does. An ore takes its host's colour (its model's host layer carries the tint). A rock outside its own rows (a placed one) and any other block keep their own colour. For ore, a blended block is its own host rock (a hardpan block is a hardpan host whatever the tint), and the ore tables follow the zone by height as before.
+
+**Existing worlds.** New chunks only. A saved chunk keeps its rock: a seam where it meets a new chunk, as with #1300.
+
+**Tuning knobs.** The contacts, styles and lengths in `claim_strata.json` and `basalt_top_strata.json`; the zone colours and the tint-only contacts of layers 2 and 3 in `RockTint`'s profiles; the home tints in `RockTint` and `HOME_TINT` in `tools/layer_concepts/make.py` (a test holds them equal); the grey ramp `claim_grey` in `tools/textures/palette.json`.
+
+**Open questions.** The tint is a function of height, at the contacts' rows before the contour noise moves them, so a column whose contact is moved a few rows is a few rows off its colour: not visible on a drift this long, to be checked on scanner stills at tier 1 and the top tier on the user's machine. The `layer_1` dimension (outside the campaign world) draws its packed shale with the drift's colour at its heights.
+
 ## Pod controls and the chase camera (#1281, #1268, A)
 
 **Problem.** The pod read WASD relative to the pilot's view, snapped to four directions, and turned to face where it drove. With a camera behind the pod, pressing back made it turn round and drive at the camera. That is a top-down scheme, and Minecraft players already know the vehicle one ([ADR 0095](../adr/0095-pods-steer-like-a-boat-and-the-pilots-camera-chases-them.md)).
 
-**Rule.** Copy the vanilla boat (`AbstractBoat`) and deviate only where a drilling pod needs it.
+**Rule.** Tank controls, the ground-vehicle convention: a tracked vehicle's skid steer, as tank games and the "tank controls" of third-person games drive. The first version copied the vanilla boat (`AbstractBoat`); the user's friends-server playtest (2026-11-26, [#1442](https://github.com/pkeppeler/deepcharter/issues/1442)) found its carried turn wrong for a vehicle on treads, so the steering half is now tank-style and the camera half stays.
 
-| Key | Pod | Copied from the boat | Deviation and why |
+| Key | Pod | Convention | Note |
 |---|---|---|---|
-| W | drives forward along the pod's facing | `controlBoat` throttle along the yaw | **Instant speed.** The drive speed is the stock `horizontalSpeed` stat, reached at once, not the boat's ramp: the measured fuel, trip and bore tables and the client smoothing price that speed. The ramp can be added in one function if wanted |
-| S | backs up without turning | reverse is slower, and does not turn; A or D with S turns while reversing, as in the boat | **0.4 reverse.** The issue says reverse slower, and the boat's 1/8 cannot back out of a bore. It never drills. **W with S cancels** (the boat nets forward 0.035) |
-| A, D | turn the yaw (A left, D right) | `deltaRotation`: 1 degree a tick added per tick held, 0.9 of it kept, so it settles at 10 degrees a tick and coasts on after the key is let go | none out of a bore. In a bore as wide as the pod, one press turns a quarter to the next compass direction (below) |
-| bare A or D | creeps forward at 1/8 of the drive speed | the boat's paddle creep | none |
+| W | drives forward along the pod's facing | throttle along the yaw | **Instant speed.** The drive speed is the stock `horizontalSpeed` stat, reached at once: the measured fuel, trip and bore tables and the client smoothing price that speed |
+| S | backs up without turning, at 0.4 of the drive speed | reverse is slower, and does not turn | It never drills. **W with S cancels** |
+| A, D | turn the yaw (A left, D right) at a steady 6 degrees a tick while held, and stop the tick after release | skid steer: a constant yaw rate while held, zero on release, no carried momentum | In a bore as wide as the pod, one press turns a quarter to the next compass direction (below) |
+| bare A or D | turns in place, no creep forward | a tracked vehicle pivots on the spot | Lets a pod line up in a shaft or a tight cave without moving |
+| S with A or D | backs up while turning, A still swinging the nose left and D right | tank controls: the turn key names the way the nose turns, whatever the throttle | Not a car's mirrored reverse steer. It is also what the boat did, so nothing a player learned changes |
 | Space | rotor up | unchanged | |
 | sneak | dismount | vanilla | |
-| sprint | drills down when no direction key is held | unchanged for now; #1276 makes sprint with a direction key a boost | |
+| sprint | drills down when no direction key is held; with W, a 100% boost ([Pod sprint](#pod-sprint-1276-1594-a)) | the boat has none | the boost never reaches the drill |
 
 **Camera.** Taking the pilot seat switches to third person (`THIRD_PERSON_BACK`) and leaving restores the view the player had. There is no option to turn it off. The view yaw takes the pod's turn every tick, as `AbstractBoat.positionRider` adds `deltaRotation` to its rider, so the angle to the pod stays in first and third person. **Unclamped view (a deviation):** the boat clamps the rider's view to 105 degrees from the nose; the pod does not, because #1268 and #1281 ask for free mouse look. In third person the view also eases back behind a driving pod (4 degrees a tick) once the mouse has been still for a second, so the camera chases; first person never settles.
 
-**The one deviation: the grid.** When the drill engages, the pod turns square to the compass at 15 degrees a tick, and the slab's first tick waits until it is square and centred. A sideways bore takes the compass direction nearest the nose, and only while W presses the pod against rock ahead of it. A bore down takes the nearest one too. In a bore as wide as the pod (rock beside it on both sides, on the ground) the pod squares itself and A and D do not steer it, so tunnels stay straight. One press of A or D there, while the pod is roughly square (within 15 degrees), turns it a quarter to the next compass direction (D clockwise), eased at the align rate; a held key is one press. W then drills the branch. A towed pod turns toward the way the line drags it, at 10 degrees a tick. Everything is the server's: the client sends only its keys, as before.
+**The grid overrides the steering.** When the drill engages, the pod turns square to the compass at 15 degrees a tick, and the slab's first tick waits until it is square and centred. A sideways bore takes the compass direction nearest the nose, and only while W presses the pod against rock ahead of it. A bore down takes the nearest one too. In a bore as wide as the pod (rock beside it on both sides, on the ground) the pod squares itself and A and D do not steer it, so tunnels stay straight. One press of A or D there, while the pod is roughly square (within 15 degrees), turns it a quarter to the next compass direction (D clockwise), eased at the align rate; a held key is one press. W then drills the branch. A towed pod turns toward the way the line drags it, at 10 degrees a tick. Everything is the server's: the client sends only its keys, as before.
 
-**Knobs.** `PodSteeringTuning`: `turnAcceleration` (1), `turnDamping` (0.9), `reverseShare` (0.4), `creepShare` (0.125), `alignDegrees` (15), `alignTolerance` (0.5). `PodChase`: `LOOK_HOLD_TICKS` (20), `SETTLE_DEGREES` (4).
+**Knobs.** `PodSteeringTuning`: `turnSpeed` (6 degrees a tick: a quarter turn in 15 ticks, and 120 degrees in a one-second hold, close to the boat steering's 121 in its first second, which players already had in their hands), `reverseShare` (0.4), `alignDegrees` (15), `alignTolerance` (0.5). `PodChase`: `LOOK_HOLD_TICKS` (20), `SETTLE_DEGREES` (4). The chase camera needed no change: it adds the pod's turn to the view each tick, so a turn that stops at once stops the view with it, and the third-person ease-back (4 a tick, under the 6 of the turn) only runs once the mouse is still.
 
 **Open questions.**
-- Whether the pod should accelerate to its speed as a boat does. It does not yet: the speed is a stat the client smoothing and the fuel numbers assume.
-- The turn rate is a boat's, 200 degrees a second; a heavy pod might want less. It is one number.
+- Whether the pod should accelerate to its speed. It does not yet: the speed is a stat the client smoothing and the fuel numbers assume.
+- A heavy pod or a chassis might turn slower; the turn speed is one number, ready to become a stat.
+
+## Pod sprint (#1276, #1594, A)
+
+**Problem.** The user, 2026-11-25 (#1276): "the player should be able to 'sprint' to make the pod move faster. And generally, the pod should be faster than a player on foot always." #1389 doubled the stock cruise to 8 blocks a second, added sprint at +40% and cut the soot loss to 29% to keep the cruise ahead of a runner. The user, 2026-11-27, at the friends playtest (#1594): the base speed was too fast for fine adjustments and sprint far too fast; the speed before #1389 was good. Cruise and flight went back to 4 blocks a second, and sprint stays, at what the base speed had become: 8.
+
+**The outrun rule is retired.** #1276's rule, that the pod always outruns a player on foot, no longer holds at cruise: a sprinting player runs 5.61 b/s and a sprint-jumping one 6.74, past a 4 b/s pod. The pod's sprint is what outruns a running player, on a clean engine at every chassis and engine tier (stock 8 b/s). `PodSprintTest` still measures the player through vanilla's own `travel`, as the client runs it, and asserts the sprint against the measured sprint-jump. #1409 (evidence scenarios with fixed tick legs overshoot at the doubled cruise) is moot for the cruise: the scenarios' legs were tuned for 0.2 blocks a tick, which is the stock speed again. Only sprint reaches 0.4.
+
+**Pod sprint.** Holding the sprint key with W drives the pod twice as fast, on the ground and in the air, and burns 2.58 times the moving fuel, so a sprinted block costs 29% more fuel than a cruised one, as it did at #1389. The pod has no speed ramp ([Pod controls](#pod-controls-and-the-chase-camera-1281-1268-a): the speed is reached at once), so the boost is to the top speed alone. A readout line ("SPRINT +100% SPEED", in the theme's `podSprintColor`) shows while it boosts, and a one-time line tells the pilot the first time, naming their own keys and the cost a block (about 29% more fuel). The boost reaches the drive as a `PodStats.MODIFY` listener on `horizontalSpeed`, set a tick after the keys, so it multiplies with the engine tier and with soot. The handbook's Mole sheet "The Mole: drill and sprint" has the line.
+
+| | Cruise | Sprint |
+|---|---|---|
+| Speed | the `horizontalSpeed` stat | x2 |
+| Moving burn | `movingLitresPerSecond` | x2.58 |
+| Fuel a block | 1 | 1.29 |
+
+**Where it does not boost.**
+- **The drill.** Sprint with no direction key still drills down, and sprint with W into rock bores sideways at the drill's own rate. The boost is off while the drill bores and in a bore as wide as the pod (rock beside it on both sides), so it does not even shorten the drive from one slab to the next. The drill stays its own track (issue item A).
+- **S.** Reverse is never boosted: backing out is the slow, careful move, and the reverse share stays the one number for it. Sprint with S neither boosts nor drills.
+- **A bare A or D.** It turns the pod in place and drives nothing ([Pod controls](#pod-controls-and-the-chase-camera-1281-1268-a)), so there is no creep to boost.
+- **A passenger.** Only the pilot's keys drive the pod, so a navigator's sprint does nothing.
+
+**Measured** (`PodSprintTest`, pump fuel; litres a block from the tank's fall over 39 ticks of driving; it asserts the stock row, the soot row and the 2x ratio of every row):
+
+| | Sprint on foot | Sprint-jump on foot |
+|---|---|---|
+| Player | 5.61 b/s | 6.74 b/s |
+
+| Pod | Cruise | Sprint | Cruise fuel a block | Sprint fuel a block |
+|---|---|---|---|---|
+| Mole or Prospector, stock engine | 4.00 b/s | 8.00 b/s | 0.00675 L | 0.00871 L |
+| engine tier 1 | 4.27 | 8.53 | 0.00633 | 0.00816 |
+| engine tier 2 (the Mole's cap) | 4.53 | 9.07 | 0.00595 | 0.00768 |
+| engine tier 3 (Prospector) | 4.80 | 9.60 | 0.00562 | 0.00726 |
+| stock Mole, 11.99 L of soot (just short of limp) | 2.00 | 4.00 | 0.02022 | 0.02608 |
+
+The air rows are the same numbers: the rotor does not change the drive speed. The cruise is the stock 4.00 b/s at 0.00675 L a block, as before #1389; a sprinted block costs 29% more.
+
+**Tuning.** The stock `horizontalSpeed` is 0.2 blocks a tick, 4 blocks a second again. The engine tiers keep their ratios. `sprintBoost` is 2 so a stock sprint is 0.4 a tick, 8 blocks a second, what the cruise was between #1389 and #1594. `sprintBurn` is 2.58, so a sprinted block still costs 29% more than a cruised one (it was 1.8 at a boost of 1.4; at a boost of 2 it would have made a sprinted block cheaper than a cruised one). The trip and fuel tables are unchanged, since `EarlyRunModel`, `PodFuelTripTest` and `FuelTripEconomyTest` price the vertical bore and the climb, not the drive.
+
+**Soot and limp mode.** Soot cuts the drive speed ([Solid fuel](#solid-fuel-1280-a)) by up to 50% just short of limp mode again. The 29% of #1276 held the cruise past a sprinting player's 5.61 b/s; with the rule gone nothing needs that cap, and the 50% of #1323 is the soot's own design: a fouled engine is a real cost, and the flue scrape leaves a pod 44% slower again. A stock pod just short of limp mode cruises at 2.0 b/s and sprints at 4.0, as slow as a stock cruise. Limp mode, at 30% of the speed, cruises at 1.2 b/s and sprints at 2.4 b/s.
+
+**Trade-offs.** Sprint is fuel for time: a sprinting trip across the yard or up a long cavern is faster and dearer. It never helps the drill, so a shaft costs what it did. On solid fuel it soots faster per block, so a coal pilot who sprints services sooner. A fine adjustment is a cruise: the pod turns slowly and stops at once.
+
+**Knobs.** `PodTuning.Movement.horizontalSpeed` (0.2), `PodSteeringTuning`: `sprintBoost` (2), `sprintBurn` (2.58); `FuelTuning.Soot.lossAtLimit` (0.5); `theme/hud.json` `podSprintColor`.
+
+**Open questions.**
+- Should a sprinting pod be louder to the Drifters, as a sprinting person is ([Drifters and the alarm](#drifters-and-the-alarm-973-a))? A second cost that fits the dread of the deep.
+- Should an engine tier raise the boost, or should a part (an afterburner) be the boost's own track?
+- Whether the pod should ramp to its speed, which would make the boost an acceleration as well.
+
+## The pod screen's fuel slot and hold (#1270, A)
+
+**Problem.** Fitting a part was a blind right-click, nothing showed what was fitted, and fuel and the hold could not be seen from the pod (user playtest 4, [#1270](https://github.com/pkeppeler/deepcharter/issues/1270)). A hold the crew can use as a chest opens two cheeses: ore moved into the pack rides weightless for the pod and past the cargo bay's size, and skips the spill of a teleport.
+
+**What it is.** One screen per pod ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md)): a slot for every part track, a fuel slot with a gauge, and the hold.
+
+- **Fitting is for good.** A part's serial and charter stamp make it company property; a fitted part never comes back out, so parts cannot move between pods or be stripped from a wreck. A better part still replaces it at the upgrade terminal, which hands back the old one.
+- **The fuel slot is a hopper, not a tank.** It holds one stack (16 of solid fuel) and feeds the tank a piece at a time, only when the tank has room for the whole piece, so nothing burns off the top. It weighs what its fuel weighs. It is a reserve a pilot loads at the colony, paid for in lift, not free litres: 16 coal in the slot is 32 L of range and their full weight on the rotor.
+- **The hold is a chest for everything but ore.** Tools, bricks, food and fuel go in and out freely, up to the cargo bay's size, and weigh as they would in a pack. Ore goes in but stays until the ore processor takes it (sale or withdrawal), so the bay's size stays the haul's limit. A teleport spills the whole hold, kit and all (SPEC section 11: nothing mined teleports, and outpost materials and hand-mined stone are mined too); salvaging a wreck takes the whole hold too.
+
+**Trade-offs.** Every slot of stowed gear is a slot not hauling ore, and fuel in the slot or the hold cuts lift as ore does. Kit in the hold is lost to the spill of a teleport or a recovery; kit in the pack is not, but the pack is small. The cargo bay's tiers now buy room for kit as well as ore.
+
+**Tuning knobs.** The fuel slot's stack (the item's own stack size, `FuelTuning.solidStack` for solid fuel); the page size (36) is layout, not tuning.
+
+**Open questions.** Whether a seated pilot should be able to open the screen while flying (today yes, from any seat, with the key); whether spare units in the hold should be allowed to sit there unfitted (today yes, by drag).
+
+## Dumping cargo (#1456, A)
+
+**Problem.** A pod too heavy to fly had no way out but driving to a terminal, and the pilot could not tell why it would not lift (friends-server playtest, [#1456](https://github.com/pkeppeler/deepcharter/issues/1456)). Ore in the pack rode weightless then; [Loose ore](#loose-ore-in-the-pack-1540-a) prices that.
+
+**What it is** ([ADR 0103](../adr/0103-cargo-dumps-to-the-ground-under-the-pod-and-a-seated-player-picks-up-no-ore.md)). Q on a stack in the pod screen's hold drops one of it under the pod, Ctrl+Q the stack. The dump key (B) is gone ([#1540](https://github.com/pkeppeler/deepcharter/issues/1540), [ADR 0110](../adr/0110-ore-moves-freely-between-hold-and-pack-and-loose-ore-costs-the-pod.md)). It lies on the ground, where a crewmate or the pilot on foot can pick it up: a player in a seat picks up nothing a pod dumped. The first time the cargo keeps a held jump from climbing (a load of half the engine's power on a stock Mole, where the thrust no longer beats gravity), the pilot is told once which key dumps.
+
+- **Ladder.** By hand: dump, land, step out and carry what you can, or come back for it with a lighter pod or a second one. A crew splits it: the pilot dumps, a crewmate on foot gathers and walks it to a terminal. Later: an engine or a lighter hull lifts more, so dumping is for the deep, heavy hauls.
+- **Readable.** The overload cue on jump names the pod screen's key (E) and the drop key, and the one-time line says it the first time the cargo holds the pod down.
+
+**Trade-offs.** Dumped ore is ore not sold this trip; on the ground it lies five minutes before it despawns, so a dump deep down is usually a loss. Dump over lava and it burns.
+
+**Tuning knobs.** Where the items land (spread over 80% of the pod's width, at its floor).
+
+**Open questions.** Whether dumped ore should lie longer (the extended lifetime of a recovery spill) so that a crew can come back for it; whether a dump while airborne should cost the dumped ore's fall.
+
+## Loose ore in the pack (#1540, A)
+
+**Problem.** Walling ore out of the pack ([ADR 0102](../adr/0102-the-pod-screen-holds-any-item-keeps-ore-until-a-terminal-and-feeds-the-tank-from-a-fuel-slot.md), [ADR 0103](../adr/0103-cargo-dumps-to-the-ground-under-the-pod-and-a-seated-player-picks-up-no-ore.md)) took a refusal and a dump key to explain, and the bay's size was the only limit. The user wanted the choice instead: ore moves freely, and pack ore past the bay costs ([#1468](https://github.com/pkeppeler/deepcharter/issues/1468), [ADR 0110](../adr/0110-ore-moves-freely-between-hold-and-pack-and-loose-ore-costs-the-pod.md)).
+
+**What it is.** Ore in a rider's pack is loose ore while they ride. It weighs double against the lift, it cramps the cab (the drill and A and D slow by half a percent for each unit of ore mass, at most half), and each ore adds a hull point to a hard landing. A full stock bay of goldium (7 ore, 70 mass) in the pack costs 35% of the drill and the steering, and 7 hull on a hard landing, and 140 against a lift of 100: it does not leave the ground alone.
+
+- **Ladder.** By hand: rack the ore in the hold (the pod screen, E) before the climb. A bigger bay or a stronger engine makes the rack cheaper than the pack. A crewmate on foot carries ore at the walking cost.
+- **Readable.** LOOSE on the cockpit readout while any rider carries loose ore, a one-time line on the first, a line over the pack in the pod screen, and `Loose aboard: x2` on an ore's tooltip while seated.
+
+**Trade-offs.** Pack ore is the only way past the bay's size, and it is paid for in lift, drill time, turning and hull: worth it for a short hop with a few rich ore, not for a haul. The measured penalty is in the PR (`PodLooseOreTest`).
+
+**Tuning knobs.** `LooseOreTuning`: the weight factor (2), the cramp for each unit of mass (0.005) and its cap (0.5), the rattle for each ore (1 hull).
+
+**Open questions.** Whether the cramp should also slow the pod's drive speed; whether a pack's ore should count against a bay slot instead once the bay can be upgraded further.
+
+
+## Pack ore and load (#1446)
+
+**Problem.** The pilot's pack weighed on the pod's lift only for what was not ore (`OreEncumbrance`: "ore rides in the bay, and the pack rides in the seat"), so ore in a seated pilot's pack weighed nothing: free cargo slots. `PodLoadTest.aSeatedPilotsPackOreWeighsOnThePodAndKeepsAHeavyPodDown` showed it: three ironium in the pack added 0 to the pod's extra mass.
+
+**Pick (A): the pack's ore counts.** Everything a seated rider carries, ore included, weighs on the pod through `PodEvents.EXTRA_MASS`, the same weight it has on foot: the pilot's pack, a passenger's in a second seat, and, through the cable, the packs of whoever sits in a towed pod. Boarding with ore is not refused: a pod that cannot lift its riders' packs says so on the load gauge (#1449), and they drop the ore or fly light. The bay holds only loose ore, never a pack's items, so nothing is counted twice. Ore does not stack, one piece to a slot, and every slot is heavy: ironium is 5 a piece, so about 10 slots of it in the pack alone reach a stock Mole's climb limit of 50. Carry ore in the bay.
+
+**The climb limit is what OVERLOADED means (#1449).** The rotor's thrust scales with the lift left (`PodMovement`: `thrustAcceleration * lift / enginePower`), and gravity takes 0.08 a tick, so the held rotor climbs only while the lift share is over `gravity / thrustAcceleration`: half the engine's power for every Mole (thrust 0.16, twice gravity; an engine part raises the power and the limit with it). From that load up the pod cannot climb, though it still drives, and the rotor only slows a fall. Before #1449 nothing said so until the load reached the whole engine power, so a pod at 60 sat on the floor with a silent HUD. `PodLoad.climbLimit()` is `limit * (1 - gravity / thrust)`; the cockpit's LOAD gauge marks it after 10 of its 13 segments (a segment a tenth of the limit, and three past it to show how far over), and at and over it the bar turns `lowColor`, the fifth lamp lights, the plate says OVERLOADED and a held jump gets the overlay line. A pod with no gravity climbs at any load short of the engine; a lining pod's rotor is stopped by the lining, not the weight, so it never reads OVERLOADED for that.
+
+**Load-scaled burn: declined.** A playtester asked whether a heavier pod should burn more fuel per second. It does not, and will not for now: the user's call (2026-11-26) is that fuel is right as it is, after [#1437](https://github.com/pkeppeler/deepcharter/issues/1437) (fuel too dear) closed. Mass already costs fuel: it cuts lift, so a heavy pod climbs slower and holds the rotor longer for the same climb, and the burn is per second of rotor. A second, per-second charge for the same mass would make a full bay dearer twice. Reopen it only with a fuel table that makes the light case cheaper, not the full case dearer.
+
+## One Mole each, and the wreck keeps the place (#1595, user decision)
+
+**Problem.** A later charter bought a refurbished Mole at a growing fee, so a friend who joined late started a step behind. A free spare would have let a pilot stuck deep skip the rescue.
+
+**The rule.** Each charter member assembles one Mole at the hangar console from the four hangar parts, which are bootstrap-tier crafts of iron, copper and redstone. It pays no fee and needs no catalyst. The founding Mole is its founder's. A wreck keeps its owner's place, and only the wreck's end frees it: restored or scrapped at the hangar, repaired in the field (#1608), or written off. There is no remote scrapping.
+
+**The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it (money, and catalysts above the Mole: a Mole restore is money only) or scrap it (free, parts and hold come back). A tool that automates it: the field kit (#1608) and the rescue tug (#1627), built later. Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off is the way out of a wreck nobody can reach (lava, the void): $2,000 and one in-game day (24,000 ticks: 20 minutes of real time), confirmed by a second press, and the wreck, its parts, its cargo and the crew's stores are gone.
+
+**Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off costs more than a Prospector's restore money, so nobody writes off a wreck they could tow. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
+
+**Knobs.** `HangarTuning.writeOffCost` ($2,000), `writeOffTicks` (24,000, one in-game day, picked because a Minecraft day is 24,000 ticks and so 20 minutes of real time, long enough that no one writes off a wreck a crewmate could tow). `/deepcharter hangar release <player>` frees a place by hand. The four parts' recipes in `data/deepcharter/recipe`. See [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md).
+
+**Open questions.**
+- Should a wreck a charter-mate owns be scrappable by another member? Today the charter owns the wreck, so any member at the console can scrap it.
+- A Mole removed any way but a wreck holds its place for good. Nothing removes one today.
+- Should the hangar show where a wrecked Mole went down? The charter is told in chat when it happens (#67).
+
+## Moving parts to a bigger chassis (#1681, A)
+
+**Problem.** SPEC section 7 promised that parts "move over when you change chassis", and nothing did it: a crew that restored the Prospector flew it on stock parts while the Mole kept everything they had paid for.
+
+**The rule.** At the hangar console, **Move Parts** takes exactly two of the charter's working pods parked within the console's reach (24 blocks, the restore's reach), with nobody aboard, on chassis of different caps. On each track, the smaller pod's part of the charter moves to the bigger pod when it is better there: the bigger pod has the stock part or none, a void part of another charter, or a lower tier of the charter's own. The part it displaces goes back to the smaller pod in its place. A track the bigger pod already holds as well or better stays as it is on both. No part drops, none is used up and none costs money. Each part keeps its charter and serial, and a moved tank or hull keeps the litres and the damage taken, as any fit does. A part above a pod's cap works held to the cap, on either pod: a part that goes back to the smaller pod can be over its cap too. The action bar says how many moved, how many went back and how many are capped ("Moved 3 parts to PROSPECTOR-0001; 2 back to MOLE-0002; 3 held to a cap"), and each pod's screen marks which parts are held, saying of each that it "works at the chassis' best tier". Naming them in chat was tried: on a 427-wide GUI the chat lines covered the action-bar line. A refusal names what to fix: how many pods are ready, and how many of the charter's pods in reach have someone aboard or are wrecks; three or more ready pods; two of the same cap; nothing better to move. The action-bar line is the move's cue, as it is for assemble and restore: no sound.
+
+**Why a swap, not a trade-in.** #1661 makes a bought tier use up the old part. A move is not a purchase: it is the charter's own parts changing pods, so nothing is consumed. Swapping the displaced part back keeps the smaller pod a working spare, the "old tool keeps a niche" rung, and a Mole keeps its owner's place (#1595) so it stays useful as a second pod. The smaller pod keeps its stock part wherever nothing came back.
+
+**The ladder.** By hand: Move Parts, which needs both pods home and parked. Mastery: each later chassis' higher cap makes the move worth more, since parts bought above the Mole's cap (#1672) start working on the Prospector.
+
+**Trade-offs.** Both pods must be at the colony, so a chassis change is a trip home. The pod you move from flies on what it gets back, so the spare is weaker.
+
+**Knobs.** `HangarTuning.wreckRadius` (the reach, shared with restore and scrap). Code: `HangarTerminal.moveParts`, `PodComponents.moveBetterParts`. Guards: `MovePartsTest`, `HangarClientTest`, `TerminalWaresTest` (no sale).
+
+**Open questions.**
+- One track at a time is not offered: the console sends no arguments, so the server never trusts a choice from the client. A per-track move would need the screen to list both pods' parts. Worth it once there are three chassis in a fleet.
+- A move only goes up a chassis. Moving parts back down (a Prospector wrecked, the crew flying the Mole) is not offered; the parts would work capped anyway.
+- With three or more of the charter's pods parked, the console refuses and asks for two. A fleet may want to pick.
+
+## The wreck locator (#1676, user decision and A)
+
+**Problem.** A wreck could be found only by searching, by a Note's pencil path (the story Prospector) or by luck. The sonar pings ore, gas, caves and movement, not wrecks. At the friends playtest the operator could not find a Prospector wreck in Prospector's Run, and players lose their own wrecked Moles once the chat line that said where scrolls away.
+
+**The part.** A pod part, the wreck locator, on its own track (`ComponentTrack.LOCATOR`). Its panel sits beside the scanner: in the cockpit, left of the scanner's bezel under the Ribbon; on the plain HUD, left of the scanner's map (top right when the pod has no scanner). Open, it shows a dial whose needle points to the nearest wreck (up is the way the pod faces, marked by a green tick), the compass point and the metres across to it (NE 25 m), and how many metres down or up it lies (DOWN 10 m, one block to one metre per #1604). Folded, it is a title tab. Its key (N by default) folds and opens it, and the title names the key as the player has bound it (`WRECK [N]`). With nothing in reach it says NO WRECK and its reach (IN 128 m). Everyone aboard sees it, as everyone aboard sees the scanner.
+
+**The ladder (user decision, 2026-11-28).**
+- Tier 1, a crafted unit (iron, copper and redstone, like the bootstrap parts): finds the charter's own wrecks within 128 blocks.
+- Tier 2, $750 at the upgrade terminal: finds any charter's wreck, and the unowned Prospectors of the wreck sites, within 256 blocks.
+- The story Prospector, PROSPECTOR-0002, is never located: the Notes still lead to it, so its finding stays a story and not a straight line.
+- Mastery: none yet. The rescue tug (#1627) is the natural next rung, a pod that tows to what the locator points at.
+
+**What it reads.** Only wrecks the server already has. Loaded wrecks are read live (a towed wreck is never pointed at where it used to be). A wreck whose chunk is not loaded is read from where it was last seen (`WreckSightings`, saved): noted when it is made and each time it enters a level (a wreck site's Prospector the moment its chunk is drawn), and again when its chunk unloads; forgotten when it is restored or leaves the world for good (scrapped, written off, or moved to another level, where it is noted anew). It never loads a chunk to look. Range is straight-line from the pod's block. A reading is taken once a second and synced with the pod.
+
+**What it says, and to whom (review, cycle 1).**
+- No power (a stranded pod, out of fuel) reads NO POWER / NO READING, never NO WRECK: an unpowered pod took no reading, which is not "nothing in reach".
+- Tier 1 says NO OWN WRECK when none of the charter's wrecks is in reach, since a stranger's may be.
+- A wreck on this pod's own cable is skipped: it is the one being brought home, so the needle points to the next.
+- A short high ping (the scanner's ping sound at pitch 1.6, above the sonar's) plays at the pod when a reading first finds a wreck, if anyone is aboard. Otherwise the panel is passive.
+- On foot there is no panel: the locator is a pod part, and the suit has no instrument for it.
+- The reading syncs to every client tracking the pod, not only its riders. Fabric's sync predicates are evaluated when tracking starts and on a change, so a riders-only one would leave a player who boards later with nothing until the next change (the sonar's finding, above). A reading is a few bytes, sent at most once a second and only when it changes.
+
+**Scale.** A reading walks every wreck noted in the pod's level, once a second per locator. That is cheap at tens or hundreds of wrecks; a world with thousands would want the sightings indexed by level and region.
+
+**Trade-offs.** A component slot and the unit's metal at tier 1; $750 at tier 2, between the tier 2 scanner and the sounder's tier 2, since one salvaged hold pays it back. The panel takes a corner of the view, which its key folds away. It points but does not path: the way down to a wreck is still dug.
+
+**Knobs.** `WreckTuning.locatorRanges` (128, 256), `locatorOwnOnlyTiers` (1: tier 1 finds only the charter's own), `locatorScanTicks` (20); the tier 2 price in `UpgradeTuning`; the panel's look in `theme/scanner.json` (`locator…`).
+
+**Open questions.**
+- Should the hangar console show where a wrecked Mole lies, with no part? The locator answers this for a pilot within 128 m; a charter with no locator still has only the chat line.
+- Tier 2 finds every wreck site's Prospector within 256 m, which makes them salvage targets. If that makes salvage too easy, tier 2 could find only wrecks whose chunks were ever entered.

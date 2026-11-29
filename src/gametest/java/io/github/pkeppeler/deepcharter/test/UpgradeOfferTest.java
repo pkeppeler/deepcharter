@@ -5,9 +5,11 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
@@ -17,6 +19,7 @@ import io.github.pkeppeler.deepcharter.upgrade.TrackOffer;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -82,8 +85,9 @@ public class UpgradeOfferTest {
             PodStats first = PodStats.of(pod);
             PodComponents.install(pod, ComponentItems.mint(helper.getLevel().getServer(), track, 2, owner));
             PodStats second = PodStats.of(pod);
-            List<String> expected =
-                    axes.stream().map(axis -> expectedGain(axis, first, second)).toList();
+            List<String> expected = axes.stream()
+                    .map(axis -> expectedGain(axis, pod, first, second))
+                    .toList();
             String line = TrackOffer.of(pod(track, 1, 1), track)
                     .nextLine()
                     .orElseThrow()
@@ -101,35 +105,49 @@ public class UpgradeOfferTest {
         if (!tank.matches("TIER 2  TANK \\d+ -> \\d+ L")) {
             throw failure(helper, "the tank's gain should read in litres, got '%s'", tank);
         }
-        // The scanner reads in blocks of depth, as the scan does (ScannerTuning.area), not in the tuning's multiplier.
+        // The scanner reads in metres of depth, as the scan does (ScannerTuning.area), not in the tuning's multiplier.
         String scanner = TrackOffer.of(pod(ComponentTrack.SCANNER, 1, 1), ComponentTrack.SCANNER)
                 .nextLine()
                 .orElseThrow()
                 .getString();
         String depth = "TIER 2  SCAN DEPTH " + ScannerTuning.DEFAULT.area(1).down() + " -> "
-                + ScannerTuning.DEFAULT.area(2).down() + " BLOCKS";
+                + ScannerTuning.DEFAULT.area(2).down() + " M";
         if (!scanner.equals(depth)) {
             throw failure(helper, "the scanner's gain should read '%s', got '%s'", depth, scanner);
+        }
+        // The wreck locator reads its reach, as its panel does (WreckTuning.locatorRange).
+        String locator = TrackOffer.of(pod(ComponentTrack.LOCATOR, 1, 1), ComponentTrack.LOCATOR)
+                .nextLine()
+                .orElseThrow()
+                .getString();
+        String reach = "TIER 2  FINDS " + WreckTuning.DEFAULT.locatorRange(1) + " -> "
+                + WreckTuning.DEFAULT.locatorRange(2) + " M";
+        if (!locator.equals(reach)) {
+            throw failure(helper, "the locator's gain should read '%s', got '%s'", reach, locator);
         }
         pod.discard();
         helper.succeed();
     }
 
     /**
-     * "LIFT +7%" for a stat shown as a rise, "TANK 15 -> 25 L" for one shown before and after: the words are the lang
-     * file's.
+     * "DRILL SPEED +43%" for a stat shown as a rise, "TANK 13 -> 17 L" for one shown before and after: the words are the
+     * lang file's. The engine's is what the pod lifts, its climb limit to a tenth, as its LOAD gauge and tooltip read it.
      */
-    private static String expectedGain(PartAxis axis, PodStats before, PodStats after) {
+    private static String expectedGain(PartAxis axis, PodEntity pod, PodStats before, PodStats after) {
         float from = axis.read(before);
         float to = axis.read(after);
         return switch (axis) {
             case DRILL_TIME -> "DRILL SPEED +" + Math.round((from / to - 1f) * 100f) + "%";
-            case ENGINE_POWER -> "LIFT +" + Math.round((to / from - 1f) * 100f) + "%";
+            case ENGINE_POWER -> "LIFT " + lifts(pod, before) + " -> " + lifts(pod, after);
             case HORIZONTAL_SPEED -> "SPEED +" + Math.round((to / from - 1f) * 100f) + "%";
             case MAX_HULL -> "HULL " + Math.round(from) + " -> " + Math.round(to);
             case TANK_LITRES -> "TANK " + Math.round(from) + " -> " + Math.round(to) + " L";
             case CARGO_SLOTS -> "CARGO " + Math.round(from) + " -> " + Math.round(to) + " SLOTS";
         };
+    }
+
+    private static String lifts(PodEntity pod, PodStats stats) {
+        return OreEncumbrance.shown(OreEncumbrance.tenths(PodLoad.of(pod, stats).climbLimit()));
     }
 
     /** One model of per-tier figures: the spec sheet rates every track and tier with the figure the terminal shows. */

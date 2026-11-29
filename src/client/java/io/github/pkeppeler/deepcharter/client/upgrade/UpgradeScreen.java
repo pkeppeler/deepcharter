@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -33,6 +34,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 
 /**
@@ -179,7 +181,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
         for (int tier : offer.forSale()) {
             long price = UpgradeTuning.DEFAULT.price(selected, tier);
-            Component label = Component.translatable("screen.deepcharter.upgrade.buy", tier, price, offer.capped(tier));
+            Component label = buyLabel(offer, tier, price, tierWidth);
             ComponentTrack track = selected;
             CrtButton button = addRenderableWidget(
                     new CrtButton(tierX, row, tierWidth, rowHeight, label, pressed -> buy(track, tier)));
@@ -236,6 +238,32 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
         return new Column(
                 lines, rowsTop, rowsTop + rows * PITCH + note(offer.track()).size() * font.lineHeight);
+    }
+
+    /**
+     * A tier's buy row. An engine row also says what the part lifts (#1544) at the tier the pod works it at, and gives
+     * up the long cap note, then any note, to keep that inside the button.
+     */
+    private Component buyLabel(TrackOffer offer, int tier, long price, int tierWidth) {
+        List<Component> notes = tier > offer.cap()
+                ? List.of(
+                        offer.capped(tier),
+                        Component.translatable("screen.deepcharter.upgrade.capped_short", offer.cap()),
+                        Component.empty())
+                : List.of(Component.empty());
+        MutableComponent label = Component.empty();
+        for (Component note : notes) {
+            label = Component.translatable("screen.deepcharter.upgrade.buy", tier, price, note);
+            if (offer.track() != ComponentTrack.ENGINE) {
+                return label;
+            }
+            label.append(Component.translatable(
+                    "screen.deepcharter.upgrade.lifts", PodLoad.shownEngineLift(Math.min(tier, offer.cap()))));
+            if (CrtText.width(font, label.getString()) <= tierWidth - LABEL_ROOM) {
+                break;
+            }
+        }
+        return label;
     }
 
     private List<String> wrap(Component text, int tierWidth) {

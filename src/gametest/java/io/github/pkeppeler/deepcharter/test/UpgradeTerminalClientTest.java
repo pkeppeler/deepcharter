@@ -221,7 +221,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             require(
                     after.contains("BUY TIER 2  $500") && after.stream().noneMatch(label -> label.contains("LOCKED")),
                     "a fitted scanner unlocks tier 2, got " + after);
-            requireDrawn(context, fitted, "FITTED  TIER 1", "TIER 2  SCAN DEPTH 32 -> 48 BLOCKS");
+            requireDrawn(context, fitted, "FITTED  TIER 1", "TIER 2  SCAN DEPTH 32 -> 48 M");
             context.clickScreenButton("BUY TIER 2  $500");
             ClientWait.until(
                     context,

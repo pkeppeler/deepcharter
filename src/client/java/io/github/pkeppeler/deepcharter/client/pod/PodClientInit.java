@@ -19,6 +19,7 @@ public final class PodClientInit {
         PilotFire.init();
         LiningKeys.register();
         SonarKeys.register();
+        LooseOreTooltip.init();
         SonarHud.init();
         SonarMarksHud.init();
     }

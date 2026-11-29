@@ -5,9 +5,11 @@ import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -36,12 +38,11 @@ public enum UpgradeStat {
             tier -> PodStats.base().ticksPerHardness()
                     / PodComponents.axisAt(ComponentTrack.DRILL, PartAxis.DRILL_TIME, tier)),
     HULL(ComponentTrack.HULL, Better.HIGHER, Shown.CHANGE, Unit.PLAIN, axis(ComponentTrack.HULL, PartAxis.MAX_HULL)),
-    LIFT(
-            ComponentTrack.ENGINE,
-            Better.HIGHER,
-            Shown.RISE,
-            Unit.PLAIN,
-            axis(ComponentTrack.ENGINE, PartAxis.ENGINE_POWER)),
+    /**
+     * What the engine lifts ({@link PodLoad#engineLiftTenths}), to a tenth as the part's tooltip and the terminal's
+     * engine rows write it: lift comes from engine power, so this is the figure of that axis.
+     */
+    LIFT(ComponentTrack.ENGINE, Better.HIGHER, Shown.CHANGE, Unit.PLAIN, tier -> PodLoad.engineLiftTenths(tier) / 10f),
     SPEED(
             ComponentTrack.ENGINE,
             Better.HIGHER,
@@ -66,8 +67,8 @@ public enum UpgradeStat {
             Shown.CHANGE,
             Unit.SHARE,
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.RADIATOR, tier)),
-    SCAN_DEPTH(ComponentTrack.SCANNER, Better.HIGHER, Shown.CHANGE, Unit.BLOCKS, tier ->
-            (float) ScannerTuning.DEFAULT.area(tier).up()),
+    SCAN_DEPTH(ComponentTrack.SCANNER, Better.HIGHER, Shown.CHANGE, Unit.METRES, tier ->
+            (float) ScannerTuning.DEFAULT.area(tier).down()),
     LIGHT(ComponentTrack.LIGHTS, Better.HIGHER, Shown.CHANGE, Unit.PLAIN, tier ->
             (float) Math.round(UpgradeTuning.DEFAULT.value(ComponentTrack.LIGHTS, tier))),
     SIGNAL_REACH(
@@ -87,7 +88,9 @@ public enum UpgradeStat {
             Better.HIGHER,
             Shown.CHANGE,
             Unit.PLAIN,
-            tier -> PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick());
+            tier -> PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()),
+    LOCATOR_RANGE(ComponentTrack.LOCATOR, Better.HIGHER, Shown.CHANGE, Unit.METRES, tier ->
+            (float) WreckTuning.DEFAULT.locatorRange(tier));
 
     /** Which way a figure gets better as the tiers go up. */
     private enum Better {
@@ -95,7 +98,9 @@ public enum UpgradeStat {
         LOWER
     }
 
-    /** How a gain reads: as a rise in percent ("LIFT +7%") or as the figure before and after ("TANK 15 -> 25 L"). */
+    /**
+     * How a gain reads: as a rise in percent ("DRILL SPEED +43%") or as the figure before and after ("TANK 13 -> 17 L").
+     */
     private enum Shown {
         RISE,
         CHANGE
@@ -103,7 +108,7 @@ public enum UpgradeStat {
 
     /**
      * How a figure is written. A share is a fraction, written as a percent. A unit that is a word after the number
-     * ({@code word}) is written once, after the figure a gain goes to: "TANK 15 -> 25 L".
+     * ({@code word}) is written once, after the figure a gain goes to: "TANK 13 -> 17 L".
      */
     private enum Unit {
         PLAIN(false),
@@ -113,7 +118,7 @@ public enum UpgradeStat {
         LITRES(true),
         SLOTS(true),
         SLABS(true),
-        BLOCKS(true);
+        METRES(true);
 
         private final boolean word;
 
@@ -195,7 +200,7 @@ public enum UpgradeStat {
         return rounded == Math.rint(rounded) ? Long.toString((long) rounded) : Float.toString(rounded);
     }
 
-    /** What going from a part of {@code from} to one of {@code to} does to this figure, such as "TANK 15 -> 25 L". */
+    /** What going from a part of {@code from} to one of {@code to} does to this figure, such as "TANK 13 -> 17 L". */
     public Component gain(int from, int to) {
         Component phrase = Component.translatable(phraseKey());
         Optional<Float> before = value(from);

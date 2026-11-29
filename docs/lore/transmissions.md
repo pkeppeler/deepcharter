@@ -43,7 +43,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 
 > That's one less thing in the dark!
 
-**T06 · Event: Mole repaired (first charter) or bought (later charters) · Personnel · B1**
+**T06 · Event: Mole repaired (first charter) or assembled (later members) · Personnel · B1**
 > The Mole is flying again! She was the first pod Prosperity ever put to work, and she's served more crews than we can count. Take good care of her. The ground beneath the colony is full of opportunity, and it's all yours to dig.
 
 **T07 · Layer 1 entered · Personnel · B1**
@@ -193,7 +193,7 @@ The full script, settled 2026-10-07. Canon and context: [LORE.md](../LORE.md). T
 > Your latest delivery has been credited to your account.
 
 **T41 · L7 Old Furnaces · source unknown (Roz)**
-> Count the masks. Every one of them was a man who came down here, same as you. Same as him. It isn't an initial, you know. It's the end of his name. —R.
+> Count the masks. Every one of them was a man who came down here, same as you. Same as him. I wrote that nobody's ever been promoted. I was wrong. There's one opening, and it's been yours since the day you signed on. —R.
 
 **T42 · L7 the Watching Wall · relay** (`POD BEHEMOTH-0001, SURVEY ONE — LOOP 22,281`)
 > Lights are down, we're dark, we're— they're open. THEY'RE OPEN. ALL OF THEM. THE EYES ARE OPEN. Sir, put the lights back on. Sir, please. Sir, they're looking at—

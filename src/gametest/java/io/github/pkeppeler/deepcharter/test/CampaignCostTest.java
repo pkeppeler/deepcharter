@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
@@ -21,7 +22,6 @@ import io.github.pkeppeler.deepcharter.test.support.BandCost.Ratchet;
 import io.github.pkeppeler.deepcharter.test.support.BandCost.Ratio;
 import io.github.pkeppeler.deepcharter.test.support.BandCost.Reading;
 import io.github.pkeppeler.deepcharter.test.support.BandCost.Window;
-import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost.Measurement;
@@ -31,9 +31,11 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -57,17 +59,20 @@ import org.slf4j.LoggerFactory;
  * is the shipped campaign world cut to that band's rows ({@code campaign_surface}, {@code campaign_layer_1} and so on),
  * and its floor is the window cut to its bottom 16 rows ({@code campaign_surface_floor} and so on). A band's marginal CPU per filled
  * row is its window's pooled median over its floor's, per row of the difference; {@code tall_layer} (one layer's rock and fill in every
- * row) over {@code tall_layer_floor} is the reference. The gate: every band at most {@value BandCost#BAR}x the reference, except the
- * bands {@link #RATCHETS} holds to their own measured ratio plus 15% until their issue. A band is over when the lower bound of its
- * runs' own ratios is over its bar ({@link BandCost#lowerBound}), not when the pooled ratio is. The whole world, {@code campaign_full} per
- * block of height against {@code tall_baseline} (vanilla stone, no fill), is printed as a tracked number and no longer gates.
+ * row) over {@code tall_layer_floor} is the reference. Each band's ratio to it is tracked, not a gate (ADR
+ * 0124): at most {@value BandCost#BAR}x, or for the bands {@link #RATCHETS} holds their own measured ratio plus
+ * 15%, on the lower bound of the runs' own ratios ({@link BandCost#lowerBound}). The gate is
+ * {@code tools/cost-pair.sh}, which measures a branch and {@code origin/main} interleaved in one session and
+ * judges each band against main's. The whole world, {@code campaign_full} per block of height against
+ * {@code tall_baseline} (vanilla stone, no fill), is printed as a tracked number and no longer gates.
  *
  * <p>{@code everyCostWorldGeneratesColumns} generates a few columns of each world and checks they exist. With the number of rounds in
  * the environment, for example {@code DEEPCHARTER_CAMPAIGN_COST=6 tools/gametest.sh 'campaign_cost_test_each_band*'}, the measured run
- * takes that many readings of each world, alternating which is first, and prints them as {@code [campaign-cost]} lines; a run needs at
- * least {@value #MIN_ROUNDS} rounds. {@value #POOL_ENV}=<absolute file> pools runs: each run appends its readings to the file and reads
- * every run's back, and the gate judges the pool once it is full ({@link BandCost.Pool#judged}). A pool short of that prints the ratios
- * and asserts nothing. {@value #ONLY_ENV}=<world> (or a comma-separated list) measures only those worlds.
+ * takes that many readings of each world, alternating which is first, and prints them (CPU, heap, wall, and garbage
+ * collection time and count, per round) as {@code [campaign-cost]} lines; a run needs at least {@value #MIN_ROUNDS}
+ * rounds. {@value #POOL_ENV}=<absolute file> pools runs: each run appends its readings to the file and reads every
+ * run's back, and the tracked ratios are judged once the pool is full ({@link BandCost.Pool#judged}). Nothing here
+ * asserts on a cost. {@value #ONLY_ENV}=<world> (or a comma-separated list) measures only those worlds.
  */
 public class CampaignCostTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CampaignCostTest.class);
@@ -106,7 +111,7 @@ public class CampaignCostTest {
     /** The only bands a ratchet may hold. */
     private static final Set<CampaignBands.Band> RATCHETED = Set.of(CampaignBands.LAYER_2);
 
-    /** The worlds the gate reads. */
+    /** The worlds the tracked ratios read. */
     private static final List<String> GATED = Stream.concat(
                     WINDOWS.stream().flatMap(window -> Stream.of(window.world(), window.floor())),
                     Stream.of(REFERENCE, REFERENCE_FLOOR))
@@ -143,7 +148,7 @@ public class CampaignCostTest {
         ColumnCost.run(helper, WORLDS, ALL_WORLDS, 0, results -> {});
     }
 
-    /** The measured run and the gate; without {@value #ROUNDS_ENV} it succeeds at once. */
+    /** The measured run and the tracked ratios; without {@value #ROUNDS_ENV} it succeeds at once. */
     @GameTest(maxTicks = MEASURED_MAX_TICKS)
     public void eachBandCostsWhatALayerDoesPerRow(GameTestHelper helper) {
         if (REQUESTED_ROUNDS == null) {
@@ -158,28 +163,45 @@ public class CampaignCostTest {
     /**
      * A window's rows are the campaign world's, so it costs what its band does there: in each of {@link #SAME_ROWS_CHUNKS} and, for a
      * layer with structures, a chunk that holds a site of that layer, every block state and every biome cell of every row of the window, both band
-     * edges among them, are the campaign world's. It loads the chunks on the server thread, so it has a batch of its own.
+     * edges among them, are the campaign world's.
      */
-    @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS)
     public void eachWindowHoldsTheCampaignWorldsRows(GameTestHelper helper) {
         ServerLevel campaign = world(helper, CAMPAIGN);
         BlockPos conduit = Colony.plannedAnchor(helper.getLevel().getServer(), ColonyAnchor.CONDUIT)
                 .orElseThrow(() -> failure(helper, "the colony's pad is not chosen, so no site can be found"));
+        Map<Window, Set<ChunkPos>> compared = new LinkedHashMap<>();
+        List<FarChunks.At> toLoad = new ArrayList<>();
         for (Window window : WINDOWS) {
             ServerLevel level = world(helper, window.world());
             Set<ChunkPos> chunks = new LinkedHashSet<>(SAME_ROWS_CHUNKS);
             LayerChain.campaignLayersIn(level).stream()
                     .filter(band -> !StructureKind.inLayer(band.layer()).isEmpty())
                     .forEach(band -> chunks.add(siteChunk(helper, campaign, band, conduit)));
+            compared.put(window, chunks);
             for (ChunkPos chunk : chunks) {
-                expectSameRows(helper, campaign.getChunk(chunk.x(), chunk.z()), level, window.world());
+                toLoad.add(new FarChunks.At(campaign, chunk.x(), chunk.z()));
+                toLoad.add(new FarChunks.At(level, chunk.x(), chunk.z()));
             }
         }
-        helper.succeed();
+        FarChunks.whenBlocksLoaded(helper, toLoad, () -> {
+            compared.forEach((window, chunks) -> {
+                ServerLevel level = world(helper, window.world());
+                for (ChunkPos chunk : chunks) {
+                    expectSameRows(helper, loaded(campaign, chunk), level, window.world());
+                }
+            });
+            helper.succeed();
+        });
+    }
+
+    private static LevelChunk loaded(ServerLevel level, ChunkPos chunk) {
+        return Objects.requireNonNull(
+                level.getChunkSource().getChunkNow(chunk.x(), chunk.z()), "whenBlocksLoaded loaded the chunk");
     }
 
     private static void expectSameRows(GameTestHelper helper, LevelChunk whole, ServerLevel level, String world) {
-        LevelChunk cut = level.getChunk(whole.getPos().x(), whole.getPos().z());
+        LevelChunk cut = loaded(level, whole.getPos());
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int blocks = 0;
         int biomes = 0;
@@ -188,7 +210,8 @@ public class CampaignCostTest {
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
                     pos.set(whole.getPos().getBlockX(x), y, whole.getPos().getBlockZ(z));
-                    if (!whole.getBlockState(pos).equals(cut.getBlockState(pos))) {
+                    if (!whole.getBlockState(pos).equals(cut.getBlockState(pos))
+                            && !grainedByThePassOnly(whole, cut, pos)) {
                         blocks++;
                     }
                     if ((x & 3) == 0 && (y & 3) == 0 && (z & 3) == 0) {
@@ -213,6 +236,17 @@ public class CampaignCostTest {
                 world,
                 CAMPAIGN,
                 whole.getPos());
+    }
+
+    /**
+     * A row of the campaign world's grained crust where the window holds the breach crust. The crust pass (#216) is a
+     * feature of the unbuilt-depth biome, which a window cut to a band's rows does not hold, so a floor that the seed
+     * draws grained is the breach crust there, and the pass's few hundred block writes are not in the window's cost
+     * (#1022).
+     */
+    private static boolean grainedByThePassOnly(LevelChunk whole, LevelChunk cut, BlockPos pos) {
+        return whole.getBlockState(pos).is(LayerBlocks.GRAINED_CRUST)
+                && cut.getBlockState(pos).is(LayerBlocks.BREACH_CRUST);
     }
 
     /** A chunk near {@link #SAME_ROWS_CHUNKS}' first that a site of {@code band}'s layer reaches into, by the sites the draw uses. */
@@ -260,21 +294,27 @@ public class CampaignCostTest {
     }
 
     /** The windows and the reference put ore in a fresh column, so a band's rows are compared with a fill's (#743). */
-    @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + MAX_TICKS)
     public void theCostWorldsRunTheZoneFill(GameTestHelper helper) {
-        for (String world : FILLED_WORLDS) {
-            ServerLevel level = world(helper, world);
-            // Not the column of the colony or of another test's cell: the middle of the sample, as ColumnCost samples
-            // it.
-            LevelChunk chunk = level.getChunk(CHUNK, CHUNK);
-            boolean ore = false;
-            for (LevelChunkSection section : chunk.getSections()) {
-                ore |= section.maybeHas(
-                        state -> OreRegistry.typeOf(state.getBlock()).isPresent());
-            }
-            expect(helper, ore, "%s has no ore in a fresh column", world);
-        }
-        helper.succeed();
+        // Not the column of the colony or of another test's cell: the middle of the sample, as ColumnCost
+        // samples it.
+        FarChunks.whenBlocksLoaded(
+                helper,
+                FILLED_WORLDS.stream()
+                        .map(world -> new FarChunks.At(world(helper, world), CHUNK, CHUNK))
+                        .toList(),
+                () -> {
+                    for (String world : FILLED_WORLDS) {
+                        LevelChunk chunk = loaded(world(helper, world), new ChunkPos(CHUNK, CHUNK));
+                        boolean ore = false;
+                        for (LevelChunkSection section : chunk.getSections()) {
+                            ore |= section.maybeHas(state ->
+                                    OreRegistry.typeOf(state.getBlock()).isPresent());
+                        }
+                        expect(helper, ore, "%s has no ore in a fresh column", world);
+                    }
+                    helper.succeed();
+                });
     }
 
     /**
@@ -401,8 +441,8 @@ public class CampaignCostTest {
     private static void report(GameTestHelper helper, Map<String, List<Measurement>> results) {
         String tree = tree();
         LOGGER.info(
-                "[campaign-cost] {} columns per world and round, run {} of tree {}; gate (ADR 0086): each band's CPU per filled"
-                        + " row at most {}x {}'s, or its ratchet",
+                "[campaign-cost] {} columns per world and round, run {} of tree {}; tracked, not a gate (ADR 0124):"
+                        + " each band's CPU per filled row against {}x {}'s, or its ratchet",
                 ColumnCost.measuredColumns(),
                 RUN,
                 tree,
@@ -411,14 +451,16 @@ public class CampaignCostTest {
         List<Reading> readings = new ArrayList<>();
         results.forEach((world, all) -> {
             LOGGER.info(
-                    "[campaign-cost] {}: CPU ms per column, in round order: {}; heap MB: {}; wall ms per column: {}; medians {} CPU,"
-                            + " {} MB",
+                    "[campaign-cost] {}: CPU ms per column, in round order: {}; heap MB: {}; wall ms per column: {}; GC ms per"
+                            + " column: {}; GC count: {}; medians {} CPU, {} MB",
                     world,
                     all.stream().map(m -> ColumnCost.format(m.cpuMsPerColumn())).toList(),
                     all.stream().map(m -> Math.round(m.heapMb())).toList(),
                     all.stream()
                             .map(m -> ColumnCost.format(m.wallMsPerColumn()))
                             .toList(),
+                    all.stream().map(m -> ColumnCost.format(m.gcMsPerColumn())).toList(),
+                    all.stream().map(Measurement::gcCount).toList(),
                     ColumnCost.format(ColumnCost.median(all).cpuMsPerColumn()),
                     Math.round(ColumnCost.median(all).heapMb()));
             all.forEach(m -> readings.add(
@@ -472,16 +514,19 @@ public class CampaignCostTest {
         }
         if (!pool.judged(GATED)) {
             LOGGER.info(
-                    "[campaign-cost] not judged: the gate needs {} runs with as many rounds each and {} in all, of every world,"
-                            + " pooled through {}",
+                    "[campaign-cost] not judged: the tracked ratios need {} runs with as many rounds each and {} in"
+                            + " all, of every world, pooled through {}",
                     BandCost.RUNS,
                     BandCost.ROUNDS,
                     POOL_ENV);
             return;
         }
+        // The gate is the paired one (ADR 0124, tools/cost-pair.sh): the ratio to the reference swings with the
+        // reference between pools, so it is printed and never fails the run.
         List<Ratio> over = ratios.stream().filter(Ratio::over).toList();
-        LOGGER.info("[campaign-cost] judged: {}", over.isEmpty() ? "every band within its bar" : "over: " + over);
-        expect(helper, over.isEmpty(), "bands over their bar against %s: %s", REFERENCE, over);
+        LOGGER.info(
+                "[campaign-cost] judged: {} (tracked, not a gate)",
+                over.isEmpty() ? "every band within its bar" : "over: " + over);
     }
 
     /**

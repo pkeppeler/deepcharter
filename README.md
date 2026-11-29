@@ -10,7 +10,7 @@ The game wants you to feel two things. The first is the pull of the upgrade loop
 
 It is a Fabric mod for Minecraft 26.3, for 2 to 4 friends (up to about 8). The plan is in [docs/SPEC.md](docs/SPEC.md).
 
-**Status.** This is an early friends build. It has the colony, layers 1 to 3 and the main machines, all in one tall world. There is no public release (not on Modrinth yet). The look is "Prosperity at dusk": a rust-red world under a slow dusk sky, a small riveted company town, and a black shaft below that your lamp barely lights ([art direction](docs/design/art-direction.md)). The ores, the town and the pods are in their new art. The sounds and the story text are still stand-ins.
+**Status.** This is an early friends build. It has the colony, layers 1 to 3 and the main machines, all in one tall world. There is no public release (not on Modrinth yet). The look is "Prosperity at night": a rust-red world under a held night sky, a small riveted company town, and a black shaft below that your lamp barely lights ([art direction](docs/design/art-direction.md)). The ores, the town and the pods are in their new art. The sounds and the story text are still stand-ins.
 
 ## Feature map
 
@@ -40,7 +40,7 @@ The tour follows one run, in the order of the game loop.
 
 ![The statue of the Host on its plinth in the middle of the Pithead Works town, with the hangar and the ore house beside it](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/colony-square.png?raw=true)
 
-You start in Prosperity, a run-down Company mining town built on the spawn: the Pithead Works. The Host's statue stands in the square, ten blocks tall, and the hangar, ore house, pay office and the rest ring it on a pad of rust-red regolith. Its machines are offline. You repair them one by one, and each one that comes back is a new way to earn. The sky is at dusk, and it darkens into night.
+You start in Prosperity, a run-down Company mining town built on the spawn: the Pithead Works. The Host's statue stands in the square, ten blocks tall, and the hangar, ore house, pay office and the rest ring it on a pad of rust-red regolith. Its machines are offline. You repair them one by one, and each one that comes back is a new way to earn. The sky is held at night, near black with hard stars.
 
 ![The hangar, seen across the square](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/colony-hangar.png?raw=true)
 
@@ -56,7 +56,7 @@ A pod is a vehicle with seats. It drives on treads, lifts on a rotor and drills 
 
 ![A pod drills down through three slabs of stone](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/drilling.gif?raw=true)
 
-Sprint to drill down, or drive into a wall (W) to drill sideways. Ore goes into the cargo bay and the stone is gone, unless you fit a spoil hopper (stop 10). Fuel drains all the time, and faster when you drill. A pod with no fuel is stranded and dark. Buy fuel at the colony pump, or feed the pod coal. (This picture uses night vision, so you can see the bore.)
+Sprint to drill down, or drive into a wall (W) to drill sideways. Ore goes into the cargo bay and the stone is gone, unless you fit a spoil hopper (stop 10). Fuel drains while anyone is aboard, and faster when you drill. A pod with no fuel is stranded and dark. Buy fuel at the colony pump, or feed the pod coal. (This picture uses night vision, so you can see the bore.)
 
 ### 4. The scanner
 
@@ -66,7 +66,7 @@ The scanner is a side-view map of the rock around your pod, drawn cell by cell, 
 
 ### 5. Ore and selling
 
-![A pod's cargo screen, loaded with ore](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/ore-cargo.png?raw=true)
+![The pod screen, its hold loaded with ore](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/ore-cargo.png?raw=true)
 
 Ore is heavy and lives in the pod's cargo bay. A heavy load cuts your lift. Park by the ore processor in the colony and sell it, and the money goes to your charter's account.
 
@@ -78,7 +78,7 @@ You do not have to climb home for fuel or a buyer. Use an outpost kit on the flo
 
 ![The upgrade terminal showing hull prices](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/upgrade-terminal.png?raw=true)
 
-Every terminal is a Hatch machine panel: a green screen in a riveted steel frame, with a status strip along the bottom. Money buys better parts there: tier 2 and up of the drill, hull, engine, tank, radiator, cargo, scanner, lights, liner, seep sounder, heat shield and console. Tier 1 of every part is crafted, not sold: you craft a unit from salvage metal, and for the lights, hopper, brace, sounder, liner and heat shield a little ore that you withdraw from your pod's cargo at the ore processor, and fit it by using it on your pod. The spoil hopper and breach brace are crafted only. The terminal says what each part does, what your pod has fitted, and what the next tier gains. The hangar holds your pods and sells a new one. Wrecks you find deeper down become better pods.
+Every terminal is a Hatch machine panel: a green screen in a riveted steel frame, with a status strip along the bottom. Money buys better parts there: tier 2 and up of the drill, hull, engine, tank, radiator, cargo, scanner, lights, liner, seep sounder, heat shield, console and wreck locator. Tier 1 of every part is crafted, not sold: you craft a unit from salvage metal, and for the lights, hopper, brace, sounder, liner and heat shield a little ore that you withdraw from your pod's cargo at the ore processor, and fit it by using it on your pod. The spoil hopper and breach brace are crafted only. The terminal says what each part does, what your pod has fitted, and what the next tier gains. The hangar holds your pods and sells a new one. Wrecks you find deeper down become better pods.
 
 ![The Mole's cutter changes from a tricone to stacked rings to a fluted auger as two drill upgrades are bought](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-cutter-swap.gif?raw=true)
 
@@ -148,7 +148,7 @@ A gas pocket looks like plain stone. Fit the seep sounder and the readout counts
 
 ![A working pod beside a dark wreck](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/wreck.png?raw=true)
 
-A pod with no hull goes dark and stays where it fell, and its owners are told. A crew can rescue each other: hold a tow cable and right-click the wreck to pull it home, as in the picture at the top. The cable is long, so the wreck trails well behind you.
+A pod with no hull goes dark and stays where it fell, and its owners are told. A crew can rescue each other: get out, hold a tow cable and right-click the working pod, then the wreck, and drive it home with the wreck in tow, as in the picture at the top. The cable is long, so the wreck trails well behind you.
 
 ### 13. The breach
 

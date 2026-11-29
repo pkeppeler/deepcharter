@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheetPayload;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheetPopups;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -42,6 +44,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -174,8 +177,8 @@ public class SpecSheetsTest {
     public void whatAPlayerCraftedBeforeTheyJoinedShowsNothing(GameTestHelper helper) {
         MockPlayer veteran = MockPlayers.join(helper, "SpecVeteran");
         ServerPlayer player = veteran.player();
-        // The crafted count is already above zero when the server first looks at the player: that is history, not a
-        // craft.
+        // The crafted count is already above zero when the server first looks at the player: that is history, not
+        // a craft.
         player.getStats().setValue(player, net.minecraft.stats.Stats.ITEM_CRAFTED.get(item("stalk_planks")), 5);
         veteran.announceChannel(SpecSheetPayload.TYPE);
         helper.startSequence()
@@ -617,7 +620,10 @@ public class SpecSheetsTest {
                 List<String> expected = switch (track) {
                     case DRILL -> List.of(figure(stock.ticksPerHardness() / now.ticksPerHardness()));
                     case HULL -> List.of(figure(now.maxHull()));
-                    case ENGINE -> List.of(figure(now.enginePower()));
+                    // What the engine lifts, as the pod's LOAD gauge reads it (#1544).
+                    case ENGINE ->
+                        List.of(OreEncumbrance.shown(
+                                OreEncumbrance.tenths(PodLoad.of(pod, now).climbLimit())));
                     case FUEL_TANK -> List.of(figure(now.tankLitres()));
                     case CARGO_BAY -> List.of(Integer.toString(now.cargoSlots()));
                     case RADIATOR -> List.of(figure(PodComponents.radiatorRatio(pod) * 100f));
@@ -636,6 +642,7 @@ public class SpecSheetsTest {
                     case BRACE -> List.of(figure(PodBraceTuning.DEFAULT.hullPerOre()));
                     case HEAT_SHIELD ->
                         List.of(figure(PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick()));
+                    case LOCATOR -> List.of(Integer.toString(WreckLocator.reach(pod)));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(
