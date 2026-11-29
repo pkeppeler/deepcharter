@@ -42,7 +42,6 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -52,10 +51,6 @@ import net.minecraft.world.phys.Vec3;
  * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), to write off a wreck that cannot be reached
  * ({@link #WRITE_OFF}), and to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}). No action takes
  * arguments, so the client sends nothing the server must trust.
- *
- * <p>A restore that takes catalysts may be paid in part from the Company's advance ({@link HangarTuning.RestoreCost#advance}): the
- * Company lends each charter the Cicatrium of its first Prospector against its contract, because the ore does not pay that out in
- * time (issue 209). The pack's Cicatrium is spent first.
  *
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a refusal
  * changes nothing. The catalyst and money go last.
@@ -114,23 +109,17 @@ public final class HangarTerminal {
     }
 
     /**
-     * What the Prospector's advance has left for the viewing charter, and the state of the viewing player's Mole. Never
-     * throws: unreadable records show none.
+     * The state of the viewing player's Mole. Never throws: unreadable records show none.
      */
     public static HangarView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
         Optional<HangarData> data = HangarData.readable(server);
         if (data.isEmpty() || charter.isEmpty()) {
-            return new HangarView(0, HangarView.MoleState.NONE, 0, 0);
+            return new HangarView(HangarView.MoleState.NONE, 0, 0);
         }
-        int advanceLeft = data.get()
-                .advanceLeft(
-                        charter.get().id(),
-                        HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR).advance());
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         long now = server.overworld().getGameTime();
         return new HangarView(
-                advanceLeft,
                 slot.map(held -> held.writeOffDue().isPresent()
                                 ? HangarView.MoleState.WRITING_OFF
                                 : held.wrecked() ? HangarView.MoleState.WRECKED : HangarView.MoleState.WORKING)
@@ -546,14 +535,15 @@ public final class HangarTerminal {
                 server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player))) {
             return refuse("pack_owner_away");
         }
-        Item catalyst = OreRegistry.item(tuning.catalyst());
-        int fromPack = Math.min(count(player.getInventory(), catalyst), cost.catalysts());
-        int advanced = Math.min(cost.catalysts() - fromPack, data.get().advanceLeft(charter.id(), cost.advance()));
-        if (fromPack + advanced < cost.catalysts()) {
+        // Only a chassis with a catalyst can be short of one: a Mole restore takes money alone (#1609).
+        Optional<HangarTuning.Catalyst> catalyst = cost.catalyst();
+        if (catalyst.isPresent()
+                && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
+                        < catalyst.get().count()) {
             return refuse(
                     "missing_catalyst",
-                    cost.catalysts(),
-                    new ItemStack(catalyst).getHoverName().getString());
+                    catalyst.get().count(),
+                    OreRegistry.stack(catalyst.get().ore()).getHoverName().getString());
         }
         try {
             Wrecks.restore(wreck, wreck.maxHull());
@@ -571,22 +561,12 @@ public final class HangarTerminal {
             }
         }
         handBackPack(server, data.get(), wreck);
-        take(player.getInventory(), catalyst, fromPack);
-        if (advanced > 0) {
-            data.get().spendAdvance(charter.id(), advanced);
-        }
+        catalyst.ifPresent(taken -> take(player.getInventory(), OreRegistry.item(taken.ore()), taken.count()));
         Optional<CharterRefusal> refusal = Charters.spend(server, charter.id(), cost.money());
         if (refusal.isPresent()) {
             throw new IllegalStateException("a restore that passed the funds check was refused: " + refusal.get());
         }
-        player.sendOverlayMessage(
-                advanced > 0
-                        ? Component.translatable(
-                                "deepcharter.hangar.restored_advance",
-                                cost.money(),
-                                advanced,
-                                new ItemStack(catalyst).getHoverName().getString())
-                        : Component.translatable("deepcharter.hangar.restored", cost.money()));
+        player.sendOverlayMessage(Component.translatable("deepcharter.hangar.restored", cost.money()));
         cost.transmission().ifPresent(transmission -> Transmissions.fire(server, charter.id(), transmission));
         HangarEvents.RESTORED.invoker().onRestored(server, player, wreck);
         return Optional.empty();

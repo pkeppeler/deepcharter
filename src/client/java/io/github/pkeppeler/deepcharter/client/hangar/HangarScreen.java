@@ -48,7 +48,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
 
     private TerminalView view;
     private List<PriceLine> priceLines = List.of();
-    private List<PriceLine> advanceLines = List.of();
     private List<PriceLine> moleLines = List.of();
     /** The wall-clock time at which the armed Write Off lapses, 0 when it is not armed. */
     private long armedUntilMillis;
@@ -104,33 +103,30 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .about(Component.translatable("screen.deepcharter.hangar.about.move_parts")));
         // The restore prices are text under the restore button, wrapped to the screen, so no price can run off
         // its edge.
-        String catalyst =
-                OreRegistry.stack(tuning.catalyst()).getHoverName().getString().toUpperCase(Locale.ROOT);
+        // The Mole restores for money alone (#1609); the Prospector's line names its catalyst (#1679).
         HangarTuning.RestoreCost mole = tuning.restoreCost(Chassis.MOLE);
         HangarTuning.RestoreCost prospector = tuning.restoreCost(Chassis.PROSPECTOR);
+        HangarTuning.Catalyst catalyst = prospector
+                .catalyst()
+                .orElseThrow(() -> new IllegalStateException("the Prospector restore names no catalyst"));
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
                         mole.money(),
                         prospector.money(),
-                        prospector.catalysts(),
-                        catalyst)
+                        catalyst.count(),
+                        OreRegistry.stack(catalyst.ore())
+                                .getHoverName()
+                                .getString()
+                                .toUpperCase(Locale.ROOT))
                 .getString();
-        // The advance is a sentence of its own under the prices, and shows only while the charter has some of it left.
-        int advanceLeft =
-                view.feature(HangarView.class).map(HangarView::advanceLeft).orElse(0);
-        List<String> advance = advanceLeft > 0
-                ? wrap(Component.translatable("screen.deepcharter.hangar.advance", advanceLeft, catalyst)
-                        .getString())
-                : List.of();
-        HangarView hangar = view.feature(HangarView.class).orElse(new HangarView(0, HangarView.MoleState.NONE, 0, 0));
+        HangarView hangar = view.feature(HangarView.class).orElse(new HangarView(HangarView.MoleState.NONE, 0, 0));
         List<String> status = wrap(moleLine(hangar));
         List<String> wrapped = wrap(prices);
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
         int moleY = closeY - GAP - status.size() * lineHeight;
-        // A blank line's gap above the status, so it reads apart from the prices and the advance.
-        int pricesY = moleY - GAP - (wrapped.size() + advance.size()) * lineHeight;
+        // A blank line's gap above the status, so it reads apart from the prices.
+        int pricesY = moleY - GAP - wrapped.size() * lineHeight;
         priceLines = placed(wrapped, pricesY, lineHeight);
-        advanceLines = placed(advance, pricesY + wrapped.size() * lineHeight, lineHeight);
         moleLines = placed(status, moleY, lineHeight);
         // Two rows of two buttons: the stack of four would reach the header on the smallest GUI.
         int lowerY = pricesY - GAP - BUTTON_HEIGHT;
@@ -265,9 +261,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         for (PriceLine line : priceLines) {
             readouts.add(AboutTip.Rect.ofText(font, line.text(), line.x(), line.y()));
         }
-        for (PriceLine line : advanceLines) {
-            readouts.add(AboutTip.Rect.ofText(font, line.text(), line.x(), line.y()));
-        }
         for (PriceLine line : moleLines) {
             readouts.add(AboutTip.Rect.ofText(font, line.text(), line.x(), line.y()));
         }
@@ -301,9 +294,6 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), below + GAP, tuning.phosphorColor());
         for (PriceLine line : priceLines) {
-            CrtDraw.glowText(graphics, font, line.text(), line.x(), line.y(), tuning.phosphorColor());
-        }
-        for (PriceLine line : advanceLines) {
             CrtDraw.glowText(graphics, font, line.text(), line.x(), line.y(), tuning.phosphorColor());
         }
         for (PriceLine line : moleLines) {

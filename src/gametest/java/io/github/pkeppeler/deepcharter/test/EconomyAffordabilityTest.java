@@ -62,7 +62,10 @@ public class EconomyAffordabilityTest {
     private static final int HEAT_SHIELD_TIER_THREE_RUNS = 2;
     /** The radiator matters from layer 3 on, and its first purchase, tier 2 now that tier 1 is crafted, costs what the others' tier 3 does: this many layer 2 runs of a Mole with tier 2 parts, at most. */
     private static final int RADIATOR_RUNS = 5;
-    /** The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. */
+    /**
+     * The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. The user's $2,500
+     * (#1679) is 5.5 runs of $452, at the top of the band: the restore is the onboarding's last and dearest buy.
+     */
     private static final int RESTORE_RUNS_MIN = 3;
 
     private static final int RESTORE_RUNS_MAX = 6;
@@ -522,7 +525,7 @@ public class EconomyAffordabilityTest {
     /** The terminal sink speed of a pod in blocks per tick: gravity 0.08 times drag 0.98 over the 0.02 the drag removes. */
     private static final double FREE_FALL_TERMINAL_SINK = 3.92;
 
-    private static final int PROSPECTOR_RUNS = 4;
+    private static final int PROSPECTOR_RUNS = 6;
 
     @GameTest
     public void aOneWayBoreOfLayerOneTakesTheTanksThatTheLadderGives(GameTestHelper helper) {
@@ -726,23 +729,34 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
-    /** The invariant of issue 209: the Company's advance covers the restore's Cicatrium, so the ore never gates the Prospector. */
+    /**
+     * #1679: the Prospector restore takes Einsteinium, not Cicatrium, and no advance. A Mole crew mines too little of it in layer 2
+     * (Prospector's Run is the only zone that holds it), so each wreck bay's locker holds the restore's Einsteinium
+     * (LootTableDropsTest). This pins the price and logs the ore's pace beside the money's.
+     */
     @GameTest
-    public void theCompanyAdvanceIsAtLeastTheCicatriumTheProspectorRestoreTakes(GameTestHelper helper) {
+    public void theProspectorRestoreTakesOneEinsteiniumAndNoCicatrium(GameTestHelper helper) {
         HangarTuning.RestoreCost cost = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR);
-        Run run = EarlyRunModel.layerTwoRun(Zone.load("prospectors_run"), EarlyRunModel.mole(2, 2, 2));
+        HangarTuning.Catalyst catalyst =
+                cost.catalyst().orElseThrow(() -> failure(helper, "the Prospector restore takes no catalyst"));
+        Zone deepest = Zone.load("prospectors_run");
+        Run run = EarlyRunModel.layerTwoRun(deepest, EarlyRunModel.mole(2, 2, 2));
+        double perRun = run.ores() * deepest.chances().getOrDefault(OreType.EINSTEINIUM, 0.0) / deepest.oreChance();
         LOGGER.info(
-                "[economy] Prospector restore: {} Cicatrium, {} advanced; from ore alone, at {} per run in the deepest zone, it would take {} runs",
-                cost.catalysts(),
-                cost.advance(),
-                run.catalysts(),
-                Math.ceil(cost.catalysts() / run.catalysts()));
-        if (cost.advance() < cost.catalysts()) {
+                "[economy] Prospector restore: ${} ({} runs) and {} {}; from the ore alone, at {} per run in prospectors_run, {} runs",
+                cost.money(),
+                upgradedRunInLayerTwo().toAfford(cost.money()),
+                catalyst.count(),
+                catalyst.ore().itemId(),
+                perRun,
+                Math.ceil(catalyst.count() / perRun));
+        if (catalyst.ore() != OreType.EINSTEINIUM || catalyst.count() != 1 || cost.money() != 2_500) {
             throw failure(
                     helper,
-                    "the Prospector restore takes %d Cicatrium but the Company advances only %d, so the ore gates it again",
-                    cost.catalysts(),
-                    cost.advance());
+                    "the Prospector restore costs $%d and %d %s, the user set $2,500 and 1 Einsteinium",
+                    cost.money(),
+                    catalyst.count(),
+                    catalyst.ore().itemId());
         }
         helper.succeed();
     }

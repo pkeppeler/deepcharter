@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -42,8 +43,8 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "m2-hangar" for #77 and #1595: the derelict Mole stands dark in the colony hangar. A charter puts
  * the four parts into the hangar console, which repairs the Mole and gives it to the charter as MOLE-0001, the
  * founder's one Mole. A second Mole is refused, and still refused when the first is a wreck. The wreck is written off,
- * its place is free, and a new Mole is assembled from four parts. Last, a Prospector wreck is restored with no
- * Cicatrium in the pack, on the Company's advance (issue 209), and the Mole's parts move to it (#1681).
+ * its place is free, and a new Mole is assembled from four parts. Last, a Prospector wreck is restored for $2,500 and
+ * one Einsteinium, the one its bay's locker holds (#1679), and the Mole's parts move to it (#1681).
  */
 public class HangarScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -179,10 +180,17 @@ public class HangarScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "the-new-mole-in-the-bay");
 
-            // Issue 209: a Prospector wreck beside the console, restored on the Company's advance with no Cicatrium in
-            // the pack.
+            // #1679: a Prospector wreck beside the console, restored for money and the one Einsteinium of its bay's
+            // locker. SHORTCUT: the Einsteinium is put in the pack.
             Vec3 wreckAt = Vec3.atBottomCenterOf(console.west(6));
             UUID prospectorId = singleplayer.getServer().computeOnServer(server -> {
+                HangarTuning.Catalyst catalyst =
+                        tuning.restoreCost(Chassis.PROSPECTOR).catalyst().orElseThrow();
+                server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .add(OreRegistry.stack(catalyst.ore()).copyWithCount(catalyst.count()));
                 PodEntity wreck = TestEntities.create(PodRegistry.PROSPECTOR, server.overworld());
                 wreck.setPos(wreckAt);
                 wreck.setHull(0f);
@@ -195,13 +203,13 @@ public class HangarScenario extends EvidenceScenario {
             screenshot(context, "a-prospector-wreck-by-the-console");
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
             ClientWait.screen(context, HangarScreen.class);
-            HangarScreen advance = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !advance.typewriter().done(); i++) {
+            HangarScreen prices = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+            for (int i = 0; i < TYPING_FRAMES && !prices.typewriter().done(); i++) {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
             }
             hold(context);
-            screenshot(context, "the-company-advance-on-the-console");
+            screenshot(context, "the-restore-prices-on-the-console");
             long restorePrice = tuning.restoreCost(Chassis.PROSPECTOR).money();
             long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
             context.clickScreenButton("RESTORE WRECK");
@@ -215,7 +223,7 @@ public class HangarScenario extends EvidenceScenario {
             context.setScreen(() -> null);
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
             hold(context);
-            screenshot(context, "prospector-restored-on-the-advance");
+            screenshot(context, "prospector-restored-with-einsteinium");
 
             // #1681. Before the Mole has anything better, a press is refused, with the longest of the move's lines.
             pressMoveParts(context, console);

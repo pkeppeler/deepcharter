@@ -4,22 +4,30 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 ## Cicatrium pacing (issue 209)
 
-**Problem.** The Prospector restore costs $1,390 and 3 Cicatrium (it was $1,500 before #319's drive-down fuel; see Hard landings). The money takes about 4 layer 2 runs (PR 206). Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so a deepest-zone run finds about 0.06 and 3 take about 50 runs. SPEC section 7 puts the Prospector at the end of onboarding, for every charter.
+**Superseded by [Restore costs](#restore-costs-1609-1679-user-decisions) (#1679).** The Prospector restore cost $1,390 and 3 Cicatrium. Cicatrium sits only in Shift Change (0.02% per block) and Prospector's Run (0.06%), so 3 took about 50 runs of the deepest zone, and the Company advanced each charter the first 3 against its contract: spent once per charter, never put in a pack, shown as one line under the console's restore prices. At the friends playtest the advance was missed and the crew read Cicatrium as an impossible prerequisite. #1679 took Cicatrium and the advance out of the restore. The rejected alternatives still hold for any later catalyst: a rate that pays out in a few runs makes the ore the best sale (3 in 4 runs needed 13 times the deepest zone's rate), and a cheaper restore makes the catalyst a trinket.
 
-**The advance.** The Company advances each charter the first 3 Cicatrium of its Prospector, against its contract. The hangar restore spends the advance for whatever the pack lacks (the pack's Cicatrium goes first). It is spent once per charter, recorded per charter in the hangar's saved data. It is never put in the pack, so it cannot be sold. The console shows what is left of it in one line of its own below the restore prices, and drops the line once it is used. A partly used advance (the pack covered some of a restore) leaves the rest for a later Prospector restore. It fits the lore: the Company pays bonuses and issues advances, and a debt "against your contract" is how it keeps hands.
+## Restore costs (#1609, #1679, user decisions)
 
-**Why not the others.**
-- A guaranteed source in the world (ore in a wreck bay): it exists once per world, so only the first charter gets it. Every charter has its own onboarding.
-- Tuning the ore rate: 3 in 4 runs needs about 0.0077 per block, 13 times the deepest zone's rate, which makes Cicatrium ($1,500) the best ore to sell.
-- Lowering the restore's cost: it makes the catalyst a trinket.
+**Problem.** Two playtest findings. A crew that lost its only Mole in layer 1 could not restore it, because the restore took a layer 2 ore (#1609; #1634 had already made the Mole restore money-only in code, this pins it with tests and text). The Prospector restore's Cicatrium read as impossible, the Company advance went unnoticed, and the user asked for an expensive restore that takes Einsteinium instead (#1679).
 
-**Selling.** There is nothing to sell: the advance is consumed by the restore. The ore's $1,500 value and its catalyst role are unchanged. A test caps what a run's Cicatrium may be worth against its other income.
+**The prices (user decisions, 2026-11-27 and 2026-11-28).**
+- A Mole wreck restores for $100 and no catalyst. SPEC section 4: every chassis after the Mole needs a rare material. A Mole restore never refuses for ore, and the refusal names a catalyst only for a chassis that has one.
+- A Prospector wreck restores for $2,500 and 1 Einsteinium, every time: no Company advance, no Cicatrium. Read as one Einsteinium a restore; a later chassis gets its own catalyst and price when it is built.
+- Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390). A write-off ($2,000) is no longer dearer than a Prospector restore; it is a Mole's way out, twenty Mole restores, so it still costs more than the tow it skips.
 
-**Knobs.** `HangarTuning.RestoreCost.advance` (3, next to `catalysts`; a test requires advance >= catalysts for the Prospector). The money price. The ore chances in `fill_shift_change.json` and `fill_prospectors_run.json`.
+**Where the Einsteinium comes from (A).** Einsteinium is in Prospector's Run only (0.0082% per block), so a Mole run there finds about 0.011 of one: about 91 runs for the restore, more than ten times the money's wait. The user's amount is one, so the amount cannot close that gap, and a rate ten times higher makes Einsteinium ($2,000) the best sale in layer 2. Instead every wreck bay's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
+
+**Trade-offs.**
+- A locker's Einsteinium sells for $2,000 (outpost $1,600). Looting bays is a one-off income of about four runs per bay, paid by giving up that bay's restore unless the crew mines another.
+- Restoring a Prospector a second time (wrecked again) needs Einsteinium from another bay's locker or the ore. A crew with a working Prospector can mine layer 3, where every zone holds it.
+- Cicatrium has no use but sale now. It stays in the ore tables for SPEC's later catalysts (every couple of component tiers).
+- Saved hangars keep an `advanced` list from before; it is ignored on load and dropped on the next save (a GameTest pins it).
+
+**Knobs.** `HangarTuning.RestoreCost` (money, an optional `Catalyst` of ore and count, the transmission). The locker's Einsteinium pool in `wreck_locker.json`. `LootTableDropsTest` fails if the locker's Einsteinium stops matching the Prospector restore's catalyst.
 
 **Open questions.**
-- Should a later chassis restore (the Badger) carry an advance too, or is Cicatrium from the ore the intended wait there?
-- Should an unspent advance lapse if a charter restores a Mole wreck first? Today it does not: only the Prospector has one.
+- Should a bay's locker refill its Einsteinium after a long time, so a long-lived server keeps a supply for second restores?
+- Is $2,500 at the top of the band right once layer 2 incomes are retuned? It moves with the run's net.
 
 ## Lava and the bore (#231, #232, #288)
 

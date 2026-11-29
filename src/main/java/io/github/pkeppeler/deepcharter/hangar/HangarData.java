@@ -47,14 +47,6 @@ public final class HangarData extends SavedData {
         }
     }
 
-    /** The catalysts of the Company's advance that one charter has used. */
-    public record Advanced(CharterId charter, int spent) {
-        private static final Codec<Advanced> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        CharterId.CODEC.fieldOf("charter").forGetter(Advanced::charter),
-                        Codec.INT.fieldOf("spent").forGetter(Advanced::spent))
-                .apply(instance, Advanced::new));
-    }
-
     /**
      * A filed write-off.
      *
@@ -118,8 +110,6 @@ public final class HangarData extends SavedData {
      * @param founder  the charter whose last part repaired the founding Mole
      * @param founded  the founding Mole belongs to {@code founder}: it is registered and restored
      * @param held     every pod registered to each charter, recorded when it is registered ({@code PodEvents.REGISTERED}) or, for a pod registered earlier, when it first loads
-     * @param advanced the catalysts of the Company's advance that each charter has used. Absent from data saved before the advance
-     *                 (it reads as nothing used), so the version stays 1.
      * @param moles    the crafted Mole of each player who has one. Absent from data saved before the one-Mole rule (it
      * reads as
      *                 none): a Mole of an older world holds no place, except the founding Mole ({@code
@@ -136,7 +126,6 @@ public final class HangarData extends SavedData {
             Optional<CharterId> founder,
             boolean founded,
             List<Held> held,
-            List<Advanced> advanced,
             List<Slot> moles,
             List<UUID> condemned,
             boolean legacyFoundingPlace) {
@@ -145,10 +134,9 @@ public final class HangarData extends SavedData {
                         CharterId.CODEC.optionalFieldOf("founder").forGetter(State::founder),
                         Codec.BOOL.fieldOf("founded").forGetter(State::founded),
                         Held.CODEC.listOf().fieldOf("held").forGetter(State::held),
-                        Advanced.CODEC
-                                .listOf()
-                                .optionalFieldOf("advanced", List.of())
-                                .forGetter(State::advanced),
+                        // #1679 retired the Company's advance: an "advanced" list in older data is not read, and the
+                        // next save
+                        // drops it.
                         Slot.CODEC.listOf().optionalFieldOf("moles", List.of()).forGetter(State::moles),
                         UUIDUtil.CODEC
                                 .listOf()
@@ -160,46 +148,40 @@ public final class HangarData extends SavedData {
                                 .forGetter(State::legacyFoundingPlace))
                 .apply(instance, State::new));
         static final State EMPTY =
-                new State(Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), List.of(), false);
+                new State(Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), false);
 
         public State {
             held = List.copyOf(held);
-            advanced = List.copyOf(advanced);
             moles = List.copyOf(moles);
             condemned = List.copyOf(condemned);
         }
 
         private State withDerelict(UUID pod) {
-            return new State(Optional.of(pod), founder, founded, held, advanced, moles, condemned, legacyFoundingPlace);
+            return new State(Optional.of(pod), founder, founded, held, moles, condemned, legacyFoundingPlace);
         }
 
         private State withFounder(CharterId charter) {
-            return new State(
-                    derelict, Optional.of(charter), founded, held, advanced, moles, condemned, legacyFoundingPlace);
+            return new State(derelict, Optional.of(charter), founded, held, moles, condemned, legacyFoundingPlace);
         }
 
         private State withFounded() {
-            return new State(derelict, founder, true, held, advanced, moles, condemned, legacyFoundingPlace);
+            return new State(derelict, founder, true, held, moles, condemned, legacyFoundingPlace);
         }
 
         private State withHeld(List<Held> now) {
-            return new State(derelict, founder, founded, now, advanced, moles, condemned, legacyFoundingPlace);
-        }
-
-        private State withAdvanced(List<Advanced> now) {
-            return new State(derelict, founder, founded, held, now, moles, condemned, legacyFoundingPlace);
+            return new State(derelict, founder, founded, now, moles, condemned, legacyFoundingPlace);
         }
 
         private State withMoles(List<Slot> now) {
-            return new State(derelict, founder, founded, held, advanced, now, condemned, legacyFoundingPlace);
+            return new State(derelict, founder, founded, held, now, condemned, legacyFoundingPlace);
         }
 
         private State withFoundingPlaceSettled() {
-            return new State(derelict, founder, founded, held, advanced, moles, condemned, false);
+            return new State(derelict, founder, founded, held, moles, condemned, false);
         }
 
         private State withCondemned(List<UUID> now) {
-            return new State(derelict, founder, founded, held, advanced, moles, now, legacyFoundingPlace);
+            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace);
         }
     }
 
@@ -283,33 +265,6 @@ public final class HangarData extends SavedData {
             held.removeIf(entry -> entry.charter().equals(charter));
             held.add(new Held(charter, List.copyOf(pods)));
             return old.withHeld(held);
-        });
-    }
-
-    /** The catalysts of the Company's advance that the charter has used so far. */
-    public int advanceSpent(CharterId charter) {
-        return state().advanced().stream()
-                .filter(entry -> entry.charter().equals(charter))
-                .mapToInt(Advanced::spent)
-                .sum();
-    }
-
-    /** The catalysts of an advance of {@code advance} that the charter has not used: never below 0. */
-    public int advanceLeft(CharterId charter, int advance) {
-        return Math.max(0, advance - advanceSpent(charter));
-    }
-
-    /** Records that the charter used {@code catalysts} more of the Company's advance. */
-    public void spendAdvance(CharterId charter, int catalysts) {
-        if (catalysts < 0) {
-            throw new IllegalArgumentException("cannot spend " + catalysts + " catalysts of an advance");
-        }
-        change(old -> {
-            List<Advanced> advanced = new ArrayList<>(old.advanced());
-            int spent = advanceSpent(charter) + catalysts;
-            advanced.removeIf(entry -> entry.charter().equals(charter));
-            advanced.add(new Advanced(charter, spent));
-            return old.withAdvanced(advanced);
         });
     }
 

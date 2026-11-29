@@ -209,7 +209,7 @@ Zones: **Upper Levels → Shift Change → Prospector's Run.**
 - Relays with loop counters. Personnel: *"Crosstalk is a known fault on the Company side. No action is required!"*
 - The handbook ends here: *"Further documentation is restricted to Senior Personnel,"* and Roz's margin: *"Nobody's ever been promoted."*
 - Altimeter: the digits flicker now and then.
-- Catalyst (proposal): Cicatrium, to restore the Prospector.
+- Catalyst (proposal): Cicatrium, to restore the Prospector. Superseded in play by #1679: the restore takes Einsteinium.
 
 ### 3 · Fungal Hollows (what grows on it)
 

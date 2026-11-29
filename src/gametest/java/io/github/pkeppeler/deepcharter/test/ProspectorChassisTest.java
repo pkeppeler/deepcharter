@@ -13,12 +13,13 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
-import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -51,6 +52,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -59,6 +61,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -72,7 +76,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #82: the Prospector is a two-seat chassis with its own hitbox, a 3 x 3 bore and a tier 3 cap; wrecks of it
  * lie at the wreck sites, PROSPECTOR-0002 at the one nearest the Conduit with a lamp and N10; and the hangar restores one for
- * $1,390 and 3 Cicatrium, then fires T17.
+ * $2,500 and 1 Einsteinium (#1679), then fires T17.
  */
 public class ProspectorChassisTest {
     private static final AtomicInteger CHARTERS = new AtomicInteger();
@@ -91,8 +95,12 @@ public class ProspectorChassisTest {
     private static final int CROSSING_TICKS = 200;
 
     private static final Input FORWARD_AND_SPRINT = new Input(true, false, false, false, false, false, true);
-    private static final long PRICE = 1_390;
-    private static final int CATALYSTS = 3;
+    private static final long PRICE = 2_500;
+    private static final int CATALYSTS = 1;
+    private static final Item EINSTEINIUM = OreRegistry.item(OreType.EINSTEINIUM);
+    private static final Item CICATRIUM = OreRegistry.item(OreType.CICATRIUM);
+    /** Ticks after which the mock has recorded what the server told it. */
+    private static final int MESSAGE_TICKS = 4;
 
     @GameTest
     public void theProspectorHasTwoSeatsItsOwnHitboxAndKeepsItAcrossASave(GameTestHelper helper) {
@@ -421,222 +429,130 @@ public class ProspectorChassisTest {
         });
     }
 
+    /**
+     * #1679: the Prospector's catalyst is Einsteinium. Cicatrium in the pack does not pay it, and the refusal names the ore that is
+     * missing; one Einsteinium does, and the Cicatrium stays in the pack.
+     */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void aCharterWithNoCicatriumRestoresItsFirstProspectorOnTheCompanyAdvance(GameTestHelper helper) {
+    public void aProspectorRestoreTakesEinsteiniumAndCicatriumDoesNotPayIt(GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
                     FoundingMoleHangarTest.repairTheConsole(helper);
-                    MockPlayer owner = FoundingMoleHangarTest.member(helper, "Advanced");
+                    MockPlayer owner = FoundingMoleHangarTest.member(helper, "Cicatrium Only");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =
                             FoundingMoleHangarTest.charterOf(helper, owner).id();
                     PodEntity wreck = prospectorWreck(helper);
                     FoundingMoleHangarTest.deposit(helper, owner, PRICE);
-                    expect(
-                            helper,
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST) == 0,
-                            "the player carries no Cicatrium");
-
-                    FoundingMoleHangarTest.expectDone(
-                            helper,
-                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring the Prospector on the advance alone");
-                    expect(
-                            helper,
-                            !Wrecks.isWreck(wreck)
-                                    && FoundingMoleHangarTest.balance(helper, owner) == Transmission.Bonus.B3.amount(),
-                            "the Prospector is restored for its $1,390, and T17 pays B3");
-                    expect(
-                            helper,
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST) == 0,
-                            "the advance is never put in the pack, so there is none to sell, the player holds %s",
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST));
-                    expect(
-                            helper,
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                            .advanceSpent(charter)
-                                    == CATALYSTS,
-                            "the restore used the %s of the advance, %s are recorded",
-                            CATALYSTS,
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                    .advanceSpent(charter));
-                    FoundingMoleHangarTest.clearFloor(helper);
-                    helper.succeed();
-                }));
-    }
-
-    @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void aRestoreRefusedForMoneyLeavesTheAdvanceUnusedAndThePackAlone(GameTestHelper helper) {
-        FoundingMoleHangarTest.inTheHangar(
-                helper,
-                before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
-                    MockPlayer owner = FoundingMoleHangarTest.member(helper, "Broke");
-                    BlockPos console = FoundingMoleHangarTest.console(helper, owner);
-                    CharterId charter =
-                            FoundingMoleHangarTest.charterOf(helper, owner).id();
-                    PodEntity wreck = prospectorWreck(helper);
-                    FoundingMoleHangarTest.deposit(helper, owner, PRICE - 1);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, 1);
+                    FoundingMoleHangarTest.give(owner.player(), CICATRIUM, 3);
 
                     FoundingMoleHangarTest.expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring a dollar short with the advance unused");
-                    nothingChanged(helper, owner, wreck, charter, PRICE - 1, 1, "money, with the advance unused");
+                            "restoring a Prospector with Cicatrium and no Einsteinium");
+                    nothingChanged(helper, owner, wreck, charter, PRICE, 0, "Einsteinium, with Cicatrium in the pack");
                     expect(
                             helper,
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                            .advanceSpent(charter)
-                                    == 0,
-                            "a refused restore spends none of the advance, %s are recorded",
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                    .advanceSpent(charter));
-                    FoundingMoleHangarTest.clearFloor(helper);
-                    helper.succeed();
-                }));
-    }
+                            FoundingMoleHangarTest.count(owner.player(), CICATRIUM) == 3,
+                            "the refusal takes no Cicatrium, the player holds %s",
+                            FoundingMoleHangarTest.count(owner.player(), CICATRIUM));
 
-    @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void aRestoreCoveredByThePackSpendsNoneOfTheAdvance(GameTestHelper helper) {
-        FoundingMoleHangarTest.inTheHangar(
-                helper,
-                before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
-                    MockPlayer owner = FoundingMoleHangarTest.member(helper, "Stocked");
-                    BlockPos console = FoundingMoleHangarTest.console(helper, owner);
-                    CharterId charter =
-                            FoundingMoleHangarTest.charterOf(helper, owner).id();
-                    PodEntity wreck = prospectorWreck(helper);
-                    FoundingMoleHangarTest.deposit(helper, owner, PRICE);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, CATALYSTS);
-
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS);
                     FoundingMoleHangarTest.expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring a Prospector on the pack's own Cicatrium");
+                            "restoring the Prospector with one Einsteinium");
                     expect(
                             helper,
                             !Wrecks.isWreck(wreck)
-                                    && FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST)
-                                            == 0,
-                            "the pack paid the %s Cicatrium, the player holds %s",
-                            CATALYSTS,
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST));
-                    expect(
-                            helper,
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                            .advanceSpent(charter)
-                                    == 0,
-                            "the pack covered the restore, so none of the advance is used, %s are recorded",
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                    .advanceSpent(charter));
-                    FoundingMoleHangarTest.clearFloor(helper);
-                    helper.succeed();
+                                    && FoundingMoleHangarTest.balance(helper, owner) == Transmission.Bonus.B3.amount()
+                                    && FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM) == 0
+                                    && FoundingMoleHangarTest.count(owner.player(), CICATRIUM) == 3,
+                            "the Prospector is restored for $2,500 and 1 Einsteinium (T17 pays B3), and the Cicatrium stays:"
+                                    + " account %s, Einsteinium %s, Cicatrium %s",
+                            FoundingMoleHangarTest.balance(helper, owner),
+                            FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM),
+                            FoundingMoleHangarTest.count(owner.player(), CICATRIUM));
+                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                        expect(
+                                helper,
+                                owner.actionBarMessages().stream()
+                                        .anyMatch(message ->
+                                                message.getContents() instanceof TranslatableContents contents
+                                                        && contents.getKey()
+                                                                .equals("deepcharter.hangar.refusal.missing_catalyst")
+                                                        && message.getString()
+                                                                .contains(new ItemStack(EINSTEINIUM)
+                                                                        .getHoverName()
+                                                                        .getString())),
+                                "the refusal names the missing Einsteinium, the player was told %s",
+                                owner.actionBarMessages());
+                        FoundingMoleHangarTest.clearFloor(helper);
+                        helper.succeed();
+                    });
                 }));
     }
 
+    /** #1679: there is no Company advance. Each Prospector restore takes its own Einsteinium, the first included. */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void aRestoreShortOfPackAndAdvanceSpendsNothing(GameTestHelper helper) {
+    public void everyProspectorRestoreTakesItsOwnEinsteiniumWithNoAdvance(GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
                     FoundingMoleHangarTest.repairTheConsole(helper);
-                    MockPlayer owner = FoundingMoleHangarTest.member(helper, "Short Both");
+                    MockPlayer owner = FoundingMoleHangarTest.member(helper, "First Prospector");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     CharterId charter =
                             FoundingMoleHangarTest.charterOf(helper, owner).id();
-                    PodEntity wreck = prospectorWreck(helper);
-                    HangarData.get(FoundingMoleHangarTest.server(helper)).spendAdvance(charter, CATALYSTS - 1);
-                    FoundingMoleHangarTest.deposit(helper, owner, PRICE);
-                    // 1 left of the advance and none in the pack: 1 of the 3 is missing.
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, 1);
-                    FoundingMoleHangarTest.expectRefused(
-                            helper,
-                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring short of the pack and the advance together");
-                    nothingChanged(helper, owner, wreck, charter, PRICE, 1, "Cicatrium, pack and advance both short");
-                    expect(
-                            helper,
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                            .advanceSpent(charter)
-                                    == CATALYSTS - 1,
-                            "the refused restore spent none more of the advance, %s are recorded",
-                            HangarData.get(FoundingMoleHangarTest.server(helper))
-                                    .advanceSpent(charter));
-                    FoundingMoleHangarTest.clearFloor(helper);
-                    helper.succeed();
-                }));
-    }
-
-    @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void everyCharterGetsTheAdvanceOnceAndAnyWreckWillDo(GameTestHelper helper) {
-        FoundingMoleHangarTest.inTheHangar(
-                helper,
-                before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
-                    FoundingMoleHangarTest.repairTheConsole(helper);
-                    MockPlayer first = FoundingMoleHangarTest.member(helper, "First Charter");
-                    MockPlayer second = FoundingMoleHangarTest.member(helper, "Second Charter");
-                    BlockPos console = FoundingMoleHangarTest.console(helper, first);
-                    FoundingMoleHangarTest.stand(helper, second, console);
-                    CharterId firstCharter =
-                            FoundingMoleHangarTest.charterOf(helper, first).id();
-                    CharterId secondCharter =
-                            FoundingMoleHangarTest.charterOf(helper, second).id();
-                    FoundingMoleHangarTest.deposit(helper, first, 2 * PRICE);
-                    FoundingMoleHangarTest.deposit(helper, second, PRICE);
+                    FoundingMoleHangarTest.deposit(helper, owner, 2 * PRICE);
 
                     PodEntity one = prospectorWreck(helper);
-                    FoundingMoleHangarTest.expectDone(
-                            helper,
-                            FoundingMoleHangarTest.act(first.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "the first charter restoring a wreck");
-                    expect(helper, !Wrecks.isWreck(one), "the first charter's wreck is restored");
-
-                    // A second wreck, a different one: the first charter has had its advance, so with no Cicatrium of
-                    // its own it is refused.
-                    PodEntity two = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 5.5));
-                    two.damageHull(two.maxHull());
                     FoundingMoleHangarTest.expectRefused(
                             helper,
-                            FoundingMoleHangarTest.act(first.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "the first charter restoring a second Prospector with no Cicatrium");
-                    expect(
-                            helper,
-                            Wrecks.isWreck(two)
-                                    && FoundingMoleHangarTest.balance(helper, first)
-                                            == PRICE + Transmission.Bonus.B3.amount(),
-                            "the refused restore took nothing (the first restore's T17 paid B3)");
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "a charter's first Prospector with no Einsteinium");
+                    nothingChanged(helper, owner, one, charter, 2 * PRICE, 0, "Einsteinium, on the first Prospector");
 
-                    // The second charter gets its own advance for the other wreck.
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS);
                     FoundingMoleHangarTest.expectDone(
                             helper,
-                            FoundingMoleHangarTest.act(second.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "the second charter restoring a wreck");
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "the first Prospector with its Einsteinium");
+                    expect(helper, !Wrecks.isWreck(one), "the first Prospector is restored");
+
+                    PodEntity two = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 5.5));
+                    two.damageHull(two.maxHull());
+                    long account = FoundingMoleHangarTest.balance(helper, owner);
+                    FoundingMoleHangarTest.expectRefused(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "a second Prospector with no Einsteinium left");
                     expect(
                             helper,
-                            !Wrecks.isWreck(two)
-                                    && PodComponents.registration(two)
-                                            .orElseThrow()
-                                            .owner()
-                                            .equals(secondCharter),
-                            "the second charter restored the other wreck and owns it");
-                    HangarData data = HangarData.get(FoundingMoleHangarTest.server(helper));
+                            Wrecks.isWreck(two) && FoundingMoleHangarTest.balance(helper, owner) == account,
+                            "the refused second restore takes nothing: wreck %s, account %s of %s",
+                            Wrecks.isWreck(two),
+                            FoundingMoleHangarTest.balance(helper, owner),
+                            account);
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS);
+                    FoundingMoleHangarTest.expectDone(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "the second Prospector with its own Einsteinium");
                     expect(
                             helper,
-                            data.advanceSpent(firstCharter) == CATALYSTS
-                                    && data.advanceSpent(secondCharter) == CATALYSTS,
-                            "each charter used its advance once: %s and %s",
-                            data.advanceSpent(firstCharter),
-                            data.advanceSpent(secondCharter));
+                            !Wrecks.isWreck(two) && FoundingMoleHangarTest.balance(helper, owner) == account - PRICE,
+                            "the second Prospector is restored for its own $2,500, the account holds %s",
+                            FoundingMoleHangarTest.balance(helper, owner));
                     FoundingMoleHangarTest.clearFloor(helper);
                     helper.succeed();
                 }));
     }
 
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void restoringAProspectorCostsFifteenHundredAndThreeCicatriumRegistersItAndFiresT17(GameTestHelper helper) {
+    public void restoringAProspectorCostsTwentyFiveHundredAndOneEinsteiniumRegistersItAndFiresT17(
+            GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
@@ -649,7 +565,7 @@ public class ProspectorChassisTest {
                     wreck.setCustomName(Component.literal("PROSPECTOR-0002"));
                     PodComponents.markFamousProspector(wreck);
                     FoundingMoleHangarTest.deposit(helper, owner, FoundingMoleHangarTest.RICH);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, CATALYSTS + 1);
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS + 1);
                     expect(helper, !fired(helper, charter), "T17 has not fired yet");
 
                     FoundingMoleHangarTest.expectDone(
@@ -660,13 +576,13 @@ public class ProspectorChassisTest {
                             helper,
                             FoundingMoleHangarTest.balance(helper, owner)
                                     == FoundingMoleHangarTest.RICH - PRICE + Transmission.Bonus.B3.amount(),
-                            "restoring a Prospector costs $1,390 and T17 pays B3, the account holds %s",
+                            "restoring a Prospector costs $2,500 and T17 pays B3, the account holds %s",
                             FoundingMoleHangarTest.balance(helper, owner));
                     expect(
                             helper,
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST) == 1,
-                            "restoring a Prospector uses up 3 Cicatrium, the player holds %s",
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST));
+                            FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM) == 1,
+                            "restoring a Prospector uses up 1 Einsteinium, the player holds %s",
+                            FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM));
                     expect(
                             helper,
                             !Wrecks.isWreck(wreck) && wreck.hull() == wreck.maxHull(),
@@ -724,7 +640,7 @@ public class ProspectorChassisTest {
                     MockPlayer owner = FoundingMoleHangarTest.member(helper, "Second Claimant");
                     BlockPos console = FoundingMoleHangarTest.console(helper, owner);
                     FoundingMoleHangarTest.deposit(helper, owner, 2 * PRICE);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, 2 * CATALYSTS);
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, 2 * CATALYSTS);
                     PodEntity holder = prospectorWreck(helper);
                     PodComponents.markFamousProspector(holder);
                     FoundingMoleHangarTest.expectDone(
@@ -742,11 +658,11 @@ public class ProspectorChassisTest {
                     PodEntity second = prospectorWreck(helper);
                     PodComponents.markFamousProspector(second);
                     long account = FoundingMoleHangarTest.balance(helper, owner);
-                    int pack = FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST);
+                    int pack = FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM);
                     expect(
                             helper,
                             account >= PRICE && pack >= CATALYSTS,
-                            "the charter can still afford a restore, so only the held serial can refuse: $%s, %s Cicatrium",
+                            "the charter can still afford a restore, so only the held serial can refuse: $%s, %s Einsteinium",
                             account,
                             pack);
                     FoundingMoleHangarTest.expectRefused(
@@ -766,9 +682,9 @@ public class ProspectorChassisTest {
                             account);
                     expect(
                             helper,
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST) == pack,
-                            "the refusal takes no Cicatrium, the player holds %s of %s",
-                            FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST),
+                            FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM) == pack,
+                            "the refusal takes no Einsteinium, the player holds %s of %s",
+                            FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM),
                             pack);
                     FoundingMoleHangarTest.clearFloor(helper);
                     helper.succeed();
@@ -858,7 +774,7 @@ public class ProspectorChassisTest {
                     PodEntity namesake = prospectorWreck(helper);
                     namesake.setCustomName(Component.literal("PROSPECTOR-0002"));
                     FoundingMoleHangarTest.deposit(helper, owner, FoundingMoleHangarTest.RICH);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, CATALYSTS);
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS);
                     FoundingMoleHangarTest.expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
@@ -894,9 +810,9 @@ public class ProspectorChassisTest {
                             FoundingMoleHangarTest.charterOf(helper, owner).id();
                     PodEntity wreck = prospectorWreck(helper);
 
-                    // A Mole is $100 and 1 Cicatrium: a Prospector's price is its own.
+                    // A Mole is $100 and no ore: a Prospector's price is its own.
                     FoundingMoleHangarTest.deposit(helper, owner, PRICE - 1);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, CATALYSTS);
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS);
                     FoundingMoleHangarTest.expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
@@ -905,17 +821,14 @@ public class ProspectorChassisTest {
 
                     FoundingMoleHangarTest.deposit(helper, owner, 1);
                     owner.player().getInventory().clearContent();
-                    // The Company advances the Cicatrium once, so a charter that has had its advance is the one that
-                    // can be short of it.
-                    HangarData.get(server).spendAdvance(charter, CATALYSTS);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, CATALYSTS - 1);
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS - 1);
                     FoundingMoleHangarTest.expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring a Cicatrium short");
-                    nothingChanged(helper, owner, wreck, charter, PRICE, CATALYSTS - 1, "a Cicatrium short");
+                            "restoring an Einsteinium short");
+                    nothingChanged(helper, owner, wreck, charter, PRICE, CATALYSTS - 1, "an Einsteinium short");
 
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, 1);
+                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, 1);
                     Tag serials = Serials.CODEC
                             .encodeStart(NbtOps.INSTANCE, new Serials())
                             .getOrThrow();
@@ -943,7 +856,7 @@ public class ProspectorChassisTest {
     }
 
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void aMoleRestoresForOneHundredAndNoCicatriumWithoutT17(GameTestHelper helper) {
+    public void aMoleRestoresForOneHundredWithNoOreInThePackAndWithoutT17(GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
@@ -956,7 +869,8 @@ public class ProspectorChassisTest {
                     PodComponents.register(mole, charter);
                     mole.damageHull(mole.maxHull());
                     FoundingMoleHangarTest.deposit(helper, owner, FoundingMoleHangarTest.RICH);
-                    FoundingMoleHangarTest.give(owner.player(), FoundingMoleHangarTest.CATALYST, 2);
+                    // #1609: a crew whose Mole is wrecked before layer 2 holds no rare ore, and needs none.
+                    owner.player().getInventory().clearContent();
 
                     FoundingMoleHangarTest.expectDone(
                             helper,
@@ -965,10 +879,9 @@ public class ProspectorChassisTest {
                     expect(
                             helper,
                             FoundingMoleHangarTest.balance(helper, owner) == FoundingMoleHangarTest.RICH - 100
-                                    && FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST)
-                                            == 2
+                                    && owner.player().getInventory().isEmpty()
                                     && !Wrecks.isWreck(mole),
-                            "a Mole restores for $100 and no Cicatrium: the account holds %s",
+                            "a Mole restores for $100 and no ore: the account holds %s",
                             FoundingMoleHangarTest.balance(helper, owner));
                     expect(helper, !fired(helper, charter), "restoring a Mole does not fire T17");
                     FoundingMoleHangarTest.clearFloor(helper);
@@ -1104,14 +1017,14 @@ public class ProspectorChassisTest {
                         && PodComponents.registration(wreck).isEmpty()
                         && !fired(helper, charter)
                         && FoundingMoleHangarTest.balance(helper, owner) == money
-                        && FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST) == catalysts,
+                        && FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM) == catalysts,
                 "a restore refused for %s changes nothing: wreck %s, registered %s, T17 %s, money %s, catalysts %s",
                 why,
                 Wrecks.isWreck(wreck),
                 PodComponents.registration(wreck).isPresent(),
                 fired(helper, charter),
                 FoundingMoleHangarTest.balance(helper, owner),
-                FoundingMoleHangarTest.count(owner.player(), FoundingMoleHangarTest.CATALYST));
+                FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM));
     }
 
     /** An unowned Prospector wreck on the floor of the test, as the wreck sites hold them. */

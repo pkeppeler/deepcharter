@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The hangar terminal's price and advance lines as the screen draws them ({@link DrawnText}). A block opens with the text of its lang
+ * The hangar terminal's price and Mole status lines as the screen draws them ({@link DrawnText}). A block opens with the text of its lang
  * key before the first argument and closes with the line that ends in the last word of the key's text after the last argument. The
  * screen must be laid out. Client thread.
  */
@@ -15,8 +15,6 @@ public final class HangarDrawn {
     private static final String ARGUMENT = "\u0000";
     private static final String PRICES_KEY = "screen.deepcharter.hangar.restore_prices";
     private static final int PRICES_ARGUMENTS = 4;
-    private static final String ADVANCE_KEY = "screen.deepcharter.hangar.advance";
-    private static final int ADVANCE_ARGUMENTS = 2;
 
     private HangarDrawn() {}
 
@@ -31,11 +29,6 @@ public final class HangarDrawn {
     /** The wrapped lines of the restore prices, top to bottom; empty when the screen draws none. */
     public static List<Drawn> priceLines(Screen screen) {
         return block(DrawnText.of(screen), PRICES_KEY, PRICES_ARGUMENTS);
-    }
-
-    /** The wrapped lines of the Company's advance, top to bottom; empty when the screen draws none. */
-    public static List<Drawn> advanceLines(Screen screen) {
-        return block(DrawnText.of(screen), ADVANCE_KEY, ADVANCE_ARGUMENTS);
     }
 
     private static List<Drawn> block(List<Drawn> drawn, String key, int arguments) {

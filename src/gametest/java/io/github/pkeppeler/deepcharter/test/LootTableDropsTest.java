@@ -1,6 +1,10 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.Recording;
 import java.util.ArrayList;
@@ -275,7 +279,8 @@ public class LootTableDropsTest {
                 "deepcharter:scrap_copper",
                 "deepcharter:salvage_cloth",
                 "minecraft:redstone",
-                "deepcharter:wax_cylinder");
+                "deepcharter:wax_cylinder",
+                "deepcharter:einsteinium");
         Map<Recording, Integer> found = new TreeMap<>();
         int lockers = 0;
         for (long seed = 1; seed <= RARE_SEEDS; seed++) {
@@ -299,6 +304,34 @@ public class LootTableDropsTest {
             }
         }
         expectRare(helper, "wreck_locker", lockers, RARE_SEEDS, 0.26, 0.34, found);
+        helper.succeed();
+    }
+
+    /**
+     * #1679: every bay's locker holds the Einsteinium that restoring its Prospector takes, so the crew that reaches a wreck can
+     * restore it. Layer 2's ore gives about one Einsteinium in a hundred runs of a Mole (EconomyAffordabilityTest), which no crew waits
+     * for. Exactly that much, so a locker is no seam to sell.
+     */
+    @GameTest
+    public void aWreckLockerHoldsTheEinsteiniumThatRestoringItsProspectorTakes(GameTestHelper helper) {
+        HangarTuning.Catalyst catalyst = HangarTuning.DEFAULT
+                .restoreCost(Chassis.PROSPECTOR)
+                .catalyst()
+                .orElseThrow(() -> helper.assertionException("the Prospector restore takes no catalyst"));
+        if (catalyst.ore() != OreType.EINSTEINIUM) {
+            throw helper.assertionException("the Prospector restore takes %s, not Einsteinium", catalyst.ore());
+        }
+        for (long seed = 1; seed <= SEEDS; seed++) {
+            int held = lockerLoot(helper.getLevel(), seed).stream()
+                    .filter(stack -> stack.is(OreRegistry.item(catalyst.ore())))
+                    .mapToInt(ItemStack::getCount)
+                    .sum();
+            if (held != catalyst.count()) {
+                throw helper.assertionException(
+                        "the wreck locker on seed %s holds %s Einsteinium, the Prospector restore takes %s",
+                        seed, held, catalyst.count());
+            }
+        }
         helper.succeed();
     }
 
