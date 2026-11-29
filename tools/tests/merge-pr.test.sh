@@ -116,9 +116,12 @@ case "$method $path" in
     exit "${STUB_MERGE_RC:-0}" ;;
   "POST "*/issues/*) exit 0 ;;
   "GET "*/compare/*)
-    # The gate-sweep sha against the head (#1639): STUB_COMPARE is GitHub's status, STUB_COMPARE_FAIL an unreadable compare.
+    # The gate-sweep or cost-pair sha against the head (#1639, ADR 0124): STUB_COMPARE is GitHub's status,
+    # STUB_COMPARE_FILES the files changed between them (space-separated, after the status), STUB_COMPARE_FAIL an
+    # unreadable compare.
     [[ ${STUB_COMPARE_FAIL-0} == 1 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-    echo "${STUB_COMPARE-ahead}" ;;
+    echo "${STUB_COMPARE-ahead}"
+    [[ -z ${STUB_COMPARE_FILES:-} ]] || printf '%s\n' $STUB_COMPARE_FILES ;;
   "GET "*/pulls/*)
     [[ ${STUB_VIEW_FAIL-0} == 1 ]] && exit 1
     if [[ -n ${STUB_FIXTURE_PR-} ]]; then gh_fixture_jq "$STUB_FIXTURE_PR" "$jq"; exit; fi
@@ -1304,6 +1307,68 @@ for who in mark merge preflight; do
 done
 gs_run mark "$gs_first" "" "$gate_files"
 not_logged "mark refuses a gate PR with no sweep line before writing anything" "^gh api -X POST"
+# The paired cost gate (ADR 0124): a PR that changes a worldgen path (tools/cost-paths.txt) carries tools/cost-pair.sh's
+# `Cost pair (<sha>):` body line, whose sha is an ancestor of the head with no worldgen change after it, or an accepted
+# cost with a reason. A PR numbered below COST_PAIR_FIRST_PR is exempt. gs_run serves for it: it only sets the body line.
+cp_first=$(sed -n 's/^COST_PAIR_FIRST_PR=\([0-9][0-9]*\)$/\1/p' "$tools/lib/pr-body-checks.sh")
+[[ -n $cp_first ]] || { echo "cannot read COST_PAIR_FIRST_PR from tools/lib/pr-body-checks.sh" >&2; exit 1; }
+wg_files="STUB_FILES=$(files modified:src/main/java/io/github/pkeppeler/deepcharter/ore/ZoneFillFeature.java)"
+cp_ok="Cost pair (abc1234): every band within, 10 pairs against 3310c5fe73a3"
+# Worldgen paths are in-game code, so each case also carries the demo check's no-demo label and line.
+cp_run() { # cp_run <who> <pr> <cost line or empty> [VAR=value ...]
+  local who=$1 n=$2 line=$3
+  shift 3
+  gs_run "$who" "$n" "No demo: worldgen cost only${line:+
+$line}" "STUB_LABELS=$nodemo_labels" "$@"
+}
+cp_refused() { gs_refused "$1" "${2:-but its body has no}"; }
+cp_allowed() { # <name>
+  if [[ $out == *"Cost pair"* ]]; then fail "$1 (out: $out)"; else pass "$1"; fi
+}
+for who in mark merge preflight; do
+  cp_run "$who" "$cp_first" "" "$wg_files"
+  cp_refused "$who: a worldgen PR with no Cost pair line is refused"
+  printed "$who: names the cost-pair command" "tools/cost-pair.sh"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files"
+  cp_allowed "$who: the within line with a sha passes"
+  cp_run "$who" "$cp_first" "$cp_ok."$'\r' "$wg_files"
+  cp_allowed "$who: a trailing period and CRLF pass"
+  cp_run "$who" "$cp_first" "Cost pair (abc1234): over, accepted: the halls' lava light is the point" "$wg_files"
+  cp_allowed "$who: an accepted cost with a reason passes"
+  cp_run "$who" "$cp_first" "Cost pair (abc1234): over, accepted: fine" "$wg_files"
+  cp_refused "$who: an accepted cost with a one-word reason is refused"
+  cp_run "$who" "$cp_first" "Cost pair (abc1234): over, accepted: <why, for the reviewer>" "$wg_files"
+  cp_refused "$who: the tool's unfilled template is refused"
+  cp_run "$who" "$cp_first" "Cost pair (abc1234): over" "$wg_files"
+  cp_refused "$who: a bare over is refused"
+  cp_run "$who" "$cp_first" "Cost pair (abc1234): every band within" "$wg_files"
+  cp_refused "$who: a within line without its pairs and base is refused"
+  cp_run "$who" "$cp_first" "Cost pair: every band within, 8 pairs against 3310c5fe73a3" "$wg_files"
+  cp_refused "$who: a line with no sha is refused"
+  cp_run "$who" "$cp_first" "- $cp_ok" "$wg_files"
+  cp_refused "$who: a line not at line start is refused"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE=diverged
+  cp_refused "$who: a measured sha that is not an ancestor of the head is refused" "not an ancestor of the head"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE=identical
+  cp_allowed "$who: a measurement at the head itself passes"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE_FILES="README.md tools/cost-pair.sh"
+  cp_allowed "$who: a later change outside worldgen keeps the measurement"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" \
+    STUB_COMPARE_FILES="README.md src/main/resources/data/deepcharter/worldgen/density_function/claim_caves.json"
+  cp_refused "$who: a later worldgen change voids the measurement" "the worldgen path src/main/resources/data/deepcharter/worldgen/density_function/claim_caves.json changed after it"
+  cp_run "$who" "$cp_first" "$cp_ok" "$wg_files" STUB_COMPARE_FAIL=1
+  cp_refused "$who: an unreadable compare is refused, not let through" "could not be verified"
+  cp_run "$who" $((cp_first - 1)) "" "$wg_files"
+  cp_allowed "$who: a PR below COST_PAIR_FIRST_PR is exempt"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files modified:src/main/java/io/github/pkeppeler/deepcharter/pod/Pod.java)"
+  cp_allowed "$who: a PR that changes no worldgen path needs no line"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files renamed:docs/x.md:src/main/resources/data/minecraft/dimension/overworld.json)"
+  cp_refused "$who: a PR that renames a worldgen file away is a worldgen PR"
+  cp_run "$who" "$cp_first" "" "STUB_FILES=$(files added:src/main/resources/data/deepcharter/worldgen/placed_feature/x.json)"
+  cp_refused "$who: an added worldgen file is a worldgen change"
+done
+cp_run mark "$cp_first" "" "$wg_files"
+not_logged "mark refuses a worldgen PR with no Cost pair line before writing anything" "^gh api -X POST"
 # merge-pr.sh calls the lib's steps one at a time, interleaved with its other checks, and mark calls them through
 # check_pr_body_and_labels: the two lists must hold the same steps.
 lib=$tools/lib/pr-body-checks.sh

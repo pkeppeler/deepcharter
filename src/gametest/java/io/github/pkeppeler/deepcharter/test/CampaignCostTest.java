@@ -59,18 +59,20 @@ import org.slf4j.LoggerFactory;
  * is the shipped campaign world cut to that band's rows ({@code campaign_surface}, {@code campaign_layer_1} and so on),
  * and its floor is the window cut to its bottom 16 rows ({@code campaign_surface_floor} and so on). A band's marginal CPU per filled
  * row is its window's pooled median over its floor's, per row of the difference; {@code tall_layer} (one layer's rock and fill in every
- * row) over {@code tall_layer_floor} is the reference. The gate: every band at most {@value BandCost#BAR}x the reference, except the
- * bands {@link #RATCHETS} holds to their own measured ratio plus 15% until their issue. A band is over when the lower bound of its
- * runs' own ratios is over its bar ({@link BandCost#lowerBound}), not when the pooled ratio is. The whole world, {@code campaign_full} per
- * block of height against {@code tall_baseline} (vanilla stone, no fill), is printed as a tracked number and no longer gates.
+ * row) over {@code tall_layer_floor} is the reference. Each band's ratio to it is tracked, not a gate (ADR
+ * 0124): at most {@value BandCost#BAR}x, or for the bands {@link #RATCHETS} holds their own measured ratio plus
+ * 15%, on the lower bound of the runs' own ratios ({@link BandCost#lowerBound}). The gate is
+ * {@code tools/cost-pair.sh}, which measures a branch and {@code origin/main} interleaved in one session and
+ * judges each band against main's. The whole world, {@code campaign_full} per block of height against
+ * {@code tall_baseline} (vanilla stone, no fill), is printed as a tracked number and no longer gates.
  *
  * <p>{@code everyCostWorldGeneratesColumns} generates a few columns of each world and checks they exist. With the number of rounds in
  * the environment, for example {@code DEEPCHARTER_CAMPAIGN_COST=6 tools/gametest.sh 'campaign_cost_test_each_band*'}, the measured run
  * takes that many readings of each world, alternating which is first, and prints them (CPU, heap, wall, and garbage
  * collection time and count, per round) as {@code [campaign-cost]} lines; a run needs at least {@value #MIN_ROUNDS}
  * rounds. {@value #POOL_ENV}=<absolute file> pools runs: each run appends its readings to the file and reads every
- * run's back, and the gate judges the pool once it is full ({@link BandCost.Pool#judged}). A pool short of that prints
- * the ratios and asserts nothing. {@value #ONLY_ENV}=<world> (or a comma-separated list) measures only those worlds.
+ * run's back, and the tracked ratios are judged once the pool is full ({@link BandCost.Pool#judged}). Nothing here
+ * asserts on a cost. {@value #ONLY_ENV}=<world> (or a comma-separated list) measures only those worlds.
  */
 public class CampaignCostTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(CampaignCostTest.class);
@@ -109,7 +111,7 @@ public class CampaignCostTest {
     /** The only bands a ratchet may hold. */
     private static final Set<CampaignBands.Band> RATCHETED = Set.of(CampaignBands.LAYER_2);
 
-    /** The worlds the gate reads. */
+    /** The worlds the tracked ratios read. */
     private static final List<String> GATED = Stream.concat(
                     WINDOWS.stream().flatMap(window -> Stream.of(window.world(), window.floor())),
                     Stream.of(REFERENCE, REFERENCE_FLOOR))
@@ -146,7 +148,7 @@ public class CampaignCostTest {
         ColumnCost.run(helper, WORLDS, ALL_WORLDS, 0, results -> {});
     }
 
-    /** The measured run and the gate; without {@value #ROUNDS_ENV} it succeeds at once. */
+    /** The measured run and the tracked ratios; without {@value #ROUNDS_ENV} it succeeds at once. */
     @GameTest(maxTicks = MEASURED_MAX_TICKS)
     public void eachBandCostsWhatALayerDoesPerRow(GameTestHelper helper) {
         if (REQUESTED_ROUNDS == null) {
@@ -439,8 +441,8 @@ public class CampaignCostTest {
     private static void report(GameTestHelper helper, Map<String, List<Measurement>> results) {
         String tree = tree();
         LOGGER.info(
-                "[campaign-cost] {} columns per world and round, run {} of tree {}; gate (ADR 0086): each band's CPU per filled"
-                        + " row at most {}x {}'s, or its ratchet",
+                "[campaign-cost] {} columns per world and round, run {} of tree {}; tracked, not a gate (ADR 0124):"
+                        + " each band's CPU per filled row against {}x {}'s, or its ratchet",
                 ColumnCost.measuredColumns(),
                 RUN,
                 tree,
@@ -512,16 +514,19 @@ public class CampaignCostTest {
         }
         if (!pool.judged(GATED)) {
             LOGGER.info(
-                    "[campaign-cost] not judged: the gate needs {} runs with as many rounds each and {} in all, of every world,"
-                            + " pooled through {}",
+                    "[campaign-cost] not judged: the tracked ratios need {} runs with as many rounds each and {} in"
+                            + " all, of every world, pooled through {}",
                     BandCost.RUNS,
                     BandCost.ROUNDS,
                     POOL_ENV);
             return;
         }
+        // The gate is the paired one (ADR 0124, tools/cost-pair.sh): the ratio to the reference swings with the
+        // reference between pools, so it is printed and never fails the run.
         List<Ratio> over = ratios.stream().filter(Ratio::over).toList();
-        LOGGER.info("[campaign-cost] judged: {}", over.isEmpty() ? "every band within its bar" : "over: " + over);
-        expect(helper, over.isEmpty(), "bands over their bar against %s: %s", REFERENCE, over);
+        LOGGER.info(
+                "[campaign-cost] judged: {} (tracked, not a gate)",
+                over.isEmpty() ? "every band within its bar" : "over: " + over);
     }
 
     /**

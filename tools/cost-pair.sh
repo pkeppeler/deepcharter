@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Usage: tools/cost-pair.sh [--pairs N] [--rounds R] [--base <ref>] [--out <dir>] [<world>...]
+#
+# The campaign cost gate (ADR 0124, amending ADR 0086): measures this checkout (the branch) and its merge base with <ref>
+# (default origin/main, fetched first) in one session on this machine, and judges each band of the branch against the
+# base's. The merge base, not <ref>'s tip, so the pairs measure the branch's own change and nothing main gained since.
+#
+# It checks the base out into a worktree under <dir>, builds both trees before any reading, then runs
+# CampaignCostTest's measured run once per tree per pair through each tree's own tools/cost-run.sh, R rounds each
+# (default 6, even), interleaved A B B A A B B A ... (A the base), so a drift over the session falls on both trees alike.
+# Each tree's runs go to its own pool file in <dir> (base.tsv, branch.tsv; <dir> defaults to a new temp directory
+# and is kept, the worktree is not). Last, tools/cost_pair.py judges the pools (its header says how). N defaults to
+# cost_pair.PAIRS, the fewest the judge takes, and must be even.
+#
+# Worlds: none means every band's window and floor and the reference (tall_layer and its floor), in both trees. The
+# reference feeds the absolute ceiling and a new band's bar, and its ratio is printed for every band. Each band needs
+# its floor.
+#
+# A disturbed pair is measured again. When cost-run.sh marks either run of a pair LOADED (a foreign process took more
+# than DEEPCHARTER_COST_MAX_LOAD cores), both runs' readings are cut from the pools and the pair runs again, up to
+# 2 more times; a third LOADED attempt stops the session (exit 3). Each run waits for the load average to fall first
+# (DEEPCHARTER_COST_WAIT, default here 600 s). A base run whose own test fails but wrote its readings is kept (a tree
+# older than ADR 0124 asserts its absolute bar once its pool is full); a branch run that fails stops the session.
+#
+# On a clean branch tree it ends with the line for the PR body, which the merge gate reads for a PR that changes the
+# worldgen paths in tools/cost-paths.txt: `Cost pair (<branch sha>): every band within, N pairs against <base sha>`,
+# or for a branch judged over, the start of a line its author completes with why the cost is accepted.
+#
+# Exit status: cost_pair.py's (0 within, 1 a band over, 2 not judged), 2 for a usage error, 3 for a machine that stayed
+# loaded, and a run's own status when it wrote no readings or a branch run failed.
+set -euo pipefail
+
+usage() {
+  echo "usage: tools/cost-pair.sh [--pairs N] [--rounds R] [--base <ref>] [--out <dir>] [<world>...]" >&2
+  exit 2
+}
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+pairs=
+rounds=6
+base_ref=origin/main
+out=
+while [[ ${1-} == --* ]]; do
+  case $1 in
+    --pairs | --rounds)
+      [[ ${2-} =~ ^[1-9][0-9]*$ ]] || usage
+      [[ $1 == --pairs ]] && pairs=$2 || rounds=$2
+      ;;
+    --base) [[ -n ${2-} ]] || usage; base_ref=$2 ;;
+    --out) [[ -n ${2-} ]] || usage; out=$2 ;;
+    *) usage ;;
+  esac
+  shift 2
+done
+if [[ -z $pairs ]]; then
+  pairs=$("$here/tools/py" -c 'import sys; sys.path.insert(0, sys.argv[1]); import cost_pair; print(cost_pair.PAIRS)' \
+    "$here/tools")
+fi
+if ((pairs % 2 || rounds % 2)); then
+  echo "cost-pair.sh: --pairs and --rounds must be even (A B B A pairs, and both world orders in every run)" >&2
+  exit 2
+fi
+worlds=("$@")
+if [[ ${#worlds[@]} -eq 0 ]]; then
+  worlds=(campaign_surface campaign_surface_floor campaign_layer_1 campaign_layer_1_floor
+    campaign_layer_2 campaign_layer_2_floor campaign_layer_3 campaign_layer_3_floor tall_layer tall_layer_floor)
+fi
+cd "$here"
+if [[ $base_ref == origin/* ]]; then
+  git fetch --quiet origin "${base_ref#origin/}" || { echo "cost-pair.sh: cannot fetch $base_ref" >&2; exit 2; }
+fi
+tip=$(git rev-parse --verify "$base_ref^{commit}") || { echo "cost-pair.sh: no commit $base_ref" >&2; exit 2; }
+sha=$(git merge-base HEAD "$tip") || { echo "cost-pair.sh: HEAD and $base_ref share no commit" >&2; exit 2; }
+branch_sha=$(git rev-parse HEAD)
+clean=1
+[[ -z $(git status --porcelain --untracked-files=no) ]] || clean=
+if [[ -z $out ]]; then
+  out=$(mktemp -d)
+fi
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+for f in base.tsv branch.tsv; do
+  if [[ -e $out/$f ]]; then
+    echo "cost-pair.sh: $out/$f exists: a pool holds one session's runs, so pick a new --out" >&2
+    exit 2
+  fi
+done
+tree=$out/base-tree
+trap 'git -C "$here" worktree remove --force "$tree" 2>/dev/null || true' EXIT
+git worktree add --quiet --detach "$tree" "$sha"
+echo "[cost-pair] base: the merge base $sha of HEAD and $base_ref ($tip), in $tree; branch $here; $pairs pairs of $rounds rounds; pools in $out"
+
+# Both trees are built before the first reading, so no compile lands in one.
+for dir in "$tree" "$here"; do
+  (cd "$dir" && ./gradlew --quiet --no-daemon runGameTest -x runGameTest) || { echo "cost-pair.sh: $dir does not build" >&2; exit 1; }
+done
+
+lines() { if [[ -e $1 ]]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
+# cut_to <file> <lines>: drops what a run appended after the file had <lines> lines.
+cut_to() {
+  [[ -e $1 ]] || return 0
+  head -n "$2" "$1" >"$1.tmp"
+  mv "$1.tmp" "$1"
+}
+
+loaded=
+run_one() { # run_one <side> <tree dir> <pool file>: sets $loaded when cost-run.sh marked the run LOADED
+  local before after status=0 log
+  before=$(lines "$3")
+  log=$(mktemp)
+  DEEPCHARTER_COST_WAIT=${DEEPCHARTER_COST_WAIT:-600} DEEPCHARTER_CAMPAIGN_COST_POOL=$3 \
+    "$2/tools/cost-run.sh" campaign "$rounds" "${worlds[@]}" >"$log" 2>&1 || status=$?
+  cat "$log"
+  grep -qE '^\[cost-run\] .*\(LOADED\)' "$log" && loaded=1
+  rm -f "$log"
+  after=$(lines "$3")
+  if [[ $after -le $before ]]; then
+    echo "cost-pair.sh: the $1 run in $2 wrote no readings (exit $status)" >&2
+    exit $((status == 0 ? 1 : status))
+  fi
+  if [[ $status -ne 0 && $1 == branch ]]; then
+    echo "cost-pair.sh: the branch run failed (exit $status); a branch whose own test fails is not judged" >&2
+    exit "$status"
+  fi
+  if [[ $status -ne 0 ]]; then
+    echo "[cost-pair] the base run exited $status; its readings are kept"
+  fi
+}
+
+for ((pair = 1; pair <= pairs; pair++)); do
+  if ((pair % 2 == 1)); then order="base branch"; else order="branch base"; fi
+  for attempt in 1 2 3; do
+    base_lines=$(lines "$out/base.tsv")
+    branch_lines=$(lines "$out/branch.tsv")
+    loaded=
+    for side in $order; do
+      echo "[cost-pair] pair $pair of $pairs, attempt $attempt: $side"
+      if [[ $side == base ]]; then run_one base "$tree" "$out/base.tsv"; else run_one branch "$here" "$out/branch.tsv"; fi
+    done
+    [[ -n $loaded ]] || break
+    cut_to "$out/base.tsv" "$base_lines"
+    cut_to "$out/branch.tsv" "$branch_lines"
+    if [[ $attempt -eq 3 ]]; then
+      echo "cost-pair.sh: pair $pair was LOADED three times: the machine is not quiet enough to judge" >&2
+      exit 3
+    fi
+    echo "[cost-pair] pair $pair had a LOADED run: its readings are cut and it runs again"
+  done
+done
+status=0
+"$here/tools/py" "$here/tools/cost_pair.py" "$out/base.tsv" "$out/branch.tsv" || status=$?
+echo "[cost-pair] pools kept in $out"
+if [[ -z $clean ]]; then
+  echo "[cost-pair] the branch tree has uncommitted changes, so there is no body line"
+elif [[ $status -eq 0 ]]; then
+  echo "[cost-pair] Body line: Cost pair (${branch_sha:0:12}): every band within, $pairs pairs against ${sha:0:12}"
+elif [[ $status -eq 1 ]]; then
+  echo "[cost-pair] Body line, if the cost is meant: Cost pair (${branch_sha:0:12}): over, accepted: <why, for the reviewer>"
+fi
+exit "$status"
