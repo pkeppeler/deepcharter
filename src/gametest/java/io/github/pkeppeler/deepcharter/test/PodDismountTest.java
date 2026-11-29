@@ -8,11 +8,13 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +34,14 @@ public class PodDismountTest {
 
     private static final int FLOOR_SIZE = 9;
     private static final int MIDDLE = 4;
+    /**
+     * Ground beside a Prospector at {@link #MIDDLE} facing south (+z), as {minX, minZ, maxX, maxZ}: its box spans 3.05 to 5.95 on
+     * both axes, so its left (+x), its right and behind it (-z) start a block clear of it.
+     */
+    private static final int[] LEFT = {6, 0, 8, 8};
+
+    private static final int[] RIGHT = {0, 0, 2, 8};
+    private static final int[] BEHIND = {0, 0, 8, 2};
 
     @GameTest
     public void theMolesPilotStepsOutOnTheLeft(GameTestHelper helper) {
@@ -52,6 +62,49 @@ public class PodDismountTest {
     @GameTest
     public void theSideTurnsWithThePod(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.PROSPECTOR, -90f, 0, 1);
+    }
+
+    /** Lava on the pilot's side: the pilot steps out on the other side, not into it (#1766 review). */
+    @GameTest
+    public void lavaOnThePilotsSideSendsThePilotOutTheOtherSide(GameTestHelper helper) {
+        stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, -1, h -> fill(h, LEFT, FLOOR_TOP, Blocks.LAVA));
+    }
+
+    /** Fire on the pilot's side burns where it would stand: it steps out on the other side. */
+    @GameTest
+    public void fireOnThePilotsSideSendsThePilotOutTheOtherSide(GameTestHelper helper) {
+        stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, -1, h -> fill(h, LEFT, FLOOR_TOP, Blocks.FIRE));
+    }
+
+    /** A magma floor on the pilot's side burns its feet: it steps out on the other side. */
+    @GameTest
+    public void magmaUnderThePilotsSideSendsThePilotOutTheOtherSide(GameTestHelper helper) {
+        stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, -1, h -> fill(h, LEFT, FLOOR_TOP - 1, Blocks.MAGMA_BLOCK));
+    }
+
+    /** Lava on both sides and behind: no safe ground, so the rider climbs out on the roof. */
+    @GameTest
+    public void lavaAllRoundSendsTheRiderOutOnTheRoof(GameTestHelper helper) {
+        floor(helper);
+        for (int[] area : List.of(LEFT, RIGHT, BEHIND)) {
+            fill(helper, area, FLOOR_TOP, Blocks.LAVA);
+        }
+        PodEntity pod = pod(helper, PodRegistry.PROSPECTOR, 0f);
+        MockPlayer rider = MockPlayers.join(helper, "LavaPilot");
+        try {
+            expect(helper, rider.player().startRiding(pod), "the pilot boards the Prospector");
+            rider.player().stopRiding();
+            expect(
+                    helper,
+                    rider.player().getY() >= pod.getBoundingBox().maxY - TOLERANCE,
+                    "with lava all round the pilot should climb out on the roof, at %s; the roof is at %s",
+                    rider.player().position(),
+                    pod.getBoundingBox().maxY);
+            helper.succeed();
+        } finally {
+            rider.leave();
+            pod.discard();
+        }
     }
 
     /**
@@ -94,7 +147,19 @@ public class PodDismountTest {
      * and checks that it stands on the floor beside the pod, on {@code side} of it (1 the pod's left, -1 its right).
      */
     private static void stepsOut(GameTestHelper helper, EntityType<PodEntity> type, float yaw, int seat, int side) {
+        stepsOut(helper, type, yaw, seat, side, h -> {});
+    }
+
+    /** {@link #stepsOut(GameTestHelper, EntityType, float, int, int)} with {@code hazards} laid on the floor first. */
+    private static void stepsOut(
+            GameTestHelper helper,
+            EntityType<PodEntity> type,
+            float yaw,
+            int seat,
+            int side,
+            Consumer<GameTestHelper> hazards) {
         floor(helper);
+        hazards.accept(helper);
         PodEntity pod = pod(helper, type, yaw);
         List<MockPlayer> riders = new ArrayList<>();
         try {
@@ -141,6 +206,15 @@ public class PodDismountTest {
         } finally {
             riders.forEach(MockPlayer::leave);
             pod.discard();
+        }
+    }
+
+    /** Sets every cell of {@code area} ({minX, minZ, maxX, maxZ}, inclusive) at height {@code y} to {@code block}. */
+    private static void fill(GameTestHelper helper, int[] area, int y, Block block) {
+        for (int x = area[0]; x <= area[2]; x++) {
+            for (int z = area[1]; z <= area[3]; z++) {
+                helper.setBlock(new BlockPos(x, y, z), block);
+            }
         }
     }
 

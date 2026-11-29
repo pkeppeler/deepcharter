@@ -6,18 +6,21 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.vehicle.DismountHelper;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Where a rider stands when it leaves its seat (#1683). Vanilla puts a rider on top of its vehicle's box, which for a
  * pod is the roof. A rider steps out instead on its own seat's side of the pod (the pilot's on the left, the
- * Prospector's navigator's on the right), then the other side, then behind, onto ground within a block up or down. Only
- * when none has room, as in a bore, does it climb out on the roof.
+ * Prospector's navigator's on the right), then the other side, then behind, onto safe ground within a block up or down.
+ * Only when none has room, as in a bore, does it climb out on the roof.
  */
 final class PodDismount {
     /** How far clear of the pod's box a rider stands, in blocks. */
     private static final double GAP = 0.05;
+    /** How far under the feet the floor's block is read: below a full block's top, inside a slab a rider stands on. */
+    private static final double FLOOR_PROBE = 0.01;
 
     private PodDismount() {}
 
@@ -37,6 +40,9 @@ final class PodDismount {
                     continue;
                 }
                 Vec3 feet = new Vec3(spot.x, pos.getY() + floor, spot.z);
+                if (hazardous(pod.level(), rider, feet)) {
+                    continue;
+                }
                 for (Pose pose : rider.getDismountPoses()) {
                     if (DismountHelper.canDismountTo(pod.level(), feet, rider, pose)) {
                         rider.setPose(pose);
@@ -46,5 +52,18 @@ final class PodDismount {
             }
         }
         return null;
+    }
+
+    /**
+     * Whether standing at {@code feet} would hurt {@code rider}: the block at its feet or the floor under them is one its type
+     * takes harm from (lava, fire, magma, cactus and the like, as vanilla's own safe dismount asks), or the feet stand in a
+     * fluid. {@link DismountHelper#canDismountTo} checks only for room.
+     */
+    private static boolean hazardous(Level level, LivingEntity rider, Vec3 feet) {
+        BlockPos at = BlockPos.containing(feet);
+        BlockPos under = BlockPos.containing(feet.x, feet.y - FLOOR_PROBE, feet.z);
+        return !level.getFluidState(at).isEmpty()
+                || rider.getType().isBlockDangerous(level.getBlockState(at))
+                || rider.getType().isBlockDangerous(level.getBlockState(under));
     }
 }
