@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,7 +50,9 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
 
     /**
      * Where each sheet bound into a chapter belongs (#1414): the sheet's name, as its language keys name it, to the
-     * chapter's id path. A sheet not listed belongs on the controls pages.
+     * chapter's id path. A sheet not listed belongs on the controls pages. This mirrors {@code
+     * HandbookControls.CHAPTER_SHEETS} on purpose: the test states where each sheet should be and checks the book
+     * against it, so a sheet bound into the wrong chapter, or a new one bound with no line here, fails.
      */
     private static final Map<String, String> CHAPTER_OF_SHEET = Map.of(
             "flying", "meet_the_mole",
@@ -58,10 +61,10 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
             "fuel_tab", "fuel_is_life",
             "tow", "fuel_is_life",
             "cargo", "every_sale_counts",
+            "blast", "every_sale_counts",
+            "loose", "every_sale_counts",
             "scanner", "seeing_below",
-            "blast", "staying_safe",
-            "loose", "staying_safe",
-            "locator", "company_property");
+            "locator", "seeing_below");
 
     private static final int WIDTH = 427;
     private static final int HEIGHT = 240;
@@ -377,6 +380,9 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         }
         Map<String, List<String>> drawnIn = new HashMap<>();
         chapters.values().forEach(path -> drawnIn.put(path, new ArrayList<>()));
+        // A page that runs on draws its heading again on each sheet of paper; only its first sheet's copy counts, so a
+        // line split across two sheets reads whole.
+        Map<HandbookPage, Set<String>> seenOnPage = new HashMap<>();
         for (Stop stop : stops) {
             String section = stop.page() instanceof HandbookPage.Controls
                     ? FRONT
@@ -384,10 +390,15 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
             if (section == null) {
                 continue;
             }
-            stop.drawn().stream()
+            Set<String> seen = seenOnPage.computeIfAbsent(stop.page(), _ -> new HashSet<>());
+            List<String> drawn = stop.drawn().stream()
                     .map(Drawn::text)
                     .filter(text -> !COUNTER.matcher(text).matches())
+                    .toList();
+            drawn.stream()
+                    .filter(text -> !seen.contains(text))
                     .forEach(drawnIn.computeIfAbsent(section, _ -> new ArrayList<>())::add);
+            seen.addAll(drawn);
         }
         Map<String, String> texts = new HashMap<>();
         drawnIn.forEach((section, drawn) -> texts.put(section, normal(String.join(" ", drawn))));

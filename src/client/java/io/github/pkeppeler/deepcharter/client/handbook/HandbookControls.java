@@ -24,12 +24,14 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The controls of the handbook. The controls pages after the contents (#1260) hold what a player needs before the
- * Mole: the handbook, the quest cards, the parts catalogue and the comms log. What the Mole brings is bound into the
- * chapter where the player meets it (#1414): flying her, her screen and her cockpit in Meet the Mole, her fuel tab and
- * towing in Fuel Is Life, her cargo in Every Sale Counts, the scanner in Seeing Below, charges in Staying Safe and the
- * wreck locator in Recovering Company Property. Every key a line names is read from the player's own binding when the
- * line is built, so a rebind shows on the next draw and no key letter is written into the language file. A key the
- * game does not let the player rebind (Ctrl+F, the arrow keys) is written out in the line.
+ * Mole: the handbook, the quest cards, the parts catalogue and the comms log. What the Mole brings is bound into a
+ * chapter (#1414). A chapter shows its controls only while it is FULL, so each sheet goes to the chapter the player has
+ * reached by the time they can first need it: flying her, her screen and her cockpit in Meet the Mole (boarding is its
+ * first step); her fuel tab and towing in Fuel Is Life (her first flight); her cargo and the charges in Every Sale
+ * Counts (the first sale, which pays for a charge); the scanner and the wreck locator, whose panel sits by it, in
+ * Seeing Below. Every key a line names is read from the player's own binding when the line is built, so a rebind shows
+ * on the next draw and no key letter is written into the language file. A key the game does not let the player rebind
+ * (Ctrl+F, the arrow keys) is written out in the line.
  */
 public final class HandbookControls {
     /**
@@ -78,12 +80,12 @@ public final class HandbookControls {
             new Sheet("shelf", List.of(new Row("craftable"))),
             new Sheet("comms", List.of(new Row("log", List.of(options -> TransmissionLogKeys.OPEN)))));
 
-    /** The sheets bound into a chapter: the chapter's id path, and its sheets in the order they are bound. */
-    record ChapterSheets(String chapter, List<Sheet> sheets) {}
+    /** The sheets bound into a chapter: the chapter's id, and its sheets in the order they are bound. */
+    record ChapterSheets(Identifier chapter, List<Sheet> sheets) {}
 
     private static final List<ChapterSheets> CHAPTER_SHEETS = List.of(
             new ChapterSheets(
-                    "meet_the_mole",
+                    chapter("meet_the_mole"),
                     List.of(
                             new Sheet(
                                     "flying",
@@ -119,7 +121,7 @@ public final class HandbookControls {
                                             new Row("terminal", List.of(options -> options.keyUse)))),
                             new Sheet("cockpit", List.of(new Row("readouts"))))),
             new ChapterSheets(
-                    "fuel_is_life",
+                    chapter("fuel_is_life"),
                     List.of(
                             new Sheet(
                                     "fuel_tab",
@@ -145,12 +147,9 @@ public final class HandbookControls {
                                                             PodTowing::reachBlocks)),
                                             new Row("free", List.of(options -> options.keyUse)))))),
             new ChapterSheets(
-                    "every_sale_counts",
-                    List.of(new Sheet("cargo", List.of(new Row("dump_stack", List.of(options -> options.keyDrop)))))),
-            new ChapterSheets("seeing_below", List.of(new Sheet("scanner", List.of(new Row("on"))))),
-            new ChapterSheets(
-                    "staying_safe",
+                    chapter("every_sale_counts"),
                     List.of(
+                            new Sheet("cargo", List.of(new Row("dump_stack", List.of(options -> options.keyDrop)))),
                             new Sheet(
                                     "blast",
                                     List.of(
@@ -164,12 +163,14 @@ public final class HandbookControls {
                                             new Row("foot", List.of(options -> options.keyUse)),
                                             new Row("throw"))))),
             new ChapterSheets(
-                    "company_property",
-                    List.of(new Sheet(
-                            "locator",
-                            List.of(
-                                    new Row("toggle", List.of(options -> WreckLocatorKeys.TOGGLE)),
-                                    new Row("reads"))))));
+                    chapter("seeing_below"),
+                    List.of(
+                            new Sheet("scanner", List.of(new Row("on"))),
+                            new Sheet(
+                                    "locator",
+                                    List.of(
+                                            new Row("toggle", List.of(options -> WreckLocatorKeys.TOGGLE)),
+                                            new Row("reads"))))));
 
     private HandbookControls() {}
 
@@ -190,7 +191,7 @@ public final class HandbookControls {
 
     /** How many sheets of controls are bound into chapter {@code chapter}: 0 when it has none. */
     static int sheets(Identifier chapter) {
-        return chapterSheets(chapter).map(sheets -> sheets.size()).orElse(0);
+        return chapterSheets(chapter).map(List::size).orElse(0);
     }
 
     /** The lang key of the title of sheet {@code part} (counted from 1) of the controls of chapter {@code chapter}. */
@@ -240,8 +241,7 @@ public final class HandbookControls {
 
     private static Optional<List<Sheet>> chapterSheets(Identifier chapter) {
         return CHAPTER_SHEETS.stream()
-                .filter(sheets -> chapter.getNamespace().equals(DeepCharter.MOD_ID)
-                        && sheets.chapter().equals(chapter.getPath()))
+                .filter(sheets -> sheets.chapter().equals(chapter))
                 .findFirst()
                 .map(ChapterSheets::sheets);
     }
@@ -250,6 +250,10 @@ public final class HandbookControls {
         List<Sheet> sheets = chapterSheets(chapter)
                 .orElseThrow(() -> new IllegalArgumentException("chapter " + chapter + " has no controls"));
         return sheets.get(part - 1);
+    }
+
+    private static Identifier chapter(String path) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
     }
 
     private static String keyOf(String sheet, String row) {
