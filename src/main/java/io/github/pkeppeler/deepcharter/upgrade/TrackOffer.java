@@ -110,12 +110,23 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
 
     /** What unlocks the track, naming its crafted unit; empty when it is not locked. */
     public Optional<Component> lockLine() {
+        return lockLine("");
+    }
+
+    /** {@link #lockLine} in fewer words, for a row too narrow for it. */
+    public Optional<Component> lockLineShort() {
+        return lockLine("_short");
+    }
+
+    private Optional<Component> lockLine(String wording) {
         return switch (lock()) {
             case NONE -> Optional.empty();
             case FIT_FIRST ->
-                Optional.of(Component.translatable("screen.deepcharter.upgrade.locked.fit_first", unitName()));
+                Optional.of(
+                        Component.translatable("screen.deepcharter.upgrade.locked.fit_first" + wording, unitName()));
             case CRAFT_ONLY ->
-                Optional.of(Component.translatable("screen.deepcharter.upgrade.locked.craft_only", unitName()));
+                Optional.of(
+                        Component.translatable("screen.deepcharter.upgrade.locked.craft_only" + wording, unitName()));
         };
     }
 

@@ -56,7 +56,7 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
         return tiers(track).prices().get(requireTier(track, tier));
     }
 
-    /** True when every pod has a stock part of {@code track} (tier 0); the scanner, lights and the hazard parts have none. */
+    /** True when every pod has a stock part of {@code track} (tier 0); the scanner, lights and hazards have none. */
     public boolean hasStock(ComponentTrack track) {
         return value(track, 0) > 0f;
     }

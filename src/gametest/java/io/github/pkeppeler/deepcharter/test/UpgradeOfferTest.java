@@ -92,7 +92,7 @@ public class UpgradeOfferTest {
                     .nextLine()
                     .orElseThrow()
                     .getString();
-            String wanted = "TIER 2  " + String.join("  ", expected);
+            String wanted = "TIER 2  " + String.join(", ", expected);
             if (!line.equals(wanted)) {
                 throw failure(helper, "the %s track's next tier should read '%s', got '%s'", track.id(), wanted, line);
             }
@@ -120,7 +120,7 @@ public class UpgradeOfferTest {
                 .nextLine()
                 .orElseThrow()
                 .getString();
-        String reach = "TIER 2  FINDS " + WreckTuning.DEFAULT.locatorRange(1) + " -> "
+        String reach = "TIER 2  FINDS WRECKS WITHIN " + WreckTuning.DEFAULT.locatorRange(1) + " -> "
                 + WreckTuning.DEFAULT.locatorRange(2) + " M";
         if (!locator.equals(reach)) {
             throw failure(helper, "the locator's gain should read '%s', got '%s'", reach, locator);
@@ -130,8 +130,9 @@ public class UpgradeOfferTest {
     }
 
     /**
-     * "DRILL SPEED +43%" for a stat shown as a rise, "TANK 13 -> 17 L" for one shown before and after: the words are the
-     * lang file's. The engine's is what the pod lifts, its climb limit to a tenth, as its LOAD gauge and tooltip read it.
+     * "DRILL SPEED +43%" for a stat shown as a rise, "TANK 13 -> 17 L" for one shown before and after: the words are
+     * the lang file's. The engine's is what the pod lifts, its climb limit to a tenth, as its LOAD gauge and tooltip
+     * read it.
      */
     private static String expectedGain(PartAxis axis, PodEntity pod, PodStats before, PodStats after) {
         float from = axis.read(before);
@@ -140,7 +141,7 @@ public class UpgradeOfferTest {
             case DRILL_TIME -> "DRILL SPEED +" + Math.round((from / to - 1f) * 100f) + "%";
             case ENGINE_POWER -> "LIFT " + lifts(pod, before) + " -> " + lifts(pod, after);
             case HORIZONTAL_SPEED -> "SPEED +" + Math.round((to / from - 1f) * 100f) + "%";
-            case MAX_HULL -> "HULL " + Math.round(from) + " -> " + Math.round(to);
+            case MAX_HULL -> "HULL " + Math.round(from) + " -> " + Math.round(to) + " HP";
             case TANK_LITRES -> "TANK " + Math.round(from) + " -> " + Math.round(to) + " L";
             case CARGO_SLOTS -> "CARGO " + Math.round(from) + " -> " + Math.round(to) + " SLOTS";
         };

@@ -100,7 +100,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     screen,
                     "SURVIVES HARDER HITS AND LANDINGS",
                     "FITTED  STOCK PART",
-                    "TIER 2  HULL 100 -> 300");
+                    "TIER 2  HULL 100 -> 300 HP");
 
             // A Mole has a stock hull, so tier 2 is bought over it with no tier 1 fitted (ADR 0053).
             context.clickScreenButton("BUY TIER 2  $500");

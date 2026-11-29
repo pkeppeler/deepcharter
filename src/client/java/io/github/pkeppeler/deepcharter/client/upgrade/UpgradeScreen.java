@@ -205,8 +205,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         Optional<Component> unlock = offer.lockLine();
         if (unlock.isPresent()) {
             ComponentTrack track = selected;
+            Component label =
+                    fitting(List.of(unlock.get(), offer.lockLineShort().orElseThrow()), tierWidth);
             CrtButton recipe = addRenderableWidget(
-                    new CrtButton(tierX, row, tierWidth, rowHeight, unlock.get(), pressed -> openRecipe(track)));
+                    new CrtButton(tierX, row, tierWidth, rowHeight, label, pressed -> openRecipe(track)));
             // The recipe console needs room of its own; a screen too small for it keeps the line as words.
             recipe.active = RecipeConsoleScreen.fits(width, height);
             row += PITCH;
@@ -241,8 +243,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     }
 
     /**
-     * A tier's buy row. An engine row also says what the part lifts (#1544) at the tier the pod works it at, and gives
-     * up the long cap note, then any note, to keep that inside the button.
+     * A tier's buy row. An engine row also says what the part lifts (#1544) at the tier the pod works it at. A row too
+     * narrow for its label gives up the long cap note, then any note, to keep the rest inside the button.
      */
     private Component buyLabel(TrackOffer offer, int tier, long price, int tierWidth) {
         List<Component> notes = tier > offer.cap()
@@ -251,19 +253,24 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                         Component.translatable("screen.deepcharter.upgrade.capped_short", offer.cap()),
                         Component.empty())
                 : List.of(Component.empty());
-        MutableComponent label = Component.empty();
+        List<Component> wordings = new ArrayList<>();
         for (Component note : notes) {
-            label = Component.translatable("screen.deepcharter.upgrade.buy", tier, price, note);
-            if (offer.track() != ComponentTrack.ENGINE) {
-                return label;
+            MutableComponent label = Component.translatable("screen.deepcharter.upgrade.buy", tier, price, note);
+            if (offer.track() == ComponentTrack.ENGINE) {
+                label.append(Component.translatable(
+                        "screen.deepcharter.upgrade.lifts", PodLoad.shownEngineLift(Math.min(tier, offer.cap()))));
             }
-            label.append(Component.translatable(
-                    "screen.deepcharter.upgrade.lifts", PodLoad.shownEngineLift(Math.min(tier, offer.cap()))));
-            if (CrtText.width(font, label.getString()) <= tierWidth - LABEL_ROOM) {
-                break;
-            }
+            wordings.add(label);
         }
-        return label;
+        return fitting(wordings, tierWidth);
+    }
+
+    /** The first of {@code wordings}, longest first, that leaves its room in a row of the tier column, or else the last. */
+    private Component fitting(List<Component> wordings, int tierWidth) {
+        return wordings.stream()
+                .filter(wording -> CrtText.width(font, wording.getString()) <= tierWidth - LABEL_ROOM)
+                .findFirst()
+                .orElse(wordings.getLast());
     }
 
     private List<String> wrap(Component text, int tierWidth) {

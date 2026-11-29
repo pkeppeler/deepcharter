@@ -32,74 +32,50 @@ import net.minecraft.network.chat.MutableComponent;
 public enum UpgradeStat {
     DRILL_SPEED(
             ComponentTrack.DRILL,
-            Better.HIGHER,
             Shown.RISE,
             Unit.TIMES,
             tier -> PodStats.base().ticksPerHardness()
                     / PodComponents.axisAt(ComponentTrack.DRILL, PartAxis.DRILL_TIME, tier)),
-    HULL(ComponentTrack.HULL, Better.HIGHER, Shown.CHANGE, Unit.PLAIN, axis(ComponentTrack.HULL, PartAxis.MAX_HULL)),
+    HULL(ComponentTrack.HULL, Shown.CHANGE, Unit.HP, axis(ComponentTrack.HULL, PartAxis.MAX_HULL)),
     /**
      * What the engine lifts ({@link PodLoad#engineLiftTenths}), to a tenth as the part's tooltip and the terminal's
-     * engine rows write it: lift comes from engine power, so this is the figure of that axis.
+     * engine rows write it: lift comes from engine power, so this is the figure of that axis. It has no unit, as an
+     * ore's mass and the cockpit's LOAD gauge have none.
      */
-    LIFT(ComponentTrack.ENGINE, Better.HIGHER, Shown.CHANGE, Unit.PLAIN, tier -> PodLoad.engineLiftTenths(tier) / 10f),
-    SPEED(
-            ComponentTrack.ENGINE,
-            Better.HIGHER,
-            Shown.RISE,
-            Unit.PLAIN,
-            axis(ComponentTrack.ENGINE, PartAxis.HORIZONTAL_SPEED)),
-    TANK(
-            ComponentTrack.FUEL_TANK,
-            Better.HIGHER,
-            Shown.CHANGE,
-            Unit.LITRES,
-            axis(ComponentTrack.FUEL_TANK, PartAxis.TANK_LITRES)),
-    CARGO(
-            ComponentTrack.CARGO_BAY,
-            Better.HIGHER,
-            Shown.CHANGE,
-            Unit.SLOTS,
-            axis(ComponentTrack.CARGO_BAY, PartAxis.CARGO_SLOTS)),
+    LIFT(ComponentTrack.ENGINE, Shown.CHANGE, Unit.PLAIN, tier -> PodLoad.engineLiftTenths(tier) / 10f),
+    SPEED(ComponentTrack.ENGINE, Shown.RISE, Unit.PLAIN, axis(ComponentTrack.ENGINE, PartAxis.HORIZONTAL_SPEED)),
+    TANK(ComponentTrack.FUEL_TANK, Shown.CHANGE, Unit.LITRES, axis(ComponentTrack.FUEL_TANK, PartAxis.TANK_LITRES)),
+    CARGO(ComponentTrack.CARGO_BAY, Shown.CHANGE, Unit.SLOTS, axis(ComponentTrack.CARGO_BAY, PartAxis.CARGO_SLOTS)),
     HEAT_DAMAGE(
             ComponentTrack.RADIATOR,
-            Better.LOWER,
             Shown.CHANGE,
             Unit.SHARE,
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.RADIATOR, tier)),
-    SCAN_DEPTH(ComponentTrack.SCANNER, Better.HIGHER, Shown.CHANGE, Unit.METRES, tier ->
+    SCAN_DEPTH(ComponentTrack.SCANNER, Shown.CHANGE, Unit.METRES, tier ->
             (float) ScannerTuning.DEFAULT.area(tier).down()),
-    LIGHT(ComponentTrack.LIGHTS, Better.HIGHER, Shown.CHANGE, Unit.PLAIN, tier ->
+    LIGHT(ComponentTrack.LIGHTS, Shown.CHANGE, Unit.PLAIN, tier ->
             (float) Math.round(UpgradeTuning.DEFAULT.value(ComponentTrack.LIGHTS, tier))),
     SIGNAL_REACH(
             ComponentTrack.CONSOLE,
-            Better.LOWER,
             Shown.CHANGE,
             Unit.SHARE,
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.CONSOLE, tier)),
-    LINER_RING(ComponentTrack.LINER, Better.LOWER, Shown.CHANGE, Unit.SLABS, tier ->
+    LINER_RING(ComponentTrack.LINER, Shown.CHANGE, Unit.SLABS, tier ->
             (float) PodLinerTuning.DEFAULT.tier(tier).ringEverySlabs()),
-    SOUNDER_DEPTH(ComponentTrack.SOUNDER, Better.HIGHER, Shown.CHANGE, Unit.SLABS, tier ->
+    SOUNDER_DEPTH(ComponentTrack.SOUNDER, Shown.CHANGE, Unit.SLABS, tier ->
             (float) PodSounderTuning.DEFAULT.tier(tier).slabsBelow()),
-    BRACE_PATCH(
-            ComponentTrack.BRACE, Better.HIGHER, Shown.CHANGE, Unit.PLAIN, tier -> PodBraceTuning.DEFAULT.hullPerOre()),
+    BRACE_PATCH(ComponentTrack.BRACE, Shown.CHANGE, Unit.HP, tier -> PodBraceTuning.DEFAULT.hullPerOre()),
     BRICK_HULL(
             ComponentTrack.HEAT_SHIELD,
-            Better.HIGHER,
             Shown.CHANGE,
-            Unit.PLAIN,
+            Unit.HP,
             tier -> PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()),
-    LOCATOR_RANGE(ComponentTrack.LOCATOR, Better.HIGHER, Shown.CHANGE, Unit.METRES, tier ->
-            (float) WreckTuning.DEFAULT.locatorRange(tier));
-
-    /** Which way a figure gets better as the tiers go up. */
-    private enum Better {
-        HIGHER,
-        LOWER
-    }
+    LOCATOR_RANGE(
+            ComponentTrack.LOCATOR, Shown.CHANGE, Unit.METRES, tier -> (float) WreckTuning.DEFAULT.locatorRange(tier));
 
     /**
-     * How a gain reads: as a rise in percent ("DRILL SPEED +43%") or as the figure before and after ("TANK 13 -> 17 L").
+     * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as the
+     * figure before and after ("TANK 13 -> 17 L").
      */
     private enum Shown {
         RISE,
@@ -113,12 +89,12 @@ public enum UpgradeStat {
     private enum Unit {
         PLAIN(false),
         TIMES(false),
-        PERCENT(false),
         SHARE(false),
         LITRES(true),
         SLOTS(true),
         SLABS(true),
-        METRES(true);
+        METRES(true),
+        HP(true);
 
         private final boolean word;
 
@@ -132,15 +108,13 @@ public enum UpgradeStat {
     }
 
     private final ComponentTrack track;
-    private final Better better;
     private final Shown shown;
     private final Unit unit;
     /** The figure at a tier with a part: never asked for tier 0 of a track with no stock part. */
     private final IntFunction<Float> value;
 
-    UpgradeStat(ComponentTrack track, Better better, Shown shown, Unit unit, IntFunction<Float> value) {
+    UpgradeStat(ComponentTrack track, Shown shown, Unit unit, IntFunction<Float> value) {
         this.track = track;
-        this.better = better;
         this.shown = shown;
         this.unit = unit;
         this.value = value;
@@ -209,11 +183,11 @@ public enum UpgradeStat {
         }
         if (shown == Shown.RISE) {
             float after = value(to).orElseThrow();
-            float rise = better == Better.HIGHER ? after / before.get() - 1f : before.get() / after - 1f;
+            float rise = after / before.get() - 1f;
             return Component.translatable(
                     "screen.deepcharter.upgrade.gain.rise",
                     phrase,
-                    Component.translatable(Unit.PERCENT.key(), "+" + Math.round(rise * 100f)));
+                    Component.translatable(Unit.SHARE.key(), "+" + Math.round(rise * 100f)));
         }
         Object start = unit.word ? figure(from) : written(from);
         return Component.translatable("screen.deepcharter.upgrade.gain.change", phrase, start, written(to));
@@ -224,7 +198,7 @@ public enum UpgradeStat {
         MutableComponent line = Component.empty();
         List<UpgradeStat> stats = of(track);
         for (int i = 0; i < stats.size(); i++) {
-            line.append(i == 0 ? "" : "  ").append(stats.get(i).gain(from, to));
+            line.append(i == 0 ? "" : ", ").append(stats.get(i).gain(from, to));
         }
         return line;
     }
