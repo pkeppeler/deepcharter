@@ -457,9 +457,9 @@ public class ObtainableItemsTest {
 
     /**
      * What our code hands a player outside any loot table or recipe, each read from the terminal that hands it out, so
-     * a sale that is no longer registered stops counting: the consumables and restore catalysts the repair station has a buy row for, the
-     * parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code Derivation}), the
-     * crates the ore processor presses from spoil, and the handbook each player is given on join
+     * a sale that is no longer registered stops counting: the consumables and restore catalysts the repair station has
+     * a buy row for, the parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code
+     * Derivation}), the crates the ore processor presses from spoil, and the handbook each player is given on join
      * ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}).
      */
     private static Set<Item> codeSources() {
