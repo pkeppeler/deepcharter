@@ -200,6 +200,24 @@ class Titles(unittest.TestCase):
             with self.subTest(gauge=gauge):
                 self.assertEqual(lang["hud.deepcharter.cockpit." + cockpit_ribbon.TITLE_KEYS[gauge]], title)
 
+    def test_the_fuel_tab_names_the_burning_fuel_in_a_short_name_that_fits_the_tab_the_word_fuel_has(self):
+        # #1438: at the least GUI the FUEL and HULL tabs are 2 px apart, so no short name may be wider than the word FUEL, as the tool measures a title.
+        lang = json.loads((ROOT / "src/lang/en_us/fuel.json").read_text(encoding="utf-8"))
+        names = {key: text for key, text in lang.items() if key.startswith("deepcharter.fuel.short.")}
+        self.assertEqual(
+            {"pump", "mix", "minecraft.coal", "minecraft.charcoal", "deepcharter.biofuel"},
+            {key.removeprefix("deepcharter.fuel.short.") for key in names},
+        )
+        self.assertEqual(sorted(names.values()), sorted(cockpit_ribbon.FUEL_SHORT_NAMES))
+        word = cockpit_ribbon.title_width(cockpit_ribbon.TITLES["fuel"])
+        for key, text in names.items():
+            with self.subTest(key=key):
+                self.assertLessEqual(cockpit_ribbon.title_width(text), word, "the tab holds no more than the word FUEL did")
+                self.assertEqual(text, text.upper(), "the tabs are in capitals")
+        widest = max(cockpit_ribbon.title_width(t) for t in [*names.values(), cockpit_ribbon.TITLES["fuel"]])
+        chrome = cockpit_ribbon.tab_size("hull")[0] - cockpit_ribbon.title_width(cockpit_ribbon.TITLES["hull"])
+        self.assertEqual(chrome + widest, cockpit_ribbon.tab_size("fuel")[0], "the FUEL tab is sized for the widest title it shows")
+
     def test_each_title_is_centred_under_its_bar_and_rides_the_bands_lower_edge_clear_of_the_bar(self):
         for screen in GUI_SIZES:
             band = rect(STYLE + "PartA", screen)
@@ -245,6 +263,11 @@ class Titles(unittest.TestCase):
         self.assertEqual("weight", icons["cargo"])
         self.assertNotIn("cart", icons.values())
         self.assertTrue(all(icon is None for row in cockpit_ribbon.plate_rows(cockpit_ribbon.STATES["burning"])[1:] for _, _, icon in row))
+
+    def test_solid_fuel_left_in_the_tank_is_a_row_after_the_fuels_icon_and_pump_fuel_is_none(self):
+        solid = cockpit_ribbon.plate_rows(cockpit_ribbon.STATES["solid-fuel"])
+        self.assertEqual([[(cockpit_ribbon.STATES["solid-fuel"]["solid"], cockpit_ribbon.SHARED["fuelColor"], cockpit_ribbon.GAUGE_ICONS["fuel"])]], solid[2:])
+        self.assertEqual(2, len(cockpit_ribbon.plate_rows(cockpit_ribbon.STATES["calm"])))
 
 
 # The game font's digits and capitals, the 5 x 7 of each glyph's cell, transcribed from assets/minecraft/textures/font/ascii.png in the 26.3 client jar (the

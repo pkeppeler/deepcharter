@@ -159,7 +159,7 @@ public class PodSprintHudClientTest implements FabricClientGameTest {
                     TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
             pod.setPos(START);
             pod.setDeltaMovement(Vec3.ZERO);
-            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(soot, 0f, 0f)));
+            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(soot, 0f, 0f, Optional.empty())));
         });
     }
 
