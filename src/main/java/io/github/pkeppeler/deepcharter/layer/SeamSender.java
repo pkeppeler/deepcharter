@@ -111,11 +111,7 @@ public final class SeamSender {
     /** Skipped chunks by rider UUID. Server thread only. */
     private static final Map<UUID, Skipped> RECENT = new HashMap<>();
 
-    /**
-     * The chunks a rider's crossing skipped that it still holds as it was sent them: in its view since, unchanged, and
-     * not yet offered to it again. Kept past the missed window, since vanilla can offer one when it comes to tick,
-     * which under load is long after the crossing ({@link #takeHeldWhenReady}). Server thread only.
-     */
+    /** The chunks a rider's crossing skipped that it still holds ({@link #takeHeldWhenReady}). Server thread only. */
     private static final Map<UUID, Held> HELD = new HashMap<>();
 
     /** Riders' seams by UUID. Server thread only. */
@@ -152,6 +148,8 @@ public final class SeamSender {
                 SeamAcceptPayload.TYPE,
                 (payload, context) -> answered(context.player(), payload.dimension(), payload.generation(), true));
         ServerPlayNetworking.registerGlobalReceiver(SeamRefusePayload.TYPE, (payload, context) -> {
+            // A client that refuses holds no level of ours to keep chunks in: vanilla sends them all.
+            HELD.remove(context.player().getUUID());
             answered(context.player(), payload.dimension(), payload.generation(), false);
             if (payload.reason() == SeamRefuseReason.SWAP_FAILED) {
                 swapFailed(context.player(), payload.dimension(), payload.generation());
@@ -299,8 +297,11 @@ public final class SeamSender {
      * Whether vanilla's offer of {@code chunk} to {@code player} when the chunk comes to tick is skipped, because the
      * player holds it from its crossing (#1694). A chunk sent ahead ticks at the crossing only if its ticket still
      * holds it; under load the area's ticket can lapse before the player's own take over, and the chunk is offered to
-     * every player tracking it once it ticks again. Each chunk is skipped once at most: by a later offer, the chunk has
-     * stopped ticking since, and the rider is sent it.
+     * every player tracking it once it ticks again. That offer is skipped once: by a later one the chunk has stopped
+     * ticking since, and the rider is sent it. A chunk that ticked at the crossing is never offered, so it stays held
+     * until it leaves the rider's view, changes, or the rider changes level or leaves. That is right, not a leak: the
+     * client holds the chunk all that time, and a rider holds at most its seam's area. Do not expire it by time, which
+     * would bring back the late resend under load. A rider that reports the seam missing holds none ({@link #missed}).
      */
     public static boolean takeHeldWhenReady(ServerPlayer player, LevelChunk chunk) {
         Held held = HELD.get(player.getUUID());
@@ -506,6 +507,9 @@ public final class SeamSender {
 
     /** A client crossed into {@code dimension} without the level it was sent: send it the chunks the crossing skipped. */
     private static void missed(ServerPlayer player, ResourceKey<Level> dimension) {
+        // The client did not adopt the level, so it holds none of the chunks: those that do not tick yet reach it
+        // when vanilla offers them, even after the window.
+        HELD.remove(player.getUUID());
         Skipped skipped = RECENT.remove(player.getUUID());
         if (skipped == null
                 || !skipped.level().equals(dimension)
