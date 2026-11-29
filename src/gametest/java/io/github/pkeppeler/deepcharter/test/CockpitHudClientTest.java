@@ -1041,14 +1041,15 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 .map(contents -> ((TranslatableContents) contents).getKey())
                 .collect(Collectors.toSet());
         Set<String> expected = new TreeSet<>(PodStatusHud.KINDS.keySet());
-        // The plain HUD's four lines; the plate shows the same four values as its tally (tally_*). Pump fuel, the
-        // usual, gets no row of its own (#1438).
+        // The plain HUD's four lines; the plate shows the same four values as its tally (tally_*), and the FUEL tab
+        // what the fuel line says burns (#1438).
         expected.removeAll(Set.of(
                 "hud.deepcharter.pod.hull",
                 "hud.deepcharter.pod.fuel",
+                "hud.deepcharter.pod.burns_pump",
+                "hud.deepcharter.pod.burns_solid",
                 "hud.deepcharter.pod.cargo",
-                "hud.deepcharter.pod.depth",
-                "hud.deepcharter.pod.burns_pump"));
+                "hud.deepcharter.pod.depth"));
         expected.add("hud.deepcharter.pod.signal_failing");
         expected.add("hud.deepcharter.pod.signal_lost");
         if (!covered.equals(expected)) {
@@ -1577,14 +1578,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 new CockpitHud.Cell(line("tally_fuel", 78), CockpitHud.Meter.FUEL.icon()),
                 new CockpitHud.Cell(line("tally_cargo", 24), CockpitHud.Icon.CART),
                 new CockpitHud.Cell(line("tally_depth", "-12,345"), CockpitHud.Meter.DEPTH.icon()))));
-        // Solid fuel left in the tank, after the fuel's icon under the tally (#1438): the widest name, double figures.
-        CockpitHud.Row solid = new CockpitHud.Row(List.of(new CockpitHud.Cell(
-                line("burns_solid", Component.translatable("deepcharter.fuel.solid"), 12),
-                CockpitHud.Meter.FUEL.icon())));
-        List<CockpitHud.Row> solidHead =
-                Stream.concat(head.stream(), Stream.of(solid)).toList();
         List<List<CockpitHud.Row>> cases = new ArrayList<>();
-        cases.add(solidHead);
         for (PodStatusHud.Line alert : alerts) {
             cases.add(rowsOf(head, List.of(alert)));
         }
@@ -1592,7 +1586,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             cases.add(rowsOf(head, List.of(note)));
         }
         cases.add(rowsOf(
-                solidHead,
+                head,
                 Stream.concat(
                                 Stream.of(
                                         alerts.get(0),

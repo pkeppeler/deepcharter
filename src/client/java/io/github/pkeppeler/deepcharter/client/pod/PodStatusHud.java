@@ -47,7 +47,7 @@ public final class PodStatusHud {
     }
 
     /**
-     * The pod's own lines: the four values and what the engine burns ({@link Kind#BASE}), then the slag the lining has,
+     * The pod's own lines: the four values, the fuel's saying what the engine burns ({@link Kind#BASE}), then the slag the lining has,
      * and whether the pod is stranded (#963). The hull is shown as points out of the most the pod's parts allow: the
      * client works the maximum out itself, from the synced component state ({@link
      * io.github.pkeppeler.deepcharter.pod.PodComponents#STATE}).
@@ -58,9 +58,7 @@ public final class PodStatusHud {
         lines.add(new Line(
                 Component.translatable("hud.deepcharter.pod.hull", Math.round(pod.hull()), Math.round(pod.maxHull())),
                 look.podStatusColor()));
-        lines.add(new Line(
-                Component.translatable("hud.deepcharter.pod.fuel", Math.round(pod.fuel())), look.podStatusColor()));
-        burnsLine(pod).ifPresent(line -> lines.add(new Line(line, look.podStatusColor())));
+        lines.add(new Line(fuelLine(pod), look.podStatusColor()));
         lines.add(
                 new Line(Component.translatable("hud.deepcharter.pod.cargo", pod.cargoUsed()), look.podStatusColor()));
         lines.add(new Line(
@@ -104,24 +102,20 @@ public final class PodStatusHud {
     }
 
     /**
-     * What the engine burns now (#1438), under the fuel: the solid fuel still in the tank ({@link #solidLine}), which
-     * burns first, or else pump fuel; none for an empty tank.
+     * The fuel line, which also says what the engine burns now (#1438), in the FUEL tab's short names: the solid fuel
+     * still in the tank and its litres rounded up, so the last of it never reads 0, as it burns first; else pump fuel;
+     * and only the percentage for an empty tank, where nothing burns. One line, not two: the readout has no line to
+     * spare on the smallest GUIs.
      */
-    public static Optional<Component> burnsLine(PodEntity pod) {
+    public static Component fuelLine(PodEntity pod) {
+        int percent = Math.round(pod.fuel());
         if (!(pod.fuel() > 0f)) {
-            return Optional.empty();
+            return Component.translatable("hud.deepcharter.pod.fuel", percent);
         }
-        return solidLine(pod).or(() -> Optional.of(Component.translatable("hud.deepcharter.pod.burns_pump")));
-    }
-
-    /**
-     * The solid fuel still in the tank, by name, and its litres rounded up, so the last of it never reads 0; none when
-     * the engine burns pump fuel.
-     */
-    public static Optional<Component> solidLine(PodEntity pod) {
         return EngineSoot.solidLeft(pod)
-                .map(solid -> Component.translatable(
-                        "hud.deepcharter.pod.burns_solid", solid.name(), (int) Math.ceil(solid.litres())));
+                .<Component>map(solid -> Component.translatable(
+                        "hud.deepcharter.pod.burns_solid", percent, solid.shortName(), (int) Math.ceil(solid.litres())))
+                .orElseGet(() -> Component.translatable("hud.deepcharter.pod.burns_pump", percent));
     }
 
     /** The warning line shown, in its own colour, while lava burns the hull. A heat shield with bricks left soaks the lava: the hull is not burning then, and {@link #glazeLine} says so. */

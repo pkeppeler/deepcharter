@@ -28,7 +28,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -39,11 +38,11 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "burning-fuel" (#1438), beside the colony's pump: the pilot feeds the pod three charcoal and the
- * cockpit's plate says BURNING CHARCOAL 3 L; the engine soots past the grace and the one-time line names the cause; the
- * charcoal burns out and the plate's row goes, the plain readout saying BURNING PUMP FUEL; then, with charcoal fed
- * again and a sooted engine, the pump's screen says both after FILL UP. Each still at GUI scale 2 and 1, the cockpit's
- * with a zoom of the left gauges (the FUEL tab names the burning fuel) and of the plate, each eight times, and the
- * plain readout's on a GUI too small for the Ribbon.
+ * cockpit's FUEL tab reads CHAR, the plain readout's fuel line "(CHAR 3 L)"; the engine soots past the grace and the
+ * one-time line names the cause; the charcoal burns out and the tab reads PUMP; then, with charcoal fed again and a
+ * sooted engine, the pump's screen says both after FILL UP. Each still at GUI scale 2 and 1, the cockpit's with a zoom
+ * of the left gauges (the FUEL tab names the burning fuel) and of the plate, each eight times, and the plain readout's
+ * on a GUI too small for the Ribbon.
  */
 public class BurningFuelScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 8;
@@ -71,10 +70,10 @@ public class BurningFuelScenario extends EvidenceScenario {
         throw new AssertionError("the player is not riding a pod");
     }
 
-    /** What the client's readout says burns: empty until the player is seen riding, and for an empty tank. */
+    /** The client's readout's fuel line, which says what burns: empty until the player is seen riding. */
     private static String burning(Minecraft client) {
         return client.player != null && client.player.getVehicle() instanceof PodEntity pod
-                ? PodStatusHud.burnsLine(pod).map(Component::getString).orElse("")
+                ? PodStatusHud.fuelLine(pod).getString()
                 : "";
     }
 
@@ -115,7 +114,7 @@ public class BurningFuelScenario extends EvidenceScenario {
             });
             EvidencePins.handsHidden = true;
             try {
-                await(context, "BURNING CHARCOAL 3 L", client -> burning(client).equals("BURNING CHARCOAL 3 L"));
+                await(context, "CHAR 3 L", client -> burning(client).endsWith("(CHAR 3 L)"));
                 cockpitStills(context, "burning-charcoal");
 
                 // A quantum of charcoal burns past the grace: the one-time line, in the chat, names the cause.
@@ -136,13 +135,13 @@ public class BurningFuelScenario extends EvidenceScenario {
                 cockpitStills(context, "first-soot");
                 context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 
-                // The rest of the charcoal burns: pump fuel, and the plate's row goes.
+                // The rest of the charcoal burns: pump fuel, and the tab reads PUMP.
                 singleplayer.getServer().runOnServer(server -> {
                     PodEntity pod = pod(server);
                     EngineSoot.burned(pod, 3f);
                     EngineSoot.flush(pod);
                 });
-                await(context, "BURNING PUMP FUEL", client -> burning(client).equals("BURNING PUMP FUEL"));
+                await(context, "PUMP", client -> burning(client).endsWith("(PUMP)"));
                 cockpitStills(context, "burning-pump-fuel");
                 plainStill(context, "burning-pump-fuel-plain");
 
@@ -153,7 +152,7 @@ public class BurningFuelScenario extends EvidenceScenario {
                     feed(player, pod, 2);
                     soot(pod, 7.5f);
                 });
-                await(context, "BURNING CHARCOAL 2 L", client -> burning(client).equals("BURNING CHARCOAL 2 L"));
+                await(context, "CHAR 2 L", client -> burning(client).endsWith("(CHAR 2 L)"));
                 plainStill(context, "burning-charcoal-plain");
                 // Off the pod, and back where the pump's scene stood the player, in reach of the pump.
                 singleplayer.getServer().runOnServer(server -> {
