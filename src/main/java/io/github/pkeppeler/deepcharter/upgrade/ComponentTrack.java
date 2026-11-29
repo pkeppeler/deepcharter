@@ -12,24 +12,25 @@ import net.minecraft.util.StringRepresentable;
  * The tracks of pod parts (SPEC section 7). Tier 0 of a track is the stock part every pod has, so a part item is
  * tier 1 or more. The scanner, lights, spoil hopper, liner, sounder, brace, heat shield and wreck locator have no
  * stock part: their tier 0 is "none".
- * Tier 1 of every track is a crafted unit fitted by use ({@link PartUnits}, ADR 0048 and ADR 0053), so the upgrade terminal sells tier 2 and up.
+ * Tier 1 of every track is a crafted unit fitted by use ({@link PartUnits}, ADR 0048 and ADR 0053), so the upgrade
+ * terminal sells tier 2 and up, each over the tier below ({@link UpgradeRefusal#of}, #1610).
  */
 public enum ComponentTrack implements StringRepresentable {
-    DRILL("drill", 6, false),
-    HULL("hull", 6, false),
-    ENGINE("engine", 6, false),
-    FUEL_TANK("fuel_tank", 6, false),
-    RADIATOR("radiator", 5, false),
-    CARGO_BAY("cargo_bay", 5, false),
-    SCANNER("scanner", 4, true),
-    LIGHTS("lights", 4, false),
-    SPOIL_HOPPER("spoil_hopper", 1, false),
-    LINER("liner", 2, false),
-    SOUNDER("sounder", 2, false),
-    BRACE("brace", 1, false),
-    HEAT_SHIELD("heat_shield", 3, false),
-    CONSOLE("console", 3, false),
-    LOCATOR("locator", 2, false);
+    DRILL("drill", 6),
+    HULL("hull", 6),
+    ENGINE("engine", 6),
+    FUEL_TANK("fuel_tank", 6),
+    RADIATOR("radiator", 5),
+    CARGO_BAY("cargo_bay", 5),
+    SCANNER("scanner", 4),
+    LIGHTS("lights", 4),
+    SPOIL_HOPPER("spoil_hopper", 1),
+    LINER("liner", 2),
+    SOUNDER("sounder", 2),
+    BRACE("brace", 1),
+    HEAT_SHIELD("heat_shield", 3),
+    CONSOLE("console", 3),
+    LOCATOR("locator", 2);
 
     public static final Codec<ComponentTrack> CODEC = StringRepresentable.fromEnum(ComponentTrack::values);
     public static final StreamCodec<ByteBuf, ComponentTrack> STREAM_CODEC =
@@ -37,12 +38,10 @@ public enum ComponentTrack implements StringRepresentable {
 
     private final String id;
     private final int maxTier;
-    private final boolean needsFirstTier;
 
-    ComponentTrack(String id, int maxTier, boolean needsFirstTier) {
+    ComponentTrack(String id, int maxTier) {
         this.id = id;
         this.maxTier = maxTier;
-        this.needsFirstTier = needsFirstTier;
     }
 
     @Override
@@ -57,14 +56,6 @@ public enum ComponentTrack implements StringRepresentable {
     /** The best tier a part of this track comes in. */
     public int maxTier() {
         return maxTier;
-    }
-
-    /**
-     * True when tier 2 and up are sold only to a pod that has the crafted tier 1 fitted: the scanner (ADR 0048), which no Mole has a stock part of.
-     * Every other track sells tier 2 over what the pod has, the stock part or none.
-     */
-    public boolean needsFirstTier() {
-        return needsFirstTier;
     }
 
     /** The id of this track's part item. */

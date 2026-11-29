@@ -8,10 +8,12 @@ import java.util.Objects;
 /**
  * Tunables for the upgrade feature, read as {@code UpgradeTuning.DEFAULT.thing()}.
  *
- * @param tracks     for each {@link ComponentTrack}, what each tier is worth and costs
+ * @param tracks       for each {@link ComponentTrack}, what each tier is worth and costs
+ * @param tradeInShare the share of the old part's price a purchase takes off the new part's, for the part it trades in
+ *                     (#1661: a quarter, the user's call of 2026-11-28, so trading in is not pure loss)
  */
-public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
-    public static final UpgradeTuning DEFAULT = new UpgradeTuning(defaultTracks());
+public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks, double tradeInShare) {
+    public static final UpgradeTuning DEFAULT = new UpgradeTuning(defaultTracks(), 0.25);
 
     /**
      * One track's table, with one entry for each tier from 0 (stock) up. {@code values} are the original's reference
@@ -32,6 +34,10 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
 
     public UpgradeTuning {
         tracks = Map.copyOf(tracks);
+        if (!(tradeInShare >= 0 && tradeInShare < 1)) {
+            throw new IllegalArgumentException(
+                    "a trade-in takes 0 up to under 1 of the old price, got " + tradeInShare);
+        }
         for (ComponentTrack track : ComponentTrack.values()) {
             Tiers tiers = tracks.get(track);
             if (tiers == null || tiers.values().size() != track.maxTier() + 1) {
@@ -54,6 +60,20 @@ public record UpgradeTuning(Map<ComponentTrack, Tiers> tracks) {
     /** The dollars a part of this tier costs in the original; the stock part is free. */
     public long price(ComponentTrack track, int tier) {
         return tiers(track).prices().get(requireTier(track, tier));
+    }
+
+    /**
+     * What the terminal takes off the price of a new part for the part of {@code oldTier} it trades in (#1661): {@link
+     * #tradeInShare} of the old part's price, rounded down. Tier 0 (the stock part or none) and the crafted tier 1 have
+     * no price, so they bring nothing.
+     */
+    public long tradeInCredit(ComponentTrack track, int oldTier) {
+        return (long) Math.floor(price(track, oldTier) * tradeInShare);
+    }
+
+    /** What a part of {@code tier} costs over a part of {@code oldTier} of the charter's, which it trades in. */
+    public long priceOver(ComponentTrack track, int tier, int oldTier) {
+        return price(track, tier) - tradeInCredit(track, oldTier);
     }
 
     /** How much the track's number at {@code tier} is worth against the stock part's: 1 for tier 0, 1.4 for a part 40% better. */

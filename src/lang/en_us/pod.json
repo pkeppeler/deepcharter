@@ -68,5 +68,7 @@
   "deepcharter.pod.dump.hint": "Too heavy to lift. Open the pod screen (%s) and drop cargo (%s)",
   "deepcharter.pod.loose.first": "Ore in your pack counts double aboard, slows the drill and steering, and rattles the hull on a hard landing. Rack it in the hold",
   "hud.deepcharter.pod.loose": "LOOSE",
-  "deepcharter.pod.overloaded_loose": "Pod overloaded: the ore in your pack counts double. Rack it in the hold (%s)"
+  "deepcharter.pod.overloaded_loose": "Pod overloaded: the ore in your pack counts double. Rack it in the hold (%s)",
+  "deepcharter.chassis.mole": "Mole",
+  "deepcharter.chassis.prospector": "Prospector"
 }

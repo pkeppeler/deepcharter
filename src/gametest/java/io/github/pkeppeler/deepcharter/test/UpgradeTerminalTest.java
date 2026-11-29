@@ -23,7 +23,9 @@ import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
@@ -43,15 +45,16 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #73: a purchase debits the exact price, installs the part and drops the one it replaces; a new hull
- * refills the hull and a new tank the fuel; a part above the Mole's cap installs but is shown and applied as capped; a refused
- * purchase changes nothing.
+ * Server GameTests for #73: a purchase debits the price less the trade-in of the part it replaces, which is used up (#1661);
+ * a new hull refills the hull and a new tank the fuel; a tier above the pod's cap is refused (#1672); tiers are sold in
+ * order, over the crafted tier 1 (#1610); a refused purchase changes nothing.
  *
  * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The world's repair
  * state is swapped for one with the upgrade terminal repaired for the length of a test, which does all its work in its first tick.
@@ -64,32 +67,42 @@ public class UpgradeTerminalTest {
     /** A founded charter with a mock player standing at the terminal and a pod of the charter parked beside it. */
     private record Scene(MockPlayer mock, ServerPlayer player, CharterId charter, BlockPos terminal, PodEntity pod) {}
 
+    /** #1661: the old part is traded in, used up for a quarter of its price off the new one; nothing drops or is given. */
     @GameTest
-    public void buyingDebitsTheExactPriceInstallsThePartAndDropsTheReplacedOne(GameTestHelper helper) {
+    public void anUpgradeTradesInTheOldPartForAQuarterOfItsPrice(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
-            Scene scene = scene(helper, 10_000);
+            Scene scene = scene(helper, 10_000, PodRegistry.PROSPECTOR);
             try {
-                expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a tier 2 hull");
+                int carriedBefore = carried(scene.player());
+                fitUnit(helper, scene, ComponentTrack.HULL);
+                expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a tier 2 hull over the crafted one");
+                // The crafted tier 1 has no price, so it brings nothing off.
                 expectEqual(helper, "account after the 500 hull", 9_500, balance(helper, scene));
                 PartLabel first =
                         PodComponents.partOf(scene.pod(), ComponentTrack.HULL).orElseThrow();
                 if (first.tier() != 2 || !first.charter().equals(scene.charter())) {
                     throw failure(helper, "the hull should be a tier 2 part of the charter, got %s", first);
                 }
-                if (!drops(helper, scene).isEmpty()) {
-                    throw failure(helper, "the first hull replaced nothing, but %s dropped", drops(helper, scene));
-                }
 
+                expectEqual(
+                        helper,
+                        "a tier 2 hull trades in for a quarter of its $500",
+                        125,
+                        UpgradeTuning.DEFAULT.tradeInCredit(ComponentTrack.HULL, 2));
                 expectDone(helper, buy(scene, ComponentTrack.HULL, 3), "buying a tier 3 hull");
-                expectEqual(helper, "account after the 1250 hull", 8_250, balance(helper, scene));
+                expectEqual(helper, "account after the 1250 hull less the 125 trade-in", 8_375, balance(helper, scene));
                 PartLabel second =
                         PodComponents.partOf(scene.pod(), ComponentTrack.HULL).orElseThrow();
                 if (second.tier() != 3 || second.serial().equals(first.serial())) {
                     throw failure(helper, "the hull should be a new tier 3 part, got %s after %s", second, first);
                 }
-                List<PartLabel> dropped = drops(helper, scene);
-                if (!dropped.equals(List.of(first))) {
-                    throw failure(helper, "the replaced tier 2 hull should drop as it was, got %s", dropped);
+                if (!drops(helper, scene).isEmpty() || carried(scene.player()) != carriedBefore) {
+                    throw failure(
+                            helper,
+                            "a traded-in part is used up: dropped %s, carried %s of %s",
+                            drops(helper, scene),
+                            carried(scene.player()),
+                            carriedBefore);
                 }
                 helper.succeed();
             } finally {
@@ -119,6 +132,8 @@ public class UpgradeTerminalTest {
                 expectEqual(helper, "a hull does not refill the tank", 30f, pod.fuel());
 
                 pod.setHull(50f);
+                fitUnit(helper, scene, ComponentTrack.FUEL_TANK);
+                pod.setFuel(30f);
                 expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, 2), "buying a tank");
                 expectEqual(helper, "tank refilled", 100f, pod.fuel());
                 expectEqual(helper, "a tank does not repair the hull", 50f, pod.hull());
@@ -134,6 +149,7 @@ public class UpgradeTerminalTest {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 10_000);
             try {
+                fitUnit(helper, scene, ComponentTrack.HULL);
                 scene.pod().setHull(0f);
                 expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a hull for a wreck");
                 expectEqual(helper, "a wreck stays a wreck", 0f, scene.pod().hull());
@@ -144,39 +160,52 @@ public class UpgradeTerminalTest {
         });
     }
 
+    /** #1672: the terminal does not sell a tier above the pod's chassis cap, and says the cap and the chassis that takes it. */
     @GameTest
-    public void aPartAboveTheCapInstallsButIsShownAndAppliedAsCapped(GameTestHelper helper) {
+    public void aTierAboveTheCapIsRefusedNamingTheCapAndTheChassis(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 50_000);
             try {
-                long price = UpgradeTuning.DEFAULT.price(ComponentTrack.HULL, 4);
-                expectEqual(helper, "the price of a tier 4 hull", 5_000, price);
-                expectDone(helper, buy(scene, ComponentTrack.HULL, 4), "buying a tier 4 hull for a Mole");
-                expectEqual(helper, "the full price is charged", 45_000, balance(helper, scene));
+                MinecraftServer server = helper.getLevel().getServer();
+                fitUnit(helper, scene, ComponentTrack.ENGINE);
+                expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying a tier 2 engine for a Mole");
+                long before = balance(helper, scene);
+                expectRefused(
+                        helper,
+                        TerminalRefusal.ACTION_REFUSED,
+                        buy(scene, ComponentTrack.ENGINE, 3),
+                        "a tier 3 engine for a Mole");
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.ENGINE, 3),
+                        Optional.of(Component.translatable(
+                                "deepcharter.upgrade.refusal.over_cap",
+                                2,
+                                3,
+                                Component.translatable("deepcharter.chassis.prospector"))),
+                        "the reason names the Mole's cap and the Prospector");
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.ENGINE, 4),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 2, 4)),
+                        "the reason for a tier no shipped chassis takes");
+                expectEqual(helper, "nothing was charged", before, balance(helper, scene));
                 expectEqual(
                         helper,
-                        "the part keeps its tier",
-                        4,
-                        PodComponents.partOf(scene.pod(), ComponentTrack.HULL)
+                        "the tier 2 engine stays",
+                        2,
+                        PodComponents.partOf(scene.pod(), ComponentTrack.ENGINE)
                                 .orElseThrow()
                                 .tier());
-                expectEqual(
-                        helper,
-                        "the pod runs it as the cap",
-                        2,
-                        PodComponents.effectiveTier(scene.pod(), ComponentTrack.HULL));
-                expectEqual(
-                        helper,
-                        "maximum hull of a capped part",
-                        300f,
-                        PodStats.of(scene.pod()).maxHull());
 
+                // A part above the cap can still reach a Mole, swapped back by the hangar's Move Parts (#1681): the
+                // view shows it working at the cap.
+                PodComponents.install(
+                        scene.pod(), ComponentItems.mint(server, ComponentTrack.HULL, 3, scene.charter()));
                 UpgradeView.Pod shown = UpgradeTerminal.view(
-                                helper.getLevel().getServer(),
+                                server,
                                 scene.player(),
-                                Charters.charterOfOrThrow(
-                                        helper.getLevel().getServer(),
-                                        scene.player().getUUID()),
+                                Charters.charterOfOrThrow(server, scene.player().getUUID()),
                                 scene.terminal())
                         .pod()
                         .orElseThrow();
@@ -185,9 +214,74 @@ public class UpgradeTerminalTest {
                         .filter(slot -> slot.track() == ComponentTrack.HULL)
                         .findFirst()
                         .orElseThrow();
-                if (hull.installed() != 4 || hull.effective() != 2) {
-                    throw failure(helper, "the view should show a tier 4 hull working as tier 2, got %s", hull);
+                if (hull.installed() != 3 || hull.effective() != 2) {
+                    throw failure(helper, "the view should show a tier 3 hull working as tier 2, got %s", hull);
                 }
+                expectEqual(
+                        helper,
+                        "maximum hull of a capped part",
+                        300f,
+                        PodStats.of(scene.pod()).maxHull());
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /** #1672: on a Prospector (cap 3) the same tier 3 engine is sold, over tier 2. */
+    @GameTest
+    public void aProspectorBuysTheTierAMoleIsRefused(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 50_000, PodRegistry.PROSPECTOR);
+            try {
+                fitUnit(helper, scene, ComponentTrack.ENGINE);
+                expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying a tier 2 engine for a Prospector");
+                expectDone(helper, buy(scene, ComponentTrack.ENGINE, 3), "buying a tier 3 engine for a Prospector");
+                expectEqual(
+                        helper,
+                        "the Prospector works it in full",
+                        3,
+                        PodComponents.effectiveTier(scene.pod(), ComponentTrack.ENGINE));
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(
+                                helper.getLevel().getServer(),
+                                scene.player(),
+                                scene.terminal(),
+                                ComponentTrack.ENGINE,
+                                4),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 3, 4)),
+                        "tier 4 is above every shipped chassis");
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /** #1610: tier N is sold only over the charter's tier N-1; a skipped tier is refused, naming the tier to buy first. */
+    @GameTest
+    public void aSkippedTierIsRefusedNamingTheTierToBuyFirst(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 50_000, PodRegistry.PROSPECTOR);
+            try {
+                MinecraftServer server = helper.getLevel().getServer();
+                fitUnit(helper, scene, ComponentTrack.DRILL);
+                expectRefused(
+                        helper,
+                        TerminalRefusal.ACTION_REFUSED,
+                        buy(scene, ComponentTrack.DRILL, 3),
+                        "a tier 3 drill over tier 1");
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.DRILL, 3),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.skips_tier", 2)),
+                        "the reason names tier 2");
+                expectEqual(helper, "nothing was charged", 50_000, balance(helper, scene));
+                expectDone(helper, buy(scene, ComponentTrack.DRILL, 2), "tier 2 over tier 1");
+                expectDone(helper, buy(scene, ComponentTrack.DRILL, 3), "tier 3 over tier 2");
+                expectEqual(helper, "the drill", 3, PodComponents.effectiveTier(scene.pod(), ComponentTrack.DRILL));
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -201,6 +295,7 @@ public class UpgradeTerminalTest {
             Scene scene = scene(helper, 499);
             PodEntity pod = scene.pod();
             try {
+                fitUnit(helper, scene, ComponentTrack.HULL);
                 pod.setHull(40f);
                 pod.setFuel(30f);
                 expectRefused(
@@ -211,7 +306,10 @@ public class UpgradeTerminalTest {
                 expectEqual(helper, "the account", 499, balance(helper, scene));
                 expectEqual(helper, "hull", 40f, pod.hull());
                 expectEqual(helper, "fuel", 30f, pod.fuel());
-                if (PodComponents.partOf(pod, ComponentTrack.HULL).isPresent()
+                if (PodComponents.partOf(pod, ComponentTrack.HULL)
+                                        .map(PartLabel::tier)
+                                        .orElse(0)
+                                != 1
                         || !drops(helper, scene).isEmpty()) {
                     throw failure(helper, "a refused purchase must install and drop nothing");
                 }
@@ -243,6 +341,7 @@ public class UpgradeTerminalTest {
                 MinecraftServer server = helper.getLevel().getServer();
                 foreign = helper.spawn(PodRegistry.POD, 1, 1, 1);
                 PodComponents.register(foreign, otherCharter(helper));
+                fitUnit(helper, scene, ComponentTrack.DRILL);
                 // Two pods are parked: the player's own is used, the other charter's is left alone.
                 expectDone(helper, buy(scene, ComponentTrack.DRILL, 2), "buying with both pods parked");
                 if (PodComponents.partOf(foreign, ComponentTrack.DRILL).isPresent()
@@ -326,15 +425,24 @@ public class UpgradeTerminalTest {
                 expectRefused(helper, TerminalRefusal.ACTION_REFUSED, act(scene, text), "a tier sent as text");
                 expectEqual(helper, "the account", 10_000, balance(helper, scene));
 
-                expectDone(helper, buy(scene, ComponentTrack.HULL, 3), "buying a tier 3 hull");
+                fitUnit(helper, scene, ComponentTrack.HULL);
+                expectDone(helper, buy(scene, ComponentTrack.HULL, 2), "buying a tier 2 hull");
                 expectRefused(
                         helper,
                         TerminalRefusal.ACTION_REFUSED,
-                        buy(scene, ComponentTrack.HULL, 3),
+                        buy(scene, ComponentTrack.HULL, 2),
                         "the same tier again");
-                expectRefused(
-                        helper, TerminalRefusal.ACTION_REFUSED, buy(scene, ComponentTrack.HULL, 2), "a lower tier");
-                expectEqual(helper, "only the one purchase was charged", 10_000 - 1_250, balance(helper, scene));
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(
+                                helper.getLevel().getServer(),
+                                scene.player(),
+                                scene.terminal(),
+                                ComponentTrack.HULL,
+                                2),
+                        Optional.of(UpgradeRefusal.NOT_AN_UPGRADE.message()),
+                        "the reason for the same tier");
+                expectEqual(helper, "only the one purchase was charged", 10_000 - 500, balance(helper, scene));
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -365,13 +473,6 @@ public class UpgradeTerminalTest {
                     if (PodComponents.partOf(scene.pod(), track).isPresent()) {
                         throw failure(helper, "a refused %s must not be installed", track);
                     }
-                    if (track.needsFirstTier() != (track == ComponentTrack.SCANNER)) {
-                        throw failure(
-                                helper,
-                                "only the scanner needs its tier 1 fitted before tier 2 is sold, %s says %s",
-                                track,
-                                track.needsFirstTier());
-                    }
                 }
                 helper.succeed();
             } finally {
@@ -381,27 +482,40 @@ public class UpgradeTerminalTest {
     }
 
     /**
-     * #536: tier 2 of every track but the scanner is sold to a pod that never fitted tier 1 (over the stock part, or over nothing), at the price it always had.
-     * Only the scanner, whose crafted tier is the first map a Mole has, needs it first.
+     * #1610: tier 2 of every track is sold only over the crafted tier 1 of the charter's (it was every track but the
+     * scanner, #536), and the refusal names the unit; once it is fitted, tier 2 sells at its price and trades it in.
      */
     @GameTest
-    public void tierTwoIsSoldToAPodThatNeverFittedTierOne(GameTestHelper helper) {
+    public void tierTwoOfEveryTrackIsSoldOnlyOverTheCraftedTierOne(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 100_000);
             try {
+                MinecraftServer server = helper.getLevel().getServer();
                 long spent = 0;
                 int tracks = 0;
                 for (ComponentTrack track : ComponentTrack.values()) {
-                    if (track.needsFirstTier() || track.maxTier() < 2) {
+                    if (track.maxTier() < 2) {
                         continue;
                     }
                     tracks++;
-                    expectDone(helper, buy(scene, track, 2), "buying tier 2 " + track + " with no tier 1 fitted");
+                    expectSame(
+                            helper,
+                            UpgradeTerminal.buy(server, scene.player(), scene.terminal(), track, 2),
+                            Optional.of(Component.translatable(
+                                    "deepcharter.upgrade.refusal.skips_tier.unit",
+                                    Component.translatable(PartUnits.unit(track).getDescriptionId()))),
+                            "tier 2 " + track + " with no tier 1 fitted");
+                    expectEqual(helper, track + ": nothing charged", 100_000 - spent, balance(helper, scene));
+                    fitUnit(helper, scene, track);
+                    expectDone(helper, buy(scene, track, 2), "buying tier 2 " + track + " over tier 1");
                     spent += UpgradeTuning.DEFAULT.price(track, 2);
                     expectEqual(helper, track + " at its price", 100_000 - spent, balance(helper, scene));
                     expectEqual(helper, track + " works as tier 2", 2, PodComponents.effectiveTier(scene.pod(), track));
                 }
-                expectEqual(helper, "the tracks with a tier 2 that needs no tier 1", 12, tracks);
+                expectEqual(helper, "the tracks with a tier 2", 13, tracks);
+                if (!drops(helper, scene).isEmpty()) {
+                    throw failure(helper, "every tier 1 was traded in, but %s dropped", drops(helper, scene));
+                }
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -416,13 +530,11 @@ public class UpgradeTerminalTest {
             Scene scene = scene(helper, 10_000);
             try {
                 MinecraftServer server = helper.getLevel().getServer();
-                for (int tier = 2; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
-                    expectSame(
-                            helper,
-                            UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.SCANNER, tier),
-                            Optional.of(UpgradeRefusal.NEEDS_FIRST_TIER.message()),
-                            "the reason for tier " + tier + " with no scanner");
-                }
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.SCANNER, 2),
+                        Optional.of(UpgradeRefusal.SKIPS_TIER.message(ComponentTrack.SCANNER, 2, 2)),
+                        "the reason for tier 2 with no scanner");
                 expectRefused(
                         helper,
                         TerminalRefusal.ACTION_REFUSED,
@@ -442,8 +554,6 @@ public class UpgradeTerminalTest {
 
                 PodComponents.install(
                         scene.pod(), ComponentItems.mint(server, ComponentTrack.SCANNER, 1, scene.charter()));
-                PartLabel crafted = PodComponents.partOf(scene.pod(), ComponentTrack.SCANNER)
-                        .orElseThrow();
                 expectDone(helper, buy(scene, ComponentTrack.SCANNER, 2), "buying tier 2 over the fitted tier 1");
                 expectEqual(
                         helper,
@@ -455,8 +565,8 @@ public class UpgradeTerminalTest {
                         "the pod scans at tier 2",
                         2,
                         PodComponents.effectiveTier(scene.pod(), ComponentTrack.SCANNER));
-                if (!drops(helper, scene).contains(crafted)) {
-                    throw failure(helper, "the tier 1 scanner it replaced should drop, got %s", drops(helper, scene));
+                if (!drops(helper, scene).isEmpty()) {
+                    throw failure(helper, "the tier 1 scanner is traded in, but %s dropped", drops(helper, scene));
                 }
                 helper.succeed();
             } finally {
@@ -465,26 +575,44 @@ public class UpgradeTerminalTest {
         });
     }
 
+    /**
+     * A void part of another charter unlocks no tier and is not traded in (#1610, #1661): the crafted unit goes over it,
+     * and it drops, being that charter's property; then tier 2 sells over the unit.
+     */
     @GameTest
-    public void aVoidPartOfAnotherCharterCanBeReplacedByTheSameTier(GameTestHelper helper) {
+    public void aVoidPartOfAnotherCharterUnlocksNothingAndIsNotTradedIn(GameTestHelper helper) {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 10_000);
             try {
                 MinecraftServer server = helper.getLevel().getServer();
                 PodComponents.install(
                         scene.pod(), ComponentItems.mint(server, ComponentTrack.ENGINE, 2, otherCharter(helper)));
+                PartLabel foreign =
+                        PodComponents.partOf(scene.pod(), ComponentTrack.ENGINE).orElseThrow();
                 expectEqual(
                         helper,
                         "a void part does nothing",
                         0,
                         PodComponents.effectiveTier(scene.pod(), ComponentTrack.ENGINE));
-                expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying the tier of the void part");
+                expectRefused(
+                        helper,
+                        TerminalRefusal.ACTION_REFUSED,
+                        buy(scene, ComponentTrack.ENGINE, 2),
+                        "tier 2 over a void tier 2");
+                expectEqual(helper, "nothing charged", 10_000, balance(helper, scene));
+                if (PartFitting.check(scene.player(), scene.pod(), ComponentTrack.ENGINE)
+                        .isPresent()) {
+                    throw failure(helper, "the unit should fit over the void part");
+                }
+                PartFitting.fit(scene.player(), scene.pod(), ComponentTrack.ENGINE);
+                expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying tier 2 over the fitted unit");
                 expectEqual(
                         helper,
-                        "the void part is replaced by a part that works",
+                        "the pod works the bought part",
                         2,
                         PodComponents.effectiveTier(scene.pod(), ComponentTrack.ENGINE));
                 expectEqual(helper, "the account", 9_500, balance(helper, scene));
+                expectSame(helper, drops(helper, scene), List.of(foreign), "only the void part drops");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -544,11 +672,15 @@ public class UpgradeTerminalTest {
                 PodEntity missing = helper.spawn(PodRegistry.POD, 2, 1, 2);
                 PodComponents.register(missing, CharterId.random());
                 Scene toMissing = new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), missing);
+                fitUnit(helper, toMissing, ComponentTrack.DRILL);
                 expectDone(
                         helper,
                         buy(toMissing, ComponentTrack.DRILL, 2),
                         "buying for a pod whose owner charter is gone");
-                if (PodComponents.partOf(missing, ComponentTrack.DRILL).isEmpty()) {
+                if (PodComponents.partOf(missing, ComponentTrack.DRILL)
+                                .map(PartLabel::tier)
+                                .orElse(0)
+                        != 2) {
                     throw failure(helper, "the part should be in the pod of the missing owner");
                 }
                 missing.discard();
@@ -572,11 +704,15 @@ public class UpgradeTerminalTest {
                 PodComponents.register(dormantPod, dormant);
                 Scene toDormant =
                         new Scene(scene.mock(), scene.player(), scene.charter(), scene.terminal(), dormantPod);
+                fitUnit(helper, toDormant, ComponentTrack.ENGINE);
                 expectDone(
                         helper,
                         buy(toDormant, ComponentTrack.ENGINE, 2),
                         "buying for a pod whose owner charter is dormant");
-                if (PodComponents.partOf(dormantPod, ComponentTrack.ENGINE).isEmpty()) {
+                if (PodComponents.partOf(dormantPod, ComponentTrack.ENGINE)
+                                .map(PartLabel::tier)
+                                .orElse(0)
+                        != 2) {
                     throw failure(helper, "the part should be in the pod of the dormant owner");
                 }
                 helper.succeed();
@@ -597,8 +733,9 @@ public class UpgradeTerminalTest {
             try {
                 farther = helper.spawn(PodRegistry.POD, 6, 1, 2);
                 PodComponents.register(farther, scene.charter());
+                fitUnit(helper, scene, ComponentTrack.CARGO_BAY);
                 expectDone(helper, buy(scene, ComponentTrack.CARGO_BAY, 2), "buying with two own pods parked");
-                if (PodComponents.partOf(scene.pod(), ComponentTrack.CARGO_BAY).isEmpty()
+                if (PodComponents.effectiveTier(scene.pod(), ComponentTrack.CARGO_BAY) != 2
                         || PodComponents.partOf(farther, ComponentTrack.CARGO_BAY)
                                 .isPresent()) {
                     throw failure(helper, "the nearer pod should get the part, and only it");
@@ -618,6 +755,7 @@ public class UpgradeTerminalTest {
         withRepairedTerminal(helper, () -> {
             Scene scene = scene(helper, 10_000);
             try {
+                fitUnit(helper, scene, ComponentTrack.DRILL);
                 double radius = TerminalTuning.DEFAULT.parkedRadius();
                 Vec3 centre = Vec3.atCenterOf(scene.terminal());
                 scene.pod().setPos(centre.x + radius + 0.1, centre.y, centre.z);
@@ -663,8 +801,7 @@ public class UpgradeTerminalTest {
         // refused as unregistered.
         Optional<Component> refusal = UpgradeTerminal.buy(
                 helper.getLevel().getServer(), scene.player(), scene.terminal(), ComponentTrack.DRILL, 2);
-        if (refusal.isEmpty()
-                || PodComponents.partOf(scene.pod(), ComponentTrack.DRILL).isPresent()) {
+        if (refusal.isEmpty() || PodComponents.effectiveTier(scene.pod(), ComponentTrack.DRILL) != 1) {
             throw failure(
                     helper,
                     "a pod %s the radius should be refused and get nothing, got %s %s",
@@ -707,8 +844,9 @@ public class UpgradeTerminalTest {
                 if (!view.pod().map(UpgradeView.Pod::serial).equals(Optional.of(serial))) {
                     throw failure(helper, "the view should show the own pod %s, got %s", serial, view);
                 }
+                fitUnit(helper, scene, ComponentTrack.DRILL);
                 expectDone(helper, buy(scene, ComponentTrack.DRILL, 2), "buying with an unowned pod parked nearer");
-                if (PodComponents.partOf(scene.pod(), ComponentTrack.DRILL).isEmpty()
+                if (PodComponents.effectiveTier(scene.pod(), ComponentTrack.DRILL) != 2
                         || PodComponents.partOf(stray, ComponentTrack.DRILL).isPresent()) {
                     throw failure(
                             helper,
@@ -731,6 +869,7 @@ public class UpgradeTerminalTest {
             Scene scene = scene(helper, 10_000);
             try {
                 int carriedBefore = carried(scene.player());
+                fitUnit(helper, scene, ComponentTrack.HULL);
                 scene.pod().setHull(40f);
                 Map<String, Runnable> paths = new LinkedHashMap<>();
                 paths.put(
@@ -750,7 +889,10 @@ public class UpgradeTerminalTest {
                 UnreadableChecks.assertSavedDataNoThrow(helper, "serials", server, Serials.TYPE, paths);
                 expectEqual(helper, "the account", 10_000, balance(helper, scene));
                 expectEqual(helper, "the hull", 40f, scene.pod().hull());
-                if (PodComponents.partOf(scene.pod(), ComponentTrack.HULL).isPresent()
+                if (PodComponents.partOf(scene.pod(), ComponentTrack.HULL)
+                                        .map(PartLabel::tier)
+                                        .orElse(0)
+                                != 1
                         || !drops(helper, scene).isEmpty()
                         || carried(scene.player()) != carriedBefore) {
                     throw failure(
@@ -845,6 +987,10 @@ public class UpgradeTerminalTest {
     }
 
     private static Scene scene(GameTestHelper helper, long account) {
+        return scene(helper, account, PodRegistry.POD);
+    }
+
+    private static Scene scene(GameTestHelper helper, long account, EntityType<PodEntity> chassis) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(helper, "Upgrader" + CHARTERS.incrementAndGet());
         ServerPlayer player = mock.player();
@@ -870,9 +1016,15 @@ public class UpgradeTerminalTest {
         BlockPos terminal = helper.absolutePos(TERMINAL);
         Vec3 centre = Vec3.atCenterOf(terminal);
         mock.teleportTo(helper.getLevel(), new Vec3(centre.x + 2, centre.y - player.getEyeHeight(), centre.z), 0, 0);
-        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+        PodEntity pod = helper.spawn(chassis, 2, 1, 2);
         PodComponents.register(pod, charter);
         return new Scene(mock, player, charter, terminal, pod);
+    }
+
+    /** Fits the charter's crafted tier 1 of {@code track}, as its unit would: the tier the terminal sells tier 2 over (#1610). */
+    private static void fitUnit(GameTestHelper helper, Scene scene, ComponentTrack track) {
+        PodComponents.install(
+                scene.pod(), ComponentItems.mint(helper.getLevel().getServer(), track, 1, scene.charter()));
     }
 
     private static CharterId otherCharter(GameTestHelper helper) {

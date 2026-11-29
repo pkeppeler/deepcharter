@@ -16,6 +16,8 @@ import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.netty.buffer.ByteBuf;
 import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -356,6 +358,36 @@ public final class PodMenu extends SlottedMenu {
             return Optional.of(Condition.VOID);
         }
         return Optional.of(working < label.get().tier() ? Condition.CAPPED : Condition.WORKING);
+    }
+
+    /**
+     * What the part on {@code track}'s tooltip says of how it works here: its {@link #condition}, which for a part held
+     * to the chassis' cap names the tier fitted and the tier it works at; a capped engine also says what it lifts in
+     * this pod, since the part's own "Lifts" line is its full tier's (#1672). Empty when {@link #condition} is.
+     */
+    public List<Component> conditionLines(ComponentTrack track) {
+        Optional<Condition> condition = condition(track);
+        if (condition.isEmpty() || pod.isEmpty()) {
+            return List.of();
+        }
+        String key =
+                "screen.deepcharter.pod.condition." + condition.get().name().toLowerCase(Locale.ROOT);
+        return switch (condition.get()) {
+            case WORKING, VOID -> List.of(Component.translatable(key));
+            case CAPPED -> {
+                int fitted =
+                        PodComponents.partOf(pod.get(), track).orElseThrow().tier();
+                int working = PodComponents.effectiveTier(pod.get(), track);
+                Component line = Component.translatable(key, fitted, working);
+                yield track == ComponentTrack.ENGINE
+                        ? List.of(
+                                line,
+                                Component.translatable(
+                                        "screen.deepcharter.pod.condition.capped_lift",
+                                        PodLoad.shownEngineLift(working)))
+                        : List.of(line);
+            }
+        };
     }
 
     // ---- rules ----

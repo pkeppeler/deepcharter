@@ -11,14 +11,17 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -33,8 +36,9 @@ import net.minecraft.util.Mth;
 
 /**
  * The online screen of the upgrade terminal. The left column lists the tracks, closing their rows up to fit the screen, with the tier now installed; the right column
- * lists the parts of the chosen track with their prices. A tier above the pod's cap is marked as working at the cap, so the
- * player pays knowing it. The screen decides nothing: the server checks every purchase, and answers with a new
+ * lists the parts of the chosen track with their prices. Each row shows the server's own rule ({@link UpgradeRefusal#of}):
+ * a tier above the pod's cap names the chassis that takes it, a tier past the next is locked, and a purchase names the part
+ * it trades in. The screen decides nothing: the server checks every purchase, and answers with a new
  * {@link UpgradeView}.
  *
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
@@ -158,39 +162,20 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             pressed -> select(track))
                     .marked(track == selected)));
         }
-        UpgradeView.Slot held = slotOf(pod, selected);
+        UpgradeView.Slot slot = slotOf(pod, selected);
+        // A void part counts as nothing, as the server counts it (UpgradeRefusal.of).
+        int held = slot.effective() > 0 ? slot.installed() : 0;
         long balance = ClientCharter.view().map(charter -> charter.balance()).orElse(0L);
         for (int tier = 1; tier <= selected.maxTier(); tier++) {
             int offered = tier;
-            long price = UpgradeTuning.DEFAULT.price(selected, tier);
-            boolean counts = held.effective() > 0;
-            boolean here = counts && held.installed() >= tier;
-            // The crafted first tier is not sold (ADR 0048, ADR 0053); on the scanner, the tiers above it wait for it
-            // to be fitted.
-            boolean crafted = tier == 1;
-            boolean needsFirst = selected.needsFirstTier() && tier > 1 && !counts;
-            // The cap note, longest first; an engine row gives up the long note, then any note, to keep its lift
-            // inside the button.
-            List<String> notes = tier > pod.cap()
-                    ? List.of(
-                            Component.translatable("screen.deepcharter.upgrade.capped", pod.cap())
-                                    .getString(),
-                            Component.translatable("screen.deepcharter.upgrade.capped_short", pod.cap())
-                                    .getString(),
-                            "")
-                    : List.of("");
+            long price = UpgradeTuning.DEFAULT.priceOver(selected, tier, held);
+            Optional<UpgradeRefusal> refusal = UpgradeRefusal.of(selected, tier, held, pod.cap());
+            // The longest label first; an engine row gives up its notes, then its cap note, to keep its lift inside
+            // the button.
+            List<Component> labels = labels(pod, slot, held, offered, price, refusal);
             MutableComponent label = Component.empty();
-            for (String note : notes) {
-                label = here && held.installed() == offered
-                        ? Component.translatable("screen.deepcharter.upgrade.installed", offered)
-                                .append(note)
-                        : crafted
-                                ? Component.translatable("screen.deepcharter.upgrade.crafted", offered)
-                                : needsFirst
-                                        ? Component.translatable(
-                                                "screen.deepcharter.upgrade.needs_first", offered, price)
-                                        : Component.translatable(
-                                                "screen.deepcharter.upgrade.buy", offered, price, note);
+            for (Component candidate : labels) {
+                label = candidate.copy();
                 if (selected == ComponentTrack.ENGINE) {
                     // What the pod gets from it: a tier above the cap works as the cap's.
                     label = label.append(Component.translatable(
@@ -209,12 +194,73 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                     label,
                     pressed -> buy(selected, offered)));
             // An unregistered pod (no serial) takes no parts: they would be void.
-            button.active = !here
-                    && !crafted
-                    && !needsFirst
-                    && balance >= price
-                    && !pod.serial().isEmpty();
+            button.active =
+                    refusal.isEmpty() && balance >= price && !pod.serial().isEmpty();
         }
+    }
+
+    /**
+     * A tier's row, longest wording first: installed, crafted, locked behind the tier below (#1610), above the cap
+     * (#1672), or for sale, naming the part it trades in (#1661). The refusal is the server's own rule.
+     */
+    private static List<Component> labels(
+            UpgradeView.Pod pod,
+            UpgradeView.Slot slot,
+            int held,
+            int tier,
+            long price,
+            Optional<UpgradeRefusal> refusal) {
+        if (refusal.isEmpty()) {
+            if (held == 0) {
+                return List.of(Component.translatable("screen.deepcharter.upgrade.buy", tier, price, ""));
+            }
+            return List.of(
+                    Component.translatable(
+                            "screen.deepcharter.upgrade.buy",
+                            tier,
+                            price,
+                            Component.translatable("screen.deepcharter.upgrade.trade_in", held)),
+                    Component.translatable(
+                            "screen.deepcharter.upgrade.buy",
+                            tier,
+                            price,
+                            Component.translatable("screen.deepcharter.upgrade.trade_in_short", held)),
+                    Component.translatable("screen.deepcharter.upgrade.buy", tier, price, ""));
+        }
+        return switch (refusal.get()) {
+            case CRAFTED -> List.of(Component.translatable("screen.deepcharter.upgrade.crafted", tier));
+            case NOT_AN_UPGRADE ->
+                slot.installed() == tier
+                        ? List.of(
+                                Component.translatable("screen.deepcharter.upgrade.installed", tier)
+                                        .append(capped(tier, pod.cap())),
+                                Component.translatable("screen.deepcharter.upgrade.installed", tier))
+                        : List.of(Component.translatable("screen.deepcharter.upgrade.below", tier));
+            case SKIPS_TIER ->
+                List.of(
+                        tier == 2
+                                ? Component.translatable("screen.deepcharter.upgrade.locked_unit", tier)
+                                : Component.translatable("screen.deepcharter.upgrade.locked", tier, tier - 1));
+            case OVER_CAP ->
+                List.of(Component.translatable(
+                        "screen.deepcharter.upgrade.over_cap",
+                        tier,
+                        Chassis.all().stream()
+                                .filter(chassis -> chassis.tierCap() >= tier)
+                                .min(Comparator.comparingInt(Chassis::tierCap))
+                                .map(chassis -> Component.translatable(UpgradeRefusal.chassisKey(chassis))
+                                        .getString()
+                                        .toUpperCase(Locale.ROOT))
+                                .map(name -> Component.translatable("screen.deepcharter.upgrade.over_cap.needs", name))
+                                .orElseGet(() -> Component.translatable("screen.deepcharter.upgrade.over_cap.none"))));
+            case BAD_REQUEST, NO_POD, NOT_YOUR_POD, NOT_REGISTERED, SERIALS_UNREADABLE ->
+                throw new IllegalStateException("UpgradeRefusal.of returned " + refusal.get());
+        };
+    }
+
+    /** The "works as tier N" note for an installed part above the cap: one moved back from a bigger chassis. */
+    private static Component capped(int tier, int cap) {
+        return tier > cap ? Component.translatable("screen.deepcharter.upgrade.capped", cap) : Component.empty();
     }
 
     /** How many tracks fit between the header and the bottom of the content, at least one and at most all of them. */

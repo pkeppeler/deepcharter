@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -355,6 +356,20 @@ public class PodScreenTest {
                     "the engine is held to the Mole's cap and the lights work, got %s and %s",
                     menu.condition(ComponentTrack.ENGINE),
                     menu.condition(ComponentTrack.LIGHTS));
+            // #1672: the tooltip names the tier fitted and the tier it works at, and what the engine lifts here: the
+            // part's own "Lifts" line is its full tier's.
+            List<Component> engineLines = List.of(
+                    Component.translatable("screen.deepcharter.pod.condition.capped", 3, 2),
+                    Component.translatable("screen.deepcharter.pod.condition.capped_lift", PodLoad.shownEngineLift(2)));
+            expect(
+                    helper,
+                    menu.conditionLines(ComponentTrack.ENGINE).equals(engineLines)
+                            && menu.conditionLines(ComponentTrack.LIGHTS)
+                                    .equals(List.of(
+                                            Component.translatable("screen.deepcharter.pod.condition.working"))),
+                    "the capped engine's tooltip should say %s, said %s",
+                    engineLines,
+                    menu.conditionLines(ComponentTrack.ENGINE));
             helper.succeed();
         } finally {
             scene.clean();
