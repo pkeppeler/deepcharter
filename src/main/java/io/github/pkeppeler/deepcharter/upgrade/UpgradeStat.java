@@ -74,8 +74,8 @@ public enum UpgradeStat {
             ComponentTrack.LOCATOR, Shown.CHANGE, Unit.METRES, tier -> (float) WreckTuning.DEFAULT.locatorRange(tier));
 
     /**
-     * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as the
-     * figure before and after ("TANK 13 -> 17 L").
+     * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as
+     * the figure before and after ("TANK 13 -> 17 L").
      */
     private enum Shown {
         RISE,

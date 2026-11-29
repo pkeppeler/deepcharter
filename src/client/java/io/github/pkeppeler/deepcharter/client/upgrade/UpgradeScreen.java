@@ -265,7 +265,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         return fitting(wordings, tierWidth);
     }
 
-    /** The first of {@code wordings}, longest first, that leaves its room in a row of the tier column, or else the last. */
+    /**
+     * The first of {@code wordings}, longest first, that leaves its room in a row of the tier column, or else the
+     * last.
+     */
     private Component fitting(List<Component> wordings, int tierWidth) {
         return wordings.stream()
                 .filter(wording -> CrtText.width(font, wording.getString()) <= tierWidth - LABEL_ROOM)
