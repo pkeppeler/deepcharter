@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
+import java.util.Objects;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ChunkHolder;
@@ -84,9 +85,7 @@ public class LightWatchReportTest {
      * Once the hold is over, nothing in its 3x3 is watched, the loaded chunk that does not tick included. When that
      * chunk comes to tick, with no player there to be sent it, it is watched again; a player then still gets it.
      *
-     * <p>The hold lasts as long as the light engine takes to run the drawn chunk's tasks, which under load is long:
-     * the engine shares the worker pool with world generation, and pinned to two cores it waited about 600 ticks
-     * (#1776). So the hold's end is waited for on the wall clock, and the watches' end is counted from it.
+     * <p>How long the hold lasts depends on the light engine's latency (#1776), so the watches' end is counted from it.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS * 2)
     public void aWatchOnALoadedChunkThatDoesNotTickEndsWithTheHoldAndStartsAgainWhenItTicks(GameTestHelper helper) {
@@ -94,7 +93,7 @@ public class LightWatchReportTest {
         ChunkPos drawn = new ChunkPos(DORMANT_SITE.x() + 1, DORMANT_SITE.z());
         ChunkPos rim = new ChunkPos(DORMANT_SITE.x() + 2, DORMANT_SITE.z());
         FarChunks.Deadline deadline = FarChunks.deadline(FarChunks.WAIT_SECONDS);
-        FarChunks.Deadline lit = FarChunks.deadline(FarChunks.WAIT_SECONDS);
+        FarChunks.Deadline[] lit = {null};
         MockPlayer[] mock = {null};
         int[] phase = {0};
         int[] sinceHold = {0};
@@ -112,11 +111,13 @@ public class LightWatchReportTest {
                         throw failure(helper, "%s ticks, so the case proves nothing", rim);
                     }
                     LightSync.holdSendUntilLit(level, drawn);
+                    lit[0] = FarChunks.deadline(FarChunks.WAIT_SECONDS);
                     phase[0] = 1;
                 }
                 case 1 -> {
                     boolean released = level.getChunkSource().chunkMap.getChunkToSend(drawn.pack()) != null;
-                    lit.await(helper, level, released, () -> "the light never released the hold of " + drawn);
+                    Objects.requireNonNull(lit[0], "set when the hold was drawn")
+                            .await(helper, level, released, () -> "the light never released the hold of " + drawn);
                     if (released) {
                         phase[0] = 2;
                     }
