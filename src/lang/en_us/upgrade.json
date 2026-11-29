@@ -74,7 +74,7 @@
   "screen.deepcharter.upgrade.pod_unregistered": "POD (UNREGISTERED)   TIER CAP %s",
   "screen.deepcharter.upgrade.scroll": "TRACKS %s-%s OF %s",
   "screen.deepcharter.upgrade.track": "%s  T%s",
-  "deepcharter.upgrade.track.locator": "WRECK LOCATOR",
+  "deepcharter.upgrade.track.locator": "LOCATOR",
   "item.deepcharter.part_locator": "Wreck locator part",
   "item.deepcharter.locator_unit": "Wreck Locator Unit"
 }
