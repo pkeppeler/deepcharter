@@ -15,18 +15,21 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 - A Prospector wreck restores for $2,500 and 1 Einsteinium, every time: no Company advance, no Cicatrium. Read as one Einsteinium a restore; a later chassis gets its own catalyst and price when it is built.
 - Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390). A write-off ($2,000) is no longer dearer than a Prospector restore; it is a Mole's way out, twenty Mole restores, so it still costs more than the tow it skips.
 
-**Where the Einsteinium comes from (A).** Einsteinium is in Prospector's Run only (0.0082% per block), so a Mole run there finds about 0.011 of one: about 91 runs for the restore, more than ten times the money's wait. The user's amount is one, so the amount cannot close that gap, and a rate ten times higher makes Einsteinium ($2,000) the best sale in layer 2. Instead every wreck bay's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
+**Where the Einsteinium comes from (A).** Einsteinium is in Prospector's Run only (0.0082% per block), so a Mole run there finds about 0.011 of one: one in about 91 runs, more than ten times the money's wait. The user's amount is one, so the amount cannot close that gap, and a rate ten times higher makes Einsteinium ($2,000) the best sale in layer 2. So there are two sources:
+- **Free, once per wreck:** every wreck bay's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
+- **Bought, any time (orchestrator decision in review, A):** the repair station sells one Einsteinium for $3,000 (`HangarTuning.Catalyst.price`, `CatalystShop`). It covers what the locker cannot: a second restore of a Prospector that wrecked again, a locker whose Einsteinium was sold or looted, and a world whose wreck lockers were opened before this change (they rolled no Einsteinium). Nobody is ever locked out of a restore by the ore, only priced.
 
 **Trade-offs.**
-- A locker's Einsteinium sells for $2,000 (outpost $1,600). Looting bays is a one-off income of about four runs per bay, paid by giving up that bay's restore unless the crew mines another.
-- Restoring a Prospector a second time (wrecked again) needs Einsteinium from another bay's locker or the ore. A crew with a working Prospector can mine layer 3, where every zone holds it.
+- A locker's Einsteinium sells for $2,000 at the colony ($1,600 at an outpost), the best single sale in a bay. That stays: the station's $3,000 is above it (the `Catalyst` record refuses a price at or under the ore's value), so selling the locker's one and buying it back loses at least $1,000. A crew that sells it has chosen money over that bay's free restore.
+- A restore with a bought Einsteinium costs $5,500, about 12 layer 2 runs. That is the price of having sold or spent the free one.
 - Cicatrium has no use but sale now. It stays in the ore tables for SPEC's later catalysts (every couple of component tiers).
 - Saved hangars keep an `advanced` list from before; it is ignored on load and dropped on the next save (a GameTest pins it).
 
-**Knobs.** `HangarTuning.RestoreCost` (money, an optional `Catalyst` of ore and count, the transmission). The locker's Einsteinium pool in `wreck_locker.json`. `LootTableDropsTest` fails if the locker's Einsteinium stops matching the Prospector restore's catalyst.
+**What the player is told.** The console lists both prices ("RESTORE PRICES: MOLE $100, PROSPECTOR $2,500 AND 1 EINSTEINIUM"). A refusal short of the ore names where to get it ("You need 1 Einsteinium in your pack: the locker in her bay holds one, or buy it at the repair station"); short of the money and the ore together, one line names both. The confirmation names what it took ("Wreck restored for $2,500 and 1 Einsteinium").
+
+**Knobs.** `HangarTuning.RestoreCost` (money, an optional `Catalyst` of ore, count and the station's price, the transmission). The locker's Einsteinium pool in `wreck_locker.json`. `LootTableDropsTest` fails if the locker's Einsteinium stops matching the Prospector restore's catalyst; `EconomyAffordabilityTest` if the station's price falls to the ore's value.
 
 **Open questions.**
-- Should a bay's locker refill its Einsteinium after a long time, so a long-lived server keeps a supply for second restores?
 - Is $2,500 at the top of the band right once layer 2 incomes are retuned? It moves with the run's net.
 
 ## Lava and the bore (#231, #232, #288)

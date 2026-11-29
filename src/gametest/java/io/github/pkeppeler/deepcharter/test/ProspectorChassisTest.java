@@ -13,7 +13,9 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
@@ -28,6 +30,11 @@ import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.terminal.RepairState;
+import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -444,6 +451,12 @@ public class ProspectorChassisTest {
                     CharterId charter =
                             FoundingMoleHangarTest.charterOf(helper, owner).id();
                     PodEntity wreck = prospectorWreck(helper);
+                    // Short of both: one refusal names the money and the ore.
+                    FoundingMoleHangarTest.expectRefused(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "restoring a Prospector with no money and no Einsteinium");
+                    nothingChanged(helper, owner, wreck, charter, 0, 0, "money and Einsteinium both");
                     FoundingMoleHangarTest.deposit(helper, owner, PRICE);
                     FoundingMoleHangarTest.give(owner.player(), CICATRIUM, 3);
 
@@ -488,13 +501,29 @@ public class ProspectorChassisTest {
                                                                         .getString())),
                                 "the refusal names the missing Einsteinium, the player was told %s",
                                 owner.actionBarMessages());
+                        expectTold(
+                                helper,
+                                owner,
+                                "deepcharter.hangar.refusal.missing_money_and_catalyst",
+                                "$2,500",
+                                "the refusal short of both names the $2,500 and the Einsteinium");
+                        expectTold(
+                                helper,
+                                owner,
+                                "deepcharter.hangar.restored_with",
+                                "$2,500 and 1 Einsteinium",
+                                "the confirmation names the money and the Einsteinium it took");
                         FoundingMoleHangarTest.clearFloor(helper);
                         helper.succeed();
                     });
                 }));
     }
 
-    /** #1679: there is no Company advance. Each Prospector restore takes its own Einsteinium, the first included. */
+    /**
+     * #1679: there is no Company advance. Each Prospector restore takes its own Einsteinium, the first included. The
+     * second is bought at the repair station, for more than the ore sells for, so a crew is never locked out of a
+     * restore once the locker's Einsteinium is spent or sold.
+     */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
     public void everyProspectorRestoreTakesItsOwnEinsteiniumWithNoAdvance(GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(
@@ -506,6 +535,7 @@ public class ProspectorChassisTest {
                     CharterId charter =
                             FoundingMoleHangarTest.charterOf(helper, owner).id();
                     FoundingMoleHangarTest.deposit(helper, owner, 2 * PRICE);
+                    BlockPos station = repairStation(helper);
 
                     PodEntity one = prospectorWreck(helper);
                     FoundingMoleHangarTest.expectRefused(
@@ -535,11 +565,34 @@ public class ProspectorChassisTest {
                             Wrecks.isWreck(two),
                             FoundingMoleHangarTest.balance(helper, owner),
                             account);
-                    FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS);
+                    long price = HangarTuning.DEFAULT.prospectorCatalyst().price();
+                    FoundingMoleHangarTest.deposit(helper, owner, price);
+                    CompoundTag einsteinium = new CompoundTag();
+                    einsteinium.putString(
+                            CatalystShop.ORE_KEY, OreType.EINSTEINIUM.itemId().toString());
+                    FoundingMoleHangarTest.expectDone(
+                            helper,
+                            Terminals.act(owner.player(), station, CatalystShop.BUY_CATALYST, einsteinium),
+                            "buying Einsteinium at the repair station");
+                    expect(
+                            helper,
+                            FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM) == 1
+                                    && FoundingMoleHangarTest.balance(helper, owner) == account,
+                            "the station sells 1 Einsteinium for $%s: the player holds %s, the account %s of %s",
+                            price,
+                            FoundingMoleHangarTest.count(owner.player(), EINSTEINIUM),
+                            FoundingMoleHangarTest.balance(helper, owner),
+                            account);
+                    expect(
+                            helper,
+                            price > OreType.EINSTEINIUM.value(),
+                            "the station sells Einsteinium for $%s, not above its $%s sale value",
+                            price,
+                            OreType.EINSTEINIUM.value());
                     FoundingMoleHangarTest.expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "the second Prospector with its own Einsteinium");
+                            "the second Prospector with the bought Einsteinium");
                     expect(
                             helper,
                             !Wrecks.isWreck(two) && FoundingMoleHangarTest.balance(helper, owner) == account - PRICE,
@@ -1001,6 +1054,43 @@ public class ProspectorChassisTest {
                     "the riders keep the order they boarded in the towed Prospector, the passengers are %s",
                     towed.getPassengers());
         });
+    }
+
+    /** A working repair station on the test floor, beside the hangar console, in reach of the player at the console. */
+    private static BlockPos repairStation(GameTestHelper helper) {
+        RepairState repairs = RepairState.get(FoundingMoleHangarTest.server(helper));
+        // The station's prerequisites first, in the colony's order; a terminal already repaired is skipped.
+        for (TerminalType type : List.of(
+                TerminalTypes.FUEL_PUMP,
+                TerminalTypes.ORE_PROCESSOR,
+                TerminalTypes.UPGRADE_TERMINAL,
+                TerminalTypes.REPAIR_STATION)) {
+            if (repairs.repaired(type)) {
+                continue;
+            }
+            for (Item part : type.parts()) {
+                repairs.insert(type, part).ifPresent(refusal -> {
+                    throw failure(helper, "repairing %s: %s", type.id(), refusal);
+                });
+            }
+        }
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 3));
+        TerminalBlock.place(
+                helper.getLevel(), pos, TerminalTypes.REPAIR_STATION.block().defaultBlockState(), 3);
+        return pos;
+    }
+
+    /** The player was told the line of {@code key}, and its text holds {@code text}. */
+    private static void expectTold(GameTestHelper helper, MockPlayer owner, String key, String text, String what) {
+        expect(
+                helper,
+                owner.actionBarMessages().stream()
+                        .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals(key)
+                                && message.getString().contains(text)),
+                "%s, the player was told %s",
+                what,
+                owner.actionBarMessages().stream().map(Component::getString).toList());
     }
 
     private static void nothingChanged(

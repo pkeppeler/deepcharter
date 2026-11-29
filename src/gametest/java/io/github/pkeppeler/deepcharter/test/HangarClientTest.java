@@ -114,12 +114,13 @@ public class HangarClientTest implements FabricClientGameTest {
                 .toUpperCase(Locale.ROOT);
         String cicatrium =
                 OreRegistry.stack(OreType.CICATRIUM).getHoverName().getString().toUpperCase(Locale.ROOT);
-        if (!prices.contains("MOLE $" + mole.money() + ",")
-                || !prices.contains("PROSPECTOR $" + prospector.money())
+        if (!prices.contains("MOLE $" + HangarTerminal.money(mole.money()) + ",")
+                || !prices.contains("PROSPECTOR $" + HangarTerminal.money(prospector.money()))
                 || !prices.contains(einsteinium)
                 || prices.contains(cicatrium)) {
-            return Optional.of("the restore prices read '" + prices + "', not a Mole for $" + mole.money()
-                    + " alone and a Prospector for $" + prospector.money() + " and " + einsteinium);
+            return Optional.of("the restore prices read '" + prices + "', not a Mole for $"
+                    + HangarTerminal.money(mole.money()) + " alone and a Prospector for $"
+                    + HangarTerminal.money(prospector.money()) + " and " + einsteinium);
         }
         if (DrawnText.of(screen).stream().anyMatch(line -> line.text().contains("ADVANCE"))) {
             return Optional.of("the screen still shows the Company's advance (#1679): " + DrawnText.of(screen));

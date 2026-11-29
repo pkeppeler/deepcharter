@@ -106,13 +106,11 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         // The Mole restores for money alone (#1609); the Prospector's line names its catalyst (#1679).
         HangarTuning.RestoreCost mole = tuning.restoreCost(Chassis.MOLE);
         HangarTuning.RestoreCost prospector = tuning.restoreCost(Chassis.PROSPECTOR);
-        HangarTuning.Catalyst catalyst = prospector
-                .catalyst()
-                .orElseThrow(() -> new IllegalStateException("the Prospector restore names no catalyst"));
+        HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
-                        mole.money(),
-                        prospector.money(),
+                        HangarTerminal.money(mole.money()),
+                        HangarTerminal.money(prospector.money()),
                         catalyst.count(),
                         OreRegistry.stack(catalyst.ore())
                                 .getHoverName()

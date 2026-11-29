@@ -5,8 +5,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Every ore the mod adds. Value and reference mass are the original game's (dollars, and ore mass in its own unit);
- * {@link #mass()} is the mass in pod units. Cicatrium is not in the original and its numbers
- * are invented; the Prospector restore takes Einsteinium (#1679).
+ * {@link #mass()} is the mass in pod units. Cicatrium is not in the original and its numbers are invented; the
+ * Prospector restore takes Einsteinium (#1679).
  */
 public enum OreType {
     IRONIUM("ironium", 30, 1),

@@ -17,6 +17,10 @@ import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.FlueScrape;
@@ -177,6 +181,21 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                             "screen.deepcharter.repair.buy_pack", name, consumable.perPurchase(), consumable.price())
                     : Component.translatable("screen.deepcharter.repair.buy", name, consumable.price());
             rows.add(Row.sells(label, RepairStation.BUY, args, about(consumable), item));
+        }
+        // The catalysts a restore takes (#1679): the free one is in a wreck bay's locker, the rest are bought here.
+        for (HangarTuning.Catalyst catalyst : HangarTuning.DEFAULT.catalysts()) {
+            CompoundTag args = new CompoundTag();
+            args.putString(CatalystShop.ORE_KEY, catalyst.ore().itemId().toString());
+            ItemStack stack = OreRegistry.stack(catalyst.ore());
+            rows.add(Row.sells(
+                    Component.translatable(
+                            "screen.deepcharter.repair.buy",
+                            stack.getHoverName().getString().toUpperCase(Locale.ROOT),
+                            HangarTerminal.money(catalyst.price())),
+                    CatalystShop.BUY_CATALYST,
+                    args,
+                    TerminalWares.about(TerminalTypes.REPAIR_STATION, CatalystShop.ware(catalyst)),
+                    stack.getItem()));
         }
         return rows;
     }

@@ -751,6 +751,16 @@ public class EconomyAffordabilityTest {
                 catalyst.ore().itemId(),
                 perRun,
                 Math.ceil(catalyst.count() / perRun));
+        // The repair station sells more (CatalystShop): above the ore's sale value, so selling the locker's Einsteinium
+        // and buying it back loses money.
+        if (catalyst.price() <= catalyst.ore().value()) {
+            throw failure(
+                    helper,
+                    "the station sells %s for $%d, not above its $%d sale value",
+                    catalyst.ore().itemId(),
+                    catalyst.price(),
+                    catalyst.ore().value());
+        }
         if (catalyst.ore() != OreType.EINSTEINIUM || catalyst.count() != 1 || cost.money() != 2_500) {
             throw failure(
                     helper,

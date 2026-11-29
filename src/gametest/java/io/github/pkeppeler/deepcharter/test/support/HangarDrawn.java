@@ -1,15 +1,18 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import java.util.Arrays;
 import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
  * The hangar terminal's price and Mole status lines as the screen draws them ({@link DrawnText}). A block opens with
  * the text of its lang key before the first argument and closes with the line that ends in the last word of the key's
- * text after the last argument. The screen must be laid out. Client thread.
+ * text after the last argument, or, for a text that ends with an argument, with the last of the lines a line height
+ * apart. The screen must be laid out. Client thread.
  */
 public final class HangarDrawn {
     private static final String ARGUMENT = "\u0000";
@@ -48,6 +51,19 @@ public final class HangarDrawn {
         }
         if (first < 0) {
             return List.of();
+        }
+        if (lastWord.isEmpty()) {
+            // The text ends with an argument, so no word marks its last line: the block is the lines under the first,
+            // one line height apart at the same x.
+            int step = Minecraft.getInstance().font.lineHeight
+                    + CrtTuning.current().lineSpacing();
+            int last = first;
+            while (last + 1 < drawn.size()
+                    && drawn.get(last + 1).box().x() == drawn.get(first).box().x()
+                    && drawn.get(last + 1).box().y() == drawn.get(last).box().y() + step) {
+                last++;
+            }
+            return drawn.subList(first, last + 1);
         }
         for (int index = first; index < drawn.size(); index++) {
             if (drawn.get(index).text().endsWith(lastWord)) {

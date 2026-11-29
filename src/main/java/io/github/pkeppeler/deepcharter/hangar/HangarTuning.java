@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.hangar;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.Identifier;
@@ -16,8 +18,9 @@ import net.minecraft.resources.Identifier;
  * <li>A Mole wreck's restore, $100 and no catalyst: the Mole is exempt from the catalyst rule (SPEC section 4, #1609),
  * so a crew that loses its Mole before layer 2 can always restore it.
  * <li>The Prospector's restore, $2,500 and 1 Einsteinium (the user's price, #1679): about five and a half layer 2 runs
- * of a Mole with tier 2 parts, the onboarding's last and dearest buy. A Mole finds about one Einsteinium in a hundred
- * runs, so each wreck bay's locker holds the one its Prospector needs ({@code loot_table/chests/wreck_locker.json}).
+ * of a Mole with tier 2 parts, the onboarding's last and dearest buy. A Mole finds one Einsteinium in about 91 runs,
+ * so each wreck bay's locker holds the one its Prospector needs ({@code loot_table/chests/wreck_locker.json}), and the
+ * repair station sells more at $3,000, above its $2,000 sale value ({@link CatalystShop}).
  * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and
  * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
  * a rescue could.
@@ -44,7 +47,7 @@ public record HangarTuning(
                     "prospector",
                     new RestoreCost(
                             2_500,
-                            Optional.of(new Catalyst(OreType.EINSTEINIUM, 1)),
+                            Optional.of(new Catalyst(OreType.EINSTEINIUM, 1, 3_000)),
                             Optional.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t17")))),
             24,
             6,
@@ -55,17 +58,29 @@ public record HangarTuning(
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
 
-    /** A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least 1. */
-    public record Catalyst(OreType ore, int count) {
+    /**
+     * A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least 1. The
+     * repair station sells one for {@code price} ({@link CatalystShop}), above what the ore sells for, so selling a
+     * catalyst and buying it back always loses money.
+     */
+    public record Catalyst(OreType ore, int count, long price) {
         public Catalyst {
             if (count < 1) {
                 throw new IllegalArgumentException("a catalyst takes at least 1 ore, got " + count);
+            }
+            if (price <= ore.value()) {
+                throw new IllegalArgumentException(
+                        "the Company sells " + ore.itemId() + " for $" + price + ", not above its sale value");
             }
         }
     }
 
     public HangarTuning {
         restoreCosts = Map.copyOf(restoreCosts);
+        if (!restoreCosts.containsKey(Chassis.PROSPECTOR.id())
+                || restoreCosts.get(Chassis.PROSPECTOR.id()).catalyst().isEmpty()) {
+            throw new IllegalArgumentException("the Prospector restore needs a catalyst (SPEC section 4)");
+        }
         if (writeOffTicks <= 0) {
             throw new IllegalArgumentException("a write-off needs a positive wait, got " + writeOffTicks);
         }
@@ -78,5 +93,19 @@ public record HangarTuning(
             throw new IllegalArgumentException("no restore price for chassis " + chassis.id());
         }
         return cost;
+    }
+
+    /** The Prospector restore's catalyst: every chassis after the Mole takes one, so it always has one. */
+    public Catalyst prospectorCatalyst() {
+        return restoreCost(Chassis.PROSPECTOR).catalyst().orElseThrow();
+    }
+
+    /** The catalyst of every restore that takes one, each ore once: what the repair station sells. */
+    public List<Catalyst> catalysts() {
+        Map<OreType, Catalyst> byOre = new EnumMap<>(OreType.class);
+        restoreCosts
+                .values()
+                .forEach(cost -> cost.catalyst().ifPresent(found -> byOre.putIfAbsent(found.ore(), found)));
+        return List.copyOf(byOre.values());
     }
 }

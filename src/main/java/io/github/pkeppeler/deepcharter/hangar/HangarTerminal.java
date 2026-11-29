@@ -353,7 +353,7 @@ public final class HangarTerminal {
         }
         long cost = HangarTuning.DEFAULT.writeOffCost();
         if (charter.account() < cost) {
-            return refuse("insufficient_funds", cost);
+            return refuse("insufficient_funds", money(cost));
         }
         // Press once to arm, with the terms in full; press again within the window to file.
         long now = server.overworld().getGameTime();
@@ -378,7 +378,7 @@ public final class HangarTerminal {
                                 now + HangarTuning.DEFAULT.writeOffTicks(), Optional.of(charter.id()), cost));
         context.player()
                 .sendOverlayMessage(Component.translatable(
-                        "deepcharter.hangar.write_off_filed", cost, writeOffMinutes(HangarTuning.DEFAULT)));
+                        "deepcharter.hangar.write_off_filed", money(cost), writeOffMinutes(HangarTuning.DEFAULT)));
         return Optional.empty();
     }
 
@@ -527,23 +527,30 @@ public final class HangarTerminal {
         if (unowned && lore && Serials.get(server).isFamousProspectorHeld()) {
             return refuse("serial_held", Serials.FAMOUS_PROSPECTOR);
         }
-        if (charter.account() < cost.money()) {
-            return refuse("insufficient_funds", cost.money());
+        // Only a chassis with a catalyst can be short of one: a Mole restore takes money alone (#1609). Short of both,
+        // the refusal names both, so a player does not learn the second only after fixing the first.
+        Optional<HangarTuning.Catalyst> catalyst = cost.catalyst();
+        boolean moneyShort = charter.account() < cost.money();
+        boolean catalystShort = catalyst.isPresent()
+                && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
+                        < catalyst.get().count();
+        if (moneyShort && catalystShort) {
+            return refuse(
+                    "missing_money_and_catalyst",
+                    money(cost.money()),
+                    catalyst.get().count(),
+                    oreName(catalyst.get()));
+        }
+        if (moneyShort) {
+            return refuse("insufficient_funds", money(cost.money()));
+        }
+        if (catalystShort) {
+            return refuse("missing_catalyst", catalyst.get().count(), oreName(catalyst.get()));
         }
         // A restore ends the wreck: a pack stack goes to its pilot or the holder, so wait for one of them.
         if (Wrecks.packHasNoRecipient(
                 server, wreck, data.get().slotHolding(wreck.getUUID()).map(HangarData.Slot::player))) {
             return refuse("pack_owner_away");
-        }
-        // Only a chassis with a catalyst can be short of one: a Mole restore takes money alone (#1609).
-        Optional<HangarTuning.Catalyst> catalyst = cost.catalyst();
-        if (catalyst.isPresent()
-                && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
-                        < catalyst.get().count()) {
-            return refuse(
-                    "missing_catalyst",
-                    catalyst.get().count(),
-                    OreRegistry.stack(catalyst.get().ore()).getHoverName().getString());
         }
         try {
             Wrecks.restore(wreck, wreck.maxHull());
@@ -566,10 +573,21 @@ public final class HangarTerminal {
         if (refusal.isPresent()) {
             throw new IllegalStateException("a restore that passed the funds check was refused: " + refusal.get());
         }
-        player.sendOverlayMessage(Component.translatable("deepcharter.hangar.restored", cost.money()));
+        player.sendOverlayMessage(catalyst.map(taken -> Component.translatable(
+                        "deepcharter.hangar.restored_with", money(cost.money()), taken.count(), oreName(taken)))
+                .orElseGet(() -> Component.translatable("deepcharter.hangar.restored", money(cost.money()))));
         cost.transmission().ifPresent(transmission -> Transmissions.fire(server, charter.id(), transmission));
         HangarEvents.RESTORED.invoker().onRestored(server, player, wreck);
         return Optional.empty();
+    }
+
+    /** Dollars as the spec sheets and the ore tooltip write them, with thousands separators ($2,500). */
+    public static String money(long dollars) {
+        return String.format(Locale.ROOT, "%,d", dollars);
+    }
+
+    private static String oreName(HangarTuning.Catalyst catalyst) {
+        return OreRegistry.stack(catalyst.ore()).getHoverName().getString();
     }
 
     private static int count(Inventory inventory, Item item) {
