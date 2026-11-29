@@ -38,13 +38,14 @@ import org.jspecify.annotations.Nullable;
  * <li>It is made as many times as the need takes, rounding up; what that makes beyond the need feeds later needs.
  * <li>A cell that takes several items (a tag) takes the one the player has most of, or with none held, the first that a known recipe
  * can make, or else the first.
- * <li>Once the tree has {@link #NODE_BUDGET} nodes, nothing more is broken down: an item a known recipe would make still takes from
- * the leftovers and the stock, and the rest is cut, listed as it is and marked. A dense tangle of recipes would otherwise unfold into
- * a node for every path down, exponential in the items, and the tree is built on the render thread. The budget is far above the
- * largest tree of the shipped recipes. Sharing repeated subtrees would not keep the totals: each need takes the leftovers and the
- * stock as the walk reaches it, and which recipe and tag member it takes depends on what is being made above it.
- * <li>A cut tree's totals are partial: the materials under a cut item are not counted, so a row may be short even when the player
- * holds its count, and no row is shown as held ({@link #held}).
+ * <li>Once the tree has {@link #NODE_BUDGET} nodes, nothing more is broken down: an item a known recipe would make
+ * still takes from the leftovers and the stock, and the rest is cut, listed as it is and marked. A dense tangle of
+ * recipes would otherwise unfold into a node for every path down, exponential in the items, and the tree is built on
+ * the render thread. The budget is far above the largest tree of the shipped recipes. Sharing repeated subtrees would
+ * not keep the totals: each need takes the leftovers and the stock as the walk reaches it, and which recipe and tag
+ * member it takes depends on what is being made above it.
+ * <li>A cut tree's totals are partial: the materials under a cut item are not counted, so a row may be short even when
+ * the player holds its count, and no row is shown as held ({@link #held}).
  * </ul>
  *
  * @param root the shown recipe, made once
@@ -92,7 +93,10 @@ public record MaterialsTree(Node root, List<Material> materials) {
             return Math.max(0, need - have);
         }
 
-        /** Its row's have/need, {@code 3/5}, after {@link #MARK} when it is cut, so a narrow row trimmed from the end keeps it. */
+        /**
+         * Its row's have/need, {@code 3/5}, after {@link #MARK} when it is cut, so a narrow row trimmed from the end
+         * keeps it.
+         */
         public String figures() {
             return (cut ? MARK : "") + have + "/" + need;
         }
@@ -114,12 +118,16 @@ public record MaterialsTree(Node root, List<Material> materials) {
         return materials.stream().allMatch(material -> material.shortBy() == 0);
     }
 
-    /** Whether {@code material}'s row may show it as held: the player holds its count and the tree was not cut short. */
+    /**
+     * Whether {@code material}'s row may show it as held: the player holds its count and the tree was not cut short.
+     */
     public boolean held(Material material) {
         return material.shortBy() == 0 && !cut();
     }
 
-    /** The lang key of the heading over the rows: that the player holds it all, that the totals are partial, or plain. */
+    /**
+     * The lang key of the heading over the rows: that the player holds it all, that the totals are partial, or plain.
+     */
     public String headingKey() {
         if (allHeld()) {
             return "deepcharter.catalogue.materials.all";
@@ -149,8 +157,8 @@ public record MaterialsTree(Node root, List<Material> materials) {
     }
 
     /**
-     * Adds what {@code node} and the nodes under it take from the stock or leave missing to {@code needs}, and the items of the cut
-     * nodes to {@code cut}.
+     * Adds what {@code node} and the nodes under it take from the stock or leave missing to {@code needs}, and the
+     * items of the cut nodes to {@code cut}.
      */
     private static void tally(Node node, Map<Item, Integer> needs, Set<Item> cut) {
         int taken = node.fromStock() + node.missing();
@@ -181,7 +189,10 @@ public record MaterialsTree(Node root, List<Material> materials) {
                 && recipe.cells().stream().flatMap(List::stream).anyMatch(ItemStack::isDamageableItem);
     }
 
-    /** One walk of the tree: the stock and the leftovers it uses up, the items being made on the branch walked, and its size. */
+    /**
+     * One walk of the tree: the stock and the leftovers it uses up, the items being made on the branch walked, and its
+     * size.
+     */
     private static final class Walk {
         private final Function<Item, List<KnownRecipe>> known;
         private final Map<Item, Integer> stock;
@@ -199,8 +210,8 @@ public record MaterialsTree(Node root, List<Material> materials) {
         }
 
         /**
-         * {@code needed} of {@code item}: from the leftovers, the stock, then, when {@code craft}, its recipe, unless the tree has
-         * reached its {@link #NODE_BUDGET}.
+         * {@code needed} of {@code item}: from the leftovers, the stock, then, when {@code craft}, its recipe, unless
+         * the tree has reached its {@link #NODE_BUDGET}.
          */
         private Node node(Item item, int needed, boolean craft) {
             int fromSpare = take(spare, item, needed);

@@ -437,10 +437,10 @@ final class RecipeConsole {
     }
 
     /**
-     * The total materials in place of the recipe: a heading where the station stands (or that the player holds everything), then a row
-     * for each item, its icon and have/need, and how many are short at the right, glowing; the last row says how many more the wheel
-     * shows. When the tree was cut short ({@link MaterialsTree#cut}), the heading says the totals are partial, each row it did not
-     * break down is marked, and no row is dimmed as held.
+     * The total materials in place of the recipe: a heading where the station stands (or that the player holds
+     * everything), then a row for each item, its icon and have/need, and how many are short at the right, glowing; the
+     * last row says how many more the wheel shows. When the tree was cut short ({@link MaterialsTree#cut}), the heading
+     * says the totals are partial, each row it did not break down is marked, and no row is dimmed as held.
      */
     private void drawMaterials(GuiGraphicsExtractor graphics, Card card, CatalogueLook look, MaterialsTree tree) {
         int width = card.right() - card.left();

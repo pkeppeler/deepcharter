@@ -34,13 +34,14 @@ import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for #1378: the total-materials breakdown of a known recipe. The recipes are built by hand as the client's recipe book
- * would hold them and resolved through {@link KnownRecipe#of}, so a tag cell holds exactly the members the world yields. The tree follows
- * only the recipes it is given (the charter's known ones), crafts an intermediate as often as the need takes, rounding up, feeds a later
- * need from what an earlier craft made too many of, does not follow a recipe that undoes another (ingots from an iron block, or round a longer loop) or salvages worn gear,
- * stops at an item already being made further up, takes the tag member the player holds most of, and takes what the player
- * holds before it breaks anything down. A dense tangle of recipes is cut short at the tree's node budget, and the rows left unbroken are
- * marked (#1419).
+ * Server GameTests for #1378: the total-materials breakdown of a known recipe. The recipes are built by hand as the
+ * client's recipe book would hold them and resolved through {@link KnownRecipe#of}, so a tag cell holds exactly the
+ * members the world yields. The tree follows only the recipes it is given (the charter's known ones), crafts an
+ * intermediate as often as the need takes, rounding up, feeds a later need from what an earlier craft made too many of,
+ * does not follow a recipe that undoes another (ingots from an iron block, or round a longer loop) or salvages worn
+ * gear, stops at an item already being made further up, takes the tag member the player holds most of, and takes what
+ * the player holds before it breaks anything down. A dense tangle of recipes is cut short at the tree's node budget,
+ * and the rows left unbroken are marked (#1419).
  */
 public class MaterialsTreeTest {
     private static final SlotDisplay PLANKS = item(Items.OAK_PLANKS);
@@ -601,9 +602,9 @@ public class MaterialsTreeTest {
     }
 
     /**
-     * A dense tangle of {@code items}, each made by its first recipe from the two before it: the first three are base materials,
-     * and each other item has two recipes of two cells, each cell taking either of two of the three items before it. Unfolded, the
-     * tree of item i has a node for every path down, 2 * Fibonacci(i) - 1 of them.
+     * A dense tangle of {@code items}, each made by its first recipe from the two before it: the first three are base
+     * materials, and each other item has two recipes of two cells, each cell taking either of two of the three items
+     * before it. Unfolded, the tree of item i has a node for every path down, 2 * Fibonacci(i) - 1 of them.
      */
     private static Function<Item, List<KnownRecipe>> tangle(GameTestHelper helper, List<Item> items) {
         List<KnownRecipe> recipes = new ArrayList<>();
@@ -624,7 +625,10 @@ public class MaterialsTreeTest {
     /** Items in the dense tangle: unfolded, the tree of its last item has 8,361 nodes. */
     private static final int TANGLE_ITEMS = 20;
 
-    /** Well above the tree's node budget, which lets the crafts under way finish their cells; far below the unfolded tree. */
+    /**
+     * Well above the tree's node budget, which lets the crafts under way finish their cells; far below the unfolded
+     * tree.
+     */
     private static final int TANGLE_MAX_NODES = 1_000;
 
     @GameTest
