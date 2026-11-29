@@ -923,9 +923,17 @@ def bevelled_box(bone, x0, y0, z0, x1, y1, z1, s, core_top=None):
     """A box whose twelve edges are cut at 45 degrees by s pixels: three crossed boxes, and a turned slab on each edge. The box that
     crosses it top to bottom stops at core_top when given, so a cab's floor can sink into the hull."""
     material = "paint"
-    bone.box(x0 + s, y0, z0 + s, x1 - s, y1 if core_top is None else core_top, z1 - s, material)
-    bone.box(x0, y0 + s, z0 + s, x1, y1 - s, z1 - s, material)
-    bone.box(x0 + s, y0 + s, z0, x1 - s, y1 - s, z1, material)
+    if core_top is None:
+        bone.box(x0 + s, y0, z0 + s, x1 - s, y1, z1 - s, material)
+        bone.box(x0, y0 + s, z0 + s, x1, y1 - s, z1 - s, material)
+        bone.box(x0 + s, y0 + s, z0, x1 - s, y1 - s, z1, material)
+    else:
+        # The crossed boxes keep out of the core, where they would only lie under the cab's floor in its plane and flicker.
+        bone.box(x0 + s, y0, z0 + s, x1 - s, core_top, z1 - s, material)
+        for a0, a1 in ((x0, x0 + s), (x1 - s, x1)):
+            bone.box(a0, y0 + s, z0 + s, a1, y1 - s, z1 - s, material)
+        for a0, a1 in ((z0, z0 + s), (z1 - s, z1)):
+            bone.box(x0 + s, y0 + s, a0, x1 - s, y1 - s, a1, material)
     width = round(s * math.sqrt(2))
     inset = 1 / math.sqrt(2)
     for y_edge, dy in ((y1, 1), (y0, -1)):
