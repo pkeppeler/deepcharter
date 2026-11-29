@@ -6,6 +6,8 @@ status: accepted
 
 Amends [ADR 0050](0050-company-rock-can-be-blasted-and-the-drill-still-refuses-it.md) and [ADR 0052](0052-the-prospectors-best-drill-bites-company-rock-and-a-shaped-charge-clears-a-column.md). Issue #1613. The user (2026-11-27, at the friends playtest) said a player should be able to blast Company rock from the side as well: a pod boring sideways into a band of it had no way through except round or down.
 
+Amended by [ADR 0126](0126-explosives-drop-from-a-flying-pod-and-charges-are-set-by-hand-on-foot.md): a charge dropped from a flying pod or set by hand builds its own `ChargeSite` from the face it sticks to; a pod's own charge still picks its site as below.
+
 ## Decision
 
 - **A charge has a site: a volume and a facing** (`ChargeSite`: inclusive corners, and `DOWN` or one of the four horizontal directions). The blast, the fuse's joints and sparks, and the refusals read the site, never a pod at rest. `PodCharge.set` is one way to build a site; a charge dropped from a flying pod (#1644) or set by hand on foot (#1656) is another, and adds no blast code.

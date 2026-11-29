@@ -25,6 +25,10 @@ package io.github.pkeppeler.deepcharter.repair;
  *                          first set the downward run (#1613)
  * @param arrivalTicketTicks ticks a teleporter's hold on its landing chunk lasts, counted as
  *                          {@link RepairRegistry#TELEPORT_ARRIVAL} says (#1353)
+ * @param dropFuseTicks     ticks from a dropped charge landing to its blast: 2 s, the user's pick (#1644), time
+ *                          for a hovering pilot to climb out of {@code chargeReach}
+ * @param looseWidth        cells across the face of a blasting or shaped charge that no pod sets, dropped or set
+ *                          by hand: 2, a Mole's bore square (#1644, #1656)
  */
 public record RepairTuning(
         long repairCostPerHp,
@@ -41,7 +45,9 @@ public record RepairTuning(
         double chargeReach,
         int shapedDepth,
         int shapedSideDepth,
-        int arrivalTicketTicks) {
+        int arrivalTicketTicks,
+        int dropFuseTicks,
+        int looseWidth) {
     public static final RepairTuning DEFAULT =
-            new RepairTuning(1L, 10, 25f, 30f, 1, 2, 8.0, 60, 4, 2, 20f, 3.0, 12, 8, 100);
+            new RepairTuning(1L, 10, 25f, 30f, 1, 2, 8.0, 60, 4, 2, 20f, 3.0, 12, 8, 100, 40, 2);
 }

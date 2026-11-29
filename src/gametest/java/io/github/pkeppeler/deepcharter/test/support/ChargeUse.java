@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,9 +19,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** What the charge tests share: using a consumable in the main hand, the hull guard, packing rock round a seated pilot's pod, and checking a block after a charge's blast. */
+/**
+ * What the charge tests share: using a consumable in the main hand or on a block face, the hull guard, packing rock
+ * round a seated pilot's pod, and checking a block after a charge's blast.
+ */
 public final class ChargeUse {
     /** Hull over the guard that {@link #refuseAtGuardThenClearIt} leaves a pod with, so it should just survive its charge. */
     private static final float GUARD_MARGIN = 0.05f;
@@ -36,6 +41,26 @@ public final class ChargeUse {
                         player.getCooldowns().getCooldownGroup(player.getItemInHand(InteractionHand.MAIN_HAND)));
         return player.gameMode.useItem(
                 player, player.level(), player.getItemInHand(InteractionHand.MAIN_HAND), InteractionHand.MAIN_HAND);
+    }
+
+    /**
+     * Puts one {@code charge} in the player's hand, clears its cooldown and uses it on the {@code face} side of {@code
+     * struck}, as a right click on that face does (#1656).
+     */
+    public static InteractionResult useOn(ServerPlayer player, Consumable charge, BlockPos struck, Direction face) {
+        player.getInventory()
+                .setItem(player.getInventory().getSelectedSlot(), new ItemStack(RepairRegistry.item(charge)));
+        player.getCooldowns()
+                .removeCooldown(
+                        player.getCooldowns().getCooldownGroup(player.getItemInHand(InteractionHand.MAIN_HAND)));
+        Vec3 at = Vec3.atCenterOf(struck)
+                .add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(0.5));
+        return player.gameMode.useItemOn(
+                player,
+                player.level(),
+                player.getItemInHand(InteractionHand.MAIN_HAND),
+                InteractionHand.MAIN_HAND,
+                new BlockHitResult(at, face, struck, false));
     }
 
     /**

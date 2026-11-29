@@ -396,10 +396,7 @@ public class ShapedChargeTest {
                 pending[0] = expectRefusedAndKept(
                         helper, pilot, "a hull no more than the blast and the drop", "charge_hull_low", "20.0", "15.0");
                 pod[0].setHull(pod[0].maxHull());
-                pod[0].setPos(pod[0].getX(), pod[0].getY() + 3, pod[0].getZ());
-                step[0] = 4;
-            } else if (step[0] == 4 && !pod[0].onGround()) {
-                pending[0] = expectRefusedAndKept(helper, pilot, "a pod in the air", "charge_not_resting");
+                // A pod in the air drops the charge instead (#1644): DroppedChargeTest.
                 step[0] = 5;
             } else if (step[0] == 5 && pod[0].onGround()) {
                 if (!ChargeUse.use(pilot.player(), Consumable.SHAPED_CHARGE).consumesAction()) {

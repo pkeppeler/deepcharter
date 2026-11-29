@@ -1,12 +1,16 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,22 +34,37 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
- * A thrown flare, decoy or charge (#985), in the air and, for a decoy and a charge, where it lies. It flies as a snowball does and lands on the top face
- * of a block; any other face or a creature turns it back, and it drops to the floor. What it does then depends on what it is:
+ * A thrown flare, decoy or charge (#985), or an explosive dropped from a flying pod or set by hand ({@link
+ * LooseCharges}), in the air and where it lies. It flies as a snowball does. A flare or a decoy lands on the top face
+ * of a block; any other face or a creature turns it back, and it drops to the floor. A charge sticks to any face it
+ * reaches but the underside of a block, a wall as well as a floor (#1656), and blasts into that face. What it does then
+ * depends on what it is:
  *
  * <ul>
- *   <li>a <b>flare</b> stands a {@link FlareLightBlock} where it landed, schedules the block's burn-out and registers with {@link DrawSources}, then is
- *       gone; one that finds no room to stand (water, a solid block, an unloaded neighbour) drowns and is given back to the thrower;
- *   <li>a <b>decoy</b> lies there and sounds every {@code pulseTicks} for {@code noiseTicks}, a source in {@link DrawSources}, then is gone;
- *   <li>a <b>charge</b> lies there with a fuse, sparking, and blasts as the pod's blasting charge does ({@link PodCharge}): the 3 x 3 column under it,
- *       {@code depth} rows deep (smaller than a seated charge's), clears Company rock and natural rock (only where the volume holds Company rock, the pod's own rule), and hurts
- *       a pod in reach by distance. A person in reach is hurt too, but never killed. Friendly fire is deliberate: the thrower and their own charter's
- *       crew are hurt (the fuse and the GET CLEAR bar warn them), anyone else only where the server allows PvP; a pod of another charter is never hurt.
+ *   <li>a <b>flare</b> stands a {@link FlareLightBlock} where it landed, schedules the block's burn-out and registers
+ *       with {@link DrawSources}, then is gone; one that finds no room to stand (water, a solid block, an unloaded
+ *       neighbour) drowns and is given back to the thrower;
+ *   <li>a <b>decoy</b> lies there and sounds every {@code pulseTicks} for {@code noiseTicks}, a source in {@link
+ *       DrawSources}, then is gone;
+ *   <li>a <b>thrown charge</b> sticks there with a fuse, sparking, and blasts as the pod's blasting charge does ({@link
+ *       PodCharge}): the 3 x 3 face round the block it struck, {@code depth} deep along the throw (smaller than a
+ *       seated charge's), clears Company rock and natural rock (only where the volume holds Company rock, the pod's own
+ *       rule);
+ *   <li>a <b>loose charge</b> (dynamite, plastic explosives, a blasting or a shaped charge, dropped or set by hand)
+ *       sticks there and burns the pod's own fuse at the site {@link LooseCharges#siteFor} builds, so the joints widen
+ *       and the blast is the pod's. A dropped one checks the pod's refusals where it lands and, refused, fizzles: the
+ *       dropper is told why and gets it back. One set by hand was checked as it was set.
  * </ul>
  *
- * <p>Not saved: a throw that its chunk unloads on is spent, as the pod's fuse is. A flare's block is saved and burns out on its own.
+ * <p>A charge's blast hurts a pod in reach by distance, and a person in reach too, never fatally. Friendly fire is
+ * deliberate: the thrower and their own charter's crew are hurt (the fuse and the GET CLEAR bar warn them), anyone else
+ * only where the server allows PvP; a pod of another charter is never hurt.
+ *
+ * <p>Not saved: a throw that its chunk unloads on is spent, as the pod's fuse is. A flare's block is saved and burns
+ * out on its own.
  */
 public final class ThrownKitEntity extends ThrowableItemProjectile {
     private static final int SPARK_EVERY_TICKS = 4;
@@ -58,13 +77,33 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
     private static final float DECOY_VOLUME = 3f;
 
     private static final float DECOY_PITCH = 1.6f;
+    /**
+     * How far over a flying pod's feet a dropped charge starts, inside the pod's box, so that it never starts inside
+     * the block under it.
+     */
+    private static final double DROP_START_ABOVE_FEET = 0.05;
+    /** Blocks a tick a dropped charge leaves the pod at, downward, on top of the pod's own fall. */
+    private static final double DROP_SPEED = 0.1;
+    /** Blocks of the climb left that round down rather than up, so a pod a hair short reads the whole block. */
+    private static final double CLEAR_SLACK = 1e-6;
 
     private Consumable kind = Consumable.THROWN_FLARE;
     private ThrownKitTuning tuning = ThrownKitTuning.DEFAULT;
     private boolean landed;
     private int ticksLanded;
-    /** The cell above the floor it landed on, where its blast is centred. */
+    /** The cell above the floor a flare or a decoy landed on. */
     private BlockPos cell = BlockPos.ZERO;
+    /** What a thrown charge blasts, from where it stuck. */
+    private @Nullable ChargeSite site;
+    /** A loose charge's fuse, from when it stuck. */
+    private PodCharge.@Nullable Fuse fuse;
+    /** The ticks a loose charge's fuse burns from when it sticks. */
+    private int fuseTicks;
+    /**
+     * Whose blast a loose charge is, for the cave-in it shakes: a dropped one's is its pod's ({@link
+     * PodCharge#blasterOf}), as a seated charge's is; one set by hand is its setter's charter's.
+     */
+    private Optional<CharterId> blaster = Optional.empty();
 
     public ThrownKitEntity(EntityType<? extends ThrownKitEntity> type, Level level) {
         super(type, level);
@@ -74,6 +113,41 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         super(RepairRegistry.THROWN_KIT, owner, level, stack);
         this.kind = kind;
         this.tuning = tuning;
+    }
+
+    /** A loose charge dropped from under a flying {@code pod} by {@code pilot} (#1644), falling faster than the pod. */
+    static ThrownKitEntity dropped(ServerLevel level, PodEntity pod, ServerPlayer pilot, Consumable kind) {
+        ThrownKitEntity charge = loose(level, pilot, kind, RepairTuning.DEFAULT.dropFuseTicks());
+        charge.blaster = PodCharge.blasterOf(pod);
+        charge.setPos(pod.getX(), pod.getY() + DROP_START_ABOVE_FEET, pod.getZ());
+        charge.setDeltaMovement(0, Math.min(0, pod.getDeltaMovement().y) - DROP_SPEED, 0);
+        return charge;
+    }
+
+    /**
+     * A loose charge {@code person} set by hand on the face of {@code hit} (#1656), stuck there with its fuse burning
+     * at {@code site}.
+     */
+    static ThrownKitEntity setByHand(
+            ServerLevel level, ServerPlayer person, Consumable kind, BlockHitResult hit, ChargeSite site, int ticks) {
+        ThrownKitEntity charge = loose(level, person, kind, ticks);
+        charge.blaster = charge.setterCharter(level).map(Charter::id);
+        charge.stick(hit);
+        charge.light(site);
+        return charge;
+    }
+
+    /** A loose charge of {@code kind} for {@code setter}, whose fuse burns {@code ticks} once it sticks. */
+    private static ThrownKitEntity loose(ServerLevel level, ServerPlayer setter, Consumable kind, int ticks) {
+        ThrownKitEntity charge = new ThrownKitEntity(
+                level, setter, new ItemStack(RepairRegistry.item(kind)), kind, ThrownKitTuning.DEFAULT);
+        charge.fuseTicks = ticks;
+        return charge;
+    }
+
+    /** Lights a loose charge's fuse at {@code stuck}, the site of the face it stuck to. */
+    private void light(ChargeSite stuck) {
+        fuse = PodCharge.fuse(LooseCharges.kindOf(kind), stuck, fuseTicks, RepairTuning.DEFAULT, blaster);
     }
 
     @Override
@@ -96,9 +170,10 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         switch (kind) {
             case THROWN_DECOY -> sound(level);
             case THROWN_CHARGE -> burn(level);
+            case DYNAMITE, PLASTIC_EXPLOSIVES, BLASTING_CHARGE, SHAPED_CHARGE -> burnLoose(level);
             case THROWN_FLARE -> discard();
-            // enum-default: the three thrown kinds have arms; a kind that lands without one has no landed behaviour,
-            // and the throw is the refusal
+            // enum-default: the thrown kinds and the loose charges have arms; a kind that lands without one has no
+            // landed behaviour, and the throw is the refusal
             default -> throw new IllegalStateException(kind + " has no landed behaviour");
         }
         ticksLanded++;
@@ -110,6 +185,15 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         if (kind == Consumable.THROWN_DECOY && landed && level() instanceof ServerLevel level) {
             DrawSources.removeDecoy(level, position());
         }
+        // A dropped charge gone before it landed (below the world, its chunk unloaded) never blew: it goes back to
+        // the dropper, as a fizzled one does. The type is never saved, so a refund cannot come back with the chunk.
+        if (LooseCharges.isLoose(kind)
+                && !landed
+                && level() instanceof ServerLevel
+                && getOwner() instanceof ServerPlayer dropper) {
+            dropper.sendOverlayMessage(Component.translatable("message.deepcharter.repair.charge_lost_dropped"));
+            dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
+        }
         super.onRemoval(reason);
     }
 
@@ -119,7 +203,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         if (level().isClientSide()) {
             return;
         }
-        if (hit.getDirection() == Direction.UP) {
+        boolean charge = kind == Consumable.THROWN_CHARGE || LooseCharges.isLoose(kind);
+        if (charge ? hit.getDirection() != Direction.DOWN : hit.getDirection() == Direction.UP) {
             land((ServerLevel) level(), hit);
         } else {
             turnBack(hit.getDirection());
@@ -142,12 +227,17 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         setPos(position().add(normal.scale(OFF_THE_FACE)));
     }
 
-    private void land(ServerLevel level, BlockHitResult hit) {
+    /** Comes to rest where {@code hit} struck. */
+    private void stick(BlockHitResult hit) {
         landed = true;
         cell = hit.getBlockPos().above();
         setDeltaMovement(Vec3.ZERO);
         setNoGravity(true);
         setPos(hit.getLocation());
+    }
+
+    private void land(ServerLevel level, BlockHitResult hit) {
+        stick(hit);
         switch (kind) {
             case THROWN_FLARE -> lightFlare(level);
             case THROWN_DECOY ->
@@ -157,15 +247,55 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
                         tuning.decoy().pullBlocks(),
                         level.getGameTime() + tuning.decoy().noiseTicks());
             case THROWN_CHARGE -> {
+                site = LooseCharges.siteFor(kind, hit.getBlockPos(), hit.getDirection(), tuning);
                 if (getOwner() instanceof ServerPlayer thrower) {
                     thrower.sendOverlayMessage(Component.translatable(
                             "message.deepcharter.repair.thrown_charge_down",
                             Mth.ceil(tuning.charge().fuseTicks() / (double) TICKS_PER_SECOND)));
                 }
             }
-            // enum-default: the three thrown kinds have arms; any other member is a kit that is not thrown, and the
-            // throw is the refusal
+            case DYNAMITE, PLASTIC_EXPLOSIVES, BLASTING_CHARGE, SHAPED_CHARGE -> arm(level, hit);
+            // enum-default: the thrown kinds and the loose charges have arms; any other member is a kit that is never
+            // in the air, and the throw is the refusal
             default -> throw new IllegalStateException(kind + " is not thrown");
+        }
+    }
+
+    /**
+     * A dropped charge has landed: it lights its fuse at the site it stuck to, or, where the pod's charge would be
+     * refused, fizzles. The dropper is told either way, and gets a fizzled charge back.
+     */
+    private void arm(ServerLevel level, BlockHitResult hit) {
+        ChargeSite stuck = LooseCharges.siteFor(kind, hit.getBlockPos(), hit.getDirection(), tuning);
+        PodCharge.Kind blast = LooseCharges.kindOf(kind);
+        Optional<String> refused = PodCharge.whyNot(level, blast, stuck);
+        ServerPlayer dropper = getOwner() instanceof ServerPlayer player ? player : null;
+        if (refused.isPresent()) {
+            level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.4f);
+            level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 6, 0.1, 0.1, 0.1, 0.01);
+            if (dropper != null) {
+                // The hiss is played to the dropper too, who may hover out of earshot of the floor.
+                level.playSound(null, dropper, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.4f);
+                dropper.sendOverlayMessage(
+                        Component.translatable("message.deepcharter.repair." + refused.get() + "_dropped"));
+                dropper.addItem(new ItemStack(RepairRegistry.item(kind)));
+            }
+            // Landed already, so the removal does not refund it a second time.
+            discard();
+            return;
+        }
+        light(stuck);
+        if (dropper != null) {
+            double left = LooseCharges.clearDistance(kind, RepairTuning.DEFAULT)
+                    - (dropper.getRootVehicle().getY() - hit.getLocation().y);
+            int seconds = PodCharge.seconds(fuseTicks);
+            dropper.sendOverlayMessage(
+                    left > 0
+                            ? Component.translatable(
+                                    "message.deepcharter.repair.charge_landed",
+                                    LooseCharges.blocks(Mth.ceil(left - CLEAR_SLACK)),
+                                    seconds)
+                            : Component.translatable("message.deepcharter.repair.charge_landed_clear", seconds));
         }
     }
 
@@ -225,6 +355,30 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         }
     }
 
+    /**
+     * A loose charge burns the pod's fuse, sparking where it sticks and counting down on its setter's bar, then blasts.
+     */
+    private void burnLoose(ServerLevel level) {
+        PodCharge.Fuse burning = Objects.requireNonNull(fuse, "a loose charge is armed as it lands or is set");
+        Optional<Charter> charter = setterCharter(level);
+        Optional<PodCharge.Fuse> next = PodCharge.burn(level, burning, pod -> PodComponents.mayAccess(pod, charter));
+        if (next.isEmpty()) {
+            hurtPeople(level, burning.site().volume(), charter);
+            discard();
+            return;
+        }
+        int left = burning.ticksLeft();
+        if (left % TICKS_PER_SECOND == 0 && left < burning.startTicks() && getOwner() instanceof ServerPlayer setter) {
+            setter.sendOverlayMessage(
+                    Component.translatable("message.deepcharter.repair.charge_count", PodCharge.seconds(left)));
+        }
+        if (ticksLanded % SPARK_EVERY_TICKS == 0) {
+            level.sendParticles(ParticleTypes.FLAME, getX(), getY() + 0.1, getZ(), 2, 0.1, 0.1, 0.1, 0.01);
+            level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.3, getZ(), 1, 0.1, 0.1, 0.1, 0.01);
+        }
+        fuse = next.get();
+    }
+
     /** The charge sparks and counts down, then blasts. */
     private void burn(ServerLevel level) {
         if (ticksLanded >= tuning.charge().fuseTicks()) {
@@ -238,26 +392,34 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         }
     }
 
-    /** The pod's blast, round where it lies; a person takes the same share of their health as a pod does of its hull. Who is hurt: the class Javadoc. */
+    /** The pod's blast, into the face it stuck to. Who is hurt: the class Javadoc. */
     private void blast(ServerLevel level) {
         RepairTuning repair = RepairTuning.DEFAULT;
-        int radius = tuning.charge().blastRadius();
-        BlockPos low = cell.offset(-radius, -tuning.charge().depth(), -radius);
-        BlockPos high = cell.offset(radius, -1, radius);
-        Optional<Charter> charter = throwerCharter(level);
+        ChargeSite blasted = Objects.requireNonNull(site, "a thrown charge's site is set as it lands");
+        Optional<Charter> charter = setterCharter(level);
         PodCharge.detonate(
                 level,
-                low,
-                high,
+                blasted,
                 repair.chargeDamage(),
                 repair.chargeReach(),
                 pod -> PodComponents.mayAccess(pod, charter),
                 charter.map(Charter::id));
-        AABB volume = new AABB(low.getX(), low.getY(), low.getZ(), high.getX() + 1, high.getY() + 1, high.getZ() + 1);
-        // entity-query: round a charge that a ticking projectile landed, so its chunks are entity-ticking; a person
-        // in an unloaded chunk is out of the blast's reach anyway
+        hurtPeople(level, blasted.volume(), charter);
+    }
+
+    /**
+     * A person in reach of a blast of {@code volume} takes the same share of {@code personDamage} as a pod does of its
+     * hull, and is never killed.
+     */
+    private void hurtPeople(ServerLevel level, AABB volume, Optional<Charter> charter) {
+        RepairTuning repair = RepairTuning.DEFAULT;
+        // entity-query: round a charge that a ticking projectile landed or a person set, so its chunks are
+        // entity-ticking; a person in an unloaded chunk is out of the blast's reach anyway
+        // A person in a pod is shielded by it, as from lava: the pod's hull takes the blast, not them too.
         List<Player> hurt = level.getEntitiesOfClass(
-                Player.class, volume.inflate(repair.chargeReach()), person -> isHurt(level, person, charter));
+                Player.class,
+                volume.inflate(repair.chargeReach()),
+                person -> !(person.getRootVehicle() instanceof PodEntity) && isHurt(level, person, charter));
         for (Player person : hurt) {
             double share = PodCharge.reachShare(volume, person.getBoundingBox(), repair.chargeReach());
             if (share > 0) {
@@ -272,7 +434,8 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         }
     }
 
-    private Optional<Charter> throwerCharter(ServerLevel level) {
+    /** The charter of whoever threw, dropped or set it. */
+    private Optional<Charter> setterCharter(ServerLevel level) {
         return getOwner() instanceof Player thrower
                 ? Charters.readableCharterOf(level.getServer(), thrower.getUUID())
                 : Optional.empty();

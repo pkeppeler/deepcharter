@@ -96,6 +96,7 @@ public class ThrownKitTest {
     private static final int ROOF_CREW_X = 8224;
     private static final int ROOF_STRANGER_X = 8288;
     private static final int BURNS_OUT_X = 8352;
+    private static final int STICKS_X = 8480;
     /** A batch of its own with the PvP rule off: the rule is the server's, so a test that turns it off cannot share a batch with one that needs it on. */
     private static final String PVP_OFF = "deepcharter-test:pvp_off";
 
@@ -682,6 +683,76 @@ public class ThrownKitTest {
                             room.cell(2, BOTTOM, 1),
                             Blocks.STONE,
                             "a pocket in the blast vents no more");
+                });
+    }
+
+    /**
+     * A thrown charge sticks to the wall it hits (#1656) instead of turning back and dropping, and blasts into the
+     * wall: the 3 x 3 face round the struck block, {@code depth} deep along the throw, as on a floor it clears the 3 x
+     * 3 under it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aThrownChargeSticksToTheWallItHitsAndBlastsIntoIt(GameTestHelper helper) {
+        int wall = 3;
+        int[] landedAt = {-1};
+        int[] row = {0};
+        int fuse = DEFAULT.charge().fuseTicks();
+        ThrowRoom.start(
+                helper,
+                STICKS_X,
+                room -> {
+                    for (int dz = wall; dz <= wall + 2; dz++) {
+                        for (int dx = -3; dx <= 3; dx++) {
+                            for (int dy = 0; dy <= 5; dy++) {
+                                set(room, dx, dy, dz, HazardBlocks.COMPANY_ROCK);
+                            }
+                        }
+                    }
+                    room.thrower().teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, -2)), 0f, 0f);
+                    throwIt(helper, room, Consumable.THROWN_CHARGE, DEFAULT);
+                    room.thrower().teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, -16)), 0f, 0f);
+                },
+                room -> {
+                    if (landedAt[0] < 0) {
+                        if (room.kitLanded()) {
+                            ThrownKitEntity kit = room.kits().getFirst();
+                            expect(
+                                    helper,
+                                    kit.getZ() > room.cell(0, 0, wall).getZ() - 0.5
+                                            && kit.getY() > room.cell(0, 0, 0).getY() + 0.5,
+                                    "the charge should stick to the wall's face, it came to rest at %s",
+                                    kit.position());
+                            row[0] = (int) Math.floor(kit.getY())
+                                    - room.cell(0, 0, 0).getY();
+                            landedAt[0] = room.ticks();
+                        } else {
+                            expect(helper, room.ticks() <= LAND_BUDGET_TICKS, "the charge never landed");
+                        }
+                        return;
+                    }
+                    if (room.ticks() - landedAt[0] > fuse + SLACK_TICKS) {
+                        int depth = DEFAULT.charge().depth();
+                        for (int dx = -1; dx <= 1; dx++) {
+                            for (int dy = row[0] - 1; dy <= row[0] + 1; dy++) {
+                                for (int dz = wall; dz < wall + depth; dz++) {
+                                    expectAir(helper, room, room.cell(dx, dy, dz), "the face round the struck block");
+                                }
+                            }
+                        }
+                        ChargeUse.expectBlock(
+                                helper,
+                                room.level(),
+                                room.cell(0, row[0], wall + depth),
+                                HazardBlocks.COMPANY_ROCK,
+                                "behind the face");
+                        ChargeUse.expectBlock(
+                                helper,
+                                room.level(),
+                                room.cell(2, row[0], wall),
+                                HazardBlocks.COMPANY_ROCK,
+                                "beside the face");
+                        helper.succeed();
+                    }
                 });
     }
 
