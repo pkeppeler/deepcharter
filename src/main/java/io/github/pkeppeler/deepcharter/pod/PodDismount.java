@@ -10,10 +10,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Where a rider stands when it leaves its seat (#1683). Vanilla puts a rider on top of its vehicle's box, which for a pod is
- * the roof. A rider steps out instead on its own seat's side of the pod (the pilot's on the left, the Prospector's navigator's
- * on the right), then the other side, then behind, onto ground within a block up or down. Only when none has room, as in a
- * bore, does it climb out on the roof.
+ * Where a rider stands when it leaves its seat (#1683). Vanilla puts a rider on top of its vehicle's box, which for a
+ * pod is the roof. A rider steps out instead on its own seat's side of the pod (the pilot's on the left, the
+ * Prospector's navigator's on the right), then the other side, then behind, onto ground within a block up or down. Only
+ * when none has room, as in a bore, does it climb out on the roof.
  */
 final class PodDismount {
     /** How far clear of the pod's box a rider stands, in blocks. */

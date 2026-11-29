@@ -18,14 +18,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1683: where a rider stands after leaving its seat. A rider steps out on its own seat's side of the pod (the
- * Mole's pilot and the Prospector's pilot to the pod's left, the Prospector's navigator to its right), onto the ground beside the
- * pod: clear of the pod's box, never on its roof, and never off a ledge. Only where no side has room, as in a bore, does it climb
- * out on the roof.
+ * Server GameTests for #1683: where a rider stands after leaving its seat. A rider steps out on its own seat's side of
+ * the pod (the Mole's pilot and the Prospector's pilot to the pod's left, the Prospector's navigator to its right),
+ * onto the ground beside the pod: clear of the pod's box, never on its roof, and never off a ledge. Only where no side
+ * has room, as in a bore, does it climb out on the roof.
  */
 public class PodDismountTest {
     private static final double TOLERANCE = 1e-4;
-    /** The floor's top, in the test's coordinates: a stone floor at y 1, so the pod and the ground beside it are at y 2. */
+    /**
+     * The floor's top, in the test's coordinates: a stone floor at y 1, so the pod and the ground beside it are at y 2.
+     */
     private static final int FLOOR_TOP = 2;
 
     private static final int FLOOR_SIZE = 9;
@@ -52,7 +54,9 @@ public class PodDismountTest {
         stepsOut(helper, PodRegistry.PROSPECTOR, -90f, 0, 1);
     }
 
-    /** A pod in a bore that its box fills has no room beside it: its rider climbs out on the roof, not into the rock. */
+    /**
+     * A pod in a bore that its box fills has no room beside it: its rider climbs out on the roof, not into the rock.
+     */
     @GameTest
     public void inABoreTheRiderClimbsOutOnTheRoof(GameTestHelper helper) {
         floor(helper);
@@ -86,8 +90,8 @@ public class PodDismountTest {
     }
 
     /**
-     * Seats {@code seat + 1} riders in a pod at {@code yaw} on a wide floor, lets the rider in seat {@code seat} off, and checks that it
-     * stands on the floor beside the pod, on {@code side} of it (1 the pod's left, -1 its right).
+     * Seats {@code seat + 1} riders in a pod at {@code yaw} on a wide floor, lets the rider in seat {@code seat} off,
+     * and checks that it stands on the floor beside the pod, on {@code side} of it (1 the pod's left, -1 its right).
      */
     private static void stepsOut(GameTestHelper helper, EntityType<PodEntity> type, float yaw, int seat, int side) {
         floor(helper);
