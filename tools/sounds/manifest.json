@@ -7,6 +7,10 @@
     "ogg_sha256": "5dad0090d4371ff73e2ac8f1ba9ba08f017061375268fdba0190afc27ea637fb",
     "pcm_sha256": "241f74474603901af89f923c0950e65743f8c45e3ac839223c761ed184a74758"
   },
+  "alarm/hull_critical": {
+    "ogg_sha256": "d7b069bdaa4eacb70d813408854afe8bedcc08579314cdeba944dd8004dc0409",
+    "pcm_sha256": "ce98134263e3542ea5b7461b989dc13ac3197d3de09237d5852e9af3adb75315"
+  },
   "ambient/layer_1_creak": {
     "ogg_sha256": "3d06681e1334e584cef117bd7b903046a45aed40c7077f298d30f30b2fceb936",
     "pcm_sha256": "6fbbc3382c9b9f78a8c9df622925df57a78d97967252b10ba9a81fe9520268ea"

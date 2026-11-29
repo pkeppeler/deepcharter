@@ -115,7 +115,7 @@ SHARED = {
     # The signal decay (#502): a time cell is the span an instrument keeps one fault; the dead colour fills a dark instrument; the specks and torn bands are the scanner's noise.
     "decayCellTicks": 3, "decayDeadColor": "#0A0E0D", "decayBaseNoise": 0.7, "decayStaticDots": 400, "decayDotSize": 1, "decayDotAlphaMin": 70, "decayStaticColor": "#B8C4C0",
     "decayTearBands": 3, "decayTearAlpha": 70, "decayTagColor": "#9FB0AB", "decayLostColor": "#FF3A2A",
-    "decayCueSlowTicks": 70, "decayCueFastTicks": 12, "decayAlarmTicks": 20,
+    "decayCueSlowTicks": 70, "decayCueFastTicks": 12,
     # The SINK readout (#1432): the sink against the hard-landing buffer, the title and a bar on a plate hung under the band's middle while the pod sinks past
     # sinkShowShare of the buffer. The bar's limit mark is after sinkLimit of its segments; it turns ribbonWarn from sinkWarnShare of the buffer and lowColor past
     # it, and stays sinkHoldTicks after the sink.
