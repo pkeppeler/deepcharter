@@ -1091,8 +1091,8 @@ public class QuestMapClientTest implements FabricClientGameTest {
 
     /**
      * #1425: each of the index card's three items carries ink right of its count, the chevron that says a click opens
-     * it. In a window too small for the catalogue, where a click opens no recipe, the chevron stays in disabled ink, the
-     * mouse over the item adds no fill and asks for no hand, and a tooltip says why and how to make room.
+     * it. In a window too small for the catalogue, where a click opens no recipe, the chevron stays in disabled ink,
+     * the mouse over the item adds no fill and asks for no hand, and a tooltip says why and how to make room.
      */
     private static void aCardItemCarriesTheCueOnlyWhenItsRecipeCanOpen() {
         HandbookScreen screen = mapScreen(new HandbookMemory(), 1);

@@ -449,8 +449,8 @@ final class QuestMap {
     }
 
     /**
-     * Draws {@code card}. Each item carries the {@link ClickCue} over its hit box: live when {@code opens}, since a click
-     * then opens its recipe, and lit on item {@code hovered}, null when the mouse is on none; disabled otherwise.
+     * Draws {@code card}. Each item carries the {@link ClickCue} over its hit box: live when {@code opens}, since a
+     * click then opens its recipe, and lit on item {@code hovered}, null when the mouse is on none; disabled otherwise.
      */
     static void drawCard(
             GuiGraphicsExtractor graphics,
