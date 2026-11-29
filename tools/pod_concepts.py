@@ -919,10 +919,11 @@ def road_wheel(bone, x, y, z, width, size):
     bone.centred(x, y, z + (size - 1) / 2, width, size - 2, 1, "wheel")
 
 
-def bevelled_box(bone, x0, y0, z0, x1, y1, z1, s):
-    """A box whose twelve edges are cut at 45 degrees by s pixels: three crossed boxes, and a turned slab on each edge."""
+def bevelled_box(bone, x0, y0, z0, x1, y1, z1, s, core_top=None):
+    """A box whose twelve edges are cut at 45 degrees by s pixels: three crossed boxes, and a turned slab on each edge. The box that
+    crosses it top to bottom stops at core_top when given, so a cab's floor can sink into the hull."""
     material = "paint"
-    bone.box(x0 + s, y0, z0 + s, x1 - s, y1, z1 - s, material)
+    bone.box(x0 + s, y0, z0 + s, x1 - s, y1 if core_top is None else core_top, z1 - s, material)
     bone.box(x0, y0 + s, z0 + s, x1, y1 - s, z1 - s, material)
     bone.box(x0 + s, y0 + s, z0, x1 - s, y1 - s, z1, material)
     width = round(s * math.sqrt(2))
@@ -1490,31 +1491,41 @@ PROSPECTOR_BORE = 24
 PROSPECTOR_HEIGHT = 46.4
 
 
-# The cab (#382, sized by #400): the pilot sits inside, upright, feet on the pod's floor. Below the sill the hull is solid and hides the
-# pilot's hips and legs; above it is a hollow cab, glazed on three sides, with a roof over it. The rider is the player's own model:
-# from the pod's floor (the seat is 0.6 blocks up, and the rider hangs 0.6 below it) the head spans 22.5 to 30 pixels, so the glazing
-# spans that and a little more and the roof stands above it. Every number here is in pixels of the model; the seat offsets that put a
-# rider in the cab are in PodRegistry, and PodSeatsClientTest holds the two together.
+# The cab (#382, sized by #400, seated by #1683): the pilot sits inside, upright. The rider is the player's own model, seated: its
+# feet are SEAT_FEET up, its hips 11.25 pixels above them, on the cab's floor, its body rises 11.25 more to the shoulders and its head
+# 7.5 more, and its legs run forward from the hips. So the hull below the sill is a tub, its floor at CAB_FLOOR, ringed by a rim with
+# a dash at the front that the legs end under; above the sill is a hollow cab, glazed on three sides, that holds the body and head,
+# with a roof over it. A seat bone marks each seat: its pivot is where the rider's feet are. Every number here is in pixels of the
+# model; the seat offsets that put a rider in the cab are in PodRegistry, and PodSeatsClientTest holds them to the seat bones and the
+# rider to the cab.
+CAB_FLOOR = 13
+SEAT_FEET = 2.5
 MOLE_SILL = 17
 MOLE_CEILING = 33
 MOLE_ROOF = 35
 MOLE_DZ = 3
+# The pilot sits on the pod's middle line, this far back: its legs end under the dash, and its head clears the back wall.
+MOLE_SEAT_Z = 9
 
 
 def mole_hull(m):
-    """The Capsule with a cab: the bevelled lower hull to MOLE_SILL, a glazed cab to MOLE_CEILING (windscreen and side panes, a back wall
-    and the seat back), a roof, side tanks under the windows, two exhaust stacks up the back, whip aerials, and the mast and rotor
-    standing on the roof."""
+    """The Capsule with a cab: the bevelled lower hull to the cab's floor, a rim and a dash round the tub to MOLE_SILL, a glazed cab to
+    MOLE_CEILING (windscreen and side panes, a back wall and the seat back), a roof, side tanks under the windows, two exhaust stacks up
+    the back, whip aerials, and the mast and rotor standing on the roof."""
     dz = MOLE_DZ
     body = m.bone("body")
-    bevelled_box(body, -10, 7, -5 + dz, 10, 13, 12 + dz, 2)
-    body.box(-10, 13, -5 + dz, 10, MOLE_SILL, 12 + dz, "paint")
+    bevelled_box(body, -10, 7, -5 + dz, 10, CAB_FLOOR, 12 + dz, 2)
+    # The dash, the rim down each side and the back of the tub.
+    body.box(-10, CAB_FLOOR, -5 + dz, 10, MOLE_SILL, -2 + dz, "paint")
+    for x0, x1 in ((-10, -8), (8, 10)):
+        body.box(x0, CAB_FLOOR, -2 + dz, x1, MOLE_SILL, 10 + dz, "paint")
+    body.box(-10, CAB_FLOOR, 10 + dz, 10, MOLE_SILL, 12 + dz, "paint")
     body.box(-10.5, 12, -5.5 + dz, 10.5, 13, 12.5 + dz, "trim")
     body.box(-6, 9, 12 + dz, 6, 18, 13 + dz, "grille")
     body.box(-8, 6, -3 + dz, 8, 7, 10 + dz, "iron")
     # The back wall, the seat back and the roof.
     body.box(-10, MOLE_SILL, 10 + dz, 10, MOLE_CEILING, 12 + dz, "paint")
-    body.box(-5, MOLE_SILL, 6 + dz, 5, 28, 8 + dz, "steel")
+    seat_back(body, 0, MOLE_SEAT_Z, 10)
     body.box(-10, MOLE_CEILING, -6 + dz, 10, MOLE_ROOF - 1, 12 + dz, "paint")
     body.box(-10.5, MOLE_ROOF - 1, -6.5 + dz, 10.5, MOLE_ROOF, 12.5 + dz, "trim")
     canopy = m.bone("canopy", "body")
@@ -1532,6 +1543,7 @@ def mole_hull(m):
     canopy.box(-8.5, MOLE_CEILING - 1, -6.5 + dz, 8.5, MOLE_CEILING, -4.5 + dz, "brass")
     for x in (-4, 3):
         canopy.box(x, MOLE_SILL, -6.5 + dz, x + 1, MOLE_CEILING - 1, -5.5 + dz, "brass")
+    m.bone("seat_pilot", "body", (0, SEAT_FEET, MOLE_SEAT_Z))
     for side, x0, x1 in (("l", 10, 13), ("r", -13, -10)):
         tank = m.bone(f"tank_{side}", "body")
         tank.box(x0, 9, 0 + dz, x1, 15, 10 + dz, "tank")
@@ -1573,38 +1585,53 @@ def mole():
     return m
 
 
-# The Prospector's cab (#382, raised by #400 so the riders sit upright, feet on the pod's floor, like the Mole's): a solid lower hull to the
-# sill, a glazed cab with two seats in tandem to the deck, and the roof on the deck. The pilot sits at PROSPECTOR_SEAT_Z[0] and the navigator behind.
+def seat_back(body, x, z, width):
+    """A seat back behind the rider whose seat bone is at x and z, width pixels across, from the cab's floor to below the rider's head."""
+    body.box(x - width / 2, CAB_FLOOR, z + 2, x + width / 2, CAB_FLOOR + 11, z + 4, "steel")
+
+
+# The Prospector's cab (#382, raised by #400, seated by #1683 like the Mole's): the same tub in a hull as wide as the cab, and a
+# glazed cab to the deck with the roof on it. The pilot and the navigator sit side by side (#1684), the pilot on the left: the seats
+# are at PROSPECTOR_SEATS, (x, z) pixels, the pilot's first.
 PROSPECTOR_SILL = 17
-PROSPECTOR_SEAT_Z = (3.5, 14.5)
+PROSPECTOR_SEATS = ((7.5, 10), (-7.5, 10))
 PROSPECTOR_DECK = 33
 
 
 def prospector_body(m):
-    """The Capsule's family, longer and wider, with a cab: a bevelled lower hull to the sill, a glazed cab with two window bands, one for
-    each seat of the tandem, a deck and a roof with a hatch over each seat, side tanks under the windows, two stacks, a propeller on a
-    mast, the brow lamps on posts that stand on arms beside the cone, treads with four wheels, and a winch at the back with its cable
-    and hook."""
+    """The Capsule's family, longer and wider, with a cab: a bevelled lower hull to the cab's floor, a rim and a dash round the tub to
+    the sill, a glazed cab with one windscreen for each seat and two side windows a side, a deck and a roof with a hatch over each
+    seat, side tanks under the windows, two stacks, a propeller on a mast, the brow lamps on posts that stand on arms beside the cone,
+    treads with four wheels, and a winch at the back with its cable and hook."""
     sill, deck = PROSPECTOR_SILL, PROSPECTOR_DECK
     body = m.bone("body")
-    bevelled_box(body, -17, 9, -4, 17, 16, 21, 3)
-    body.box(-17, 16, -4, 17, sill, 21, "paint")
-    body.box(-17.5, 14, -4.5, 17.5, 15, 21.5, "trim")
+    bevelled_box(body, -17, 9, -4, 17, 16, 21, 3, core_top=CAB_FLOOR)
+    # The dash, the rim down each side and the back of the tub, each under the sill's plate where the hull had it.
+    body.box(-17, CAB_FLOOR, -1, 17, sill, 1, "paint")
+    body.box(-17, 16, -4, 17, sill, -1, "paint")
+    for x0, x1 in ((-17, -16), (16, 17)):
+        body.box(x0, CAB_FLOOR, 1, x1, sill, 15, "paint")
+    body.box(-17, CAB_FLOOR, 15, 17, sill, 18, "paint")
+    body.box(-17, 16, 18, 17, sill, 21, "paint")
+    # The trim round the hull, kept out of the tub.
+    body.box(-17.5, 14, -4.5, 17.5, 15, 1.5, "trim")
+    for x0, x1 in ((-17.5, -16.5), (16.5, 17.5)):
+        body.box(x0, 14, 1.5, x1, 15, 14.5, "trim")
+    body.box(-17.5, 14, 14.5, 17.5, 15, 21.5, "trim")
     # The back wall, a seat back for each seat, the deck and the roof.
     body.box(-17, sill, 19, 17, deck, 21, "paint")
-    for z in PROSPECTOR_SEAT_Z:
-        body.box(-6, sill, z + 4, 6, 30, z + 6, "steel")
+    for x, z in PROSPECTOR_SEATS:
+        seat_back(body, x, z, 8)
     body.box(-18, deck, -5, 18, deck + 1, 22, "trim")
     bevelled_box(body, -13, deck + 1, -1, 13, deck + 6, 18, 2)
     body.box(-14, 8, -2, 14, 9, 19, "iron")
     body.box(-10, 25, 21, 10, 31, 22, "grille")
     canopy = m.bone("canopy", "body")
-    # The pilot's pane faces front; each seat has a side window, and a pillar stands between the two.
+    # The windscreen faces front, split by a pillar between the two seats; each side has two windows, and a pillar stands between them.
     canopy.box(-14, sill, -5, 14, deck - 1, -4, "pane")
     canopy.box(-14, deck - 1, -5.5, 14, deck, -3.5, "brass")
     canopy.box(-14, sill - 1, -5.5, 14, sill, -3.5, "brass")
-    for x in (-5, 4):
-        canopy.box(x, sill, -5.5, x + 1, deck - 1, -4.5, "brass")
+    canopy.box(-0.5, sill, -5.5, 0.5, deck - 1, -4.5, "brass")
     for sx in (-1, 1):
         x0, x1 = (17, 18) if sx > 0 else (-18, -17)
         for z0, z1 in ((0, 7), (11, 18)):
@@ -1614,9 +1641,11 @@ def prospector_body(m):
         canopy.box(x0 - 0.5, sill, 7, x1 + 0.5, deck - 1, 11, "brass")
         canopy.box(x0 - 0.5, sill, -0.5, x1 + 0.5, deck - 1, 0.5, "brass")
         canopy.box(x0 - 0.5, sill, 17.5, x1 + 0.5, deck - 1, 18.5, "brass")
+    for (x, z), seat in zip(PROSPECTOR_SEATS, ("seat_pilot", "seat_navigator")):
+        m.bone(seat, "body", (x, SEAT_FEET, z))
     hatch = m.bone("hatch", "body")
-    hatch.box(-3, deck + 6, 2, 3, deck + 7, 7, "brass")
-    hatch.box(-3, deck + 6, 11, 3, deck + 7, 16, "brass")
+    for x, _ in PROSPECTOR_SEATS:
+        hatch.box(x - 3, deck + 6, 6.5, x + 3, deck + 7, 11.5, "brass")
     lamps = m.bone("lamps", "body")
     for sx in (-1, 1):
         # An arm bolted to the hull's side, and a post on its end that carries the lamp.
@@ -1665,7 +1694,7 @@ def prospector_body(m):
 
 
 def prospector():
-    """The Prospector: longer than the Mole with two seats in tandem, a wider cutter head and a winch on the back."""
+    """The Prospector: longer and wider than the Mole with two seats side by side, a wider cutter head and a winch on the back."""
     m = Model("prospector", bore=PROSPECTOR_BORE, height=PROSPECTOR_HEIGHT, texture=512)
     prospector_body(m)
     cone_mount(m, PROSPECTOR_RIG)

@@ -45,3 +45,5 @@ Builds on [ADR 0030](0030-art-direction-decisions.md) (GeckoLib pods) and [ADR 0
 - A new cutter is a bone set in the generator and a line in a look's map; a new chassis is a model, a texture, a look and an entry in `Chassis`.
 
 Amended by [ADR 0041](0041-pods-are-painted-per-charter-and-the-rotor-folds-out-to-fly.md): the look file has an optional `paint` key, and the hull is painted per charter.
+
+Amended by [ADR 0127](0127-riders-sit-in-a-tub-on-seat-bones-and-the-prospectors-crew-sit-side-by-side.md): the hull under the sill is a tub the riders sit in, each seat is a `seat_*` bone of the model, and the Prospector's two seats are side by side.
