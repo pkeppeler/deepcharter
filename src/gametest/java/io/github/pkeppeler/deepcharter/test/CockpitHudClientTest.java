@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
+import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -59,6 +60,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
@@ -71,6 +73,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -647,6 +651,43 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         && shown.fuel() == 50f);
     }
 
+    /** Long enough for several whoops at a tenth of the hull. */
+    private static final int ALARM_WINDOW_TICKS = 120;
+
+    /**
+     * #1664: in the blackout with a tenth of its hull the pod's alarm whoops once per {@link HullAlarm} interval, not
+     * twice: the signal decay's own cue no longer plays it.
+     */
+    private static void expectOneHullAlarmPerInterval(ClientGameTestContext context) {
+        Identifier alarm = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "alarm.hull_critical");
+        Set<SoundInstance> whoops = Collections.newSetFromMap(new ConcurrentHashMap<>());
+        SoundEventListener listener = (sound, events, range) -> {
+            if (alarm.equals(sound.getIdentifier())) {
+                whoops.add(sound);
+            }
+        };
+        int interval = context.computeOnClient(client -> {
+            PodEntity shown = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+            if (SignalDecay.intensity(shown) < 1) {
+                throw new AssertionError("the pod left the blackout before the alarm was counted");
+            }
+            return HullAlarm.intervalTicks(
+                            shown.hull(), shown.maxHull(), CockpitLook.current().hullLowFraction())
+                    .orElseThrow(() -> new AssertionError("a tenth of the hull is not low"));
+        });
+        context.runOnClient(client -> client.getSoundManager().addListener(listener));
+        try {
+            context.waitTicks(ALARM_WINDOW_TICKS); // tick-wait: a pace is whoops per fixed span
+        } finally {
+            context.runOnClient(client -> client.getSoundManager().removeListener(listener));
+        }
+        int expected = ALARM_WINDOW_TICKS / interval;
+        if (whoops.size() < expected - 1 || whoops.size() > expected + 1) {
+            throw new AssertionError("In the blackout the hull alarm whoops once every " + interval + " ticks, about "
+                    + expected + " times in " + ALARM_WINDOW_TICKS + ", got " + whoops.size());
+        }
+    }
+
     /**
      * The signal decay (#502) in the last slabs of layer 1: the gauges and the scanner's window are the dead colour, the fuel lamp and the alert lamp that the stranded pod would
      * light are dark, the plate is the one tag line that says something is on the line, and the altimeter is gone; and the hull lamp, the pod's real hull state, is still lit in
@@ -750,6 +791,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     + Integer.toHexString(look.offColor() & 0xFFFFFF) + "), got the lamps "
                     + Arrays.stream(lampColors).mapToObj(Integer::toHexString).toList());
         }
+        expectOneHullAlarmPerInterval(context);
         // A console of tier 2 is read from the synced parts: the pod climbs to the edge of its band and reads less
         // decay than the stock console does there.
         double stock = context.computeOnClient(

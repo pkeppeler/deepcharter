@@ -12,13 +12,12 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 
 /**
  * Sounds the low-hull alarm (#1664) for the pilot of a pod whose hull is at or under the share the hull gauge warns
- * from ({@link CockpitLook#hullLowFraction}), so the sound and the gauge turn together. It sounds on the first low tick
- * and then at the pace {@link HullAlarm} sets, quicker as the hull empties, near a layer floor or not: the signal decay
- * takes the readouts, never this.
+ * from ({@link CockpitLook#hullLowFraction}), so the sound and the gauge turn together, at the pace {@link HullAlarm}
+ * sets, quicker as the hull empties, near a layer floor or not: the signal decay takes the readouts, never this. It
+ * plays at the UI volume the fuel alarms play at.
  */
 public final class HullAlarmCue {
-    private static int sinceWhoop;
-    private static boolean sounding;
+    private static final HullAlarm.Pacer PACER = new HullAlarm.Pacer();
 
     private HullAlarmCue() {}
 
@@ -33,13 +32,7 @@ public final class HullAlarmCue {
                 ? HullAlarm.intervalTicks(
                         pod.hull(), pod.maxHull(), CockpitLook.current().hullLowFraction())
                 : OptionalInt.empty();
-        if (interval.isEmpty()) {
-            sounding = false;
-            return;
-        }
-        if (!sounding || ++sinceWhoop >= interval.getAsInt()) {
-            sounding = true;
-            sinceWhoop = 0;
+        if (PACER.tick(interval)) {
             client.getSoundManager().play(SimpleSoundInstance.forUI(DeepSound.ALARM_HULL_CRITICAL.event(), 1.0f));
         }
     }

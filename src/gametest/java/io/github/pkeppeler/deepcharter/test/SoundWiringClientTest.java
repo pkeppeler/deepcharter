@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -323,25 +324,39 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                             && client.player.getVehicle() instanceof PodEntity pod
                             && SignalDecay.intensity(pod) == 0
                             && heard.count("alarm.hull_critical") > 0);
-            // Nearly empty, it keeps sounding (HullAlarmTest pins the pace and the edge at the low fraction).
-            long hullAlarms = heard.count("alarm.hull_critical");
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
-                            .setHull(1f));
+            // A lower hull whoops more often: count the whoops over one window nearly empty and one just under the
+            // line (HullAlarmTest pins the pace and the edge at the low fraction).
+            long nearlyEmpty = whoopsOver(context, singleplayer, scene, heard, 0.01f);
+            long justUnder = whoopsOver(context, singleplayer, scene, heard, 0.29f);
+            require(
+                    nearlyEmpty > justUnder && justUnder > 0,
+                    "over " + WHOOP_WINDOW_TICKS + " ticks the hull alarm whooped " + nearlyEmpty
+                            + " times nearly empty and " + justUnder + " times just under the line");
+            // A restored hull silences it.
+            setHull(context, singleplayer, scene, 1f);
+            requireSilent(context, heard, "the hull restored");
+            // So does leaving the seat with the hull still low.
+            setHull(context, singleplayer, scene, 0.1f);
+            long beforeLeaving = heard.count("alarm.hull_critical");
             await(
                     context,
                     heard,
-                    "alarm.hull_critical at a nearly empty hull",
-                    client -> heard.count("alarm.hull_critical") > hullAlarms);
-            singleplayer.getServer().runOnServer(server -> {
-                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
-                pod.setHull(pod.maxHull());
-            });
+                    "alarm.hull_critical at a tenth of the hull",
+                    client -> heard.count("alarm.hull_critical") > beforeLeaving);
             singleplayer
                     .getServer()
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().stopRiding());
+            await(
+                    context,
+                    heard,
+                    "the pilot out of the seat",
+                    client -> client.player != null && client.player.getVehicle() == null);
+            requireSilent(context, heard, "the pilot out of the seat at a tenth of the hull");
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+                pod.setHull(pod.maxHull());
+            });
 
             // A terminal: music while it is open, letters while it types, and a sound for a sale, an error and
             // a purchase.
@@ -466,6 +481,46 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                 context.runOnClient(client -> client.getMusicManager().stopPlaying());
             }
         }
+    }
+
+    /** Long enough for a few whoops at the slowest pace and more at the fastest. */
+    private static final int WHOOP_WINDOW_TICKS = 120;
+    /** Longer than the slowest pace, so a whoop that should not play would. */
+    private static final int SILENT_TICKS = HullAlarm.SLOW_TICKS + 8;
+
+    /** Sets the pod's hull to {@code share} of its most and waits until the client reads it. */
+    private static void setHull(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Scene scene, float share) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+            pod.setHull(pod.maxHull() * share);
+        });
+        ClientWait.until(
+                context,
+                "the client reads the hull at " + share,
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && Math.abs(pod.hull() - pod.maxHull() * share) < 0.01f);
+    }
+
+    /** The hull alarm's whoops over {@link #WHOOP_WINDOW_TICKS}, once the client reads the hull at {@code share}. */
+    private static long whoopsOver(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            Scene scene,
+            Heard heard,
+            float share) {
+        setHull(context, singleplayer, scene, share);
+        long before = heard.count("alarm.hull_critical");
+        context.waitTicks(WHOOP_WINDOW_TICKS); // tick-wait: a pace is whoops per fixed span, so the span is waited out
+        return heard.count("alarm.hull_critical") - before;
+    }
+
+    private static void requireSilent(ClientGameTestContext context, Heard heard, String when) {
+        long before = heard.count("alarm.hull_critical");
+        context.waitTicks(SILENT_TICKS); // tick-wait: an absence has nothing to await, so it is given time to fail
+        long after = heard.count("alarm.hull_critical");
+        require(after == before, "the hull alarm whooped " + (after - before) + " times with " + when);
     }
 
     private record Scene(BlockPos processor, BlockPos pump, int podId) {}

@@ -3,7 +3,10 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
+import java.util.function.IntFunction;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -90,6 +93,71 @@ public class HullAlarmTest {
                 HullAlarm.intervalTicks(0f, MAX, 0).equals(OptionalInt.of(HullAlarm.FAST_TICKS)),
                 "a pack that warns only at 0 gets no fast alarm at an empty hull");
         expect(helper, HullAlarm.intervalTicks(1f, MAX, 0).isEmpty(), "a pack that warns only at 0 alarms at 1%%");
+        helper.succeed();
+    }
+
+    /** The ticks a whoop plays on, over {@code ticks} ticks of a pacer fed {@code interval} each tick. */
+    private static List<Integer> whoops(HullAlarm.Pacer pacer, int ticks, IntFunction<OptionalInt> interval) {
+        List<Integer> at = new ArrayList<>();
+        for (int tick = 0; tick < ticks; tick++) {
+            if (pacer.tick(interval.apply(tick))) {
+                at.add(tick);
+            }
+        }
+        return at;
+    }
+
+    @GameTest
+    public void theAlarmWhoopsAtOnceAndThenAtItsPace(GameTestHelper helper) {
+        int window = 240;
+        OptionalInt nearlyEmpty = interval(1f);
+        OptionalInt justUnder = interval(24f);
+        List<Integer> fast = whoops(new HullAlarm.Pacer(), window, tick -> nearlyEmpty);
+        List<Integer> slow = whoops(new HullAlarm.Pacer(), window, tick -> justUnder);
+        expect(helper, fast.getFirst() == 0, "the first low tick does not whoop: %s", fast);
+        expect(helper, slow.getFirst() == 0, "the first low tick does not whoop: %s", slow);
+        int fastCount = 1 + (window - 1) / nearlyEmpty.orElseThrow();
+        int slowCount = 1 + (window - 1) / justUnder.orElseThrow();
+        expect(
+                helper,
+                fast.size() == fastCount,
+                "at 1%% hull, %s whoops in %s ticks, not %s",
+                fast.size(),
+                window,
+                fastCount);
+        expect(
+                helper,
+                slow.size() == slowCount,
+                "at 24%% hull, %s whoops in %s ticks, not %s",
+                slow.size(),
+                window,
+                slowCount);
+        expect(helper, fast.size() > slow.size(), "a lower hull whoops no more often: %s against %s", fast, slow);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aHullHoveringAtTheLineWaitsTheShortestGap(GameTestHelper helper) {
+        OptionalInt atLine = interval(25f);
+        List<Integer> at = whoops(new HullAlarm.Pacer(), 240, tick -> tick % 2 == 0 ? atLine : OptionalInt.empty());
+        expect(helper, !at.isEmpty(), "a hull hovering at the line never whoops");
+        for (int i = 1; i < at.size(); i++) {
+            expect(
+                    helper,
+                    at.get(i) - at.get(i - 1) >= HullAlarm.FAST_TICKS,
+                    "two whoops %s ticks apart while hovering at the line, under %s: %s",
+                    at.get(i) - at.get(i - 1),
+                    HullAlarm.FAST_TICKS,
+                    at);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theAlarmStopsWhenTheHullIsNoLongerLow(GameTestHelper helper) {
+        OptionalInt low = interval(5f);
+        List<Integer> at = whoops(new HullAlarm.Pacer(), 240, tick -> tick < 40 ? low : OptionalInt.empty());
+        expect(helper, !at.isEmpty() && at.getLast() < 40, "the alarm whooped after the hull was restored: %s", at);
         helper.succeed();
     }
 }
