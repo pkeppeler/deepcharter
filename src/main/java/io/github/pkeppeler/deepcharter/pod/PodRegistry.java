@@ -21,15 +21,23 @@ public final class PodRegistry {
     /** How far a rider hangs below its seat (the player's vehicle attachment), so a seat this high puts its rider's feet on the pod's floor. */
     private static final double SEAT_HEIGHT = 0.6;
 
-    /** Seats are Java, not look data, because the server places passengers and a dedicated server has no models. Offsets: {@code PodSeatsClientTest} and ADR 0040. */
-    private static final List<Vec3> MOLE_SEATS = List.of(new Vec3(0, SEAT_HEIGHT, -5 / 16.0));
+    /** How high, in model pixels, a seated rider's feet are: its hips are 11.25 above them, on the cab's floor at 13 (#1683). */
+    private static final double SEAT_FEET = 2.5;
 
-    private static final List<Vec3> PROSPECTOR_SEATS =
-            List.of(new Vec3(0, SEAT_HEIGHT, -3.5 / 16.0), new Vec3(0, SEAT_HEIGHT, -14.5 / 16.0));
+    /**
+     * Seats are Java, not look data, because the server places passengers and a dedicated server has no models. Each one is the
+     * {@code seat_*} bone of the chassis model, in blocks: the rider's feet sit at the bone's pivot, {@link #SEAT_FEET} up, so its hips
+     * rest on the cab's floor, and far enough back that its legs end under the dash (#1683). {@code PodSeatsClientTest} holds the two
+     * together; ADR 0040 and ADR 0127.
+     */
+    private static final List<Vec3> MOLE_SEATS = List.of(seat(0, 9));
+
+    /** The pilot on the left and the navigator on the right, side by side in one wide cab (#1684). */
+    private static final List<Vec3> PROSPECTOR_SEATS = List.of(seat(7.5, 10), seat(-7.5, 10));
 
     // The rider sits inside the cab. Updates every tick because pods move fast.
     public static final EntityType<PodEntity> POD = register(id("pod"), Chassis.MOLE, MOLE_SEATS);
-    // The pilot sits ahead of the navigator, in tandem.
+    // The pilot and the navigator sit side by side.
     public static final EntityType<PodEntity> PROSPECTOR =
             register(id("prospector"), Chassis.PROSPECTOR, PROSPECTOR_SEATS);
 
@@ -91,6 +99,11 @@ public final class PodRegistry {
             }
         }
         throw new IllegalArgumentException("no pod entity type for the chassis " + chassis.id());
+    }
+
+    /** The seat whose bone pivot is at {@code x} and {@code z} pixels in the model, which faces -z: a passenger attachment, in blocks, facing +z. */
+    private static Vec3 seat(double x, double z) {
+        return new Vec3(x / 16, SEAT_FEET / 16 + SEAT_HEIGHT, -z / 16);
     }
 
     private static Identifier id(String path) {
