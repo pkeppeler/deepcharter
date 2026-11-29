@@ -274,7 +274,7 @@ public class RepairStationTest {
             PodEntity pod = station.pod();
             expectRefused(helper, serviceEngine(station), "servicing a clean engine");
 
-            EngineSoot.refuelled(pod, 12f, 1f);
+            EngineSoot.refuelled(pod, 12f, 1f, Identifier.withDefaultNamespace("charcoal"));
             EngineSoot.burned(pod, 8f);
             EngineSoot.flush(pod);
             long cost = EngineSoot.serviceCost(pod);
@@ -304,7 +304,7 @@ public class RepairStationTest {
     public void serviceEngineClearsTheWholeLitresTheAccountPaysForAndRefusesWhenItPaysForNone(GameTestHelper helper) {
         withStation(helper, station -> {
             PodEntity pod = station.pod();
-            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(13f, 0f, 0f)));
+            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(13f, 0f, 0f, Optional.empty())));
             fund(helper, station, 35);
             expectDone(helper, serviceEngine(station), "a part service from $35");
             expectAccount(helper, station, 5, "$35 buys 3 L at $10");

@@ -48,6 +48,9 @@ public class TerminalWaresTest {
             Map.entry(
                     "hangar_console/scrap_wreck",
                     "takes the player's own wreck apart into its parts and hold, for no money either way"),
+            Map.entry(
+                    "hangar_console/move_parts",
+                    "moves the charter's own parts between two of its pods, for no money either way"),
             Map.entry("ore_processor/sell_cargo", "the terminal buys the player's ore"),
             Map.entry("ore_processor/sell_inventory", "the terminal buys the player's ore"),
             Map.entry("ore_processor/fuse_spoil", "turns spoil the player brings into ore, nothing is bought"),

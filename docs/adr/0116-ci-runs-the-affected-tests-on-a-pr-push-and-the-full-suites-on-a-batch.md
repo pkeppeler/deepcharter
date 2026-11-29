@@ -4,6 +4,8 @@ status: accepted
 
 # CI runs the affected tests on a PR push and the full suites on a batch
 
+Amended 2026-11-28 (#1721) by [ADR 0122](0122-a-pr-push-selects-the-gametests-its-changed-members-reach.md): a change reaches tests by the member names it touched, a hub and a test pass nothing on, a change is followed one game class deep, and init code, lang keys and assets are narrowed instead of running everything. The entry-point and mixin-reach rules below are replaced; a changed mixin still runs everything.
+
 Issue #1592, part 2 of #1574. [ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md) cut every suite into shards that fit five minutes: 29 client shards, 16 server shards, 8 tool-test parts, a compile job each for CI and the client suite, and the aggregates, about 50 jobs. Run on every PR push, that is more than the account's concurrent-job cap allows more than one PR at a time, and most pushes change one class.
 
 ## Decision
@@ -49,7 +51,7 @@ GitHub's usage-limits table allows 20 concurrent jobs on the Free plan, 40 on Pr
 | Run | Jobs | Peak at once |
 | --- | --- | --- |
 | Full `CI` (batch) | plan, compile, 7 tool parts and 3 gate-check jobs, 16 server shards, checks, aggregates | about 10 (shards in waves of 6) |
-| Full `Client tests` (batch) | changes, compile, 34 client shards, aggregate | 10 (waves of 10) |
+| Full `Client tests` (batch) | changes, compile, 36 client shards, aggregate | 10 (waves of 10) |
 | PR tier, one class changed | plan, 7 tool parts, 3 gate-check jobs, `build-checks` and 1 server shard, each compiling for itself (no compile job), aggregates; the client suite's changes job and the shards its classes reach | about 14 |
 | PR tier, docs or tools only | plan and the 7 tool parts, aggregates: no Gradle job | about 8 |
 

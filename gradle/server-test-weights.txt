@@ -34,6 +34,8 @@ BoltDriverTest 21
 BoreBotTest 1
 BreachCrossingTest 8
 BreachCrustMoversTest 14
+# BurningFuelTest: not yet measured (#1438). Five default-environment tests, beside FuelPumpTest's 22 at 4; refresh from CI.
+BurningFuelTest 1
 CampaignAtmosphereTest 5
 CampaignContentTest 12
 CampaignCostTest 15
@@ -106,6 +108,7 @@ LightSyncSafetyNetTest 28
 LootTableDropsTest 2
 M2SliceTest 1
 MockPlayersTest 3
+MovePartsTest 2
 NoVanillaAdvancementsTest 1
 NotesTest 4
 ObtainableItemsTest 1

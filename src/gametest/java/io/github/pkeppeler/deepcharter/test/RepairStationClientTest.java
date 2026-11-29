@@ -145,8 +145,10 @@ public class RepairStationClientTest implements FabricClientGameTest {
     private static void setSoot(TestSingleplayerContext singleplayer, Scene scene, float litres) {
         singleplayer
                 .getServer()
-                .runOnServer(server ->
-                        scene.pod().setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(litres, 0f, 0f))));
+                .runOnServer(server -> scene.pod()
+                        .setAttached(
+                                EngineSoot.STATE,
+                                Versioned.of(new EngineSoot.State(litres, 0f, 0f, Optional.empty()))));
     }
 
     /** Every row's label, scrolling the list through. */

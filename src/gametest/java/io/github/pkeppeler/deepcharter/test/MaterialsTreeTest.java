@@ -34,12 +34,14 @@ import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for #1378: the total-materials breakdown of a known recipe. The recipes are built by hand as the client's recipe book
- * would hold them and resolved through {@link KnownRecipe#of}, so a tag cell holds exactly the members the world yields. The tree follows
- * only the recipes it is given (the charter's known ones), crafts an intermediate as often as the need takes, rounding up, feeds a later
- * need from what an earlier craft made too many of, does not follow a recipe that undoes another (ingots from an iron block, or round a longer loop) or salvages worn gear,
- * stops at an item already being made further up, takes the tag member the player holds most of, and takes what the player
- * holds before it breaks anything down.
+ * Server GameTests for #1378: the total-materials breakdown of a known recipe. The recipes are built by hand as the
+ * client's recipe book would hold them and resolved through {@link KnownRecipe#of}, so a tag cell holds exactly the
+ * members the world yields. The tree follows only the recipes it is given (the charter's known ones), crafts an
+ * intermediate as often as the need takes, rounding up, feeds a later need from what an earlier craft made too many of,
+ * does not follow a recipe that undoes another (ingots from an iron block, or round a longer loop) or salvages worn
+ * gear, stops at an item already being made further up, takes the tag member the player holds most of, and takes what
+ * the player holds before it breaks anything down. A dense tangle of recipes is cut short at the tree's node budget,
+ * and the rows left unbroken are marked (#1419).
  */
 public class MaterialsTreeTest {
     private static final SlotDisplay PLANKS = item(Items.OAK_PLANKS);
@@ -588,6 +590,169 @@ public class MaterialsTreeTest {
         expectMaterials(helper, tree, "the head is made from the first loop item", loop.getFirst(), 1, 0);
         expect(helper, node(helper, tree, head).recipe() == recipes.get(1), "the head is made by its recipe");
         helper.succeed();
+    }
+
+    /** The tree's nodes, the root's included. */
+    private static int size(Node node) {
+        int size = 1;
+        for (Node child : node.children()) {
+            size += size(child);
+        }
+        return size;
+    }
+
+    /**
+     * A dense tangle of {@code items}, each made by its first recipe from the two before it: the first three are base
+     * materials, and each other item has two recipes of two cells, each cell taking either of two of the three items
+     * before it. Unfolded, the tree of item i has a node for every path down, 2 * Fibonacci(i) - 1 of them.
+     */
+    private static Function<Item, List<KnownRecipe>> tangle(GameTestHelper helper, List<Item> items) {
+        List<KnownRecipe> recipes = new ArrayList<>();
+        for (int i = 3; i < items.size(); i++) {
+            SlotDisplay near = either(items.get(i - 1), items.get(i - 2));
+            SlotDisplay far = either(items.get(i - 2), items.get(i - 3));
+            SlotDisplay skip = either(items.get(i - 1), items.get(i - 3));
+            recipes.add(recipe(helper, items.get(i), 1, near, far));
+            recipes.add(recipe(helper, items.get(i), 1, skip, far));
+        }
+        return known(recipes.toArray(KnownRecipe[]::new));
+    }
+
+    private static SlotDisplay either(Item first, Item second) {
+        return new SlotDisplay.Composite(List.of(item(first), item(second)));
+    }
+
+    /** Items in the dense tangle: unfolded, the tree of its last item has 8,361 nodes. */
+    private static final int TANGLE_ITEMS = 20;
+
+    /**
+     * Well above the tree's node budget, which lets the crafts under way finish their cells; far below the unfolded
+     * tree.
+     */
+    private static final int TANGLE_MAX_NODES = 1_000;
+
+    @GameTest
+    public void aDenseRecipeTangleKeepsTheTreeSmall(GameTestHelper helper) {
+        List<Item> items = BuiltInRegistries.ITEM.stream()
+                .filter(item -> ObtainableItems.isObtainable(item.getDefaultInstance()))
+                .limit(TANGLE_ITEMS)
+                .toList();
+        Function<Item, List<KnownRecipe>> known = tangle(helper, items);
+        MaterialsTree tree = MaterialsTree.of(known.apply(items.getLast()).getFirst(), known, stock());
+        expect(
+                helper,
+                size(tree.root()) <= TANGLE_MAX_NODES,
+                "a tangle of %s items builds a tree of %s nodes",
+                TANGLE_ITEMS,
+                size(tree.root()));
+        expect(helper, tree.cut(), "the tree says it was cut short");
+        expect(
+                helper,
+                tree.headingKey().equals("deepcharter.catalogue.materials.cut"),
+                "the heading says the totals are partial, got %s",
+                tree.headingKey());
+        // With nothing held, a material a known recipe makes is listed only because the tree stopped short of it.
+        expect(
+                helper,
+                tree.materials().stream()
+                        .allMatch(material ->
+                                material.cut() == !known.apply(material.item()).isEmpty()),
+                "exactly the rows not broken down are marked, got %s",
+                tree.materials());
+        expect(
+                helper,
+                tree.materials().stream()
+                        .allMatch(material -> material.figures()
+                                .equals((material.cut() ? MaterialsTree.MARK : "") + material.have() + "/"
+                                        + material.need())),
+                "a marked row leads with the mark, got %s",
+                tree.materials().stream().map(Material::figures).toList());
+
+        // A small tangle breaks down in full: items 2 and 1 are needed 8 and 5 times (Fibonacci numbers).
+        List<Item> few = items.subList(0, 8);
+        Function<Item, List<KnownRecipe>> knownFew = tangle(helper, few);
+        MaterialsTree whole = MaterialsTree.of(knownFew.apply(few.getLast()).getFirst(), knownFew, stock());
+        expect(helper, !whole.cut(), "a small tangle is not cut short, got %s", whole.materials());
+        expect(
+                helper,
+                whole.headingKey().equals("deepcharter.catalogue.materials"),
+                "a whole tree has the plain heading, got %s",
+                whole.headingKey());
+        expect(
+                helper,
+                whole.materials().stream()
+                        .noneMatch(material -> material.figures().startsWith(MaterialsTree.MARK)),
+                "a whole tree marks no row, got %s",
+                whole.materials().stream().map(Material::figures).toList());
+        expectMaterials(helper, whole, "a small tangle down to its base materials", few.get(2), 8, 0, few.get(1), 5, 0);
+        MaterialsTree held = MaterialsTree.of(
+                knownFew.apply(few.getLast()).getFirst(),
+                knownFew,
+                stock(few.get(0), 64, few.get(1), 64, few.get(2), 64));
+        expect(
+                helper,
+                held.headingKey().equals("deepcharter.catalogue.materials.all")
+                        && held.materials().stream().allMatch(held::held),
+                "a whole tree held in full says so and shows every row held, got %s: %s",
+                held.headingKey(),
+                held.materials());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aCutTreeTakesFromStockAndShowsNoRowHeld(GameTestHelper helper) {
+        List<Item> obtainable = BuiltInRegistries.ITEM.stream()
+                .filter(item -> ObtainableItems.isObtainable(item.getDefaultInstance()))
+                .limit(TANGLE_ITEMS + 3)
+                .toList();
+        List<Item> items = obtainable.subList(0, TANGLE_ITEMS);
+        Item cutItem = obtainable.get(TANGLE_ITEMS);
+        Item base = obtainable.get(TANGLE_ITEMS + 1);
+        Item shown = obtainable.get(TANGLE_ITEMS + 2);
+        // The tangle's last item comes first (three are needed), so the budget runs out before two further rows:
+        // an item a known recipe makes, one of them held, and a base material, also held.
+        KnownRecipe top = recipe(
+                helper,
+                shown,
+                1,
+                item(items.getLast()),
+                item(items.getLast()),
+                item(items.getLast()),
+                item(cutItem),
+                item(cutItem),
+                item(base));
+        KnownRecipe makeCut = recipe(helper, cutItem, 1, item(items.getFirst()));
+        Function<Item, List<KnownRecipe>> tangled = tangle(helper, items);
+        Function<Item, List<KnownRecipe>> known =
+                item -> item == shown ? List.of(top) : item == cutItem ? List.of(makeCut) : tangled.apply(item);
+        MaterialsTree tree = MaterialsTree.of(top, known, stock(cutItem, 1, base, 1));
+        expect(helper, tree.cut(), "the tree says it was cut short");
+        Node cutNode = node(helper, tree, cutItem);
+        expect(
+                helper,
+                cutNode.cut() && cutNode.fromStock() == 1 && cutNode.missing() == 1,
+                "a cut node still takes the one held, got %s",
+                cutNode);
+        Material cutRow = material(helper, tree, cutItem);
+        expect(
+                helper,
+                cutRow.cut() && cutRow.have() == 1 && cutRow.need() == 2 && cutRow.shortBy() == 1,
+                "the cut row counts the held one in its need, got %s",
+                cutRow);
+        Material baseRow = material(helper, tree, base);
+        expect(
+                helper,
+                baseRow.shortBy() == 0 && !tree.held(baseRow),
+                "a row the player holds is not shown held in a cut tree, got %s",
+                baseRow);
+        helper.succeed();
+    }
+
+    private static Material material(GameTestHelper helper, MaterialsTree tree, Item item) {
+        return tree.materials().stream()
+                .filter(material -> material.item() == item)
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "no row for %s: %s", item, tree.materials()));
     }
 
     @GameTest
