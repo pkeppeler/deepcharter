@@ -21,14 +21,14 @@ public final class PodRegistry {
     /** How far a rider hangs below its seat (the player's vehicle attachment), so a seat this high puts its rider's feet on the pod's floor. */
     private static final double SEAT_HEIGHT = 0.6;
 
-    /** How high, in model pixels, a seated rider's feet are: its hips are 11.25 above them, on the cab's floor at 13 (#1683). */
+    /** A seated rider's feet, in model pixels up: its hips, 11.25 higher, rest on the cab's floor (#1683). */
     private static final double SEAT_FEET = 2.5;
 
     /**
-     * Seats are Java, not look data, because the server places passengers and a dedicated server has no models. Each one is the
-     * {@code seat_*} bone of the chassis model, in blocks: the rider's feet sit at the bone's pivot, {@link #SEAT_FEET} up, so its hips
-     * rest on the cab's floor, and far enough back that its legs end under the dash (#1683). {@code PodSeatsClientTest} holds the two
-     * together; ADR 0040 and ADR 0127.
+     * Seats are Java, not look data, because the server places passengers and a dedicated server has no models. Each
+     * one is the {@code seat_*} bone of the chassis model, in blocks: the rider's feet sit at the bone's pivot, which is
+     * {@link #SEAT_FEET} up, so its hips rest on the cab's floor, and far enough back that its legs end under the dash.
+     * {@code PodSeatsClientTest} holds the two together; ADR 0040 and ADR 0127.
      */
     private static final List<Vec3> MOLE_SEATS = List.of(seat(0, 9));
 
@@ -101,7 +101,10 @@ public final class PodRegistry {
         throw new IllegalArgumentException("no pod entity type for the chassis " + chassis.id());
     }
 
-    /** The seat whose bone pivot is at {@code x} and {@code z} pixels in the model, which faces -z: a passenger attachment, in blocks, facing +z. */
+    /**
+     * The seat whose bone pivot is at {@code x} and {@code z} pixels in the model, which faces -z: a passenger
+     * attachment, in blocks, facing +z.
+     */
     private static Vec3 seat(double x, double z) {
         return new Vec3(x / 16, SEAT_FEET / 16 + SEAT_HEIGHT, -z / 16);
     }

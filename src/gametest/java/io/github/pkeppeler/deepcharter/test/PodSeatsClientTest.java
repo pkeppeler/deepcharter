@@ -33,11 +33,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Client GameTest for #382, #400, #1683 and #1684: each rider sits upright inside the cab. It pins the seat offsets of each chassis to
- * literal values (the Prospector has two, side by side), holds each to the {@code seat_*} bone of the chassis model, seats real riders
- * in each pod and holds them against the cab of the pod's own model: a rider's feet are not below the pod's floor, its head is inside
- * the cab's window band, its head and body touch no cube of the model (so no hull cuts through a rider), the camera at its eye keeps
- * clear of every cube (so no pitch looks from inside a hull face), and it looks ahead through a pane at the cutter.
+ * Client GameTest for #382, #400, #1683 and #1684: each rider sits upright inside the cab. It pins the seat offsets of
+ * each chassis to literal values (the Prospector has two, side by side), holds each to the {@code seat_*} bone of the
+ * chassis model, seats real riders in each pod and holds them against the cab of the pod's own model: a rider's feet
+ * are not below the pod's floor, its head is inside the cab's window band, its head and body touch no cube of the model
+ * (so no hull cuts through a rider), the camera at its eye keeps clear of every cube (so no pitch looks from inside a
+ * hull face), and it looks ahead through a pane at the cutter.
  */
 public class PodSeatsClientTest implements FabricClientGameTest {
     private static final double TOLERANCE = 1e-6;
@@ -53,14 +54,18 @@ public class PodSeatsClientTest implements FabricClientGameTest {
     private static final double HEAD_TOP = 1.875;
     private static final double HEAD_HALF_WIDTH = 3.75;
     /**
-     * The player's body, in blocks above the feet (the hips to the shoulders), and its half width and half depth in pixels, facing ahead
-     * as a rider sits to drive. The legs are not held: they run forward from the hips, on the cab's floor and under the dash.
+     * The player's body, in blocks above the feet (the hips to the shoulders), and its half width and half depth in
+     * pixels, facing ahead as a rider sits to drive. The legs are not held: they run forward from the hips, on the
+     * cab's floor and under the dash.
      */
     private static final double BODY_BOTTOM = 0.703;
 
     private static final double BODY_HALF_WIDTH = 3.75;
     private static final double BODY_HALF_DEPTH = 1.875;
-    /** How far a rider hangs below its seat: the player's vehicle attachment, in blocks. A seat bone's pivot is the rider's feet. */
+    /**
+     * How far a rider hangs below its seat: the player's vehicle attachment, in blocks. A seat bone's pivot is the
+     * rider's feet.
+     */
     private static final double HANG = 0.6;
     /** A pane is a sheet: a cube no thicker than this and at least {@link #PANE_MIN_SIDE} across the other two ways. */
     private static final double PANE_THICKNESS = 1;
@@ -68,10 +73,11 @@ public class PodSeatsClientTest implements FabricClientGameTest {
     private static final double PANE_MIN_SIDE = 8;
 
     /**
-     * The seats of each chassis, pilot first, in blocks from the pod's feet with +z the way the pod faces: the bottom of the seat. A
-     * literal, so a change to a seat is a change to this test. Every seat is 0.6 above the rider's feet, which is how far a rider hangs
-     * below its seat, and the feet are 2.5 pixels up, so the hips rest on the cab's floor. The Mole's pilot sits 9 pixels back of its
-     * middle; the Prospector's two sit 10 back, the pilot 7.5 pixels to the left and the navigator 7.5 to the right.
+     * The seats of each chassis, pilot first, in blocks from the pod's feet with +z the way the pod faces: the bottom
+     * of the seat. A literal, so a change to a seat is a change to this test. Every seat is 0.6 above the rider's feet,
+     * which is how far a rider hangs below its seat, and the feet are 2.5 pixels up, so the hips rest on the cab's
+     * floor. The Mole's pilot sits 9 pixels back of its middle; the Prospector's two sit 10 back, the pilot 7.5 pixels
+     * to the left and the navigator 7.5 to the right.
      */
     private static final Map<Chassis, List<Vec3>> SEATS = Map.of(
             Chassis.MOLE, List.of(new Vec3(0, 0.75625, -0.5625)),

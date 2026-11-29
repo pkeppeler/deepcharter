@@ -29,11 +29,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "pilot-in-canopy" for #382 and #400 (the Mole is 2.9 tall, so the pilot sits upright), #1683 (each rider sits in
- * the cab, not cut by the hull) and #1684 (the Prospector's crew side by side), in a stone hall that light blocks fill with full light.
- * For each pod: three stills from outside (a three-quarter view from the front, one close from the side and one level broadside),
- * where a mock pilot, and for the Prospector a mock navigator beside it, show through the panes and not over the roof; then the real player pilots the pod, and first person looks ahead, down and up, which
- * frames the canopy, the sill and the cutter, and never looks from inside the hull.
+ * Evidence scenario "pilot-in-canopy" for #382 and #400 (the Mole is 2.9 tall, so the pilot sits upright), #1683 (each
+ * rider sits in the cab, not cut by the hull) and #1684 (the Prospector's crew side by side), in a stone hall that
+ * light blocks fill with full light. For each pod: three stills from outside (a three-quarter view from the front, one
+ * close from the side and one level broadside), where a mock pilot, and for the Prospector a mock navigator beside it,
+ * show through the panes and not over the roof; then the real player pilots the pod, and first person looks ahead, down
+ * and up, which frames the canopy, the sill and the cutter, and never looks from inside the hull.
  */
 public class PilotInCanopyScenario extends EvidenceScenario {
     private static final int X = 1500;
