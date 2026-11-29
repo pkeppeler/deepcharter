@@ -25,7 +25,7 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 - Cicatrium has no use but sale now. It stays in the ore tables for SPEC's later catalysts (every couple of component tiers).
 - Saved hangars keep an `advanced` list from before; it is ignored on load and dropped on the next save (a GameTest pins it).
 
-**What the player is told.** The console lists both prices ("RESTORE PRICES: MOLE $100, PROSPECTOR $2,500 AND 1 EINSTEINIUM"). A refusal short of the ore names where to get it ("You need 1 Einsteinium in your pack: the locker in her bay holds one, or buy it at the repair station"); short of the money and the ore together, one line names both. The confirmation names what it took ("Wreck restored for $2,500 and 1 Einsteinium").
+**What the player is told.** The console lists both prices ("RESTORE PRICES: MOLE $100, PROSPECTOR $2,500 AND 1 EINSTEINIUM"). A refusal short of the ore names where to get it ("Need 1 Einsteinium: her bay's locker has one, or the repair station sells it"); short of the money and the ore together, one line names both ("Needs $2,500 and 1 Einsteinium; her bay's locker has the Einsteinium"). Both fit the action bar at the 427-wide GUI, which does not wrap. The confirmation names what it took ("Wreck restored for $2,500 and 1 Einsteinium").
 
 **Knobs.** `HangarTuning.RestoreCost` (money, an optional `Catalyst` of ore, count and the station's price, the transmission). The locker's Einsteinium pool in `wreck_locker.json`. `LootTableDropsTest` fails if the locker's Einsteinium stops matching the Prospector restore's catalyst; `EconomyAffordabilityTest` if the station's price falls to the ore's value.
 
