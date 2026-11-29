@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -65,11 +66,19 @@ public final class ScannerHud {
         return new HudKeepClear.Rect("scanner panel", left, top, right - left, bottom - top);
     }
 
-    private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+    /**
+     * The plain panel's box on a GUI {@code guiWidth} x {@code guiHeight}, as {@link #extract} draws it: empty when
+     * there is no map, or the cockpit draws it in its window instead. The wreck locator's panel sits beside it.
+     */
+    public static Optional<HudKeepClear.Rect> plainBox(Minecraft client, int guiWidth, int guiHeight) {
         ScanSlice scanned = slice;
-        if (scanned != null && CockpitHud.seated(client, guiWidth, guiHeight).isEmpty()) {
-            into.add(frame(guiWidth, guiHeight, scanned.area()));
-        }
+        return scanned != null && CockpitHud.seated(client, guiWidth, guiHeight).isEmpty()
+                ? Optional.of(frame(guiWidth, guiHeight, scanned.area()))
+                : Optional.empty();
+    }
+
+    private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        plainBox(client, guiWidth, guiHeight).ifPresent(into::add);
     }
 
     /**

@@ -197,7 +197,20 @@ public class ThemeLooksTest {
                         0xFFE0E8F0,
                         0xC0101820,
                         0xFF38F06E,
-                        6),
+                        6,
+                        new ScannerLook.Locator(
+                                15,
+                                2,
+                                3,
+                                8,
+                                0xC0081018,
+                                0xFF000000,
+                                0xFF7CE0FF,
+                                0xFFE0E8F0,
+                                0xFF9FB0AB,
+                                0x60FFFFFF,
+                                0xFF38F06E,
+                                0xFFFF6A4A)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,

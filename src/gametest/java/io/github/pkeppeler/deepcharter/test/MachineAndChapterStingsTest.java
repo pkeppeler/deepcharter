@@ -412,7 +412,7 @@ public class MachineAndChapterStingsTest {
         MockPlayer founder = MockPlayers.join(helper, "HymnFounder");
         int hymnTicks = SoundTuning.DEFAULT.hymnTicks().getFirst();
         helper.startSequence()
-                // Founded after the batch's first tick, when HymnMomentsTest resets all hymn state.
+                // Founded after the batch's first tick, once the test's players are in.
                 .thenExecute(() -> {
                     found(helper, founder);
                     CriteriaTriggers.SLEPT_IN_BED.trigger(founder.player());

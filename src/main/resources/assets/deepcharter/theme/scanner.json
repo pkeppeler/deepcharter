@@ -41,5 +41,17 @@
   "rulerLabelColor": "#E0E8F0",
   "rulerLabelBackColor": "#C0101820",
   "rulerPodMarkColor": "#38F06E",
-  "rockGrainLevels": 6
+  "rockGrainLevels": 6,
+  "locatorDialPixels": 15,
+  "locatorPad": 2,
+  "locatorGap": 3,
+  "locatorCockpitDrop": 8,
+  "locatorBackColor": "#C0081018",
+  "locatorFrameColor": "#FF000000",
+  "locatorTitleColor": "#7CE0FF",
+  "locatorTextColor": "#E0E8F0",
+  "locatorNoneColor": "#9FB0AB",
+  "locatorRingColor": "#60FFFFFF",
+  "locatorAheadColor": "#38F06E",
+  "locatorNeedleColor": "#FF6A4A"
 }

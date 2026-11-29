@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItem;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -148,6 +149,7 @@ public final class SpecSheets {
             case HEAT_SHIELD ->
                 Component.translatable(
                         key, number(PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()));
+            case LOCATOR -> Component.translatable(key, WreckTuning.DEFAULT.locatorRange(tier));
         };
     }
 
