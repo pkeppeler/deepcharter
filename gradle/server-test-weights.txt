@@ -106,6 +106,7 @@ LightSyncSafetyNetTest 28
 LootTableDropsTest 2
 M2SliceTest 1
 MockPlayersTest 3
+MovePartsTest 2
 NoVanillaAdvancementsTest 1
 NotesTest 4
 ObtainableItemsTest 1
