@@ -41,7 +41,10 @@ import net.minecraft.world.level.Level;
  * credit went through, so a refused credit (a full account) leaves the ore where it was. The terminal has already checked the player's range, the charter and the repair state.
  */
 public final class OreProcessor {
-    /** Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}), which {@link #notices} names. */
+    /**
+     * Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}), which
+     * {@link #notices} names.
+     */
     public static final Identifier SELL_CARGO = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "sell_cargo");
     /** Sells every ore the player carries. */
     public static final Identifier SELL_INVENTORY =
