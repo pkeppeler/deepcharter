@@ -50,6 +50,7 @@ import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatureProbe;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -559,7 +560,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             }
             cases.add(new Case(id + " online", () -> TerminalScreens.create(online), variants));
             if (type == TerminalTypes.UPGRADE_TERMINAL) {
-                TerminalView voided = new TerminalView(POS, type.id(), Optional.of(voidPartsView()), List.of());
+                TerminalView voided =
+                        new TerminalView(POS, type.id(), Optional.of(voidPartsView()), List.of(), PodChoice.NONE);
                 cases.add(new Case(
                         id + " online, void top parts over the cap",
                         () -> TerminalScreens.create(voided),
@@ -635,6 +637,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         TerminalView online = onlineView(TerminalTypes.ORE_PROCESSOR, features());
         TerminalView risky = withOrderSheetPages(riskyView(online));
         check(context, new Case("ore_processor online, on a charter", () -> TerminalScreens.create(online)), problems);
+        TerminalView named = withParkedHolds(online);
+        check(
+                context,
+                new Case(
+                        "ore_processor online, the parked holds named, on a charter",
+                        () -> TerminalScreens.create(named)),
+                problems);
         check(
                 context,
                 new Case(
@@ -642,6 +651,20 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         () -> TerminalScreens.create(risky),
                         List.of(new Variant("every page of the order sheet", ScreenLayoutClientTest::everyOrderPage))),
                 problems);
+    }
+
+    /**
+     * {@code view} with the notice the processor shows with several pods parked (#1657), at its longest: two of the
+     * longest serials and the count of the rest.
+     */
+    private static TerminalView withParkedHolds(TerminalView view) {
+        return new TerminalView(
+                view.pos(),
+                view.type(),
+                view.feature(),
+                List.of(TerminalNotices.good(Component.translatable(
+                        "deepcharter.market.notice.pods_more", "PROSPECTOR-9999", "PROSPECTOR-9998", 99))),
+                view.pods());
     }
 
     /**

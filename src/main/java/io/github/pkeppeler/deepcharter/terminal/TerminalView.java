@@ -52,11 +52,6 @@ public record TerminalView(
         notices = List.copyOf(notices);
     }
 
-    /** A view that offers no pod, as any terminal but a pod terminal's does. */
-    public TerminalView(BlockPos pos, Identifier type, Optional<TerminalFeature> feature, List<Component> notices) {
-        this(pos, type, feature, notices, PodChoice.NONE);
-    }
-
     /** The feature if the view carries one of class {@code kind}. */
     public <T extends TerminalFeature> Optional<T> feature(Class<T> kind) {
         return feature.filter(kind::isInstance).map(kind::cast);

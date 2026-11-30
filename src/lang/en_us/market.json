@@ -1,7 +1,7 @@
 {
   "deepcharter.market.fused": "Fused %s slag brick: %s to the pod's rack, %s to your pack",
-  "deepcharter.market.notice.pod_unregistered": "unregistered",
-  "deepcharter.market.notice.pods": "Works the holds of every pod parked here: %s",
+  "deepcharter.market.notice.pods": "Works every parked hold: %s and %s",
+  "deepcharter.market.notice.pods_more": "Works every parked hold: %s, %s and %s more",
   "deepcharter.market.order_completed": "Work order done: %s. Bonus $%s",
   "deepcharter.market.order_delivered": "Handed in %s %s. %s still owed",
   "deepcharter.market.refusal.bad_order": "That is not a work order",

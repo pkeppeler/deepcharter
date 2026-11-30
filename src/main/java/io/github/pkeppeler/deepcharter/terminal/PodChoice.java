@@ -54,6 +54,14 @@ public record PodChoice(List<Option> pods, Optional<UUID> selected) {
                 id -> pods.stream().filter(pod -> pod.id().equals(id)).findFirst());
     }
 
+    /** The pod before the selected one, wrapping round, or empty when fewer than two are on offer. */
+    public Optional<Option> previous() {
+        if (pods.size() < 2) {
+            return Optional.empty();
+        }
+        return current().map(now -> pods.get((pods.indexOf(now) + pods.size() - 1) % pods.size()));
+    }
+
     /** The pod after the selected one, wrapping round, or empty when fewer than two are on offer. */
     public Optional<Option> next() {
         if (pods.size() < 2) {

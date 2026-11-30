@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,8 +41,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #1657: with two of the charter's pods parked at a pod terminal (a fuel pump here, as every pod
  * terminal asks {@link PodPick#served}), it serves the pod the player last piloted, else the nearest; a pick switches
- * it, holds only at that terminal, and is refused for a pod the player may not use; and every action goes to the
- * served pod only. The ore processor, which works every parked hold, names them once two are parked.
+ * it at every pod terminal until the player pilots a pod or the pod leaves, and is refused for a pod the player may
+ * not use; and every action goes to the served pod only. The ore processor, which works every parked hold, names them
+ * once two are parked.
  */
 public class TerminalPodPickTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
@@ -196,17 +198,19 @@ public class TerminalPodPickTest {
             expectDone(helper, select(s, s.pump(), s.near().getUUID().toString()), "picking the nearer pod");
             expectServed(helper, s, s.near(), "after a pick over the last piloted pod");
 
-            // The pick holds at its terminal only: a second pump in reach still serves the last piloted pod.
+            // The pick is the player's active pod: another pod terminal, a repair station, serves it too.
             BlockPos second = s.pump().south(2);
-            helper.getLevel().setBlock(second, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
+            helper.getLevel()
+                    .setBlock(second, TerminalTypes.REPAIR_STATION.block().defaultBlockState(), 3);
             Optional<UUID> atSecond = PodPick.served(
                             s.player(),
                             second,
                             Charters.readableCharterOf(
                                     helper.getLevel().getServer(), s.player().getUUID()))
                     .map(Entity::getUUID);
-            if (!atSecond.equals(Optional.of(s.far().getUUID()))) {
-                throw failure(helper, "a pick at one pump must not move another, which served %s", atSecond);
+            if (!atSecond.equals(Optional.of(s.near().getUUID()))) {
+                throw failure(
+                        helper, "a pick at the pump should hold at the repair station, which served %s", atSecond);
             }
         });
     }
@@ -233,13 +237,13 @@ public class TerminalPodPickTest {
                 expectRefused(helper, select(s, s.pump(), s.far().getUUID().toString()), "picking a pod out of range");
                 expectServed(helper, s, s.near(), "after the refused picks");
 
-                // A pick that leaves goes back to the default, and comes back if the pod does.
+                // A pick that leaves the terminal in use is dropped: the default stays when the pod comes back.
                 s.far().setPos(parked);
                 expectDone(helper, select(s, s.pump(), s.far().getUUID().toString()), "picking the farther pod");
                 s.far().setFlying(true);
                 expectServed(helper, s, s.near(), "with the picked pod flying off");
                 s.far().setFlying(false);
-                expectServed(helper, s, s.far(), "with the picked pod parked again");
+                expectServed(helper, s, s.near(), "with the dropped pick's pod parked again");
             });
         } finally {
             foreign.discard();
@@ -261,10 +265,14 @@ public class TerminalPodPickTest {
                     processor);
             String text = both.stream().map(Component::getString).collect(Collectors.joining("|"));
             for (PodEntity pod : List.of(s.near(), s.far())) {
-                String serial = PodComponents.registration(pod).orElseThrow().serial();
+                String serial =
+                        PodComponents.registration(pod).orElseThrow().serial().toUpperCase(Locale.ROOT);
                 if (!text.contains(serial)) {
                     throw failure(helper, "the processor's notice should name %s, said '%s'", serial, text);
                 }
+            }
+            if (!both.stream().allMatch(TerminalNotices::isGood)) {
+                throw failure(helper, "the processor's notice is news, not a warning: %s", both);
             }
             s.far().setFlying(true);
             List<Component> one = TerminalNotices.collect(
@@ -294,8 +302,18 @@ public class TerminalPodPickTest {
     }
 
     @GameTest
-    public void pilotingAPodMakesItTheDefault(GameTestHelper helper) {
+    public void pilotingAPodMakesItTheDefaultAndEndsThePick(GameTestHelper helper) {
         Scene scene = scene(helper);
+        RepairState fresh = new RepairState();
+        TerminalTypes.FUEL_PUMP.parts().forEach(part -> fresh.insert(TerminalTypes.FUEL_PUMP, part));
+        WorldData.with(
+                helper.getLevel().getServer(),
+                RepairState.TYPE,
+                fresh,
+                () -> expectDone(
+                        helper,
+                        select(scene, scene.pump(), scene.near().getUUID().toString()),
+                        "picking the nearer pod"));
         if (!scene.player().startRiding(scene.far(), true, false)) {
             throw failure(helper, "the player could not board the farther pod");
         }
@@ -306,6 +324,7 @@ public class TerminalPodPickTest {
                 throw failure(helper, "piloting the farther pod should note it, noted %s", last);
             }
             scene.player().stopRiding();
+            expectServed(helper, scene, scene.far(), "after piloting the farther pod over a pick of the nearer");
             scene.near().discard();
             scene.far().discard();
         });

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -53,7 +54,8 @@ public class HangarClientTest implements FabricClientGameTest {
                         HangarTerminal.TYPE.id(),
                         Optional.<TerminalFeature>of(
                                 new HangarView(shown.mole(), shown.writeOffTicksLeft(), shown.armedTicksLeft())),
-                        List.of());
+                        List.of(),
+                        PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
                     context.setScreen(() -> new HangarScreen(view));
                     HangarScreen screen =

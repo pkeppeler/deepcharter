@@ -5,17 +5,21 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -42,8 +46,14 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         PodEvents.IS_POWERED.register(pod -> !pod.entityTags().contains(FROZEN));
     }
 
-    /** The pump and the serials of its two pods, the nearer first. */
-    public record Scene(BlockPos pump, String nearSerial, String farSerial) {}
+    /** The four terminals beside the two pods, and the pods' serials, the nearer first. */
+    public record Scene(
+            BlockPos pump,
+            BlockPos station,
+            BlockPos upgrade,
+            BlockPos processor,
+            String nearSerial,
+            String farSerial) {}
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -69,6 +79,26 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                     client -> tank(ClientSession.screen(client, FuelPumpScreen.class))
                             .contains("8.0"),
                     client -> tank(ClientSession.screen(client, FuelPumpScreen.class)));
+
+            // A buy leaves the pod switch as it was, so the screen keeps its buttons and the focus on BUY.
+            context.clickScreenButton("BUY 1 L");
+            ClientWait.until(
+                    context,
+                    "the litre in the farther pod",
+                    client -> tank(ClientSession.screen(client, FuelPumpScreen.class))
+                            .contains("9.0"),
+                    client -> tank(ClientSession.screen(client, FuelPumpScreen.class)));
+            String focused = context.computeOnClient(client -> String.valueOf(
+                    ClientSession.screen(client, FuelPumpScreen.class).getFocused() instanceof Button button
+                            ? button.getMessage().getString()
+                            : null));
+            require(focused.equals("BUY 1 L"), "BUY 1 L should keep the focus after the buy, focused " + focused);
+
+            // The pick is the player's active pod: the repair station serves it too.
+            context.setScreen(() -> null);
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.station())));
+            ClientWait.screen(context, RepairStationScreen.class);
+            awaitSwitch(context, "POD " + scene.farSerial() + "  2/2 >");
             context.setScreen(() -> null);
         }
     }
@@ -92,14 +122,21 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                         .findFirst();
     }
 
-    /** The tank line as the screen would draw it now. */
+    /** The tank line the screen draws now, or what it draws instead when it draws none. */
     private static String tank(FuelPumpScreen screen) {
-        return screen.tankLine();
+        List<DrawnText.Drawn> drawn = DrawnText.of(screen);
+        return drawn.stream()
+                .map(DrawnText.Drawn::text)
+                .filter(text -> text.startsWith("TANK"))
+                .findFirst()
+                .orElseGet(() -> "no tank line among "
+                        + drawn.stream().map(DrawnText.Drawn::shortText).toList());
     }
 
     /**
-     * On the server: a charter with $20, a repaired pump two blocks east of the player, and two of its pods parked
-     * west of it, the nearer with 2 litres and the farther with 8.
+     * On the server: a charter with $20, a repaired pump two blocks east of the player, a repair station north, an
+     * upgrade terminal south and an ore processor north-east, and two of its pods parked west, the nearer with 2
+     * litres and the farther with 8.
      */
     public static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -110,13 +147,25 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                 .orElseThrow()
                 .id();
         require(Charters.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
-        RepairState repairs = RepairState.get(server);
-        TerminalTypes.FUEL_PUMP.parts().forEach(part -> repairs.insert(TerminalTypes.FUEL_PUMP, part));
-        BlockPos pump = player.blockPosition().relative(Direction.EAST, 2);
-        server.overworld().setBlock(pump, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
+        BlockPos at = player.blockPosition();
+        BlockPos pump = terminal(server, TerminalTypes.FUEL_PUMP, at.relative(Direction.EAST, 2));
+        BlockPos station = terminal(server, TerminalTypes.REPAIR_STATION, at.relative(Direction.NORTH, 2));
+        BlockPos upgrade = terminal(server, TerminalTypes.UPGRADE_TERMINAL, at.relative(Direction.SOUTH, 2));
+        BlockPos processor = terminal(
+                server,
+                TerminalTypes.ORE_PROCESSOR,
+                at.relative(Direction.EAST, 2).relative(Direction.NORTH, 2));
         PodEntity near = pod(player, charter, 2, 20f);
         PodEntity far = pod(player, charter, 5, 80f);
-        return new Scene(pump, serial(near), serial(far));
+        return new Scene(pump, station, upgrade, processor, serial(near), serial(far));
+    }
+
+    /** Places a repaired terminal of {@code type} at {@code pos}. */
+    private static BlockPos terminal(MinecraftServer server, TerminalType type, BlockPos pos) {
+        RepairState repairs = RepairState.get(server);
+        type.parts().forEach(part -> repairs.insert(type, part));
+        server.overworld().setBlock(pos, type.block().defaultBlockState(), 3);
+        return pos;
     }
 
     private static PodEntity pod(ServerPlayer player, CharterId charter, int west, float fuelPercent) {

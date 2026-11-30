@@ -360,7 +360,13 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
 
     @Override
     protected void layout() {
-        PodSwitch.button(font, view, contentRight(MARGIN), contentTop(MARGIN)).ifPresent(this::addRenderableWidget);
+        PodSwitch.add(
+                font,
+                view,
+                contentRight(MARGIN),
+                contentTop(MARGIN),
+                this::addRenderableWidget,
+                this::addRenderableOnly);
         List<Row> rows = rows();
         builtLabels = rows.stream().map(Row::label).toList();
         rowItems.clear();

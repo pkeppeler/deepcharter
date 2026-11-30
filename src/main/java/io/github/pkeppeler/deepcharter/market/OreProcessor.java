@@ -15,16 +15,17 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -62,6 +63,9 @@ public final class OreProcessor {
     public static final String ORE_KEY = "ore";
     /** The argument of {@link #WITHDRAW_ORE} that says how many: at least 1. */
     public static final String COUNT_KEY = "count";
+
+    /** How many pods the processor's notice names; it counts the rest. */
+    private static final int NAMED_PODS = 2;
 
     /** Pods whose unreadable cargo was logged, so each is logged once. */
     private static final Set<PodEntity> SKIPPED_LOGGED = Collections.newSetFromMap(new WeakHashMap<>());
@@ -385,13 +389,21 @@ public final class OreProcessor {
         if (pods.size() < 2) {
             return List.of();
         }
-        String serials = pods.stream()
+        List<Component> named = pods.stream()
+                .limit(NAMED_PODS)
                 .map(pod -> PodComponents.registration(pod)
-                        .map(PodComponents.Registration::serial)
-                        .orElseGet(() -> Component.translatable("deepcharter.market.notice.pod_unregistered")
-                                .getString()))
-                .collect(Collectors.joining(", "));
-        return List.of(Component.translatable("deepcharter.market.notice.pods", serials));
+                        .<Component>map(registration ->
+                                Component.literal(registration.serial().toUpperCase(Locale.ROOT)))
+                        .orElseGet(() -> Component.translatable("screen.deepcharter.terminal.pod_unregistered")))
+                .toList();
+        return List.of(TerminalNotices.good(
+                pods.size() == NAMED_PODS
+                        ? Component.translatable("deepcharter.market.notice.pods", named.get(0), named.get(1))
+                        : Component.translatable(
+                                "deepcharter.market.notice.pods_more",
+                                named.get(0),
+                                named.get(1),
+                                pods.size() - NAMED_PODS)));
     }
 
     private static List<PodEntity> podsAt(TerminalAction.Context context, Charter charter) {

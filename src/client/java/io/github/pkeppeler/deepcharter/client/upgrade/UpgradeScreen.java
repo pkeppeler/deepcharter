@@ -127,7 +127,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     @Override
     protected void layout() {
-        PodSwitch.button(font, view, contentRight(MARGIN), contentTop(MARGIN)).ifPresent(this::addRenderableWidget);
+        PodSwitch.add(
+                font,
+                view,
+                contentRight(MARGIN),
+                contentTop(MARGIN),
+                this::addRenderableWidget,
+                this::addRenderableOnly);
         int left = contentLeft(MARGIN);
         int rowGap = PanelLook.drawn() ? 0 : ROW_GAP;
         int rowHeight = PITCH - rowGap;

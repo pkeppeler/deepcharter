@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
@@ -119,7 +120,8 @@ public class SpecKeyOrePriceScenario extends EvidenceScenario {
     private void shopRow(ClientGameTestContext context, Item dynamite) {
         BlockPos at =
                 context.computeOnClient(client -> ClientSession.player(client).blockPosition());
-        TerminalView view = new TerminalView(at, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of());
+        TerminalView view =
+                new TerminalView(at, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of(), PodChoice.NONE);
         context.setScreen(() -> new RepairStationScreen(view));
         ClientWait.screen(context, RepairStationScreen.class);
         RepairStationScreen screen =

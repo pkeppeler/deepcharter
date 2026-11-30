@@ -79,9 +79,12 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
 
     @Override
     public void update(TerminalView newer) {
+        boolean podsChanged = !view.pods().equals(newer.pods());
         view = newer;
-        // The pod switch names the pod the server now serves.
-        rebuildWidgets();
+        // Only the pod switch is built from the view: a buy keeps the buttons, and the focus on the one pressed.
+        if (podsChanged) {
+            rebuildWidgets();
+        }
     }
 
     @Override
@@ -97,7 +100,13 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     @Override
     protected void layout() {
         buyButtons.clear();
-        PodSwitch.button(font, view, contentRight(MARGIN), contentTop(MARGIN)).ifPresent(this::addRenderableWidget);
+        PodSwitch.add(
+                font,
+                view,
+                contentRight(MARGIN),
+                contentTop(MARGIN),
+                this::addRenderableWidget,
+                this::addRenderableOnly);
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
         // The row of purchases and FILL UP takes the room there is, down to narrower buttons: at the smallest GUI (320
         // wide) it would leave the screen.
@@ -168,11 +177,6 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         }
         CrtButton fill = Objects.requireNonNull(fillButton, "FILL UP button is built by layout() in init()");
         fill.active = room > 0.001f && balance() >= price;
-    }
-
-    /** The tank line: the litres in the pod the pump serves, as drawn now. */
-    public String tankLine() {
-        return tankLine(pod());
     }
 
     private static String tankLine(Optional<PodEntity> pod) {

@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -344,7 +345,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     processor,
                     TerminalTypes.ORE_PROCESSOR.id(),
                     Optional.of(new ProcessorView(many, List.of(), WIDEST_BRICKS)),
-                    List.of());
+                    List.of(),
+                    PodChoice.NONE);
             for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
                 context.setScreen(() -> new OreProcessorScreen(manyView));
                 OreProcessorScreen crowded =
