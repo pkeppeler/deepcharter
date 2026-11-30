@@ -1,5 +1,5 @@
 {
-  "deepcharter.wreck.tow_hint": "Someone with a tow cable can tow the wreck home.",
+  "deepcharter.wreck.tow_hint": "Someone with a tow cable can tow the wreck home, or a rescue tug from the hangar console can.",
   "block.deepcharter.salvage_heap": "Salvage Heap",
   "deepcharter.wreck.report.layer": "Wreck report: a pod was lost in layer %s at %s, %s, %s.",
   "deepcharter.wreck.report.surface": "Wreck report: a pod was lost on the surface at %s, %s, %s.",
@@ -9,6 +9,7 @@
   "hint.deepcharter.right_click_salvage": "Right-click to salvage",
   "death.attack.deepcharter.hull_loss": "%1$s was lost with the pod",
   "death.attack.deepcharter.hull_loss.player": "%1$s was lost with the pod, fighting %2$s",
+  "deepcharter.wreck.tug_lost": "The rescue tug broke up. A tug leaves no wreck and held no Mole place.",
   "key.deepcharter.wreck_locator": "Show or hide the wreck locator",
   "hud.deepcharter.wreck_locator.title": "WRECK [%s]",
   "hud.deepcharter.wreck_locator.across": "%s %s m",

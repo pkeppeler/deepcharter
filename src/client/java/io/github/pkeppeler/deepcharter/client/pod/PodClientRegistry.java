@@ -14,7 +14,7 @@ public final class PodClientRegistry {
     public static void register() {
         // Every chassis draws with GeckoLib from its look file, so a new chassis is files only. The renderer is built
         // again on every resource reload.
-        for (Chassis chassis : Chassis.all()) {
+        for (Chassis chassis : Chassis.drawn()) {
             EntityRendererRegistry.register(
                     PodRegistry.typeOf(chassis), context -> new PodGeoRenderer(context, chassis));
         }

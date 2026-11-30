@@ -31,8 +31,11 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * every use of it throws, as for {@code ColonySite}. Callbacks go through {@link #readable}, which never throws.
  */
 public final class HangarData extends SavedData {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     private static final int FIRST_VERSION = 1;
+    /** The version before the rescue tugs were recorded (#1627): it reads as no tug out. */
+    private static final int SECOND_VERSION = 2;
+
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar");
 
     /** The pods of one charter that the hangar knows. */
@@ -104,6 +107,19 @@ public final class HangarData extends SavedData {
     }
 
     /**
+     * A rescue tug a member bought that has not docked or been lost yet (#1627): one each, so tugs cannot fill the bay.
+     *
+     * @param player the member who bought it
+     * @param pod    the tug
+     */
+    public record Tug(UUID player, UUID pod) {
+        private static final Codec<Tug> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("player").forGetter(Tug::player),
+                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Tug::pod))
+                .apply(instance, Tug::new));
+    }
+
+    /**
      * The hangar's saved state.
      *
      * @param derelict the founding Mole's pod, once placed: the hangar places it once, so a world that has one never gets a second
@@ -120,6 +136,7 @@ public final class HangarData extends SavedData {
      * @param condemned the pods of written-off wrecks that were not loaded when the write-off took effect: each is
      * destroyed when it
      *                 loads. Absent from older data (none).
+     * @param tugs     the rescue tugs out, one at most for each member. Absent before version 3 (none).
      */
     public record State(
             Optional<UUID> derelict,
@@ -128,7 +145,8 @@ public final class HangarData extends SavedData {
             List<Held> held,
             List<Slot> moles,
             List<UUID> condemned,
-            boolean legacyFoundingPlace) {
+            boolean legacyFoundingPlace,
+            List<Tug> tugs) {
         private static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         UUIDUtil.CODEC.optionalFieldOf("derelict").forGetter(State::derelict),
                         CharterId.CODEC.optionalFieldOf("founder").forGetter(State::founder),
@@ -143,48 +161,55 @@ public final class HangarData extends SavedData {
                         // Absent in version 1, which gave the founding Mole no place: true there.
                         Codec.BOOL
                                 .optionalFieldOf("legacy_founding_place", true)
-                                .forGetter(State::legacyFoundingPlace))
+                                .forGetter(State::legacyFoundingPlace),
+                        Tug.CODEC.listOf().optionalFieldOf("tugs", List.of()).forGetter(State::tugs))
                 .apply(instance, State::new));
         static final State EMPTY =
-                new State(Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), false);
+                new State(Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), false, List.of());
 
         public State {
             held = List.copyOf(held);
             moles = List.copyOf(moles);
             condemned = List.copyOf(condemned);
+            tugs = List.copyOf(tugs);
         }
 
         private State withDerelict(UUID pod) {
-            return new State(Optional.of(pod), founder, founded, held, moles, condemned, legacyFoundingPlace);
+            return new State(Optional.of(pod), founder, founded, held, moles, condemned, legacyFoundingPlace, tugs);
         }
 
         private State withFounder(CharterId charter) {
-            return new State(derelict, Optional.of(charter), founded, held, moles, condemned, legacyFoundingPlace);
+            return new State(
+                    derelict, Optional.of(charter), founded, held, moles, condemned, legacyFoundingPlace, tugs);
         }
 
         private State withFounded() {
-            return new State(derelict, founder, true, held, moles, condemned, legacyFoundingPlace);
+            return new State(derelict, founder, true, held, moles, condemned, legacyFoundingPlace, tugs);
         }
 
         private State withHeld(List<Held> now) {
-            return new State(derelict, founder, founded, now, moles, condemned, legacyFoundingPlace);
+            return new State(derelict, founder, founded, now, moles, condemned, legacyFoundingPlace, tugs);
         }
 
         private State withMoles(List<Slot> now) {
-            return new State(derelict, founder, founded, held, now, condemned, legacyFoundingPlace);
+            return new State(derelict, founder, founded, held, now, condemned, legacyFoundingPlace, tugs);
         }
 
         private State withFoundingPlaceSettled() {
-            return new State(derelict, founder, founded, held, moles, condemned, false);
+            return new State(derelict, founder, founded, held, moles, condemned, false, tugs);
         }
 
         private State withCondemned(List<UUID> now) {
-            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace);
+            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs);
+        }
+
+        private State withTugs(List<Tug> now) {
+            return new State(derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, now);
         }
     }
 
     private static final Codec<Versioned<State>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, State.BODY, Map.of(FIRST_VERSION, State.BODY));
+            Versioned.codec(VERSION, State.BODY, Map.of(FIRST_VERSION, State.BODY, SECOND_VERSION, State.BODY));
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<HangarData> CODEC = VERSIONED_CODEC.xmap(HangarData::new, HangarData::versioned);
     // Datafixer type: as for CharterData (ADR 0007), vanilla's fixers find nothing of theirs in a file that carries our
@@ -366,6 +391,33 @@ public final class HangarData extends SavedData {
         if (isCondemned(pod)) {
             change(old -> old.withCondemned(
                     old.condemned().stream().filter(id -> !id.equals(pod)).toList()));
+        }
+    }
+
+    /** The rescue tug {@code player} has out, if they have one. */
+    public Optional<Tug> tugOf(UUID player) {
+        return state().tugs().stream()
+                .filter(tug -> tug.player().equals(player))
+                .findFirst();
+    }
+
+    /** Records that {@code player} has the tug {@code pod} out. A player with one out already throws. */
+    void holdTug(UUID player, UUID pod) {
+        if (tugOf(player).isPresent()) {
+            throw new IllegalStateException("player " + player + " has a tug out already");
+        }
+        change(old -> {
+            List<Tug> tugs = new ArrayList<>(old.tugs());
+            tugs.add(new Tug(player, pod));
+            return old.withTugs(tugs);
+        });
+    }
+
+    /** Forgets the tug {@code pod}: it docked, was lost or was removed. One not on record changes nothing. */
+    void releaseTug(UUID pod) {
+        if (state().tugs().stream().anyMatch(tug -> tug.pod().equals(pod))) {
+            change(old -> old.withTugs(
+                    old.tugs().stream().filter(tug -> !tug.pod().equals(pod)).toList()));
         }
     }
 

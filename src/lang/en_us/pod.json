@@ -67,5 +67,7 @@
   "hud.deepcharter.pod.loose": "LOOSE",
   "deepcharter.pod.overloaded_loose": "Overloaded by pack ore: rack it in the hold (%s)",
   "deepcharter.chassis.mole": "Mole",
-  "deepcharter.chassis.prospector": "Prospector"
+  "deepcharter.chassis.prospector": "Prospector",
+  "deepcharter.pod.tug.no_drill": "The tug has no drill: it uses the bores you dug",
+  "entity.deepcharter.rescue_tug": "Rescue Tug"
 }

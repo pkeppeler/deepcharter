@@ -62,6 +62,12 @@ public final class PodDrill {
             stop(pod);
             return;
         }
+        if (pod.chassis().isTug()) {
+            // The tug has no drill (#1627): it only goes where bores already are.
+            PodTug.refuseDrill(pod);
+            stop(pod);
+            return;
+        }
         if (EngineSoot.launchRefused(pod)) {
             // A pod in limp mode does not leave a colony whose repair station works: it is serviced there
             // first (#1280).

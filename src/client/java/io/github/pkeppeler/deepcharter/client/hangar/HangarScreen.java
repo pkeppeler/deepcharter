@@ -38,7 +38,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private static final int BUTTON_WIDTH = 260;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 4;
-    private static final int CLOSE_WIDTH = 90;
+    private static final int CLOSE_WIDTH = 56;
     private static final int TICKS_PER_MINUTE = 1200;
     private static final int MILLIS_PER_TICK = 50;
     private static final int HALF_WIDTH = (BUTTON_WIDTH - GAP) / 2;
@@ -91,16 +91,33 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
-        // Move Parts shares the Close row: a third row of buttons would reach the header on the smallest GUI.
+        // Move Parts and the rescue tug share the Close row: a third row of buttons would reach the header on the
+        // smallest GUI. Each takes its label's width and half the room left, so the longer RESCUE TUG keeps the same
+        // padding as MOVE PARTS in the panel's font and in the game's.
+        Component move = Component.translatable("screen.deepcharter.hangar.move_parts");
+        Component tug =
+                Component.translatable("screen.deepcharter.hangar.buy_tug", HangarTerminal.money(tuning.tugPrice()));
+        int shared = BUTTON_WIDTH - CLOSE_WIDTH - 2 * GAP;
+        int moveText = CrtText.width(font, move.getString());
+        int tugText = CrtText.width(font, tug.getString());
+        int moveWidth = moveText + (shared - moveText - tugText) / 2;
         addRenderableWidget(new CrtButton(
                         left + CLOSE_WIDTH + GAP,
                         closeY,
-                        BUTTON_WIDTH - CLOSE_WIDTH - GAP,
+                        moveWidth,
                         BUTTON_HEIGHT,
-                        Component.translatable("screen.deepcharter.hangar.move_parts"),
+                        move,
                         button -> send(HangarTerminal.MOVE_PARTS))
                 // Moving parts pays nothing and costs nothing, so it is no ware; the row still says what it does.
                 .about(Component.translatable("screen.deepcharter.hangar.about.move_parts")));
+        addRenderableWidget(new CrtButton(
+                        left + CLOSE_WIDTH + 2 * GAP + moveWidth,
+                        closeY,
+                        shared - moveWidth,
+                        BUTTON_HEIGHT,
+                        tug,
+                        button -> send(HangarTerminal.BUY_TUG))
+                .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.BUY_TUG))));
         // The restore prices are text under the restore button, wrapped to the screen, so no price can run off
         // its edge.
         HangarTuning.RestoreCost mole = tuning.restoreCost(Chassis.MOLE);

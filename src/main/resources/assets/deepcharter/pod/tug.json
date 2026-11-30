@@ -1,0 +1,11 @@
+{
+	"model": "deepcharter:pod/tug",
+	"texture": "deepcharter:textures/entity/pod/tug.png",
+	"glow": "lit",
+	"paint": "deepcharter:textures/entity/pod/tug_paint.png",
+	"wreck": {
+		"texture": "deepcharter:textures/entity/pod/tug_wreck.png",
+		"glow": "never",
+		"hide": ["rotor"]
+	}
+}

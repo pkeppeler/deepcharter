@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.TrackOffer;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
@@ -178,16 +179,22 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             return;
         }
         UpgradeView.Pod pod = shownPod.get();
+        if (!TrackOffer.of(pod, selected).takes()) {
+            // A rescue tug takes a fuel tank only (#1627): its screen opens on the tank.
+            selected = ComponentTrack.FUEL_TANK;
+        }
         int shownTracks = Math.min(visible, ComponentTrack.values().length - scroll.first());
         scroll.placeBar(barX, listTop(), listTop() + shownTracks * PITCH - rowGap);
         for (UpgradeView.Slot slot : pod.slots()) {
             ComponentTrack track = slot.track();
-            Component label =
-                    Component.translatable("screen.deepcharter.upgrade.track", trackName(track), slot.installed());
+            // A track the pod cannot take (every part but the tank on a rescue tug, #1627) shows no tier: "DRILL  --".
+            Component label = TrackOffer.of(pod, track).takes()
+                    ? Component.translatable("screen.deepcharter.upgrade.track", trackName(track), slot.installed())
+                    : Component.translatable("screen.deepcharter.upgrade.track.not_taken", trackName(track));
             if (track.ordinal() < scroll.first() || track.ordinal() >= scroll.first() + visible) {
                 continue;
             }
-            addRenderableWidget(scroll.shown(new CrtButton(
+            CrtButton trackButton = addRenderableWidget(scroll.shown(new CrtButton(
                             left,
                             listTop() + (track.ordinal() - scroll.first()) * PITCH,
                             trackWidth,
@@ -195,6 +202,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             label,
                             pressed -> select(track))
                     .marked(track == selected)));
+            // It is dimmed too: it can never be chosen.
+            trackButton.active = TrackOffer.of(pod, track).takes();
         }
         TrackOffer offer = TrackOffer.of(pod, selected);
         Column column = column(offer, tierWidth);
@@ -309,22 +318,28 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                                                 .toUpperCase(Locale.ROOT)))
                                 .orElseGet(() -> Component.translatable("screen.deepcharter.upgrade.over_cap.none"))));
         }
-        // An over-cap row lifts nothing in this pod, so it says no lift.
-        if (offer.track() != ComponentTrack.ENGINE || shown.state() == TrackOffer.Row.State.OVER_CAP) {
+        // An engine row says what it lifts and a tank row what it holds, in this pod: a rescue tug's tank holds its own
+        // share (#1627). An over-cap row works nothing in this pod, so it says neither.
+        boolean engine = offer.track() == ComponentTrack.ENGINE;
+        boolean tank = offer.track() == ComponentTrack.FUEL_TANK;
+        if (!(engine || tank) || shown.state() == TrackOffer.Row.State.OVER_CAP) {
             return new Row(fitting(wordings, tierWidth), joined(tips));
         }
-        String lift = PodLoad.shownEngineLift(Math.min(tier, offer.cap()));
-        List<Component> withLift = new ArrayList<>();
+        String amount = engine
+                ? PodLoad.shownEngineLift(Math.min(tier, offer.cap()))
+                : UpgradeStat.TANK.written(tier, offer.tankScale()).getString();
+        String extra = engine ? "screen.deepcharter.upgrade.lifts" : "screen.deepcharter.upgrade.holds";
+        List<Component> withAmount = new ArrayList<>();
         for (Component wording : wordings) {
-            withLift.add(wording.copy().append(Component.translatable("screen.deepcharter.upgrade.lifts", lift)));
+            withAmount.add(wording.copy().append(Component.translatable(extra, amount)));
         }
-        Optional<Component> roomy = withLift.stream()
+        Optional<Component> roomy = withAmount.stream()
                 .filter(wording -> CrtText.width(font, wording.getString()) <= tierWidth - LABEL_ROOM)
                 .findFirst();
         if (roomy.isPresent()) {
             return new Row(roomy.get(), joined(tips));
         }
-        tips.add(Component.translatable("screen.deepcharter.upgrade.lifts.tip", lift));
+        tips.add(Component.translatable(extra + ".tip", amount));
         return new Row(fitting(wordings, tierWidth), joined(tips));
     }
 

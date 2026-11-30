@@ -61,6 +61,7 @@ public final class HangarTerminal {
     public static final Identifier SCRAP_WRECK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_wreck");
     public static final Identifier WRITE_OFF = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "write_off");
     public static final Identifier MOVE_PARTS = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "move_parts");
+    public static final Identifier BUY_TUG = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "buy_tug");
     /**
      * The console's id is not {@code hangar}: the colony stands a terminal on the plinth of the anchor with the type's name, and the
      * hangar anchor is the bay, not a plinth. {@link Hangar} places the console beside the bay.
@@ -94,11 +95,13 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, SCRAP_WRECK, HangarTerminal::scrapWreck);
         TerminalActions.register(TYPE, WRITE_OFF, HangarTerminal::writeOff);
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
+        TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
         TerminalWares.register(
                 TYPE, ASSEMBLE_MOLE, ware(ASSEMBLE_MOLE), "screen.deepcharter.hangar.about.assemble_mole");
         TerminalWares.register(
                 TYPE, RESTORE_WRECK, ware(RESTORE_WRECK), "screen.deepcharter.hangar.about.restore_wreck");
         TerminalWares.register(TYPE, WRITE_OFF, ware(WRITE_OFF), "screen.deepcharter.hangar.about.write_off");
+        TerminalWares.register(TYPE, BUY_TUG, ware(BUY_TUG), "screen.deepcharter.hangar.about.buy_tug");
         TerminalFeatures.register(TYPE, HangarView.STREAM_CODEC, HangarTerminal::view);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ARMED.clear());
     }
@@ -224,6 +227,63 @@ public final class HangarTerminal {
         }
         player.sendOverlayMessage(Component.translatable(
                 "deepcharter.hangar.assembled", pod.chassis().id().toUpperCase(Locale.ROOT), serial));
+        return Optional.empty();
+    }
+
+    /**
+     * Sells a rescue tug (#1627, ADR 0129): a one-seat pod with no drill, full of fuel, standing in a free place in the
+     * bay and registered to the player's charter. It holds no Mole place, so any member may buy one whatever their
+     * Mole's state, but one at a time: the record goes when the tug docks or is lost ({@link Hangar}).
+     */
+    private static Optional<Component> buyTug(TerminalAction.Context context) {
+        MinecraftServer server = context.server();
+        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (anchor.isEmpty()) {
+            return refuse("no_bay");
+        }
+        Charter charter = context.charter()
+                .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
+        Optional<HangarData> data = HangarData.readable(server);
+        if (data.isEmpty()) {
+            return refuse("unreadable");
+        }
+        // One tug out for each member, so tugs cannot fill the bay and lock out a Mole.
+        if (data.get().tugOf(context.player().getUUID()).isPresent()) {
+            return refuse("tug_out");
+        }
+        long price = HangarTuning.DEFAULT.tugPrice();
+        if (charter.account() < price) {
+            return refuse("insufficient_funds", money(price));
+        }
+        ServerLevel level = server.overworld();
+        Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.TUG);
+        if (slot.isEmpty()) {
+            return refuse("bay_full_tug");
+        }
+        PodEntity tug = PodRegistry.TUG.create(level, EntitySpawnReason.TRIGGERED);
+        if (tug == null) {
+            return refuse("pod_failed");
+        }
+        tug.setPos(slot.get());
+        if (!Serials.get(server).isReadable()) {
+            return refuse("serials_unreadable");
+        }
+        PodComponents.register(tug, charter.id());
+        // The tug enters the world before the money leaves the account, so a world that refuses it takes nothing.
+        if (!level.addFreshEntity(tug)) {
+            return refuse("pod_failed");
+        }
+        Optional<CharterRefusal> refusal = Charters.spend(server, charter.id(), price);
+        if (refusal.isPresent()) {
+            tug.discard();
+            throw new IllegalStateException("a tug that passed the funds check was refused: " + refusal.get());
+        }
+        data.get().holdTug(context.player().getUUID(), tug.getUUID());
+        context.player()
+                .sendOverlayMessage(Component.translatable(
+                        "deepcharter.hangar.tug_bought",
+                        PodComponents.registration(tug).orElseThrow().serial(),
+                        money(price)));
         return Optional.empty();
     }
 
@@ -415,8 +475,10 @@ public final class HangarTerminal {
                         .level()
                         .getEntitiesOfClass(PodEntity.class, new AABB(context.pos()).inflate(radius))
                         .stream()
-                        // A pod whose components cannot be read shows no registration, so it never counts.
-                        .filter(pod -> pod.position().distanceTo(console) <= radius
+                        // A pod whose components cannot be read shows no registration, so it never counts. A tug takes
+                        // a tank only and is used up at the dock, so it is no pod to move parts to or from.
+                        .filter(pod -> !pod.chassis().isTug()
+                                && pod.position().distanceTo(console) <= radius
                                 && PodComponents.registration(pod)
                                         .map(registration ->
                                                 registration.owner().equals(charter.id()))
