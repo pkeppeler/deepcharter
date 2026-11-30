@@ -45,12 +45,12 @@ public class ScrollListClientTest implements FabricClientGameTest {
     private static void barChecks() {
         ScrollList fits = new ScrollList("screen.deepcharter.repair.scroll", () -> 3, () -> 3, () -> {});
         fits.beginLayout();
-        require(
-                fits.placeBar(0, 0, 60).isEmpty() && fits.bar().isEmpty() && !fits.barClicked(1, 1),
-                "a list that fits places no bar and takes no click");
+        fits.placeBar(0, 0, 60);
+        require(fits.bar().isEmpty() && !fits.barClicked(1, 1), "a list that fits places no bar and takes no click");
         ScrollList list = new ScrollList("screen.deepcharter.repair.scroll", () -> 8, () -> 4, () -> {});
         list.beginLayout();
-        ScrollList.Bar top = list.placeBar(10, 20, 120).orElseThrow(() -> new AssertionError("a long list has a bar"));
+        list.placeBar(10, 20, 120);
+        ScrollList.Bar top = list.bar().orElseThrow(() -> new AssertionError("a long list has a bar"));
         require(!list.moreAbove() && list.moreBelow(), "at the top only the down arrow points at hidden rows");
         require(
                 top.thumbTop() == top.trackTop() && top.thumbBottom() < top.trackBottom(),
@@ -63,12 +63,14 @@ public class ScrollListClientTest implements FabricClientGameTest {
                 list.barClicked(top.left() + 1, top.bottom() - 1) && list.first() == 1,
                 "a click on the down arrow moves one row");
         list.beginLayout();
-        ScrollList.Bar moved = list.placeBar(10, 20, 120).orElseThrow();
+        list.placeBar(10, 20, 120);
+        ScrollList.Bar moved = list.bar().orElseThrow();
         require(
                 list.barClicked(moved.left() + 1, moved.thumbBottom()) && list.first() == 4,
                 "a click on the track below the thumb moves a page, to the end, got " + list.first());
         list.beginLayout();
-        ScrollList.Bar end = list.placeBar(10, 20, 120).orElseThrow();
+        list.placeBar(10, 20, 120);
+        ScrollList.Bar end = list.bar().orElseThrow();
         require(
                 list.moreAbove() && !list.moreBelow() && end.thumbBottom() == end.trackBottom(),
                 "at the end only the up arrow is lit and the thumb ends at the track's bottom: " + end);
@@ -77,7 +79,8 @@ public class ScrollListClientTest implements FabricClientGameTest {
                 "a click on the up arrow moves one row back");
         require(!list.barClicked(end.right(), end.top()), "a click beside the bar is not the bar's");
         list.beginLayout();
-        ScrollList.Bar grabbed = list.placeBar(10, 20, 120).orElseThrow();
+        list.placeBar(10, 20, 120);
+        ScrollList.Bar grabbed = list.bar().orElseThrow();
         int thumbY = grabbed.thumbTop() + 1;
         require(
                 list.barClicked(grabbed.left() + 1, thumbY) && list.first() == 3,

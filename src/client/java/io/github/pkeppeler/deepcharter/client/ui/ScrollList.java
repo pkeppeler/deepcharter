@@ -107,12 +107,12 @@ public final class ScrollList {
 
     /**
      * Places the bar at {@code x}, from {@code top} to {@code bottom}, beside the rows it scrolls, for {@link #drawBar}
-     * and {@link #barClicked}; empty, and nothing placed, while the list fits. Call it after {@link #beginLayout}, so
-     * the thumb is where the first row is.
+     * and {@link #barClicked}; nothing is placed while the list fits. Call it after {@link #beginLayout}, so the thumb
+     * is where the first row is.
      */
-    public Optional<Bar> placeBar(int x, int top, int bottom) {
+    public void placeBar(int x, int top, int bottom) {
         if (!scrolls()) {
-            return Optional.empty();
+            return;
         }
         int width = CrtTuning.current().scrollBarWidth();
         int trackTop = top + width;
@@ -122,7 +122,6 @@ public final class ScrollList {
         int thumb = Mth.clamp(track * visible.getAsInt() / rows, Math.min(track, MIN_THUMB), track);
         int thumbTop = trackTop + (track - thumb) * first / Math.max(1, rows - visible.getAsInt());
         bar = Optional.of(new Bar(x, top, x + width, bottom, trackTop, trackBottom, thumbTop, thumbTop + thumb));
-        return bar;
     }
 
     /** The bar the last layout placed, or empty when the list fits. */
