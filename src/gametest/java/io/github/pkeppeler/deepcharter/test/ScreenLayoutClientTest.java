@@ -579,8 +579,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * What a pod terminal's switch offers at its longest: a parked pod of each of several charters' longest serials, the
-     * last one served, so the switch reads its highest place. The ore processor uses them all, so it names none.
+     * What a pod terminal's switch offers at its longest: a parked pod of each of several charters' longest serials,
+     * the last one served, so the switch reads its highest place. The ore processor uses them all, so it names none.
      */
     private static PodChoice pods(TerminalType type) {
         List<PodChoice.Option> parked = List.of(

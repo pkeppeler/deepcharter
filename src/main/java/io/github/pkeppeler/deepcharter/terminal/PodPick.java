@@ -28,9 +28,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 
 /**
- * Which parked pod a pod terminal serves a player (#1657): the fuel pump fills it, the repair station mends and fits it,
- * the upgrade terminal sells it parts and the ore processor works its hold. Every action of such a terminal, and the
- * pod its screen names ({@link PodChoice}), goes through {@link #served}, so the two always agree.
+ * Which parked pod a pod terminal serves a player (#1657): the fuel pump fills it, the repair station mends and fits
+ * it, the upgrade terminal sells it parts and the ore processor works its hold. Every action of such a terminal, and
+ * the pod its screen names ({@link PodChoice}), goes through {@link #served}, so the two always agree.
  *
  * <p>Of the pods parked at the terminal that the player's charter may use ({@link Terminals#parkedPods(
  * net.minecraft.server.level.ServerLevel, BlockPos, Optional)}), the terminal serves, in order: the one the player
@@ -104,7 +104,10 @@ public final class PodPick {
         return TYPES.contains(type.id()) || SHARED.contains(type.id());
     }
 
-    /** The pod the terminal at {@code pos} serves {@code player}, on {@code charter} if any; empty when none is parked that they may use. */
+    /**
+     * The pod the terminal at {@code pos} serves {@code player}, on {@code charter} if any; empty when none is parked
+     * that they may use.
+     */
     public static Optional<PodEntity> served(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
         return pick(player, pos, Terminals.parkedPods(player.level(), pos, charter));
     }

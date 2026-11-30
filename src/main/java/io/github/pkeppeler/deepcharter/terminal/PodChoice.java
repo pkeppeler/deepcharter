@@ -51,7 +51,9 @@ public record PodChoice(List<Option> pods, Optional<UUID> selected) {
                 id -> pods.stream().filter(pod -> pod.id().equals(id)).findFirst());
     }
 
-    /** The pod after the selected one, wrapping round, or empty when fewer than two are on offer or none is selected. */
+    /**
+     * The pod after the selected one, wrapping round, or empty when fewer than two are on offer or none is selected.
+     */
     public Optional<Option> next() {
         if (pods.size() < 2 || selected.isEmpty()) {
             return Optional.empty();

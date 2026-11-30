@@ -17,10 +17,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
 /**
- * The pod switch of a pod terminal's screen (#1657): a button at the right of the header that names the pod the terminal
- * serves, and with two or more parked asks the server to serve the next one ({@link PodPick#SELECT}). The server's answer
- * is a new view, which the screen rebuilds from, so the label always names the pod the server will use. At a terminal
- * that uses every parked pod (the ore processor) it names how many, and its tooltip which.
+ * The pod switch of a pod terminal's screen (#1657): a button at the right of the header that names the pod the
+ * terminal serves, and with two or more parked asks the server to serve the next one ({@link PodPick#SELECT}). The
+ * server's answer is a new view, which the screen rebuilds from, so the label always names the pod the server will use.
+ * At a terminal that uses every parked pod (the ore processor) it names how many, and its tooltip which.
  */
 public final class PodSwitch {
     private static final int PADDING = 12;
@@ -28,8 +28,8 @@ public final class PodSwitch {
     private PodSwitch() {}
 
     /**
-     * The switch for {@code view}, its right edge at {@code right} and its text on the header line at {@code top}; empty
-     * when the view offers no pod.
+     * The switch for {@code view}, its right edge at {@code right} and its text on the header line at {@code top};
+     * empty when the view offers no pod.
      */
     public static Optional<CrtButton> button(Font font, TerminalView view, int right, int top) {
         PodChoice pods = view.pods();

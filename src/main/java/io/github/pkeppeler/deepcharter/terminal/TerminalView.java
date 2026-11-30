@@ -17,8 +17,8 @@ import net.minecraft.resources.Identifier;
  * @param type    the terminal type id
  * @param feature what the type adds ({@link TerminalFeatures}): present for a type that has one
  * @param notices the lines to show under the header ({@link TerminalNotices}): sent with the view, never saved
- * @param pods    the parked pods a pod terminal may serve and the one it serves ({@link PodPick}); {@link PodChoice#NONE}
- *                for any other terminal
+ * @param pods    the parked pods a pod terminal may serve and the one it serves ({@link PodPick});
+ *                {@link PodChoice#NONE} for any other terminal
  */
 public record TerminalView(
         BlockPos pos, Identifier type, Optional<TerminalFeature> feature, List<Component> notices, PodChoice pods) {

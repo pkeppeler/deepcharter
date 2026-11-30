@@ -32,8 +32,8 @@ import net.minecraft.server.level.ServerPlayer;
  * cannot pay for a full tank it sells as many litres as the account pays for; it refuses only when it can sell none. Litres are
  * whole, at {@link OutpostRates#fuelPricePerLitre} dollars each ({@link FuelTuning#pricePerLitre()} at the colony, dearer at depth). Only {@link #FILL} rounds up: a tank with 4.2 litres of room is charged for 5, and one with less than a litre is charged for 1.
  *
- * <p>The fuel goes into the pod parked at the pump (see {@link PodPick#served}). Selling clears Stranded, because the pod has fuel.
- * The screen never decides: it shows what it can see and the server checks every press.
+ * <p>The fuel goes into the pod parked at the pump (see {@link PodPick#served}). Selling clears Stranded, because the
+ * pod has fuel. The screen never decides: it shows what it can see and the server checks every press.
  *
  * <p>Under its header the pump's screen says what a fill does not change ({@link #notices}, #1438): solid fuel still in
  * that pod's tank, which burns first, and soot that only a service clears. The view the server sends after each press
