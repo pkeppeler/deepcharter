@@ -29,7 +29,9 @@ public final class PodRockBite {
 
     /** One tick of the cutter's heat, less by the radiator. */
     static void heat(PodEntity pod) {
-        pod.damageHull(
+        HullLosses.take(
+                pod,
+                HullCause.CUTTER_HEAT,
                 PodRockBiteTuning.DEFAULT.heatHullPerSecond() / TICKS_PER_SECOND * PodComponents.radiatorRatio(pod));
     }
 

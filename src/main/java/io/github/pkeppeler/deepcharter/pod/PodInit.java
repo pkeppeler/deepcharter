@@ -17,6 +17,7 @@ public final class PodInit {
         PodSprint.init();
         HardLanding.init();
         PodCues.init();
+        HullLosses.init();
         PodDrill.init();
         PodCargo.init();
         PodMenu.init();

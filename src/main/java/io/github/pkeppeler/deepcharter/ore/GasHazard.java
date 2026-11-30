@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -73,7 +74,13 @@ public final class GasHazard {
                 float blast = damage(depth, radiator);
                 float taken = pod == drilling ? PodSounder.drilledBlast(pod, blast * drillingShare) : blast;
                 PodCues.hurtHull(
-                        pod, taken, "deepcharter.ore.gas_blast", DeepSound.POD_EXPLOSION, ParticleTypes.SNEEZE, 24);
+                        pod,
+                        HullCause.GAS_BLAST,
+                        taken,
+                        "deepcharter.ore.gas_blast",
+                        DeepSound.POD_EXPLOSION,
+                        ParticleTypes.SNEEZE,
+                        24);
             }
             // A blast at the edge of the loaded chunks clears the rock it can reach without loading one; the
             // rest stays.
