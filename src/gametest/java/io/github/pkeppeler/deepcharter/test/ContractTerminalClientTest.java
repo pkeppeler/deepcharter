@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.charter.terminal.ContractScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -117,8 +118,8 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
      */
     private static void aLongCharterNameIsCutAndTheLineKeepsItsEnd(ClientGameTestContext context) {
         context.runOnClient(client -> {
-            TerminalView view =
-                    new TerminalView(BlockPos.ZERO, ContractTerminal.TYPE.id(), Optional.empty(), List.of());
+            TerminalView view = new TerminalView(
+                    BlockPos.ZERO, ContractTerminal.TYPE.id(), Optional.empty(), List.of(), PodChoice.NONE);
             ContractScreen screen = (ContractScreen) TerminalScreens.create(view);
             screen.init(GUI_WIDTH, GUI_HEIGHT);
             String name = "W".repeat(LONG_NAME);

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -88,7 +89,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
                     Optional.<TerminalFeature>of(new HangarView(HangarView.MoleState.NONE, 0, 0)),
-                    List.of());
+                    List.of(),
+                    PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(view));
             HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             typeOut(context, screen.typewriter()::done);
@@ -110,7 +112,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
                     Optional.<TerminalFeature>of(new HangarView(HangarView.MoleState.WRECKED, 0, 1200)),
-                    List.of());
+                    List.of(),
+                    PodChoice.NONE);
             context.setScreen(() -> new HangarScreen(armed));
             HangarScreen confirm = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             typeOut(context, confirm.typewriter()::done);

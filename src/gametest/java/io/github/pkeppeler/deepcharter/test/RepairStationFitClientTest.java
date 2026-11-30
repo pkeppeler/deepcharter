@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -107,8 +108,8 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
             boolean sawNoBar = false;
             // Both hull lines: the pod parked at the station, and no pod.
             for (BlockPos at : List.of(scene.station(), farAway)) {
-                TerminalView view =
-                        new TerminalView(at, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of());
+                TerminalView view = new TerminalView(
+                        at, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of(), PodChoice.NONE);
                 // A size and the fewest rows it must show: a smaller list is a layout that wastes the screen.
                 for (int[] size : new int[][] {{427, 240, 4}, {320, 240, 3}}) {
                     context.setScreen(() -> new RepairStationScreen(view));
@@ -138,7 +139,8 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
 
     /** Opening the station again shows the tab the player last chose, and each tab keeps its own scroll. */
     private static void rememberedTab(ClientGameTestContext context, BlockPos station) {
-        TerminalView view = new TerminalView(station, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of());
+        TerminalView view = new TerminalView(
+                station, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of(), PodChoice.NONE);
         context.runOnClient(client ->
                 ClientSession.screen(client, RepairStationScreen.class).showTab(RepairStationScreen.Tab.SUPPLIES));
         context.setScreen(() -> new RepairStationScreen(view));

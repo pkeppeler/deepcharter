@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import net.minecraft.resources.Identifier;
 
@@ -19,6 +20,7 @@ public final class MarketRegistry {
         guarded(OreProcessor.WITHDRAW_ORE, OreProcessor::withdrawOre);
         TerminalFeatures.register(TerminalTypes.ORE_PROCESSOR, ProcessorView.STREAM_CODEC, OreProcessor::view);
         WorkOrders.register();
+        TerminalNotices.register(OreProcessor::notices);
     }
 
     private static void guarded(Identifier action, TerminalAction handler) {

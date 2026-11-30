@@ -10,13 +10,12 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
-import io.github.pkeppeler.deepcharter.terminal.ParkedPodView;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
-import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -33,8 +32,8 @@ import net.minecraft.server.level.ServerPlayer;
  * cannot pay for a full tank it sells as many litres as the account pays for; it refuses only when it can sell none. Litres are
  * whole, at {@link OutpostRates#fuelPricePerLitre} dollars each ({@link FuelTuning#pricePerLitre()} at the colony, dearer at depth). Only {@link #FILL} rounds up: a tank with 4.2 litres of room is charged for 5, and one with less than a litre is charged for 1.
  *
- * <p>The fuel goes into the pod parked at the pump (see {@link Terminals#parkedPods}). Selling clears Stranded, because the pod has fuel.
- * The screen never decides: it shows what it can see and the server checks every press.
+ * <p>The fuel goes into the pod parked at the pump (see {@link PodPick#served}). Selling clears Stranded, because the
+ * pod has fuel. The screen never decides: it shows what it can see and the server checks every press.
  *
  * <p>Under its header the pump's screen says what a fill does not change ({@link #notices}, #1438): solid fuel still in
  * that pod's tank, which burns first, and soot that only a service clears. The view the server sends after each press
@@ -54,7 +53,7 @@ public final class FuelPump {
     static void init() {
         TerminalActions.register(TerminalTypes.FUEL_PUMP, BUY, OutpostAccess.guarded(FuelPump::buy));
         TerminalActions.register(TerminalTypes.FUEL_PUMP, FILL, OutpostAccess.guarded(FuelPump::fill));
-        ParkedPodView.register(TerminalTypes.FUEL_PUMP);
+        PodPick.register(TerminalTypes.FUEL_PUMP);
         TerminalWares.register(TerminalTypes.FUEL_PUMP, BUY, ware(BUY), "screen.deepcharter.fuel_pump.about.buy");
         TerminalWares.register(TerminalTypes.FUEL_PUMP, FILL, ware(FILL), "screen.deepcharter.fuel_pump.about.fill");
         TerminalNotices.register(FuelPump::notices);
@@ -63,11 +62,6 @@ public final class FuelPump {
     /** The ware id of a row that one action sells. */
     public static String ware(Identifier action) {
         return action.getPath();
-    }
-
-    /** The pod the pump at {@code pos} fills for {@code charter}: its own parked pods first, then unowned ones. */
-    private static Optional<PodEntity> parked(ServerLevel level, BlockPos pos, Optional<Charter> charter) {
-        return Terminals.parkedPods(level, pos, charter).stream().findFirst();
     }
 
     /**
@@ -81,7 +75,7 @@ public final class FuelPump {
         if (!level.getBlockState(pos).is(TerminalTypes.FUEL_PUMP.block())) {
             return List.of();
         }
-        Optional<PodEntity> pod = charter.isEmpty() ? Optional.empty() : parked(level, pos, charter);
+        Optional<PodEntity> pod = charter.isEmpty() ? Optional.empty() : PodPick.served(player, pos, charter);
         if (pod.isEmpty()) {
             return List.of();
         }
@@ -121,7 +115,7 @@ public final class FuelPump {
         if (charter.isEmpty()) {
             return Optional.of(CharterRefusal.NOT_ON_A_CHARTER.message());
         }
-        Optional<PodEntity> parked = parked(context.player().level(), context.pos(), context.charter());
+        Optional<PodEntity> parked = PodPick.served(context.player(), context.pos(), context.charter());
         if (parked.isEmpty()) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.no_pod"));
         }

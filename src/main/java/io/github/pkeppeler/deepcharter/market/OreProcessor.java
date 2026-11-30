@@ -9,16 +9,20 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -38,7 +42,10 @@ import net.minecraft.world.level.Level;
  * credit went through, so a refused credit (a full account) leaves the ore where it was. The terminal has already checked the player's range, the charter and the repair state.
  */
 public final class OreProcessor {
-    /** Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}). */
+    /**
+     * Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}), which
+     * {@link #notices} names.
+     */
     public static final Identifier SELL_CARGO = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "sell_cargo");
     /** Sells every ore the player carries. */
     public static final Identifier SELL_INVENTORY =
@@ -56,6 +63,9 @@ public final class OreProcessor {
     public static final String ORE_KEY = "ore";
     /** The argument of {@link #WITHDRAW_ORE} that says how many: at least 1. */
     public static final String COUNT_KEY = "count";
+
+    /** How many pods the processor's notice names; it counts the rest. */
+    private static final int NAMED_PODS = 2;
 
     /** Pods whose unreadable cargo was logged, so each is logged once. */
     private static final Set<PodEntity> SKIPPED_LOGGED = Collections.newSetFromMap(new WeakHashMap<>());
@@ -363,6 +373,37 @@ public final class OreProcessor {
 
     private static long value(Level level, int y, ItemStack stack) {
         return OutpostRates.orePrice(level, y, OreRegistry.typeOf(stack).orElseThrow());
+    }
+
+    /**
+     * At the processor, with two or more pods parked that the player may use, which they are (#1657): unlike the pod
+     * terminals, every sale, fuse, press and withdrawal here works all their holds, so the screen names them. Nothing
+     * for one pod or none, or for a player with no charter, whom the actions refuse.
+     */
+    static List<Component> notices(
+            MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
+        if (charter.isEmpty() || !player.level().getBlockState(pos).is(TerminalTypes.ORE_PROCESSOR.block())) {
+            return List.of();
+        }
+        List<PodEntity> pods = Terminals.parkedPods(player.level(), pos, charter);
+        if (pods.size() < 2) {
+            return List.of();
+        }
+        List<Component> named = pods.stream()
+                .limit(NAMED_PODS)
+                .map(pod -> PodComponents.registration(pod)
+                        .<Component>map(registration ->
+                                Component.literal(registration.serial().toUpperCase(Locale.ROOT)))
+                        .orElseGet(() -> Component.translatable("screen.deepcharter.terminal.pod_unregistered")))
+                .toList();
+        return List.of(TerminalNotices.good(
+                pods.size() == NAMED_PODS
+                        ? Component.translatable("deepcharter.market.notice.pods", named.get(0), named.get(1))
+                        : Component.translatable(
+                                "deepcharter.market.notice.pods_more",
+                                named.get(0),
+                                named.get(1),
+                                pods.size() - NAMED_PODS)));
     }
 
     private static List<PodEntity> podsAt(TerminalAction.Context context, Charter charter) {

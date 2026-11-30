@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -46,8 +47,8 @@ public class LayoutGateScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             String name = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
-            TerminalView view =
-                    new TerminalView(BlockPos.ZERO, ContractTerminal.TYPE.id(), Optional.empty(), List.of());
+            TerminalView view = new TerminalView(
+                    BlockPos.ZERO, ContractTerminal.TYPE.id(), Optional.empty(), List.of(), PodChoice.NONE);
             context.setScreen(() -> TerminalScreens.create(view));
             ClientWait.screen(context, ContractScreen.class);
             context.runOnClient(client -> ClientSession.screen(client, ContractScreen.class)
