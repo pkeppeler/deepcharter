@@ -69,6 +69,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     private static final int TRACK_WIDTH = 104;
     private static final int TIER_MAX_WIDTH = 250;
     private static final int COLUMN_GAP = 6;
+    /** The gap each side of the track list's scroll bar. */
+    private static final int BAR_GAP = 2;
+
     private static final int CLOSE_WIDTH = 70;
 
     /** Space between the text over the tiers and the first tier. */
@@ -134,9 +137,14 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         scroll.beginLayout();
         texts = new ArrayList<>();
         int trackWidth = Math.max(TRACK_WIDTH, widestTrackLabel() + LABEL_ROOM);
-        // A list that scrolls takes its bar between the tracks and the tiers (#1616).
-        int barX = left + trackWidth + COLUMN_GAP;
-        int tierX = barX + (scroll.scrolls() ? CrtTuning.current().scrollBarWidth() + COLUMN_GAP : 0);
+        // A list that scrolls takes its bar between the tracks and the tiers (#1616), BAR_GAP from each, so the tiers
+        // give up only what the bar needs past the column gap.
+        int barX = left + trackWidth + BAR_GAP;
+        int tierX = scroll.scrolls()
+                ? Math.max(
+                        left + trackWidth + COLUMN_GAP,
+                        barX + CrtTuning.current().scrollBarWidth() + BAR_GAP)
+                : left + trackWidth + COLUMN_GAP;
         int tierWidth = Math.min(contentRight(MARGIN) - tierX, TIER_MAX_WIDTH);
         Optional<UpgradeView.Pod> shownPod = upgrade().flatMap(UpgradeView::pod);
         // Close sits under the tallest column any track of this pod has, so it stays put whichever track is chosen and

@@ -60,7 +60,7 @@ import org.jspecify.annotations.Nullable;
  * engine soot, the flue), and SUPPLIES, what it sells to the player's pack (suit tiers, the consumables, the restore
  * catalysts), which needs no pod. The tab last shown is remembered for the player. Each tab's list scrolls on its own:
  * only the rows that fit are buttons, the bar beside them shows there are more (#1616), and the mouse wheel, Page Up
- * and Page Down or a click on the bar move the list. The screen never decides anything: it sends the press and the
+ * and Page Down or the bar move the list. The screen never decides anything: it sends the press and the
  * server checks it, charges the account and answers with a new {@link TerminalView}.
  */
 public final class RepairStationScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
