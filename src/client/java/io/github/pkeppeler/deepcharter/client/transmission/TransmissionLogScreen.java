@@ -239,7 +239,7 @@ public final class TransmissionLogScreen extends CrtScreen {
                         more,
                         contentRight(MARGIN) - CrtText.width(font, more),
                         y + step(),
-                        tuning.dimColor());
+                        tuning.phosphorColor());
             }
         }
         scroll.hint()

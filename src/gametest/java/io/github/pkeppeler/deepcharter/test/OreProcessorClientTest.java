@@ -28,7 +28,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -391,8 +393,66 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         client -> crowded.orderLines().getFirst().equals("ORDERS  " + (pages - 1) + "/" + pages),
                         client -> "order lines " + crowded.orderLines());
             }
+            withdrawListFits(context, processor);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #1616: every ore in the cargo, more than the withdraw list shows, so it scrolls and takes its bar. At 427 and at
+     * 320 by 240, at every scroll position, no row's ore and count runs under a button, and no drawn line touches
+     * another (the heading wraps to three lines at 320 and must end above the first row).
+     */
+    private static void withdrawListFits(ClientGameTestContext context, BlockPos processor) {
+        TerminalView everyOre = new TerminalView(
+                processor,
+                TerminalTypes.ORE_PROCESSOR.id(),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(true, List.of()),
+                        Arrays.stream(OreType.values())
+                                .map(ore -> new ProcessorView.Hold(ore, 9999))
+                                .toList(),
+                        WIDEST_BRICKS)),
+                List.of());
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            String when = "the withdraw list of every ore at " + size[0] + " by " + size[1];
+            context.setScreen(() -> new OreProcessorScreen(everyOre));
+            OreProcessorScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+            context.runOnClient(client -> screen.resize(size[0], size[1]));
+            context.clickScreenButton("WITHDRAW ORE");
+            ClientWait.until(context, "the withdraw list", client -> screen.withdrawing());
+            require(context.computeOnClient(client -> screen.scrollBar().isPresent()), when + ": the list scrolls");
+            ClientChecks.requireNone(when, context.computeOnClient(client -> {
+                for (int first = 0; first < OreType.values().length; first++) {
+                    ScreenScroll.scrollTo(screen, first);
+                    Optional<String> problem = withdrawRowsProblem(screen);
+                    if (problem.isPresent()) {
+                        return Optional.of("scrolled to row " + first + ": " + problem.get());
+                    }
+                }
+                return Optional.<String>empty();
+            }));
+        }
+    }
+
+    /** No drawn line is under a button or touches another drawn line. Client thread. */
+    private static Optional<String> withdrawRowsProblem(OreProcessorScreen screen) {
+        List<Button> buttons = ClientChecks.buttons(screen);
+        List<DrawnText.Drawn> drawn = DrawnText.of(screen, -1, -1);
+        for (DrawnText.Drawn line : drawn) {
+            for (Button button : buttons) {
+                if (ClientChecks.overlaps(line.box(), ClientChecks.Box.of(button))) {
+                    return Optional.of("'" + line.shortText() + "' runs under " + ClientChecks.labelOf(button));
+                }
+            }
+            for (DrawnText.Drawn other : drawn) {
+                if (other != line && ClientChecks.overlaps(line.box(), other.box())) {
+                    return Optional.of("'" + line.shortText() + "' touches '" + other.shortText() + "'");
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private static int carriedBronzium(TestSingleplayerContext singleplayer) {
