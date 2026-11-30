@@ -29,6 +29,7 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -70,6 +71,8 @@ public class RescueTugScenario extends EvidenceScenario {
     private static final int OVER_THE_TOP = 10;
     /** Blocks over the bay's floor the tug is carried to, from where it sinks onto the floor and docks. */
     private static final int OVER_THE_BAY = 3;
+    /** Blocks east and south of a pod the player stands to film it. */
+    private static final double BESIDE = 3.5;
 
     @Override
     protected String name() {
@@ -100,11 +103,21 @@ public class RescueTugScenario extends EvidenceScenario {
             Vec3 bay = singleplayer
                     .getServer()
                     .computeOnServer(server -> pod(server, tugId).position());
-            lookAt(singleplayer, console, bay.add(0, 0.5, 0));
+            Vec3 beside = bay.add(BESIDE, 0, BESIDE);
+            teleportLooking(singleplayer, beside, beside.add(0, 1.62, 0), bay.add(0, 0.8, 0));
+            ClientWait.arrived(context, singleplayer.getServer());
             hold(context);
             screenshot(context, "a-tug-in-the-bay");
 
-            // The shaft, and a wrecked Mole in the tunnel at its foot. The tug is carried to the shaft's top.
+            // The pilot boards in the bay, and the tug, pilot and all, is carried to the top of the shaft, where it
+            // rests on an invisible lid; a wrecked Mole lies in the tunnel at the shaft's foot.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                if (!player.startRiding(pod(server, tugId))) {
+                    throw new AssertionError("the player could not board the tug");
+                }
+            });
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             BlockPos rock = singleplayer.getServer().computeOnServer(RescueTugScenario::stageShaft);
             Vec3 top = new Vec3(rock.getX() + 2.0, FLOOR_Y + ROCK_HEIGHT + 1, rock.getZ() + 2.0);
             UUID wreckId = singleplayer.getServer().computeOnServer(server -> {
@@ -119,24 +132,23 @@ public class RescueTugScenario extends EvidenceScenario {
                 wreck.setHull(0f);
                 return wreck.getUUID();
             });
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> server.getPlayerList()
-                            .getPlayers()
-                            .getFirst()
-                            .teleportTo(server.overworld(), top.x, top.y, top.z, Set.of(), -90f, 20f, true));
             ClientWait.arrived(context, singleplayer.getServer());
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                if (!player.startRiding(pod(server, tugId))) {
-                    throw new AssertionError("the player could not board the tug");
-                }
-            });
             hold(context);
             screenshot(context, "over-the-shaft-the-range-tab");
 
-            // Down the shaft, the rotor tapped to land soft.
-            for (int ticks = 0; ticks < MAX_FALL_TICKS; ticks += TICKS_PER_FRAME) {
+            // The lid goes, and the tug drops down the shaft, the rotor tapped each tick to land soft.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TowStage.fill(
+                            server.overworld(),
+                            rock.getX() + 1,
+                            rock.getX() + 2,
+                            FLOOR_Y + ROCK_HEIGHT,
+                            FLOOR_Y + ROCK_HEIGHT,
+                            rock.getZ() + 1,
+                            rock.getZ() + 2,
+                            Blocks.AIR));
+            for (int ticks = 0; ticks < MAX_FALL_TICKS; ticks++) {
                 boolean landed = singleplayer.getServer().computeOnServer(server -> {
                     PodEntity tug = pod(server, tugId);
                     return tug.getY() <= FLOOR_Y + 0.05 && tug.onGround();
@@ -152,7 +164,7 @@ public class RescueTugScenario extends EvidenceScenario {
                 } else {
                     context.getInput().releaseKey(options -> options.keyJump);
                 }
-                context.waitTicks(TICKS_PER_FRAME);
+                context.waitTicks(1); // tick-wait: the rotor is tapped each tick, so the drop lands soft
                 frame(context);
             }
             context.getInput().releaseKey(options -> options.keyJump);
@@ -220,11 +232,15 @@ public class RescueTugScenario extends EvidenceScenario {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
             });
-            lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+            Vec3 near = wreckAt.add(BESIDE, 0, BESIDE);
+            teleportLooking(singleplayer, near, near.add(0, 1.62, 0), wreckAt.add(0, 1, 0));
             context.waitTicks(20);
             hold(context);
             screenshot(context, "docked-the-tug-is-used-up-the-wreck-by-the-console");
 
+            lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
+            context.waitTicks(10);
             openConsole(context, console);
             long restore = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
             long beforeRestore = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
@@ -263,14 +279,15 @@ public class RescueTugScenario extends EvidenceScenario {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamerule advance_time false");
         BlockPos console = HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
+        // The player stands at the console first: a part goes in only within a terminal's reach.
+        Vec3 at = Vec3.atBottomCenterOf(console.west(2));
+        player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), 90f, 0f, true);
         for (Item part : HangarParts.ALL) {
             player.getInventory().add(new ItemStack(part));
             TerminalParts.insert(player, console, part).ifPresent(refusal -> {
                 throw new AssertionError("inserting " + part + ": " + refusal);
             });
         }
-        Vec3 at = Vec3.atBottomCenterOf(console.west(2));
-        player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), 90f, 0f, true);
         return console;
     }
 
@@ -290,6 +307,8 @@ public class RescueTugScenario extends EvidenceScenario {
         TowStage.fill(level, x, x + 7, FLOOR_Y, top, z + 3, z + 3, Blocks.BARRIER);
         TowStage.fill(level, x + 1, x + 2, FLOOR_Y, top + 1, z + 1, z + 2, Blocks.AIR);
         TowStage.fill(level, x + 1, x + 6, FLOOR_Y, FLOOR_Y + 2, z + 1, z + 2, Blocks.AIR);
+        // The lid the tug rests on until it drops down the shaft.
+        TowStage.fill(level, x + 1, x + 2, top, top, z + 1, z + 2, Blocks.BARRIER);
         return new BlockPos(x, FLOOR_Y, z);
     }
 
