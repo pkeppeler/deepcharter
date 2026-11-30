@@ -323,7 +323,8 @@ public final class HangarTerminal {
             return refuse("paint_no_pod");
         }
         PodEntity pod = served.get();
-        switch (paintOffer(pod, charter)) {
+        HangarView.PaintOffer offer = paintOffer(pod, charter);
+        switch (offer) {
             case NO_POD -> throw new IllegalStateException("a served pod is never offered as no pod");
             case UNREGISTERED -> {
                 return refuse("paint_unregistered");
@@ -341,7 +342,7 @@ public final class HangarTerminal {
             return refuse(
                     "paint_same", serial, Component.translatable(paint.get().nameKey()));
         }
-        long price = paintOffer(pod, charter) == HangarView.PaintOffer.FREE ? 0 : HangarTuning.DEFAULT.repaintPrice();
+        long price = offer == HangarView.PaintOffer.FREE ? 0 : HangarTuning.DEFAULT.repaintPrice();
         if (charter.account() < price) {
             return refuse("insufficient_funds", money(price));
         }

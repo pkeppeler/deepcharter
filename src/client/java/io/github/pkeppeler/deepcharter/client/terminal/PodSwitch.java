@@ -100,7 +100,7 @@ public final class PodSwitch {
      * which keeps the longest switch clear of the longest title. A pod that shows no paint (a wreck) or has no serial
      * is named with the word.
      */
-    public static String name(PodChoice.Option pod) {
+    private static String name(PodChoice.Option pod) {
         if (pod.serial().isEmpty()) {
             return Component.translatable("screen.deepcharter.terminal.pod_unregistered")
                     .getString();
