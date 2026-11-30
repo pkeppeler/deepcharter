@@ -206,8 +206,8 @@ public enum UpgradeStat {
     }
 
     /**
-     * The gains of every figure of {@code track} from a part of {@code from} to one of {@code to}, in one line, the tank
-     * figure times {@code tankScale} (a rescue tug's share, else 1).
+     * The gains of every figure of {@code track} from a part of {@code from} to one of {@code to}, in one line, the
+     * tank figure times {@code tankScale} (a rescue tug's share, else 1).
      */
     public static Component gains(ComponentTrack track, int from, int to, float tankScale) {
         MutableComponent line = Component.empty();
