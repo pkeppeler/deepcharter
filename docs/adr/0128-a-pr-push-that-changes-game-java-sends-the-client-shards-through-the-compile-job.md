@@ -25,11 +25,11 @@ Any Java change counts, ABI or not: telling them apart needs a compile, and a no
 
 ## Consequences
 
-A game-Java push's client run is now the changes job, the compile job and one wave of shards in a row: about 20 + 175 to 195 + 150 to 220 s, so 6 to 7 minutes to green, against about 4 minutes when the shards compiled from a warm cache. That misses the 5-minute total-to-green aim, but the alternative was a red run on every ABI change and a `full-ci` relabel to get past it (about 17 minutes). Every job still fits its five minutes ([ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md)).
+A game-Java push's client run is now the changes job, the compile job and one wave of shards in a row: about 20 + 175 to 195 + 150 to 220 s, so 6 to 7 minutes to green, against about 4 minutes when the shards compiled from a warm cache. That breaks the 5-minute total-to-green rule ([ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md)), and **the user accepted it as an exception on 2026-11-30** (PR #1800): a game-Java push may take 6 to 7 minutes to green, because the alternative was a red run on every ABI change and a `full-ci` relabel to get past it (about 17 minutes). Every job still fits its five minutes. #1801 wins time back by overlapping the shards' setup with the compile job.
 
 The server shards and `build-checks` in `ci.yml` still compile for themselves on a warm cache; their overhead has not run out of time yet. If it does, the same flag extends to them.
 
 ## Considered options
 
 - **Count the self-compile in the shard overhead when packing.** With 160 s median and 196 s worst before the first test, a shard on a slow runner has under 60 s for tests (`(270 - 15) / 1.3 = 196`), and no room for a class over that weight: 17 classes weigh over 60 s (p90 79 s, max 104 s). Packing cannot fix it.
-- **Start the shards with the compile job and have them wait for its output.** Would overlap the shards' checkout and cache restore with the compile and win back about a minute. Not done here: it adds a polling wait inside every shard. It is the next step if the 6 to 7 minutes matter.
+- **Start the shards with the compile job and have them wait for its output.** Would overlap the shards' checkout and cache restore with the compile and win back about a minute. Not done here: it adds a polling wait inside every shard. It is the next step, #1801.

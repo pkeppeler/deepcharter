@@ -4,6 +4,8 @@ status: accepted
 
 # No CI job runs longer than five minutes
 
+Exception 2026-11-30, the user's (PR #1800): a PR push that changes the Java of `src/main` or `src/client` may take 6 to 7 minutes to green, because its client shards wait for the compile job ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md), #1801 shortens it). The 5-minute job limit has no exception.
+
 Issue #1574, a hard rule from the user. The user's reading of it: a PR push's CI is green within 5 minutes of the push, end to end (runner start, compile and every required check), while the full suites at merge, in the batch, may take longer. Every job also stops at 5 minutes, which is what this ADR enforces and sizes; the time to green of a push is the other half, which ADR 0116 (the chained PR) takes up, with its measurements. This change alone makes the full suites the PR tier, so it does not meet the time-to-green rule; the two PRs merge together. Over four days of runs, a client shard took about 17.5 minutes (14 of tests, 3 of setup), a server shard about 10, `build-checks` 6.6 and `tool-tests` 7.8; before the shards, `build` took 29.5. A PR waited on the slowest of them, a flake re-ran the slowest again, and the merge queue drains one PR per run.
 
 ## Decision
