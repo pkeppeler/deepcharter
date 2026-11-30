@@ -68,7 +68,7 @@ RECESS_H, RECESS_Y = 7, 2
 # same sizes from the theme (digitsW, digitsH, digitsGap, digitsNarrowW) and the glyph order from PixelDigits.
 DIGIT_W, DIGIT_H, DIGIT_GAP, DIGIT_NARROW_W = 3, 5, 1, 1
 LONGEST_READING = "-12,345 m"
-WIDE_GLYPHS = "0123456789-m"
+WIDE_GLYPHS = "0123456789-m/LHP%s"
 NARROW_GLYPHS = ",."
 DIGITS_SHEET = ASSETS / "textures/gui/cockpit/digits.png"
 GLYPHS = {
@@ -84,12 +84,32 @@ GLYPHS = {
     "9": ("###", "#.#", "###", "..#", "###"),
     "-": ("...", "...", "###", "...", "..."),
     "m": ("...", "#.#", "###", "#.#", "#.#"),
+    # The units of the gauges' values (#1625): litres, hull points, a share and metres a second.
+    "/": ("..#", "..#", ".#.", "#..", "#.."),
+    "L": ("#..", "#..", "#..", "#..", "###"),
+    "H": ("#.#", "#.#", "###", "#.#", "#.#"),
+    "P": ("##.", "#.#", "##.", "#..", "#.."),
+    "%": ("#.#", "..#", ".#.", "#..", "#.#"),
+    "s": ("...", ".##", ".#.", "..#", "##."),
     ",": (".", ".", ".", "#", "#"),
     ".": (".", ".", ".", ".", "#"),
 }
+# Each gauge's value (#1625), in the pixel digits on a row of its tab under the title: current over capacity with the unit, or a share. Its tab is sized for
+# the widest value it can show, VALUE_TEMPLATES: every wide glyph is as wide as a digit, so a template only counts glyphs. The client holds the same
+# templates (CockpitHud.Meter); CockpitTitlesClientTest checks the top tier of every part fits. Fuel keeps two decimals, the rest are whole numbers:
+# a tank of up to 99 litres, a hull of up to 9999 HP (a tier 6 hull is 1800), a load and lift in the ore tooltips' unitless mass, depth in metres to
+# the deepest floor, and heat as a share.
+VALUE_TEMPLATES = {"fuel": "00.00/00L", "hull": "0000/0000HP", "cargo": "000/000", "depth": "0000/0000m", "heat": "000%"}
+# The SINK readout's value, in metres a second under its title and bar.
+SINK_TEMPLATE = "00m/s"
+# The row a value takes under the title: a gap of `titleGap`, then the digits.
+VALUE_ROW = 1 + DIGIT_H
+# The bezel's steel over the window: on a narrow GUI the right-hand titles hang over it, so it is MARGIN and the value row their tabs grew by (#1625), and
+# a tab stays short of the window's gasket.
+BEZEL_TOP = MARGIN + VALUE_ROW
+
 # The icons, white, tinted by the game in the colour of what they mark, `iconWidth` wide and as tall as the font's capitals. Each gauge's title carries its
-# gauge's icon (GAUGE_ICONS), and so does the plate's tally number of the same thing: hull, fuel and depth. The tally's cargo number is the ore in the bay, not
-# the LOAD gauge's weight, so it carries the cart, which no gauge has. Each reads apart from the others by its shape, not only by its colour, and none reads as
+# gauge's icon (GAUGE_ICONS). The plate's tally is the ore in the bay, not the LOAD gauge's weight, so it carries the cart, which no gauge has. Each reads apart from the others by its shape, not only by its colour, and none reads as
 # a glyph of the game's font beside its text (test_cockpit_ribbon's IconsAreNotGlyphs says how).
 ICONS = {
     "fuel": ("..#..", ".###.", ".###.", "#####", "#####", "#####", ".###."),  # a drop
@@ -264,13 +284,13 @@ def text_width(text):
 
 
 def scanner_bezel(rng, cuts):
-    """The frame of the scanner window, BEZEL_W wide: steel with a see-through window SCANNER_W x SCANNER_H, MARGIN pixels from the top, whose corners are rounded,
-    a recessed strip under it for the title, and screws in the corners. Returns the image and the window's top left."""
+    """The frame of the scanner window, BEZEL_W wide: steel with a see-through window SCANNER_W x SCANNER_H, BEZEL_TOP pixels from the top, whose corners are
+    rounded, a recessed strip under it for the title, and screws in the corners. Returns the image and the window's top left."""
     w, margin = BEZEL_W, MARGIN
     gap = (margin + 1) // 2
-    h = margin + SCANNER_H + gap + TITLE_H + margin
+    h = BEZEL_TOP + SCANNER_H + gap + TITLE_H + margin
     img = slab(w, h, cuts, rng)
-    wx, wy = (w - SCANNER_W) // 2, margin
+    wx, wy = (w - SCANNER_W) // 2, BEZEL_TOP
     for y in range(SCANNER_H):
         for x in range(SCANNER_W):
             cx = min(max(x + 0.5, BEZEL_RADIUS), SCANNER_W - BEZEL_RADIUS)
@@ -337,9 +357,11 @@ def titles_of(gauge):
 
 
 def tab_size(gauge):
-    """The size of `gauge`'s title tab, (width, height): the tab's border and `titleGap` round the icon, `iconGap` and the title, as the client works it out."""
+    """The size of `gauge`'s title tab, (width, height): the tab's border and `titleGap` round the icon, `iconGap` and the title, and under them the value's
+    row (#1625), as the client works it out."""
     chrome = 2 * (title_tab().border[0] + SHARED["titleGap"])
-    return chrome + SHARED["iconWidth"] + SHARED["iconGap"] + max(title_width(text) for text in titles_of(gauge)), chrome + SHARED["titleTextHeight"]
+    title = SHARED["iconWidth"] + SHARED["iconGap"] + max(title_width(text) for text in titles_of(gauge))
+    return chrome + max(title, digits_width(VALUE_TEMPLATES[gauge])), chrome + SHARED["titleTextHeight"] + VALUE_ROW
 
 
 def lamp_well(img, x, y):
@@ -351,7 +373,7 @@ def lamp_well(img, x, y):
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The Ribbon. No frame over the screen: the pod's own cab is the frame. One band across the top with every gauge as a short bar, the altimeter's recess at its middle and the
-# warning lamps at its end; the scanner's bezel hangs from the band's right end and a one line plate (the tally, then every other line of the readout) under that.
+# warning lamps at its end; the scanner's bezel hangs from the band's right end and a plate (the bay's count, then every other line of the readout) under that.
 
 
 # The bars, each with its title's tab under it (#1436): the tabs stand TAB_SPACE apart and clear of the room under the recess, and the bars BAR_SPACE apart; the
@@ -392,7 +414,6 @@ def ribbon():
     look.sprite("tab", title_tab())
     for name, rows in ICONS.items():
         look.sprite(f"icon_{name}", icon(rows))
-    look.keys.update(anchor_keys(STYLE + "Readout", 2, 0, 2, 128))
     look.keys[STYLE + "AltimeterY"] = 3
     look.keys[STYLE + "TitleY"] = TITLE_Y
     xs, recess, lamps_x, w = bar_places()
@@ -413,6 +434,8 @@ def ribbon():
     cap, (wx, wy) = scanner_bezel(random.Random(448_12), (8, 0, 0, 8))
     cap_place = Placed(BEZEL_W, cap.h, 2, 0, 0, h)
     look.sprite("cap", Sprite(cap), cap_place)
+    # The plate hangs 2 under the bezel.
+    look.keys.update(anchor_keys(STYLE + "Readout", 2, 0, 2, h + cap.h + 2))
     look.decal("cap", cap_place)
     look.decal("scanner", cap_place.inner(wx, wy, SCANNER_W, SCANNER_H))
     return look
@@ -453,33 +476,29 @@ def write() -> None:
 # What the game draws on top of the sprites, as the preview and the coverage need it
 
 
-# The states the stills are shot in: the pod's real values, the numbers the plate shows and the alert lines (the plain readout's lines after the first four).
+# The states the stills are shot in: the pod's real values, each gauge's value (#1625), the bay's count the plate shows and the alert lines (the plain
+# readout's lines after the first four).
 STATES = {
-    "calm": {"fuel": 0.78, "hull": 1.0, "depth": 0.18, "heat": 0.0, "cargo": 0.0, "tally": ["100/100", "78%", "0", "-87 m"], "alerts": [], "lamps": [0, 0, 0, 0, 0],
-             "lines": ["Hull 100/100", "Fuel 78%", "Cargo 0", "Depth -87 m"]},
-    "low-fuel": {"fuel": 0.12, "hull": 0.9, "depth": 0.18, "heat": 0.0, "cargo": 0.25, "tally": ["90/100", "12%", "3", "-87 m"], "alerts": [], "lamps": [1, 0, 0, 0, 0],
-                 "lines": ["Hull 90/100", "Fuel 12%", "Cargo 3", "Depth -87 m"]},
-    "burning": {"fuel": 0.7, "hull": 0.45, "depth": 0.18, "heat": 1.0, "cargo": 0.25, "tally": ["45/100", "70%", "3", "-87 m"], "alerts": ["HULL BURNING"],
-                "lamps": [0, 0, 1, 1, 0], "lines": ["Hull 45/100", "Fuel 70%", "Cargo 3", "Depth -87 m", "HULL BURNING"]},
-    "deep": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.69, "tally": ["80/100", "50%", "5", "-483 m"], "alerts": [], "lamps": [0, 0, 0, 0, 0],
-             "lines": ["Hull 80/100", "Fuel 50%", "Cargo 5", "Depth -483 m"]},
-    "overloaded": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.85, "tally": ["80/100", "50%", "7", "-483 m"], "alerts": ["OVERLOADED"],
-                   "lamps": [0, 0, 0, 1, 1], "lines": ["Hull 80/100", "Fuel 50%", "Cargo 7", "Depth -483 m", "OVERLOADED"]},
+    "calm": {"fuel": 0.78, "hull": 1.0, "depth": 0.18, "heat": 0.0, "cargo": 0.0, "bay": "0/7", "alerts": [], "lamps": [0, 0, 0, 0, 0],
+             "values": {"fuel": "7.80/10L", "hull": "100/100HP", "cargo": "0/50", "depth": "87/480m", "heat": "0%"}},
+    "low-fuel": {"fuel": 0.12, "hull": 0.9, "depth": 0.18, "heat": 0.0, "cargo": 0.25, "bay": "3/7", "alerts": [], "lamps": [1, 0, 0, 0, 0],
+                 "values": {"fuel": "1.20/10L", "hull": "90/100HP", "cargo": "13/50", "depth": "87/480m", "heat": "0%"}},
+    "burning": {"fuel": 0.7, "hull": 0.45, "depth": 0.18, "heat": 1.0, "cargo": 0.25, "bay": "3/7", "alerts": ["HULL BURNING"], "lamps": [0, 0, 1, 1, 0],
+                "values": {"fuel": "7.00/10L", "hull": "45/100HP", "cargo": "13/50", "depth": "87/480m", "heat": "100%"}},
+    "deep": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.69, "bay": "5/7", "alerts": [], "lamps": [0, 0, 0, 0, 0],
+             "values": {"fuel": "5.00/10L", "hull": "80/100HP", "cargo": "35/50", "depth": "441/480m", "heat": "0%"}},
+    "overloaded": {"fuel": 0.5, "hull": 0.8, "depth": 0.92, "heat": 0.0, "cargo": 0.85, "bay": "7/7", "alerts": ["OVERLOADED"], "lamps": [0, 0, 0, 1, 1],
+                   "values": {"fuel": "5.00/10L", "hull": "80/100HP", "cargo": "52/50", "depth": "441/480m", "heat": "0%"}},
 }
 FONT_W = 6  # the preview's glyphs, and the width the coverage assumes for a character of the game's font
 
 
-ACCOUNT = "Scanner Player0  $0"
-
-
 def plate_rows(state):
-    """The rows of the readout plate in `state`, top to bottom, each a list of (text, colour, icon or None): the tally, hull, fuel and depth each after its
-    gauge's icon and the bay's ore count after the cart, the account line, then every other line of the readout."""
-    account = [[(ACCOUNT, "#6FD99A", None)]]
+    """The rows of the readout plate in `state`, top to bottom, each a list of (text, colour, icon or None): the tally, which since each gauge shows its own value
+    (#1625) holds only what no gauge shows, the bay's ore count over its slots after the cart, then every other line of the readout. The account's money is
+    not on the plate (#1710)."""
     alerts = [[(s, "#FF5522", None)] for s in state["alerts"]]
-    marks = (GAUGE_ICONS["hull"], GAUGE_ICONS["fuel"], "cart", GAUGE_ICONS["depth"])
-    tally = [[(text, SHARED[gauge + "Color"], mark) for text, gauge, mark in zip(state["tally"], ("hull", "fuel", "cargo", "depth"), marks)]]
-    return tally + account + alerts
+    return [[(state["bay"], SHARED["cargoColor"], "cart")]] + alerts
 
 
 def row_width(row):
@@ -503,8 +522,8 @@ def sink_box(look):
     """The SINK readout's tab on the 427 x 240 screen, (left, top, width, height), as the client puts it: centred under the band (under the altimeter's recess) and
     hung from its lower edge. The coverage counts it although it shows only while the pod sinks."""
     inset = look.sprites["tab"].border[0] + SHARED["titleGap"]
-    width = SINK_TITLE_W + SHARED["sinkBarGap"] + SHARED["sinkBarW"] + 2 * inset
-    height = max(SHARED["titleTextHeight"], SHARED["sinkBarH"]) + 2 * inset
+    width = max(SINK_TITLE_W + SHARED["sinkBarGap"] + SHARED["sinkBarW"], digits_width(SINK_TEMPLATE)) + 2 * inset
+    height = max(SHARED["titleTextHeight"], SHARED["sinkBarH"]) + VALUE_ROW + 2 * inset
     band = look.parts["part_a"]
     return band.left(SCREEN_W) + (band.w - width) // 2, band.top(SCREEN_H) + band.h, width, height
 
@@ -632,6 +651,9 @@ def preview_look(look, state):
         img.blit(nine_slice(sprites["tab"].img, sprites["tab"].border, right - left, bottom - top), left, top)
         img.mask(ICONS[GAUGE_ICONS[name]], left + inset, top + inset, rgb(SHARED[name + "Color"]))
         img.text(left + inset + SHARED["iconWidth"] + SHARED["iconGap"], top + inset, TITLES[name], rgb(SHARED[name + "Color"]))
+        value = state["values"][name]
+        value_top = top + inset + SHARED["titleTextHeight"] + SHARED["titleGap"]
+        draw_digits(img, left + (right - left - digits_width(value)) // 2, value_top, value, rgb(SHARED[name + "Color"]))
     draw_digits(img, (SCREEN_W - digits_width("-1,234 m")) // 2, t[STYLE + "AltimeterY"], "-1,234 m", rgb("#FFFFFF"))
     width, height = plate_size(look, state)
     inset_left, inset_top, _, _ = plate_inset(look)
