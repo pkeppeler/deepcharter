@@ -75,7 +75,14 @@ public final class HardLanding {
         if (damage > 0f) {
             // Loose ore in a rider's pack rattles: a hard landing costs the hull more for each ore, never by chance.
             damage += PodLooseOre.rattle(pod) * damageMultiplier;
-            PodCues.hurtHull(pod, damage, "deepcharter.pod.hard_landing", DeepSound.POD_CRASH, ParticleTypes.POOF, 16);
+            PodCues.hurtHull(
+                    pod,
+                    HullCause.HARD_LANDING,
+                    damage,
+                    "deepcharter.pod.hard_landing",
+                    DeepSound.POD_CRASH,
+                    ParticleTypes.POOF,
+                    16);
         }
     }
 
