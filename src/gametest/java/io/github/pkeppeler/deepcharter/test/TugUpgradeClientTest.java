@@ -29,9 +29,10 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Client GameTest for #1627: the upgrade terminal shows a parked rescue tug its own tank ladder and nothing else, at
- * the 320 x 240 GUI, the smallest, and at 427 x 240. With the crafted tier 1 tank fitted, the screen opens on the tank,
- * its next-tier line reads the tug's litres (9.1 -> 11.9 L, not a Mole's 13 -> 17), each tier row for sale carries its
- * price and the tug's litres, and every other track is dimmed, so no row is offered that the server would refuse.
+ * the 320 x 240 GUI, the smallest, and at 427 x 240. With a tier 1 tank fitted, then a tier 2, the screen opens on the
+ * tank, its next-tier line reads the tug's litres (9.1 -> 11.9 L, not a Mole's 13 -> 17), the row of the tier above is
+ * for sale with its price and the tug's litres, and every other track is dimmed, so no row is offered that the server
+ * would refuse.
  */
 public class TugUpgradeClientTest implements FabricClientGameTest {
     private static final int[][] GUIS = {{427, 240}, {320, 240}};
