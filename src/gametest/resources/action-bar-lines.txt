@@ -6,6 +6,7 @@
 #   entry      a lang key, a `prefix.*` glob (a key with a line of its own takes that line's arguments), or `a+b+c`:
 #              one line built by appending b and c to a, the arguments taken in order
 #   argument   literal text, or @<key> for that line translated (a name the code passes)
+# Two serials in one line are a Mole and a Prospector: parts move only between chassis of different tiers.
 # A line that cannot keep its cause and its fix in the bar goes to chat instead (the conventions skill).
 
 # Creatures
@@ -182,12 +183,12 @@ deepcharter.hangar.refusal.missing_catalyst  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.mole_writing_off  20
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 24 | 2 | 2
-deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | PROSPECTOR-0042
+deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
 deepcharter.hangar.refusal.move_too_many  15 | 24
 deepcharter.hangar.refusal.not_your_wreck  PROSPECTOR-0042
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
-deepcharter.hangar.assembled  MOLE | PROSPECTOR-0042
-deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | PROSPECTOR-0042 | 30
+deepcharter.hangar.assembled  MOLE | MOLE-0042
+deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
 deepcharter.hangar.restored  100
 deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
 deepcharter.hangar.scrapped

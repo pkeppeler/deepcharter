@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import com.google.common.base.Splitter;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -9,7 +10,6 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,6 +40,8 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
     static final int FITS = 320 - 2 * 2;
 
     private static final String LIST = "/action-bar-lines.txt";
+    private static final Splitter PARTS = Splitter.on('+');
+    private static final Splitter ARGUMENTS = Splitter.on('|').trimResults();
     private static final Pattern ARGUMENT = Pattern.compile("%(?:(\\d+)\\$)?[sd]");
 
     @Override
@@ -54,17 +56,19 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
 
     private static List<String> problems(Minecraft client) {
         JsonObject lang = lang(client);
-        List<String[]> lines = listLines().stream().map(line -> line.split("\\s+", 2)).toList();
+        List<String[]> lines =
+                listLines().stream().map(line -> line.split("\\s+", 2)).toList();
         // A key with a line of its own, alone or in a composite, takes that line's arguments, not its glob's.
         Set<String> ownLine = lines.stream()
-                .flatMap(fields -> Arrays.stream(fields[0].split("\\+")))
+                .flatMap(fields -> PARTS.splitToStream(fields[0]))
                 .filter(part -> !part.endsWith("*"))
                 .collect(Collectors.toSet());
         List<String> problems = new ArrayList<>();
         for (String[] fields : lines) {
             List<Component> arguments = fields.length < 2
                     ? List.of()
-                    : Arrays.stream(fields[1].split("\\s+\\|\\s+"))
+                    : ARGUMENTS
+                            .splitToStream(fields[1])
                             .map(ActionBarFitClientTest::argument)
                             .toList();
             if (fields[0].contains("+")) {
@@ -100,7 +104,7 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
     private static Optional<String> composite(JsonObject lang, String entry, List<Component> arguments) {
         MutableComponent text = Component.empty();
         int next = 0;
-        for (String key : entry.split("\\+")) {
+        for (String key : PARTS.split(entry)) {
             if (!lang.has(key)) {
                 return Optional.of(entry + ": no lang key " + key);
             }
@@ -108,7 +112,8 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
             if (next + needed > arguments.size()) {
                 return Optional.of(entry + ": its keys take more arguments than the list gives");
             }
-            text.append(Component.translatable(key, arguments.subList(next, next + needed).toArray()));
+            text.append(Component.translatable(
+                    key, arguments.subList(next, next + needed).toArray()));
             next += needed;
         }
         return tooWide(entry, text);

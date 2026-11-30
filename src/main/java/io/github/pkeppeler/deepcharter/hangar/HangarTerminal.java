@@ -468,7 +468,7 @@ public final class HangarTerminal {
         MutableComponent line = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
         long back = moved.stream().filter(move -> move.displaced().isPresent()).count();
         if (back > 0) {
-            line.append(Component.translatable("deepcharter.hangar.moved.back", back, fromSerial));
+            line.append(Component.translatable("deepcharter.hangar.moved.back", back));
         }
         if (capped > 0) {
             line.append(Component.translatable("deepcharter.hangar.moved.capped", capped));
