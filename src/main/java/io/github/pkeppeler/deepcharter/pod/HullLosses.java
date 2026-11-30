@@ -16,9 +16,13 @@ import net.minecraft.core.BlockPos;
  *
  * <p>The record is in memory only, not saved state (m2-rules: pod state is an attachment): it is a debugging aid, so
  * a restart or a breach crossing (a new entity) starts it afresh, and the line then lists fewer losses. A run of one
- * cause, such as a pod sitting in lava, is one entry while each tick follows the last within {@link #MERGE_TICKS}.
+ * cause, such as a pod sitting in lava, is one entry while each tick follows the last within {@link #MERGE_TICKS}. An
+ * amount is the hit as dealt, so the last one can be more than the hull that was left.
  */
 public final class HullLosses {
+    /** The final cause of a pod whose hull ran out with no loss on record. */
+    private static final String UNRECORDED = "unrecorded (hull set to 0 directly, or lost before a restart or breach)";
+
     /** How many losses the wreck line lists, newest last. */
     static final int KEPT = 5;
     /** Ticks between two losses of one cause that still count as one run. */
@@ -75,10 +79,9 @@ public final class HullLosses {
         BlockPos at = pod.blockPosition();
         List<Loss> losses = losses(pod);
         String finalCause =
-                losses.isEmpty() ? "none recorded" : losses.getLast().cause().words();
-        String history = losses.isEmpty()
-                ? "none recorded"
-                : losses.stream().map(Loss::describe).collect(Collectors.joining("; "));
+                losses.isEmpty() ? UNRECORDED : losses.getLast().cause().words();
+        String history =
+                losses.isEmpty() ? "none" : losses.stream().map(Loss::describe).collect(Collectors.joining("; "));
         return String.format(
                 Locale.ROOT,
                 "Hull ran out on pod %s (%s) at %d %d %d in %s: final cause %s; last hull losses, oldest first: %s",
