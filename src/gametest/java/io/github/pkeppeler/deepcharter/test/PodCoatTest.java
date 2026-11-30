@@ -209,8 +209,8 @@ public class PodCoatTest {
     /** A breach crossing in place (ADR 0061), with a piloted pod: it arrives wearing its pick. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CROSSING_TICKS)
     public void thePickCrossesABreach(GameTestHelper helper) {
-        double x = 2100.5;
-        double z = 2100.5;
+        double x = 1900.5;
+        double z = 1900.5;
         ServerLevel one = TestLayers.level(helper, 1);
         BlockPos column = BlockPos.containing(x, 0, z);
         RoomCarver.carvePocketBelow(one, 1, column.getX() - 1, column.getX() + 1, column.getZ() - 1, column.getZ() + 1);
