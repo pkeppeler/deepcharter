@@ -17,9 +17,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Evidence scenario "regolith-slump" (#836): a skin of loose regolith over packed regolith, in a lit room. The packed layer under the
- * skin is cut away a row at a time, as a shallow bore would, and the skin falls like sand into the cut. Stills: the skin standing,
- * the cut half made, and the skin down.
+ * Evidence scenario "regolith-slump" (#836, #1588): a skin of loose regolith over packed regolith, in a lit room, the plains' rust
+ * and the mesa's ochre in a checkerboard. The packed layer under the skin is cut away a row at a time, as a shallow bore would, and
+ * both colours fall like sand into the cut. Stills: the skin standing, the cut half made, and the skin down.
  */
 public class RegolithSlumpScenario extends EvidenceScenario {
     private static final int X = 4000;
@@ -76,7 +76,10 @@ public class RegolithSlumpScenario extends EvidenceScenario {
         }
     }
 
-    /** A sealed lit room on a stone floor, with a block of packed regolith under a skin of loose regolith in its middle. */
+    /**
+     * A sealed lit room on a stone floor, with a block of packed regolith under a skin of loose regolith in its middle, plain and
+     * ochre in turn.
+     */
     private static void buildRoom(ServerLevel level) {
         RoomCarver.carve(level, X - 5, X + 5, 0, 2, Z - 5, Z + 5, LayerBlocks.BREACH_CRUST);
         RoomCarver.carve(level, X - 5, X + 5, 3, FLOOR_Y - 1, Z - 5, Z + 5, Blocks.STONE);
@@ -88,12 +91,14 @@ public class RegolithSlumpScenario extends EvidenceScenario {
                 Blocks.AIR.defaultBlockState(),
                 Block.UPDATE_ALL);
         BlockState packed = SurfaceBlocks.REGOLITH_PACKED.defaultBlockState();
-        BlockState skin = SurfaceBlocks.REGOLITH.defaultBlockState();
+        BlockState plain = SurfaceBlocks.REGOLITH.defaultBlockState();
+        BlockState ochre = SurfaceBlocks.OCHRE_REGOLITH.defaultBlockState();
         for (int x = X - HALF; x <= X + HALF; x++) {
             for (int z = Z - HALF; z <= Z + HALF; z++) {
                 for (int y = FLOOR_Y; y < FLOOR_Y + PACKED_HEIGHT; y++) {
                     level.setBlock(new BlockPos(x, y, z), packed, Block.UPDATE_ALL);
                 }
+                BlockState skin = ((x + z) & 1) == 0 ? plain : ochre;
                 level.setBlock(new BlockPos(x, FLOOR_Y + PACKED_HEIGHT, z), skin, Block.UPDATE_ALL);
             }
         }
