@@ -298,7 +298,10 @@ public class PodColoursScenario extends EvidenceScenario {
                         .teleportTo(server.overworld(), from.x, from.y - EYE, from.z, Set.of(), yaw, pitch, true));
     }
 
-    /** Waits until the light has settled and every section in view has rendered, for {@value #SETTLE_POLLS} polls in a row. */
+    /**
+     * Waits until the light has settled and every section in view has rendered, for {@value #SETTLE_POLLS} polls in a
+     * row.
+     */
     private static void settle(ClientGameTestContext ctx, TestSingleplayerContext world) {
         int[] stable = {0};
         ClientWait.until(
