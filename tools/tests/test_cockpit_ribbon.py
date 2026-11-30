@@ -279,6 +279,17 @@ class Values(unittest.TestCase):
                     self.assertLessEqual(cockpit_ribbon.digits_width(value), cockpit_ribbon.digits_width(template), "the tab is sized for the widest value")
         cockpit_ribbon.digits_width(cockpit_ribbon.SINK_TEMPLATE)
 
+    def test_the_templates_are_the_clients(self):
+        # CockpitHud.Meter and SINK_WIDEST hold the same templates the client sizes its tabs by; a change to one side alone would leave the model's
+        # band laid out for tabs of another width.
+        java = (ROOT / "src/client/java/io/github/pkeppeler/deepcharter/client/pod/CockpitHud.java").read_text(encoding="utf-8")
+        meters = dict(re.findall(r'^\s+[A-Z]+\(Part\.[A-Z]+, "(\w+)",[^;\n]*"([^"]+)"\)[,;]$', java, re.M))
+        keys = {key: gauge for gauge, key in cockpit_ribbon.TITLE_KEYS.items()}
+        self.assertEqual(cockpit_ribbon.VALUE_TEMPLATES, {keys[title]: template for title, template in meters.items()})
+        sink = re.search(r'SINK_WIDEST = "([^"]+)";', java)
+        self.assertIsNotNone(sink)
+        self.assertEqual(cockpit_ribbon.SINK_TEMPLATE, sink.group(1))
+
     def test_each_tab_holds_its_title_row_and_its_value_row(self):
         chrome = 2 * (cockpit_ribbon.title_tab().border[0] + THEME["titleGap"])
         self.assertEqual(THEME["titleGap"] + cockpit_ribbon.DIGIT_H, cockpit_ribbon.VALUE_ROW, "the value row is a title gap and the digits, as the client draws it")

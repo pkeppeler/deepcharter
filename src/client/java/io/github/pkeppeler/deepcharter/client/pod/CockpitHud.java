@@ -16,7 +16,6 @@ import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -50,23 +49,20 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The cockpit HUD (#247, {@link CockpitLook}): while the local player sits in a pod and the GUI is big enough for the
- * Ribbon, the ribbon along the top edge, its gauges and warning lamps, the scanner window hung from its end and the
- * readout plate under that are the HUD, and the vanilla hearts, food, armour, air and experience are not drawn. The
- * vanilla hotbar and the held item's name stay (#1457): the pilot picks dynamite and the other consumables from the
- * seat, so it must see the slot it is on ({@link SeatedHotbar} lists it for {@link HudKeepClear}, and the plate stops
- * short of it). The action bar stays too: the game says things there that a pilot must read (a grab on the hull, a
- * refusal), and the Ribbon has no other place for them. On foot, and with a GUI smaller than the Ribbon needs (or a
- * pack that sets {@code enabled} to 0), nothing here draws or hides anything.
+ * The cockpit HUD (#247, {@link CockpitLook}): while the local player sits in a pod and the GUI is big enough for the Ribbon, the ribbon along the top edge, its gauges and
+ * warning lamps, the scanner window hung from its end and the readout plate under that are the HUD, and the vanilla hearts, food, armour, air and experience are not drawn.
+ * The vanilla hotbar and the held item's name stay (#1457): the pilot picks dynamite and the other consumables from the seat, so it must see the slot it is on
+ * ({@link SeatedHotbar} lists it for {@link HudKeepClear}, and the plate stops short of it). The action bar stays too: the game says things there that a pilot must read
+ * (a grab on the hull, a refusal), and the Ribbon has no other place for them. On foot, and with a GUI smaller than the Ribbon needs (or a pack that sets {@code enabled}
+ * to 0), nothing here draws or hides anything.
  *
- * <p>Every piece goes through {@link #draw}, so the signal decay near the bottom of a layer (#502,
- * {@link CockpitDecay}) wraps one place and not each gauge. It darkens a gauge or the scanner's window, draws static
- * over the scanner, makes a gauge or the plate's numbers jump, and swaps the plate for a tag. It never touches the hull
- * lamp, the burning lamp or the overloaded lamp, which stay true so that a pilot who dies or sticks in the dark still
- * sees why, and the scanner's cells are drawn by {@link ScannerHud} unchanged.
+ * <p>Every piece goes through {@link #draw}, so the signal decay near the bottom of a layer (#502, {@link CockpitDecay}) wraps one place and not each gauge. It darkens a
+ * gauge or the scanner's window, draws static over the scanner, makes a gauge or the plate's numbers jump, and swaps the plate for a tag. It never touches the hull lamp,
+ * the burning lamp or the overloaded lamp, which stay true so that a pilot who dies or sticks in the dark still sees why, and the scanner's cells are drawn by
+ * {@link ScannerHud} unchanged.
  *
- * <p>The cargo slot's gauge reads the pod's load against its climb limit (#1449, {@link CockpitReading#load}): a mark
- * in the limit colour after {@link Layout#loadLimit} segments, and the bar in that colour at and over it.
+ * <p>The cargo slot's gauge reads the pod's load against its climb limit (#1449, {@link CockpitReading#load}): a mark in the limit colour after
+ * {@link Layout#loadLimit} segments, and the bar in that colour at and over it.
  *
  * <p>Each gauge is titled (#1436, a playtester could not tell what H or the plate's coloured numbers were): a tab under
  * its bar, riding the band's lower edge, holds the gauge's icon and its name in the gauge's colour ({@link Meter}), and
@@ -416,7 +412,7 @@ public final class CockpitHud {
                     layout,
                     look,
                     decay.shown(Part.DEPTH, bar),
-                    decay.garbled(Part.DEPTH, sinkValue(HardLanding.sinkSpeed(pod.getY() - pod.yo))));
+                    decay.garbled(Part.DEPTH, sinkValue(reading.sinkSpeed())));
         }
         draw(
                 graphics,

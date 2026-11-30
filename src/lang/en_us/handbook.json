@@ -135,7 +135,7 @@
   "deepcharter.handbook.controls.pod_screen.seated": "Aboard, %s opens it.",
   "deepcharter.handbook.controls.pod_screen.terminal": "Seated, empty-handed or holding this handbook, %s opens the terminal in reach you look toward.",
   "deepcharter.handbook.controls.cockpit.title": "Her cockpit",
-  "deepcharter.handbook.controls.cockpit.readouts": "The bars up top are FUEL, HULL, LOAD (weight against lift), DEPTH and HEAT, each with its value under its name: litres of fuel and hull points over the most, load over lift, metres down over the deepest floor, heat in percent. On the plate the cart is the ore in the bay over its slots.",
+  "deepcharter.handbook.controls.cockpit.readouts": "The bars up top are FUEL, HULL, LOAD (weight against lift), DEPTH and HEAT. The FUEL tab shows the name of what the engine burns, such as PUMP or COAL. Under each name is its value: litres of fuel and hull points (HP) over the most, load over lift, metres down over the deepest floor, heat in percent. While the pod falls fast, a SINK plate shows the fall in metres a second. On the plate the cart is the ore in the bay over its slots.",
   "deepcharter.handbook.controls.fuel_tab.title": "Her fuel tab",
   "deepcharter.handbook.controls.fuel_tab.burning": "The FUEL tab names the burning fuel.",
   "deepcharter.handbook.controls.fuel_tab.names": "%1$s: pump fuel. %2$s: coal. %3$s: charcoal. %4$s: biofuel. %5$s: a mix of solid fuels.",

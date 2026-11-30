@@ -21,9 +21,17 @@ import net.minecraft.world.level.Level;
  * @param overloaded the load is at or over the climb limit: the held rotor cannot climb
  * @param sink the pod's sink as a share of its hard-landing buffer (#1432), up to {@link #MOST_SINK}: 1 is the buffer,
  *     and 0 on the ground or rising
+ * @param sinkSpeed the sink itself, in blocks a tick, that {@code sink} is a share of: the SINK plate's value (#1625)
  */
 public record CockpitReading(
-        double fuel, double hull, double depth, double heat, double load, boolean overloaded, double sink) {
+        double fuel,
+        double hull,
+        double depth,
+        double heat,
+        double load,
+        boolean overloaded,
+        double sink,
+        double sinkSpeed) {
     /** The most fuel the tank holds, in the percent the pod counts it in. */
     private static final double FULL_TANK_PERCENT = 100.0;
 
@@ -44,7 +52,13 @@ public record CockpitReading(
                 clamp(heat),
                 loadShare(load),
                 load.cannotClimb(),
-                sinkShare(pod));
+                sinkShare(pod),
+                sinkSpeed(pod));
+    }
+
+    /** The sink of the last tick in blocks a tick, 0 on the ground or rising. */
+    private static double sinkSpeed(PodEntity pod) {
+        return pod.onGround() ? 0.0 : HardLanding.sinkSpeed(pod.getY() - pod.yo);
     }
 
     /**
@@ -52,10 +66,7 @@ public record CockpitReading(
      * own to read.
      */
     private static double sinkShare(PodEntity pod) {
-        if (pod.onGround()) {
-            return 0.0;
-        }
-        double sink = HardLanding.sinkSpeed(pod.getY() - pod.yo);
+        double sink = sinkSpeed(pod);
         double buffer = PodStats.of(pod).hardLandingSpeed();
         if (buffer <= 0) {
             return sink > 0 ? MOST_SINK : 0.0;
