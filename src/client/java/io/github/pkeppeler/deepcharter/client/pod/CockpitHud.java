@@ -648,15 +648,14 @@ public final class CockpitHud {
             icon(graphics, layout, look, gauge.icon(), x, y, color);
             graphics.text(font, title, x + look.iconWidth() + look.iconGap(), y, color);
             if (decay.fault(gauge.part()) != Fault.DROP) {
-                String value = decay.garbled(gauge.part(), value(gauge, pod, reading));
-                int inside = box.width() - border.left() - border.right() - 2 * look.titleGap();
-                CrtDraw.pixelDigits(
+                valueDigits(
                         graphics,
-                        value,
-                        x + (inside - PixelDigits.width(value, look.digits())) / 2,
+                        look,
+                        box,
+                        border,
+                        decay.garbled(gauge.part(), value(gauge, pod, reading)),
                         y + look.titleTextHeight() + look.titleGap(),
-                        low(gauge, pod, reading, look) ? look.lowColor() : color,
-                        look.digits());
+                        low(gauge, pod, reading, look) ? look.lowColor() : color);
             }
         }
     }
@@ -807,14 +806,21 @@ public final class CockpitHud {
         }
         int mark = left + sink.limit() * sink.barWidth() / sink.segments() - 1;
         graphics.fill(mark, top - 1, mark + 1, top + sink.barHeight() + 1, look.lowColor());
+        valueDigits(graphics, look, box, border, value, y + content + look.titleGap(), color);
+    }
+
+    /** {@code value} in the pixel digits at {@code y}, centred between {@code box}'s borders. */
+    private static void valueDigits(
+            GuiGraphicsExtractor graphics,
+            CockpitLook look,
+            Box box,
+            GuiSpriteScaling.NineSlice.Border border,
+            String value,
+            int y,
+            int color) {
         int inside = box.width() - border.left() - border.right() - 2 * look.titleGap();
-        CrtDraw.pixelDigits(
-                graphics,
-                value,
-                x + (inside - PixelDigits.width(value, look.digits())) / 2,
-                y + content + look.titleGap(),
-                color,
-                look.digits());
+        int x = box.left() + border.left() + look.titleGap() + (inside - PixelDigits.width(value, look.digits())) / 2;
+        CrtDraw.pixelDigits(graphics, value, x, y, color, look.digits());
     }
 
     /** The warning lamps: {@link #LAMPS} squares in a row (a slot wider than it is tall) or a column, each lit in its colour or off. */
