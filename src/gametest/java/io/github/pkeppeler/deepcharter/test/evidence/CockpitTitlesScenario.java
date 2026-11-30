@@ -176,8 +176,8 @@ public class CockpitTitlesScenario extends EvidenceScenario {
     }
 
     /**
-     * The pod let go {@link #DROP} over the floor at GUI scale {@code scale}, shot as soon as the SINK plate is up and the
-     * sink is {@link #SINK_SHOWN} metres a second or more: the pod lands about a second after.
+     * The pod let go {@link #DROP} over the floor at GUI scale {@code scale}, shot as soon as the SINK plate is up and
+     * the sink is {@link #SINK_SHOWN} metres a second or more: the pod lands about a second after.
      */
     private void sinking(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, PodEntity pod, int scale) {
