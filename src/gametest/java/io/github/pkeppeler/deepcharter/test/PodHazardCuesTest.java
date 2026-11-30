@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
+import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -457,7 +458,8 @@ public class PodHazardCuesTest {
         helper.runAfterDelay(10, () -> {
             try {
                 float before = rig.pod.hull();
-                PodCues.hurtHull(rig.pod, 0.3f, GAS_KEY, DeepSound.POD_EXPLOSION, ParticleTypes.SNEEZE, 1);
+                PodCues.hurtHull(
+                        rig.pod, HullCause.GAS_BLAST, 0.3f, GAS_KEY, DeepSound.POD_EXPLOSION, ParticleTypes.SNEEZE, 1);
                 if (Math.abs(before - rig.pod.hull() - 0.3f) > 1e-4f) {
                     throw failure(helper, "the hit should cost 0.3 hull, hull went %s to %s", before, rig.pod.hull());
                 }

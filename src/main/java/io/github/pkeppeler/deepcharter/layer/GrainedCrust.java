@@ -6,6 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -135,7 +137,7 @@ public final class GrainedCrust {
         if (!isPulse(level) || !squeezes(pod)) {
             return;
         }
-        pod.damageHull(LayerTuning.DEFAULT.grainSqueezeHull());
+        HullLosses.take(pod, HullCause.CRUST_SQUEEZE, LayerTuning.DEFAULT.grainSqueezeHull());
         // PLACEHOLDER sound until the sound pass: a creak of the grain, played to the crew.
         level.playSound(null, pod, SoundEvents.CREAKING_SWAY, SoundSource.NEUTRAL, 1.0F, 0.6F);
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
@@ -270,7 +272,10 @@ public final class GrainedCrust {
         if (!(pod.level() instanceof ServerLevel level)) {
             return;
         }
-        pod.damageHull(LayerTuning.DEFAULT.grainSkateHeatPerSecond() / 20f * PodComponents.radiatorRatio(pod));
+        HullLosses.take(
+                pod,
+                HullCause.CRUST_SKATE,
+                LayerTuning.DEFAULT.grainSkateHeatPerSecond() / 20f * PodComponents.radiatorRatio(pod));
         if (pod.tickCount % SPARK_TICKS == 0) {
             level.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,

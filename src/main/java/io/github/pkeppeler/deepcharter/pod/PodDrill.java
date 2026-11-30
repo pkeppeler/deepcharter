@@ -301,7 +301,7 @@ public final class PodDrill {
                 }
             }
             if (crust) {
-                pod.damageHull(stats.crustHullDamage());
+                HullLosses.take(pod, HullCause.CRUST_BORE, stats.crustHullDamage());
             }
         }
 
