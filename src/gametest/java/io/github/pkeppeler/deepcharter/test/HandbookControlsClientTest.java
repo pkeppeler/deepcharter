@@ -232,7 +232,7 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
     /**
      * The legend of the cockpit's readouts on the Mole's cockpit sheet names every gauge by the title its tab shows, and
      * names the plate's cart as the ore in the bay: that number carries no gauge's icon, since it is not the LOAD
-     * gauge's weight.
+     * gauge's weight. It also says what a red value means (#1794).
      */
     private static void theCockpitSheetNamesEveryCockpitTitle(List<HandbookPage> pages) {
         String sheet = sheetText(pages, "cockpit");
@@ -244,6 +244,9 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         require(
                 sheet.contains("cart is the ore in the bay"),
                 "the Mole's cockpit sheet says the plate's cart is the ore in the bay: " + sheet);
+        require(
+                sheet.contains("turns red while its gauge is in warning"),
+                "the Mole's cockpit sheet says a value turns red while its gauge is in warning: " + sheet);
     }
 
     /**
