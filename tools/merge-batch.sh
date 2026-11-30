@@ -422,7 +422,7 @@ prepare_landing() {
 
 # process_group <pr>...: merge them as one batch, or split on red. Sets $stopped when the tool must stop.
 process_group() {
-  local prs=("$@") stale_n=0 client_n=0 pending_n=0 half out rc sha verdict reason push_out
+  local prs=("$@") stale_n=0 client_n=0 pending_n=0 settled half out rc sha verdict reason push_out
   if [[ -n $stopped ]]; then
     not_attempted+=("${prs[@]/#/#}")
     return 0
@@ -438,6 +438,7 @@ process_group() {
     open_batch_pr "${prs[@]}" || return 0
     sha=$b_sha
     verdict=
+    settled=0
     while [[ -z $verdict ]]; do
       reason=
       if ! wait_ci "$b_branch" "$sha"; then
@@ -450,6 +451,12 @@ process_group() {
       reason=$(grep -m1 -E '^(REFUSED|ERROR):' <<<"$out" || true)
       if ((rc == 0)); then
         verdict=green
+      elif ((settled == 0)) && [[ $out =~ newest\ non-skipped\ run:\ cancelled ]]; then
+        # A duplicate run of one workflow on this head is cancelled by its concurrency group while the survivor may not
+        # have reported yet; the gate drops a cancelled run only beside a newer one it can see (#1754). Settle once.
+        settled=1
+        say "batch PR #$bpr: a cancelled check may be a duplicate run cancelled by the concurrency group; waiting once before reading it as red"
+        sleep "$stale_sleep"
       elif [[ $out == *"[stale-base]"* ]]; then
         verdict=stale
       elif [[ $out == *"[client-only]"* ]]; then

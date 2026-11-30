@@ -450,6 +450,25 @@ logged_part "in progress then red: bisects after the completed failure" "CI is r
 count "in progress then red: the CI gate ran twice on the first batch" "merge-pr --ci 100" 2
 count "in progress then red: PR 1 and PR 2 are each a batch of one after the split" "gh api -X POST repos/pkeppeler/deepcharter/pulls " 3
 
+# --- #1754: a cancelled check settles once (a duplicate run cancelled by concurrency may not show its survivor yet) ---
+reset
+mkpr 1; mkpr 2
+printf '1\nREFUSED: PR #100 has a check that is not passing: client-changes (newest non-skipped run: cancelled)\n' >"$ST/ci.1"
+run_b 1 2
+exited "cancelled then green: exit 0" 0
+printed "cancelled then green: merged as one batch" "merged:  #1 #2"
+printed "cancelled then green: says why it waits" "may be a duplicate run cancelled by the concurrency group"
+count "cancelled then green: the CI gate ran twice" "merge-pr --ci 100" 2
+count "cancelled then green: no bisect, one batch PR" "gh api -X POST repos/pkeppeler/deepcharter/pulls " 1
+
+reset
+mkpr 1; mkpr 2
+printf '1\nREFUSED: PR #100 has a check that is not passing: client-changes (newest non-skipped run: cancelled)\n' >"$ST/ci.1"
+printf '1\nREFUSED: PR #100 has a check that is not passing: client-changes (newest non-skipped run: cancelled)\n' >"$ST/ci.2"
+run_b 1 2
+logged_part "cancelled twice: red after one settle" "CI is red: splitting this batch in two."
+count "cancelled twice: the CI gate ran twice on the first batch" "merge-pr --ci 100" 2
+
 # --- a stale base rebuilds on the new main and runs CI again ---
 reset
 mkpr 1; mkpr 2
