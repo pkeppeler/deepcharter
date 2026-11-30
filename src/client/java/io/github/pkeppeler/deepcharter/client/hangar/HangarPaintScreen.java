@@ -2,9 +2,9 @@ package io.github.pkeppeler.deepcharter.client.hangar;
 
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
-import io.github.pkeppeler.deepcharter.client.terminal.PaintChip;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
+import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
@@ -18,7 +18,6 @@ import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -40,12 +39,8 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
     private static final int COLUMNS = 3;
     private static final int BACK_WIDTH = 56;
 
-    /** One paint button and the paint whose chip it carries. */
-    private record PaintButton(CrtButton button, HullPaint paint) {}
-
     private TerminalView view;
     private List<String> lines = List.of();
-    private final List<PaintButton> paintButtons = new ArrayList<>();
     private final Typewriter typewriter;
 
     public HangarPaintScreen(TerminalView view) {
@@ -72,7 +67,6 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
 
     @Override
     protected void layout() {
-        paintButtons.clear();
         int left = contentLeft(MARGIN);
         PodSwitch.add(
                 font,
@@ -99,18 +93,20 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
         for (int i = 0; i < paints.length; i++) {
             HullPaint paint = paints[i];
             CrtButton button = new CrtButton(
-                    left + (i % COLUMNS) * (buttonWidth + GAP),
-                    top + (i / COLUMNS) * (BUTTON_HEIGHT + GAP),
-                    buttonWidth,
-                    BUTTON_HEIGHT,
-                    Component.translatable(paint.nameKey()),
-                    pressed -> paint(paint));
+                            left + (i % COLUMNS) * (buttonWidth + GAP),
+                            top + (i / COLUMNS) * (BUTTON_HEIGHT + GAP),
+                            buttonWidth,
+                            BUTTON_HEIGHT,
+                            Component.literal(Component.translatable(paint.nameKey())
+                                    .getString()
+                                    .toUpperCase(Locale.ROOT)),
+                            pressed -> paint(paint))
+                    .swatch(PodPaintLook.current().colorOf(paint));
             boolean worn =
                     pod.flatMap(PodChoice.Option::paint).filter(paint::equals).isPresent();
             button.active = pod.isPresent() && !worn;
             button.selected(worn);
             addRenderableWidget(button);
-            paintButtons.add(new PaintButton(button, paint));
         }
     }
 
@@ -166,19 +162,5 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, left, y + GAP, tuning.phosphorColor());
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        // Each chip goes over its button's face, left of the centred name.
-        for (PaintButton shown : paintButtons) {
-            CrtButton button = shown.button();
-            int text = CrtText.width(font, button.getMessage().getString());
-            int x = button.getX() + (button.getWidth() - text) / 2 - PaintChip.width(font);
-            int chipY = button.getY() + (button.getHeight() - PaintChip.size(font)) / 2;
-            PaintChip.draw(graphics, font, shown.paint(), x, chipY);
-        }
-    }
-
-    /** The paint buttons, in {@link HullPaint} order, for the layout and evidence tests. */
-    // test-seam: the layout test checks each paint button fits its row and names its paint
-    public List<CrtButton> paintButtons() {
-        return paintButtons.stream().map(PaintButton::button).toList();
     }
 }

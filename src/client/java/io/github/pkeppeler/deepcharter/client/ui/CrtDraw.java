@@ -147,6 +147,24 @@ public final class CrtDraw {
         graphics.text(font, styled, x, y, color, false);
     }
 
+    /** The room between a {@link #swatch} and the text beside it. */
+    public static final int SWATCH_GAP = 3;
+
+    /** A swatch's side for {@code font}: a capital letter's height, so it sits on the text line. */
+    public static int swatchSize(Font font) {
+        return font.lineHeight - 1;
+    }
+
+    /**
+     * A square of {@code color} with its top left at {@code x}, {@code y}, framed in phosphor so even a dark colour
+     * stands off the glass: a pod's paint beside its serial or on its button (#1601).
+     */
+    public static void swatch(GuiGraphicsExtractor graphics, Font font, int color, int x, int y) {
+        int size = swatchSize(font);
+        graphics.fill(x, y, x + size, y + size, color);
+        border(graphics, x, y, x + size, y + size, CrtTuning.current().phosphorColor());
+    }
+
     /** A one-pixel rectangle outline. */
     public static void border(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
         graphics.fill(left, top, right, top + 1, color);

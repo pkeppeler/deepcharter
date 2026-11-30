@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.terminal;
 
+import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
@@ -79,11 +80,15 @@ public final class PodSwitch {
         chip(font, current.get(), right - width, top, labels);
     }
 
-    /** The chip of {@code pod}'s paint, ending a gap left of {@code left}, on the text line at {@code top}. */
+    /** The swatch of {@code pod}'s paint, ending a gap left of {@code left}, on the text line at {@code top}. */
     private static void chip(Font font, PodChoice.Option pod, int left, int top, Consumer<Renderable> labels) {
         pod.paint()
-                .ifPresent(paint -> labels.accept((graphics, mouseX, mouseY, partialTick) ->
-                        PaintChip.draw(graphics, font, paint, left - PaintChip.width(font), top)));
+                .ifPresent(paint -> labels.accept((graphics, mouseX, mouseY, partialTick) -> CrtDraw.swatch(
+                        graphics,
+                        font,
+                        PodPaintLook.current().colorOf(paint),
+                        left - CrtDraw.SWATCH_GAP - CrtDraw.swatchSize(font),
+                        top)));
     }
 
     private static String serial(PodChoice.Option pod) {
