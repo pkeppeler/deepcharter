@@ -6,8 +6,14 @@ import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.pod.PartAxis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -15,14 +21,16 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -35,8 +43,8 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for the cockpit's titles (#1436), read from the pixels of a seated pilot's screen at GUI scale 2 and at GUI scale 1, where the font is smallest:
- * each gauge's tab holds its icon and its title in the gauge's colour, each number of the plate's tally comes after its gauge's icon in its colour, and each title
- * is a rectangle a popup keeps clear of. Where the titles sit and that they fit every GUI is {@link CockpitHudClientTest}'s.
+ * each gauge's tab holds its icon and its title in the gauge's colour and under them the gauge's value with its unit (#1625), the plate's tally is the bay's
+ * count after the cart, and each title is a rectangle a popup keeps clear of. Where the titles sit and that they fit every GUI is {@link CockpitHudClientTest}'s.
  */
 public class CockpitTitlesClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
@@ -50,6 +58,10 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
     private static final int TITLE_INK = 20;
     /** The least a drawn icon has: the icons light 12 (the cart) to 26 (hull's shield) of their pixels, so two thirds of the sparsest, and a missing one none. */
     private static final int ICON_INK = 8;
+    /** The least a drawn value has: the sparsest, HEAT's "0%", lights 19 of its pixels, so half of that, and a missing one none. */
+    private static final int VALUE_INK = 9;
+    /** The pod's fuel in the test: 78% of the stock 10 L tank. */
+    private static final float FUEL = 78f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -75,6 +87,7 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, one);
                 pod.setPos(0.5, FEET_Y, 0.5);
+                pod.setFuel(FUEL);
                 one.addFreshEntity(pod);
                 // A scanner hangs the bezel, which a narrow GUI's right-hand titles ride over.
                 ScannerPods.fit(server, player, pod, 1);
@@ -83,7 +96,9 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
                 }
             });
             ClientWait.until(context, "the Ribbon over the seated pilot", CockpitHud::showsReadout);
-            List<String> problems = new ArrayList<>();
+            List<String> problems =
+                    new ArrayList<>(context.computeOnClient(CockpitTitlesClientTest::valueTextProblems));
+            problems.addAll(context.computeOnClient(CockpitTitlesClientTest::topTierProblems));
             try {
                 for (int scale : GUI_SCALES) {
                     context.runOnClient(client -> client.options.guiScale().set(scale));
@@ -93,6 +108,7 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
                             client -> client.getWindow().getGuiScale() == scale && CockpitHud.showsReadout(client));
                     BufferedImage shot = ScreenInk.shot(context, "cockpit-titles-gui" + scale);
                     problems.addAll(context.computeOnClient(client -> titleProblems(client, shot, scale)));
+                    problems.addAll(context.computeOnClient(client -> valueProblems(client, shot, scale)));
                     problems.addAll(context.computeOnClient(client -> tallyProblems(client, shot, scale)));
                     problems.addAll(context.computeOnClient(CockpitTitlesClientTest::keepClearProblems));
                 }
@@ -136,8 +152,8 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Each number of the tally comes after its icon, in the number's colour: hull, fuel and depth after their gauges' icons, and the bay's ore count, which is not
-     * the LOAD gauge's weight, after the cart, which no gauge carries.
+     * The tally is the one number no gauge shows (#1625): the bay's ore count over its slots, which is not the LOAD gauge's weight, after the cart, which no gauge
+     * carries, in its colour.
      */
     private static List<String> tallyProblems(Minecraft client, BufferedImage shot, int scale) {
         List<String> problems = new ArrayList<>();
@@ -150,11 +166,7 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
                 client.font,
                 layout,
                 look,
-                CockpitHud.rows(
-                        pod,
-                        CockpitReading.of(pod, CockpitHud.heat()),
-                        look,
-                        PodStatusHud.readout(ClientSession.player(client), pod)),
+                CockpitHud.rows(pod, look, PodStatusHud.readout(ClientSession.player(client), pod)),
                 SeatedHotbar.slots(client, width, height),
                 width,
                 height);
@@ -162,16 +174,13 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
         List<Optional<CockpitHud.Icon>> icons = tally.cells().stream()
                 .map(cell -> Optional.ofNullable(cell.icon()))
                 .toList();
-        List<Optional<CockpitHud.Icon>> want = Stream.of(
-                        CockpitHud.Meter.HULL.icon(),
-                        CockpitHud.Meter.FUEL.icon(),
-                        CockpitHud.Icon.CART,
-                        CockpitHud.Meter.DEPTH.icon())
-                .map(Optional::of)
-                .toList();
-        if (!icons.equals(want)) {
-            problems.add("the tally's hull, fuel and depth carry their gauges' icons and its bay count the cart, got "
-                    + icons);
+        if (!icons.equals(List.of(Optional.of(CockpitHud.Icon.CART)))) {
+            problems.add("the tally is the bay count after the cart, got " + icons);
+        }
+        String bay = tally.first().text().getString();
+        String wantBay = pod.cargoUsed() + "/" + PodStats.of(pod).cargoSlots();
+        if (!bay.equals(wantBay)) {
+            problems.add("the tally reads the bay's ore over its slots, " + wantBay + ", got " + bay);
         }
         if (Arrays.stream(CockpitHud.Meter.values()).anyMatch(gauge -> gauge.icon() == CockpitHud.Icon.CART)) {
             problems.add("the cart marks the bay's ore count and no gauge");
@@ -188,6 +197,99 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
                         + part.text().getString() + " has " + icon + " screen pixels of icon before it in its colour");
             }
             x += look.iconWidth() + look.iconGap() + client.font.width(part.text()) + look.tallyGap();
+        }
+        return problems;
+    }
+
+    /**
+     * Each tab's value row, under the title: the value in the pixel digits, centred, in the gauge's colour (the pod is calm: nothing reads low).
+     */
+    private static List<String> valueProblems(Minecraft client, BufferedImage shot, int scale) {
+        List<String> problems = new ArrayList<>();
+        CockpitLook look = CockpitLook.current();
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        int inset = CockpitHud.spriteBorder(look.ribbon().sprite("tab")).left() + look.titleGap();
+        for (CockpitHud.Meter gauge : CockpitHud.Meter.values()) {
+            CockpitHud.Box box = CockpitHud.titleBox(client.font, look.ribbon(), look, gauge, width, height);
+            int top = box.top() + inset + look.titleTextHeight() + look.titleGap();
+            int ink = ScreenInk.count(
+                    shot,
+                    scale,
+                    gauge.color(look),
+                    box.left() + inset,
+                    top,
+                    box.width() - 2 * inset,
+                    look.digits().height());
+            if (ink < VALUE_INK * scale * scale) {
+                problems.add("at GUI scale " + scale + " the " + name(gauge) + " tab " + box + " has " + ink
+                        + " screen pixels of value under its title in its colour");
+            }
+        }
+        return problems;
+    }
+
+    /**
+     * What each value reads for the calm pod (#1625): current over capacity with its unit, fuel in litres to two decimals and the rest in whole numbers, and
+     * heat a share. Each fits the template its tab is sized for.
+     */
+    private static List<String> valueTextProblems(Minecraft client) {
+        List<String> problems = new ArrayList<>();
+        PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+        CockpitReading reading = CockpitReading.of(pod, 0);
+        PodStats stats = PodStats.of(pod);
+        int depth = Math.round((float) reading.depth() * LayerChain.deepestDepth(pod.level()));
+        Map<CockpitHud.Meter, String> want = Map.of(
+                CockpitHud.Meter.FUEL, "7.80/10L",
+                CockpitHud.Meter.HULL, Math.round(pod.hull()) + "/" + Math.round(pod.maxHull()) + "HP",
+                CockpitHud.Meter.CARGO, "0/" + Math.round(PodLoad.of(pod).climbLimit()),
+                CockpitHud.Meter.DEPTH, depth + "/" + LayerChain.deepestDepth(pod.level()) + "m",
+                CockpitHud.Meter.HEAT, "0%");
+        if (Math.round(stats.tankLitres()) != 10) {
+            problems.add("the test's pod has the stock 10 L tank, got " + stats.tankLitres());
+        }
+        CockpitLook.Digits digits = CockpitLook.current().digits();
+        for (CockpitHud.Meter gauge : CockpitHud.Meter.values()) {
+            String got = CockpitHud.value(gauge, pod, reading);
+            if (!got.equals(want.get(gauge))) {
+                problems.add("the " + name(gauge) + " value reads " + want.get(gauge) + ", got " + got);
+            }
+            if (PixelDigits.width(got, digits) > PixelDigits.width(gauge.widest(), digits)) {
+                problems.add("the " + name(gauge) + " value " + got + " is wider than its tab's " + gauge.widest());
+            }
+        }
+        return problems;
+    }
+
+    /**
+     * The widest value each gauge can show fits the template its tab is sized for: the top tier of the hull, the tank and the engine (and a load of twice
+     * its lift, past which the reading stops), the deepest floor, a full heat and a fast sink.
+     */
+    private static List<String> topTierProblems(Minecraft client) {
+        List<String> problems = new ArrayList<>();
+        CockpitLook.Digits digits = CockpitLook.current().digits();
+        PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+        float hull = PodComponents.axisAt(ComponentTrack.HULL, PartAxis.MAX_HULL, ComponentTrack.HULL.maxTier());
+        float tank = PodComponents.axisAt(
+                ComponentTrack.FUEL_TANK, PartAxis.TANK_LITRES, ComponentTrack.FUEL_TANK.maxTier());
+        float lift = PodLoad.engineLiftTenths(ComponentTrack.ENGINE.maxTier()) / 10f;
+        int deepest = LayerChain.deepestDepth(pod.level());
+        Map<CockpitHud.Meter, String> widest = Map.of(
+                CockpitHud.Meter.FUEL, CockpitHud.fuelValue(tank, tank),
+                CockpitHud.Meter.HULL, CockpitHud.hullValue(hull, hull),
+                CockpitHud.Meter.CARGO, CockpitHud.loadValue(2 * lift, lift),
+                CockpitHud.Meter.DEPTH, CockpitHud.depthValue(deepest, deepest),
+                CockpitHud.Meter.HEAT, CockpitHud.heatValue(1.0));
+        for (CockpitHud.Meter gauge : CockpitHud.Meter.values()) {
+            String value = Objects.requireNonNull(widest.get(gauge), gauge::name);
+            if (PixelDigits.width(value, digits) > PixelDigits.width(gauge.widest(), digits)) {
+                problems.add("the " + name(gauge) + " value " + value + " is wider than its tab's " + gauge.widest());
+            }
+        }
+        // Past 3 blocks a tick (60 m/s) a pod has long since landed hard.
+        String sink = CockpitHud.sinkValue(3.0);
+        if (PixelDigits.width(sink, digits) > PixelDigits.width(CockpitHud.SINK_WIDEST, digits)) {
+            problems.add("the sink value " + sink + " is wider than its tab's " + CockpitHud.SINK_WIDEST);
         }
         return problems;
     }

@@ -333,8 +333,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         boolean onPlate = context.computeOnClient(client -> {
             LocalPlayer player = ClientSession.player(client);
             PodEntity shown = TestEntities.vehicle(player, PodEntity.class);
-            CockpitReading reading = CockpitReading.of(shown, 0);
-            return CockpitHud.rows(shown, reading, CockpitLook.current(), PodStatusHud.readout(player, shown)).stream()
+            return CockpitHud.rows(shown, CockpitLook.current(), PodStatusHud.readout(player, shown)).stream()
                     .flatMap(row -> row.cells().stream())
                     .map(cell -> cell.line().text().getContents())
                     .anyMatch(contents -> contents instanceof TranslatableContents translatable
@@ -585,8 +584,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The plate keeps every value and line of the plain readout reachable: the four values are the tally, in the order of the gauges, and every other line of the readout
-     * (a warning, the slag, the account) is a row of its own under it.
+     * The plate keeps every value and line of the plain readout reachable: hull, fuel and depth are on their gauges' tabs (#1625), the bay's count over its slots
+     * is the tally, and every other line of the readout (a warning, the slag) is a row of its own under it.
      */
     private void expectThePlateKeepsEveryReadout(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, PodEntity pod) {
@@ -605,26 +604,19 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         List<List<String>> rows = context.computeOnClient(client -> {
             PodEntity shown = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
             CockpitLook look = CockpitLook.current();
-            CockpitReading reading = CockpitReading.of(shown, 0);
             List<PodStatusHud.Line> readout = PodStatusHud.readout(ClientSession.player(client), shown);
             if (!CockpitHud.lampsLit(false, false, false, false, readout)[3]) {
                 throw new AssertionError("A stranded pod's warning lights the fourth lamp, the readout is " + readout);
             }
-            return CockpitHud.rows(shown, reading, look, readout).stream()
+            return CockpitHud.rows(shown, look, readout).stream()
                     .map(row -> row.cells().stream()
                             .map(cell ->
                                     ((TranslatableContents) cell.line().text().getContents()).getKey())
                             .toList())
                     .toList();
         });
-        List<String> tally = List.of(
-                "hud.deepcharter.pod.tally_hull",
-                "hud.deepcharter.pod.tally_fuel",
-                "hud.deepcharter.pod.tally_cargo",
-                "hud.deepcharter.pod.tally_depth");
-        if (!rows.contains(tally)) {
-            throw new AssertionError(
-                    "The plate shows the tally of hull, fuel, cargo and depth on one row, got " + rows);
+        if (!rows.getFirst().equals(List.of("hud.deepcharter.pod.tally_cargo"))) {
+            throw new AssertionError("The plate's first row is the tally, the bay's count alone, got " + rows);
         }
         if (!rows.contains(List.of("hud.deepcharter.pod.stranded"))) {
             throw new AssertionError("A stranded pod's warning is a row of the plate, got " + rows);
@@ -634,7 +626,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         || row.contains("hud.deepcharter.pod.fuel")
                         || row.contains("hud.deepcharter.pod.burns_pump")
                         || row.contains("hud.deepcharter.pod.burns_solid"))) {
-            throw new AssertionError("The four values are in the tally, not listed again, got " + rows);
+            throw new AssertionError("The four values are on the tabs and the tally, not listed again, got " + rows);
         }
         singleplayer.getServer().runOnServer(server -> {
             pod.setStranded(false);
@@ -1085,8 +1077,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 .map(contents -> ((TranslatableContents) contents).getKey())
                 .collect(Collectors.toSet());
         Set<String> expected = new TreeSet<>(PodStatusHud.KINDS.keySet());
-        // The plain HUD's four lines; the plate shows the same four values as its tally (tally_*), and the FUEL tab
-        // what the fuel line says burns (#1438).
+        // The plain HUD's four lines; the gauges' tabs show hull, fuel and depth (#1625), the plate's tally the bay's
+        // count (tally_cargo), and the FUEL tab what the fuel line says burns (#1438).
         expected.removeAll(Set.of(
                 "hud.deepcharter.pod.hull",
                 "hud.deepcharter.pod.fuel",
@@ -1444,7 +1436,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     - border
                     - look.titleGap()
                     - look.sink().barWidth();
-            return new int[] {x, box.top() + box.height() / 2};
+            // The middle of the title's row: under it is the sink's value (#1625).
+            int row = Math.max(look.titleTextHeight(), look.sink().barHeight());
+            int top = CockpitHud.spriteBorder(look.ribbon().sprite("tab")).top() + look.titleGap();
+            return new int[] {x, box.top() + top + row / 2};
         });
         // Shot at once: the pod lands in about a second.
         int lit = pixel(context, "cockpit-sink", probe);
@@ -1560,6 +1555,16 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 problems.add(where + ": the " + name + " title " + Arrays.toString(title)
                         + " covers the scanner window or the room under the altimeter's recess");
             }
+            // The value row under the title (#1625) holds the widest value the gauge shows.
+            int inset = 2 * (CockpitHud.spriteBorder(layout.sprite("tab")).left() + look.titleGap());
+            if (box.width() - inset < PixelDigits.width(gauge.widest(), look.digits())
+                    || box.height() - inset
+                            < look.titleTextHeight()
+                                    + look.titleGap()
+                                    + look.digits().height()) {
+                problems.add(where + ": the " + name + " tab " + Arrays.toString(title)
+                        + " does not hold its title and under it the value " + gauge.widest());
+            }
             // The FUEL tab names what burns (#1438): it must hold the widest of the titles it can show.
             List<Component> titles = gauge == CockpitHud.Meter.FUEL ? CockpitHud.fuelTitles() : List.of(gauge.title());
             for (Component text : titles) {
@@ -1616,12 +1621,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("brace_working"),
                 line("soot", 11, 44, 44),
                 line("sprint", 100));
-        // The tally as the cockpit draws it, each number after its icon.
-        List<CockpitHud.Row> head = List.of(new CockpitHud.Row(List.of(
-                new CockpitHud.Cell(line("tally_hull", 100, 100), CockpitHud.Meter.HULL.icon()),
-                new CockpitHud.Cell(line("tally_fuel", 78), CockpitHud.Meter.FUEL.icon()),
-                new CockpitHud.Cell(line("tally_cargo", 24), CockpitHud.Icon.CART),
-                new CockpitHud.Cell(line("tally_depth", "-12,345"), CockpitHud.Meter.DEPTH.icon()))));
+        // The tally as the cockpit draws it: the bay's count over its slots after the cart.
+        List<CockpitHud.Row> head = List.of(
+                new CockpitHud.Row(List.of(new CockpitHud.Cell(line("tally_cargo", 24, 24), CockpitHud.Icon.CART))));
         List<List<CockpitHud.Row>> cases = new ArrayList<>();
         for (PodStatusHud.Line alert : alerts) {
             cases.add(rowsOf(head, List.of(alert)));
