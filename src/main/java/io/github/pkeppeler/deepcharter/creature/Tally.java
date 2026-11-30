@@ -418,10 +418,15 @@ public final class Tally extends PathfinderMob {
         if (owner instanceof PodEntity pod) {
             for (Entity rider : pod.getPassengers()) {
                 if (rider instanceof ServerPlayer player) {
+                    // action-bar: creature.deepcharter.tally_approach creature.deepcharter.tally_clamp_pod
+                    // action-bar: creature.deepcharter.tally_clamp_foot creature.deepcharter.tally_bitten
+                    // action-bar: creature.deepcharter.tally_sample creature.deepcharter.tally_broken
                     player.sendOverlayMessage(line);
                 }
             }
         } else if (owner instanceof ServerPlayer person) {
+            // action-bar: creature.deepcharter.tally_approach creature.deepcharter.tally_clamp_foot
+            // action-bar: creature.deepcharter.tally_sample creature.deepcharter.tally_broken
             person.sendOverlayMessage(line);
         }
     }

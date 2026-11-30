@@ -959,6 +959,7 @@ public final class PodTowing {
     }
 
     private static InteractionResult refuse(ServerPlayer person, Refusal refusal) {
+        // action-bar: message.deepcharter.towing.refused.*
         person.sendOverlayMessage(refusal.message());
         return InteractionResult.FAIL;
     }
@@ -967,6 +968,7 @@ public final class PodTowing {
     private static void tell(PodEntity pod, String message) {
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
+                // action-bar: message.deepcharter.towing.towing_now message.deepcharter.towing.being_towed
                 crew.sendOverlayMessage(Component.translatable("message.deepcharter.towing." + message));
             }
         }

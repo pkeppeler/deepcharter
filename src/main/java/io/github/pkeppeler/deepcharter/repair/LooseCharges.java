@@ -159,6 +159,7 @@ public final class LooseCharges {
         level.addFreshEntity(ThrownKitEntity.setByHand(level, person, item, hit, site, tuning.chargeFuseTicks()));
         Vec3 at = hit.getLocation();
         level.playSound(null, at.x, at.y, at.z, sound(item).event(), SoundSource.PLAYERS);
+        // action-bar: message.deepcharter.repair.charge_set_hand_floor message.deepcharter.repair.charge_set_hand_wall
         person.sendOverlayMessage(Component.translatable(
                 hit.getDirection() == Direction.UP
                         ? "message.deepcharter.repair.charge_set_hand_floor"

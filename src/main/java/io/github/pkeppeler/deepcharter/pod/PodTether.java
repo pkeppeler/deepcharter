@@ -286,6 +286,9 @@ public final class PodTether {
                             TetherTuning.DEFAULT.snapCooldownTicks());
         }
         if (cause.tells && person.isAlive()) {
+            // action-bar: message.deepcharter.tether.unclipped.unhooked message.deepcharter.tether.unclipped.pod_gone
+            // action-bar: message.deepcharter.tether.unclipped.pod_lost message.deepcharter.tether.unclipped.snapped
+            // action-bar: message.deepcharter.tether.unclipped.snagged message.deepcharter.tether.unclipped.not_allowed
             person.sendOverlayMessage(cause.message());
         }
         return true;
@@ -613,6 +616,7 @@ public final class PodTether {
         }
         Optional<Refusal> refusal = clipRefusal(person, target);
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.tether.refused.*
             person.sendOverlayMessage(refusal.get().message());
             return InteractionResult.FAIL;
         }
@@ -640,11 +644,13 @@ public final class PodTether {
         }
         Optional<Charter> charter = Charters.readableCharterOf(person.level().getServer(), person.getUUID());
         if (!PodComponents.mayAccess(target, charter)) {
+            // action-bar: message.deepcharter.towing.refused.not_allowed_to_tow
             person.sendOverlayMessage(PodTowing.Refusal.NOT_ALLOWED_TO_TOW.message());
             return InteractionResult.FAIL;
         }
         Optional<PodTowing.Refusal> refusal = PodTowing.refusal(tower, target);
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.towing.refused.*
             person.sendOverlayMessage(refusal.get().message());
             return InteractionResult.FAIL;
         }

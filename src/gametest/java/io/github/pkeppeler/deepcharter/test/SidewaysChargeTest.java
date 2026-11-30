@@ -328,7 +328,7 @@ public class SidewaysChargeTest {
                                     .noneMatch(message -> message.getString().equals(line))) {
                         throw failure(helper2, "the bar should say '%s', it said %s", line, pilot.actionBarMessages());
                     }
-                    if (!line.contains("BACK AWAY 3 blocks") || !line.contains("face ahead")) {
+                    if (!line.contains("BACK AWAY 3 blocks") || !line.contains("set ahead")) {
                         throw failure(helper2, "the line should tell the pilot to back away: %s", line);
                     }
                 });
@@ -616,7 +616,7 @@ public class SidewaysChargeTest {
                 new BlockPos(x, FLOOR - 1, Z));
         String line = Component.translatable("message.deepcharter.repair.charge_not_square")
                 .getString();
-        if (!line.contains("north, east, south or west") || !line.contains("blast below")) {
+        if (!line.contains("N, E, S or W") || !line.contains("blast down")) {
             throw failure(helper, "the line should name both ways out: %s", line);
         }
     }

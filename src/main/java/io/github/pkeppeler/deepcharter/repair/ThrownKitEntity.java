@@ -276,6 +276,9 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             if (dropper != null) {
                 // The hiss is played to the dropper too, who may hover out of earshot of the floor.
                 level.playSound(null, dropper, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.4f);
+                // action-bar: message.deepcharter.repair.charge_no_rock_dropped
+                // action-bar: message.deepcharter.repair.charge_no_company_rock_dropped
+                // action-bar: message.deepcharter.repair.charge_opens_lava_dropped
                 dropper.sendOverlayMessage(
                         Component.translatable("message.deepcharter.repair." + refused.get() + "_dropped"));
                 dropper.addItem(new ItemStack(RepairRegistry.item(kind)));

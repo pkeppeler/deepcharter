@@ -257,7 +257,7 @@ public class UpgradeTerminalTest {
                 new TierRefusal(TierRefusal.Kind.OVER_CAP, ComponentTrack.ENGINE, 3, 2)
                         .message()
                         .getString(),
-                "This pod works parts up to tier 2: a tier 3 part needs a Prospector",
+                "This pod takes up to tier 2: tier 3 needs a Prospector",
                 "the over-cap line, rendered");
         expectSame(
                 helper,

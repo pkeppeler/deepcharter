@@ -1,0 +1,232 @@
+# Every lang line the mod sends to the action bar (#1769), with arguments as wide as the game passes them.
+# ActionBarFitClientTest measures each against the narrowest GUI; tools/tests/test_action_bar_lines.py keeps this list
+# equal to the sends in src/main and src/client (a literal key, or a `// action-bar:` marker on an indirect send).
+#
+# <entry>  <argument> | <argument> ...
+#   entry      a lang key, a `prefix.*` glob (a key with a line of its own takes that line's arguments), or `a+b+c`:
+#              one line built by appending b and c to a, the arguments taken in order
+#   argument   literal text, or @<key> for that line translated (a name the code passes)
+# Two serials in one line are a Mole and a Prospector: parts move only between chassis of different tiers.
+# A line that cannot keep its cause and its fix in the bar goes to chat instead (the conventions skill).
+
+# Creatures
+creature.deepcharter.alarm_foot
+creature.deepcharter.approach
+creature.deepcharter.bitten
+creature.deepcharter.dead
+creature.deepcharter.drifter_foot
+creature.deepcharter.drifter_pod
+creature.deepcharter.foot_approach
+creature.deepcharter.foot_dead
+creature.deepcharter.foot_grab
+creature.deepcharter.grab
+creature.deepcharter.spores
+creature.deepcharter.tally_approach
+creature.deepcharter.tally_bitten
+creature.deepcharter.tally_broken
+creature.deepcharter.tally_clamp_foot
+creature.deepcharter.tally_clamp_pod
+creature.deepcharter.tally_sample  @item.deepcharter.einsteinium
+
+# Colony, sound, transmission
+colony.deepcharter.canteen.dispensed
+colony.deepcharter.ore_car.empty
+colony.deepcharter.ore_car.found
+deepcharter.phonograph.rack_shut
+deepcharter.transmission.log_screen_open
+deepcharter.transmission.log_unavailable
+deepcharter.handbook.note.use.*
+
+# Layer hazards
+deepcharter.layer.cave_in_holds
+deepcharter.layer.cave_in_warn
+deepcharter.layer.grain_skates
+deepcharter.layer.grain_squeeze_foot
+deepcharter.layer.grain_squeeze_pod
+deepcharter.layer.pod_only.burning
+deepcharter.layer.pod_only.destroying
+deepcharter.ore.company_rock_cutter_hot
+deepcharter.ore.company_rock_refused
+deepcharter.ore.gas_blast  180
+deepcharter.pod.hard_landing  180
+
+# Pod
+deepcharter.fuel.launch_refused
+deepcharter.pod.lining.done  2300 | 2300
+deepcharter.pod.lining.no_power
+deepcharter.pod.lining.nothing
+deepcharter.pod.lining.out
+deepcharter.pod.lining.progress  2300 | 2300
+deepcharter.pod.lining.stopped  2300 | 2300
+deepcharter.pod.overloaded  @key.keyboard.right.control | @key.keyboard.right.control
+deepcharter.pod.overloaded_load
+deepcharter.pod.overloaded_loose  @key.keyboard.right.control
+deepcharter.pod.screen.refusal.gone
+deepcharter.pod.screen.refusal.not_yours
+deepcharter.pod.sonar.cooling_down
+deepcharter.pod.sonar.low_power
+deepcharter.pod.sonar.no_aim
+deepcharter.pod.sonar.no_echo
+deepcharter.pod.sonar.no_power
+deepcharter.pod.sonar.not_navigator
+deepcharter.pod.sonar.unreadable
+
+# Towing and the tether
+message.deepcharter.towing.attached
+message.deepcharter.towing.being_towed
+message.deepcharter.towing.detached
+message.deepcharter.towing.lapsed
+message.deepcharter.towing.picked
+message.deepcharter.towing.put_away
+message.deepcharter.towing.towing_now
+message.deepcharter.towing.refused.*
+message.deepcharter.towing.refused.too_far  8
+message.deepcharter.tether.arrived
+message.deepcharter.tether.clipped
+message.deepcharter.tether.hauling
+message.deepcharter.tether.hauling_stopped
+message.deepcharter.tether.no_power
+message.deepcharter.tether.not_clipped
+message.deepcharter.tether.reeled_in
+message.deepcharter.tether.snagged
+message.deepcharter.tether.refused.*
+message.deepcharter.tether.unclipped.not_allowed
+message.deepcharter.tether.unclipped.pod_gone
+message.deepcharter.tether.unclipped.pod_lost
+message.deepcharter.tether.unclipped.snagged
+message.deepcharter.tether.unclipped.snapped
+message.deepcharter.tether.unclipped.unhooked
+
+# Consumables, charges, bolts, the flue
+message.deepcharter.repair.bolt_already
+message.deepcharter.repair.bolt_forbidden
+message.deepcharter.repair.bolt_no_room
+message.deepcharter.repair.bolt_none
+message.deepcharter.repair.bolt_not_rock
+message.deepcharter.repair.bolt_on_foot
+message.deepcharter.repair.bolt_set
+message.deepcharter.repair.cargo_unreadable
+message.deepcharter.repair.charge_burning
+message.deepcharter.repair.charge_count  3
+message.deepcharter.repair.charge_dropped  @message.deepcharter.repair.distance_one | 2
+message.deepcharter.repair.charge_hand_aim
+message.deepcharter.repair.charge_hand_ceiling
+message.deepcharter.repair.charge_hull_low  45.5 | 19.5
+message.deepcharter.repair.charge_hull_low_dropped  20 | 19.5
+message.deepcharter.repair.charge_hull_low_sideways  45.5 | 19.5
+message.deepcharter.repair.charge_landed  6 blocks | 2
+message.deepcharter.repair.charge_landed_clear  2
+message.deepcharter.repair.charge_lost_dropped
+message.deepcharter.repair.charge_no_company_rock
+message.deepcharter.repair.charge_no_company_rock_dropped
+message.deepcharter.repair.charge_no_company_rock_hand
+message.deepcharter.repair.charge_no_rock_dropped
+message.deepcharter.repair.charge_no_rock_hand
+message.deepcharter.repair.charge_not_square
+message.deepcharter.repair.charge_opens_lava
+message.deepcharter.repair.charge_opens_lava_dropped
+message.deepcharter.repair.charge_opens_lava_hand
+message.deepcharter.repair.charge_set  3 | 3
+message.deepcharter.repair.charge_set_hand_floor  6 blocks | 3
+message.deepcharter.repair.charge_set_hand_wall  6 blocks | 3
+message.deepcharter.repair.charge_set_sideways  3 | 3
+message.deepcharter.repair.hull_full
+message.deepcharter.repair.not_piloting
+message.deepcharter.repair.scrape_done  11
+message.deepcharter.repair.scrape_left
+message.deepcharter.repair.scrape_pod_left
+message.deepcharter.repair.tank_full
+message.deepcharter.repair.teleport_blocked
+message.deepcharter.repair.throw_from_seat
+message.deepcharter.repair.thrown_charge_down  3
+message.deepcharter.repair.thrown_flare_drowned
+message.deepcharter.repair.wreck
+message.deepcharter.fuel.reserve_fitted
+message.deepcharter.fuel.reserve_not_yours
+message.deepcharter.fuel.reserve_unreadable
+
+# The suit
+message.deepcharter.suit.breached
+message.deepcharter.suit.critical  10
+message.deepcharter.suit.draining
+message.deepcharter.suit.exceeded  HEAT, PRESSURE, FLOODING
+message.deepcharter.suit.fitted  @hud.deepcharter.suit.track.pressure | 3
+message.deepcharter.suit.full
+message.deepcharter.suit.low  30
+message.deepcharter.suit.refilling
+message.deepcharter.suit.reserve_unreadable
+
+# Outposts
+message.deepcharter.outpost.blocked
+message.deepcharter.outpost.built
+message.deepcharter.outpost.closed
+message.deepcharter.outpost.has_one
+message.deepcharter.outpost.no_room_above
+message.deepcharter.outpost.not_floor  8
+message.deepcharter.outpost.not_here
+message.deepcharter.outpost.not_on_top
+message.deepcharter.outpost.not_yours
+message.deepcharter.outpost.occupied  Prospector_Jones
+message.deepcharter.outpost.occupied_items  Prospector_Jones
+message.deepcharter.outpost.overlaps
+message.deepcharter.outpost.unreadable
+
+# Part fitting
+message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator
+message.deepcharter.upgrade.fitting.refusal.*  @item.deepcharter.part_locator
+
+# Terminals: their refusals, and the lines their actions send
+deepcharter.terminal.refusal.*
+deepcharter.charter.refusal.*
+deepcharter.hangar.refusal.*
+deepcharter.hangar.refusal.insufficient_funds  2,500
+deepcharter.hangar.refusal.missing_catalyst  1 | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.missing_money_and_catalyst  2,500 | 1 | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.mole_writing_off  20
+deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 24 | 2 | 2
+deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
+deepcharter.hangar.refusal.move_too_many  15 | 24
+deepcharter.hangar.refusal.not_your_wreck  PROSPECTOR-0042
+deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
+deepcharter.hangar.assembled  MOLE | MOLE-0042
+deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
+deepcharter.hangar.restored  100
+deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
+deepcharter.hangar.scrapped
+deepcharter.hangar.write_off_armed  30
+deepcharter.hangar.write_off_filed  2,000 | 20
+message.deepcharter.repair.bad_amount
+message.deepcharter.repair.engine_clean
+message.deepcharter.repair.engine_unreadable
+message.deepcharter.repair.no_pod
+message.deepcharter.repair.no_room
+message.deepcharter.repair.scrape_not_limp
+message.deepcharter.repair.scrape_running
+message.deepcharter.repair.service_cannot_pay  10
+message.deepcharter.repair.unknown_item
+message.deepcharter.suit.already_fitted
+message.deepcharter.suit.not_next
+message.deepcharter.suit.top_tier
+message.deepcharter.suit.tracks_unreadable
+message.deepcharter.suit.unknown_track
+message.deepcharter.fuel.bad_amount
+message.deepcharter.fuel.cannot_pay  180
+message.deepcharter.fuel.no_pod
+message.deepcharter.fuel.no_room  90
+message.deepcharter.fuel.tank_full
+deepcharter.upgrade.refusal.*
+deepcharter.upgrade.refusal.over_cap  2 | 3 | @deepcharter.chassis.prospector
+deepcharter.upgrade.refusal.over_cap.none  3 | 6
+deepcharter.upgrade.refusal.skips_tier  5
+deepcharter.upgrade.refusal.skips_tier.unit  @item.deepcharter.locator_unit
+deepcharter.market.refusal.*
+deepcharter.market.refusal.no_order_ore  @item.deepcharter.einsteinium
+deepcharter.market.refusal.no_ore_in_cargo  @item.deepcharter.einsteinium
+deepcharter.market.refusal.no_room_for_ore  @item.deepcharter.einsteinium
+deepcharter.market.fused  64 | 999 | 999
+deepcharter.market.order_completed  @deepcharter.market.work_order.founders_hands | 5000
+deepcharter.market.order_delivered  64 | @item.deepcharter.einsteinium | 64
+deepcharter.market.pressed  64 | 999
+deepcharter.market.sold  9999 | 999999
+deepcharter.market.sold_skipped  9999 | 999999 | 3
+deepcharter.market.withdrawn  64 | @item.deepcharter.einsteinium

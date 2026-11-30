@@ -95,6 +95,7 @@ public final class PodDrill {
             if (slab.hasCompanyRock()
                     && pod.getControllingPassenger() instanceof ServerPlayer pilot
                     && pod.tickCount % 40 == 0) {
+                // action-bar: deepcharter.ore.company_rock_cutter_hot deepcharter.ore.company_rock_refused
                 pilot.sendOverlayMessage(Component.translatable(
                         PodRockBite.canBite(pod) && PodRockBite.tooHot(pod)
                                 ? "deepcharter.ore.company_rock_cutter_hot"
