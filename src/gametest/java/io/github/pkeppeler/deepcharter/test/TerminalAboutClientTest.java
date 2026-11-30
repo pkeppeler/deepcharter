@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.HashSet;
 import java.util.List;
@@ -98,15 +99,18 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         return new TerminalView(BlockPos.ZERO, type.id(), Optional.empty(), List.of());
     }
 
-    /** The list scrolls, so each row is looked at once it is shown. */
+    /** Each tab's list scrolls, so each row is looked at once it is shown, on both tabs. */
     private static Optional<String> repairProblem(RepairStationScreen screen) {
         AboutTip.Bounds bounds = screen.tipBounds();
         Set<String> seen = new HashSet<>();
-        for (int first = 0; first < screen.rowCount(); first++) {
-            ScreenScroll.scrollTo(screen, first);
-            Optional<String> problem = rowsProblem(screen, bounds, screen.tipReadouts(), seen);
-            if (problem.isPresent()) {
-                return Optional.of("scrolled to row " + first + ": " + problem.get());
+        for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
+            screen.showTab(tab);
+            for (int first = 0; first < RepairRows.rowCount(screen); first++) {
+                ScreenScroll.scrollTo(screen, first);
+                Optional<String> problem = rowsProblem(screen, bounds, screen.tipReadouts(), seen);
+                if (problem.isPresent()) {
+                    return Optional.of(tab + " scrolled to row " + first + ": " + problem.get());
+                }
             }
         }
         return missing(TerminalTypes.REPAIR_STATION, seen, NEEDS_A_POD);

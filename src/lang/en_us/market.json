@@ -54,5 +54,9 @@
   "screen.deepcharter.processor.bricks": "Slag brick: rack %s/%s, pack %s",
   "screen.deepcharter.processor.bricks_short": "Rack %s/%s · Pack %s",
   "screen.deepcharter.processor.bricks_no_pod": "Slag brick: no pod parked, pack %s",
-  "screen.deepcharter.processor.bricks_no_pod_short": "No pod · Pack %s"
+  "screen.deepcharter.processor.bricks_no_pod_short": "No pod · Pack %s",
+  "screen.deepcharter.processor.withdraw_one_short": "ONE",
+  "screen.deepcharter.processor.withdraw_ten_short": "TEN",
+  "screen.deepcharter.processor.withdraw_all_short": "ALL",
+  "screen.deepcharter.processor.withdraw_row_short": "%s  %s"
 }

@@ -42,6 +42,11 @@ public final class AboutTip {
             return new Rect(button.getX(), button.getY(), button.getWidth(), button.getHeight());
         }
 
+        /** A list's scroll bar. */
+        public static Rect of(ScrollList.Bar bar) {
+            return new Rect(bar.left(), bar.top(), bar.right() - bar.left(), bar.bottom() - bar.top());
+        }
+
         /** The line of {@code text} drawn with its top left at {@code x} and {@code y}. */
         public static Rect ofText(Font font, String text, int x, int y) {
             return new Rect(x, y, CrtText.width(font, text), font.lineHeight);
