@@ -21,7 +21,10 @@ public final class LogCapture {
         this.key = key;
     }
 
-    /** Marks now. {@link #errors} then returns the ERROR messages logged after this call that contain {@code key}. */
+    /**
+     * Marks now. {@link #errors} then returns the ERROR messages logged after this call that contain {@code key};
+     * {@link #infos} and {@link #warnings} the INFO and WARN ones.
+     */
     public static LogCapture start(String key) {
         if (key.isEmpty()) {
             throw new IllegalArgumentException("a log capture needs a key that is unique to its test");
@@ -35,6 +38,11 @@ public final class LogCapture {
 
     public List<String> errors() {
         return messages(Level.ERROR);
+    }
+
+    /** The INFO messages logged after {@link #start} that contain the key. */
+    public List<String> infos() {
+        return messages(Level.INFO);
     }
 
     /** The WARN messages logged after {@link #start} that contain the key. */

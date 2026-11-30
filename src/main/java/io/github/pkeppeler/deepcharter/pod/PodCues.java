@@ -32,12 +32,18 @@ public final class PodCues {
      * @param burst the particles at the pod's middle, with their count
      */
     public static void hurtHull(
-            PodEntity pod, float damage, String messageKey, DeepSound sound, ParticleOptions burst, int burstCount) {
+            PodEntity pod,
+            HullCause cause,
+            float damage,
+            String messageKey,
+            DeepSound sound,
+            ParticleOptions burst,
+            int burstCount) {
         if (!(pod.level() instanceof ServerLevel level)) {
             throw new IllegalStateException("pod cues are the server's, this pod is on a client");
         }
         List<Entity> riders = List.copyOf(pod.getPassengers());
-        pod.damageHull(damage);
+        HullLosses.take(pod, cause, damage);
         int shown = Math.round(damage);
         if (shown < 1) {
             return;

@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -47,7 +49,7 @@ public final class LavaHazard {
         }
         float radiator = PodComponents.radiatorRatio(pod);
         float damage = PodHeatShield.absorb(pod, LayerTuning.DEFAULT.lavaHullPerSecond() / TICKS_PER_SECOND * radiator);
-        pod.damageHull(damage);
+        HullLosses.take(pod, HullCause.LAVA, damage);
         if (damage > 0f && pod.tickCount % LayerTuning.DEFAULT.lavaCueTicks() == 0) {
             pod.level()
                     .playSound(
