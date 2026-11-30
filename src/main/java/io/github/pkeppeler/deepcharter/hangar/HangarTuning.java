@@ -27,6 +27,9 @@ import net.minecraft.resources.Identifier;
  * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford
  * to fetch it, and the whole recovery, tug and restore, is $200: dearer than the field kit's $150 (#1608), which mends
  * the wreck where it lies but must already be in the pack. The tug is used up when it docks.
+ * <li>A repaint, $25 (#1601): a pod's first coat is free, and changing it after costs a quarter of a Mole restore, a
+ * small fee (the user's word) that a pilot pays from one layer 1 run without thinking twice, so paint stays a choice of
+ * look and not of money.
  * </ul>
  *
  * @param restoreCosts      what the hangar charges to restore a wreck, by chassis id
@@ -36,6 +39,7 @@ import net.minecraft.resources.Identifier;
  * @param writeOffCost     what filing a write-off at the console costs, in dollars
  * @param writeOffTicks    the game ticks from filing a write-off to its taking effect: one in-game day
  * @param tugPrice         what a rescue tug costs at the console, in dollars
+ * @param repaintPrice     what painting a pod costs at the console after its free first coat, in dollars
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -44,7 +48,8 @@ public record HangarTuning(
         int slotGap,
         long writeOffCost,
         long writeOffTicks,
-        long tugPrice) {
+        long tugPrice,
+        long repaintPrice) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -59,7 +64,8 @@ public record HangarTuning(
             1,
             2_000,
             24_000,
-            100);
+            100,
+            25);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
@@ -89,6 +95,10 @@ public record HangarTuning(
         }
         if (writeOffTicks <= 0) {
             throw new IllegalArgumentException("a write-off needs a positive wait, got " + writeOffTicks);
+        }
+        if (repaintPrice <= 0) {
+            throw new IllegalArgumentException(
+                    "a repaint after the free first coat is a real cost, got $" + repaintPrice);
         }
         if (tugPrice <= 0) {
             throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);

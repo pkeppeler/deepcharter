@@ -23,8 +23,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 /**
- * The paint swap of a pod's hull (#383): the texture a pod of a charter is drawn with, its look's texture with the hull's paint texels
- * recoloured to the charter's paint colour ({@link io.github.pkeppeler.deepcharter.client.theme.PodPaintLook}). The paint texels are the
+ * The paint swap of a pod's hull (#383): the texture a pod is drawn with, its look's texture with the hull's paint texels
+ * recoloured to the colour of the paint it wears ({@link io.github.pkeppeler.deepcharter.client.theme.PodPaintLook}). The paint texels are the
  * ones the look's paint mask names; each holds the brightness of the paint there against the base paint, so the colour keeps its shading,
  * seams and rivets. A wreck is not painted: its own texture is weathered grey.
  *

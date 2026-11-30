@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -110,7 +111,8 @@ public final class PodPick {
                                 pod.getUUID(),
                                 PodComponents.registration(pod)
                                         .map(PodComponents.Registration::serial)
-                                        .orElse("")))
+                                        .orElse(""),
+                                PodCoat.paintOf(pod)))
                         .toList(),
                 pick(player, pods).map(Entity::getUUID));
     }

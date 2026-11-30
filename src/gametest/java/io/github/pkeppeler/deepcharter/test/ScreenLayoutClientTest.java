@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -185,7 +186,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** What a terminal type's online view carries, at its largest. A type that registers a feature must have one. */
     private static Map<TerminalType, TerminalFeature> features() {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
-        features.put(HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0));
+        features.put(HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0, false));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
@@ -586,12 +587,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
      */
     private static PodChoice pods(TerminalType type) {
         List<PodChoice.Option> parked = List.of(
-                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9999"),
-                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9998"),
-                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9997"));
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9999", Optional.of(HullPaint.PLUM)),
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9998", Optional.of(HullPaint.SAND)),
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9997", Optional.of(HullPaint.COBALT)));
         boolean servesOne = type == TerminalTypes.FUEL_PUMP
                 || type == TerminalTypes.REPAIR_STATION
-                || type == TerminalTypes.UPGRADE_TERMINAL;
+                || type == TerminalTypes.UPGRADE_TERMINAL
+                || type == HangarTerminal.TYPE;
         return servesOne ? new PodChoice(parked, Optional.of(parked.getLast().id())) : PodChoice.NONE;
     }
 

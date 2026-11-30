@@ -24,6 +24,9 @@ import net.minecraft.network.chat.Component;
  * ({@code POD MOLE-0001  1/2 >}): a press makes the next pod the player's active pod ({@link PodPick#SELECT}), a
  * shift-press the one before. The server's answer is a new view, which the screen rebuilds from, so the switch always
  * names the pod the server will use.
+ *
+ * <p>A chip of the pod's paint stands left of the switch (#1601), so the serial on the screen matches the pod in the
+ * bay. An unowned pod wears no paint and has no chip.
  */
 public final class PodSwitch {
     private static final int PADDING = 12;
@@ -55,6 +58,7 @@ public final class PodSwitch {
             int x = right - CrtText.width(font, label);
             labels.accept((graphics, mouseX, mouseY, partialTick) -> CrtDraw.glowText(
                     graphics, font, label, x, top, CrtTuning.current().phosphorColor()));
+            chip(font, current.get(), x, top, labels);
             return;
         }
         Component label = Component.translatable(
@@ -72,6 +76,14 @@ public final class PodSwitch {
                 height,
                 label,
                 pressed -> select(view, Minecraft.getInstance().hasShiftDown() ? previous.get() : next.get())));
+        chip(font, current.get(), right - width, top, labels);
+    }
+
+    /** The chip of {@code pod}'s paint, ending a gap left of {@code left}, on the text line at {@code top}. */
+    private static void chip(Font font, PodChoice.Option pod, int left, int top, Consumer<Renderable> labels) {
+        pod.paint()
+                .ifPresent(paint -> labels.accept((graphics, mouseX, mouseY, partialTick) ->
+                        PaintChip.draw(graphics, font, paint, left - PaintChip.width(font), top)));
     }
 
     private static String serial(PodChoice.Option pod) {

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.hangar;
 
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
@@ -29,7 +30,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The online screen of the hangar console: assemble the player's one Mole from four parts, restore or scrap the wreck
- * nearest the console, write off the player's own wreck, or move the charter's parts to its bigger parked pod. The
+ * nearest the console, write off the player's own wreck, move the charter's parts to its bigger parked pod, or open the
+ * paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch names. The
  * prices are the tuning's, and the server decides every press. A line under the prices says where the player's Mole
  * stands. The server's answer to an action is a new view, which this screen takes in place.
  */
@@ -84,6 +86,13 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         HangarTuning tuning = HangarTuning.DEFAULT;
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
         int left = contentLeft(MARGIN);
+        PodSwitch.add(
+                font,
+                view,
+                contentRight(MARGIN),
+                contentTop(MARGIN),
+                this::addRenderableWidget,
+                this::addRenderableOnly);
         addRenderableWidget(new CrtButton(
                 left,
                 closeY,
@@ -133,7 +142,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                 .getString()
                                 .toUpperCase(Locale.ROOT))
                 .getString();
-        HangarView hangar = view.feature(HangarView.class).orElse(new HangarView(HangarView.MoleState.NONE, 0, 0));
+        HangarView hangar =
+                view.feature(HangarView.class).orElse(new HangarView(HangarView.MoleState.NONE, 0, 0, false));
         List<String> status = wrap(moleLine(hangar));
         List<String> wrapped = wrap(prices);
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
@@ -142,28 +152,46 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         int pricesY = moleY - GAP - wrapped.size() * lineHeight;
         priceLines = placed(wrapped, pricesY, lineHeight);
         moleLines = placed(status, moleY, lineHeight);
-        // Two rows of two buttons: the stack of four would reach the header on the smallest GUI.
+        // Two rows of buttons: the stack of four would reach the header on the smallest GUI. The upper row holds three,
+        // PAINT POD the third (#1601), each its label's width and a third of the room left, as the Close row shares.
         int lowerY = pricesY - GAP - BUTTON_HEIGHT;
         int upperY = lowerY - GAP - BUTTON_HEIGHT;
         int rightX = left + HALF_WIDTH + GAP;
+        Component assemble = Component.translatable("screen.deepcharter.hangar.assemble");
+        Component restore = Component.translatable("screen.deepcharter.hangar.restore");
+        Component paint = Component.translatable("screen.deepcharter.hangar.paint");
+        int assembleText = CrtText.width(font, assemble.getString());
+        int restoreText = CrtText.width(font, restore.getString());
+        int paintText = CrtText.width(font, paint.getString());
+        int padding = (BUTTON_WIDTH - 2 * GAP - assembleText - restoreText - paintText) / 3;
+        int assembleWidth = assembleText + padding;
+        int restoreWidth = restoreText + padding;
         addRenderableWidget(new CrtButton(
                         left,
                         upperY,
-                        HALF_WIDTH,
+                        assembleWidth,
                         BUTTON_HEIGHT,
-                        Component.translatable("screen.deepcharter.hangar.assemble"),
+                        assemble,
                         button -> send(HangarTerminal.ASSEMBLE_MOLE))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.ASSEMBLE_MOLE))));
         // The wreck the server restores or scraps is the nearest one, so the lines under the buttons name the price of
         // each chassis.
         addRenderableWidget(new CrtButton(
-                        rightX,
+                        left + assembleWidth + GAP,
                         upperY,
-                        HALF_WIDTH,
+                        restoreWidth,
                         BUTTON_HEIGHT,
-                        Component.translatable("screen.deepcharter.hangar.restore"),
+                        restore,
                         button -> send(HangarTerminal.RESTORE_WRECK))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK))));
+        addRenderableWidget(new CrtButton(
+                        left + assembleWidth + restoreWidth + 2 * GAP,
+                        upperY,
+                        BUTTON_WIDTH - assembleWidth - restoreWidth - 2 * GAP,
+                        BUTTON_HEIGHT,
+                        paint,
+                        button -> minecraft.gui.setScreen(new HangarPaintScreen(view)))
+                .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.PAINT_POD))));
         addRenderableWidget(new CrtButton(
                         left,
                         lowerY,

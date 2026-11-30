@@ -189,6 +189,9 @@ deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard
 deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
 deepcharter.hangar.refusal.move_too_many  15 | 24
 deepcharter.hangar.refusal.not_your_wreck  PROSPECTOR-0042
+deepcharter.hangar.refusal.paint_same  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt
+deepcharter.hangar.painted  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt | 2,500
+deepcharter.hangar.painted_free  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt
 deepcharter.hangar.tug_bought  TUG-0042 | 2,500
 deepcharter.hangar.tug_docked
 deepcharter.hangar.tug_docked_empty

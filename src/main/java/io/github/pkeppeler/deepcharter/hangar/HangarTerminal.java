@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.hangar;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -8,10 +9,13 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
@@ -49,8 +53,10 @@ import net.minecraft.world.phys.Vec3;
  * The hangar console: a terminal of its own, repaired by the four {@link HangarParts} (which repairs the founding Mole, see
  * {@link Hangar}), and then the place to assemble a player's one Mole ({@link #ASSEMBLE_MOLE}), to restore a wreck
  * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), to write off a wreck that cannot be reached
- * ({@link #WRITE_OFF}), and to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}). No action takes
- * arguments, so the client sends nothing the server must trust.
+ * ({@link #WRITE_OFF}), to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}), and to paint a parked pod
+ * ({@link #PAINT_POD}, #1601). Only the paint takes an argument, the paint's id, which the server checks; every other
+ * action takes none, so the client sends nothing else the server must trust. The console is a pod terminal
+ * ({@link PodPick}): the pod it paints is the one its pod switch names.
  *
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a refusal
  * changes nothing. The catalyst and money go last.
@@ -62,6 +68,10 @@ public final class HangarTerminal {
     public static final Identifier WRITE_OFF = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "write_off");
     public static final Identifier MOVE_PARTS = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "move_parts");
     public static final Identifier BUY_TUG = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "buy_tug");
+    /** Paints the parked pod the console serves with the paint named by {@link #PAINT_KEY}. */
+    public static final Identifier PAINT_POD = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "paint_pod");
+    /** The paint's id ({@link HullPaint#id}), as a string. */
+    public static final String PAINT_KEY = "paint";
     /**
      * The console's id is not {@code hangar}: the colony stands a terminal on the plinth of the anchor with the type's name, and the
      * hangar anchor is the bay, not a plinth. {@link Hangar} places the console beside the bay.
@@ -96,12 +106,15 @@ public final class HangarTerminal {
         TerminalActions.register(TYPE, WRITE_OFF, HangarTerminal::writeOff);
         TerminalActions.register(TYPE, MOVE_PARTS, HangarTerminal::moveParts);
         TerminalActions.register(TYPE, BUY_TUG, HangarTerminal::buyTug);
+        TerminalActions.register(TYPE, PAINT_POD, HangarTerminal::paintPod);
+        PodPick.register(TYPE);
         TerminalWares.register(
                 TYPE, ASSEMBLE_MOLE, ware(ASSEMBLE_MOLE), "screen.deepcharter.hangar.about.assemble_mole");
         TerminalWares.register(
                 TYPE, RESTORE_WRECK, ware(RESTORE_WRECK), "screen.deepcharter.hangar.about.restore_wreck");
         TerminalWares.register(TYPE, WRITE_OFF, ware(WRITE_OFF), "screen.deepcharter.hangar.about.write_off");
         TerminalWares.register(TYPE, BUY_TUG, ware(BUY_TUG), "screen.deepcharter.hangar.about.buy_tug");
+        TerminalWares.register(TYPE, PAINT_POD, ware(PAINT_POD), "screen.deepcharter.hangar.about.paint_pod");
         TerminalFeatures.register(TYPE, HangarView.STREAM_CODEC, HangarTerminal::view);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ARMED.clear());
     }
@@ -117,8 +130,13 @@ public final class HangarTerminal {
     public static HangarView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
         Optional<HangarData> data = HangarData.readable(server);
+        boolean coatFree = charter.isPresent()
+                && PodPick.served(player, pos, charter)
+                        .filter(pod -> paintable(pod, charter.get()))
+                        .map(PodCoat::firstPickFree)
+                        .orElse(false);
         if (data.isEmpty() || charter.isEmpty()) {
-            return new HangarView(HangarView.MoleState.NONE, 0, 0);
+            return new HangarView(HangarView.MoleState.NONE, 0, 0, coatFree);
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         long now = server.overworld().getGameTime();
@@ -130,7 +148,8 @@ public final class HangarTerminal {
                 slot.flatMap(HangarData.Slot::writeOffDue)
                         .map(due -> (int) Math.max(0, Math.min(Integer.MAX_VALUE, due - now)))
                         .orElse(0),
-                armedTicksLeft(player, slot, now));
+                armedTicksLeft(player, slot, now),
+                coatFree);
     }
 
     /**
@@ -285,6 +304,70 @@ public final class HangarTerminal {
                         PodComponents.registration(tug).orElseThrow().serial(),
                         money(price)));
         return Optional.empty();
+    }
+
+    /**
+     * Paints the parked pod the console serves with the paint the player picked (#1601): the pod's first pick is free,
+     * a repaint costs {@link HangarTuning#repaintPrice}. Only a working pod of the player's charter takes paint: an
+     * unowned pod wears none, and a wreck's weathered texture is never painted.
+     */
+    private static Optional<Component> paintPod(TerminalAction.Context context) {
+        Optional<HullPaint> paint = context.args().getString(PAINT_KEY).flatMap(HullPaint::byId);
+        if (paint.isEmpty()) {
+            return refuse("no_such_paint");
+        }
+        Charter charter = context.charter()
+                .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
+        Optional<PodEntity> served = PodPick.served(context.player(), context.pos(), context.charter());
+        if (served.isEmpty()) {
+            return refuse("paint_no_pod");
+        }
+        PodEntity pod = served.get();
+        if (Wrecks.isWreck(pod)) {
+            return refuse("paint_wreck");
+        }
+        if (!paintable(pod, charter)) {
+            return refuse("paint_unregistered");
+        }
+        if (Versioned.readable(pod, PodCoat.COAT).isEmpty()) {
+            return refuse("coat_unreadable");
+        }
+        String serial = PodComponents.registration(pod).orElseThrow().serial();
+        if (PodCoat.paintOf(pod).equals(paint)) {
+            return refuse(
+                    "paint_same", serial, Component.translatable(paint.get().nameKey()));
+        }
+        long price = PodCoat.firstPickFree(pod) ? 0 : HangarTuning.DEFAULT.repaintPrice();
+        if (charter.account() < price) {
+            return refuse("insufficient_funds", money(price));
+        }
+        if (price > 0) {
+            Optional<CharterRefusal> refusal = Charters.spend(context.server(), charter.id(), price);
+            if (refusal.isPresent()) {
+                throw new IllegalStateException("a repaint that passed the funds check was refused: " + refusal.get());
+            }
+        }
+        PodCoat.paint(pod, paint.get());
+        context.player()
+                .sendOverlayMessage(
+                        price == 0
+                                ? Component.translatable(
+                                        "deepcharter.hangar.painted_free",
+                                        serial,
+                                        Component.translatable(paint.get().nameKey()))
+                                : Component.translatable(
+                                        "deepcharter.hangar.painted",
+                                        serial,
+                                        Component.translatable(paint.get().nameKey()),
+                                        money(price)));
+        return Optional.empty();
+    }
+
+    /** Whether {@code pod} takes paint for {@code charter}: registered to it, so it has a serial to name. */
+    private static boolean paintable(PodEntity pod, Charter charter) {
+        return PodComponents.registration(pod)
+                .map(registration -> registration.owner().equals(charter.id()))
+                .orElse(false);
     }
 
     /**

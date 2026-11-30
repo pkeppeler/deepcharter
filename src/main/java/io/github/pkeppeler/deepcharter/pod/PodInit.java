@@ -24,6 +24,7 @@ public final class PodInit {
         PodFuelSlot.init();
         PodFuel.init();
         PodComponents.init();
+        PodCoat.init();
         PodLights.init();
         PodLining.init();
         PodLiner.init();

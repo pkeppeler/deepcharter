@@ -53,7 +53,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         BlockPos.ZERO,
                         HangarTerminal.TYPE.id(),
                         Optional.<TerminalFeature>of(
-                                new HangarView(shown.mole(), shown.writeOffTicksLeft(), shown.armedTicksLeft())),
+                                new HangarView(shown.mole(), shown.writeOffTicksLeft(), shown.armedTicksLeft(), false)),
                         List.of(),
                         PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {

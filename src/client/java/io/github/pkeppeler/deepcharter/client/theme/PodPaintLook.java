@@ -1,24 +1,25 @@
 package io.github.pkeppeler.deepcharter.client.theme;
 
-import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
- * The paint colours of the pods' hulls ({@code theme/pod.json}, #383): {@code paintCount} colours, the keys named for the colour number from 0.
- * A charter's pods carry the one its id picks, so every pod of a charter is one colour and a pack restyles the palette on F3+T. A pack
- * adds a colour by raising {@code paintCount} and naming the new key.
+ * The colours of the hull paints ({@code theme/pod.json}, #383, #1601): one key per {@link HullPaint}, named for its id
+ * ({@code "rust": "#B5503C"}). Each pod wears the paint its coat names ({@code PodCoat}), and a pack restyles a paint on
+ * F3+T. The set of paints is the server's: a pack recolours them and cannot add one.
  *
- * @param paints the hull paint colours as opaque ARGB, never empty
+ * <p>The mod's own colours stay inside the Mars-at-dusk palette and read apart from one another and against the
+ * terminal's dark glass, where the pod switch shows a chip of each ({@code ThemeLooksTest} holds both).
+ *
+ * @param paints the colour of each paint as opaque ARGB, in {@link HullPaint} order, one for every paint
  */
 public record PodPaintLook(List<Integer> paints) {
-    /** The most colours a palette holds. */
-    private static final int MAX_PAINTS = 64;
-
     public PodPaintLook {
-        if (paints.isEmpty()) {
-            throw new IllegalArgumentException("the pod paint palette needs a colour");
+        if (paints.size() != HullPaint.values().length) {
+            throw new IllegalArgumentException("the pod paint palette needs a colour for each of "
+                    + List.of(HullPaint.values()) + ", got " + paints.size());
         }
         paints = List.copyOf(paints);
     }
@@ -28,21 +29,13 @@ public record PodPaintLook(List<Integer> paints) {
     }
 
     public static PodPaintLook of(ThemeData d) {
-        int count = d.integer("paintCount", 1, MAX_PAINTS);
-        List<Integer> paints = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            paints.add(d.color("paint" + i));
-        }
-        return new PodPaintLook(paints);
+        return new PodPaintLook(Arrays.stream(HullPaint.values())
+                .map(paint -> d.color(paint.id()))
+                .toList());
     }
 
-    /** The palette slot of the charter {@code owner}: the same for every pod it owns, and spread over the palette across charters. */
-    public int slotOf(CharterId owner) {
-        return Math.floorMod(owner.value().hashCode(), paints.size());
-    }
-
-    /** The paint colour of the charter {@code owner}, opaque ARGB. */
-    public int paintOf(CharterId owner) {
-        return paints.get(slotOf(owner));
+    /** The colour of {@code paint}, opaque ARGB. */
+    public int colorOf(HullPaint paint) {
+        return paints.get(paint.ordinal());
     }
 }

@@ -12,6 +12,8 @@ import io.github.pkeppeler.deepcharter.client.pod.PodMotion;
 import io.github.pkeppeler.deepcharter.client.pod.PodPaint;
 import io.github.pkeppeler.deepcharter.client.pod.PodPose;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -22,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -39,15 +42,17 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Client GameTest for #383: the rotor folds out for lift-off and in on landing and stays in while the drill bites, and each charter's
- * pods carry its paint colour from the resource-pack palette. Also the {@link PodMotion} clock: a frame drawn at an earlier partial tick
+ * Client GameTest for #383 and #1601: the rotor folds out for lift-off and in on landing and stays in while the drill bites, and each
+ * pod wears its own paint from the resource-pack palette, two Moles of one charter apart and a picked paint over the stock one. Also the {@link PodMotion} clock: a frame drawn at an earlier partial tick
  * than one already seen must not be counted again by the next.
  */
 public class PodRotorPaintClientTest implements FabricClientGameTest {
-    /** The charters of the test: made-up ids whose UUIDs hash to the palette slots 1 and 2. */
+    /** The charters of the test: made-up ids. Ember owns both Moles; Cobalt owns the Prospector, which is painted plum. */
     private static final CharterId EMBER = new CharterId(new UUID(0L, 1L));
 
     private static final CharterId COBALT = new CharterId(new UUID(0L, 2L));
+    /** The paint picked for the Prospector at set-up, over its stock paint. */
+    private static final HullPaint PICKED = HullPaint.PLUM;
     /** How many frames, one tick apart, the fold is given: the fold takes about ten. */
     private static final int FOLD_FRAMES = 30;
 
@@ -70,20 +75,21 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
             // The owner arrives in a packet of its own, after the pod.
             ClientWait.until(
                     context,
-                    "the owners of the pods on the client",
+                    "the owners of the pods and the Prospector's paint on the client",
                     client -> PodComponents.registration(pod(client, scene.ember()))
                                     .isPresent()
                             && PodComponents.registration(pod(client, scene.cobalt()))
                                     .isPresent()
                             && PodComponents.registration(pod(client, scene.prospector()))
-                                    .isPresent());
+                                    .isPresent()
+                            && PodCoat.paintOf(pod(client, scene.prospector())).equals(Optional.of(PICKED)));
 
             context.runOnClient(client -> {
                 bladesFoldFromTheRotor(client, scene);
                 theRotorFoldsOutAndIn(client, scene.ember());
                 theRotorStaysInWhileDrilling(client, scene.ember());
                 aBackwardsFrameIsNotCountedTwice(client, scene.ember());
-                eachCharterCarriesItsPaint(client, scene);
+                eachPodWearsItsPaint(client, scene);
                 theHullIsRecoloured(client, scene.ember());
                 aMaskOfAnotherSizeIsRefusedAndNeverCrashesAFrame(client, scene.ember());
             });
@@ -241,31 +247,36 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
         }
     }
 
-    /** Pods of two charters carry two colours, from the palette; two pods of one charter, one; a pod of no charter, the stock paint. */
-    private static void eachCharterCarriesItsPaint(Minecraft client, Scene scene) {
+    /**
+     * Two Moles of one charter wear two paints, each its serial's stock paint from the palette; the Prospector wears the paint picked
+     * for it, synced from the server; a pod of no charter keeps the stock texture.
+     */
+    private static void eachPodWearsItsPaint(Minecraft client, Scene scene) {
         PodPaintLook palette = PodPaintLook.current();
-        require(palette.paints().size() >= 2, "the palette has colours to tell charters apart: " + palette.paints());
+        PodEntity emberPod = pod(client, scene.ember());
+        PodEntity cobaltPod = pod(client, scene.cobalt());
+        PodGeoRenderer.Appearance ember = renderer(client, scene.ember()).appearanceOf(emberPod);
+        PodGeoRenderer.Appearance cobalt = renderer(client, scene.cobalt()).appearanceOf(cobaltPod);
+        HullPaint emberPaint = HullPaint.stockFor(
+                PodComponents.registration(emberPod).orElseThrow().serial());
+        HullPaint cobaltPaint = HullPaint.stockFor(
+                PodComponents.registration(cobaltPod).orElseThrow().serial());
+        require(emberPaint != cobaltPaint, "two Moles of one charter get two stock paints: " + emberPaint);
         require(
-                palette.slotOf(EMBER) == 1 && palette.slotOf(COBALT) == 2,
-                "the test's charters pick slots 1 and 2: " + palette.slotOf(EMBER) + ", " + palette.slotOf(COBALT));
-        PodGeoRenderer.Appearance ember = renderer(client, scene.ember()).appearanceOf(pod(client, scene.ember()));
-        PodGeoRenderer.Appearance cobalt = renderer(client, scene.cobalt()).appearanceOf(pod(client, scene.cobalt()));
+                ember.paint().equals(OptionalInt.of(palette.colorOf(emberPaint))),
+                "the first Mole wears its stock paint " + emberPaint + ", shows " + ember.paint());
         require(
-                ember.paint().equals(OptionalInt.of(palette.paintOf(EMBER))),
-                "the first charter's pod carries its palette colour, shows " + ember.paint());
-        require(
-                cobalt.paint().equals(OptionalInt.of(palette.paintOf(COBALT))),
-                "the second charter's pod carries its palette colour, shows " + cobalt.paint());
-        require(!ember.paint().equals(cobalt.paint()), "two charters carry two colours: " + ember.paint());
+                cobalt.paint().equals(OptionalInt.of(palette.colorOf(cobaltPaint))),
+                "the second Mole wears its stock paint " + cobaltPaint + ", shows " + cobalt.paint());
         Identifier emberTexture = renderer(client, scene.ember()).textureOf(ember);
         Identifier cobaltTexture = renderer(client, scene.cobalt()).textureOf(cobalt);
         require(
                 !emberTexture.equals(cobaltTexture)
                         && !emberTexture.equals(ember.variant().texture()),
-                "each charter's pod draws its own painted texture: " + emberTexture + ", " + cobaltTexture);
+                "each pod draws its own painted texture: " + emberTexture + ", " + cobaltTexture);
         require(
                 emberTexture.equals(renderer(client, scene.ember()).textureOf(ember)),
-                "a charter's colour is painted once");
+                "a paint colour is painted once");
         require(client.getTextureManager().getTexture(emberTexture) != null, "the painted texture is registered");
         PodGeoRenderer.Appearance unowned =
                 renderer(client, scene.unowned()).appearanceOf(pod(client, scene.unowned()));
@@ -279,8 +290,8 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
                 renderer(client, scene.prospector())
                         .appearanceOf(pod(client, scene.prospector()))
                         .paint()
-                        .isPresent(),
-                "the Prospector is painted too");
+                        .equals(OptionalInt.of(palette.colorOf(PICKED))),
+                "the Prospector wears the paint picked for it, " + PICKED);
     }
 
     /**
@@ -308,7 +319,7 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
         PodLook look = PodLoads.of(client, renderer, pod(client, id)).look();
         Identifier baseId = look.intact().texture();
         Identifier maskId = look.paintMask().orElseThrow();
-        int rgb = PodPaintLook.current().paintOf(EMBER);
+        int rgb = PodPaintLook.current().colorOf(HullPaint.RUST);
         try (NativeImage base = read(client, baseId);
                 NativeImage mask = read(client, maskId);
                 NativeImage painted = PodPaint.paint(base, mask, rgb)) {
@@ -363,7 +374,7 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
                         && refusal.contains("16 x 16"),
                 "a mask of another size than the texture is refused, naming both and their sizes, got " + refusal);
         require(
-                PodPaint.texture(small, maskId, PodPaintLook.current().paintOf(EMBER))
+                PodPaint.texture(small, maskId, PodPaintLook.current().colorOf(HullPaint.RUST))
                         .equals(small),
                 "a frame with a texture and mask that disagree draws the texture unpainted");
     }
@@ -407,8 +418,9 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
         PodEntity prospector =
                 spawn(level, PodRegistry.PROSPECTOR, player.position().add(5, 0, 9));
         PodComponents.register(ember, EMBER);
-        PodComponents.register(cobalt, COBALT);
+        PodComponents.register(cobalt, EMBER);
         PodComponents.register(prospector, COBALT);
+        PodCoat.paint(prospector, PICKED);
         return new Scene(ember.getId(), cobalt.getId(), unowned.getId(), prospector.getId());
     }
 

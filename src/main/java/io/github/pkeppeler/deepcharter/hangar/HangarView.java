@@ -16,8 +16,12 @@ import net.minecraft.network.codec.StreamCodec;
  *                          unless {@code mole} is {@link MoleState#WRECKED}
  * @param writeOffTicksLeft the game ticks until a filed write-off takes effect: 0 unless {@code mole} is {@link
  * MoleState#WRITING_OFF}
+ * @param coatFree          whether the pod the console serves takes its free first coat (#1601): a working pod of the
+ *                          player's charter that no pilot has painted yet; false with no such pod, so the screen then
+ *                          shows the repaint price
  */
-public record HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLeft) implements TerminalFeature {
+public record HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLeft, boolean coatFree)
+        implements TerminalFeature {
     /** Where a player's one Mole stands, for the screen's status line. */
     public enum MoleState {
         NONE,
@@ -33,6 +37,8 @@ public record HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLe
             HangarView::writeOffTicksLeft,
             ByteBufCodecs.VAR_INT,
             HangarView::armedTicksLeft,
+            ByteBufCodecs.BOOL,
+            HangarView::coatFree,
             HangarView::new);
 
     public HangarView {

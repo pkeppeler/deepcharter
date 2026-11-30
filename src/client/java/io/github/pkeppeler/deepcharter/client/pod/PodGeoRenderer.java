@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.beam.BeamDraw;
 import io.github.pkeppeler.deepcharter.client.beam.PodBeams;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -49,7 +50,7 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
 
     /**
      * What a pod shows: the cutter its drill tier picks (null for a model with one plain cutter), its variant, intact or wreck, and the paint
-     * colour of its charter (ARGB) when its hull is painted: an intact pod of a registered owner, on a look that has a paint mask.
+     * colour of the paint it wears (ARGB, {@link PodCoat}) when its hull is painted: an intact registered pod, on a look that has a paint mask.
      */
     public record Appearance(@Nullable String cutter, PodLook.Variant variant, boolean wrecked, OptionalInt paint) {
         /** Whether the glowmask is drawn, given whether the pod's lamps are on. */
@@ -162,9 +163,8 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
                 geo.cutters().isEmpty() ? null : look.cutterFor(PodComponents.effectiveTier(pod, ComponentTrack.DRILL));
         OptionalInt paint = wrecked || look.paintMask().isEmpty()
                 ? OptionalInt.empty()
-                : PodComponents.registration(pod)
-                        .map(registration ->
-                                OptionalInt.of(PodPaintLook.current().paintOf(registration.owner())))
+                : PodCoat.paintOf(pod)
+                        .map(worn -> OptionalInt.of(PodPaintLook.current().colorOf(worn)))
                         .orElse(OptionalInt.empty());
         return new Appearance(cutter, wrecked ? look.wreck() : look.intact(), wrecked, paint);
     }
