@@ -73,6 +73,17 @@ class ClientShardWorkflowTest(unittest.TestCase):
         compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
         self.assertIn("needs.changes.outputs.cache-warm != 'true'", compile_job)
 
+    def test_a_change_to_game_java_sends_the_run_through_the_compile_job(self):
+        # A shard that compiles for itself after such a change misses the build cache and ran out of its five minutes (#1788, ADR 0128).
+        changes = re.search(r"^  changes:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
+        self.assertIn("client-compile: ${{ steps.plan.outputs.client-compile }}", changes)
+        compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
+        self.assertIn("needs.changes.outputs.client-compile == 'true'", compile_job)
+        self.assertNotIn("client-full", compile_job, "client-compile is true for every full run")
+        aggregate = self.aggregate_job()
+        self.assertIn("NEEDS_COMPILE: ${{ needs.changes.outputs.client-compile }}", aggregate)
+        self.assertIn('[ "$NEEDS_COMPILE" = true ]', aggregate, "a skipped compile the plan needed fails the run")
+
     def test_each_shard_uploads_its_own_screenshots(self):
         self.assertIn("name: client-gametest-screenshots${{ inputs.artifact-suffix }}", ACTION)
         self.assertIn("artifact-suffix: -${{ matrix.shard }}", self.shard_job())

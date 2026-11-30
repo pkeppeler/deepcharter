@@ -48,6 +48,7 @@ jobs:
       client-classes: ${{ steps.plan.outputs.client-classes }}
       client-count: ${{ steps.plan.outputs.client-count }}
       client-matrix: ${{ steps.plan.outputs.client-matrix }}
+      client-compile: ${{ steps.plan.outputs.client-compile }}
       cache-warm: ${{ steps.seeded.outputs.cache-matched-key != '' }}
     steps:
       # The PR head merged with the real main (#979): main-sha..HEAD is exactly the PR's changes.
@@ -96,9 +97,10 @@ jobs:
   compile:
     name: client-compile
     needs: changes
-    # For a full run, whose shards download one compile, and for a PR-tier run on a cold cache (a shard that compiled for itself would not
-    # fit its five minutes); a PR-tier shard on a warm cache compiles for itself from the Gradle build cache.
-    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.client-count != '0' && (needs.changes.outputs.client-full == 'true' || needs.changes.outputs.cache-warm != 'true')
+    # For a full run, whose shards download one compile; for a PR-tier run that changes the Java of src/main or src/client, which misses
+    # the build cache and would recompile in every shard (#1788, ADR 0128); and for a PR-tier run on a cold cache (a shard that compiled
+    # for itself would not fit its five minutes). Any other PR-tier shard compiles for itself from the Gradle build cache.
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.client-count != '0' && (needs.changes.outputs.client-compile == 'true' || needs.changes.outputs.cache-warm != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -196,12 +198,12 @@ jobs:
       # With no class selected (the PR tier, ADR 0116) the compile job and the shards are skipped, and that is a pass.
       - env:
           COUNT: ${{ needs.changes.outputs.client-count }}
-          FULL: ${{ needs.changes.outputs.client-full }}
+          NEEDS_COMPILE: ${{ needs.changes.outputs.client-compile }}
           WARM: ${{ needs.changes.outputs.cache-warm }}
           COMPILE: ${{ needs.compile.result }}
           SHARDS: ${{ needs.client-shard.result }}
         run: |
-          if [ "$COUNT" != 0 ] && { { [ "$COMPILE" != success ] && { [ "$COMPILE" != skipped ] || [ "$FULL" = true ] || [ "$WARM" != true ]; }; } || [ "$SHARDS" != success ]; }; then
+          if [ "$COUNT" != 0 ] && { { [ "$COMPILE" != success ] && { [ "$COMPILE" != skipped ] || [ "$NEEDS_COMPILE" = true ] || [ "$WARM" != true ]; }; } || [ "$SHARDS" != success ]; }; then
             echo "::error::client-compile finished as '$COMPILE' and the client shards as '$SHARDS' ($COUNT selected), not both success"
             exit 1
           fi

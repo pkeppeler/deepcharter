@@ -8,6 +8,8 @@ Decides what CI runs for a pull request (ADR 0116, ADR 0122). Reads the changed 
   server-count     how many build shards run: the full count, the shards the affected classes need, or 0
   server-matrix    that count as a JSON list, [1, 2, ...], for the job's matrix
   client-*         the same for the client suite
+  client-compile   `true` when the client shards take the compile job's output: a full run, or a change to the Java of src/main or src/client,
+                   which misses the build cache in every shard (ADR 0128); `false` lets a PR-tier shard compile for itself on a warm cache
   build-needed     `false` when no changed path is one a Gradle task reads (docs, tools, workflows, agent files): then CI runs no Gradle job
   why-full         what made a suite run whole, for the log ('' when nothing did, or only the half-the-suite rule)
 
@@ -65,6 +67,9 @@ _DENY = re.compile(r"^(docs/|tools/|\.github/|\.claude/|\.githooks/|prompts/|\.p
 _GRADLE_TOOL = re.compile(r"^tools/(py$|ci_shards\.py$|record-evidence\.sh$|lib/|[^/]*\.java$|tests/(gate_|[^/]*_gate_check\.py))")
 _ASSETS = re.compile(r"^src/(main|client)/resources/assets/[^/]+/(.+)$")
 _LANG = re.compile(r"^src/lang/[a-z_]+/[\w-]+\.json$")
+# Java compile inputs of the game's source sets: a change here misses the Gradle build cache in each client shard that compiles for
+# itself, which then recompiles main, client and gametest for 40 to 95 s of its five minutes (#1788, ADR 0128).
+_GAME_JAVA = re.compile(r"^src/(main|client)/java/.+\.java$")
 _JAVA = re.compile(r"^src/(main|client|gametest)/java/.*/([A-Za-z0-9_-]+)\.java$")
 _PACKAGE_INFO = re.compile(r"/package-info\.java$")
 # Any other path under src/ is not understood: both suites run whole.
@@ -309,6 +314,7 @@ def plan(
         count = min(count, full_count)
         out.update({f"{suite}-full": "false", f"{suite}-classes": ",".join(chosen), f"{suite}-count": str(count)})
         out[f"{suite}-matrix"] = json.dumps(list(range(1, count + 1)))
+    out["client-compile"] = "true" if out["client-full"] == "true" or any(_GAME_JAVA.match(p) for p in changed) else "false"
     out["build-needed"] = "true" if build_needed else "false"
     out["why-full"] = f"{everything}: can reach every test" if everything else "; ".join(sorted(set(selection.reasons)))
     return out
