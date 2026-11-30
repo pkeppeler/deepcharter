@@ -35,6 +35,7 @@ colony.deepcharter.ore_car.found
 deepcharter.phonograph.rack_shut
 deepcharter.transmission.log_screen_open
 deepcharter.transmission.log_unavailable
+deepcharter.handbook.note.use.*
 
 # Layer hazards
 deepcharter.layer.cave_in_holds
@@ -57,9 +58,9 @@ deepcharter.pod.lining.nothing
 deepcharter.pod.lining.out
 deepcharter.pod.lining.progress  2300 | 2300
 deepcharter.pod.lining.stopped  2300 | 2300
-deepcharter.pod.overloaded  E | Q
+deepcharter.pod.overloaded  @key.keyboard.right.control | @key.keyboard.right.control
 deepcharter.pod.overloaded_load
-deepcharter.pod.overloaded_loose  E
+deepcharter.pod.overloaded_loose  @key.keyboard.right.control
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.not_yours
 deepcharter.pod.sonar.cooling_down

@@ -7,7 +7,7 @@
   "message.deepcharter.towing.being_towed": "Your pod is being towed",
   "message.deepcharter.towing.detached": "Cable taken off",
   "message.deepcharter.towing.lapsed": "The cable slipped off the pod. Right-click a pod to start again",
-  "message.deepcharter.towing.picked": "Cable on. Right-click the pod to tow within 30 seconds",
+  "message.deepcharter.towing.picked": "Cable on. Within 30 s, right-click the pod to tow",
   "message.deepcharter.towing.put_away": "Cable put away",
   "message.deepcharter.towing.refused.already_towed": "That pod is on a cable. Right-click it to take it off",
   "message.deepcharter.towing.refused.already_towing": "That pod is towing a pod already",

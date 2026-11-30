@@ -418,17 +418,17 @@ public final class PodComponents {
         if (mayAccess(pod, charter)) {
             return true;
         }
-        // Denied: say whose pod it is, unless the pod's own state is what cannot be read.
+        // Denied: say whose pod it is, unless the pod's own state is what cannot be read. In chat, not the action bar:
+        // a
+        // 32-letter charter name and a serial cannot fit the bar on the narrowest GUI (#1769).
         if (!unreadable(pod)) {
             Registration registration = read(pod).registration().orElseThrow();
-            player.sendSystemMessage(
-                    Component.translatable(
-                            "message.deepcharter.pod.not_crew",
-                            registration.serial(),
-                            Charters.readableFind(server, registration.owner())
-                                    .orElseThrow()
-                                    .name()),
-                    true);
+            player.sendSystemMessage(Component.translatable(
+                    "message.deepcharter.pod.not_crew",
+                    registration.serial(),
+                    Charters.readableFind(server, registration.owner())
+                            .orElseThrow()
+                            .name()));
         }
         return false;
     }

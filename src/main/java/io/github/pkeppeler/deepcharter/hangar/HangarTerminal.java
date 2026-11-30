@@ -152,8 +152,12 @@ public final class HangarTerminal {
 
     /** The refusal while a write-off is filed, with the whole minutes left (#1769: the write-off left them blank). */
     private static Optional<Component> writingOff(MinecraftServer server, long due) {
-        long left = due - server.overworld().getGameTime();
-        return refuse("mole_writing_off", Math.max(1, (left + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE));
+        return refuse("mole_writing_off", minutesLeft(due, server.overworld().getGameTime()));
+    }
+
+    /** The minutes a filed write-off has left at {@code now}, rounded up, and never under 1. */
+    public static long minutesLeft(long due, long now) {
+        return Math.max(1, (due - now + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE);
     }
 
     private static Optional<Component> refuse(String reason, Object... args) {

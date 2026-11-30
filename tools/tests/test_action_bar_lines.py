@@ -5,7 +5,7 @@ cause or the fix. `ActionBarFitClientTest` measures every line in `src/gametest/
 game's font against the narrowest GUI. This keeps that list honest, pure Python so the CI `tool-tests` job (no JDK) runs it:
 
 - every send to the action bar in `src/main/java` and `src/client/java` (`sendOverlayMessage(`, `::sendOverlayMessage`,
-  `setOverlayMessage(`, `displayClientMessage(..., true)`) names its keys: a literal `translatable("<key>"` in the
+  `setOverlayMessage(`, `displayClientMessage(..., true)`, `sendSystemMessage(..., true)`) names its keys: a literal `translatable("<key>"` in the
   statement, or, where the line arrives through a variable, an enum or a concatenated key, a `// action-bar: <entry>...`
   marker on the statement or the contiguous `//` lines above it, each entry an exact key or a `prefix.*` glob;
 - every key or entry a send names is a line of the list, and every line of the list is named by some send;
@@ -27,7 +27,11 @@ ROOT = Path(__file__).resolve().parents[2]
 LIST = Path("src/gametest/resources/action-bar-lines.txt")
 SOURCES = (Path("src/main/java"), Path("src/client/java"))
 
-SEND = re.compile(r"(::sendOverlayMessage\b)|\b(sendOverlayMessage|setOverlayMessage|displayClientMessage)\s*\(")
+SEND = re.compile(
+    r"(::sendOverlayMessage\b)|\b(sendOverlayMessage|setOverlayMessage|displayClientMessage|sendSystemMessage)\s*\("
+)
+# These go to the action bar only with a trailing `true`; with `false` or one argument they go to chat.
+OVERLAY_FLAG = ("displayClientMessage", "sendSystemMessage")
 LITERAL_KEY = re.compile(r'translatable\(\s*"([a-z0-9_.]+)"\s*[,)]')
 MARKER = re.compile(r"//\s*action-bar:\s*(.+)$")
 
@@ -87,8 +91,7 @@ def sends(root: Path) -> list[tuple[str, list[str]]]:
                     body = match.group(1)
                 else:
                     body = statement(text, match.start(), match.end() - 1)
-                    # displayClientMessage(line, false) goes to chat.
-                    if match.group(2) == "displayClientMessage" and not re.search(r",\s*true\s*\)$", body):
+                    if match.group(2) in OVERLAY_FLAG and not re.search(r",\s*true\s*\)$", body):
                         continue
                 first = text.count("\n", 0, match.start())
                 last = first + body.count("\n")
@@ -202,6 +205,13 @@ class FixtureTest(unittest.TestCase):
         self.java('void f() { p.displayClientMessage(Component.translatable("a.one"), false); }')
         self.write(str(LIST), "")
         self.assertEqual([], problems(self.root))
+
+    def test_send_system_message_true_is_an_action_bar_send_and_one_argument_is_chat(self):
+        self.java('void f() {\n  p.sendSystemMessage(\n    Component.translatable("a.one"),\n    true);\n'
+                  '  p.sendSystemMessage(Component.translatable("a.refusal.x"));\n}')
+        self.write(str(LIST), "")
+        self.assertEqual(["src/main/java/A.java:3: a.one is not in " + str(LIST)
+                          + "; add a line for it with representative arguments"], problems(self.root))
 
     def test_display_client_message_true_is_an_action_bar_send(self):
         self.java('void f() { p.displayClientMessage(Component.translatable("a.one"), true); }')

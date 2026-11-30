@@ -34,7 +34,9 @@ public class ActionBarFitScenario extends EvidenceScenario {
                             Component.translatable("item.deepcharter.einsteinium"))),
             new Line(
                     "charge-hull-low",
-                    Component.translatable("message.deepcharter.repair.charge_hull_low", "45.5", "19.5")));
+                    Component.translatable("message.deepcharter.repair.charge_hull_low", "45.5", "19.5")),
+            new Line("drifter-pod", Component.translatable("creature.deepcharter.drifter_pod")),
+            new Line("charge-opens-lava", Component.translatable("message.deepcharter.repair.charge_opens_lava")));
 
     @Override
     protected String name() {

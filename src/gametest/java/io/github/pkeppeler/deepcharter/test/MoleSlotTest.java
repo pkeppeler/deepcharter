@@ -87,6 +87,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class MoleSlotTest {
     private static final int ONE_DAY = 24_000;
+    private static final int TICKS_PER_MINUTE = 1200;
     /** Pods whose removal this test makes fail; the listener below acts on no other pod. */
     private static final Set<UUID> FAILING = ConcurrentHashMap.newKeySet();
 
@@ -467,6 +468,36 @@ public class MoleSlotTest {
                             "the write-off takes one in-game day");
                     expectRefusedWith(
                             helper, told, owner, console, "mole_writing_off", "a Mole while the write-off waits");
+                    // #1769: a second write-off press used to send this refusal with its minutes left blank.
+                    expectRefused(
+                            helper,
+                            act(owner.player(), console, HangarTerminal.WRITE_OFF),
+                            "a second write-off while one is filed");
+                    told.add(new Told(owner, "mole_writing_off", "a second write-off while one is filed"));
+                    long minutes =
+                            HangarTerminal.minutesLeft(due, server.overworld().getGameTime());
+                    expect(
+                            helper,
+                            minutes == ONE_DAY / TICKS_PER_MINUTE
+                                    && HangarTerminal.minutesLeft(due, due - 1) == 1
+                                    && HangarTerminal.minutesLeft(due, due - TICKS_PER_MINUTE) == 1
+                                    && HangarTerminal.minutesLeft(due, due - TICKS_PER_MINUTE - 1) == 2,
+                            "the minutes left round up: %s at filing, 1 a tick before the day is out",
+                            minutes);
+                    helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                        List<List<Object>> sent = owner.actionBarMessages().stream()
+                                .map(message -> message.getContents())
+                                .filter(contents -> contents instanceof TranslatableContents translatable
+                                        && translatable.getKey().equals("deepcharter.hangar.refusal.mole_writing_off"))
+                                .map(contents -> List.<Object>of(((TranslatableContents) contents).getArgs()))
+                                .toList();
+                        expect(
+                                helper,
+                                sent.size() == 3 && sent.stream().allMatch(args -> args.equals(List.of(minutes))),
+                                "every write-off-pending refusal names %s minutes, the player was told %s",
+                                minutes,
+                                sent);
+                    });
 
                     Hangar.settleWriteOffs(server, due - 1);
                     expect(

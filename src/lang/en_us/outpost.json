@@ -12,7 +12,7 @@
   "message.deepcharter.outpost.not_yours": "This terminal is not at your charter's outpost",
   "message.deepcharter.outpost.occupied": "%s is in the hall: clear it, and stand clear",
   "message.deepcharter.outpost.occupied_items": "%s's items are in the hall: clear them first",
-  "message.deepcharter.outpost.overlaps": "Too close to another outpost: set the kit 11 m clear of it",
+  "message.deepcharter.outpost.overlaps": "Too close to another outpost: set the kit 11 m or more clear",
   "message.deepcharter.outpost.unreadable": "The outposts were saved by another version of the mod",
   "notice.deepcharter.outpost.holds": "SHELL HOLDS: SUIT REFILLS HERE",
   "notice.deepcharter.outpost.leaks": "SHELL LEAKS: %s (%s blocks): SUIT RUNS AT %s%%",

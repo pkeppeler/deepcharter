@@ -128,7 +128,7 @@
   "deepcharter.upgrade.refusal.over_cap": "This pod takes up to tier %s: tier %s needs a %s",
   "deepcharter.upgrade.refusal.over_cap.none": "This pod takes up to tier %s; no chassis takes tier %s yet",
   "deepcharter.upgrade.refusal.skips_tier": "Buy tier %s first: the terminal sells tiers in order",
-  "deepcharter.upgrade.refusal.skips_tier.unit": "Fit the %s first: tier 2 is sold over tier 1",
+  "deepcharter.upgrade.refusal.skips_tier.unit": "Craft and fit the %s first: tier 2 goes over it",
   "screen.deepcharter.upgrade.locked.order": "TIER %s  LOCKED: BUY TIER %s FIRST",
   "screen.deepcharter.upgrade.locked.order_short": "TIER %s  LOCKED",
   "screen.deepcharter.upgrade.over_cap": "TIER %s  %s",
