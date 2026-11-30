@@ -16,12 +16,26 @@ import net.minecraft.network.codec.StreamCodec;
  *                          unless {@code mole} is {@link MoleState#WRECKED}
  * @param writeOffTicksLeft the game ticks until a filed write-off takes effect: 0 unless {@code mole} is {@link
  * MoleState#WRITING_OFF}
- * @param coatFree          whether the pod the console serves takes its free first coat (#1601): a working pod of the
- *                          player's charter that no pilot has painted yet; false with no such pod, so the screen then
- *                          shows the repaint price
+ * @param paint             what the paint shop offers the pod the console serves (#1601): a price, or why it takes none
  */
-public record HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLeft, boolean coatFree)
+public record HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLeft, PaintOffer paint)
         implements TerminalFeature {
+    /** What a pick at the paint shop would do to the served pod, so the screen shows a price only where one applies. */
+    public enum PaintOffer {
+        /** No pod the player may use is parked at the console. */
+        NO_POD,
+        /** The pod has no registration: it wears no paint. */
+        UNREGISTERED,
+        /** The pod is a wreck: restore it first. */
+        WRECK,
+        /** The pod's coat is from another version of the mod. */
+        UNREADABLE,
+        /** The pod's first pick, free. */
+        FREE,
+        /** A repaint, at {@code HangarTuning#repaintPrice}. */
+        REPAINT
+    }
+
     /** Where a player's one Mole stands, for the screen's status line. */
     public enum MoleState {
         NONE,
@@ -37,8 +51,8 @@ public record HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLe
             HangarView::writeOffTicksLeft,
             ByteBufCodecs.VAR_INT,
             HangarView::armedTicksLeft,
-            ByteBufCodecs.BOOL,
-            HangarView::coatFree,
+            ByteBufCodecs.idMapper(ordinal -> PaintOffer.values()[ordinal], PaintOffer::ordinal),
+            HangarView::paint,
             HangarView::new);
 
     public HangarView {

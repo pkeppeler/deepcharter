@@ -187,7 +187,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** What a terminal type's online view carries, at its largest. A type that registers a feature must have one. */
     private static Map<TerminalType, TerminalFeature> features() {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
-        features.put(HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0, false));
+        features.put(
+                HangarTerminal.TYPE,
+                new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0, HangarView.PaintOffer.REPAINT));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
@@ -982,14 +984,21 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     return List.of();
                 }))));
         cases.add(new Case("incident report", () -> new IncidentReportScreen(longestIncidentReport(), null)));
-        // The hangar console's paint shop (#1601): the longest serials on the switch with the repaint price, and with
-        // no pod parked, its longest line.
+        // The hangar console's paint shop (#1601): the longest serials on the switch, with every line the shop can show
+        // for the pod it serves.
         TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
-        cases.add(new Case("hangar paint shop", () -> new HangarPaintScreen(hangar)));
-        cases.add(new Case(
-                "hangar paint shop, no pod",
-                () -> new HangarPaintScreen(new TerminalView(
-                        hangar.pos(), hangar.type(), hangar.feature(), hangar.notices(), PodChoice.NONE))));
+        for (HangarView.PaintOffer offer : HangarView.PaintOffer.values()) {
+            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, 0, offer);
+            PodChoice pods = offer == HangarView.PaintOffer.NO_POD ? PodChoice.NONE : hangar.pods();
+            cases.add(new Case(
+                    "hangar paint shop, " + offer.name().toLowerCase(Locale.ROOT),
+                    () -> new HangarPaintScreen(new TerminalView(
+                            hangar.pos(),
+                            hangar.type(),
+                            Optional.<TerminalFeature>of(paint),
+                            hangar.notices(),
+                            pods))));
+        }
         // The longest sheet there is: a part with a stock tier and six bought ones.
         cases.add(new Case(
                 "comms log",

@@ -7,6 +7,38 @@ package io.github.pkeppeler.deepcharter.test.support;
 public final class Colours {
     private Colours() {}
 
+    /**
+     * A red-green colour deficiency at full severity, as Machado, Oliveira and Fernandes (2009) model it: a matrix on
+     * linear RGB.
+     */
+    public enum Deficiency {
+        DEUTERANOPE(new double[][] {
+            {0.367322, 0.860646, -0.227968}, {0.280085, 0.672501, 0.047413}, {-0.011820, 0.042940, 0.968881}
+        }),
+        PROTANOPE(new double[][] {
+            {0.152286, 1.052583, -0.204868}, {0.114503, 0.786281, 0.099216}, {-0.003882, -0.048116, 1.051998}
+        });
+
+        private final double[][] matrix;
+
+        Deficiency(double[][] matrix) {
+            this.matrix = matrix;
+        }
+
+        /** How {@code argb} looks to this eye, as opaque ARGB. */
+        public int simulate(int argb) {
+            double[] c = linear(argb, 1.0);
+            int out = 0xFF000000;
+            for (int i = 0; i < 3; i++) {
+                double v = matrix[i][0] * c[0] + matrix[i][1] * c[1] + matrix[i][2] * c[2];
+                v = Math.max(0, Math.min(1, v));
+                double s = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+                out |= (int) Math.round(s * 255) << (16 - 8 * i);
+            }
+            return out;
+        }
+    }
+
     /** The WCAG 2 contrast ratio of {@code a} against {@code b}, from 1 to 21. */
     public static double contrast(int a, int b) {
         double la = luminance(a);

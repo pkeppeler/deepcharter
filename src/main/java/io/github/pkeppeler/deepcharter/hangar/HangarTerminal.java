@@ -130,13 +130,13 @@ public final class HangarTerminal {
     public static HangarView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
         Optional<HangarData> data = HangarData.readable(server);
-        boolean coatFree = charter.isPresent()
-                && PodPick.served(player, pos, charter)
-                        .filter(pod -> paintable(pod, charter.get()))
-                        .map(PodCoat::firstPickFree)
-                        .orElse(false);
+        HangarView.PaintOffer paint = charter.isEmpty()
+                ? HangarView.PaintOffer.NO_POD
+                : PodPick.served(player, pos, charter)
+                        .map(pod -> paintOffer(pod, charter.get()))
+                        .orElse(HangarView.PaintOffer.NO_POD);
         if (data.isEmpty() || charter.isEmpty()) {
-            return new HangarView(HangarView.MoleState.NONE, 0, 0, coatFree);
+            return new HangarView(HangarView.MoleState.NONE, 0, 0, paint);
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         long now = server.overworld().getGameTime();
@@ -149,7 +149,7 @@ public final class HangarTerminal {
                         .map(due -> (int) Math.max(0, Math.min(Integer.MAX_VALUE, due - now)))
                         .orElse(0),
                 armedTicksLeft(player, slot, now),
-                coatFree);
+                paint);
     }
 
     /**
@@ -323,21 +323,25 @@ public final class HangarTerminal {
             return refuse("paint_no_pod");
         }
         PodEntity pod = served.get();
-        if (Wrecks.isWreck(pod)) {
-            return refuse("paint_wreck");
-        }
-        if (!paintable(pod, charter)) {
-            return refuse("paint_unregistered");
-        }
-        if (Versioned.readable(pod, PodCoat.COAT).isEmpty()) {
-            return refuse("coat_unreadable");
+        switch (paintOffer(pod, charter)) {
+            case NO_POD -> throw new IllegalStateException("a served pod is never offered as no pod");
+            case UNREGISTERED -> {
+                return refuse("paint_unregistered");
+            }
+            case WRECK -> {
+                return refuse("paint_wreck");
+            }
+            case UNREADABLE -> {
+                return refuse("coat_unreadable");
+            }
+            case FREE, REPAINT -> {}
         }
         String serial = PodComponents.registration(pod).orElseThrow().serial();
         if (PodCoat.paintOf(pod).equals(paint)) {
             return refuse(
                     "paint_same", serial, Component.translatable(paint.get().nameKey()));
         }
-        long price = PodCoat.firstPickFree(pod) ? 0 : HangarTuning.DEFAULT.repaintPrice();
+        long price = paintOffer(pod, charter) == HangarView.PaintOffer.FREE ? 0 : HangarTuning.DEFAULT.repaintPrice();
         if (charter.account() < price) {
             return refuse("insufficient_funds", money(price));
         }
@@ -363,11 +367,25 @@ public final class HangarTerminal {
         return Optional.empty();
     }
 
-    /** Whether {@code pod} takes paint for {@code charter}: registered to it, so it has a serial to name. */
-    private static boolean paintable(PodEntity pod, Charter charter) {
-        return PodComponents.registration(pod)
+    /**
+     * What a pick would do to {@code pod} for {@code charter}: only a working pod registered to the charter takes paint.
+     * A parked pod the charter may use is its own or unowned ({@code PodComponents.mayAccess}), so a registered one is
+     * its own. Never throws.
+     */
+    private static HangarView.PaintOffer paintOffer(PodEntity pod, Charter charter) {
+        boolean ours = PodComponents.registration(pod)
                 .map(registration -> registration.owner().equals(charter.id()))
                 .orElse(false);
+        if (!ours) {
+            return HangarView.PaintOffer.UNREGISTERED;
+        }
+        if (Wrecks.isWreck(pod)) {
+            return HangarView.PaintOffer.WRECK;
+        }
+        if (Versioned.readable(pod, PodCoat.COAT).isEmpty()) {
+            return HangarView.PaintOffer.UNREADABLE;
+        }
+        return PodCoat.firstPickFree(pod) ? HangarView.PaintOffer.FREE : HangarView.PaintOffer.REPAINT;
     }
 
     /**

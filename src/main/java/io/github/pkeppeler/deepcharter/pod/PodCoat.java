@@ -13,17 +13,11 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 
 /**
- * The paint a pod wears (#1601, ADR 0130): each pod its own, so a crew's pods read apart. A registered pod wears its
- * stock paint ({@link HullPaint#stockFor}, from its serial) until a pilot picks one at the hangar console, and the pick
- * is kept with the pod: saved, synced to every client that tracks it, and carried through a breach and a wreck's
- * restore. A pod with no registration wears none (it keeps the model's stock look), and a wreck's own texture is never
- * painted.
+ * The paint a pilot picked for a pod (ADR 0130); without a pick the pod wears its serial's stock paint, so a coat needs
+ * no saved state until then. {@link #paintOf} is read on render and terminal paths and never throws: an unreadable coat
+ * shows the stock paint.
  *
- * <p>The coat is read on render and terminal paths, so {@link #paintOf} never throws: an unreadable coat (a newer
- * build's) reads as the stock paint, which is what the pod showed before it was picked.
- *
- * @param chosen the paint a pilot picked, or empty while the pod wears its stock paint; the first pick is free and
- *               every later one a repaint ({@code HangarTuning#repaintPrice})
+ * @param chosen the picked paint, or empty while the pod wears its stock paint (its first pick then free)
  */
 public record PodCoat(Optional<HullPaint> chosen) {
     public static final int VERSION = 1;
@@ -31,7 +25,7 @@ public record PodCoat(Optional<HullPaint> chosen) {
 
     static final MapCodec<PodCoat> BODY =
             HullPaint.CODEC.optionalFieldOf("chosen").xmap(PodCoat::new, PodCoat::chosen);
-    static final StreamCodec<ByteBuf, PodCoat> STREAM =
+    public static final StreamCodec<ByteBuf, PodCoat> STREAM =
             ByteBufCodecs.optional(HullPaint.STREAM_CODEC).map(PodCoat::new, PodCoat::chosen);
 
     public static final AttachmentType<Versioned<PodCoat>> COAT = AttachmentRegistry.create(

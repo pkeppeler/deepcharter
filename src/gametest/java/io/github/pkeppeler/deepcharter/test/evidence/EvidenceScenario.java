@@ -19,6 +19,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -318,6 +319,45 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
             }
             ImageIO.write(
                     out, "png", screenshotsDir().resolve(zoomName + ".png").toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Saves {@code stackName}: the same rectangle at ({@code x}, {@code y}), {@code width} by {@code height} GUI pixels,
+     * cut from each of {@code screenshotNames} (stills already taken), scaled up {@code zoom} times with
+     * nearest-neighbour and stacked top to bottom, so one image compares a detail across several stills.
+     */
+    protected final void stackStills(
+            ClientGameTestContext context,
+            List<String> screenshotNames,
+            String stackName,
+            int x,
+            int y,
+            int width,
+            int height,
+            int zoom) {
+        int guiScale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        int cropWidth = width * guiScale;
+        int cropHeight = height * guiScale;
+        BufferedImage out = new BufferedImage(
+                cropWidth * zoom, cropHeight * zoom * screenshotNames.size(), BufferedImage.TYPE_INT_ARGB);
+        try {
+            for (int i = 0; i < screenshotNames.size(); i++) {
+                BufferedImage crop = ImageIO.read(screenshotsDir()
+                                .resolve(screenshotNames.get(i) + ".png")
+                                .toFile())
+                        .getSubimage(x * guiScale, y * guiScale, cropWidth, cropHeight);
+                int top = i * cropHeight * zoom;
+                for (int py = 0; py < cropHeight * zoom; py++) {
+                    for (int px = 0; px < cropWidth * zoom; px++) {
+                        out.setRGB(px, top + py, crop.getRGB(px / zoom, py / zoom));
+                    }
+                }
+            }
+            ImageIO.write(
+                    out, "png", screenshotsDir().resolve(stackName + ".png").toFile());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

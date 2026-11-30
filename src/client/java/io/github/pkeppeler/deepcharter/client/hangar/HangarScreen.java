@@ -142,8 +142,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                 .getString()
                                 .toUpperCase(Locale.ROOT))
                 .getString();
-        HangarView hangar =
-                view.feature(HangarView.class).orElse(new HangarView(HangarView.MoleState.NONE, 0, 0, false));
+        HangarView hangar = view.feature(HangarView.class)
+                .orElse(new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD));
         List<String> status = wrap(moleLine(hangar));
         List<String> wrapped = wrap(prices);
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();

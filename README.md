@@ -54,7 +54,7 @@ A pod is a vehicle with seats. It drives on treads, lifts on a rotor and drills 
 
 ![Two Moles and a Prospector of one charter parked side by side, each in its own paint](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-paint.png?raw=true)
 
-Each pod wears its own paint, so a crew tells its pods apart. A new pod gets one of six; repaint it at the hangar console (the first coat is free, then $25). Every pod terminal shows a swatch of the paint beside the pod's serial.
+Each pod wears its own paint, so a crew tells its pods apart. A new pod gets one of six; repaint it at the hangar console (the first coat is free, then $25). Every pod terminal names the paint beside the pod's serial, with a swatch of it.
 
 ### 3. Drilling and fuel
 

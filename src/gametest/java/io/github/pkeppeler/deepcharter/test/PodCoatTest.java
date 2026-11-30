@@ -21,11 +21,19 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,6 +53,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -61,6 +70,8 @@ public class PodCoatTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
     private static final String ATTACHMENTS_KEY = "fabric:attachments";
     private static final String COAT_KEY = "deepcharter:pod_coat";
+    /** Ticks the pod needs, once its chunk ticks, to fall through the shaft and cross. */
+    private static final int CROSSING_TICKS = 200;
 
     /** A repaired console with the charter's pod parked at it. */
     private record Scene(
@@ -109,6 +120,131 @@ public class PodCoatTest {
         helper.succeed();
     }
 
+    /** The wire sends a paint by its place and refuses a place no paint has, in every codec that carries one. */
+    @GameTest
+    public void theWireSendsAPaintByPlaceAndRefusesAnUnknownOne(GameTestHelper helper) {
+        ByteBuf plum = Unpooled.buffer();
+        HullPaint.STREAM_CODEC.encode(plum, HullPaint.PLUM);
+        expect(
+                helper,
+                plum.readableBytes() == 1 && plum.getByte(0) == 5,
+                "plum is sent as the single byte 5, sent %s bytes starting %s",
+                plum.readableBytes(),
+                plum.getByte(0));
+        ByteBuf coat = Unpooled.buffer();
+        PodCoat.STREAM.encode(coat, new PodCoat(Optional.of(HullPaint.PLUM)));
+        expect(
+                helper,
+                coat.readableBytes() == 2 && coat.getByte(0) == 1 && coat.getByte(1) == 5,
+                "a picked coat is sent as present, then the paint's place");
+        ByteBuf option = Unpooled.buffer();
+        PodChoice.Option.STREAM_CODEC.encode(
+                option, new PodChoice.Option(new UUID(1L, 2L), "MOLE-0001", Optional.of(HullPaint.PLUM)));
+        byte[] optionBytes = new byte[option.readableBytes()];
+        option.readBytes(optionBytes);
+        expect(helper, optionBytes[optionBytes.length - 1] == 5, "an option's paint is its last byte, 5 for plum");
+        for (byte[] badPaint : List.of(new byte[] {6}, new byte[] {-1, -1, -1, -1, 15})) {
+            refused(helper, "the paint", () -> HullPaint.STREAM_CODEC.decode(Unpooled.wrappedBuffer(badPaint)));
+            refused(helper, "a coat", () -> PodCoat.STREAM.decode(Unpooled.wrappedBuffer(new byte[] {1}, badPaint)));
+            refused(
+                    helper,
+                    "an option",
+                    () -> PodChoice.Option.STREAM_CODEC.decode(
+                            Unpooled.wrappedBuffer(Arrays.copyOf(optionBytes, optionBytes.length - 1), badPaint)));
+        }
+        helper.succeed();
+    }
+
+    /** Decoding a paint place no paint has must throw (which disconnects the client), never clamp. */
+    private static void refused(GameTestHelper helper, String what, Runnable decode) {
+        try {
+            decode.run();
+        } catch (RuntimeException expected) {
+            return;
+        }
+        throw failure(helper, "%s with no such paint should be refused on the wire", what);
+    }
+
+    /** The pick stays with the pod through a wreck's restore: the same pod, its coat untouched. */
+    @GameTest
+    public void thePickSurvivesAWrecksRestore(GameTestHelper helper) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
+        try {
+            PodComponents.register(pod, new CharterId(UUID.randomUUID()));
+            HullPaint picked = otherThan(HullPaint.stockFor(
+                    PodComponents.registration(pod).orElseThrow().serial()));
+            PodCoat.paint(pod, picked);
+            pod.setHull(0f);
+            expect(helper, Wrecks.isWreck(pod), "a pod at hull 0 is a wreck");
+            Wrecks.restore(pod, 10f);
+            expect(
+                    helper,
+                    !Wrecks.isWreck(pod) && PodCoat.paintOf(pod).equals(Optional.of(picked)),
+                    "the restored pod still wears its pick %s, wears %s",
+                    picked,
+                    PodCoat.paintOf(pod));
+            expect(helper, !PodCoat.firstPickFree(pod), "a restore gives no second free coat");
+            helper.succeed();
+        } finally {
+            pod.discard();
+        }
+    }
+
+    /** A breach crossing in place (ADR 0061), with a piloted pod: it arrives wearing its pick. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CROSSING_TICKS)
+    public void thePickCrossesABreach(GameTestHelper helper) {
+        double x = 2100.5;
+        double z = 2100.5;
+        ServerLevel one = TestLayers.level(helper, 1);
+        BlockPos column = BlockPos.containing(x, 0, z);
+        RoomCarver.carvePocketBelow(one, 1, column.getX() - 1, column.getX() + 1, column.getZ() - 1, column.getZ() + 1);
+        RoomCarver.carve(
+                one,
+                column.offset(-1, 0, -1).atY(TestLayers.band(one, 1).minY()),
+                column.offset(1, 0, 1).atY(TestLayers.band(one, 1).minY() + 10),
+                Blocks.AIR.defaultBlockState(),
+                Block.UPDATE_ALL);
+        MockPlayer mock = MockPlayers.join(helper, "coat-crossing");
+        mock.teleportTo(one, TestLayers.vec(1, x, 8, z), 0, 0);
+        PodEntity[] pod = {null};
+        HullPaint[] picked = {null};
+        FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(x, TestLayers.worldY(1, 8), z), () -> {
+            pod[0] = TestEntities.create(PodRegistry.POD, one);
+            pod[0].setPos(x, TestLayers.worldY(1, 8), z);
+            one.addFreshEntity(pod[0]);
+            PodComponents.register(pod[0], new CharterId(UUID.randomUUID()));
+            picked[0] = otherThan(HullPaint.stockFor(
+                    PodComponents.registration(pod[0]).orElseThrow().serial()));
+            PodCoat.paint(pod[0], picked[0]);
+            if (!mock.player().startRiding(pod[0], true, false)) {
+                throw failure(helper, "the mock could not board the pod");
+            }
+        });
+        helper.succeedWhen(() -> {
+            if (pod[0] == null) {
+                throw failure(helper, "waiting for the chunk to tick entities");
+            }
+            if (!TestLayers.isIn(mock.player(), 2)) {
+                throw failure(
+                        helper,
+                        "the rider is still in %s",
+                        mock.player().level().dimension());
+            }
+            if (!(mock.player().getVehicle() instanceof PodEntity arrived)) {
+                throw failure(
+                        helper,
+                        "the rider is on %s after crossing, not a pod",
+                        mock.player().getVehicle());
+            }
+            expect(
+                    helper,
+                    PodCoat.paintOf(arrived).equals(Optional.of(picked[0])) && !PodCoat.firstPickFree(arrived),
+                    "the pod arrives wearing its pick %s, wears %s",
+                    picked[0],
+                    PodCoat.paintOf(arrived));
+        });
+    }
+
     /** A registered pod wears its stock paint; an unowned pod wears none. */
     @GameTest
     public void aPodWearsItsSerialsStockPaintUntilAPick(GameTestHelper helper) {
@@ -146,7 +282,10 @@ public class PodCoatTest {
         run(helper, scene, s -> {
             PodEntity pod = s.pod();
             HullPaint stock = PodCoat.paintOf(pod).orElseThrow();
-            expect(helper, viewOf(s).coatFree(), "the console offers the parked pod its free first coat");
+            expect(
+                    helper,
+                    viewOf(s).paint() == HangarView.PaintOffer.FREE,
+                    "the console offers the parked pod its free first coat");
             long start = balance(helper, s);
             expectRefusedWith(helper, s, stock.id(), "deepcharter.hangar.refusal.paint_same", "its own stock paint");
             expectRefusedWith(helper, s, "teal", "deepcharter.hangar.refusal.no_such_paint", "a paint with no id");
@@ -159,7 +298,10 @@ public class PodCoatTest {
                     "the first coat is free: %s, then %s",
                     start,
                     balance(helper, s));
-            expect(helper, !viewOf(s).coatFree(), "after the first coat the console shows the repaint price");
+            expect(
+                    helper,
+                    viewOf(s).paint() == HangarView.PaintOffer.REPAINT,
+                    "after the first coat the console shows the repaint price");
             long price = HangarTuning.DEFAULT.repaintPrice();
             HullPaint second = otherThan(first);
             Charter charter = Charters.readableFind(server(helper), s.charter()).orElseThrow();
@@ -272,7 +414,10 @@ public class PodCoatTest {
                     helper,
                     PodCoat.paintOf(pod).equals(Optional.of(HullPaint.stockFor(serial))),
                     "an unreadable coat shows the stock paint");
-            expect(helper, !viewOf(s).coatFree(), "an unreadable coat is offered no free coat");
+            expect(
+                    helper,
+                    viewOf(s).paint() == HangarView.PaintOffer.UNREADABLE,
+                    "an unreadable coat is offered no free coat");
             long start = balance(helper, s);
             expectRefusedWith(
                     helper,

@@ -1,8 +1,9 @@
 {
   "sand": "#BAAC8E",
-  "rust": "#B5503C",
-  "cobalt": "#4A6FA5",
-  "moss": "#6E8B4E",
+  "rust": "#9E4634",
+  "cobalt": "#4D74AC",
+  "moss": "#7E9F59",
   "ochre": "#D2A03A",
-  "plum": "#9A5A8A"
+  "plum": "#874F79",
+  "swatchBorderColor": "#B4B4B4"
 }

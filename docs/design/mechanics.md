@@ -3154,10 +3154,10 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **How it plays.** A new pod wears a stock paint from its serial, so a crew's pods differ from the day they are made (consecutive serials of one chassis never share one). At the hangar console a pilot parks a pod, opens PAINT POD and picks one of six: sand, rust, cobalt, moss, ochre, plum. Every pod terminal's switch shows a swatch of the pod's paint beside its serial, so the pod named on the screen is the one in the bay.
 
 **Calls (A).**
-- Six paints, not eight: six keep every pair apart under a lamp in the dark (`ThemeLooksTest`), and the old palette's violet moved to plum to get there.
+- Six paints, not eight. Every pair stays apart under a lamp in the dark and for a red-green colour-blind eye (`ThemeLooksTest`). To get there, the old violet became plum and four paints changed lightness.
 - The stock paint follows the serial, not a counter: no saved state until a pilot picks.
 - The repaint is $25, a quarter of a Mole restore: paint stays a choice of look, not money.
-- The serial stays phosphor and a swatch carries the colour: three paints are too dark for text on the glass.
+- The switch names the paint as well as showing it (`POD MOLE-0001 PLUM`), so colour is never the only cue. The text stays phosphor because three paints are too dark for text on the glass.
 
 **Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
 

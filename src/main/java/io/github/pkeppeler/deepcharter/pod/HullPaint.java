@@ -8,10 +8,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * The hull paints a pod can wear (#1601): a palette swap on the shared detail kit, so the pods of one crew read apart
- * in the world and on a terminal's pod switch. Each paint's colours are theme data on the client ({@code
- * theme/pod.json}, {@code PodPaintLook}); here a paint is only its id, which a saved coat stores and the wire sends by
- * ordinal. Both are permanent: append a paint, never reorder or rename one ({@code PodCoatTest} pins them).
+ * The hull paints a pod can wear (ADR 0130). Colours are client theme data; the server knows a paint by its id (saved)
+ * and its ordinal (on the wire), so append a paint, never reorder or rename one ({@code PodCoatTest} pins both).
  */
 public enum HullPaint implements StringRepresentable {
     SAND("sand"),
@@ -57,10 +55,8 @@ public enum HullPaint implements StringRepresentable {
     }
 
     /**
-     * The paint a pod wears from the day it is made until its pilot picks one: a function of its serial alone, so the
-     * server and every client agree with nothing to sync, and it is chosen when the pod is registered (made, bought or
-     * restored). The serial's hash steps by one as its last digit does, so {@code MOLE-0001}, {@code MOLE-0002} and
-     * {@code MOLE-0003} wear three different paints, and each chassis starts the round at its own place.
+     * The paint a pod wears until its pilot picks one: a function of the serial alone, so every client agrees with
+     * nothing to sync. The hash steps by one with the last digit, so consecutive serials of a chassis differ.
      */
     public static HullPaint stockFor(String serial) {
         return values()[Math.floorMod(serial.hashCode(), values().length)];

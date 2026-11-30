@@ -359,15 +359,16 @@ public class ThemeLooksTest {
     @GameTest
     public void thePodPaintPaletteIsPinnedAndKeyedByPaint(GameTestHelper helper) {
         PodPaintLook look = PodPaintLook.of(area("pod", null));
-        List<Integer> expected = List.of(0xFFBAAC8E, 0xFFB5503C, 0xFF4A6FA5, 0xFF6E8B4E, 0xFFD2A03A, 0xFF9A5A8A);
+        List<Integer> expected = List.of(0xFFBAAC8E, 0xFF9E4634, 0xFF4D74AC, 0xFF7E9F59, 0xFFD2A03A, 0xFF874F79);
         if (!look.paints().equals(expected)) {
             throw failure(helper, "the default paint palette should be %s, is %s", expected, look.paints());
         }
-        if (look.colorOf(HullPaint.COBALT) != 0xFF4A6FA5) {
+        if (look.colorOf(HullPaint.COBALT) != 0xFF4D74AC || look.swatchBorderColor() != 0xFFB4B4B4) {
             throw failure(
                     helper,
-                    "cobalt is read from its own key, got %s",
-                    Integer.toHexString(look.colorOf(HullPaint.COBALT)));
+                    "cobalt and the swatch border are read from their own keys, got %s and %s",
+                    Integer.toHexString(look.colorOf(HullPaint.COBALT)),
+                    Integer.toHexString(look.swatchBorderColor()));
         }
         PodPaintLook restyled = PodPaintLook.of(area("pod", "{ \"plum\": \"#102030\" }"));
         if (restyled.colorOf(HullPaint.PLUM) != 0xFF102030 || restyled.colorOf(HullPaint.SAND) != 0xFFBAAC8E) {
@@ -381,7 +382,9 @@ public class ThemeLooksTest {
     /**
      * The shipped paints read apart (#1601): every pair is at least {@value #PAINTS_APART} apart in CIE76 Lab, lit, and
      * {@value #PAINTS_APART_DARK} apart at a quarter of the light, as a pod under another's lamp in the dark layers is;
-     * and each chip stands off the terminal's glass by the 3:1 that WCAG asks of a graphic beside text.
+     * for a deuteranope and a protanope (Machado 2009, severity 1), at least {@value #PAINTS_APART_DARK} lit, the margin
+     * normal sight keeps in the dark; and each swatch stands off the terminal's glass by the 3:1 that WCAG asks of a
+     * graphic beside text.
      */
     @GameTest
     public void theShippedPaintsReadApartAndAgainstTheGlass(GameTestHelper helper) {
@@ -397,6 +400,22 @@ public class ThemeLooksTest {
             for (int b = a + 1; b < paints.length; b++) {
                 double lit = Colours.deltaE(look.colorOf(paints[a]), look.colorOf(paints[b]), 1.0);
                 double dark = Colours.deltaE(look.colorOf(paints[a]), look.colorOf(paints[b]), DARK_LIGHT);
+                for (Colours.Deficiency deficiency : Colours.Deficiency.values()) {
+                    double seen = Colours.deltaE(
+                            deficiency.simulate(look.colorOf(paints[a])),
+                            deficiency.simulate(look.colorOf(paints[b])),
+                            1.0);
+                    if (seen < PAINTS_APART_DARK) {
+                        throw failure(
+                                helper,
+                                "%s and %s are %.1f apart for a %s eye, needs %s",
+                                paints[a],
+                                paints[b],
+                                seen,
+                                deficiency,
+                                PAINTS_APART_DARK);
+                    }
+                }
                 if (lit < PAINTS_APART || dark < PAINTS_APART_DARK) {
                     throw failure(
                             helper,

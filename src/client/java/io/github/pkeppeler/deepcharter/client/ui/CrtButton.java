@@ -19,6 +19,7 @@ public final class CrtButton extends Button implements PanelButton {
     private boolean selected;
     private Optional<Component> about = Optional.empty();
     private OptionalInt swatch = OptionalInt.empty();
+    private int swatchBorder;
 
     public CrtButton(int x, int y, int width, int height, Component label, OnPress onPress) {
         super(x, y, width, height, label, onPress, DEFAULT_NARRATION);
@@ -43,11 +44,12 @@ public final class CrtButton extends Button implements PanelButton {
     }
 
     /**
-     * Draws a framed square of {@code color} (opaque ARGB, theme data) before the label, laid out with it on the plain
-     * CRT and on the machine panel alike: a paint's chip on its button (#1601).
+     * Draws a square of {@code fill} in a thin {@code border} (opaque ARGB, theme data) before the label, laid out with
+     * it on the plain CRT and on the machine panel alike: a paint's swatch on its button (#1601).
      */
-    public CrtButton swatch(int color) {
-        this.swatch = OptionalInt.of(color);
+    public CrtButton swatch(int fill, int border) {
+        this.swatch = OptionalInt.of(fill);
+        this.swatchBorder = border;
         return this;
     }
 
@@ -73,9 +75,9 @@ public final class CrtButton extends Button implements PanelButton {
     }
 
     /** Draws the swatch, if any, with its left at {@code x}, centred on the label line at {@code labelY}. */
-    private void drawSwatch(GuiGraphicsExtractor graphics, Font font, int x, int labelY) {
+    private void drawSwatch(Font font, int x, int labelY) {
         if (swatch.isPresent()) {
-            CrtDraw.swatch(graphics, font, swatch.getAsInt(), x, labelY);
+            CrtDraw.swatch(font, swatch.getAsInt(), swatchBorder, x, labelY);
         }
     }
 
@@ -102,7 +104,7 @@ public final class CrtButton extends Button implements PanelButton {
                     CrtDraw.pipsFit(panel, font, drawn));
             int y = getY() + (getHeight() - font.lineHeight) / 2 + tuning.buttonLabelOffset();
             int ink = panel.labelColor(active, lit);
-            drawSwatch(graphics, font, x, y);
+            drawSwatch(font, x, y);
             graphics.text(font, CrtText.of(text), x + swatchWidth(font), y, ink, false);
             return;
         }
@@ -111,7 +113,7 @@ public final class CrtButton extends Button implements PanelButton {
             String label = getMessage().getString();
             int left = getX() + (getWidth() - font.width(label) - swatchWidth(font)) / 2;
             int top = getY() + (getHeight() - font.lineHeight) / 2 + tuning.buttonLabelOffset();
-            drawSwatch(graphics, font, left, top);
+            drawSwatch(font, left, top);
             graphics.text(
                     font, Component.literal(label), left + swatchWidth(font), top, tuning.backgroundColor(), false);
             return;
@@ -123,7 +125,7 @@ public final class CrtButton extends Button implements PanelButton {
         String label = getMessage().getString();
         int x = getX() + (getWidth() - font.width(label) - swatchWidth(font)) / 2;
         int y = getY() + (getHeight() - font.lineHeight) / 2 + tuning.buttonLabelOffset();
-        drawSwatch(graphics, font, x, y);
+        drawSwatch(font, x, y);
         CrtDraw.glowText(
                 graphics, font, label, x + swatchWidth(font), y, active ? tuning.phosphorColor() : tuning.dimColor());
     }

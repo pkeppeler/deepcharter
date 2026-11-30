@@ -6,7 +6,9 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
@@ -21,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -31,6 +34,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -51,7 +55,7 @@ import net.minecraft.world.phys.Vec3;
  * are one segment, logged as {@code [pod-colours-segment] screens <first>-<last>}, which is how the GIF is cut.
  */
 public class PodColoursScenario extends EvidenceScenario {
-    private static final int PAD_HALF = 10;
+    private static final int PAD_HALF = 14;
     private static final int PAD_CLEARANCE = 8;
     private static final double EYE = 1.62;
     private static final int SETTLE_POLLS = 5;
@@ -63,6 +67,12 @@ public class PodColoursScenario extends EvidenceScenario {
     private static final double OFF_SCREEN = -10_000;
     /** The pods face the camera, which stands north (-z) of them. */
     private static final float FACING_CAMERA = 180f;
+    /** Where the six paints stand in a row, blocks south of the pad's middle. */
+    private static final int ROW_Z = 10;
+    /** GUI pixels of glass kept round the switch in the close-up, and how many times it is scaled up. */
+    private static final int CLOSE_UP_MARGIN = 3;
+
+    private static final int CLOSE_UP_ZOOM = 3;
     /** The paint the second Mole takes at the shop. */
     private static final HullPaint PICKED = HullPaint.COBALT;
 
@@ -92,23 +102,23 @@ public class PodColoursScenario extends EvidenceScenario {
             int first = framesTaken + 1;
             for (int width : WIDTHS) {
                 open(context, stage.console(), HangarScreen.class, width);
-                List<String> serials = serials(singleplayer, stage);
-                for (int i = 0; i < serials.size(); i++) {
-                    String label = "POD " + serials.get(i) + "  " + (i + 1) + "/" + serials.size() + " >";
+                List<String> names = names(singleplayer, stage);
+                for (int i = 0; i < names.size(); i++) {
+                    String label = "POD " + names.get(i) + "  " + (i + 1) + "/" + names.size() + " >";
                     awaitSwitch(context, label);
                     hold(context);
                     screenshot(context, "hangar-switch-" + (i + 1) + "-" + width);
                     context.clickScreenButton(label);
                 }
-                awaitSwitch(context, "POD " + serials.getFirst() + "  1/" + serials.size() + " >");
+                awaitSwitch(context, "POD " + names.getFirst() + "  1/" + names.size() + " >");
             }
             // The second Mole goes to the paint shop: its first coat is free.
             open(context, stage.console(), HangarScreen.class, WIDTHS[0]);
-            List<String> listed = serials(singleplayer, stage);
-            String second = listed.get(1);
+            List<String> listed = names(singleplayer, stage);
+            String second = serials(singleplayer, stage).get(1);
             int painted = indexOf(singleplayer, stage, second);
             context.clickScreenButton("POD " + listed.getFirst() + "  1/3 >");
-            awaitSwitch(context, "POD " + second + "  2/3 >");
+            awaitSwitch(context, "POD " + listed.get(1) + "  2/3 >");
             context.clickScreenButton("PAINT POD");
             ClientWait.screen(context, HangarPaintScreen.class);
             for (int width : WIDTHS) {
@@ -140,7 +150,104 @@ public class PodColoursScenario extends EvidenceScenario {
                 settle(context, singleplayer);
                 screenshot(context, "pods-after-repaint");
             });
+            closeUp(context, singleplayer, stage, painted);
+            sixPaints(context, singleplayer, stage);
         }
+    }
+
+    /**
+     * Every paint on the switch, close up: the served pod takes each paint in turn, the console's screen at 320 wide
+     * names it, and the switch with its swatch is cut from each still and stacked.
+     */
+    private void closeUp(ClientGameTestContext context, TestSingleplayerContext world, Stage stage, int index) {
+        List<String> stills = new ArrayList<>();
+        int[] box = new int[4];
+        for (HullPaint paint : HullPaint.values()) {
+            world.getServer().runOnServer(server -> PodCoat.paint(pod(server, stage, index), paint));
+            open(context, stage.console(), HangarScreen.class, WIDTHS[1]);
+            String prefix =
+                    "POD " + serials(world, stage).get(1) + " " + paint.id().toUpperCase(Locale.ROOT) + " ";
+            ClientWait.until(
+                    context,
+                    "the switch naming " + paint,
+                    client -> switchButton(client, prefix).isPresent());
+            hold(context);
+            // The crop is the union of every paint's switch: a longer name makes a wider button.
+            context.runOnClient(client -> {
+                Button button = switchButton(client, prefix).orElseThrow();
+                int left = button.getX() - CrtDraw.SWATCH_GAP - CrtDraw.swatchSize(client.font) - CLOSE_UP_MARGIN;
+                int right = button.getRight() + CLOSE_UP_MARGIN;
+                box[0] = stills.isEmpty() ? left : Math.min(box[0], left);
+                box[2] = stills.isEmpty() ? right : Math.max(box[2], right);
+                box[1] = button.getY() - CLOSE_UP_MARGIN;
+                box[3] = button.getHeight() + 2 * CLOSE_UP_MARGIN;
+            });
+            String still = "switch-" + paint.id();
+            screenshot(context, still);
+            stills.add(still);
+        }
+        context.setScreen(() -> null);
+        stackStills(
+                context, stills, "switch-six-paints-close-up", box[0], box[1], box[2] - box[0], box[3], CLOSE_UP_ZOOM);
+    }
+
+    private static Optional<Button> switchButton(Minecraft client, String prefix) {
+        return client.gui.screen() == null
+                ? Optional.empty()
+                : ClientChecks.buttons(client.gui.screen()).stream()
+                        .filter(button -> button.getMessage().getString().startsWith(prefix))
+                        .findFirst();
+    }
+
+    /**
+     * Six pods of the charter, one in each paint, in a row lit only by two Company lamps behind it, seen from 10 blocks:
+     * the light a pod is met in underground, with no light blocks added. The three pods of the console and the light
+     * blocks go first.
+     */
+    private void sixPaints(ClientGameTestContext context, TestSingleplayerContext world, Stage stage) {
+        List<PodEntity> six = world.getServer().computeOnServer(server -> {
+            ServerLevel level = server.overworld();
+            for (int i = 0; i < stage.pods().size(); i++) {
+                pod(server, stage, i).discard();
+            }
+            for (int x = -5; x <= 5; x += 2) {
+                for (int z : new int[] {2, 6}) {
+                    level.setBlock(stage.pad().offset(x, 3, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+            CharterId charter = Charters.charterOfOrThrow(
+                            server,
+                            server.getPlayerList().getPlayers().getFirst().getUUID())
+                    .orElseThrow()
+                    .id();
+            List<PodEntity> pods = new ArrayList<>();
+            HullPaint[] paints = HullPaint.values();
+            for (int i = 0; i < paints.length; i++) {
+                PodEntity pod = park(level, PodRegistry.POD, stage.pad(), new Vec3(-7.5 + 3 * i, 0, ROW_Z), charter);
+                PodCoat.paint(pod, paints[i]);
+                pods.add(pod);
+            }
+            for (int x : new int[] {-4, 4}) {
+                BlockPos post = stage.pad().offset(x, 0, ROW_Z + 3);
+                level.setBlock(post, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(post.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(post.above(2), ColonyBlocks.COMPANY_LAMP.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            return pods;
+        });
+        ClientChecks.withHudHidden(context, () -> {
+            for (PodEntity pod : six) {
+                ClientWait.until(
+                        context,
+                        "the row's pod drawn in its paint",
+                        client -> paintShown(client, pod).isPresent());
+            }
+            Vec3 eye = Vec3.atBottomCenterOf(stage.pad()).add(0, 3, ROW_Z - 10);
+            Vec3 target = Vec3.atBottomCenterOf(stage.pad()).add(0, 1, ROW_Z);
+            world.getServer().runOnServer(server -> lookFrom(server, eye, target));
+            settle(context, world);
+            screenshot(context, "six-paints-lamp-light");
+        });
     }
 
     /**
@@ -229,6 +336,18 @@ public class PodColoursScenario extends EvidenceScenario {
         });
     }
 
+    /** What the switch names each pod, serial and paint, in the order the console lists them. */
+    private static List<String> names(TestSingleplayerContext world, Stage stage) {
+        List<String> serials = serials(world, stage);
+        return serials.stream()
+                .map(serial -> serial + " "
+                        + paintOnServer(world, stage, indexOf(world, stage, serial))
+                                .orElseThrow()
+                                .id()
+                                .toUpperCase(Locale.ROOT))
+                .toList();
+    }
+
     /** The place in the stage's pods of the pod with {@code serial}. */
     private static int indexOf(TestSingleplayerContext world, Stage stage, String serial) {
         return world.getServer().computeOnServer(server -> {
@@ -285,17 +404,19 @@ public class PodColoursScenario extends EvidenceScenario {
 
     /** Puts the camera just past the console, looking south at the three pods. */
     private static void look(TestSingleplayerContext world, Stage stage) {
-        Vec3 eye = new Vec3(0, 2.4, -0.5);
-        Vec3 target = new Vec3(0, 0.9, 4.5);
-        Vec3 from = Vec3.atBottomCenterOf(stage.pad()).add(eye);
+        Vec3 pad = Vec3.atBottomCenterOf(stage.pad());
+        world.getServer().runOnServer(server -> lookFrom(server, pad.add(0, 2.4, -0.5), pad.add(0, 0.9, 4.5)));
+    }
+
+    /** Puts the camera's eye at {@code eye}, looking at {@code target}. */
+    private static void lookFrom(MinecraftServer server, Vec3 eye, Vec3 target) {
         Vec3 d = target.subtract(eye);
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
-        world.getServer()
-                .runOnServer(server -> server.getPlayerList()
-                        .getPlayers()
-                        .getFirst()
-                        .teleportTo(server.overworld(), from.x, from.y - EYE, from.z, Set.of(), yaw, pitch, true));
+        server.getPlayerList()
+                .getPlayers()
+                .getFirst()
+                .teleportTo(server.overworld(), eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true);
     }
 
     /**

@@ -26,8 +26,8 @@ import net.minecraft.network.chat.Component;
  * shift-press the one before. The server's answer is a new view, which the screen rebuilds from, so the switch always
  * names the pod the server will use.
  *
- * <p>A chip of the pod's paint stands left of the switch (#1601), so the serial on the screen matches the pod in the
- * bay. An unowned pod wears no paint and has no chip.
+ * <p>A swatch of the pod's paint stands left of the switch and the paint's name follows the serial (#1601), so the
+ * pod named on the screen matches the one in the bay. An unowned pod and a wreck show neither.
  */
 public final class PodSwitch {
     private static final int PADDING = 12;
@@ -54,7 +54,7 @@ public final class PodSwitch {
         Optional<PodChoice.Option> next = pods.next();
         Optional<PodChoice.Option> previous = pods.previous();
         if (next.isEmpty() || previous.isEmpty()) {
-            String label = Component.translatable("screen.deepcharter.terminal.pod", serial(current.get()))
+            String label = Component.translatable("screen.deepcharter.terminal.pod", name(current.get()))
                     .getString();
             int x = right - CrtText.width(font, label);
             labels.accept((graphics, mouseX, mouseY, partialTick) -> CrtDraw.glowText(
@@ -64,7 +64,7 @@ public final class PodSwitch {
         }
         Component label = Component.translatable(
                 "screen.deepcharter.terminal.pod_switch",
-                serial(current.get()),
+                name(current.get()),
                 pods.pods().indexOf(current.get()) + 1,
                 pods.pods().size());
         int width = CrtText.width(font, label.getString()) + PADDING;
@@ -83,19 +83,31 @@ public final class PodSwitch {
     /** The swatch of {@code pod}'s paint, ending a gap left of {@code left}, on the text line at {@code top}. */
     private static void chip(Font font, PodChoice.Option pod, int left, int top, Consumer<Renderable> labels) {
         pod.paint()
-                .ifPresent(paint -> labels.accept((graphics, mouseX, mouseY, partialTick) -> CrtDraw.swatch(
-                        graphics,
-                        font,
-                        PodPaintLook.current().colorOf(paint),
-                        left - CrtDraw.SWATCH_GAP - CrtDraw.swatchSize(font),
-                        top)));
+                .ifPresent(paint -> labels.accept((graphics, mouseX, mouseY, partialTick) -> {
+                    PodPaintLook look = PodPaintLook.current();
+                    CrtDraw.swatch(
+                            font,
+                            look.colorOf(paint),
+                            look.swatchBorderColor(),
+                            left - CrtDraw.SWATCH_GAP - CrtDraw.swatchSize(font),
+                            top);
+                }));
     }
 
-    private static String serial(PodChoice.Option pod) {
-        return pod.serial().isEmpty()
-                ? Component.translatable("screen.deepcharter.terminal.pod_unregistered")
-                        .getString()
-                : pod.serial().toUpperCase(Locale.ROOT);
+    /**
+     * What the switch calls {@code pod}: its serial and, when it wears one, its paint's name, so a player who cannot
+     * tell two paints apart by colour still matches the pod (#1601).
+     */
+    public static String name(PodChoice.Option pod) {
+        if (pod.serial().isEmpty()) {
+            return Component.translatable("screen.deepcharter.terminal.pod_unregistered")
+                    .getString();
+        }
+        String serial = pod.serial().toUpperCase(Locale.ROOT);
+        return pod.paint()
+                .map(paint -> serial + " "
+                        + Component.translatable(paint.nameKey()).getString().toUpperCase(Locale.ROOT))
+                .orElse(serial);
     }
 
     private static void select(TerminalView view, PodChoice.Option pod) {

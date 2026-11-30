@@ -29,7 +29,7 @@ public record PodChoice(List<Option> pods, Optional<UUID> selected) {
      *               empty for an unowned pod, which wears none
      */
     public record Option(UUID id, String serial, Optional<HullPaint> paint) {
-        static final StreamCodec<ByteBuf, Option> STREAM_CODEC = StreamCodec.composite(
+        public static final StreamCodec<ByteBuf, Option> STREAM_CODEC = StreamCodec.composite(
                 UUIDUtil.STREAM_CODEC,
                 Option::id,
                 ByteBufCodecs.STRING_UTF8,

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
+import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
@@ -18,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -41,6 +43,9 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
 
     private TerminalView view;
     private List<String> lines = List.of();
+    /** Where the account line was last drawn, which a tip must not cover. */
+    private int accountY;
+
     private final Typewriter typewriter;
 
     public HangarPaintScreen(TerminalView view) {
@@ -83,9 +88,11 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.hangar.paint.back"),
                 button -> minecraft.gui.setScreen(new HangarScreen(view))));
-        Optional<PodChoice.Option> pod =
-                view.pods().current().filter(shown -> shown.paint().isPresent());
-        lines = CrtText.wrap(font, status(pod), contentWidth(MARGIN));
+        HangarView.PaintOffer offer = offer();
+        Optional<PodChoice.Option> pod = view.pods().current();
+        lines = CrtText.wrap(font, status(offer, pod), contentWidth(MARGIN));
+        boolean takesPaint = offer == HangarView.PaintOffer.FREE || offer == HangarView.PaintOffer.REPAINT;
+        PodPaintLook look = PodPaintLook.current();
         HullPaint[] paints = HullPaint.values();
         int rows = (paints.length + COLUMNS - 1) / COLUMNS;
         int buttonWidth = (contentWidth(MARGIN) - (COLUMNS - 1) * GAP) / COLUMNS;
@@ -97,40 +104,77 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                             top + (i / COLUMNS) * (BUTTON_HEIGHT + GAP),
                             buttonWidth,
                             BUTTON_HEIGHT,
-                            Component.literal(Component.translatable(paint.nameKey())
-                                    .getString()
-                                    .toUpperCase(Locale.ROOT)),
+                            Component.literal(paintName(paint)),
                             pressed -> paint(paint))
-                    .swatch(PodPaintLook.current().colorOf(paint));
-            boolean worn =
-                    pod.flatMap(PodChoice.Option::paint).filter(paint::equals).isPresent();
-            button.active = pod.isPresent() && !worn;
+                    .swatch(look.colorOf(paint), look.swatchBorderColor());
+            boolean worn = takesPaint
+                    && pod.flatMap(PodChoice.Option::paint)
+                            .filter(paint::equals)
+                            .isPresent();
+            button.active = takesPaint && !worn;
             button.selected(worn);
+            if (takesPaint) {
+                // A repaint spends on one click, so the row names the pod, the paint and the price before the press.
+                String serial = pod.orElseThrow().serial().toUpperCase(Locale.ROOT);
+                Component name = Component.translatable(paint.nameKey());
+                button.about(
+                        worn
+                                ? Component.translatable("screen.deepcharter.hangar.paint.about_worn", serial, name)
+                                : offer == HangarView.PaintOffer.FREE
+                                        ? Component.translatable(
+                                                "screen.deepcharter.hangar.paint.about_free", serial, name)
+                                        : Component.translatable(
+                                                "screen.deepcharter.hangar.paint.about_price",
+                                                serial,
+                                                name,
+                                                HangarTerminal.money(HangarTuning.DEFAULT.repaintPrice())));
+            }
             addRenderableWidget(button);
         }
     }
 
-    /** What the pod wears and what a pick costs, or how to bring a pod that can take paint. */
-    private String status(Optional<PodChoice.Option> pod) {
-        if (pod.isEmpty()) {
-            return Component.translatable("screen.deepcharter.hangar.paint.no_pod")
-                    .getString();
-        }
-        String wears = Component.translatable(
-                        "screen.deepcharter.hangar.paint.wears",
-                        pod.get().serial().toUpperCase(Locale.ROOT),
-                        Component.translatable(pod.get().paint().orElseThrow().nameKey())
-                                .getString()
-                                .toUpperCase(Locale.ROOT))
-                .getString();
-        boolean free = view.feature(HangarView.class).map(HangarView::coatFree).orElse(false);
-        String price = free
-                ? Component.translatable("screen.deepcharter.hangar.paint.free").getString()
-                : Component.translatable(
-                                "screen.deepcharter.hangar.paint.price",
-                                HangarTerminal.money(HangarTuning.DEFAULT.repaintPrice()))
+    private HangarView.PaintOffer offer() {
+        return view.feature(HangarView.class).map(HangarView::paint).orElse(HangarView.PaintOffer.NO_POD);
+    }
+
+    private static String paintName(HullPaint paint) {
+        return Component.translatable(paint.nameKey()).getString().toUpperCase(Locale.ROOT);
+    }
+
+    /** What the pod wears and what a pick costs, or why the pod the console serves takes no paint. */
+    private String status(HangarView.PaintOffer offer, Optional<PodChoice.Option> pod) {
+        String serial =
+                pod.map(shown -> shown.serial().toUpperCase(Locale.ROOT)).orElse("");
+        return switch (offer) {
+            case NO_POD ->
+                Component.translatable("screen.deepcharter.hangar.paint.no_pod").getString();
+            case UNREGISTERED ->
+                Component.translatable("screen.deepcharter.hangar.paint.unregistered")
                         .getString();
-        return wears + " " + price;
+            case WRECK ->
+                Component.translatable("screen.deepcharter.hangar.paint.wreck", serial)
+                        .getString();
+            case UNREADABLE ->
+                Component.translatable("screen.deepcharter.hangar.paint.unreadable", serial)
+                        .getString();
+            case FREE, REPAINT -> {
+                String wears = Component.translatable(
+                                "screen.deepcharter.hangar.paint.wears",
+                                serial,
+                                pod.flatMap(PodChoice.Option::paint)
+                                        .map(HangarPaintScreen::paintName)
+                                        .orElse(""))
+                        .getString();
+                String price = offer == HangarView.PaintOffer.FREE
+                        ? Component.translatable("screen.deepcharter.hangar.paint.free")
+                                .getString()
+                        : Component.translatable(
+                                        "screen.deepcharter.hangar.paint.price",
+                                        HangarTerminal.money(HangarTuning.DEFAULT.repaintPrice()))
+                                .getString();
+                yield wears + " " + price;
+            }
+        };
     }
 
     private void paint(HullPaint paint) {
@@ -161,6 +205,32 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                         .getString())
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, left, y + GAP, tuning.phosphorColor());
+        accountY = y + GAP;
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
+    }
+
+    /** The content area, which a paint's tip stays inside. */
+    public AboutTip.Bounds tipBounds() {
+        int introY = contentTop(MARGIN) + font.lineHeight + 14;
+        return new AboutTip.Bounds(
+                contentLeft(MARGIN),
+                contentTop(MARGIN),
+                contentRight(MARGIN),
+                contentBottom(MARGIN),
+                introY,
+                introY + lines.size() * (font.lineHeight + CrtTuning.current().lineSpacing()));
+    }
+
+    /** The readouts a tip must not cover: the status lines and the account. */
+    public List<AboutTip.Rect> tipReadouts() {
+        List<AboutTip.Rect> readouts = new ArrayList<>();
+        int y = contentTop(MARGIN) + font.lineHeight + 14;
+        for (String line : lines) {
+            readouts.add(AboutTip.Rect.ofText(font, line, contentLeft(MARGIN), y));
+            y += font.lineHeight + CrtTuning.current().lineSpacing();
+        }
+        readouts.add(new AboutTip.Rect(contentLeft(MARGIN), accountY, contentWidth(MARGIN), font.lineHeight));
+        return readouts;
     }
 }

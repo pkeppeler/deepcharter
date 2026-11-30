@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.client.ui;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -150,19 +152,35 @@ public final class CrtDraw {
     /** The room between a {@link #swatch} and the text beside it. */
     public static final int SWATCH_GAP = 3;
 
-    /** A swatch's side for {@code font}: a capital letter's height, so it sits on the text line. */
+    /** A swatch waiting to be drawn over the scanlines. */
+    private record Swatch(int x, int y, int size, int fill, int border) {}
+
+    /** Swatches of the frame being drawn, which {@link #drawSwatches} puts over the scanlines. Render thread only. */
+    private static final List<Swatch> SWATCHES = new ArrayList<>();
+
+    /** A swatch's side for {@code font}: the text line's height, so it stands taller than a capital beside it. */
     public static int swatchSize(Font font) {
-        return font.lineHeight - 1;
+        return font.lineHeight;
     }
 
     /**
-     * A square of {@code color} with its top left at {@code x}, {@code y}, framed in phosphor so even a dark colour
-     * stands off the glass: a pod's paint beside its serial or on its button (#1601).
+     * A square of {@code fill} in a thin {@code border} beside text whose line starts at {@code labelY}: a pod's paint by
+     * its serial or on its button (#1601). It is drawn by {@link #drawSwatches} once the screen's scanlines are down, so
+     * the phosphor tint never shifts the colour it shows.
      */
-    public static void swatch(GuiGraphicsExtractor graphics, Font font, int color, int x, int y) {
-        int size = swatchSize(font);
-        graphics.fill(x, y, x + size, y + size, color);
-        border(graphics, x, y, x + size, y + size, CrtTuning.current().phosphorColor());
+    public static void swatch(Font font, int fill, int border, int x, int labelY) {
+        SWATCHES.add(new Swatch(x, labelY - 1, swatchSize(font), fill, border));
+    }
+
+    /** Draws the swatches queued this frame and clears them. {@link CrtScreen} calls it last. */
+    static void drawSwatches(GuiGraphicsExtractor graphics) {
+        for (Swatch swatch : SWATCHES) {
+            int right = swatch.x() + swatch.size();
+            int bottom = swatch.y() + swatch.size();
+            graphics.fill(swatch.x(), swatch.y(), right, bottom, swatch.fill());
+            border(graphics, swatch.x(), swatch.y(), right, bottom, swatch.border());
+        }
+        SWATCHES.clear();
     }
 
     /** A one-pixel rectangle outline. */
