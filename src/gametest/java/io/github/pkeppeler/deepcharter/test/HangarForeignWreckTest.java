@@ -37,8 +37,8 @@ import net.minecraft.world.phys.Vec3;
  * Server GameTests for the hangar console's reach (#1811's CI): it restores the nearest wreck within 24 blocks, which
  * reaches into a neighbouring test's structure. A wreck of another charter there is refused and left alone (ADR 0117:
  * a wreck keeps its owner's place). A wreck whose charter was never founded, or is gone, is anyone's to restore
- * ({@code PodComponents.mayAccess}), as an unowned one is: that is the rule, and why a test that leaves a wreck gives it
- * a founded charter.
+ * ({@code PodComponents.mayAccess}), as an unowned one is: that is the rule, and why a test that leaves a wreck gives
+ * it a founded charter.
  */
 public class HangarForeignWreckTest {
     private static final AtomicInteger NAMES = new AtomicInteger();
@@ -98,7 +98,7 @@ public class HangarForeignWreckTest {
         helper.succeed();
     }
 
-    /** A repaired console, a player on a charter with money beside it, and a Mole wreck of {@code owner} 15 blocks off. */
+    /** A repaired console, a player on a charter with money, and a Mole wreck of {@code owner} 15 blocks away. */
     private static Scene scene(GameTestHelper helper, CharterId owner) {
         for (int x = 0; x <= APART + 2; x++) {
             for (int z = 0; z <= 4; z++) {
