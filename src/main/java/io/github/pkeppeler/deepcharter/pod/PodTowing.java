@@ -433,8 +433,9 @@ public final class PodTowing {
     }
 
     /**
-     * Server only: takes the cable off every pod {@code tower} tows, before the tower leaves the world for good (a tug that docks or is
-     * lost), so no wreck is left on a cable to a pod that is gone. Never throws: an unreadable cable is left as it is (logged once).
+     * Server only: takes the cable off every pod {@code tower} tows, before the tower leaves the world for good (a tug
+     * that docks or is lost), so no wreck is left on a cable to a pod that is gone. Never throws: an unreadable cable
+     * is left as it is (logged once).
      */
     public static void releaseTowed(PodEntity tower) {
         requireServer(tower);

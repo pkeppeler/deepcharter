@@ -17,14 +17,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 
 /**
- * The rescue tug's own rules (#1627, ADR 0128), beside the ones the parts it shares with every pod ask of it: its tank, its reserve
- * and its depth hold here; no drill in {@link PodDrill}; a cable for wrecks only in {@link PodTowing}; lost, not wrecked, in the wreck
- * feature; bought and docked at the hangar.
+ * The rescue tug's own rules (#1627, ADR 0128), beside the ones the parts it shares with every pod ask of it: its tank,
+ * its reserve and its depth hold here; no drill in {@link PodDrill}; a cable for wrecks only in {@link PodTowing};
+ * lost, not wrecked, in the wreck feature; bought and docked at the hangar.
  *
- * <p>The tug must always have the fuel to climb home with a wreck in tow. Its tank is {@link TugTuning#tankLitres}, full when bought.
- * It burns at the Mole's rates, but never below the reserve of the depth it is at ({@link #floorPercent}, which {@link PodFuel} keeps),
- * and it is held from going deeper than its fuel keeps the climb home for ({@link #depthLimit}, after each tick). A climb only lowers
- * the reserve it must keep, so the fuel never falls under it, and the reserve keeps a margin above sea level: the tank is never empty.
+ * <p>The tug must always have the fuel to climb home with a wreck in tow. Its tank is {@link TugTuning#tankLitres},
+ * full when bought. It burns at the Mole's rates, but never below the reserve of the depth it is at ({@link
+ * #floorPercent}, which {@link PodFuel} keeps), and it is held from going deeper than its fuel keeps the climb home for
+ * ({@link #depthLimit}, after each tick). A climb only lowers the reserve it must keep, so the fuel never falls under
+ * it, and the reserve keeps a margin above sea level: the tank is never empty.
  */
 public final class PodTug {
     public static final int VERSION = 1;
@@ -37,8 +38,8 @@ public final class PodTug {
     private static final float ROUNDING_SLACK = 1e-3f;
 
     /**
-     * Whether the tug has left the hangar bay since it was bought: only a tug that has been out docks when it comes back, so a pilot
-     * who climbs in and out in the bay does not lose it.
+     * Whether the tug has left the hangar bay since it was bought: only a tug that has been out docks when it comes
+     * back, so a pilot who climbs in and out in the bay does not lose it.
      */
     public record State(boolean launched) {
         public static final State NEW = new State(false);
@@ -63,12 +64,18 @@ public final class PodTug {
         return pod.chassis().isTug();
     }
 
-    /** A tug's stats: the tank {@link TugTuning#tankLitres} holds. Public so the handbook and a test can show what a tug carries. */
+    /**
+     * A tug's stats: the tank {@link TugTuning#tankLitres} holds. Public so the handbook and a test can show what a tug
+     * carries.
+     */
     public static PodStats withTank(PodStats stats) {
         return stats.withTankLitres(TugTuning.DEFAULT.tankLitres(stats));
     }
 
-    /** The fuel, in percent of the tank, that the tug keeps back where it is: the climb home from its depth. Either side. */
+    /**
+     * The fuel, in percent of the tank, that the tug keeps back where it is: the climb home from its depth. Either
+     * side.
+     */
     public static float floorPercent(PodEntity pod) {
         PodStats stats = PodStats.of(pod);
         float litres = TugTuning.DEFAULT.reserveLitres(stats, Depth.of(pod.level(), pod.getBlockY()));
@@ -78,8 +85,8 @@ public final class PodTug {
     }
 
     /**
-     * The deepest depth, in metres below sea level, from which the tug's fuel still holds the climb home: the cockpit shows it as the
-     * tug's range, and the tug is held at it. Either side, from the synced fuel.
+     * The deepest depth, in metres below sea level, from which the tug's fuel still holds the climb home: the cockpit
+     * shows it as the tug's range, and the tug is held at it. Either side, from the synced fuel.
      */
     public static int depthLimit(PodEntity pod) {
         PodStats stats = PodStats.of(pod);
@@ -90,7 +97,10 @@ public final class PodTug {
                 - TugTuning.DEFAULT.homeMarginBlocks();
     }
 
-    /** True once the tug has left the hangar bay. Unreadable state reads as not yet (logged once), so such a tug never docks. */
+    /**
+     * True once the tug has left the hangar bay. Unreadable state reads as not yet (logged once), so such a tug never
+     * docks.
+     */
     public static boolean launched(PodEntity pod) {
         return Versioned.readable(pod, STATE).map(State::launched).orElse(false);
     }
@@ -103,8 +113,8 @@ public final class PodTug {
     }
 
     /**
-     * After each tick: a tug below the depth its fuel keeps the climb home for is lifted back to it and stops sinking, and its pilot is
-     * told why. A towed tug is its tower's to move.
+     * After each tick: a tug below the depth its fuel keeps the climb home for is lifted back to it and stops sinking,
+     * and its pilot is told why. A towed tug is its tower's to move.
      */
     private static void holdDepth(PodEntity pod) {
         if (!isTug(pod) || PodTowing.isTowed(pod)) {

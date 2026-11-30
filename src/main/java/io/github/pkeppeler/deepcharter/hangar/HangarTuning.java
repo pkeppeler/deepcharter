@@ -24,9 +24,9 @@ import net.minecraft.resources.Identifier;
  * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and
  * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
  * a rescue could.
- * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford to
- * fetch it, and the whole recovery, tug and restore, is $200: dearer than the field kit's $150 (#1608), which mends the
- * wreck where it lies but must already be in the pack. The tug is used up when it docks.
+ * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford
+ * to fetch it, and the whole recovery, tug and restore, is $200: dearer than the field kit's $150 (#1608), which mends
+ * the wreck where it lies but must already be in the pack. The tug is used up when it docks.
  * </ul>
  *
  * @param restoreCosts      what the hangar charges to restore a wreck, by chassis id

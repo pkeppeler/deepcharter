@@ -231,9 +231,10 @@ public final class HangarTerminal {
     }
 
     /**
-     * Sells a rescue tug (#1627, ADR 0128): a one-seat pod with no drill and no parts, full of fuel, standing in a free place in the
-     * bay and registered to the player's charter. It holds no Mole place, so any member may buy one whatever their Mole's state. It
-     * tows only a wreck, and it is used up when it docks back in the bay ({@link Hangar}).
+     * Sells a rescue tug (#1627, ADR 0128): a one-seat pod with no drill and no parts, full of fuel, standing in a free
+     * place in the bay and registered to the player's charter. It holds no Mole place, so any member may buy one
+     * whatever their Mole's state. It tows only a wreck, and it is used up when it docks back in the bay ({@link
+     * Hangar}).
      */
     private static Optional<Component> buyTug(TerminalAction.Context context) {
         MinecraftServer server = context.server();

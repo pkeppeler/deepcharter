@@ -63,7 +63,10 @@ public final class Hangar {
     private static final BlockPos CONSOLE_OFFSET = new BlockPos(5, 0, -3);
     /** The write-offs are checked this often, in ticks: a second. */
     private static final int WRITE_OFF_CHECK_TICKS = 20;
-    /** Blocks past the bay's places that still count as the bay, for a tug coming home: the places are that far from the anchor at most. */
+    /**
+     * Blocks past the bay's places that still count as the bay, for a tug coming home: the places are that far from the
+     * anchor at most.
+     */
     private static final double BAY_EDGE = 1.5;
     /** Blocks above or below the bay's floor a tug may stand and count as in the bay. */
     private static final double BAY_HEIGHT = 2.0;
@@ -239,9 +242,10 @@ public final class Hangar {
     }
 
     /**
-     * After each tick of a rescue tug (#1627, ADR 0128): a tug out of the bay is marked launched, and a launched tug back on the bay's
-     * floor docks. Docking uses it up: its pilot steps out, the wreck it tows comes off the cable where it hangs, in reach of the
-     * console to restore or scrap, and the tug is gone. A tug the player has not yet taken out of the bay stays. Never throws.
+     * After each tick of a rescue tug (#1627, ADR 0128): a tug out of the bay is marked launched, and a launched tug
+     * back on the bay's floor docks. Docking uses it up: its pilot steps out, the wreck it tows comes off the cable
+     * where it hangs, in reach of the console to restore or scrap, and the tug is gone. A tug the player has not yet
+     * taken out of the bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
         if (!pod.chassis().isTug() || !(pod.level() instanceof ServerLevel level) || PodTowing.isTowed(pod)) {
@@ -270,7 +274,9 @@ public final class Hangar {
         pod.discard();
     }
 
-    /** True when the pod stands in the bay: in the overworld, within the bay's radius of the anchor and near its floor. */
+    /**
+     * True when the pod stands in the bay: in the overworld, within the bay's radius of the anchor and near its floor.
+     */
     private static boolean inBay(ServerLevel level, MinecraftServer server, BlockPos anchor, PodEntity pod) {
         Vec3 floor = Vec3.atBottomCenterOf(anchor);
         double dx = pod.getX() - floor.x;

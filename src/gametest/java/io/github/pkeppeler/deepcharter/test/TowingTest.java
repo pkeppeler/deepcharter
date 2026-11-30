@@ -659,8 +659,9 @@ public class TowingTest {
     }
 
     /**
-     * A rescue tug (#1627), a hull of 0.95, tows a wrecked Mole of 1.9 up the same 2-wide shaft and out of its top: the wreck hangs in
-     * the shaft below the tug and its hull is never in a wall, though the tug is narrower than the pod it tows.
+     * A rescue tug (#1627), a hull of 0.95, tows a wrecked Mole of 1.9 up the same 2-wide shaft and out of its top: the
+     * wreck hangs in the shaft below the tug and its hull is never in a wall, though the tug is narrower than the pod
+     * it tows.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
     public void aTugTowsAWreckedMoleUpAShaftWithoutItsHullInTheWalls(GameTestHelper helper) {
@@ -1514,8 +1515,8 @@ public class TowingTest {
     }
 
     /**
-     * As {@link #towScene(GameTestHelper, ServerLevel, List, Vec3, Vec3, IntFunction, TowWatch)} with a tower of {@code towerType}
-     * and a towed pod of {@code towedType}.
+     * As {@link #towScene(GameTestHelper, ServerLevel, List, Vec3, Vec3, IntFunction, TowWatch)} with a tower of {@code
+     * towerType} and a towed pod of {@code towedType}.
      */
     private static void towScene(
             GameTestHelper helper,

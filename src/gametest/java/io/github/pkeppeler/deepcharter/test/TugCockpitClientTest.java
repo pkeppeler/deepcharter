@@ -31,9 +31,9 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for #1627: a rescue tug's cockpit shows its fuel and its range as the Mole shows fuel and depth, not as
- * a hidden number. The FUEL tab reads the litres over the tug's own tank, and the DEPTH tab reads RANGE: the depth over
- * the deepest the tank keeps the climb home from. Both tabs hold their title and value at the 320 x 240 GUI, the
+ * Client GameTest for #1627: a rescue tug's cockpit shows its fuel and its range as the Mole shows fuel and depth, not
+ * as a hidden number. The FUEL tab reads the litres over the tug's own tank, and the DEPTH tab reads RANGE: the depth
+ * over the deepest the tank keeps the climb home from. Both tabs hold their title and value at the 320 x 240 GUI, the
  * smallest, and at 427 x 240.
  */
 public class TugCockpitClientTest implements FabricClientGameTest {

@@ -593,8 +593,8 @@ public final class CockpitHud {
     /**
      * The title on {@code gauge}'s tab for {@code pod}: the gauge's word, except that the FUEL tab names what the
      * engine burns (#1438), as {@link PodStatusHud#fuelLine} does: the short name of the solid fuel still in the tank,
-     * "PUMP" for pump fuel, and the plain "FUEL" for an empty tank, where nothing burns. A rescue tug's DEPTH tab is its RANGE
-     * (#1627): its value is the depth over the deepest its fuel keeps the climb home from.
+     * "PUMP" for pump fuel, and the plain "FUEL" for an empty tank, where nothing burns. A rescue tug's DEPTH tab is
+     * its RANGE (#1627): its value is the depth over the deepest its fuel keeps the climb home from.
      */
     public static Component title(Meter gauge, PodEntity pod) {
         if (gauge == Meter.DEPTH && PodTug.isTug(pod)) {

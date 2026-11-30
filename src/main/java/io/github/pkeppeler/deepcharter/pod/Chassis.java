@@ -8,11 +8,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 
 /**
- * The fixed frame a pod is built on (SPEC section 7). Width is the hitbox width and depth; height is its height. They may differ (a
- * tall, narrow cab). The bore, the lining, the sounder, the hangar slot and the tow cable all derive from them: nothing else in the
- * game may assume a size. What cannot be derived stays per chassis: the seat count and the best part tier it takes (SPEC section 7)
- * here, the seat offsets next to its registration in {@link PodRegistry}, and the model in its look file. A cap of 0 takes no parts at
- * all: only the rescue tug has it.
+ * The fixed frame a pod is built on (SPEC section 7). Width is the hitbox width and depth; height is its height. They
+ * may differ (a tall, narrow cab). The bore, the lining, the sounder, the hangar slot and the tow cable all derive from
+ * them: nothing else in the game may assume a size. What cannot be derived stays per chassis: the seat count and the
+ * best part tier it takes (SPEC section 7) here, the seat offsets next to its registration in {@link PodRegistry}, and
+ * the model in its look file. A cap of 0 takes no parts at all: only the rescue tug has it.
  */
 public record Chassis(String id, int seats, int tierCap, float width, float height) {
     // 1.9 wide and 2.9 tall (ADR 0043) so that a 2-wide, 3-tall bore clears it: the pilot sits upright in the cab.
@@ -21,9 +21,10 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     public static final Chassis PROSPECTOR = new Chassis("prospector", 2, 3, 2.9f, 2.9f);
 
     /**
-     * The rescue tug (#1627, ADR 0128): one seat, no drill, no parts, sold at the hangar console for one trip to tow a wreck home. Its
-     * model is one block wide and two long; its hitbox is square, as every entity's is (an entity's box does not turn with it), 0.95
-     * a side so it fits every bore, and 1.9 tall for one seated pilot. It is not in {@link #all()}: it is no working chassis.
+     * The rescue tug (#1627, ADR 0128): one seat, no drill, no parts, sold at the hangar console for one trip to tow a
+     * wreck home. Its model is one block wide and two long; its hitbox is square, as every entity's is (an entity's box
+     * does not turn with it), 0.95 a side so it fits every bore, and 1.9 tall for one seated pilot. It is not in {@link
+     * #all()}: it is no working chassis.
      */
     public static final Chassis TUG = new Chassis("tug", 1, 0, 0.95f, 1.9f);
 

@@ -373,9 +373,10 @@ public class PodGeoModelTest {
     }
 
     /**
-     * The rescue tug (#1627) is one block wide and two long: its model stays in that footprint, x within half a block of its middle
-     * and z within a block, and under its 1.9-block hitbox's top. Its hitbox is square (an entity's box does not turn), so the nose
-     * and the tail stand half a block past it, and a 2-wide bore still holds the whole model at any heading.
+     * The rescue tug (#1627) is one block wide and two long: its model stays in that footprint, x within half a block
+     * of its middle and z within a block, and under its 1.9-block hitbox's top. Its hitbox is square (an entity's box
+     * does not turn), so the nose and the tail stand half a block past it, and a 2-wide bore still holds the whole
+     * model at any heading.
      */
     @GameTest
     public void theTugsModelKeepsToItsOneByTwoFootprint(GameTestHelper helper) throws IOException {

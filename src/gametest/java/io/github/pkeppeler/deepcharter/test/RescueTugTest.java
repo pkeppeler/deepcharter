@@ -48,9 +48,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1627, the rescue tug (ADR 0128): one seat, no drill and no parts, a cable for wrecks only at one
- * load whatever the wreck holds, lost and not wrecked when its hull runs out, and a tank that always keeps the climb
- * home. {@link RescueTugHangarTest} has the purchase and the dock.
+ * Server GameTests for #1627, the rescue tug (ADR 0128): one seat, no drill and no parts, a cable for wrecks only at
+ * one load whatever the wreck holds, lost and not wrecked when its hull runs out, and a tank that always keeps the
+ * climb home. {@link RescueTugHangarTest} has the purchase and the dock.
  *
  * <p>The fuel tests drive the real tug in rooms of layer 1: a climb with a wreck in tow burns less a block than the
  * reserve keeps, a tug at its reserve idles without burning it, and a tug below its range is held at it. With a full
@@ -65,7 +65,10 @@ public class RescueTugTest {
     private static final int ROOM_SIDE = 12;
     private static final int ROOM_HEIGHT = 45;
     private static final int ROOM_FLOOR = TestLayers.worldY(1, 60);
-    /** Blocks the tug must climb before the burn is measured, so its rotor has reached its speed, and before the measuring stops. */
+    /**
+     * Blocks the tug must climb before the burn is measured, so its rotor has reached its speed, and before the
+     * measuring stops.
+     */
     private static final double CLIMB_START = 2;
 
     private static final double CLIMB_END = 38;

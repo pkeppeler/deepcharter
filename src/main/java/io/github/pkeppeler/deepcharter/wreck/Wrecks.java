@@ -234,9 +234,9 @@ public final class Wrecks {
     }
 
     /**
-     * The rescue tug leaves no wreck (#1627, ADR 0128): at hull 0 it is lost. It held no Mole place, so none is freed. Its crew meet a
-     * wrecked pod's crew's fate, but with no wreck to hold their packs, what they carry drops where they fall. A wreck it towed comes
-     * off the cable where it is, to be fetched again.
+     * The rescue tug leaves no wreck (#1627, ADR 0128): at hull 0 it is lost. It held no Mole place, so none is freed.
+     * Its crew meet a wrecked pod's crew's fate, but with no wreck to hold their packs, what they carry drops where
+     * they fall. A wreck it towed comes off the cable where it is, to be fetched again.
      */
     private static void loseTug(PodEntity tug) {
         ServerLevel level = (ServerLevel) tug.level();
@@ -252,7 +252,10 @@ public final class Wrecks {
         tug.discard();
     }
 
-    /** A pod that comes into the world at hull 0 (saved before wrecks, or by {@code setHull} elsewhere) is a wreck too; a tug is lost. */
+    /**
+     * A pod that comes into the world at hull 0 (saved before wrecks, or by {@code setHull} elsewhere) is a wreck too;
+     * a tug is lost.
+     */
     static void onLoad(Entity entity, ServerLevel level) {
         if (!(entity instanceof PodEntity pod) || pod.hull() > 0f || isWreck(pod)) {
             return;

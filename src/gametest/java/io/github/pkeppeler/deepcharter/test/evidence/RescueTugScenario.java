@@ -43,10 +43,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-rescue-tug" for #1627: the hangar console sells a rescue tug, and the player buys one. It stands
- * in the bay. The player flies it down a dug shaft to a wrecked Mole, with the cockpit's RANGE tab in view, gets out,
- * hooks the wreck with a tow cable, the tug first, and climbs out of the shaft with the wreck below. Back in the bay the
- * tug docks and is used up, leaving the wreck by the console, and the console restores it.
+ * Evidence scenario "m2-rescue-tug" for #1627: the hangar console sells a rescue tug, and the player buys one. It
+ * stands in the bay. The player flies it down a dug shaft to a wrecked Mole, with the cockpit's RANGE tab in view, gets
+ * out, hooks the wreck with a tow cable, the tug first, and climbs out of the shaft with the wreck below. Back in the
+ * bay the tug docks and is used up, leaving the wreck by the console, and the console restores it.
  *
  * <p>SHORTCUT: the colony has no dug shaft by the bay, so the tug is carried to one in the sky, a rock with a 2-wide
  * shaft and a tunnel at its foot, cut open behind an invisible wall; and back over the bay after the climb.
@@ -292,8 +292,8 @@ public class RescueTugScenario extends EvidenceScenario {
     }
 
     /**
-     * A rock in the sky east of the hangar: 8 x 4 blocks and {@link #ROCK_HEIGHT} tall on a stone bed, a 2-wide shaft down
-     * it, a 2-wide tunnel 3 high east from its foot, and its south face an invisible wall. Returns its low corner.
+     * A rock in the sky east of the hangar: 8 x 4 blocks and {@link #ROCK_HEIGHT} tall on a stone bed, a 2-wide shaft
+     * down it, a 2-wide tunnel 3 high east from its foot, and its south face an invisible wall. Returns its low corner.
      */
     private static BlockPos stageShaft(MinecraftServer server) {
         ServerLevel level = server.overworld();

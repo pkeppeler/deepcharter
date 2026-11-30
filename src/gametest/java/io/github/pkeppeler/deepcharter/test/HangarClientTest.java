@@ -27,9 +27,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * Client GameTest for #222, #1595, #1681 and #1627: the hangar console shows the price of every action, the state of the
- * player's Mole, and the Move Parts and rescue tug rows, no two buttons overlapping, inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240)
- * and at 320 by 240, the smallest GUI.
+ * Client GameTest for #222, #1595, #1681 and #1627: the hangar console shows the price of every action, the state of
+ * the player's Mole, and the Move Parts and rescue tug rows, no two buttons overlapping, inside the screen, at the GUI
+ * size of an 854 by 480 window (about 427 by 240) and at 320 by 240, the smallest GUI.
  */
 public class HangarClientTest implements FabricClientGameTest {
     @Override
