@@ -129,7 +129,10 @@ public final class CrtDraw {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
     }
 
-    /** Text with a halo: a dim copy one pixel out in each direction, then the bright text on top. */
+    /** How far {@link #glowText}'s halo reaches past the text's own box, on every side. */
+    public static final int GLOW_REACH = 1;
+
+    /** Text with a halo: a dim copy {@link #GLOW_REACH} out in each direction, then the bright text on top. */
     public static void glowText(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {
         glowText(graphics, font, CrtText.of(text), x, y, color);
     }
@@ -137,10 +140,10 @@ public final class CrtDraw {
     /** {@link #glowText(GuiGraphicsExtractor, Font, String, int, int, int)} for text already styled, such as {@link CrtText#terminal}. */
     public static void glowText(GuiGraphicsExtractor graphics, Font font, Component styled, int x, int y, int color) {
         int halo = CrtTuning.current().glowColor();
-        graphics.text(font, styled, x - 1, y, halo, false);
-        graphics.text(font, styled, x + 1, y, halo, false);
-        graphics.text(font, styled, x, y - 1, halo, false);
-        graphics.text(font, styled, x, y + 1, halo, false);
+        graphics.text(font, styled, x - GLOW_REACH, y, halo, false);
+        graphics.text(font, styled, x + GLOW_REACH, y, halo, false);
+        graphics.text(font, styled, x, y - GLOW_REACH, halo, false);
+        graphics.text(font, styled, x, y + GLOW_REACH, halo, false);
         graphics.text(font, styled, x, y, color, false);
     }
 

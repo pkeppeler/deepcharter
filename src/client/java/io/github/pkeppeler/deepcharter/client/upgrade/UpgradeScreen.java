@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -145,12 +146,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         texts = new ArrayList<>();
         int trackWidth = Math.max(TRACK_WIDTH, widestTrackLabel() + LABEL_ROOM);
         // A list that scrolls takes its bar between the tracks and the tiers (#1616), BAR_GAP from each, so the tiers
-        // give up only what the bar needs past the column gap.
+        // give up only what the bar needs past the column gap. The column's lines glow past their x, so the column
+        // starts that much further on and its drawn text, not only its buttons, clears the bar by BAR_GAP (#1791).
         int barX = left + trackWidth + BAR_GAP;
         int tierX = scroll.scrolls()
                 ? Math.max(
                         left + trackWidth + COLUMN_GAP,
-                        barX + CrtTuning.current().scrollBarWidth() + BAR_GAP)
+                        barX + CrtTuning.current().scrollBarWidth() + BAR_GAP + CrtDraw.GLOW_REACH)
                 : left + trackWidth + COLUMN_GAP;
         int tierWidth = Math.min(contentRight(MARGIN) - tierX, TIER_MAX_WIDTH);
         Optional<UpgradeView.Pod> shownPod = upgrade().flatMap(UpgradeView::pod);
@@ -371,6 +373,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return scroll.mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /**
+     * The left edge of the right column's drawn lines, halo included, as the last layout placed them; empty when it
+     * placed none.
+     */
+    // test-seam: the layout test holds the column's text clear of the track list's scroll bar (#1791), and the lines
+    // are drawn, not widgets a test can find
+    public OptionalInt columnTextLeft() {
+        return texts.stream().mapToInt(text -> text.x() - CrtDraw.GLOW_REACH).min();
     }
 
     @Override
