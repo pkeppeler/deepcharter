@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -18,14 +19,17 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -37,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
  * Server GameTests for #1657: with two of the charter's pods parked at a pod terminal (a fuel pump here, as every pod
  * terminal asks {@link PodPick#served}), it serves the pod the player last piloted, else the nearest; a pick switches
  * it, holds only at that terminal, and is refused for a pod the player may not use; and every action goes to the
- * served pod only.
+ * served pod only. The ore processor, which works every parked hold, names them once two are parked.
  */
 public class TerminalPodPickTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
@@ -240,6 +244,42 @@ public class TerminalPodPickTest {
         } finally {
             foreign.discard();
         }
+    }
+
+    @GameTest
+    public void theProcessorNamesEveryHoldItWorksOnceTwoAreParked(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        BlockPos processor = scene.pump().south(2);
+        helper.getLevel()
+                .setBlock(processor, TerminalTypes.ORE_PROCESSOR.block().defaultBlockState(), 3);
+        run(helper, scene, s -> {
+            MinecraftServer server = helper.getLevel().getServer();
+            List<Component> both = TerminalNotices.collect(
+                    server,
+                    s.player(),
+                    Charters.readableCharterOf(server, s.player().getUUID()),
+                    processor);
+            String text = both.stream().map(Component::getString).collect(Collectors.joining("|"));
+            for (PodEntity pod : List.of(s.near(), s.far())) {
+                String serial = PodComponents.registration(pod).orElseThrow().serial();
+                if (!text.contains(serial)) {
+                    throw failure(helper, "the processor's notice should name %s, said '%s'", serial, text);
+                }
+            }
+            s.far().setFlying(true);
+            List<Component> one = TerminalNotices.collect(
+                    server,
+                    s.player(),
+                    Charters.readableCharterOf(server, s.player().getUUID()),
+                    processor);
+            if (one.stream()
+                    .anyMatch(line -> line.getString()
+                            .contains(PodComponents.registration(s.near())
+                                    .orElseThrow()
+                                    .serial()))) {
+                throw failure(helper, "with one pod parked the processor should name none, said %s", one);
+            }
+        });
     }
 
     @GameTest

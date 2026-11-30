@@ -9,11 +9,13 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -38,7 +41,7 @@ import net.minecraft.world.level.Level;
  * credit went through, so a refused credit (a full account) leaves the ore where it was. The terminal has already checked the player's range, the charter and the repair state.
  */
 public final class OreProcessor {
-    /** Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}). */
+    /** Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}), which {@link #notices} names. */
     public static final Identifier SELL_CARGO = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "sell_cargo");
     /** Sells every ore the player carries. */
     public static final Identifier SELL_INVENTORY =
@@ -363,6 +366,29 @@ public final class OreProcessor {
 
     private static long value(Level level, int y, ItemStack stack) {
         return OutpostRates.orePrice(level, y, OreRegistry.typeOf(stack).orElseThrow());
+    }
+
+    /**
+     * At the processor, with two or more pods parked that the player may use, which they are (#1657): unlike the pod
+     * terminals, every sale, fuse, press and withdrawal here works all their holds, so the screen names them. Nothing
+     * for one pod or none, or for a player with no charter, whom the actions refuse.
+     */
+    static List<Component> notices(
+            MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
+        if (charter.isEmpty() || !player.level().getBlockState(pos).is(TerminalTypes.ORE_PROCESSOR.block())) {
+            return List.of();
+        }
+        List<PodEntity> pods = Terminals.parkedPods(player.level(), pos, charter);
+        if (pods.size() < 2) {
+            return List.of();
+        }
+        String serials = pods.stream()
+                .map(pod -> PodComponents.registration(pod)
+                        .map(PodComponents.Registration::serial)
+                        .orElseGet(() -> Component.translatable("deepcharter.market.notice.pod_unregistered")
+                                .getString()))
+                .collect(Collectors.joining(", "));
+        return List.of(Component.translatable("deepcharter.market.notice.pods", serials));
     }
 
     private static List<PodEntity> podsAt(TerminalAction.Context context, Charter charter) {

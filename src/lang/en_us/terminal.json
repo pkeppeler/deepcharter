@@ -36,7 +36,5 @@
   "screen.deepcharter.terminal.online": "TERMINAL ONLINE. WELCOME, CHARTER.",
   "screen.deepcharter.terminal.pod": "POD %s",
   "screen.deepcharter.terminal.pod_switch": "POD %s  %s/%s >",
-  "screen.deepcharter.terminal.pod_unregistered": "UNREGISTERED",
-  "screen.deepcharter.terminal.pods_shared": "USES %s PODS",
-  "screen.deepcharter.terminal.pods_shared.tip": "Works the holds of every pod parked here for you: %s"
+  "screen.deepcharter.terminal.pod_unregistered": "UNREGISTERED"
 }

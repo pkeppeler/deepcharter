@@ -290,9 +290,8 @@ public final class Terminals {
             Optional<TerminalFeature> feature =
                     TerminalFeatures.supply(access.type(), server, player, access.charter(), pos);
             List<Component> notices = TerminalNotices.collect(server, player, access.charter(), pos);
-            PodChoice pods = PodPick.serves(access.type())
-                    ? PodPick.choice(player, access.type(), pos, access.charter())
-                    : PodChoice.NONE;
+            PodChoice pods =
+                    PodPick.serves(access.type()) ? PodPick.choice(player, pos, access.charter()) : PodChoice.NONE;
             ServerPlayNetworking.send(
                     player,
                     new TerminalViewPayload(

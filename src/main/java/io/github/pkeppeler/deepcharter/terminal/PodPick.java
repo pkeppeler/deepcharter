@@ -29,7 +29,7 @@ import net.minecraft.world.level.Level;
 
 /**
  * Which parked pod a pod terminal serves a player (#1657): the fuel pump fills it, the repair station mends and fits
- * it, the upgrade terminal sells it parts and the ore processor works its hold. Every action of such a terminal, and
+ * it and the upgrade terminal sells it parts. Every action of such a terminal, and
  * the pod its screen names ({@link PodChoice}), goes through {@link #served}, so the two always agree.
  *
  * <p>Of the pods parked at the terminal that the player's charter may use ({@link Terminals#parkedPods(
@@ -74,7 +74,6 @@ public final class PodPick {
     private static final Map<UUID, Pick> PICKS = new HashMap<>();
 
     private static final Set<Identifier> TYPES = new HashSet<>();
-    private static final Set<Identifier> SHARED = new HashSet<>();
 
     private PodPick() {}
 
@@ -91,17 +90,9 @@ public final class PodPick {
         TerminalActions.register(type, SELECT, PodPick::select);
     }
 
-    /**
-     * Makes {@code type} a terminal that uses every pod parked at it that the player may use, as the ore processor
-     * works every hold: its view lists them with none selected, so the screen says which pods it takes from.
-     */
-    public static void registerShared(TerminalType type) {
-        SHARED.add(type.id());
-    }
-
-    /** Whether {@code type} acts on parked pods, by {@link #register} or {@link #registerShared}. */
+    /** Whether {@code type} acts on a parked pod, by {@link #register}. */
     static boolean serves(TerminalType type) {
-        return TYPES.contains(type.id()) || SHARED.contains(type.id());
+        return TYPES.contains(type.id());
     }
 
     /**
@@ -112,8 +103,8 @@ public final class PodPick {
         return pick(player, pos, Terminals.parkedPods(player.level(), pos, charter));
     }
 
-    /** What the screen of the {@code type} terminal at {@code pos} offers {@code player}. */
-    static PodChoice choice(ServerPlayer player, TerminalType type, BlockPos pos, Optional<Charter> charter) {
+    /** What the screen of the terminal at {@code pos} offers {@code player}. */
+    static PodChoice choice(ServerPlayer player, BlockPos pos, Optional<Charter> charter) {
         List<PodEntity> pods = Terminals.parkedPods(player.level(), pos, charter);
         return new PodChoice(
                 pods.stream()
@@ -123,9 +114,7 @@ public final class PodPick {
                                         .map(PodComponents.Registration::serial)
                                         .orElse("")))
                         .toList(),
-                SHARED.contains(type.id())
-                        ? Optional.empty()
-                        : pick(player, pos, pods).map(Entity::getUUID));
+                pick(player, pos, pods).map(Entity::getUUID));
     }
 
     private static Optional<PodEntity> pick(ServerPlayer player, BlockPos pos, List<PodEntity> pods) {

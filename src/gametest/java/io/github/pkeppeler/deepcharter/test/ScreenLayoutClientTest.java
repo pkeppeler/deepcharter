@@ -580,16 +580,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
 
     /**
      * What a pod terminal's switch offers at its longest: a parked pod of each of several charters' longest serials,
-     * the last one served, so the switch reads its highest place. The ore processor uses them all, so it names none.
+     * the last one served, so the switch reads its highest place.
      */
     private static PodChoice pods(TerminalType type) {
         List<PodChoice.Option> parked = List.of(
                 new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9999"),
                 new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9998"),
                 new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9997"));
-        if (type == TerminalTypes.ORE_PROCESSOR) {
-            return new PodChoice(parked, Optional.empty());
-        }
         boolean servesOne = type == TerminalTypes.FUEL_PUMP
                 || type == TerminalTypes.REPAIR_STATION
                 || type == TerminalTypes.UPGRADE_TERMINAL;

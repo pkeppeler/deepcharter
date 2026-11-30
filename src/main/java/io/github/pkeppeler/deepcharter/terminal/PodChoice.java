@@ -14,8 +14,7 @@ import net.minecraft.network.codec.StreamCodec;
  * {@link #NONE}.
  *
  * @param pods     the pods parked at the terminal that the player may use, in the order {@link PodPick} ranks them
- * @param selected the one the terminal serves: one of {@code pods}; empty when there are none, or at a terminal that
- *                 uses every pod on offer ({@link PodPick#registerShared})
+ * @param selected the one the terminal serves: one of {@code pods}, or empty when there are none
  */
 public record PodChoice(List<Option> pods, Optional<UUID> selected) {
     public static final PodChoice NONE = new PodChoice(List.of(), Optional.empty());
@@ -37,9 +36,13 @@ public record PodChoice(List<Option> pods, Optional<UUID> selected) {
             PodChoice::selected,
             PodChoice::new);
 
-    /** Refuses, on the wire too, a selection that is not on offer. */
+    /** Refuses, on the wire too, a selection that is not on offer or a list with none selected. */
     public PodChoice {
         pods = List.copyOf(pods);
+        if (selected.isPresent() == pods.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "a pod is selected exactly when one is on offer: " + pods + ", " + selected);
+        }
         if (selected.isPresent() && pods.stream().noneMatch(pod -> pod.id().equals(selected.get()))) {
             throw new IllegalArgumentException("the selected pod " + selected.get() + " is not on offer");
         }
@@ -51,11 +54,9 @@ public record PodChoice(List<Option> pods, Optional<UUID> selected) {
                 id -> pods.stream().filter(pod -> pod.id().equals(id)).findFirst());
     }
 
-    /**
-     * The pod after the selected one, wrapping round, or empty when fewer than two are on offer or none is selected.
-     */
+    /** The pod after the selected one, wrapping round, or empty when fewer than two are on offer. */
     public Optional<Option> next() {
-        if (pods.size() < 2 || selected.isEmpty()) {
+        if (pods.size() < 2) {
             return Optional.empty();
         }
         return current().map(now -> pods.get((pods.indexOf(now) + 1) % pods.size()));

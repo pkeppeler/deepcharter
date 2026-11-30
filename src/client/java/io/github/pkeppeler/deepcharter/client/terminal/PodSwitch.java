@@ -9,10 +9,8 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
@@ -49,11 +47,6 @@ public final class PodSwitch {
                 label,
                 pressed -> next.ifPresent(pod -> select(view, pod)));
         button.active = next.isPresent();
-        if (pods.selected().isEmpty()) {
-            button.setTooltip(Tooltip.create(Component.translatable(
-                    "screen.deepcharter.terminal.pods_shared.tip",
-                    pods.pods().stream().map(PodSwitch::serial).collect(Collectors.joining(", ")))));
-        }
         return Optional.of(button);
     }
 
@@ -61,13 +54,7 @@ public final class PodSwitch {
     static Component label(PodChoice pods) {
         Optional<PodChoice.Option> current = pods.current();
         if (current.isEmpty()) {
-            return pods.pods().size() < 2
-                    ? Component.translatable(
-                            "screen.deepcharter.terminal.pod",
-                            serial(pods.pods().getFirst()))
-                    : Component.translatable(
-                            "screen.deepcharter.terminal.pods_shared",
-                            pods.pods().size());
+            return Component.empty();
         }
         String serial = serial(current.get());
         return pods.pods().size() < 2
