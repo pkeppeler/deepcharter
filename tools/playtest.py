@@ -43,8 +43,6 @@ ISSUE_TITLE_MAX = 120
 ISSUE_BODY_MAX = 10000
 TAILSCALE = ("tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
 CHAT_CAP = 300
-REPLY_LINE = 100
-REPLY_LINES = 3
 REPLY_PREFIX = "[Claude] "
 CHAT_LIMIT = 5
 CHAT_WINDOW = 60.0
@@ -709,31 +707,21 @@ def file_issue(env: Env, title: str, body_file: Path, *, bug: bool, duplicate_of
     return issue["html_url"], shown
 
 
-def _reply_lines(text: str) -> list[str]:
-    """The reply cleaned of control characters and `§` (legacy colour codes), wrapped at word boundaries, at most REPLY_LINES lines of REPLY_LINE characters."""
-    words = _clean(text.replace("§", ""), REPLY_LINE * REPLY_LINES).split()
-    if not words:
+def _reply_text(text: str) -> str:
+    """The reply cleaned of control characters and `§` (legacy colour codes), capped at CHAT_CAP characters, the last one `…` when cut.
+
+    One message: the client wraps it to the chat width (#1650). The console takes a command of any length and a chat
+    component far longer than this, so no limit forces a split."""
+    whole = _clean(text.replace("§", ""), CHAT_CAP + 1)
+    if not whole:
         raise Fail("the reply is empty")
-    lines: list[str] = []
-    for word in words:
-        while len(word) > REPLY_LINE:
-            lines.append(word[:REPLY_LINE])
-            word = word[REPLY_LINE:]
-        if lines and len(lines[-1]) + 1 + len(word) <= REPLY_LINE:
-            lines[-1] += " " + word
-        else:
-            lines.append(word)
-    if len(lines) > REPLY_LINES:
-        lines = lines[:REPLY_LINES]
-        lines[-1] = lines[-1][: REPLY_LINE - 1].rstrip() + "\u2026"
-    return lines
+    return whole if len(whole) <= CHAT_CAP else whole[: CHAT_CAP - 1].rstrip() + "\u2026"
 
 
 def say_claude(env: Env, text: str) -> None:
-    """Reply to everyone in chat with a fixed prefix. Plain text components only: no selectors, clicks or colour codes from `text`."""
-    for line in _reply_lines(text):
-        component = ["", {"text": REPLY_PREFIX, "color": "aqua"}, {"text": line}]
-        _send(env, f"tellraw @a {json.dumps(component)}")
+    """Reply to everyone in chat with a fixed prefix, as one message. Plain text components only: no selectors, clicks or colour codes from `text`."""
+    component = ["", {"text": REPLY_PREFIX, "color": "aqua"}, {"text": _reply_text(text)}]
+    _send(env, f"tellraw @a {json.dumps(component)}")
 
 
 def _read_properties(server_dir: Path) -> dict[str, str]:
