@@ -14,6 +14,7 @@ if grep -qF -- "$marker" "$gradlew"; then
 fi
 
 # The block goes right after the line that sets APP_HOME, which it reads.
+# shellcheck disable=SC2016 # a literal line of gradlew, not an expansion
 anchor='APP_HOME=$( cd -P'
 if ! grep -qF -- "$anchor" "$gradlew"; then
   echo "$gradlew has no line starting '$anchor': Gradle changed its template; put the block after the line that sets APP_HOME by hand" >&2
