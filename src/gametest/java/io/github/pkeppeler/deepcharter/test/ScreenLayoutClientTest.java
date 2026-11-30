@@ -92,6 +92,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -143,6 +144,15 @@ import net.minecraft.world.inventory.Slot;
  */
 public class ScreenLayoutClientTest implements FabricClientGameTest {
     private static final int WIDTH = 427;
+    /** The narrowest GUI, where the pod switch is checked again ({@link #checkNarrow}). */
+    private static final int NARROW_WIDTH = 320;
+    /** The cases that show the pod switch of {@link #pods}. */
+    private static final Pattern SWITCHED =
+            Pattern.compile("(fuel_pump|repair_station|upgrade_terminal|hangar_console) online(, longest risk line)?"
+                    + "|hangar paint shop, (free|repaint|wreck|unregistered|unreadable)");
+    /** The serial common to the pods of {@link #pods}, by which the switch is found. */
+    private static final String FIXTURE_SERIAL = "PROSPECTOR-999";
+
     private static final int HEIGHT = 240;
     private static final BlockPos POS = new BlockPos(0, 64, 0);
     /** A step that types out any intro in one go. */
@@ -233,6 +243,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 for (Case screenCase : cases) {
                     check(context, screenCase, problems);
                 }
+                for (Case screenCase : cases) {
+                    if (SWITCHED.matcher(screenCase.name()).matches()) {
+                        checkNarrow(context, screenCase, problems);
+                    }
+                }
             } finally {
                 // The recipe console's case taught the client's book the nanobots' recipe: it goes again.
                 context.runOnClient(client -> {
@@ -248,7 +263,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         }
         require(
                 problems.isEmpty(),
-                problems.size() + " layout problem(s) at the default window:\n" + String.join("\n", problems));
+                problems.size() + " layout problem(s) at the default window, or of the pod switch at " + NARROW_WIDTH
+                        + ":\n" + String.join("\n", problems));
     }
 
     /** The gate must fail on a screen that overflows, or a green run says nothing. */
@@ -453,6 +469,47 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * The pod switch at the narrowest GUI (#1601): each screen with the three-pod fixture's switch is laid out again at
+     * {@value #NARROW_WIDTH} x {@value #HEIGHT}, where the longest serial and paint name must still clear the title,
+     * and the switch's swatch, which no drawn-text check sees, must stand on no text.
+     */
+    private static void checkNarrow(ClientGameTestContext context, Case screenCase, List<String> problems) {
+        Screen screen = context.computeOnClient(client -> screenCase.screen().get());
+        context.setScreen(() -> screen);
+        ClientWait.until(context, "the " + screenCase.name() + " screen", client -> client.gui.screen() == screen);
+        String name = screenCase.name() + " at " + NARROW_WIDTH;
+        problems.addAll(context.computeOnClient(client -> {
+            screen.resize(NARROW_WIDTH, HEIGHT);
+            List<String> found = new ArrayList<>(problemsOf(name, screen, screenCase.scrollRegions()));
+            found.addAll(swatchProblems(name, screen));
+            return found;
+        }));
+        System.out.println("[screen-layout] " + name + ": the pod switch checked");
+    }
+
+    /** Text drawn where the pod switch's swatch stands, left of the switch's button. Client thread. */
+    private static List<String> swatchProblems(String name, Screen screen) {
+        Font font = Minecraft.getInstance().font;
+        List<Button> switches = ClientChecks.buttons(screen).stream()
+                .filter(button -> button.getMessage().getString().contains(FIXTURE_SERIAL))
+                .toList();
+        if (switches.isEmpty()) {
+            return List.of(name + ": no pod switch naming " + FIXTURE_SERIAL);
+        }
+        Button button = switches.getFirst();
+        int size = CrtDraw.swatchSize(font);
+        int top = button.getY() + (button.getHeight() - font.lineHeight) / 2 - 1;
+        Box swatch = new Box(button.getX() - CrtDraw.SWATCH_GAP - size, top, size, size);
+        List<String> found = new ArrayList<>();
+        for (Drawn drawn : DrawnText.of(screen)) {
+            if (ClientChecks.overlaps(drawn.box(), swatch)) {
+                found.add(name + ": text '" + drawn.shortText() + "' lies under the pod switch's swatch at " + swatch);
+            }
+        }
+        return found;
+    }
+
     private static List<String> sizeProblem(String name, Screen screen) {
         return screen.width == WIDTH && screen.height == HEIGHT
                 ? List.of()
@@ -577,6 +634,15 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
             }
         }
         return cases;
+    }
+
+    /**
+     * The online view of {@code type} at its largest, with the switch of three pods of the longest serials and paint
+     * names: the fixture the pod-colours scenario shows the narrow switch with.
+     */
+    // test-seam: the pod-colours evidence scenario stills the layout gate's own fixture at 320 and 427
+    public static TerminalView longestSwitchView(TerminalType type) {
+        return onlineView(type, features());
     }
 
     /** The online view of {@code type}, its feature and its pod switch (#1657) at their largest. */

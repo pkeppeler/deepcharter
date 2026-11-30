@@ -135,6 +135,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         PodSwitch.add(
                 font,
                 view,
+                title.getString().toUpperCase(Locale.ROOT),
+                contentLeft(MARGIN),
                 contentRight(MARGIN),
                 contentTop(MARGIN),
                 this::addRenderableWidget,
@@ -450,7 +452,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         CrtDraw.header(
                 graphics,
                 font,
-                title.getString().toUpperCase(Locale.ROOT),
+                PodSwitch.title(
+                        font,
+                        view,
+                        title.getString().toUpperCase(Locale.ROOT),
+                        contentLeft(MARGIN),
+                        contentRight(MARGIN)),
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));

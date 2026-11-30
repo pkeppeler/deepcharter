@@ -51,6 +51,7 @@ public record HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLe
             HangarView::writeOffTicksLeft,
             ByteBufCodecs.VAR_INT,
             HangarView::armedTicksLeft,
+            // values()[ordinal] throws on a place no offer has: the wire refuses it, as the paint codecs do.
             ByteBufCodecs.idMapper(ordinal -> PaintOffer.values()[ordinal], PaintOffer::ordinal),
             HangarView::paint,
             HangarView::new);

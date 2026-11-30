@@ -76,6 +76,8 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
         PodSwitch.add(
                 font,
                 view,
+                title.getString().toUpperCase(Locale.ROOT),
+                contentLeft(MARGIN),
                 contentRight(MARGIN),
                 contentTop(MARGIN),
                 this::addRenderableWidget,
@@ -190,7 +192,12 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
         CrtDraw.header(
                 graphics,
                 font,
-                title.getString().toUpperCase(Locale.ROOT),
+                PodSwitch.title(
+                        font,
+                        view,
+                        title.getString().toUpperCase(Locale.ROOT),
+                        contentLeft(MARGIN),
+                        contentRight(MARGIN)),
                 left,
                 contentTop(MARGIN),
                 contentRight(MARGIN));

@@ -120,7 +120,10 @@ public class PodCoatTest {
         helper.succeed();
     }
 
-    /** The wire sends a paint by its place and refuses a place no paint has, in every codec that carries one. */
+    /**
+     * The wire sends a paint by its place and refuses a place no paint has, in every codec that carries one, and the
+     * console's view refuses a paint offer it does not know.
+     */
     @GameTest
     public void theWireSendsAPaintByPlaceAndRefusesAnUnknownOne(GameTestHelper helper) {
         ByteBuf plum = Unpooled.buffer();
@@ -151,6 +154,19 @@ public class PodCoatTest {
                     "an option",
                     () -> PodChoice.Option.STREAM_CODEC.decode(
                             Unpooled.wrappedBuffer(Arrays.copyOf(optionBytes, optionBytes.length - 1), badPaint)));
+        }
+        HangarView repaint = new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.REPAINT);
+        ByteBuf view = Unpooled.buffer();
+        HangarView.STREAM_CODEC.encode(view, repaint);
+        expect(
+                helper,
+                HangarView.STREAM_CODEC.decode(view).equals(repaint),
+                "the console's view crosses the wire with its paint offer");
+        for (byte[] badOffer : List.of(new byte[] {6}, new byte[] {-1, -1, -1, -1, 15})) {
+            refused(
+                    helper,
+                    "a console view",
+                    () -> HangarView.STREAM_CODEC.decode(Unpooled.wrappedBuffer(new byte[] {0, 0, 0}, badOffer)));
         }
         helper.succeed();
     }

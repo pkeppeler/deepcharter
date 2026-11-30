@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
+import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
@@ -17,6 +18,10 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.ScreenLayoutClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -151,6 +156,7 @@ public class PodColoursScenario extends EvidenceScenario {
                 screenshot(context, "pods-after-repaint");
             });
             closeUp(context, singleplayer, stage, painted);
+            narrowSwitches(context);
             sixPaints(context, singleplayer, stage);
         }
     }
@@ -188,6 +194,34 @@ public class PodColoursScenario extends EvidenceScenario {
         context.setScreen(() -> null);
         stackStills(
                 context, stills, "switch-six-paints-close-up", box[0], box[1], box[2] - box[0], box[3], CLOSE_UP_ZOOM);
+    }
+
+    /**
+     * The switch at its longest on every pod terminal, at 427 and 320 wide: the layout gate's fixture of three pods of
+     * PROSPECTOR-999x serials, the served one COBALT. A narrow header drops the switch's count, then the title's last
+     * words, and keeps the serial and the paint's name.
+     */
+    private void narrowSwitches(ClientGameTestContext context) {
+        for (TerminalType type : List.of(
+                TerminalTypes.FUEL_PUMP,
+                TerminalTypes.REPAIR_STATION,
+                TerminalTypes.UPGRADE_TERMINAL,
+                HangarTerminal.TYPE)) {
+            TerminalView view = ScreenLayoutClientTest.longestSwitchView(type);
+            for (int width : WIDTHS) {
+                context.setScreen(() -> TerminalScreens.create(view));
+                ClientWait.until(
+                        context,
+                        "the " + type.id().getPath() + " screen",
+                        client -> client.gui.screen() instanceof CrtScreen);
+                context.runOnClient(
+                        client -> ClientSession.screen(client, CrtScreen.class).resize(width, HEIGHT));
+                context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+                hold(context);
+                screenshot(context, "longest-switch-" + type.id().getPath() + "-" + width);
+            }
+        }
+        context.setScreen(() -> null);
     }
 
     private static Optional<Button> switchButton(Minecraft client, String prefix) {
