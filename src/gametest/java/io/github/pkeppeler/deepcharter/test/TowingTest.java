@@ -677,9 +677,6 @@ public class TowingTest {
                 base,
                 step -> base.add(0, 4 + 0.15 * Math.min(step, 140), 0),
                 (tower, towed, age) -> {
-                    if (age == 1) {
-                        towed.damageHull(towed.maxHull());
-                    }
                     requireNoWalls(helper, towed);
                     if (age < 200) {
                         return false;
@@ -1535,6 +1532,10 @@ public class TowingTest {
             if (++ready[0] == columns.size()) {
                 pods[0] = spawn(level, towerType, towerAt.x, towerAt.y, towerAt.z);
                 pods[1] = spawn(level, towedType, towedAt.x, towedAt.y, towedAt.z);
+                if (towerType == PodRegistry.TUG) {
+                    // A tug tows only a wreck (#1627).
+                    pods[1].damageHull(pods[1].maxHull());
+                }
                 PodTowing.attach(pods[0], pods[1]);
             }
         });

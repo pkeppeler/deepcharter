@@ -110,12 +110,16 @@ public class RescueTugTest {
                             && chassis.boreWidth() == 1,
                     "the tug is one seat, a fuel tank its only part, in a 0.95 x 1.9 hitbox, got %s",
                     chassis);
-            expect(helper, !Chassis.all().contains(chassis), "the tug is no working chassis: Chassis.all() leaves it out");
+            expect(
+                    helper,
+                    !Chassis.all().contains(chassis),
+                    "the tug is no working chassis: Chassis.all() leaves it out");
             expect(helper, Chassis.drawn().contains(chassis), "the tug is drawn, so it has a look and a model");
             expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
             expect(
                     helper,
-                    !second.player().startRiding(tug, true, false) && tug.getPassengers().size() == 1,
+                    !second.player().startRiding(tug, true, false)
+                            && tug.getPassengers().size() == 1,
                     "a second player finds no seat, the tug carries %s",
                     tug.getPassengers());
             CharterId charter = foundCharter(helper, pilot);
@@ -128,7 +132,8 @@ public class RescueTugTest {
                     PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL));
             expect(
                     helper,
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK).isEmpty(),
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK)
+                            .isEmpty(),
                     "a fuel tank unit fits a tug, got %s",
                     PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK));
             helper.succeed();
@@ -154,8 +159,8 @@ public class RescueTugTest {
             float share = TugTuning.DEFAULT.tankShare();
             for (int tier = 0; tier <= Chassis.TUG.tierCap(); tier++) {
                 if (tier > 0) {
-                    ItemStack part = ComponentItems.mint(
-                            helper.getLevel().getServer(), ComponentTrack.FUEL_TANK, tier, charter);
+                    ItemStack part =
+                            ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.FUEL_TANK, tier, charter);
                     PodComponents.install(tug, part.copy());
                     PodComponents.install(mole, part);
                 }
@@ -454,7 +459,8 @@ public class RescueTugTest {
                             "the stats", () -> PodStats.of(tug)));
             expect(
                     helper,
-                    tug.getAttached(PodTug.STATE) instanceof Versioned.Unreadable<PodTug.State> && !PodTug.launched(tug),
+                    tug.getAttached(PodTug.STATE) instanceof Versioned.Unreadable<PodTug.State>
+                            && !PodTug.launched(tug),
                     "an unreadable launch mark is left as it was read, and reads as not launched");
             helper.succeed();
         } finally {
@@ -491,13 +497,16 @@ public class RescueTugTest {
     }
 
     private static float litres(PodEntity tug) {
-        return tug.fuel() / PodTuning.DEFAULT.shell().fullFuel() * PodStats.of(tug).tankLitres();
+        return tug.fuel()
+                / PodTuning.DEFAULT.shell().fullFuel()
+                * PodStats.of(tug).tankLitres();
     }
 
     /** The test's room: a stone bed and open air over it; returns the middle of its floor. */
     private static Vec3 room(ServerLevel level) {
         int x = ROOM_X;
-        RoomCarver.carve(level, x, x + ROOM_SIDE, ROOM_FLOOR - 2, ROOM_FLOOR - 1, ROOM_Z, ROOM_Z + ROOM_SIDE, Blocks.STONE);
+        RoomCarver.carve(
+                level, x, x + ROOM_SIDE, ROOM_FLOOR - 2, ROOM_FLOOR - 1, ROOM_Z, ROOM_Z + ROOM_SIDE, Blocks.STONE);
         RoomCarver.carve(
                 level, x, x + ROOM_SIDE, ROOM_FLOOR, ROOM_FLOOR + ROOM_HEIGHT, ROOM_Z, ROOM_Z + ROOM_SIDE, Blocks.AIR);
         return new Vec3(x + ROOM_SIDE / 2 + 0.5, ROOM_FLOOR, ROOM_Z + ROOM_SIDE / 2 + 0.5);
@@ -533,7 +542,8 @@ public class RescueTugTest {
                 .isPresent()) {
             throw failure(helper, "founding the charter should succeed");
         }
-        return Charters.charterOfOrThrow(helper.getLevel().getServer(), founder.player().getUUID())
+        return Charters.charterOfOrThrow(
+                        helper.getLevel().getServer(), founder.player().getUUID())
                 .orElseThrow()
                 .id();
     }

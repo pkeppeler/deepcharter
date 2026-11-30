@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
@@ -13,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
@@ -43,10 +45,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "m2-rescue-tug" for #1627: the hangar console sells a rescue tug, and the player buys one. It
- * stands in the bay. The player flies it down a dug shaft to a wrecked Mole, with the cockpit's RANGE tab in view, gets
- * out, hooks the wreck with a tow cable, the tug first, and climbs out of the shaft with the wreck below. Back in the
- * bay the tug docks and is used up, leaving the wreck by the console, and the console restores it.
+ * Evidence scenario "m2-rescue-tug" for #1627: the hangar console sells a rescue tug, shown with the row's tip at the
+ * smallest GUI, and the player buys one. It stands in the bay, beside a Mole for scale. The player flies it down a dug
+ * shaft to a wrecked Mole, gets out, sees the tug in the 2 x 2 shaft, hooks the wreck with a tow cable, the tug first,
+ * and climbs out of the shaft with the wreck below. Back in the bay the tug docks and is used up, with its line on the
+ * action bar, leaving the wreck by the console, and the console restores it.
  *
  * <p>SHORTCUT: the colony has no dug shaft by the bay, so the tug is carried to one in the sky, a rock with a 2-wide
  * shaft and a tunnel at its foot, cut open behind an invisible wall; and back over the bay after the climb.
@@ -73,6 +76,16 @@ public class RescueTugScenario extends EvidenceScenario {
     private static final int OVER_THE_BAY = 3;
     /** Blocks east and south of a pod the player stands to film it. */
     private static final double BESIDE = 3.5;
+    /** Blocks from the middle of the tug and the Mole the camera stands, side on. */
+    private static final double SIDE_ON = 5;
+    /** Blocks south of the rock's corner the camera stands to see into the shaft through its invisible wall. */
+    private static final double OUTSIDE_SOUTH = 5.5;
+    /** The smallest GUI. */
+    private static final int SMALLEST_WIDTH = 320;
+
+    private static final int SMALLEST_HEIGHT = 240;
+    /** Far off the window, so no row is hovered and no tip covers the still. */
+    private static final double OFF_SCREEN = -10_000;
 
     @Override
     protected String name() {
@@ -88,8 +101,28 @@ public class RescueTugScenario extends EvidenceScenario {
             openConsole(context, console);
             screenshot(context, "hangar-console-sells-a-tug");
             long price = HangarTuning.DEFAULT.tugPrice();
+            String tugLabel = "RESCUE TUG: $" + HangarTerminal.money(price);
+            // At the smallest GUI, 320 by 240, with the pointer on the tug's row: its tip says what a tug is.
+            HangarScreen shown = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+            context.runOnClient(client -> shown.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
+            double[] row = context.computeOnClient(client -> ClientChecks.buttons(shown).stream()
+                    .filter(button -> button.getMessage().getString().equals(tugLabel))
+                    .findFirst()
+                    .map(button -> new double[] {
+                        (button.getX() + button.getWidth() / 2.0)
+                                * client.getWindow().getGuiScale(),
+                        (button.getY() + button.getHeight() / 2.0)
+                                * client.getWindow().getGuiScale()
+                    })
+                    .orElseThrow(() -> new AssertionError("the console has no " + tugLabel + " row")));
+            context.getInput().setCursorPos(row[0], row[1]);
+            hold(context);
+            screenshot(context, "the-rescue-tug-row-at-320");
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            context.runOnClient(client -> shown.resize(
+                    client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
             long before = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
-            context.clickScreenButton("TUG: $" + HangarTerminal.money(price));
+            context.clickScreenButton(tugLabel);
             await(
                     context,
                     singleplayer,
@@ -108,6 +141,35 @@ public class RescueTugScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             hold(context);
             screenshot(context, "a-tug-in-the-bay");
+
+            // A Mole beside the tug in the lit bay, filmed side on, so the tug's size and its 1 x 2 shape show.
+            Vec3 mole = singleplayer.getServer().computeOnServer(server -> {
+                ServerLevel level = server.overworld();
+                BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
+                Vec3 place = Hangar.freeSlot(level, anchor, Chassis.MOLE)
+                        .orElseThrow(() -> new AssertionError("the bay has no place for a Mole beside the tug"));
+                PodEntity forScale = TestEntities.create(PodRegistry.POD, level);
+                forScale.setPos(place);
+                forScale.setYRot(pod(server, tugId).getYRot());
+                level.addFreshEntity(forScale);
+                return place;
+            });
+            Vec3 between = bay.add(mole).scale(0.5);
+            Vec3 across =
+                    new Vec3(mole.z - bay.z, 0, bay.x - mole.x).normalize().scale(SIDE_ON);
+            Vec3 camera = between.add(across);
+            teleportLooking(singleplayer, camera, camera.add(0, 1.62, 0), between.add(0, 1, 0));
+            ClientWait.arrived(context, singleplayer.getServer());
+            hold(context);
+            screenshot(context, "a-tug-beside-a-mole");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server
+                            .overworld()
+                            .getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(mole)).inflate(1))
+                            .stream()
+                            .filter(pod -> pod.getType() == PodRegistry.POD)
+                            .forEach(PodEntity::discard));
 
             // The pilot boards in the bay, and the tug, pilot and all, is carried to the top of the shaft, where it
             // rests on an invisible lid; a wrecked Mole lies in the tunnel at the shaft's foot.
@@ -134,7 +196,7 @@ public class RescueTugScenario extends EvidenceScenario {
             });
             ClientWait.arrived(context, singleplayer.getServer());
             hold(context);
-            screenshot(context, "over-the-shaft-the-range-tab");
+            screenshot(context, "over-the-shaft");
 
             // The lid goes, and the tug drops down the shaft, the rotor tapped each tick to land soft.
             singleplayer
@@ -171,10 +233,32 @@ public class RescueTugScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "at-the-foot-of-the-shaft-the-wreck-ahead");
 
-            // On foot, with a tow cable: the tug first, then the wreck.
+            // Out of the tug, and round to the shaft's open side: the tug in a 2 x 2 shaft, behind the invisible wall.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server ->
+                            server.getPlayerList().getPlayers().getFirst().stopRiding());
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+            Vec3 outside = new Vec3(rock.getX() + 2.0, FLOOR_Y, rock.getZ() + OUTSIDE_SOUTH);
+            teleportLooking(
+                    singleplayer,
+                    outside,
+                    outside.add(0, 1.62, 0),
+                    new Vec3(rock.getX() + 2.0, FLOOR_Y + 1, rock.getZ() + 2.0));
+            ClientWait.arrived(context, singleplayer.getServer());
+            hold(context);
+            screenshot(context, "the-tug-in-a-2x2-shaft");
+
+            // In the tunnel between the tug and the wreck, with a tow cable: the tug first, then the wreck.
+            Vec3 tunnel = new Vec3(rock.getX() + 3.2, FLOOR_Y, rock.getZ() + 2.0);
+            teleportLooking(
+                    singleplayer,
+                    tunnel,
+                    tunnel.add(0, 1.62, 0),
+                    new Vec3(rock.getX() + 5.0, FLOOR_Y + 1, rock.getZ() + 2.0));
+            ClientWait.arrived(context, singleplayer.getServer());
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                player.stopRiding();
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
                 UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod(server, tugId));
                 UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod(server, wreckId));
@@ -191,6 +275,7 @@ public class RescueTugScenario extends EvidenceScenario {
                     throw new AssertionError("the player could not board the tug again");
                 }
             });
+            context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             hold(context);
 
             // Up the shaft and out of its top, the wreck below on the line.
@@ -225,6 +310,13 @@ public class RescueTugScenario extends EvidenceScenario {
                 pod(server, wreckId).setPos(bay.add(0, 2 * OVER_THE_BAY, 0));
             });
             await(context, singleplayer, server -> server.overworld().getEntity(tugId) == null);
+            // The pilot steps out and is told the tug is used up, while the line is still on the action bar.
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+            for (int i = 0; i < 2; i++) {
+                context.waitTicks(TICKS_PER_FRAME);
+                frame(context);
+            }
+            screenshot(context, "docked-the-tug-is-used-up");
             Vec3 wreckAt = singleplayer
                     .getServer()
                     .computeOnServer(server -> pod(server, wreckId).position());
@@ -237,7 +329,7 @@ public class RescueTugScenario extends EvidenceScenario {
             teleportLooking(singleplayer, near, near.add(0, 1.62, 0), wreckAt.add(0, 1, 0));
             context.waitTicks(20);
             hold(context);
-            screenshot(context, "docked-the-tug-is-used-up-the-wreck-by-the-console");
+            screenshot(context, "the-wreck-by-the-console");
 
             lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
             context.waitTicks(10);

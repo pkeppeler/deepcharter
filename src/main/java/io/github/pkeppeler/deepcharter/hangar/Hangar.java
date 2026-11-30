@@ -71,7 +71,6 @@ public final class Hangar {
     /** Blocks above or below the bay's floor a tug may stand and count as in the bay. */
     private static final double BAY_HEIGHT = 2.0;
 
-
     private static final Identifier AFTER_UNLOADS =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_after_unloads");
 

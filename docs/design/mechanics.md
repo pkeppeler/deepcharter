@@ -3055,21 +3055,21 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 ## The rescue tug (#1627, A)
 
-**Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig, takes no upgrades, tows only a wreck and must always have the fuel for the trip (2026-11-30).
+**Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck, with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
 
-**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: the whole recovery, tug and restore, is $200, dearer than the field kit (#1608, $150), which mends a wreck where it lies but must be in the pack already. The tug is a pod of its own chassis: one seat, no drill, no parts, one block wide and two long (a square 0.95 hitbox, ADR 0128). It tows only a wreck, at one fixed load whatever the wreck holds. Landing back in the bay after a trip uses it up and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
+**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: the whole recovery, tug and restore, is $200, dearer than the field kit (#1608, $150), which mends a wreck where it lies but must be in the pack already. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
 
-**Fuel (A).** The tug burns at the Mole's rates but keeps a reserve it never burns: the climb from its depth to sea level and 48 blocks more, at 1.5 times what a full-speed climb burns a block. It is held from sinking below the depth its fuel keeps that climb for, and the cockpit's DEPTH tab reads RANGE on a tug to show that depth. The tank is the deepest floor's reserve and five minutes of driving, about 18.8 litres. A tug wasted by flying up and down only reaches less deep; it always gets home.
+**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $500), 15.4 (tier 3, $1,250, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank layer 3's (831 m, about 11.5 L).
 
-**The ladder.** By hand: a crewmate and a tow cable (#425). Bought: the tug, for a solo player or a crew whose pods are down. In the field: the kit (#1608). Mastery: none; a wreck is still the player's to fetch.
+**The ladder.** By hand: a crewmate and a tow cable (#425). Bought: the tug, for a solo player or a crew whose pods are down, its range bought tier by tier. In the field: the kit (#1608). Mastery: none; a wreck is still the player's to fetch.
 
-**Trade-offs.** Money and a trip; it reaches only the bores already dug; the pilot's pack is lost if the tug is.
+**Trade-offs.** Money and a trip; it reaches only the bores already dug, and only as deep as its tank; the pilot's pack is lost if the tug is.
 
-**Knobs.** `HangarTuning.tugPrice` ($100); `TugTuning.towLoad` (30), `homeMarginBlocks` (48), `reserveFactor` (1.5), `travelSeconds` (300).
+**Knobs.** `HangarTuning.tugPrice` ($100); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**
 - Should a tug tow another charter's wreck? Today the cable's access rule decides, as for any tow.
-- Should the hangar refund a tug that docks without a wreck? Today it does not: a trip is a trip.
+- Should the hangar refund a tug that docks without a wreck? The user said no (2026-11-30).
 
 ## Moving parts to a bigger chassis (#1681, A)
 

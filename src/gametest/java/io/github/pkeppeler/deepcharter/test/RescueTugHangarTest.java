@@ -42,9 +42,15 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -81,7 +87,10 @@ public class RescueTugHangarTest {
                     if (start >= price) {
                         expect(
                                 helper,
-                                Charters.spend(server(helper), charterOf(helper, buyer).id(), start - price + 1)
+                                Charters.spend(
+                                                server(helper),
+                                                charterOf(helper, buyer).id(),
+                                                start - price + 1)
                                         .isEmpty(),
                                 "emptying the account to a dollar short should work");
                     } else {
@@ -134,7 +143,9 @@ public class RescueTugHangarTest {
                     // One tug out for each member: a second, with money for it, is refused.
                     deposit(helper, buyer, price);
                     expectRefused(
-                            helper, act(buyer.player(), console, HangarTerminal.BUY_TUG), "a second tug while one is out");
+                            helper,
+                            act(buyer.player(), console, HangarTerminal.BUY_TUG),
+                            "a second tug while one is out");
                     expect(helper, madeSince(helper, before).size() == 1, "the refused purchase makes no tug");
                     // A Mole is still the buyer's to assemble: the tug took no place.
                     PARTS.forEach(part -> give(buyer.player(), part, 1));
@@ -160,6 +171,50 @@ public class RescueTugHangarTest {
                     clearFloor(helper);
                     helper.succeed();
                 }));
+    }
+
+    /**
+     * The hangar's data of version 2, saved before the tugs were recorded, reads as no tug out, and a tug out survives
+     * a save and a load of version 3.
+     */
+    @GameTest
+    public void hangarDataBeforeTheTugsReadsAsNoTugOutAndATugOutSurvivesASave(GameTestHelper helper) {
+        CompoundTag saved = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        saved.remove("tugs");
+        saved.putInt("version", 2);
+        HangarData older = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        expect(
+                helper,
+                older.isReadable() && older.state().tugs().isEmpty(),
+                "version 2 data reads, with no tug out: %s",
+                older.isReadable() ? older.state().tugs() : "unreadable");
+        UUID player = UUID.randomUUID();
+        UUID pod = UUID.randomUUID();
+        CompoundTag withTug = ((CompoundTag) HangarData.CODEC
+                        .encodeStart(NbtOps.INSTANCE, new HangarData())
+                        .getOrThrow())
+                .copy();
+        CompoundTag out = new CompoundTag();
+        out.putIntArray("player", UUIDUtil.uuidToIntArray(player));
+        out.putIntArray("pod", UUIDUtil.uuidToIntArray(pod));
+        ListTag tugs = new ListTag();
+        tugs.add(out);
+        withTug.put("tugs", tugs);
+        HangarData now = HangarData.CODEC.parse(NbtOps.INSTANCE, withTug).getOrThrow();
+        HangarData reloaded = HangarData.CODEC
+                .parse(
+                        NbtOps.INSTANCE,
+                        HangarData.CODEC.encodeStart(NbtOps.INSTANCE, now).getOrThrow())
+                .getOrThrow();
+        expect(
+                helper,
+                reloaded.tugOf(player).map(HangarData.Tug::pod).equals(Optional.of(pod)),
+                "a tug out survives a save and a load, read %s",
+                reloaded.state().tugs());
+        helper.succeed();
     }
 
     /**
@@ -265,8 +320,7 @@ public class RescueTugHangarTest {
                 expect(
                         helper,
                         level
-                                .getEntitiesOfClass(
-                                        ItemEntity.class, new AABB(BlockPos.containing(slot[0])).inflate(3))
+                                .getEntitiesOfClass(ItemEntity.class, new AABB(BlockPos.containing(slot[0])).inflate(3))
                                 .stream()
                                 .anyMatch(item -> item.getItem().is(Items.COAL)
                                         && item.getItem().getCount() == 3),

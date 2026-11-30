@@ -35,6 +35,7 @@ public final class HangarData extends SavedData {
     private static final int FIRST_VERSION = 1;
     /** The version before the rescue tugs were recorded (#1627): it reads as no tug out. */
     private static final int SECOND_VERSION = 2;
+
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar");
 
     /** The pods of one charter that the hangar knows. */
@@ -163,8 +164,8 @@ public final class HangarData extends SavedData {
                                 .forGetter(State::legacyFoundingPlace),
                         Tug.CODEC.listOf().optionalFieldOf("tugs", List.of()).forGetter(State::tugs))
                 .apply(instance, State::new));
-        static final State EMPTY = new State(
-                Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), false, List.of());
+        static final State EMPTY =
+                new State(Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), false, List.of());
 
         public State {
             held = List.copyOf(held);
@@ -178,7 +179,8 @@ public final class HangarData extends SavedData {
         }
 
         private State withFounder(CharterId charter) {
-            return new State(derelict, Optional.of(charter), founded, held, moles, condemned, legacyFoundingPlace, tugs);
+            return new State(
+                    derelict, Optional.of(charter), founded, held, moles, condemned, legacyFoundingPlace, tugs);
         }
 
         private State withFounded() {
@@ -394,7 +396,9 @@ public final class HangarData extends SavedData {
 
     /** The rescue tug {@code player} has out, if they have one. */
     public Optional<Tug> tugOf(UUID player) {
-        return state().tugs().stream().filter(tug -> tug.player().equals(player)).findFirst();
+        return state().tugs().stream()
+                .filter(tug -> tug.player().equals(player))
+                .findFirst();
     }
 
     /** Records that {@code player} has the tug {@code pod} out. A player with one out already throws. */

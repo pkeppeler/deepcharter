@@ -4,11 +4,10 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
-import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -24,17 +23,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for #1627: a rescue tug's cockpit shows its fuel and its range as the Mole shows fuel and depth, not
- * as a hidden number. The FUEL tab reads the litres over the tug's own tank, and the DEPTH tab reads RANGE: the depth
- * over the deepest the tank keeps the climb home from. Both tabs hold their title and value at the 320 x 240 GUI, the
- * smallest, and at 427 x 240.
+ * Client GameTest for #1627: a rescue tug's cockpit is a Mole's. The FUEL tab reads the litres over the tug's own,
+ * smaller tank, the DEPTH tab the depth over the deepest floor, and every tab holds its title and value at the 320 x
+ * 240 GUI, the smallest, and at 427 x 240.
  */
 public class TugCockpitClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
@@ -89,17 +86,14 @@ public class TugCockpitClientTest implements FabricClientGameTest {
         List<String> problems = new ArrayList<>();
         PodEntity tug = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
         CockpitReading reading = CockpitReading.of(tug, 0);
-        String range = Component.translatable("hud.deepcharter.cockpit.range").getString();
-        String title = CockpitHud.title(CockpitHud.Meter.DEPTH, tug).getString();
-        if (!title.equals(range)) {
-            problems.add("the tug's DEPTH tab is titled " + title + ", not " + range);
+        String depthTitle = CockpitHud.title(CockpitHud.Meter.DEPTH, tug).getString();
+        if (!depthTitle.equals(CockpitHud.Meter.DEPTH.title().getString())) {
+            problems.add("the tug's DEPTH tab is titled " + depthTitle + ", not the Mole's DEPTH");
         }
-        int depth = Math.max(0, Depth.of(tug.level(), tug.getBlockY()));
-        int limit = PodTug.depthLimit(tug);
-        String value = CockpitHud.value(CockpitHud.Meter.DEPTH, tug, reading);
-        if (!value.equals(depth + "/" + limit + "m") || limit <= depth) {
-            problems.add("the RANGE tab reads " + value + ", not the depth " + depth + " over the range " + limit
-                    + " that is deeper");
+        String depth = CockpitHud.value(CockpitHud.Meter.DEPTH, tug, reading);
+        String deepest = "/" + LayerChain.deepestDepth(tug.level()) + "m";
+        if (!depth.endsWith(deepest)) {
+            problems.add("the tug's DEPTH tab reads " + depth + ", not its depth over the deepest floor " + deepest);
         }
         String fuel = CockpitHud.value(CockpitHud.Meter.FUEL, tug, reading);
         String tank = "/" + Math.round(PodStats.of(tug).tankLitres()) + "L";
@@ -109,7 +103,7 @@ public class TugCockpitClientTest implements FabricClientGameTest {
         CockpitLook look = CockpitLook.current();
         Font font = client.font;
         for (int[] gui : GUIS) {
-            for (CockpitHud.Meter gauge : List.of(CockpitHud.Meter.DEPTH, CockpitHud.Meter.FUEL)) {
+            for (CockpitHud.Meter gauge : CockpitHud.Meter.values()) {
                 CockpitHud.Box box = CockpitHud.titleBox(font, look.ribbon(), look, gauge, gui[0], gui[1]);
                 String shown = CockpitHud.title(gauge, tug).getString();
                 String number = CockpitHud.value(gauge, tug, reading);

@@ -1,6 +1,6 @@
 {
   "block.deepcharter.hangar_console": "Hangar Console",
-  "commands.deepcharter.hangar.release.none": "%s holds no Mole place",
+  "commands.deepcharter.hangar.release.none": "%s holds no Mole place and has no tug out",
   "commands.deepcharter.hangar.release.success": "Freed the Mole place of %s",
   "commands.deepcharter.hangar.release.unreadable": "The hangar records are from another version of the mod",
   "deepcharter.hangar.assembled": "Assembled a %s, %s. It is yours: one Mole each",
