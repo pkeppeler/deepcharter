@@ -47,7 +47,7 @@ public final class WreckEvents {
     });
 
     /**
-     * A wreck was made a working pod again, by whatever repairs it: the hangar console.
+     * A wreck was made a working pod again, by the hangar console.
      * Fires from {@link Wrecks#restore} after the state is set. A listener that throws is logged and does not stop the
      * others.
      */
