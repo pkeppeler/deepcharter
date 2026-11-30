@@ -403,8 +403,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     /**
      * #1616: every ore in the cargo, more than the withdraw list shows, so it scrolls and takes its bar. At 427 and at
      * 320 by 240, at every scroll position, no row's ore and count runs under a button, and no drawn line touches
-     * another, and the heading, which wraps to three lines at 320, ends above the first row; and the buttons read the same
-     * at every scroll position.
+     * another, and the heading, which wraps to three lines at 320, ends above the first row; and the buttons read the
+     * same at every scroll position.
      */
     private static void withdrawListFits(ClientGameTestContext context, BlockPos processor) {
         TerminalView everyOre = new TerminalView(

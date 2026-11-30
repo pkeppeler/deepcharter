@@ -290,9 +290,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     /**
-     * The first wording, longest first, under which the ore and count of every row in the list fit left of the buttons: the
-     * count is what the player reads the row for. Long buttons (TAKE ONE), then short ones (ONE), then also the row
-     * without "IN CARGO", which the heading already says. The last is used even if a row still does not fit.
+     * The first wording, longest first, under which the ore and count of every row in the list fit left of the
+     * buttons: the count is what the player reads the row for. Long buttons (TAKE ONE), then short ones (ONE), then
+     * also the row without "IN CARGO", which the heading already says. The last is used even if a row still does not
+     * fit.
      */
     private Amounts amounts(List<ProcessorView.Hold> rows, int right) {
         for (Amounts wording : Amounts.WIDEST_FIRST) {
