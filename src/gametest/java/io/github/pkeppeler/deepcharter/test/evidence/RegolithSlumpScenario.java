@@ -17,9 +17,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Evidence scenario "regolith-slump" (#836, #1588): a skin of loose regolith over packed regolith, in a lit room, the plains' rust
- * and the mesa's ochre in a checkerboard. The packed layer under the skin is cut away a row at a time, as a shallow bore would, and
- * both colours fall like sand into the cut. Stills: the skin standing, the cut half made, and the skin down.
+ * Evidence scenario "regolith-slump" (#836, #1588): a skin of loose regolith over packed regolith, in a lit room, the
+ * plains' rust and the mesa's ochre in a checkerboard. The packed layer under the skin is cut away a row at a time, as
+ * a shallow bore would, and both colours fall like sand into the cut. Stills: the skin standing, the cut half made, and
+ * the skin down.
  */
 public class RegolithSlumpScenario extends EvidenceScenario {
     private static final int X = 4000;
@@ -77,8 +78,8 @@ public class RegolithSlumpScenario extends EvidenceScenario {
     }
 
     /**
-     * A sealed lit room on a stone floor, with a block of packed regolith under a skin of loose regolith in its middle, plain and
-     * ochre in turn.
+     * A sealed lit room on a stone floor, with a block of packed regolith under a skin of loose regolith in its middle,
+     * plain and ochre in turn.
      */
     private static void buildRoom(ServerLevel level) {
         RoomCarver.carve(level, X - 5, X + 5, 0, 2, Z - 5, Z + 5, LayerBlocks.BREACH_CRUST);

@@ -19,12 +19,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Loose regolith of every colour falls like sand (#836, #1588); the packed layer and the rock under it hold, so shafts and the colony pad stay put. */
+/**
+ * Loose regolith of every colour falls like sand (#836, #1588); the packed layer and the rock under it hold, so shafts and
+ * the colony pad stay put.
+ */
 public class RegolithFallTest {
     /** Ticks a falling block needs to drop a few blocks and land. */
     private static final int SETTLE_TICKS = 20;
 
-    /** A loose regolith colour's name: {@code regolith}, or a colour and {@code _regolith}. Not the packed layer or the rock. */
+    /** A loose regolith colour's name: {@code regolith} or {@code <colour>_regolith}, never the packed layer or rock. */
     private static final Pattern REGOLITH_COLOUR = Pattern.compile("([a-z0-9]+_)?regolith");
 
     private static final BlockPos HIGH = new BlockPos(1, 4, 1);
@@ -151,8 +154,9 @@ public class RegolithFallTest {
     }
 
     /**
-     * Every colour of loose regolith falls (#1588): each block named {@code regolith} or {@code <colour>_regolith} drops from {@code HIGH}
-     * and lands, one column apart. A colour registered as a plain block, so that it hangs, fails here.
+     * Every colour of loose regolith falls (#1588): each block named {@code regolith} or {@code <colour>_regolith}
+     * drops from {@code HIGH} and lands, one column apart. A colour registered as a plain block, so that it hangs,
+     * fails here.
      */
     @GameTest
     public void everyRegolithColourFalls(GameTestHelper helper) {
@@ -180,8 +184,8 @@ public class RegolithFallTest {
     }
 
     /**
-     * Every colour of loose regolith is the same block as the plains' kind, so it shares the counterplay: a pod refuses it, and the
-     * placed packed layer under it holds it.
+     * Every colour of loose regolith is the same block as the plains' kind, so it shares the counterplay: a pod refuses
+     * it, and the placed packed layer under it holds it.
      */
     @GameTest
     public void everyRegolithColourIsThePlainsKind(GameTestHelper helper) {
@@ -198,7 +202,10 @@ public class RegolithFallTest {
         helper.succeed();
     }
 
-    /** Every registered block of ours named {@code regolith} or {@code <colour>_regolith}; the plains' and the mesa's must be among them. */
+    /**
+     * Every registered block of ours named {@code regolith} or {@code <colour>_regolith}; the plains' and the mesa's
+     * must be among them.
+     */
     private static List<Block> regolithColours(GameTestHelper helper) {
         List<Block> colours = BuiltInRegistries.BLOCK.keySet().stream()
                 .filter(id -> id.getNamespace().equals(DeepCharter.MOD_ID)

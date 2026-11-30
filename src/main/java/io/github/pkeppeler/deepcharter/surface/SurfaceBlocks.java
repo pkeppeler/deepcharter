@@ -102,10 +102,10 @@ public final class SurfaceBlocks {
     }
 
     /**
-     * Loose regolith of one colour, named {@code regolith} or {@code <colour>_regolith}. Every colour falls (#1588): falling is a property
-     * of loose regolith, not of one colour, so a new colour registers here and falls with no other code. {@code RegolithFallTest} walks
-     * the registry by that name and fails a colour that does not. {@code dust} is the average colour of the block's textures, the dust a
-     * falling block kicks up.
+     * Loose regolith of one colour, named {@code regolith} or {@code <colour>_regolith}. Every colour falls (#1588):
+     * falling is a property of loose regolith, not of one colour, so a new colour registers here and falls with no
+     * other code. {@code RegolithFallTest} walks the registry by that name and fails a colour that does not. The
+     * {@code dust} is the average colour of the block's textures, the dust a falling block kicks up.
      */
     private static Block registerRegolith(String path, int dust) {
         return registerBlock(
@@ -119,7 +119,10 @@ public final class SurfaceBlocks {
         return register(id, factory, properties -> properties);
     }
 
-    /** A block whose item burns in a furnace as any wood does: the cooking time of a wooden block, from the game's own data. */
+    /**
+     * A block whose item burns in a furnace as any wood does: the cooking time of a wooden block, from the game's own
+     * data.
+     */
     private static Block registerWoodBlock(Identifier id, Function<ResourceKey<Block>, Block> factory) {
         return register(
                 id, factory, properties -> properties.cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS));
