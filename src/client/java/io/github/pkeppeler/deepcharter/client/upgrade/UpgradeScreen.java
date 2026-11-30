@@ -187,8 +187,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         scroll.placeBar(barX, listTop(), listTop() + shownTracks * PITCH - rowGap);
         for (UpgradeView.Slot slot : pod.slots()) {
             ComponentTrack track = slot.track();
-            Component label =
-                    Component.translatable("screen.deepcharter.upgrade.track", trackName(track), slot.installed());
+            // A track the pod cannot take (every part but the tank on a rescue tug, #1627) shows no tier: "DRILL  --".
+            Component label = TrackOffer.of(pod, track).takes()
+                    ? Component.translatable("screen.deepcharter.upgrade.track", trackName(track), slot.installed())
+                    : Component.translatable("screen.deepcharter.upgrade.track.not_taken", trackName(track));
             if (track.ordinal() < scroll.first() || track.ordinal() >= scroll.first() + visible) {
                 continue;
             }
@@ -200,7 +202,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             label,
                             pressed -> select(track))
                     .marked(track == selected)));
-            // A track the pod cannot take (every part but the tank on a rescue tug) is shown dimmed, never offered.
+            // It is dimmed too: it can never be chosen.
             trackButton.active = TrackOffer.of(pod, track).takes();
         }
         TrackOffer offer = TrackOffer.of(pod, selected);

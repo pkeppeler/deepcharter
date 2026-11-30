@@ -117,6 +117,7 @@
   "screen.deepcharter.upgrade.stat.tank": "TANK",
   "screen.deepcharter.upgrade.top": "TOP TIER FITTED",
   "screen.deepcharter.upgrade.track": "%s  T%s",
+  "screen.deepcharter.upgrade.track.not_taken": "%s  --",
   "screen.deepcharter.upgrade.unit.hp": "%s HP",
   "screen.deepcharter.upgrade.unit.litres": "%s L",
   "screen.deepcharter.upgrade.unit.metres": "%s M",

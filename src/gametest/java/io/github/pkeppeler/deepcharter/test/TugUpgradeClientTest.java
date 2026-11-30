@@ -119,15 +119,20 @@ public class TugUpgradeClientTest implements FabricClientGameTest {
                 return clipped;
             }
         }
-        for (Button button : buttons) {
-            if (!(button instanceof CrtButton) || !button.active) {
+        // Every other track shows no tier and cannot be chosen: "DRILL  --", dimmed.
+        for (ComponentTrack track : ComponentTrack.values()) {
+            if (track == ComponentTrack.FUEL_TANK) {
                 continue;
             }
-            String label = button.getMessage().getString();
-            for (ComponentTrack track : ComponentTrack.values()) {
-                String name = Component.translatable("deepcharter.upgrade.track." + track.id())
-                                .getString() + "  T";
-                if (track != ComponentTrack.FUEL_TANK && label.startsWith(name)) {
+            String name = Component.translatable("deepcharter.upgrade.track." + track.id())
+                    .getString();
+            String notTaken = Component.translatable("screen.deepcharter.upgrade.track.not_taken", name)
+                    .getString();
+            for (Button button : buttons) {
+                String label = button.getMessage().getString();
+                if (button instanceof CrtButton
+                        && label.startsWith(name + "  ")
+                        && (button.active || !label.equals(notTaken))) {
                     return Optional.of("the " + track.id() + " track is offered to a tug: " + label);
                 }
             }
