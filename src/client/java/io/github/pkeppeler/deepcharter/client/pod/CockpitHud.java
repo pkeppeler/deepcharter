@@ -50,25 +50,29 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The cockpit HUD (#247, {@link CockpitLook}): while the local player sits in a pod and the GUI is big enough for the Ribbon, the ribbon along the top edge, its gauges and
- * warning lamps, the scanner window hung from its end and the readout plate under that are the HUD, and the vanilla hearts, food, armour, air and experience are not drawn.
- * The vanilla hotbar and the held item's name stay (#1457): the pilot picks dynamite and the other consumables from the seat, so it must see the slot it is on
- * ({@link SeatedHotbar} lists it for {@link HudKeepClear}, and the plate stops short of it). The action bar stays too: the game says things there that a pilot must read
- * (a grab on the hull, a refusal), and the Ribbon has no other place for them. On foot, and with a GUI smaller than the Ribbon needs (or a pack that sets {@code enabled}
- * to 0), nothing here draws or hides anything.
+ * The cockpit HUD (#247, {@link CockpitLook}): while the local player sits in a pod and the GUI is big enough for the
+ * Ribbon, the ribbon along the top edge, its gauges and warning lamps, the scanner window hung from its end and the
+ * readout plate under that are the HUD, and the vanilla hearts, food, armour, air and experience are not drawn. The
+ * vanilla hotbar and the held item's name stay (#1457): the pilot picks dynamite and the other consumables from the
+ * seat, so it must see the slot it is on ({@link SeatedHotbar} lists it for {@link HudKeepClear}, and the plate stops
+ * short of it). The action bar stays too: the game says things there that a pilot must read (a grab on the hull, a
+ * refusal), and the Ribbon has no other place for them. On foot, and with a GUI smaller than the Ribbon needs (or a
+ * pack that sets {@code enabled} to 0), nothing here draws or hides anything.
  *
- * <p>Every piece goes through {@link #draw}, so the signal decay near the bottom of a layer (#502, {@link CockpitDecay}) wraps one place and not each gauge. It darkens a
- * gauge or the scanner's window, draws static over the scanner, makes a gauge or the plate's numbers jump, and swaps the plate for a tag. It never touches the hull lamp,
- * the burning lamp or the overloaded lamp, which stay true so that a pilot who dies or sticks in the dark still sees why, and the scanner's cells are drawn by
- * {@link ScannerHud} unchanged.
+ * <p>Every piece goes through {@link #draw}, so the signal decay near the bottom of a layer (#502,
+ * {@link CockpitDecay}) wraps one place and not each gauge. It darkens a gauge or the scanner's window, draws static
+ * over the scanner, makes a gauge or the plate's numbers jump, and swaps the plate for a tag. It never touches the hull
+ * lamp, the burning lamp or the overloaded lamp, which stay true so that a pilot who dies or sticks in the dark still
+ * sees why, and the scanner's cells are drawn by {@link ScannerHud} unchanged.
  *
- * <p>The cargo slot's gauge reads the pod's load against its climb limit (#1449, {@link CockpitReading#load}): a mark in the limit colour after
- * {@link Layout#loadLimit} segments, and the bar in that colour at and over it.
+ * <p>The cargo slot's gauge reads the pod's load against its climb limit (#1449, {@link CockpitReading#load}): a mark
+ * in the limit colour after {@link Layout#loadLimit} segments, and the bar in that colour at and over it.
  *
- * <p>Each gauge is titled (#1436, a playtester could not tell what H or the plate's coloured numbers were): a tab under its bar, riding the band's lower edge, holds
- * the gauge's icon and its name in the gauge's colour ({@link Meter}), and under them its value with its unit in the pixel digits (#1625, {@link #value}): fuel
- * {@code 7.80/10L}, hull {@code 100/100HP}, load {@code 13/50} (the ore tooltips' unitless mass), depth {@code 87/480m} and heat {@code 0%}. The plate's tally
- * holds only what no gauge shows: the bay's ore count over its slots, after the {@link Icon#CART}.
+ * <p>Each gauge is titled (#1436, a playtester could not tell what H or the plate's coloured numbers were): a tab under
+ * its bar, riding the band's lower edge, holds the gauge's icon and its name in the gauge's colour ({@link Meter}), and
+ * under them its value with its unit in the pixel digits (#1625, {@link #value}): fuel {@code 7.80/10L}, hull
+ * {@code 100/100HP}, load {@code 13/50} (the ore tooltips' unitless mass), depth {@code 87/480m} and heat {@code 0%}.
+ * The plate's tally holds only what no gauge shows: the bay's ore count over its slots, after the {@link Icon#CART}.
  *
  * <p>While the pod sinks fast, a SINK plate hangs under the band's middle (#1432, {@link CockpitReading#sink}, coloured
  * by {@link #sinkColor}). It reads the depth gauge's signal, as the altimeter does. Its title is the plate's own, a bar
@@ -134,11 +138,13 @@ public final class CockpitHud {
     }
 
     /**
-     * The gauges, in the order they sit on the band: each one's {@link Part}, its title's lang key under {@code hud.deepcharter.cockpit.}, its icon, its colour when
-     * it is not in warning (its title's, its icon's and its value's), its bar, and the widest value it shows (#1625), which its tab is sized for: every wide glyph
-     * of the pixel digits is as wide as a digit, so the template only counts glyphs. {@code tools/cockpit_ribbon.py} holds the same templates
-     * ({@code VALUE_TEMPLATES}): a tank of up to 99 litres, a hull of up to 9999 HP (a tier 6 hull is 1800), a load of up to 999, the deepest floor in metres
-     * and a full share. The cargo slot's gauge reads the load (#1449).
+     * The gauges, in the order they sit on the band: each one's {@link Part}, its title's lang key under
+     * {@code hud.deepcharter.cockpit.}, its icon, its colour when it is not in warning (its title's, its icon's and its
+     * value's), its bar, and the widest value it shows (#1625), which its tab is sized for: every wide glyph of the
+     * pixel digits is as wide as a digit, so the template only counts glyphs. {@code tools/cockpit_ribbon.py} holds the
+     * same templates ({@code VALUE_TEMPLATES}): a tank of up to 99 litres, a hull of up to 9999 HP (a tier 6 hull is
+     * 1800), a load of up to 999, the deepest floor in metres and a full share. The cargo slot's gauge reads the load
+     * (#1449).
      */
     public enum Meter {
         FUEL(Part.FUEL, "fuel", Icon.FUEL, CockpitLook::fuelColor, Layout::fuel, "00.00/00L"),
@@ -566,10 +572,12 @@ public final class CockpitHud {
     }
 
     /**
-     * Where {@code gauge}'s title tab is: its icon, {@link CockpitLook#iconGap} and its title in the game's font (the terminal font's 6 pixels read as "I NAD" at GUI
-     * scale 1), as tall as the font's capitals ({@link CockpitLook#titleTextHeight}), and {@link CockpitLook#titleGap} under them the row of its value in the pixel
-     * digits (#1625), as wide as the widest of the two, {@link CockpitLook#titleGap} inside the tab sprite's border; centred under the bar and
-     * {@link Layout#titleY} under the band's top, so it rides the band's lower edge (on a narrow GUI, the joint of the band and the scanner's bezel).
+     * Where {@code gauge}'s title tab is: its icon, {@link CockpitLook#iconGap} and its title in the game's font (the
+     * terminal font's 6 pixels read as "I NAD" at GUI scale 1), as tall as the font's capitals
+     * ({@link CockpitLook#titleTextHeight}), and {@link CockpitLook#titleGap} under them the row of its value in the
+     * pixel digits (#1625), as wide as the widest of the two, {@link CockpitLook#titleGap} inside the tab sprite's
+     * border; centred under the bar and {@link Layout#titleY} under the band's top, so it rides the band's lower edge
+     * (on a narrow GUI, the joint of the band and the scanner's bezel).
      */
     public static Box titleBox(Font font, Layout layout, CockpitLook look, Meter gauge, int guiWidth, int guiHeight) {
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
@@ -618,8 +626,9 @@ public final class CockpitHud {
     }
 
     /**
-     * Each gauge's title and its value under it. The titles are the cab's labels, not the signal's, so they stay when a gauge goes dark; a value is the
-     * signal's, so it goes with a dark gauge and its digits jump with a jumping one. A value is in the low colour when its gauge is.
+     * Each gauge's title and its value under it. The titles are the cab's labels, not the signal's, so they stay when a
+     * gauge goes dark; a value is the signal's, so it goes with a dark gauge and its digits jump with a jumping one. A
+     * value is in the low colour when its gauge is.
      */
     private static void titles(
             GuiGraphicsExtractor graphics,
@@ -656,7 +665,10 @@ public final class CockpitHud {
         }
     }
 
-    /** Whether {@code gauge} reads in warning, as its bar does: fuel at the low-fuel beep, the hull under its low share, a load the rotor cannot climb with. */
+    /**
+     * Whether {@code gauge} reads in warning, as its bar does: fuel at the low-fuel beep, the hull under its low share,
+     * a load the rotor cannot climb with.
+     */
     private static boolean low(Meter gauge, PodEntity pod, CockpitReading reading, CockpitLook look) {
         return switch (gauge) {
             case FUEL -> PodFuel.isLow(pod.fuel());
@@ -667,10 +679,11 @@ public final class CockpitHud {
     }
 
     /**
-     * {@code gauge}'s value for {@code pod} (#1625), as its tab shows it under the title: fuel in litres to two decimals over the tank, the hull in HP over its
-     * most, the load over the climb limit in the ore tooltips' unitless mass (#1538, #1541), the depth in metres over the deepest floor (#1604), and the heat a
-     * share. The units are the upgrade terminal's and the spec sheets' (#1494). Not a lang key: the pixel digits hold only these glyphs, and a translation
-     * with another would be refused.
+     * {@code gauge}'s value for {@code pod} (#1625), as its tab shows it under the title: fuel in litres to two
+     * decimals over the tank, the hull in HP over its most, the load over the climb limit in the ore tooltips' unitless
+     * mass (#1538, #1541), the depth in metres over the deepest floor (#1604), and the heat a share. The units are the
+     * upgrade terminal's and the spec sheets' (#1494). Not a lang key: the pixel digits hold only these glyphs, and a
+     * translation with another would be refused.
      */
     public static String value(Meter gauge, PodEntity pod, CockpitReading reading) {
         return switch (gauge) {
@@ -738,9 +751,10 @@ public final class CockpitHud {
     }
 
     /**
-     * Where the SINK plate is: the title and the bar side by side on a tab, and under them the sink's value row (#1625), {@link CockpitLook#titleGap} past the tab
-     * sprite's border, as tall as the taller of the font's capitals and the bar and the value row, centred under the band (so under the altimeter's recess) and
-     * hung from its lower edge.
+     * Where the SINK plate is: the title and the bar side by side on a tab, and under them the sink's value row
+     * (#1625), {@link CockpitLook#titleGap} past the tab sprite's border, as tall as the taller of the font's capitals
+     * and the bar and the value row, centred under the band (so under the altimeter's recess) and hung from its lower
+     * edge.
      */
     public static Box sinkBox(Font font, Layout layout, CockpitLook look, int guiWidth, int guiHeight) {
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
@@ -858,8 +872,9 @@ public final class CockpitHud {
     }
 
     /**
-     * The rows of the plate: the tally, which since each gauge shows its own value (#1625) holds only what no gauge shows, the bay's ore count over its slots
-     * in the cargo colour after the {@link Icon#CART}, and under it every other line of the readout, so the count stays where it is as lines come and go.
+     * The rows of the plate: the tally, which since each gauge shows its own value (#1625) holds only what no gauge
+     * shows, the bay's ore count over its slots in the cargo colour after the {@link Icon#CART}, and under it every
+     * other line of the readout, so the count stays where it is as lines come and go.
      */
     public static List<Row> rows(PodEntity pod, CockpitLook look, List<Line> readout) {
         List<Row> rows = new ArrayList<>(List.of(new Row(List.of(new Cell(

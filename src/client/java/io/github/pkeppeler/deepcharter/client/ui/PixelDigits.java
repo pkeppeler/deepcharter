@@ -7,10 +7,14 @@ import java.util.List;
 import net.minecraft.resources.Identifier;
 
 /**
- * Text in the cockpit's own pixel digits (#1539), laid out here and drawn by {@link CrtDraw#pixelDigits}: the altimeter's reading, which the vanilla font drew as chunky, shadowed letters that did not match the worn
- * instruments around it, and each gauge's value under its title (#1625). The glyphs are a sheet of white texels ({@code tools/cockpit_ribbon.py} writes it), each blitted a GUI pixel to a texel and tinted, so they stay crisp at
- * every GUI scale. This class holds no client-only import, so a server test can drive it. The sheet holds {@link #WIDE} glyphs, each {@link Digits#width} wide, then {@link #NARROW} ones, each {@link Digits#narrowWidth} wide. A space
- * is blank and as wide as a narrow glyph. A character outside those is refused, because a blank would hide part of a reading the pilot needs.
+ * Text in the cockpit's own pixel digits (#1539), laid out here and drawn by {@link CrtDraw#pixelDigits}: the
+ * altimeter's reading, which the vanilla font drew as chunky, shadowed letters that did not match the worn instruments
+ * around it, and each gauge's value under its title (#1625). The glyphs are a sheet of white texels
+ * ({@code tools/cockpit_ribbon.py} writes it), each blitted a GUI pixel to a texel and tinted, so they stay crisp at
+ * every GUI scale. This class holds no client-only import, so a server test can drive it. The sheet holds {@link #WIDE}
+ * glyphs, each {@link Digits#width} wide, then {@link #NARROW} ones, each {@link Digits#narrowWidth} wide. A space is
+ * blank and as wide as a narrow glyph. A character outside those is refused, because a blank would hide part of a
+ * reading the pilot needs.
  */
 public final class PixelDigits {
     /** The glyph sheet. */

@@ -27,9 +27,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "cockpit-titles" (#1436): a seated pilot's cockpit with a scanner, part of a tank, a dented hull and two einsteinium in the bay, so every
- * gauge, its value under its title (#1625) and the plate's tally of the bay show. Stills at GUI scale 2 and 1 (an 854 x 480 window allows no larger scale), and at each a zoom of the band's
- * left half, its right half and the plate, eight times.
+ * Evidence scenario "cockpit-titles" (#1436): a seated pilot's cockpit with a scanner, part of a tank, a dented hull
+ * and two einsteinium in the bay, so every gauge, its value under its title (#1625) and the plate's tally of the bay
+ * show. Stills at GUI scale 2 and 1 (an 854 x 480 window allows no larger scale), and at each a zoom of the band's left
+ * half, its right half and the plate, eight times.
  */
 public class CockpitTitlesScenario extends EvidenceScenario {
     private static final int X = 5700;

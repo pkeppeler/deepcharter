@@ -584,8 +584,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The plate keeps every value and line of the plain readout reachable: hull, fuel and depth are on their gauges' tabs (#1625), the bay's count over its slots
-     * is the tally, and every other line of the readout (a warning, the slag) is a row of its own under it.
+     * The plate keeps every value and line of the plain readout reachable: hull, fuel and depth are on their gauges'
+     * tabs (#1625), the bay's count over its slots is the tally, and every other line of the readout (a warning, the
+     * slag) is a row of its own under it.
      */
     private void expectThePlateKeepsEveryReadout(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, PodEntity pod) {

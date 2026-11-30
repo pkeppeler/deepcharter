@@ -42,9 +42,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for the cockpit's titles (#1436), read from the pixels of a seated pilot's screen at GUI scale 2 and at GUI scale 1, where the font is smallest:
- * each gauge's tab holds its icon and its title in the gauge's colour and under them the gauge's value with its unit (#1625), the plate's tally is the bay's
- * count after the cart, and each title is a rectangle a popup keeps clear of. Where the titles sit and that they fit every GUI is {@link CockpitHudClientTest}'s.
+ * Client GameTest for the cockpit's titles (#1436), read from the pixels of a seated pilot's screen at GUI scale 2 and
+ * at GUI scale 1, where the font is smallest: each gauge's tab holds its icon and its title in the gauge's colour and
+ * under them the gauge's value with its unit (#1625), the plate's tally is the bay's count after the cart, and each
+ * title is a rectangle a popup keeps clear of. Where the titles sit and that they fit every GUI is
+ * {@link CockpitHudClientTest}'s.
  */
 public class CockpitTitlesClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
@@ -58,7 +60,10 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
     private static final int TITLE_INK = 20;
     /** The least a drawn icon has: the icons light 12 (the cart) to 26 (hull's shield) of their pixels, so two thirds of the sparsest, and a missing one none. */
     private static final int ICON_INK = 8;
-    /** The least a drawn value has: the sparsest, HEAT's "0%", lights 19 of its pixels, so half of that, and a missing one none. */
+    /**
+     * The least a drawn value has: the sparsest, HEAT's "0%", lights 19 of its pixels, so half of that, and a missing
+     * one none.
+     */
     private static final int VALUE_INK = 9;
     /** The pod's fuel in the test: 78% of the stock 10 L tank. */
     private static final float FUEL = 78f;
@@ -152,8 +157,8 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The tally is the one number no gauge shows (#1625): the bay's ore count over its slots, which is not the LOAD gauge's weight, after the cart, which no gauge
-     * carries, in its colour.
+     * The tally is the one number no gauge shows (#1625): the bay's ore count over its slots, which is not the LOAD
+     * gauge's weight, after the cart, which no gauge carries, in its colour.
      */
     private static List<String> tallyProblems(Minecraft client, BufferedImage shot, int scale) {
         List<String> problems = new ArrayList<>();
@@ -202,7 +207,8 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Each tab's value row, under the title: the value in the pixel digits, centred, in the gauge's colour (the pod is calm: nothing reads low).
+     * Each tab's value row, under the title: the value in the pixel digits, centred, in the gauge's colour (the pod is
+     * calm: nothing reads low).
      */
     private static List<String> valueProblems(Minecraft client, BufferedImage shot, int scale) {
         List<String> problems = new ArrayList<>();
@@ -230,8 +236,8 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
     }
 
     /**
-     * What each value reads for the calm pod (#1625): current over capacity with its unit, fuel in litres to two decimals and the rest in whole numbers, and
-     * heat a share. Each fits the template its tab is sized for.
+     * What each value reads for the calm pod (#1625): current over capacity with its unit, fuel in litres to two
+     * decimals and the rest in whole numbers, and heat a share. Each fits the template its tab is sized for.
      */
     private static List<String> valueTextProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();
@@ -262,8 +268,9 @@ public class CockpitTitlesClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The widest value each gauge can show fits the template its tab is sized for: the top tier of the hull, the tank and the engine (and a load of twice
-     * its lift, past which the reading stops), the deepest floor, a full heat and a fast sink.
+     * The widest value each gauge can show fits the template its tab is sized for: the top tier of the hull, the tank
+     * and the engine (and a load of twice its lift, past which the reading stops), the deepest floor, a full heat and a
+     * fast sink.
      */
     private static List<String> topTierProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();

@@ -627,9 +627,10 @@ public class ThemeLooksTest {
     }
 
     /**
-     * The altimeter's pixel digits (#1539): the shipped theme gives 3 x 5 glyphs a pixel apart, a glyph's sheet column follows the wide glyphs and then the narrow
-     * ones, a space takes a narrow glyph's room and draws nothing, the width has no gap after the last glyph, and a character with no glyph is refused. The
-     * gauges' values (#1625) add the wide glyphs of their units after the altimeter's: a slash, L, H, P, a percent sign and s.
+     * The altimeter's pixel digits (#1539): the shipped theme gives 3 x 5 glyphs a pixel apart, a glyph's sheet column
+     * follows the wide glyphs and then the narrow ones, a space takes a narrow glyph's room and draws nothing, the
+     * width has no gap after the last glyph, and a character with no glyph is refused. The gauges' values (#1625) add
+     * the wide glyphs of their units after the altimeter's: a slash, L, H, P, a percent sign and s.
      */
     @GameTest
     public void theAltimetersDigitsAreLaidOutOnTheirSheet(GameTestHelper helper) {
