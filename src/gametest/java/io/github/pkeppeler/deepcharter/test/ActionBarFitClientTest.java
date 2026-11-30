@@ -37,7 +37,7 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
      * The narrowest GUI is 320 wide: the automatic scale is the largest that leaves the GUI at least 320 by 240, and
      * the option offers no larger one. The action bar's backdrop reaches 2 pixels past the text on each side.
      */
-    static final int FITS = 320 - 2 * 2;
+    private static final int FITS = 320 - 2 * 2;
 
     private static final String LIST = "/action-bar-lines.txt";
     private static final Splitter PARTS = Splitter.on('+');

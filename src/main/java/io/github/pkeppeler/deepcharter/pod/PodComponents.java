@@ -419,8 +419,7 @@ public final class PodComponents {
             return true;
         }
         // Denied: say whose pod it is, unless the pod's own state is what cannot be read. In chat, not the action bar:
-        // a
-        // 32-letter charter name and a serial cannot fit the bar on the narrowest GUI (#1769).
+        // a 32-letter charter name and a serial cannot fit the bar on the narrowest GUI (#1769).
         if (!unreadable(pod)) {
             Registration registration = read(pod).registration().orElseThrow();
             player.sendSystemMessage(Component.translatable(
