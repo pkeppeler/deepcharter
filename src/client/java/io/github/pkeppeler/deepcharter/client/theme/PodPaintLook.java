@@ -7,8 +7,8 @@ import java.util.List;
 
 /**
  * The colours of the hull paints ({@code theme/pod.json}, #383, #1601): one key per {@link HullPaint}, named for its id
- * ({@code "rust": "#B5503C"}). Each pod wears the paint its coat names ({@code PodCoat}), and a pack restyles a paint on
- * F3+T. The set of paints is the server's: a pack recolours them and cannot add one.
+ * ({@code "rust": "#B5503C"}). Each pod wears the paint its coat names ({@code PodCoat}), and a pack restyles a paint
+ * on F3+T. The set of paints is the server's: a pack recolours them and cannot add one.
  *
  * <p>The mod's own colours stay inside the Mars-at-dusk palette and read apart from one another and against the
  * terminal's dark glass, where the pod switch shows a chip of each ({@code ThemeLooksTest} holds both).

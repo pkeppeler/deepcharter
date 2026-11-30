@@ -353,8 +353,8 @@ public class ThemeLooksTest {
     }
 
     /**
-     * The pods' paints (#383, #1601): one colour per {@link HullPaint}, written out, keyed by the paint's id; a pack recolours one by its key
-     * and keeps the rest.
+     * The pods' paints (#383, #1601): one colour per {@link HullPaint}, written out, keyed by the paint's id; a pack
+     * recolours one by its key and keeps the rest.
      */
     @GameTest
     public void thePodPaintPaletteIsPinnedAndKeyedByPaint(GameTestHelper helper) {
@@ -380,8 +380,8 @@ public class ThemeLooksTest {
 
     /**
      * The shipped paints read apart (#1601): every pair is at least {@value #PAINTS_APART} apart in CIE76 Lab, lit, and
-     * {@value #PAINTS_APART_DARK} apart at a quarter of the light, as a pod under another's lamp in the dark layers is; and each chip
-     * stands off the terminal's glass by the 3:1 that WCAG asks of a graphic beside text.
+     * {@value #PAINTS_APART_DARK} apart at a quarter of the light, as a pod under another's lamp in the dark layers is;
+     * and each chip stands off the terminal's glass by the 3:1 that WCAG asks of a graphic beside text.
      */
     @GameTest
     public void theShippedPaintsReadApartAndAgainstTheGlass(GameTestHelper helper) {

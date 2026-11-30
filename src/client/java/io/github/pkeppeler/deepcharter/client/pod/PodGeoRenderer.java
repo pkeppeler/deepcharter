@@ -49,8 +49,9 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
     public static final float SHAKE = 0.02f;
 
     /**
-     * What a pod shows: the cutter its drill tier picks (null for a model with one plain cutter), its variant, intact or wreck, and the paint
-     * colour of the paint it wears (ARGB, {@link PodCoat}) when its hull is painted: an intact registered pod, on a look that has a paint mask.
+     * What a pod shows: the cutter its drill tier picks (null for a model with one plain cutter), its variant, intact
+     * or wreck, and the paint colour of the paint it wears (ARGB, {@link PodCoat}) when its hull is painted: an intact
+     * registered pod, on a look that has a paint mask.
      */
     public record Appearance(@Nullable String cutter, PodLook.Variant variant, boolean wrecked, OptionalInt paint) {
         /** Whether the glowmask is drawn, given whether the pod's lamps are on. */

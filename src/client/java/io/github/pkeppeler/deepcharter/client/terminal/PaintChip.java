@@ -8,9 +8,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * A square of a pod's paint beside its serial (#1601), so a pilot matches the pod on a screen to the one in the bay. The
- * serial itself stays in phosphor, which reads on every theme; the chip carries the colour, framed in phosphor so even
- * the darkest paint stands off the glass.
+ * A square of a pod's paint beside its serial (#1601), so a pilot matches the pod on a screen to the one in the bay.
+ * The serial itself stays in phosphor, which reads on every theme; the chip carries the colour, framed in phosphor so
+ * even the darkest paint stands off the glass.
  */
 public final class PaintChip {
     /** The room between a chip and the text it stands beside. */

@@ -9,9 +9,9 @@ import net.minecraft.util.StringRepresentable;
 
 /**
  * The hull paints a pod can wear (#1601): a palette swap on the shared detail kit, so the pods of one crew read apart
- * in the world and on a terminal's pod switch. Each paint's colours are theme data on the client ({@code theme/pod.json},
- * {@code PodPaintLook}); here a paint is only its id, which a saved coat stores and the wire sends by ordinal. Both
- * are permanent: append a paint, never reorder or rename one ({@code PodCoatTest} pins them).
+ * in the world and on a terminal's pod switch. Each paint's colours are theme data on the client ({@code
+ * theme/pod.json}, {@code PodPaintLook}); here a paint is only its id, which a saved coat stores and the wire sends by
+ * ordinal. Both are permanent: append a paint, never reorder or rename one ({@code PodCoatTest} pins them).
  */
 public enum HullPaint implements StringRepresentable {
     SAND("sand"),

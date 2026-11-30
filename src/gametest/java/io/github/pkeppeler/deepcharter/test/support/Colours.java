@@ -15,8 +15,8 @@ public final class Colours {
     }
 
     /**
-     * The CIE76 distance between {@code a} and {@code b}, each first dimmed to {@code light} of its linear light (1 is as
-     * painted), as two pods look side by side in that light.
+     * The CIE76 distance between {@code a} and {@code b}, each first dimmed to {@code light} of its linear light (1 is
+     * as painted), as two pods look side by side in that light.
      */
     public static double deltaE(int a, int b, double light) {
         double[] la = lab(a, light);

@@ -42,12 +42,15 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Client GameTest for #383 and #1601: the rotor folds out for lift-off and in on landing and stays in while the drill bites, and each
- * pod wears its own paint from the resource-pack palette, two Moles of one charter apart and a picked paint over the stock one. Also the {@link PodMotion} clock: a frame drawn at an earlier partial tick
- * than one already seen must not be counted again by the next.
+ * Client GameTest for #383 and #1601: the rotor folds out for lift-off and in on landing and stays in while the drill
+ * bites, and each pod wears its own paint from the resource-pack palette, two Moles of one charter apart and a picked
+ * paint over the stock one. Also the {@link PodMotion} clock: a frame drawn at an earlier partial tick than one already
+ * seen must not be counted again by the next.
  */
 public class PodRotorPaintClientTest implements FabricClientGameTest {
-    /** The charters of the test: made-up ids. Ember owns both Moles; Cobalt owns the Prospector, which is painted plum. */
+    /**
+     * The charters of the test: made-up ids. Ember owns both Moles; Cobalt owns the Prospector, which is painted plum.
+     */
     private static final CharterId EMBER = new CharterId(new UUID(0L, 1L));
 
     private static final CharterId COBALT = new CharterId(new UUID(0L, 2L));
@@ -248,8 +251,8 @@ public class PodRotorPaintClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Two Moles of one charter wear two paints, each its serial's stock paint from the palette; the Prospector wears the paint picked
-     * for it, synced from the server; a pod of no charter keeps the stock texture.
+     * Two Moles of one charter wear two paints, each its serial's stock paint from the palette; the Prospector wears
+     * the paint picked for it, synced from the server; a pod of no charter keeps the stock texture.
      */
     private static void eachPodWearsItsPaint(Minecraft client, Scene scene) {
         PodPaintLook palette = PodPaintLook.current();

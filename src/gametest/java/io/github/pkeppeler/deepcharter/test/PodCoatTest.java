@@ -214,7 +214,10 @@ public class PodCoatTest {
         });
     }
 
-    /** The pick is saved with the pod; a pod saved before coats existed loads wearing its stock paint, its first pick free. */
+    /**
+     * The pick is saved with the pod; a pod saved before coats existed loads wearing its stock paint, its first pick
+     * free.
+     */
     @GameTest
     public void thePickIsSavedAndAnOlderPodLoadsInItsStockPaint(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));

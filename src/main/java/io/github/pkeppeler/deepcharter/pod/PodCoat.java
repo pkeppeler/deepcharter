@@ -22,8 +22,8 @@ import net.minecraft.resources.Identifier;
  * <p>The coat is read on render and terminal paths, so {@link #paintOf} never throws: an unreadable coat (a newer
  * build's) reads as the stock paint, which is what the pod showed before it was picked.
  *
- * @param chosen the paint a pilot picked, or empty while the pod wears its stock paint; the first pick is free and every
- *               later one a repaint ({@code HangarTuning#repaintPrice})
+ * @param chosen the paint a pilot picked, or empty while the pod wears its stock paint; the first pick is free and
+ *               every later one a repaint ({@code HangarTuning#repaintPrice})
  */
 public record PodCoat(Optional<HullPaint> chosen) {
     public static final int VERSION = 1;

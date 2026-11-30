@@ -28,8 +28,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 
 /**
- * The hangar console's paint shop (#1601): the pod its switch names, the paint it wears, what a pick costs, and a button
- * for each {@link HullPaint} with a chip of its colour. A pod's first coat is free and every later one costs the
+ * The hangar console's paint shop (#1601): the pod its switch names, the paint it wears, what a pick costs, and a
+ * button for each {@link HullPaint} with a chip of its colour. A pod's first coat is free and every later one costs the
  * tuning's repaint price; the server decides every press and answers with a new view, which this screen takes in place.
  * BACK returns to the console's main screen.
  */

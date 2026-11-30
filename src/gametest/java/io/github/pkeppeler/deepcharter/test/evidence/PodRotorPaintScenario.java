@@ -36,9 +36,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "pod-rotor-paint" (#383, #1601): two Moles of one charter stand side by side, each in its own paint (each pod
- * wears its own), with their rotors folded. A pilot lifts one off (the rotor folds out and turns), and lets it down (the rotor folds
- * in). Last, the charter's Prospector stands behind them in a third paint.
+ * Evidence scenario "pod-rotor-paint" (#383, #1601): two Moles of one charter stand side by side, each in its own paint
+ * (each pod wears its own), with their rotors folded. A pilot lifts one off (the rotor folds out and turns), and lets
+ * it down (the rotor folds in). Last, the charter's Prospector stands behind them in a third paint.
  *
  * <p>The stage is a stone pad where the world's player starts, under the brightest dusk. The frames are one segment, logged as
  * {@code [pod-rotor-paint-segment] fold <first>-<last>}, which is how the GIF is cut.

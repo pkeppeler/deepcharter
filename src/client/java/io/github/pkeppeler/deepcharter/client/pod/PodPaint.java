@@ -23,10 +23,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 /**
- * The paint swap of a pod's hull (#383): the texture a pod is drawn with, its look's texture with the hull's paint texels
- * recoloured to the colour of the paint it wears ({@link io.github.pkeppeler.deepcharter.client.theme.PodPaintLook}). The paint texels are the
- * ones the look's paint mask names; each holds the brightness of the paint there against the base paint, so the colour keeps its shading,
- * seams and rivets. A wreck is not painted: its own texture is weathered grey.
+ * The paint swap of a pod's hull (#383, #1601): the texture a pod is drawn with, its look's texture with the hull's
+ * paint texels recoloured to the colour of the paint it wears ({@code PodPaintLook}). The paint texels are the ones the
+ * look's paint mask names; each holds the brightness of the paint there against the base paint, so the colour keeps its
+ * shading, seams and rivets. A wreck is not painted: its own texture is weathered grey.
  *
  * <p>A painted texture is made once for each texture, mask and colour, on the first frame that wants it, and dropped on a resource
  * reload (F3+T), which may have changed the base, the mask or the palette. Client thread only.
