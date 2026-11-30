@@ -322,8 +322,9 @@ public final class PodLining {
      * As {@link #cellsToLine(PodEntity)} for a lining that reaches {@code reach} slabs below the pod's feet: the ring starts that far down
      * (the liner lines the stretch it is about to bore), and the floor reaches that far if it is more than {@link #FLOOR_DEPTH}. With
      * {@code lavaOnly} the ring keeps only the cells lava can reach: those joined to lava by open cells ({@link #lavaReach}). The rest of
-     * the open ring is air that cannot flood, so a brick there is wasted. A hand lining (not {@code lavaOnly}) of a pod whose lava watch warns of lava
-     * from above also takes the cells of the box's width over it, the lid, first: one brick for each cell of the bore ({@link Chassis#slabCells}).
+     * the open ring is air that cannot flood, so a brick there is wasted. A hand lining (not {@code lavaOnly}) of a pod
+     * whose lava watch reads lava from above also takes the cells of the box's width over it, the lid, first: one brick
+     * for each cell of the bore ({@link Chassis#slabCells}).
      */
     static List<BlockPos> cellsToLine(PodEntity pod, int reach, boolean lavaOnly) {
         ServerLevel level = (ServerLevel) pod.level();

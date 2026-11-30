@@ -197,7 +197,7 @@
   "deepcharter.handbook.directive.every_sale_counts.buy_component": "Buy a component at the upgrade terminal.",
   "deepcharter.handbook.directive.every_sale_counts.install_component": "Install it in the Mole.",
   "deepcharter.handbook.chapter.deepcharter.seeing_below.title": "Seeing Below",
-  "deepcharter.handbook.chapter.deepcharter.seeing_below.text.1": "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners.",
+  "deepcharter.handbook.chapter.deepcharter.seeing_below.text.1": "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners. From tier 2 (MK 2) the scanner shows lava in the rock; with a tier 1 scanner, lava gives no warning until your hull burns.",
   "deepcharter.handbook.chapter.deepcharter.seeing_below.margin": "If a shape on the scanner moves, it isn't ore. —R.",
   "deepcharter.handbook.directive.seeing_below.install_scanner": "Install a scanner.",
   "deepcharter.handbook.directive.seeing_below.find_ore": "Find ore with the scanner.",

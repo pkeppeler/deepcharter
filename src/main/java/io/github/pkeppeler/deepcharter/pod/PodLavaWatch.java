@@ -26,9 +26,9 @@ import org.jspecify.annotations.Nullable;
  * liner's view (3 beside, 4 over the box) never sees. It draws nothing: the thermal scanner is the pilot's lava cue
  * (#1663). Every pod with a pilot has it; it is no part. It reads through {@link LoadedBlocks} only, so it never loads
  * a chunk, once every {@link PodLavaWatchTuning#scanEveryTicks} ticks, over at most {@link PodLavaWatchTuning#reach}
- * blocks of open cells. Lava that rock or lining cuts off from the pod does not warn. Still lava (a source) does not
- * warn until it flows, which it does at once when a bore opens it. Lava that stays where it is warns only within
- * {@link PodLavaWatchTuning#nearBand}; farther off it warns while it comes nearer. Lava inside the box itself is not
+ * blocks of open cells. Lava that rock or lining cuts off from the pod is not read. Still lava (a source) is not read
+ * until it flows, which it does at once when a bore opens it. Lava that stays where it is is read only within
+ * {@link PodLavaWatchTuning#nearBand}; farther off it is read while it comes nearer. Lava inside the box itself is not
  * read: the pod is burning, which its own cue shows. When the nearest lava's path leaves the box upward, hand lining
  * caps the shaft ({@link PodLining#cellsToLine}).
  */
@@ -66,7 +66,10 @@ public final class PodLavaWatch {
             return blocksOff == 0;
         }
 
-        /** The state after a look that saw {@code seen}: lava that came nearer, or that is within the near band, warns; lava that stays beyond it falls quiet after a while. */
+        /**
+         * The state after a look that saw {@code seen}: lava that came nearer, or that is within the near band, is
+         * read; lava that stays beyond it falls quiet after a while.
+         */
         private State after(Optional<Sighting> seen) {
             if (seen.isEmpty()) {
                 return CLEAR;
@@ -75,8 +78,8 @@ public final class PodLavaWatch {
             Sighting sighting = seen.get();
             boolean nearer = nearest == 0 || sighting.blocks() < nearest;
             int stillNow = nearer ? 0 : Math.min(still + 1, tuning.quietScans());
-            boolean warns = sighting.blocks() <= tuning.nearBand() || stillNow < tuning.quietScans();
-            return new State(warns ? sighting.blocks() : 0, sighting.above(), sighting.blocks(), stillNow);
+            boolean reads = sighting.blocks() <= tuning.nearBand() || stillNow < tuning.quietScans();
+            return new State(reads ? sighting.blocks() : 0, sighting.above(), sighting.blocks(), stillNow);
         }
     }
 
@@ -92,16 +95,16 @@ public final class PodLavaWatch {
     }
 
     /**
-     * What the watch warns of now, or empty when it is quiet or the state is unreadable. Server side only: the state
+     * What the watch reads now, or empty when it is quiet or the state is unreadable. Server side only: the state
      * is not synced.
      */
-    public static Optional<State> warning(PodEntity pod) {
+    public static Optional<State> reading(PodEntity pod) {
         return Versioned.readable(pod, STATE).filter(state -> !state.isQuiet());
     }
 
-    /** Whether the pod warns of lava that comes down the shaft from above. */
+    /** Whether the watch reads lava that comes down the shaft from above. */
     static boolean lavaAbove(PodEntity pod) {
-        return warning(pod).filter(State::above).isPresent();
+        return reading(pod).filter(State::above).isPresent();
     }
 
     private static void afterTick(PodEntity pod) {
