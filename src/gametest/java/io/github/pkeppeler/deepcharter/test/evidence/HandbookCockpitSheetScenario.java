@@ -16,7 +16,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Evidence scenario "handbook-cockpit-sheet" (#1794): the Mole's cockpit sheet, whose legend says which values turn
- * red and why, at the default GUI (427 x 240) and the narrowest a GUI scale gives (320 x 240), every chapter in full.
+ * red and why, at the default GUI (427 x 240) and the narrowest a GUI scale gives (320 x 240), where the legend runs
+ * on to the next sheet, every chapter in full.
  */
 public class HandbookCockpitSheetScenario extends EvidenceScenario {
     private static final int[] WIDTHS = {427, 320};
@@ -67,6 +68,20 @@ public class HandbookCockpitSheetScenario extends EvidenceScenario {
                     frame(context);
                 }
                 screenshot(context, "handbook-cockpit-sheet-" + width);
+                if (width < WIDTHS[0]) {
+                    // The narrow sheet holds fewer lines, so the legend runs on to the next one: show where it ends.
+                    context.runOnClient(client -> {
+                        screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
+                        for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
+                            screen.tick();
+                        }
+                    });
+                    for (int frame = 0; frame < HOLD_FRAMES; frame++) {
+                        context.waitTicks(1);
+                        frame(context);
+                    }
+                    screenshot(context, "handbook-cockpit-sheet-" + width + "-next");
+                }
             }
             context.setScreen(() -> null);
         }
