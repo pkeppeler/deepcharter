@@ -150,6 +150,12 @@ public final class HangarTerminal {
                 : (int) Math.max(0, ARM_WINDOW_TICKS - (now - armed.at()));
     }
 
+    /** The refusal while a write-off is filed, with the whole minutes until it lands (#1769: write-off left it blank). */
+    private static Optional<Component> writingOff(MinecraftServer server, long due) {
+        long left = due - server.overworld().getGameTime();
+        return refuse("mole_writing_off", Math.max(1, (left + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE));
+    }
+
     private static Optional<Component> refuse(String reason, Object... args) {
         return Optional.of(Component.translatable("deepcharter.hangar.refusal." + reason, args));
     }
@@ -177,9 +183,9 @@ public final class HangarTerminal {
         ServerPlayer player = context.player();
         Optional<HangarData.Slot> held = data.get().slotOf(player.getUUID());
         if (held.isPresent()) {
-            if (held.get().writeOffDue().isPresent()) {
-                long left = held.get().writeOffDue().get() - server.overworld().getGameTime();
-                return refuse("mole_writing_off", Math.max(1, (left + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE));
+            Optional<Long> due = held.get().writeOffDue();
+            if (due.isPresent()) {
+                return writingOff(server, due.get());
             }
             return refuse(held.get().wrecked() ? "mole_wrecked" : "mole_held");
         }
@@ -345,8 +351,9 @@ public final class HangarTerminal {
         if (held.isEmpty()) {
             return refuse("no_mole");
         }
-        if (held.get().writeOffDue().isPresent()) {
-            return refuse("mole_writing_off");
+        Optional<Long> due = held.get().writeOffDue();
+        if (due.isPresent()) {
+            return writingOff(server, due.get());
         }
         if (!held.get().wrecked()) {
             return refuse("mole_not_wrecked");
@@ -466,6 +473,7 @@ public final class HangarTerminal {
         if (capped > 0) {
             line.append(Component.translatable("deepcharter.hangar.moved.capped", capped));
         }
+        // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back deepcharter.hangar.moved.capped
         context.player().sendOverlayMessage(line);
         return Optional.empty();
     }

@@ -148,6 +148,7 @@ public class Drifter extends Mob {
         if (!(level.getPlayerByUUID(noise.listener()) instanceof ServerPlayer person)) {
             return false;
         }
+        // action-bar: creature.deepcharter.drifter_pod creature.deepcharter.drifter_foot
         person.sendOverlayMessage(Component.translatable(
                 noise.pod() ? "creature.deepcharter.drifter_pod" : "creature.deepcharter.drifter_foot"));
         level.playSound(

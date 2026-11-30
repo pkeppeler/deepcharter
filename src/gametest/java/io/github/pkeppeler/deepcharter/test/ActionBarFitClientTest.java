@@ -12,12 +12,16 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
@@ -50,38 +54,71 @@ public class ActionBarFitClientTest implements FabricClientGameTest {
 
     private static List<String> problems(Minecraft client) {
         JsonObject lang = lang(client);
+        List<String[]> lines = listLines().stream().map(line -> line.split("\\s+", 2)).toList();
+        // A key with a line of its own, alone or in a composite, takes that line's arguments, not its glob's.
+        Set<String> ownLine = lines.stream()
+                .flatMap(fields -> Arrays.stream(fields[0].split("\\+")))
+                .filter(part -> !part.endsWith("*"))
+                .collect(Collectors.toSet());
         List<String> problems = new ArrayList<>();
-        for (String line : listLines()) {
-            String[] fields = line.split("\\s+", 2);
-            String entry = fields[0];
+        for (String[] fields : lines) {
             List<Component> arguments = fields.length < 2
                     ? List.of()
                     : Arrays.stream(fields[1].split("\\s+\\|\\s+"))
                             .map(ActionBarFitClientTest::argument)
                             .toList();
-            List<String> keys = lang.keySet().stream()
+            if (fields[0].contains("+")) {
+                composite(lang, fields[0], arguments).ifPresent(problems::add);
+                continue;
+            }
+            String entry = fields[0];
+            List<String> matched = lang.keySet().stream()
                     .filter(key -> entry.endsWith("*")
                             ? key.startsWith(entry.substring(0, entry.length() - 1))
                             : key.equals(entry))
                     .sorted()
                     .toList();
-            if (keys.isEmpty()) {
+            if (matched.isEmpty()) {
                 problems.add(entry + ": no lang key");
             }
+            List<String> keys = entry.endsWith("*")
+                    ? matched.stream().filter(key -> !ownLine.contains(key)).toList()
+                    : matched;
             for (String key : keys) {
                 int needed = argumentsNeeded(lang.get(key).getAsString());
                 if (needed > arguments.size()) {
                     problems.add(key + ": takes " + needed + " arguments, the list gives " + arguments.size());
                     continue;
                 }
-                Component text = Component.translatable(key, arguments.toArray());
-                int width = client.font.width(text);
-                if (width > FITS) {
-                    problems.add(key + ": " + width + " px, " + (width - FITS) + " over: \"" + text.getString() + "\"");
-                }
+                tooWide(key, Component.translatable(key, arguments.toArray())).ifPresent(problems::add);
             }
         }
         return problems;
+    }
+
+    /** {@code a+b+c}: {@code b} and {@code c} appended to {@code a}, each taking the next arguments it needs. */
+    private static Optional<String> composite(JsonObject lang, String entry, List<Component> arguments) {
+        MutableComponent text = Component.empty();
+        int next = 0;
+        for (String key : entry.split("\\+")) {
+            if (!lang.has(key)) {
+                return Optional.of(entry + ": no lang key " + key);
+            }
+            int needed = argumentsNeeded(lang.get(key).getAsString());
+            if (next + needed > arguments.size()) {
+                return Optional.of(entry + ": its keys take more arguments than the list gives");
+            }
+            text.append(Component.translatable(key, arguments.subList(next, next + needed).toArray()));
+            next += needed;
+        }
+        return tooWide(entry, text);
+    }
+
+    private static Optional<String> tooWide(String name, Component text) {
+        int width = Minecraft.getInstance().font.width(text);
+        return width > FITS
+                ? Optional.of(name + ": " + width + " px, " + (width - FITS) + " over: \"" + text.getString() + "\"")
+                : Optional.empty();
     }
 
     /** {@code @<key>} is that line translated, as the code passes a name; anything else is literal text. */

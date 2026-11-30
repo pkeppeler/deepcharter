@@ -72,6 +72,7 @@ public final class PartFitting {
         ComponentTrack track = unit.get();
         Optional<Refusal> refusal = check(serverPlayer, pod, track);
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.upgrade.fitting.refusal.*
             serverPlayer.sendOverlayMessage(refusal.get().message(track));
             return InteractionResult.FAIL;
         }

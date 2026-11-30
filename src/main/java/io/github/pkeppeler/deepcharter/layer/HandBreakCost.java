@@ -181,6 +181,7 @@ public final class HandBreakCost {
             level.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.7F, 0.9F);
         }
         if (ticks % tuning.messageTicks() == 1 && wear != HandBreak.Wear.FREE) {
+            // action-bar: deepcharter.layer.pod_only.burning deepcharter.layer.pod_only.destroying
             player.sendOverlayMessage(Component.translatable(
                     wear == HandBreak.Wear.SHARE
                             ? "deepcharter.layer.pod_only.burning"

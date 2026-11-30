@@ -236,6 +236,7 @@ public final class CaveIns {
     /** Tells each person on foot within the stretch of {@code feet} the line under {@code key}. */
     private static void tellNear(ServerLevel level, BlockPos feet, String key) {
         for (ServerPlayer player : underRoof(level, feet)) {
+            // action-bar: deepcharter.layer.cave_in_warn deepcharter.layer.cave_in_holds
             player.sendOverlayMessage(Component.translatable(key));
         }
     }

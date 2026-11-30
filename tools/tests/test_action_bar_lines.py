@@ -11,6 +11,9 @@ game's font against the narrowest GUI. This keeps that list honest, pure Python 
 - every key or entry a send names is a line of the list, and every line of the list is named by some send;
 - every key and glob matches a key in `src/lang/en_us/*.json`.
 
+A line of the list is `<entry>  <argument> | <argument>...`; an entry `a+b+c` is one line built by appending `b` and `c` to
+`a`, and it covers each of its keys.
+
 A marker is not judged: whoever adds an indirect send lists the keys that can reach it, and a reviewer checks them.
 """
 import json
@@ -94,9 +97,15 @@ def sends(root: Path) -> list[tuple[str, list[str]]]:
     return found
 
 
+def covers(pattern: str, name: str) -> bool:
+    """Whether a key or glob covers a name; a name that is itself a glob is covered only by the same glob."""
+    return pattern == name or ("*" in pattern and "*" not in name and fnmatchcase(name, pattern))
+
+
 def problems(root: Path) -> list[str]:
     keys = lang_keys(root)
     entries = list_entries(root)
+    parts = [part for entry in entries for part in entry.split("+")]
     found: list[str] = []
     named: set[str] = set()
     for where, names in sends(root):
@@ -104,12 +113,13 @@ def problems(root: Path) -> list[str]:
             found.append(f"{where}: sends a line the gate cannot read; add `// action-bar: <key or prefix.*>...`")
         for name in names:
             named.add(name)
-            if name not in entries and not any(fnmatchcase(name, entry) for entry in entries if "*" in entry):
+            if not any(covers(part, name) for part in parts):
                 found.append(f"{where}: {name} is not in {LIST}; add a line for it with representative arguments")
     for entry in entries:
-        if not any(fnmatchcase(key, entry) for key in keys):
-            found.append(f"{LIST}: {entry} matches no lang key")
-        used = entry in named or ("*" in entry and any(fnmatchcase(name, entry) for name in named))
+        for part in entry.split("+"):
+            if not any(fnmatchcase(key, part) for key in keys):
+                found.append(f"{LIST}: {part} matches no lang key")
+        used = any(covers(name, part) or covers(part, name) for part in entry.split("+") for name in named)
         if not used:
             found.append(f"{LIST}: {entry} is sent by no action-bar call; remove it")
     if len(set(entries)) != len(entries):
@@ -177,6 +187,16 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(
             [f"{LIST}: b.* matches no lang key", f"{LIST}: b.* is sent by no action-bar call; remove it"],
             problems(self.root))
+
+    def test_a_composite_line_covers_its_keys(self):
+        self.java('void f() {\n  p.sendOverlayMessage(r); // action-bar: a.one a.refusal.x\n}')
+        self.write(str(LIST), "a.one+a.refusal.x  3\n")
+        self.assertEqual([], problems(self.root))
+
+    def test_a_key_line_under_a_sent_glob_is_used(self):
+        self.java('void f() {\n  p.sendOverlayMessage(r); // action-bar: a.refusal.*\n}')
+        self.write(str(LIST), "a.refusal.*\na.refusal.x  3\n")
+        self.assertEqual([], problems(self.root))
 
     def test_chat_messages_are_not_action_bar_sends(self):
         self.java('void f() { p.displayClientMessage(Component.translatable("a.one"), false); }')

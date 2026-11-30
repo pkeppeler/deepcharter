@@ -204,6 +204,7 @@ public final class PodMenu extends SlottedMenu {
                 return InteractionResult.PASS;
             }
             if (user instanceof ServerPlayer server) {
+                // action-bar: deepcharter.pod.screen.refusal.gone deepcharter.pod.screen.refusal.not_yours
                 open(server, target).ifPresent(server::sendOverlayMessage);
             }
             return InteractionResult.SUCCESS;

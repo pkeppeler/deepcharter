@@ -45,6 +45,7 @@ public final class PodCues {
         Component message = Component.translatable(messageKey, shown);
         for (Entity rider : riders) {
             if (rider instanceof ServerPlayer player) {
+                // action-bar: deepcharter.pod.hard_landing deepcharter.ore.gas_blast
                 player.sendOverlayMessage(message);
             }
         }
