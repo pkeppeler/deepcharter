@@ -150,6 +150,16 @@ public final class HangarTerminal {
                 : (int) Math.max(0, ARM_WINDOW_TICKS - (now - armed.at()));
     }
 
+    /** The refusal while a write-off is filed, with the whole minutes left (#1769: the write-off left them blank). */
+    private static Optional<Component> writingOff(MinecraftServer server, long due) {
+        return refuse("mole_writing_off", minutesLeft(due, server.overworld().getGameTime()));
+    }
+
+    /** The minutes a filed write-off has left at {@code now}, rounded up, and never under 1. */
+    public static long minutesLeft(long due, long now) {
+        return Math.max(1, (due - now + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE);
+    }
+
     private static Optional<Component> refuse(String reason, Object... args) {
         return Optional.of(Component.translatable("deepcharter.hangar.refusal." + reason, args));
     }
@@ -177,9 +187,9 @@ public final class HangarTerminal {
         ServerPlayer player = context.player();
         Optional<HangarData.Slot> held = data.get().slotOf(player.getUUID());
         if (held.isPresent()) {
-            if (held.get().writeOffDue().isPresent()) {
-                long left = held.get().writeOffDue().get() - server.overworld().getGameTime();
-                return refuse("mole_writing_off", Math.max(1, (left + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE));
+            Optional<Long> due = held.get().writeOffDue();
+            if (due.isPresent()) {
+                return writingOff(server, due.get());
             }
             return refuse(held.get().wrecked() ? "mole_wrecked" : "mole_held");
         }
@@ -345,8 +355,9 @@ public final class HangarTerminal {
         if (held.isEmpty()) {
             return refuse("no_mole");
         }
-        if (held.get().writeOffDue().isPresent()) {
-            return refuse("mole_writing_off");
+        Optional<Long> due = held.get().writeOffDue();
+        if (due.isPresent()) {
+            return writingOff(server, due.get());
         }
         if (!held.get().wrecked()) {
             return refuse("mole_not_wrecked");
@@ -461,11 +472,12 @@ public final class HangarTerminal {
         MutableComponent line = Component.translatable("deepcharter.hangar.moved", parts(moved.size()), toSerial);
         long back = moved.stream().filter(move -> move.displaced().isPresent()).count();
         if (back > 0) {
-            line.append(Component.translatable("deepcharter.hangar.moved.back", back, fromSerial));
+            line.append(Component.translatable("deepcharter.hangar.moved.back", back));
         }
         if (capped > 0) {
             line.append(Component.translatable("deepcharter.hangar.moved.capped", capped));
         }
+        // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back deepcharter.hangar.moved.capped
         context.player().sendOverlayMessage(line);
         return Optional.empty();
     }

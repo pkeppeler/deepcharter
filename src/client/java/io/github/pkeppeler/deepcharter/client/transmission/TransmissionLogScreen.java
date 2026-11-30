@@ -142,8 +142,13 @@ public final class TransmissionLogScreen extends CrtScreen {
         }
         scroll.beginLayout();
         int first = scroll.first();
-        int width = contentWidth(MARGIN);
-        for (int i = first; i < Math.min(entries.size(), first + visibleRows()); i++) {
+        // A list that scrolls keeps the room for its bar at the right of the rows (#1616).
+        int barWidth = CrtTuning.current().scrollBarWidth();
+        int width = contentWidth(MARGIN) - (scroll.scrolls() ? barWidth + ROW_GAP : 0);
+        int shownRows = Math.min(entries.size() - first, visibleRows());
+        scroll.placeBar(
+                contentRight(MARGIN) - barWidth, listTop(), listTop() + shownRows * (ROW_HEIGHT + ROW_GAP) - ROW_GAP);
+        for (int i = first; i < first + shownRows; i++) {
             int index = i;
             Transmission transmission = entries.get(i);
             String label = String.format(Locale.ROOT, "%02d  %s", i + 1, when(transmission));
@@ -234,7 +239,7 @@ public final class TransmissionLogScreen extends CrtScreen {
                         more,
                         contentRight(MARGIN) - CrtText.width(font, more),
                         y + step(),
-                        tuning.dimColor());
+                        tuning.phosphorColor());
             }
         }
         scroll.hint()
@@ -244,7 +249,7 @@ public final class TransmissionLogScreen extends CrtScreen {
                         hint,
                         left + 2 * (BUTTON_WIDTH + GAP),
                         buttonY() + (BUTTON_HEIGHT - font.lineHeight) / 2,
-                        tuning.dimColor()));
+                        tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
@@ -267,6 +272,11 @@ public final class TransmissionLogScreen extends CrtScreen {
             return true;
         }
         return scroll.mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    protected Optional<ScrollList> scrolledList() {
+        return Optional.of(scroll);
     }
 
     @Override

@@ -29,10 +29,14 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -393,8 +397,85 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         client -> crowded.orderLines().getFirst().equals("ORDERS  " + (pages - 1) + "/" + pages),
                         client -> "order lines " + crowded.orderLines());
             }
+            withdrawListFits(context, processor);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #1616: every ore in the cargo, more than the withdraw list shows, so it scrolls and takes its bar. At 427 and at
+     * 320 by 240, at every scroll position, no row's ore and count runs under a button, and no drawn line touches
+     * another, and the heading, which wraps to three lines at 320, ends above the first row; and the buttons read the
+     * same at every scroll position.
+     */
+    private static void withdrawListFits(ClientGameTestContext context, BlockPos processor) {
+        TerminalView everyOre = new TerminalView(
+                processor,
+                TerminalTypes.ORE_PROCESSOR.id(),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(true, List.of()),
+                        Arrays.stream(OreType.values())
+                                .map(ore -> new ProcessorView.Hold(ore, 9999))
+                                .toList(),
+                        WIDEST_BRICKS)),
+                List.of(),
+                PodChoice.NONE);
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            String when = "the withdraw list of every ore at " + size[0] + " by " + size[1];
+            context.setScreen(() -> new OreProcessorScreen(everyOre));
+            OreProcessorScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+            context.runOnClient(client -> screen.resize(size[0], size[1]));
+            context.clickScreenButton("WITHDRAW ORE");
+            ClientWait.until(context, "the withdraw list", client -> screen.withdrawing());
+            require(context.computeOnClient(client -> screen.scrollBar().isPresent()), when + ": the list scrolls");
+            ClientChecks.requireNone(when, context.computeOnClient(client -> {
+                Set<String> wordings = new LinkedHashSet<>();
+                for (int first = 0; first < OreType.values().length; first++) {
+                    ScreenScroll.scrollTo(screen, first);
+                    Optional<String> problem = withdrawRowsProblem(screen);
+                    if (problem.isPresent()) {
+                        return Optional.of("scrolled to row " + first + ": " + problem.get());
+                    }
+                    wordings.add(ClientChecks.buttons(screen).stream()
+                            .map(ClientChecks::labelOf)
+                            .toList()
+                            .toString());
+                }
+                // The wording is chosen for the whole list, so scrolling never changes a button's label.
+                return wordings.size() == 1
+                        ? Optional.<String>empty()
+                        : Optional.of("the button labels change as the list scrolls: " + wordings);
+            }));
+        }
+    }
+
+    /** No drawn line is under a button or touches another drawn line. Client thread. */
+    private static Optional<String> withdrawRowsProblem(OreProcessorScreen screen) {
+        List<Button> buttons = ClientChecks.buttons(screen);
+        List<DrawnText.Drawn> drawn = DrawnText.of(screen, -1, -1);
+        // The rows start under the heading: a line that starts above the first row ends above it, wherever it sits
+        // across the screen.
+        int firstRow = buttons.stream().mapToInt(Button::getY).min().orElseThrow();
+        for (DrawnText.Drawn line : drawn) {
+            if (line.box().y() < firstRow && line.box().bottom() > firstRow) {
+                return Optional.of("'" + line.shortText() + "' ends at "
+                        + line.box().bottom() + ", below where the first row starts at " + firstRow);
+            }
+        }
+        for (DrawnText.Drawn line : drawn) {
+            for (Button button : buttons) {
+                if (ClientChecks.overlaps(line.box(), ClientChecks.Box.of(button))) {
+                    return Optional.of("'" + line.shortText() + "' runs under " + ClientChecks.labelOf(button));
+                }
+            }
+            for (DrawnText.Drawn other : drawn) {
+                if (other != line && ClientChecks.overlaps(line.box(), other.box())) {
+                    return Optional.of("'" + line.shortText() + "' touches '" + other.shortText() + "'");
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private static int carriedBronzium(TestSingleplayerContext singleplayer) {

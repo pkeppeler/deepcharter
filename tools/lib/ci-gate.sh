@@ -68,8 +68,19 @@ check_ci_gate() {
   # unexpanded template name, `client-gametest-shard ${{ matrix.shard }}` or `build-shard ${{ matrix.shard }}`: no real shard
   # run ever supersedes it, so only those names are dropped, not read as a failed check (any other check keeps its verdict).
   # The aggregates `client-gametest` and `build` still have to pass.
+  # A cancelled run is dropped when a later-created run of the same name (a higher id) is neither skipped nor cancelled:
+  # two runs of one workflow on one head (a push and a label event a second apart) leave the older cancelled by the
+  # concurrency group, and GitHub stamps the cancelled job with a start time at its cancellation, so by time it sorts
+  # newest and would read as red while the surviving run decides (#1754). A cancelled run with the highest id still refuses.
+  # Check runs do not name their workflow, so this keys on the check name, like the newest-run pick below: the check names
+  # the gate requires (build, tool-tests, client-gametest and their shards, build-checks) are each one workflow's. `compile`
+  # is shared (CI, Client tests, Record evidence) and required by none; a cancelled one beside a newer live one of another
+  # workflow is dropped, which the newest-run pick already did when the live one started later.
   # shellcheck disable=SC2016 # a literal template, not an expansion
-  checks_full=$(grep $'\t' <<<"$run_lines" | grep -vF -e 'client-gametest-shard ${{' -e 'build-shard ${{' | LC_ALL=C sort -t $'\t' -k1,1 -k2,2 -k3,3n | awk -F'\t' '
+  checks_full=$(grep $'\t' <<<"$run_lines" | grep -vF -e 'client-gametest-shard ${{' -e 'build-shard ${{' | awk -F'\t' '
+    { row[NR] = $0; name[NR] = $1; id[NR] = $3 + 0; s[NR] = ($4 == "completed") ? $5 : $4
+      if (s[NR] != "skipped" && s[NR] != "cancelled" && id[NR] > live[$1]) live[$1] = id[NR] }
+    END { for (i = 1; i <= NR; i++) if (!(s[i] == "cancelled" && id[i] < live[name[i]])) print row[i] }' | LC_ALL=C sort -t $'\t' -k1,1 -k2,2 -k3,3n | awk -F'\t' '
     function flush() {
       if (name == "") return
       print (state == "" ? "skipping" : state == "success" ? "pass" : state) "\t" name "\t" id

@@ -120,6 +120,7 @@ public final class FlueScrape {
                 scraper.isAlive() && scraper.level() == pod.level() && Terminals.inReach(scraper, state.station());
         if (!here || !Terminals.isParkedAt(pod, state.station())) {
             stop(pod);
+            // action-bar: message.deepcharter.repair.scrape_pod_left message.deepcharter.repair.scrape_left
             scraper.sendOverlayMessage(Component.translatable(
                     here ? "message.deepcharter.repair.scrape_pod_left" : "message.deepcharter.repair.scrape_left"));
             return;

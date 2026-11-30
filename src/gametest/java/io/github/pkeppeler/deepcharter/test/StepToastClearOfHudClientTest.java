@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
 import io.github.pkeppeler.deepcharter.client.layer.BreachHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
-import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
@@ -427,11 +426,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                         font,
                         ribbon,
                         look,
-                        CockpitHud.rows(
-                                pod,
-                                CockpitReading.of(pod, CockpitHud.heat()),
-                                look,
-                                PodStatusHud.readout(player, pod)),
+                        CockpitHud.rows(pod, look, PodStatusHud.readout(player, pod)),
                         SeatedHotbar.slots(client, width, height),
                         width,
                         height);

@@ -269,6 +269,20 @@ public final class Terminals {
                 .run(new TerminalAction.Context(
                         server, player, access.charter(), access.type(), pos.immutable(), args));
         if (refusal.isPresent()) {
+            // action-bar: deepcharter.charter.refusal.* deepcharter.hangar.refusal.* deepcharter.upgrade.refusal.*
+            // action-bar: deepcharter.market.refusal.* message.deepcharter.outpost.unreadable
+            // action-bar: message.deepcharter.outpost.not_yours message.deepcharter.outpost.closed
+            // action-bar: message.deepcharter.repair.bad_amount message.deepcharter.repair.no_pod
+            // action-bar: message.deepcharter.repair.wreck message.deepcharter.repair.hull_full
+            // action-bar: message.deepcharter.repair.engine_clean message.deepcharter.repair.engine_unreadable
+            // action-bar: message.deepcharter.repair.service_cannot_pay message.deepcharter.repair.scrape_not_limp
+            // action-bar: message.deepcharter.repair.scrape_running message.deepcharter.repair.unknown_item
+            // action-bar: message.deepcharter.repair.no_room message.deepcharter.suit.unknown_track
+            // action-bar: message.deepcharter.suit.tracks_unreadable message.deepcharter.suit.already_fitted
+            // action-bar: message.deepcharter.suit.top_tier message.deepcharter.suit.not_next
+            // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod
+            // action-bar: message.deepcharter.fuel.tank_full message.deepcharter.fuel.no_room
+            // action-bar: message.deepcharter.fuel.cannot_pay
             player.sendOverlayMessage(refusal.get());
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }
@@ -278,6 +292,7 @@ public final class Terminals {
     static Optional<TerminalRefusal> refuse(ServerPlayer player, TerminalRefusal refusal) {
         // An action refused by its own handler has told the player already.
         if (refusal != TerminalRefusal.ACTION_REFUSED) {
+            // action-bar: deepcharter.terminal.refusal.*
             player.sendOverlayMessage(refusal.message());
         }
         TerminalEvents.REFUSED.invoker().onRefused(player, refusal);

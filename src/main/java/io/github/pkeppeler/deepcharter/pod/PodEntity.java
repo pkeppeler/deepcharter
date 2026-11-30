@@ -334,6 +334,7 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
     @Override
     public void openCustomInventoryScreen(Player player) {
         if (player instanceof ServerPlayer server) {
+            // action-bar: deepcharter.pod.screen.refusal.gone deepcharter.pod.screen.refusal.not_yours
             PodMenu.open(server, this).ifPresent(server::sendOverlayMessage);
         }
     }

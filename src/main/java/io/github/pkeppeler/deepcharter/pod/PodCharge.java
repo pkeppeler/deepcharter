@@ -165,6 +165,7 @@ public final class PodCharge {
         level.playSound(
                 null, pod.getX(), pod.getY(), pod.getZ(), DeepSound.DRILL_DYNAMITE.event(), SoundSource.PLAYERS);
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+            // action-bar: message.deepcharter.repair.charge_set message.deepcharter.repair.charge_set_sideways
             pilot.sendOverlayMessage(Component.translatable(
                     site.facing() == Direction.DOWN
                             ? "message.deepcharter.repair.charge_set"

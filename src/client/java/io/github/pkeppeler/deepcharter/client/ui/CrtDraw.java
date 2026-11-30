@@ -194,4 +194,46 @@ public final class CrtDraw {
                     color);
         }
     }
+
+    /**
+     * A list's scroll bar ({@link ScrollList#placeBar}): the outline in the dim colour, the thumb filled in phosphor,
+     * and an arrow in each end cell, in phosphor while rows are hidden past that end and dim once it is reached.
+     */
+    static void scrollBar(GuiGraphicsExtractor graphics, ScrollList.Bar bar, boolean moreAbove, boolean moreBelow) {
+        CrtTuning tuning = CrtTuning.current();
+        int dim = PanelLook.dimText(tuning.dimColor());
+        graphics.fill(bar.left(), bar.top(), bar.right(), bar.bottom(), tuning.backgroundColor());
+        border(graphics, bar.left(), bar.top(), bar.right(), bar.bottom(), dim);
+        graphics.fill(bar.left(), bar.trackTop() - 1, bar.right(), bar.trackTop(), dim);
+        graphics.fill(bar.left(), bar.trackBottom(), bar.right(), bar.trackBottom() + 1, dim);
+        graphics.fill(bar.left() + 1, bar.thumbTop(), bar.right() - 1, bar.thumbBottom(), tuning.phosphorColor());
+        arrow(
+                graphics,
+                bar.left(),
+                bar.top(),
+                bar.right() - bar.left(),
+                true,
+                moreAbove ? tuning.phosphorColor() : dim);
+        arrow(
+                graphics,
+                bar.left(),
+                bar.trackBottom(),
+                bar.right() - bar.left(),
+                false,
+                moreBelow ? tuning.phosphorColor() : dim);
+    }
+
+    /**
+     * A triangle pointing up or down, centred in the {@code size} square cell at {@code x}, {@code y}, inside its
+     * outline.
+     */
+    private static void arrow(GuiGraphicsExtractor graphics, int x, int y, int size, boolean up, int color) {
+        int rows = Math.max(1, (size - 1) / 2);
+        int top = y + (size - rows) / 2;
+        for (int row = 0; row < rows; row++) {
+            int half = up ? row : rows - 1 - row;
+            int centre = x + size / 2;
+            graphics.fill(centre - half, top + row, centre + half + 1, top + row + 1, color);
+        }
+    }
 }

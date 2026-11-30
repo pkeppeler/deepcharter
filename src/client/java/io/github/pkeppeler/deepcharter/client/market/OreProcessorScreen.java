@@ -56,6 +56,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private static final int CLOSE_WIDTH = 90;
     /** The width of each of the three amount buttons of an ore row, which sit at the right edge with the ore's name and count to their left. */
     private static final int AMOUNT_WIDTH = 56;
+    /** The amount buttons' width with their short wording, for a row whose ore and count need the room. */
+    private static final int AMOUNT_SHORT_WIDTH = 36;
 
     private static final int PAGER_WIDTH = 24;
     /** The space kept between the order rows and what is above and below them. */
@@ -81,6 +83,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private final List<ProcessorView.Hold> listedHolds = new ArrayList<>();
 
     private final List<Integer> holdRows = new ArrayList<>();
+    /** The key of the withdraw rows' ore and count line, as the last layout chose it to fit. */
+    private String rowKey = "screen.deepcharter.processor.withdraw_row";
+
     private final ScrollList holds = new ScrollList(
             "screen.deepcharter.processor.withdraw_scroll",
             () -> cargo().size(),
@@ -248,9 +253,67 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return Math.max(1, (contentBottom(MARGIN) - BUTTON_HEIGHT - GAP - holdsTop()) / (BUTTON_HEIGHT + GAP));
     }
 
-    /** The y of the first ore row, under the heading and the one line that says what the list does. */
+    /** The y of the first ore row, under the heading that says what the list does, however many lines it wraps to. */
     private int holdsTop() {
-        return underHeader() + 2 * (font.lineHeight + CrtTuning.current().lineSpacing()) + GAP;
+        int headingLines = CrtText.wrap(
+                        font,
+                        Component.translatable("screen.deepcharter.processor.withdraw_heading")
+                                .getString(),
+                        contentWidth(MARGIN))
+                .size();
+        return underHeader()
+                + headingLines * (font.lineHeight + CrtTuning.current().lineSpacing())
+                + GAP;
+    }
+
+    /** The wording of every row: the amount buttons' width and label keys, and the key of the ore and count line. */
+    private record Amounts(int width, String one, String ten, String all, String row) {
+        static final List<Amounts> WIDEST_FIRST = List.of(
+                new Amounts(
+                        AMOUNT_WIDTH,
+                        "screen.deepcharter.processor.withdraw_one",
+                        "screen.deepcharter.processor.withdraw_ten",
+                        "screen.deepcharter.processor.withdraw_all",
+                        "screen.deepcharter.processor.withdraw_row"),
+                new Amounts(
+                        AMOUNT_SHORT_WIDTH,
+                        "screen.deepcharter.processor.withdraw_one_short",
+                        "screen.deepcharter.processor.withdraw_ten_short",
+                        "screen.deepcharter.processor.withdraw_all_short",
+                        "screen.deepcharter.processor.withdraw_row"),
+                new Amounts(
+                        AMOUNT_SHORT_WIDTH,
+                        "screen.deepcharter.processor.withdraw_one_short",
+                        "screen.deepcharter.processor.withdraw_ten_short",
+                        "screen.deepcharter.processor.withdraw_all_short",
+                        "screen.deepcharter.processor.withdraw_row_short"));
+    }
+
+    /**
+     * The first wording, longest first, under which the ore and count of every row in the list fit left of the
+     * buttons: the count is what the player reads the row for. Long buttons (TAKE ONE), then short ones (ONE), then
+     * also the row without "IN CARGO", which the heading already says. The last is used even if a row still does not
+     * fit.
+     */
+    private Amounts amounts(List<ProcessorView.Hold> rows, int right) {
+        for (Amounts wording : Amounts.WIDEST_FIRST) {
+            int room = right - 3 * wording.width() - 2 * GAP - GAP - contentLeft(MARGIN);
+            if (rows.stream().allMatch(hold -> CrtText.width(font, rowLabel(hold, wording.row())) <= room)) {
+                return wording;
+            }
+        }
+        return Amounts.WIDEST_FIRST.getLast();
+    }
+
+    /** A row's ore and its count in the cargo, as drawn left of its buttons, in the wording {@code key}. */
+    private static String rowLabel(ProcessorView.Hold hold, String key) {
+        return Component.translatable(
+                        key,
+                        Component.translatable(OreRegistry.item(hold.ore()).getDescriptionId())
+                                .getString()
+                                .toUpperCase(Locale.ROOT),
+                        hold.count())
+                .getString();
     }
 
     /** The withdraw list: a row for each ore the parked pods hold, with the three amounts, and BACK. */
@@ -269,32 +332,40 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         holds.beginLayout();
         List<ProcessorView.Hold> all = cargo();
         int shown = Math.min(holdsPerPage(), all.size() - holds.first());
+        // A list that scrolls keeps the room for its bar at the right of the rows (#1616).
+        int barWidth = CrtTuning.current().scrollBarWidth();
+        int barRoom = holds.scrolls() ? barWidth + GAP : 0;
+        holds.placeBar(contentRight(MARGIN) - barWidth, holdsTop(), holdsTop() + shown * (BUTTON_HEIGHT + GAP) - GAP);
+        // Chosen over every row, not the ones shown, so the wording holds still while the list scrolls.
+        Amounts amounts = amounts(all, contentRight(MARGIN) - barRoom);
+        rowKey = amounts.row();
+        int width = amounts.width();
         for (int row = 0; row < shown; row++) {
             ProcessorView.Hold hold = all.get(holds.first() + row);
             int y = holdsTop() + row * (BUTTON_HEIGHT + GAP);
             listedHolds.add(hold);
             holdRows.add(y);
-            int x = contentRight(MARGIN) - 3 * AMOUNT_WIDTH - 2 * GAP;
+            int x = contentRight(MARGIN) - barRoom - 3 * width - 2 * GAP;
             addRenderableWidget(holds.shown(new CrtButton(
                     x,
                     y,
-                    AMOUNT_WIDTH,
+                    width,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.processor.withdraw_one"),
+                    Component.translatable(amounts.one()),
                     button -> withdraw(hold.ore(), 1))));
             addRenderableWidget(new CrtButton(
-                    x + AMOUNT_WIDTH + GAP,
+                    x + width + GAP,
                     y,
-                    AMOUNT_WIDTH,
+                    width,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.processor.withdraw_ten"),
+                    Component.translatable(amounts.ten()),
                     button -> withdraw(hold.ore(), 10)));
             addRenderableWidget(new CrtButton(
-                    x + 2 * (AMOUNT_WIDTH + GAP),
+                    x + 2 * (width + GAP),
                     y,
-                    AMOUNT_WIDTH,
+                    width,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.processor.withdraw_all"),
+                    Component.translatable(amounts.all()),
                     button -> withdraw(hold.ore(), hold.count())));
         }
     }
@@ -316,13 +387,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                     .getString());
         }
         for (ProcessorView.Hold hold : listedHolds) {
-            lines.add(Component.translatable(
-                            "screen.deepcharter.processor.withdraw_row",
-                            Component.translatable(OreRegistry.item(hold.ore()).getDescriptionId())
-                                    .getString()
-                                    .toUpperCase(Locale.ROOT),
-                            hold.count())
-                    .getString());
+            lines.add(rowLabel(hold, rowKey));
         }
         return lines;
     }
@@ -335,6 +400,11 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return (withdrawing() && holds.mouseScrolled(scrollY)) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    protected Optional<ScrollList> scrolledList() {
+        return withdrawing() ? Optional.of(holds) : Optional.empty();
     }
 
     @Override

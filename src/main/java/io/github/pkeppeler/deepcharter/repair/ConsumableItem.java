@@ -53,6 +53,20 @@ public final class ConsumableItem extends Item {
     /** Uses up one of {@code stack} after a use that worked, or shows the refusal and keeps it. */
     private static InteractionResult settle(ServerPlayer server, ItemStack stack, Optional<Component> refusal) {
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.repair.not_piloting message.deepcharter.repair.charge_hand_aim
+            // action-bar: message.deepcharter.repair.wreck message.deepcharter.repair.tank_full
+            // action-bar: message.deepcharter.repair.hull_full message.deepcharter.repair.teleport_blocked
+            // action-bar: message.deepcharter.repair.cargo_unreadable message.deepcharter.repair.charge_burning
+            // action-bar: message.deepcharter.repair.charge_not_square
+            // action-bar: message.deepcharter.repair.charge_no_company_rock
+            // action-bar: message.deepcharter.repair.charge_opens_lava message.deepcharter.repair.charge_hull_low
+            // action-bar: message.deepcharter.repair.charge_hull_low_sideways
+            // action-bar: message.deepcharter.repair.charge_hull_low_dropped message.deepcharter.repair.throw_from_seat
+            // action-bar: message.deepcharter.repair.charge_hand_ceiling
+            // action-bar: message.deepcharter.repair.charge_no_company_rock_hand
+            // action-bar: message.deepcharter.repair.charge_opens_lava_hand
+            // action-bar: message.deepcharter.repair.charge_no_rock_hand message.deepcharter.suit.reserve_unreadable
+            // action-bar: message.deepcharter.suit.full message.deepcharter.suit.refilling
             server.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }

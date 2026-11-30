@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class CrtButton extends Button implements PanelButton {
     private boolean marked;
+    private boolean selected;
     private Optional<Component> about = Optional.empty();
 
     public CrtButton(int x, int y, int width, int height, Component label, OnPress onPress) {
@@ -27,6 +28,15 @@ public final class CrtButton extends Button implements PanelButton {
      */
     public CrtButton marked(boolean marked) {
         this.marked = marked;
+        return this;
+    }
+
+    /**
+     * Draws this button as the selected one of a row of tabs: lit on the machine panel, and on the plain CRT inverted,
+     * a phosphor face with dark letters, so it reads apart from a lit row or the button under the cursor (#1617).
+     */
+    public CrtButton selected(boolean selected) {
+        this.selected = selected;
         return this;
     }
 
@@ -50,7 +60,7 @@ public final class CrtButton extends Button implements PanelButton {
     @Override
     protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         CrtTuning tuning = CrtTuning.current();
-        boolean lit = (isHoveredOrFocused() || marked) && active;
+        boolean lit = (isHoveredOrFocused() || marked || selected) && active;
         Font font = Minecraft.getInstance().font;
         PanelLook panel = PanelLook.current();
         Screen drawn = PanelLook.drawnScreen();
@@ -70,6 +80,18 @@ public final class CrtButton extends Button implements PanelButton {
             int y = getY() + (getHeight() - font.lineHeight) / 2 + tuning.buttonLabelOffset();
             int ink = panel.labelColor(active, lit);
             graphics.text(font, CrtText.of(text), x, y, ink, false);
+            return;
+        }
+        if (selected) {
+            graphics.fill(getX(), getY(), getRight(), getBottom(), tuning.phosphorColor());
+            String label = getMessage().getString();
+            graphics.text(
+                    font,
+                    Component.literal(label),
+                    getX() + (getWidth() - font.width(label)) / 2,
+                    getY() + (getHeight() - font.lineHeight) / 2 + tuning.buttonLabelOffset(),
+                    tuning.backgroundColor(),
+                    false);
             return;
         }
         graphics.fill(

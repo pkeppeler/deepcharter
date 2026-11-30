@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
-import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
@@ -65,7 +64,7 @@ public final class PodReadout {
                     client.font,
                     cockpit.ribbon(),
                     cockpit,
-                    CockpitHud.rows(pod, CockpitReading.of(pod, 0), cockpit, readout),
+                    CockpitHud.rows(pod, cockpit, readout),
                     cockpit.minGuiWidth(),
                     240);
             if (plate.left() < 0 || plate.left() + plate.width() > cockpit.minGuiWidth()) {

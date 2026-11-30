@@ -296,6 +296,7 @@ public final class PodLining {
 
     private static void stop(PodEntity pod, ServerPlayer pilot, State state, String messageKey) {
         modify(pod, State::stopped);
+        // action-bar: deepcharter.pod.lining.stopped deepcharter.pod.lining.done
         pilot.sendOverlayMessage(Component.translatable(messageKey, state.used(), available(pod, pilot, state)));
     }
 

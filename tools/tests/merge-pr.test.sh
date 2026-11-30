@@ -214,13 +214,13 @@ chmod +x "$work/bin/"*
 # (name, start time, id, status, conclusion). state is a conclusion, or
 # in_progress/queued for a run that has not finished. A higher id is a newer run.
 runs() {
-  local spec n i st status concl
+  local spec n i st id status concl
   for spec in "$@"; do
-    IFS=: read -r n i st <<<"$spec"
+    IFS=: read -r n i st id <<<"$spec"
     status=completed
     concl=$st
     if [[ $st == in_progress || $st == queued ]]; then status=$st; concl=; fi
-    printf '%s\t2026-01-01T00:00:%02dZ\t%s\t%s\t%s\n' "$n" "$i" "$i" "$status" "$concl"
+    printf '%s\t2026-01-01T00:00:%02dZ\t%s\t%s\t%s\n' "$n" "$i" "${id:-$i}" "$status" "$concl"
   done
 }
 
@@ -668,6 +668,19 @@ refusal "newer skipped run listed first" "lint (newest non-skipped run: failure)
   "STUB_RUNS=$(runs lint:2:skipped lint:1:failure)"
 refusal "newer failure after success" "lint (newest non-skipped run: failure)" \
   "STUB_RUNS=$(runs lint:1:success lint:2:failure)"
+# #1754: two runs of one workflow on one head; the concurrency group cancels the older. GitHub stamps the cancelled job
+# with a start time at its cancellation, so it sorts newest by time, yet a later-created (higher id) run of the same
+# name supersedes it: the gate judges the survivor (waits while it runs, passes when it passes).
+refusal "a concurrency-cancelled duplicate waits on the surviving run" "client-changes (newest non-skipped run: in_progress)" \
+  "STUB_RUNS=$(runs build:1:success tool-tests:1:success client-changes:9:cancelled:20 client-changes:5:in_progress:21)"
+run_script "STUB_RUNS=$(runs build:1:success tool-tests:1:success client-changes:9:cancelled:20 client-changes:5:success:21)"
+exited "a concurrency-cancelled duplicate beside a passing survivor merges" 0
+refusal "a cancelled run with the highest id still refuses" "client-changes (newest non-skipped run: cancelled)" \
+  "STUB_RUNS=$(runs build:1:success tool-tests:1:success client-changes:5:success:20 client-changes:9:cancelled:21)"
+refusal "a cancelled run beside a newer failure refuses on the failure" "client-changes (newest non-skipped run: failure)" \
+  "STUB_RUNS=$(runs build:1:success tool-tests:1:success client-changes:9:cancelled:20 client-changes:5:failure:21)"
+refusal "a cancelled run superseded only by a skipped run still refuses" "client-changes (newest non-skipped run: cancelled)" \
+  "STUB_RUNS=$(runs build:1:success tool-tests:1:success client-changes:5:cancelled:20 client-changes:3:skipped:21)"
 run_script "STUB_RUNS=$(runs build:1:success tool-tests:1:success lint:1:failure lint:2:success lint:3:skipped)"
 exited "failed run then newer success merges" 0
 merged_via_rest "merge after re-run"

@@ -37,6 +37,7 @@ public final class TransmissionLogKeys {
                     continue;
                 }
                 if (client.gui.screen() != null) {
+                    // action-bar: deepcharter.transmission.log_screen_open
                     player.sendOverlayMessage(Component.translatable(SCREEN_OPEN));
                 } else if (!ClientPlayNetworking.canSend(TransmissionLogRequest.TYPE)) {
                     player.sendOverlayMessage(Component.translatable("deepcharter.transmission.log_unavailable"));
@@ -50,6 +51,7 @@ public final class TransmissionLogKeys {
                 context.client().gui.setScreen(new TransmissionLogScreen(payload));
             } else {
                 // A screen opened while the answer was on its way: it stays, and the player is told why no log came.
+                // action-bar: deepcharter.transmission.log_screen_open
                 context.player().sendOverlayMessage(Component.translatable(SCREEN_OPEN));
             }
         });

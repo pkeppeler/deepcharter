@@ -110,6 +110,8 @@ public final class ReserveTank {
         }
         Optional<Component> refusal = refusal(serverPlayer, pod);
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.fuel.reserve_unreadable message.deepcharter.fuel.reserve_fitted
+            // action-bar: message.deepcharter.fuel.reserve_not_yours
             serverPlayer.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }

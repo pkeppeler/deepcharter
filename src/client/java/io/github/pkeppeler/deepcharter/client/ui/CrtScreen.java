@@ -5,10 +5,12 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelScreen;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.StringJoiner;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -51,6 +53,37 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
 
     /** Adds this screen's widgets. Called on open and again on every resize: make no typewriters here. */
     protected abstract void layout();
+
+    /**
+     * The list this screen scrolls now, whose bar (#1616) this class draws over the content and drives with the mouse:
+     * a click on its arrows or track, and a drag of its thumb. Empty for a screen with no list, or none shown now.
+     */
+    protected Optional<ScrollList> scrolledList() {
+        return Optional.empty();
+    }
+
+    /** The bar of the list this screen scrolls, as the last layout placed it; empty when there is none or it fits. */
+    public final Optional<ScrollList.Bar> scrollBar() {
+        return scrolledList().flatMap(ScrollList::bar);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return scrolledList().map(list -> list.barClicked(event.x(), event.y())).orElse(false)
+                || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return scrolledList().map(list -> list.barDragged(event.y())).orElse(false)
+                || super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        scrolledList().ifPresent(ScrollList::barReleased);
+        return super.mouseReleased(event);
+    }
 
     @Override
     protected final void init() {
@@ -136,6 +169,7 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        scrolledList().ifPresent(list -> list.drawBar(graphics));
         PanelLook panel = PanelLook.current();
         if (PanelLook.drawn()) {
             // The glass and its scanlines go over the text and the phosphor only: the buttons are metal, and are drawn

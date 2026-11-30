@@ -45,7 +45,7 @@
   "locatorDialPixels": 15,
   "locatorPad": 2,
   "locatorGap": 3,
-  "locatorCockpitDrop": 8,
+  "locatorCockpitDrop": 14,
   "locatorBackColor": "#C0081018",
   "locatorFrameColor": "#FF000000",
   "locatorTitleColor": "#7CE0FF",

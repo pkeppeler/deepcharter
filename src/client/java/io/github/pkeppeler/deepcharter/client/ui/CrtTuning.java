@@ -25,6 +25,8 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param buttonLabelOffset pixels the button label sits below the centre, which looks level with the glow
  * @param headerRuleInset pixels the rule under a screen's title reaches past the margins on each side
  * @param headerRuleGap pixels between the title and the rule under it
+ * @param scrollBarWidth width of the bar beside a terminal list that holds more rows than it shows, and the side of its
+ *         arrow cells
  */
 public record CrtTuning(
         double lettersPerSecond,
@@ -44,7 +46,8 @@ public record CrtTuning(
         int lineSpacing,
         int buttonLabelOffset,
         int headerRuleInset,
-        int headerRuleGap) {
+        int headerRuleGap,
+        int scrollBarWidth) {
     public static CrtTuning current() {
         return UiTheme.current().crt();
     }
@@ -68,6 +71,7 @@ public record CrtTuning(
                 d.integer("lineSpacing", 0),
                 d.integer("buttonLabelOffset", 0),
                 d.integer("headerRuleInset", 0),
-                d.integer("headerRuleGap", 0));
+                d.integer("headerRuleGap", 0),
+                d.integer("scrollBarWidth", 5));
     }
 }

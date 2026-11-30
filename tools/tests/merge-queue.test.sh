@@ -58,6 +58,17 @@ case "$1 $method" in
       cat "$ST/jobs.$id" 2>/dev/null || true
       exit 0
     fi
+    # actions/runs/<id>: one "attempt<TAB>status" line popped per read from $ST/run.<id> (the last line repeats);
+    # $ST/run_fail.<id> makes the read fail. No file: nothing printed.
+    if [[ $path =~ /actions/runs/([0-9]+)$ ]]; then
+      id=${BASH_REMATCH[1]}
+      [[ ! -e $ST/run_fail.$id ]] || exit 1
+      if [[ -s $ST/run.$id ]]; then
+        head -n 1 "$ST/run.$id" | tr '|' '\t'
+        [[ $(wc -l <"$ST/run.$id") -le 1 ]] || sed -i.bak 1d "$ST/run.$id"
+      fi
+      exit 0
+    fi
     n=${path##*/}
     if [[ -e $ST/fixture.$n ]]; then
       # shellcheck source=lib/gh-fixture.sh
@@ -373,7 +384,7 @@ gate 7 1 "1" "$(stale_msg 7)"
 gate 7 2 "0 merged"
 run_q 7
 exited "stale retry: exit 0" 0
-logged "stale retry: lists the runs of the head sha" "gh api repos/pkeppeler/deepcharter/actions/runs?head_sha=sha7&per_page=100 --paginate --jq .workflow_runs[] | [.id, .name, .status, .conclusion] | @tsv"
+logged "stale retry: lists the runs of the head sha" "gh api repos/pkeppeler/deepcharter/actions/runs?head_sha=sha7&per_page=100 --paginate --jq .workflow_runs[] | [.id, .name, .status, .conclusion, .run_attempt] | @tsv"
 logged "stale retry: lists the jobs of the CI run" "gh api repos/pkeppeler/deepcharter/actions/runs/301/jobs?per_page=100 --paginate --jq .jobs[] | [.id, .name, .status, .conclusion] | @tsv"
 logged "stale retry: build and tool-tests share a run, so one run re-run" "$(run_url 301)"
 logged "stale retry: re-runs the Client tests run whole" "$(run_url 302)"
@@ -603,6 +614,71 @@ exited "stale refused: exit 1" 1
 printed "stale refused: summary names the run" "GitHub refused to re-run Client tests run 302"
 count "stale refused: gate ran once" "merge-pr 7" 1
 not_logged "stale refused: never PATCHes" "PATCH"
+
+# --- #1746: the re-run call errors (a 502, a 403 "already running") but the run starts: keep going ---
+# After an error the run is read again; a higher run_attempt or an unfinished status means the re-run started.
+reset
+wfruns "301|CI|completed|success|1" "302|Client tests|completed|success|1"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+jobs 302 "501|client-changes|completed|success" "502|client-gametest|completed|success"
+: >"$ST/rerun_fail.302"
+printf '1|completed\n2|queued\n' >"$ST/run.302"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "rerun error but started: exit 0" 0
+printed "rerun error but started: says the re-run started" "the re-run of Client tests run 302 started anyway (attempt 2, queued)"
+count "rerun error but started: read the run until it moved" "gh api repos/pkeppeler/deepcharter/actions/runs/302 --jq" 2
+count "rerun error but started: gate ran twice" "merge-pr 7" 2
+printed "rerun error but started: merged" "merged:  #7"
+
+# The same attempt but in progress (the listing had no attempt to compare) also counts as started.
+reset
+wfruns "301|CI|completed|success"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+printf '1|in_progress\n' >"$ST/run.301"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "rerun error, run in progress: exit 0" 0
+count "rerun error, run in progress: one read" "gh api repos/pkeppeler/deepcharter/actions/runs/301 --jq" 1
+
+# A higher attempt that already finished counts as started too.
+reset
+wfruns "301|CI|completed|success|3"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+printf '4|completed\n' >"$ST/run.301"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "rerun error, new attempt done: exit 0" 0
+
+# The run stays unchanged for every bounded read (or cannot be read): the refusal stands, after the bound.
+reset
+wfruns "301|CI|completed|success|1"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+printf '1|completed\n' >"$ST/run.301"
+gate 7 1 "1" "$(stale_msg 7)"
+QENV="MERGE_RERUN_CONFIRM_POLLS=3 MERGE_RERUN_CONFIRM_SLEEP=4" run_q 7
+exited "rerun error, run unchanged: exit 1" 1
+printed "rerun error, run unchanged: summary names the run" "GitHub refused to re-run CI run 301"
+printed "rerun error, run unchanged: says it checked" "attempt 1 still completed after 3 reads"
+count "rerun error, run unchanged: read the run the bounded number of times" "gh api repos/pkeppeler/deepcharter/actions/runs/301 --jq" 3
+count "rerun error, run unchanged: slept between reads" "sleep 4" 3
+
+reset
+wfruns "301|CI|completed|success|1"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+: >"$ST/run_fail.301"
+gate 7 1 "1" "$(stale_msg 7)"
+QENV="MERGE_RERUN_CONFIRM_POLLS=2 MERGE_RERUN_CONFIRM_SLEEP=4" run_q 7
+exited "rerun error, run unreadable: exit 1" 1
+printed "rerun error, run unreadable: summary names the run" "GitHub refused to re-run CI run 301"
+count "rerun error, run unreadable: read the run the bounded number of times" "gh api repos/pkeppeler/deepcharter/actions/runs/301 --jq" 2
 
 # --- the API refuses the CI run re-run: stop ---
 reset
