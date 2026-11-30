@@ -15,17 +15,19 @@ ADR 0116 lets a PR-tier client shard on a warm cache compile for itself, taking 
 
 Per-class durations were within runner noise: only the compile moved.
 
+A change to `src/gametest` Java alone costs less but still too much. On run 46309577929 (PR #1779, gametest Java only), `compileJava` and `compileClientJava` came from the cache and `compileGametestJava` (Error Prone on) ran, and the one shard reached its first test 119 s after its start, 58 s over the p50. A shard packed to the 120 s budget would then need (119 + 120) * 1.3 = 311 s on a slow runner, past the 270 s deadline. In the same sample of runs, the shards whose every compile task came from the cache (run 46310448392, 15 shards) reached their first test in 43 to 80 s.
+
 ## Decision
 
-- `tools/ci_affected.py` prints `client-compile`: `true` for a full run and for any change to a `.java` file under `src/main/java` or `src/client/java`, `false` otherwise.
-- The `client-compile` job runs when that output is `true` or the cache is cold, and the shards download its output and skip their compile tasks, as on a full run. A PR-tier run that changes only tests, lang, assets or nothing Gradle reads keeps compiling in the shards, from the cache.
-- The `client-gametest` aggregate fails a run whose plan needed the compile job and skipped it.
+- `tools/ci_affected.py` prints `client-compile`: `true` for a full run and for any change to a `.java` file under `src/main/java`, `src/client/java` or `src/gametest/java` ("game Java" below; a deletion or rename counts by its paths), `false` otherwise.
+- The `client-compile` job runs when that output is `true` or the cache is cold, and the shards download its output and skip their compile tasks, as on a full run. A PR-tier run that changes only lang, assets or nothing Gradle reads keeps compiling in the shards, from the cache.
+- The `client-gametest` aggregate fails a run whose plan needed the compile job and skipped it, with its own message: the job's `if:` disagrees with the plan, which a re-run does not fix.
 
 Any Java change counts, ABI or not: telling them apart needs a compile, and a non-ABI change still recompiles its own source set in every shard.
 
 ## Consequences
 
-A game-Java push's client run is now the changes job, the compile job and one wave of shards in a row: about 20 + 175 to 195 + 150 to 220 s, so 6 to 7 minutes to green, against about 4 minutes when the shards compiled from a warm cache. That breaks the 5-minute total-to-green rule ([ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md)), and **the user accepted it as an exception on 2026-11-30** (PR #1800): a game-Java push may take 6 to 7 minutes to green, because the alternative was a red run on every ABI change and a `full-ci` relabel to get past it (about 17 minutes). Every job still fits its five minutes. #1801 wins time back by overlapping the shards' setup with the compile job.
+A game-Java push's client run is now the changes job, the compile job and one wave of shards in a row: about 14 to 18 s, then 175 to 195 s, then 153 to 226 s (the changes, `client-compile` and shard jobs of runs 46429050265 and 46432228268), so 6 to 7 minutes to green, against about 4 minutes when the shards compiled from a warm cache. That breaks the 5-minute total-to-green rule ([ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md)), and **the user accepted it as an exception on 2026-11-30** (PR #1800): a push that changes game Java may take 6 to 7 minutes to green, because the alternative was a red run on every ABI change and a `full-ci` relabel to get past it (about 17 minutes). Every job still fits its five minutes. #1801 wins time back by overlapping the shards' setup with the compile job.
 
 The server shards and `build-checks` in `ci.yml` still compile for themselves on a warm cache; their overhead has not run out of time yet. If it does, the same flag extends to them.
 

@@ -161,23 +161,28 @@ class MappingTest(unittest.TestCase):
 
 
 class ClientCompileTest(unittest.TestCase):
-    """client-compile (#1788, ADR 0128): a change to the game's Java misses the build cache in every client shard that compiles for itself,
-    so those shards take the compile job's output instead; a change that leaves main and client compiled as cached does not wait for it."""
+    """client-compile (#1788, ADR 0128): a change to the Java any client shard compiles misses the build cache in every shard that compiles
+    for itself, so those shards take the compile job's output instead; a change that leaves every source set cached does not wait for it."""
 
-    def test_a_change_to_game_java_sends_the_client_shards_to_the_compile_job(self):
-        for path in (f"{CLIENT}/Screen.java", f"{MAIN}/Core.java", f"{MAIN}/package-info.java"):
+    def test_a_change_to_compiled_java_sends_the_client_shards_to_the_compile_job(self):
+        for path in (f"{CLIENT}/Screen.java", f"{MAIN}/Core.java", f"{MAIN}/package-info.java", f"{PKG}/OneClientTest.java", f"{PKG}/support/Helper.java"):
             with self.subTest(path):
                 self.assertEqual("true", plan([path], files={f"{MAIN}/package-info.java": "package io.x;\n"})["client-compile"])
         result = plan([f"{CLIENT}/Screen.java"])
         self.assertEqual(("false", ["OneClientTest"]), (result["client-full"], names(result, "client")), "a PR-tier run, not a full one")
+
+    def test_a_deleted_or_renamed_file_counts_by_its_paths(self):
+        # CI diffs with --no-renames, so a rename is the deleted old path and the added new one; a deleted file is not in the tree.
+        self.assertEqual("true", plan([f"{MAIN}/Gone.java"])["client-compile"])
+        self.assertEqual("true", plan([f"{MAIN}/Old.java", f"{MAIN}/New.java"], files={f"{MAIN}/New.java": "public class New {}\n"})["client-compile"])
 
     def test_a_full_run_always_takes_the_compile_job(self):
         for head_ref, labels in (("batch/1-2", ()), ("1-slug", ("full-ci",))):
             with self.subTest(head_ref=head_ref, labels=labels):
                 self.assertEqual("true", plan(["docs/a.md"], head_ref=head_ref, labels=labels)["client-compile"])
 
-    def test_test_lang_asset_and_docs_changes_let_a_shard_compile_for_itself(self):
-        for path in (f"{PKG}/OneClientTest.java", "src/lang/en_us/pod.json", "src/main/resources/assets/deepcharter/textures/hud/fuel.png", "docs/a.md"):
+    def test_lang_asset_and_docs_changes_let_a_shard_compile_for_itself(self):
+        for path in ("src/lang/en_us/pod.json", "src/main/resources/assets/deepcharter/textures/hud/fuel.png", "docs/a.md"):
             with self.subTest(path):
                 self.assertEqual("false", plan([path], files={"src/lang/en_us/pod.json": "{}\n"})["client-compile"])
 
