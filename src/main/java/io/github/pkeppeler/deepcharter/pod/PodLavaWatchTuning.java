@@ -14,9 +14,9 @@ package io.github.pkeppeler.deepcharter.pod;
 public record PodLavaWatchTuning(int reach, int scanEveryTicks, int nearBand, int quietScans) {
     /**
      * (A) The watch follows 12 blocks of open cells and looks every 10 ticks. Lava flows a block in about 1.5 seconds
-     * (30 ticks), so the reading comes seconds before the lava; the liner's view is 3 beside and 4 over the box, and the
-     * watch sees farther without lining a cell. Lava within 6 blocks is always read. Farther lava is read while it comes
-     * nearer, and falls quiet after 6 looks (3 seconds, two flow steps) with no change.
+     * (30 ticks), so the reading comes seconds before the lava; the liner's view is 3 beside and 4 over the box, and
+     * the watch sees farther without lining a cell. Lava within 6 blocks is always read. Farther lava is read while it
+     * comes nearer, and falls quiet after 6 looks (3 seconds, two flow steps) with no change.
      */
     public static final PodLavaWatchTuning DEFAULT = new PodLavaWatchTuning(12, 10, 6, 6);
 
