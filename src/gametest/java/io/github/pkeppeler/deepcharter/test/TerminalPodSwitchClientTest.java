@@ -80,8 +80,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                             .contains("8.0"),
                     client -> tank(ClientSession.screen(client, FuelPumpScreen.class)));
 
-            // A buy leaves the pod switch as it was, so the screen keeps its buttons (and the focus on the one
-            // pressed).
+            // A buy leaves the pod switch as it was, so the screen keeps its buttons and the focus on the one pressed.
             Button buy = context.computeOnClient(
                     client -> ClientChecks.button(ClientSession.screen(client, FuelPumpScreen.class), "BUY 1 L"));
             context.clickScreenButton("BUY 1 L");
