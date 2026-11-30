@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "cockpit-titles" (#1436): a seated pilot's cockpit with a scanner, part of a tank, a dented hull and two einsteinium in the bay, so every
- * gauge and every number of the plate's tally shows. Stills at GUI scale 2 and 1 (an 854 x 480 window allows no larger scale), and at each a zoom of the band's
+ * gauge, its value under its title (#1625) and the plate's tally of the bay show. Stills at GUI scale 2 and 1 (an 854 x 480 window allows no larger scale), and at each a zoom of the band's
  * left half, its right half and the plate, eight times.
  */
 public class CockpitTitlesScenario extends EvidenceScenario {
@@ -36,12 +36,12 @@ public class CockpitTitlesScenario extends EvidenceScenario {
     private static final int Z = 5400;
     private static final int FLOOR_Y = LAYER_ROOM_Y;
     private static final int ROOM_HEIGHT = 10;
-    /** The rows of the band and what hangs from its lower edge. */
-    private static final int BAND_ZOOM_HEIGHT = 24;
+    /** The rows of the band and what hangs from its lower edge: the tabs, with their values (#1625). */
+    private static final int BAND_ZOOM_HEIGHT = 30;
     /** The plate's corner of the screen: under the scanner's bezel, at the right. */
     private static final int PLATE_ZOOM_WIDTH = 150;
 
-    private static final int PLATE_ZOOM_TOP = 118;
+    private static final int PLATE_ZOOM_TOP = 124;
     private static final int PLATE_ZOOM_HEIGHT = 40;
 
     @Override
