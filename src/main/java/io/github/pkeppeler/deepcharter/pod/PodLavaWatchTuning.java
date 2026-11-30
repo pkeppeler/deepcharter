@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 /**
- * Tunables for the lava watch (#454), read as {@code PodLavaWatchTuning.DEFAULT.thing()}. Every pod with a pilot watches for flowing lava
- * that is joined to its box by open cells, whatever its parts. The warning is for lava that comes nearer, so that a lavafall that stays where it is
- * does not keep warning.
+ * Tunables for the lava watch (#454), read as {@code PodLavaWatchTuning.DEFAULT.thing()}. Every pod with a pilot
+ * watches for flowing lava that is joined to its box by open cells, whatever its parts. The warning is for lava that
+ * comes nearer, so that a lavafall that stays where it is does not keep warning.
  *
  * @param reach          how many blocks of open cells from the pod's box the watch follows; lava joined by a path of this many cells or fewer is seen, one more is not
  * @param scanEveryTicks server ticks between two looks, so a pod pays for one look in this many ticks
