@@ -179,17 +179,6 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         fill.active = room > 0.001f && balance() >= price;
     }
 
-    private static String tankLine(Optional<PodEntity> pod) {
-        return pod.map(found -> Component.translatable(
-                                "screen.deepcharter.fuel_pump.tank",
-                                String.format(Locale.ROOT, "%.1f", FuelPump.litres(found)),
-                                String.format(
-                                        Locale.ROOT, "%.0f", PodStats.of(found).tankLitres()))
-                        .getString())
-                .orElseGet(() -> Component.translatable("screen.deepcharter.fuel_pump.no_pod")
-                        .getString());
-    }
-
     /** The content area, which a row's tip stays inside. */
     public AboutTip.Bounds tipBounds() {
         return new AboutTip.Bounds(
@@ -252,7 +241,15 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 y,
                 tuning.phosphorColor());
         y += font.lineHeight + GAP;
-        CrtDraw.glowText(graphics, font, tankLine(pod), contentLeft(MARGIN), y, tuning.phosphorColor());
+        String tank = pod.map(found -> Component.translatable(
+                                "screen.deepcharter.fuel_pump.tank",
+                                String.format(Locale.ROOT, "%.1f", FuelPump.litres(found)),
+                                String.format(
+                                        Locale.ROOT, "%.0f", PodStats.of(found).tankLitres()))
+                        .getString())
+                .orElseGet(() -> Component.translatable("screen.deepcharter.fuel_pump.no_pod")
+                        .getString());
+        CrtDraw.glowText(graphics, font, tank, contentLeft(MARGIN), y, tuning.phosphorColor());
         refreshButtons(pod);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);

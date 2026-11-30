@@ -137,13 +137,10 @@ public final class PodPick {
 
     private static Optional<Component> select(TerminalAction.Context context) {
         Optional<UUID> wanted = context.args().getString(POD_KEY).flatMap(PodPick::parse);
-        if (wanted.isEmpty()) {
-            return Optional.of(Component.translatable("deepcharter.terminal.refusal.pod_not_parked"));
-        }
         ServerPlayer player = context.player();
-        Optional<PodEntity> pod =
-                named(Terminals.parkedPods(player.level(), context.pos(), context.charter()), wanted.get());
-        if (pod.isEmpty()) {
+        if (wanted.isEmpty()
+                || named(Terminals.parkedPods(player.level(), context.pos(), context.charter()), wanted.get())
+                        .isEmpty()) {
             return Optional.of(Component.translatable("deepcharter.terminal.refusal.pod_not_parked"));
         }
         ACTIVE.put(player.getUUID(), wanted.get());
