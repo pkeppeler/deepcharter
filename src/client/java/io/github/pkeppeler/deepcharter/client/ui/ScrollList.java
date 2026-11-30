@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.IntSupplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -12,14 +13,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 /**
- * The scroll state of a terminal list that is longer than its screen, and everything a screen does with it: the first row shown, its clamping, the "a-b OF n" hint,
- * the narration that tells a player who cannot see the screen that there are more rows, the bar beside the rows, the mouse wheel, and the keys. A button off the screen
- * cannot take focus, so Page Up and Page Down move the list a page, and Down or Tab from the last shown row (Up or Shift+Tab from the first) moves it one row and
- * focuses the row that came into view. The screen keeps what a row looks like and means.
+ * The scroll state of a terminal list that is longer than its screen, and everything a screen does with it: the first
+ * row shown, its clamping, the "a-b OF n" hint, the narration that tells a player who cannot see the screen that there
+ * are more rows, the bar beside the rows, the mouse wheel, and the keys. A button off the screen cannot take focus, so
+ * Page Up and Page Down move the list a page, and Down or Tab from the last shown row (Up or Shift+Tab from the first)
+ * moves it one row and focuses the row that came into view. The screen keeps what a row looks like and means.
  *
- * <p>The bar (#1616) is the one cue every terminal list gives that it holds more than it shows: an arrow cell at each end, lit while rows are hidden past that end and
- * dim once that end is reached, and a thumb on the track between whose length and place are the share of the rows shown and where they sit. A click on an arrow moves
- * a row and on the track beside the thumb a page. A list that fits draws none.
+ * <p>The bar (#1616) is the one cue every terminal list gives that it holds more than it shows: an arrow cell at each
+ * end, lit while rows are hidden past that end and dim once that end is reached, and a thumb on the track between whose
+ * length and place are the share of the rows shown and where they sit. As on vanilla's list bars, the thumb drags and a
+ * click on the track beside it moves a page; a click on an arrow moves a row. A list that fits draws none.
  */
 public final class ScrollList {
     /** The shortest the thumb gets, so a long list's thumb can still be seen. */
@@ -35,10 +38,13 @@ public final class ScrollList {
     private int first;
     /** The bar as the last layout placed it, which a click is tested against; empty while the list fits. */
     private Optional<Bar> bar = Optional.empty();
+    /** While the thumb is dragged, how far below its top the pointer took it; empty otherwise. */
+    private OptionalInt grab = OptionalInt.empty();
 
     /**
-     * Where the bar is drawn: its outline from {@code left} to {@code right} and {@code top} to {@code bottom} (exclusive), the up arrow's cell above
-     * {@code trackTop}, the down arrow's below {@code trackBottom}, and the thumb from {@code thumbTop} to {@code thumbBottom}, both inside the track.
+     * Where the bar is drawn: its outline from {@code left} to {@code right} and {@code top} to {@code bottom}
+     * (exclusive), the up arrow's cell above {@code trackTop}, the down arrow's below {@code trackBottom}, and the thumb
+     * from {@code thumbTop} to {@code thumbBottom}, both inside the track.
      */
     public record Bar(
             int left, int top, int right, int bottom, int trackTop, int trackBottom, int thumbTop, int thumbBottom) {
@@ -74,7 +80,10 @@ public final class ScrollList {
         return first;
     }
 
-    /** Starts a layout: keeps the first row inside the list, which may have changed size, and forgets the buttons and the bar of the last layout. */
+    /**
+     * Starts a layout: keeps the first row inside the list, which may have changed size, and forgets the buttons and the
+     * bar of the last layout.
+     */
     public void beginLayout() {
         first = clamp(first);
         shown.clear();
@@ -97,8 +106,9 @@ public final class ScrollList {
     }
 
     /**
-     * Places the bar at {@code x}, from {@code top} to {@code bottom}, beside the rows it scrolls, for {@link #drawBar} and {@link #barClicked}; empty, and nothing
-     * placed, while the list fits. Call it after {@link #beginLayout}, so the thumb is where the first row is.
+     * Places the bar at {@code x}, from {@code top} to {@code bottom}, beside the rows it scrolls, for {@link #drawBar}
+     * and {@link #barClicked}; empty, and nothing placed, while the list fits. Call it after {@link #beginLayout}, so the
+     * thumb is where the first row is.
      */
     public Optional<Bar> placeBar(int x, int top, int bottom) {
         if (!scrolls()) {
@@ -125,7 +135,10 @@ public final class ScrollList {
         bar.ifPresent(placed -> CrtDraw.scrollBar(graphics, placed, moreAbove(), moreBelow()));
     }
 
-    /** Scrolls to a click on the bar: a row on an arrow, a page on the track above or below the thumb. False when the click is not on the bar. */
+    /**
+     * Scrolls to a click on the bar: a row on an arrow, a page on the track above or below the thumb; a click on the thumb
+     * takes hold of it for {@link #barDragged}. False when the click is not on the bar.
+     */
     public boolean barClicked(double x, double y) {
         if (bar.isEmpty() || !bar.get().contains(x, y)) {
             return false;
@@ -139,8 +152,29 @@ public final class ScrollList {
             scrollTo(first - visible.getAsInt());
         } else if (y >= placed.thumbBottom()) {
             scrollTo(first + visible.getAsInt());
+        } else {
+            grab = OptionalInt.of((int) y - placed.thumbTop());
         }
         return true;
+    }
+
+    /** Moves the list with the thumb while it is dragged; false when no drag of the thumb is under way. */
+    public boolean barDragged(double y) {
+        if (grab.isEmpty() || bar.isEmpty()) {
+            return false;
+        }
+        Bar placed = bar.get();
+        int travel = (placed.trackBottom() - placed.trackTop()) - (placed.thumbBottom() - placed.thumbTop());
+        if (travel > 0) {
+            int along = (int) y - grab.getAsInt() - placed.trackTop();
+            scrollTo(Math.round((float) along * (total.getAsInt() - visible.getAsInt()) / travel));
+        }
+        return true;
+    }
+
+    /** Ends a drag of the thumb, if one is under way. */
+    public void barReleased() {
+        grab = OptionalInt.empty();
     }
 
     /** Records the button of the next row shown, top to bottom, for the keys to find the focus in. */

@@ -8,9 +8,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 /**
- * Client GameTest for the shared terminal scroll list (#517): its clamping, the wheel, the change callback and when it has a hint, and the
- * bar beside a list that holds more than it shows (#1616): none on a list that fits, the arrows lit only toward hidden rows, the thumb's
- * length and place, and a click on an arrow or on the track. It is pure logic, so no screen opens.
+ * Client GameTest for the shared terminal scroll list (#517): its clamping, the wheel, the change callback and when it
+ * has a hint, and the bar beside a list that holds more than it shows (#1616): none on a list that fits, the arrows lit
+ * only toward hidden rows, the thumb's length and place, a click on an arrow or on the track, and a drag of the thumb.
+ * It is pure logic, so no screen opens.
  */
 public class ScrollListClientTest implements FabricClientGameTest {
     @Override
@@ -75,5 +76,16 @@ public class ScrollListClientTest implements FabricClientGameTest {
                 list.barClicked(end.left() + 1, end.top()) && list.first() == 3,
                 "a click on the up arrow moves one row back");
         require(!list.barClicked(end.right(), end.top()), "a click beside the bar is not the bar's");
+        list.beginLayout();
+        ScrollList.Bar grabbed = list.placeBar(10, 20, 120).orElseThrow();
+        int thumbY = grabbed.thumbTop() + 1;
+        require(
+                list.barClicked(grabbed.left() + 1, thumbY) && list.first() == 3,
+                "a click on the thumb takes hold of it and moves nothing");
+        require(
+                list.barDragged(thumbY - grabbed.thumbTop() + grabbed.trackTop()) && list.first() == 0,
+                "the thumb dragged to the track's top shows the first row, got " + list.first());
+        list.barReleased();
+        require(!list.barDragged(grabbed.trackBottom()), "a released thumb no longer drags");
     }
 }

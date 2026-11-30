@@ -246,7 +246,10 @@ public class RepairStationClientTest implements FabricClientGameTest {
                         SuitScenes.tracks(server.getPlayerList().getPlayers().getFirst()));
     }
 
-    /** Whether the button labelled {@code label} can be pressed, or empty when no row has that label. Looks through both tabs, scrolling each list. */
+    /**
+     * Whether the button labelled {@code label} can be pressed, or empty when no row has that label. Looks through both
+     * tabs, scrolling each list.
+     */
     private static Optional<Boolean> rowActive(ClientGameTestContext context, String label) {
         RepairStationScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
@@ -267,8 +270,9 @@ public class RepairStationClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Shows the tab and scrolls the open repair station until the button labelled {@code label} is shown, then clicks it: a small
-     * screen shows only some rows. Fails when no row has the label, or when two do (the click would take the first).
+     * Shows the tab and scrolls the open repair station until the button labelled {@code label} is shown, then clicks
+     * it: a small screen shows only some rows. Fails when no row has the label, or when two do (the click would take
+     * the first).
      */
     public static void clickRow(ClientGameTestContext context, String label) {
         RepairStationScreen screen =

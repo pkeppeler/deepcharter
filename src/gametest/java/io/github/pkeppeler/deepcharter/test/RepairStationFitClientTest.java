@@ -35,15 +35,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * Client GameTest for #268: the repair station fits the screen at the GUI size of an 854 by 480 window (about 427 by 240) and
- * at 320 by 240, the smallest GUI. The account is the longest the screen can show, and the hull line is both the one with a
- * pod and the one without. On each tab (#1617), at every scroll position, each button, text line and the scroll bar, the
- * typed-out intro included, is inside the screen and clear of the others, and between them the positions show every row of
- * that tab's list. The pod is limp with a four-digit service, so both soot rows (#1280) show at their widest and must clear
- * their buttons' edges.
+ * Client GameTest for #268: the repair station fits the screen at the GUI size of an 854 by 480 window (about 427 by
+ * 240) and at 320 by 240, the smallest GUI. The account is the longest the screen can show, and the hull line is both
+ * the one with a pod and the one without. On each tab (#1617), at every scroll position, each button, text line and the
+ * scroll bar, the typed-out intro included, is inside the screen and clear of the others, and between them the
+ * positions show every row of that tab's list. The pod is limp with a four-digit service, so both soot rows (#1280)
+ * show at their widest and must clear their buttons' edges.
  *
- * <p>A tab's list draws its bar (#1616) exactly when it holds more rows than it shows. With no pod the REPAIRS rows say so
- * and cannot be pressed, while SUPPLIES still sells; and the station reopens on the tab the player last looked at.
+ * <p>A tab's list draws its bar (#1616) exactly when it holds more rows than it shows. With no pod the REPAIRS rows say
+ * so and cannot be pressed, while SUPPLIES still sells; and the station reopens on the tab the player last looked at.
  */
 public class RepairStationFitClientTest implements FabricClientGameTest {
     private static final String LAST_ROW = "BUY MATTER TRANSMITTER $1650";
@@ -206,7 +206,9 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
         return scrolls ? keyProblem(screen) : Optional.empty();
     }
 
-    /** Without a pod the REPAIRS rows cannot be pressed (the server would refuse them), and SUPPLIES sells all the same. */
+    /**
+     * Without a pod the REPAIRS rows cannot be pressed (the server would refuse them), and SUPPLIES sells all the same.
+     */
     private static Optional<String> pressableProblem(RepairStationScreen screen, boolean withPod) {
         for (int first = 0; first < screen.rowCount(); first++) {
             ScreenScroll.scrollTo(screen, first);
@@ -277,7 +279,10 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
         return Optional.empty();
     }
 
-    /** Every button, text line and the scroll bar lies inside the screen, a button holds its whole label, and nothing overlaps. */
+    /**
+     * Every button, text line and the scroll bar lies inside the screen, a button holds its whole label, and nothing
+     * overlaps.
+     */
     private static Optional<String> stepProblem(RepairStationScreen screen, Set<String> seen) {
         List<Button> buttons = ClientChecks.buttons(screen);
         List<RepairStationScreen.TextLine> lines = new ArrayList<>(screen.introLines());

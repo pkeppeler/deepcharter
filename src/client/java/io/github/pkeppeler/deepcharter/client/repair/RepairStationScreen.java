@@ -58,10 +58,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The online repair station, in two tabs under the header (#1617): REPAIRS, the work on the pod parked beside it (hull,
  * engine soot, the flue), and SUPPLIES, what it sells to the player's pack (suit tiers, the consumables, the restore
- * catalysts), which needs no pod. The tab last shown is remembered for the player. Each tab's list scrolls on its own: only
- * the rows that fit are buttons, the bar beside them shows there are more (#1616), and the mouse wheel, Page Up and Page Down
- * or a click on the bar move the list. The screen never decides anything: it sends the press and the server checks it,
- * charges the account and answers with a new {@link TerminalView}.
+ * catalysts), which needs no pod. The tab last shown is remembered for the player. Each tab's list scrolls on its own:
+ * only the rows that fit are buttons, the bar beside them shows there are more (#1616), and the mouse wheel, Page Up
+ * and Page Down or a click on the bar move the list. The screen never decides anything: it sends the press and the
+ * server checks it, charges the account and answers with a new {@link TerminalView}.
  */
 public final class RepairStationScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
     private static final int MARGIN = 24;
@@ -566,6 +566,17 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     }
 
     @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return (scroll().barDragged(event.y())) || super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        scroll().barReleased();
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
         return scroll().keyPressed(event, this) || super.keyPressed(event);
     }
@@ -579,7 +590,9 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return ShownPod.of(client.level, view);
     }
 
-    /** The content area, which a row's tip stays inside. */
+    /**
+     * The content area, which a row's tip stays inside.
+     */
     public AboutTip.Bounds tipBounds() {
         return new AboutTip.Bounds(
                 contentLeft(MARGIN),

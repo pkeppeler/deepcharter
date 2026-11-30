@@ -196,8 +196,8 @@ public final class CrtDraw {
     }
 
     /**
-     * A list's scroll bar ({@link ScrollList#placeBar}): the outline in the dim colour, the thumb filled in phosphor, and an arrow in each end cell, in phosphor
-     * while rows are hidden past that end and dim once it is reached.
+     * A list's scroll bar ({@link ScrollList#placeBar}): the outline in the dim colour, the thumb filled in phosphor,
+     * and an arrow in each end cell, in phosphor while rows are hidden past that end and dim once it is reached.
      */
     static void scrollBar(GuiGraphicsExtractor graphics, ScrollList.Bar bar, boolean moreAbove, boolean moreBelow) {
         CrtTuning tuning = CrtTuning.current();
@@ -223,7 +223,10 @@ public final class CrtDraw {
                 moreBelow ? tuning.phosphorColor() : dim);
     }
 
-    /** A triangle pointing up or down, centred in the {@code size} square cell at {@code x}, {@code y}, inside its outline. */
+    /**
+     * A triangle pointing up or down, centred in the {@code size} square cell at {@code x}, {@code y}, inside its
+     * outline.
+     */
     private static void arrow(GuiGraphicsExtractor graphics, int x, int y, int size, boolean up, int color) {
         int rows = Math.max(1, (size - 1) / 2);
         int top = y + (size - rows) / 2;

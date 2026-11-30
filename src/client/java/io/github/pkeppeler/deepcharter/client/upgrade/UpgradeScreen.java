@@ -364,6 +364,17 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     }
 
     @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return (scroll.barDragged(event.y())) || super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        scroll.barReleased();
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
         return scroll.keyPressed(event, this) || super.keyPressed(event);
     }

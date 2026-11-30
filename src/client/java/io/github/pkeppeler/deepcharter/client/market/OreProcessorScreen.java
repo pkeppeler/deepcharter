@@ -347,9 +347,23 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return (withdrawing() && holds.barClicked(event.x(), event.y())) || super.mouseClicked(event, doubleClick);
     }
 
-    /** The withdraw list's scroll bar as the last layout placed it; empty while every hold fits or the list is not shown. */
+    /**
+     * The withdraw list's scroll bar as the last layout placed it; empty while every hold fits or the list is not
+     * shown.
+     */
     public Optional<ScrollList.Bar> scrollBar() {
         return withdrawing() ? holds.bar() : Optional.empty();
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return (withdrawing() && holds.barDragged(event.y())) || super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        holds.barReleased();
+        return super.mouseReleased(event);
     }
 
     @Override
