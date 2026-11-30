@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
@@ -981,6 +982,14 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     return List.of();
                 }))));
         cases.add(new Case("incident report", () -> new IncidentReportScreen(longestIncidentReport(), null)));
+        // The hangar console's paint shop (#1601): the longest serials on the switch with the repaint price, and with
+        // no pod parked, its longest line.
+        TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
+        cases.add(new Case("hangar paint shop", () -> new HangarPaintScreen(hangar)));
+        cases.add(new Case(
+                "hangar paint shop, no pod",
+                () -> new HangarPaintScreen(new TerminalView(
+                        hangar.pos(), hangar.type(), hangar.feature(), hangar.notices(), PodChoice.NONE))));
         // The longest sheet there is: a part with a stock tier and six bought ones.
         cases.add(new Case(
                 "comms log",
