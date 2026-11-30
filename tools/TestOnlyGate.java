@@ -417,7 +417,8 @@ public final class TestOnlyGate {
                     entry.productionReads |= readsValue;
                 } else {
                     entry.firstTest = entry.firstTest == null ? origin : entry.firstTest;
-                    entry.firstTestReader = entry.firstTestReader == null && readsValue ? origin : entry.firstTestReader;
+                    entry.firstTestReader =
+                            entry.firstTestReader == null && readsValue ? origin : entry.firstTestReader;
                 }
             }
             enqueueSupers(model, queue);
