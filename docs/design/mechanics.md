@@ -2179,22 +2179,22 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 
 **Problem.** The user's first playtest: "regolith should fall like sand". Plain regolith is the surface's loose skin, one block thick over the packed layer, and a block that hangs in the air over a cut looks wrong. Making it fall also gives the surface a hazard of its own: a shallow bore under the skin brings the skin down into the tunnel.
 
-**What the material does.** `regolith` is a falling block, as sand is. `regolith_packed`, `regolith_rock` and the mesa's `ochre_regolith` are not, so a deep shaft's walls, the colony pad (its regolith always lies on dirt, packed regolith or rock) and anything placed on the pad hold. A fall is only started by an update to the block or the one under it, so generation, which writes blocks without updates, does not bring overhangs down.
+**What the material does.** Loose regolith of every colour is a falling block, as sand is: the plains' `regolith`, the mesa's `ochre_regolith`, and any colour added later (#1588). `regolith_packed` and `regolith_rock` are not, so a deep shaft's walls, the colony pad (its regolith, and the mesa's ochre where a build keeps it, always lies on dirt, packed regolith or rock) and anything placed on the pad hold. A fall is only started by an update to the block or the one under it, so generation, which writes blocks without updates, does not bring overhangs down.
 
 | Situation | What happens | Counterplay |
 |---|---|---|
 | A bore or a hand cut leaves the skin with air under it | The skin falls into the cut and lands on whatever is under it | Cut deeper, through the packed layer, where the walls hold; or leave the skin standing and cut under packed |
-| The skin falls where a pod sits | The pod refuses the block: it spills as a regolith item and never lands inside the pod | None needed: a slump cannot bury or trap a pod |
+| The skin falls where a pod sits | The pod refuses the block: it spills as an item of its colour and never lands inside the pod | None needed: a slump cannot bury or trap a pod |
 | A shaft goes straight down from the surface | The skin round the shaft keeps its support, so it stands | None needed |
 
 **Ladder.** By hand: the pilot learns to bore below the skin, or shore a cut with packed regolith (a placed block does not fall). There is no upgrade, since the hazard is cheap: loose regolith in a tunnel is dust the drill clears like any block.
 
 **Decisions (A).**
-- Only `regolith` falls. Mesa topsoil (`ochre_regolith`) stays put: the issue named the plains' regolith only, and `ColonyBuilder` keeps the mesa's own surface. A test pins it. Making it fall is a one-line change.
+- Every colour of loose regolith falls (the user, #1588): falling is a property of regolith, not of one colour. A colour is a block named `regolith` or `<colour>_regolith`, registered through `SurfaceBlocks.registerRegolith`. `RegolithFallTest` walks every block of ours named for regolith and fails one that hangs or is not the plains' block, unless it is a named holding layer (`regolith_packed`, `regolith_rock`, which the user kept holding). The spec sheets say which is which: loose regolith "falls like sand when nothing holds it", packed "holds, so shore a cut with it". The mesa's surface lies on the packed layer as the plains' does, so its ground and a colony graded into it hold. #836 made only the plains' kind fall, since its issue named the plains only.
 - A pod in the landing cell refuses the block, which spills as an item, rather than sitting inside it. Minecraft's falling block ignores entities when it lands, so a slump could otherwise leave the pod embedded.
-- The dust a falling block kicks up is the average colour of the four regolith textures (`0x94482F`).
+- The dust a falling block kicks up is the average colour of that colour's textures (`0x94482F` plain, `0xBF8E54` ochre).
 
-**Knobs.** None: the behaviour is the vanilla falling block's. `SurfaceBlocks.REGOLITH_DUST` is the dust colour.
+**Knobs.** None: the behaviour is the vanilla falling block's. The dust colours are the arguments of `SurfaceBlocks.registerRegolith`.
 
 **Open questions.** Whether a slump should cost the pod something (a hull knock, a slowed drill) so a shallow bore has a price; whether the scanner should show a thin skin over a cut. Neither is built.
 
@@ -3040,9 +3040,9 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Problem.** A later charter bought a refurbished Mole at a growing fee, so a friend who joined late started a step behind. A free spare would have let a pilot stuck deep skip the rescue.
 
-**The rule.** Each charter member assembles one Mole at the hangar console from the four hangar parts, which are bootstrap-tier crafts of iron, copper and redstone. It pays no fee and needs no catalyst. The founding Mole is its founder's. A wreck keeps its owner's place, and only the wreck's end frees it: restored or scrapped at the hangar, repaired in the field (#1608), or written off. There is no remote scrapping.
+**The rule.** Each charter member assembles one Mole at the hangar console from the four hangar parts, which are bootstrap-tier crafts of iron, copper and redstone. It pays no fee and needs no catalyst. The founding Mole is its founder's. A wreck keeps its owner's place, and only the wreck's end frees it: restored or scrapped at the hangar, or written off. There is no remote scrapping.
 
-**The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it (money, and catalysts above the Mole: a Mole restore is money only) or scrap it (free, parts and hold come back). A tool that automates it: the field kit (#1608) and the rescue tug (#1627, below). Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off is the way out of a wreck nobody can reach (lava, the void): $2,000 and one in-game day (24,000 ticks: 20 minutes of real time), confirmed by a second press, and the wreck, its parts, its cargo and the crew's stores are gone.
+**The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it (money, and catalysts above the Mole: a Mole restore is money only) or scrap it (free, parts and hold come back). A tool that automates it: the rescue tug (#1627, below). Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off is the way out of a wreck nobody can reach (lava, the void): $2,000 and one in-game day (24,000 ticks: 20 minutes of real time), confirmed by a second press, and the wreck, its parts, its cargo and the crew's stores are gone.
 
 **Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off costs more than a Prospector's restore money, so nobody writes off a wreck they could tow. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
 
@@ -3057,11 +3057,11 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck, with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
 
-**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: the whole recovery, tug and restore, is $200, dearer than the field kit (#1608, $150), which mends a wreck where it lies but must be in the pack already. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
+**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
 
 **Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $500), 15.4 (tier 3, $1,250, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank layer 3's (831 m, about 11.5 L).
 
-**The ladder.** By hand: a crewmate and a tow cable (#425). Bought: the tug, for a solo player or a crew whose pods are down, its range bought tier by tier. In the field: the kit (#1608). Mastery: none; a wreck is still the player's to fetch.
+**The ladder.** By hand: a crewmate and a tow cable (#425). Bought: the tug, for a solo player or a crew whose pods are down, its range bought tier by tier. Mastery: none; a wreck is still the player's to fetch.
 
 **Trade-offs.** Money and a trip; it reaches only the bores already dug, and only as deep as its tank; the pilot's pack is lost if the tug is.
 

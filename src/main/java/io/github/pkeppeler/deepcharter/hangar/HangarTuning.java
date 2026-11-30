@@ -25,8 +25,7 @@ import net.minecraft.resources.Identifier;
  * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
  * a rescue could.
  * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford
- * to fetch it, and the whole recovery, tug and restore, is $200: dearer than the field kit's $150 (#1608), which mends
- * the wreck where it lies but must already be in the pack. The tug is used up when it docks.
+ * to fetch it, and a solo recovery, tug and restore, is $200. The tug is used up when it docks.
  * <li>A repaint, $25 (#1601): a pod's first coat is free, and changing it after costs a quarter of a Mole restore, a
  * small fee (the user's word) that a pilot pays from one layer 1 run without thinking twice, so paint stays a choice of
  * look and not of money.
