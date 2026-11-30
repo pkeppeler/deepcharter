@@ -111,7 +111,7 @@ public class PodLavaWatchTest {
     }
 
     private static Optional<Integer> reading(PodEntity pod) {
-        return PodLavaWatch.warning(pod).map(PodLavaWatch.State::blocksOff);
+        return PodLavaWatch.reading(pod).map(PodLavaWatch.State::blocksOff);
     }
 
     private static PodLavaWatch.State state(PodEntity pod) {
