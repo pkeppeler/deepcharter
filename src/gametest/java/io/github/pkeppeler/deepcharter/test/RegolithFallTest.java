@@ -20,14 +20,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Loose regolith of every colour falls like sand (#836, #1588); the packed layer and the rock under it hold, so shafts and
- * the colony pad stay put.
+ * Loose regolith of every colour falls like sand (#836, #1588); the packed layer and the rock under it hold, so shafts
+ * and the colony pad stay put.
  */
 public class RegolithFallTest {
     /** Ticks a falling block needs to drop a few blocks and land. */
     private static final int SETTLE_TICKS = 20;
 
-    /** A loose regolith colour's name: {@code regolith} or {@code <colour>_regolith}, never the packed layer or rock. */
+    /** A loose regolith colour's name: {@code regolith} or {@code <colour>_regolith}, never packed or rock. */
     private static final Pattern REGOLITH_COLOUR = Pattern.compile("([a-z0-9]+_)?regolith");
 
     private static final BlockPos HIGH = new BlockPos(1, 4, 1);
