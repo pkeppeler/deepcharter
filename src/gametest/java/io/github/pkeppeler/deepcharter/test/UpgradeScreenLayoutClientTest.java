@@ -188,7 +188,8 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 .filter(button -> button.getMessage().getString().matches("(> )?.*  T\\d+"))
                 .mapToInt(button -> ClientChecks.Box.of(button).right())
                 .max()
-                .orElseThrow();
+                .orElseThrow(() -> new AssertionError(
+                        when + ": no track button (a label ending in '  T<tier>') to measure the bar's gap from"));
         int listGap = bar.left() - trackRight;
         require(listGap > 0, when + ": the bar at " + bar.left() + " clears the tracks, which end at " + trackRight);
         OptionalInt textLeft = screen.columnTextLeft();

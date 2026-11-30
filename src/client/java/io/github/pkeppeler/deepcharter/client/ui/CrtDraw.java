@@ -14,6 +14,9 @@ import net.minecraft.resources.Identifier;
 
 /** Drawing helpers of the CRT look, shared by {@link CrtScreen} and the widgets. All colours come from {@link CrtTuning}. */
 public final class CrtDraw {
+    /** How far {@link #glowText}'s halo reaches past the text's own box, on every side. */
+    public static final int GLOW_REACH = 1;
+
     private CrtDraw() {}
 
     /** Near-black background with a faint phosphor bloom along the top and bottom edges. */
@@ -128,9 +131,6 @@ public final class CrtDraw {
     public static void sprite(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y, int width, int height) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
     }
-
-    /** How far {@link #glowText}'s halo reaches past the text's own box, on every side. */
-    public static final int GLOW_REACH = 1;
 
     /** Text with a halo: a dim copy {@link #GLOW_REACH} out in each direction, then the bright text on top. */
     public static void glowText(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int color) {

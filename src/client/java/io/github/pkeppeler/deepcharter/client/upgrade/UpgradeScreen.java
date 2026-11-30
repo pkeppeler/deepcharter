@@ -377,7 +377,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
 
     /**
      * The left edge of the right column's drawn lines, halo included, as the last layout placed them; empty when it
-     * placed none.
+     * placed none. The halo is {@link CrtDraw#GLOW_REACH}, the reach {@link CrtDraw#glowText} draws it with.
      */
     // test-seam: the layout test holds the column's text clear of the track list's scroll bar (#1791), and the lines
     // are drawn, not widgets a test can find
