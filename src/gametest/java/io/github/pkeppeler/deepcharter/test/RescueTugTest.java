@@ -145,41 +145,40 @@ public class RescueTugTest {
         }
     }
 
-    /** A tug's tank is a share of a Mole's at every fuel tank tier, up to its cap of 3, the part's own ladder. */
+    /** A tug's tank is a share of what the fuel tank part holds at every tier, up to the tug's cap of 3. */
     @GameTest
-    public void aTugsTankIsAShareOfAMolesAtEveryTankTier(GameTestHelper helper) {
+    public void aTugsTankIsAShareOfThePartsTankAtEveryTier(GameTestHelper helper) {
         floor(helper);
         PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
-        PodEntity mole = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 5.5));
         MockPlayer owner = MockPlayers.join(helper, "tug-tanks");
         try {
             CharterId charter = foundCharter(helper, owner);
             PodComponents.register(tug, charter);
-            PodComponents.register(mole, charter);
             float share = TugTuning.DEFAULT.tankShare();
             for (int tier = 0; tier <= Chassis.TUG.tierCap(); tier++) {
                 if (tier > 0) {
                     ItemStack part =
                             ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.FUEL_TANK, tier, charter);
-                    PodComponents.install(tug, part.copy());
-                    PodComponents.install(mole, part);
+                    PodComponents.install(tug, part);
                 }
                 float tugTank = PodStats.of(tug).tankLitres();
-                float moleTank = PodStats.of(mole).tankLitres();
+                // The part's own ladder, not a Mole's tank: a Mole holds a tier 3 tank to its cap of 2.
+                float expected = PodStats.base().tankLitres()
+                        * UpgradeTuning.DEFAULT.ratio(ComponentTrack.FUEL_TANK, tier)
+                        * share;
                 expect(
                         helper,
-                        Math.abs(tugTank - moleTank * share) < EPSILON,
-                        "with a tier %s tank the tug holds %s L, a Mole %s L: the tug's share is %s",
+                        Math.abs(tugTank - expected) < EPSILON,
+                        "with a tier %s tank the tug holds %s L, not %s: %s of the part's tank",
                         tier,
                         tugTank,
-                        moleTank,
+                        expected,
                         share);
             }
             helper.succeed();
         } finally {
             owner.leave();
             tug.discard();
-            mole.discard();
             clearFloor(helper);
         }
     }

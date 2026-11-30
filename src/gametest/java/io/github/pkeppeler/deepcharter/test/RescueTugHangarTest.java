@@ -234,7 +234,7 @@ public class RescueTugHangarTest {
 
     /**
      * A tug in the bay stays while it has not left. Lifted out of the bay, the hangar marks it launched; back on the
-     * floor it docks: the pilot steps out and is told, the fuel slot's coal drops in the bay, the wreck comes off the
+     * floor it docks: the pilot steps out and is told, the fuel slot's coal comes back in the bay, the wreck comes off the
      * cable, and the tug is gone.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + STAY_TICKS + DOCK_TICKS + 40)
@@ -317,14 +317,20 @@ public class RescueTugHangarTest {
                                         && contents.getKey().equals("deepcharter.hangar.tug_docked")),
                         "the pilot is told the tug docked with its wreck, was told %s",
                         pilot[0].actionBarMessages());
+                // The coal drops where the tug stood, and the pilot stepping out there picks it straight up.
+                int onFloor = level
+                        .getEntitiesOfClass(ItemEntity.class, new AABB(BlockPos.containing(slot[0])).inflate(3))
+                        .stream()
+                        .filter(item -> item.getItem().is(Items.COAL))
+                        .mapToInt(item -> item.getItem().getCount())
+                        .sum();
+                int carried = pilot[0].player().getInventory().countItem(Items.COAL);
                 expect(
                         helper,
-                        level
-                                .getEntitiesOfClass(ItemEntity.class, new AABB(BlockPos.containing(slot[0])).inflate(3))
-                                .stream()
-                                .anyMatch(item -> item.getItem().is(Items.COAL)
-                                        && item.getItem().getCount() == 3),
-                        "the fuel slot's coal drops in the bay");
+                        onFloor + carried == 3,
+                        "the fuel slot's 3 coal come back in the bay, %s on the floor and %s with the pilot",
+                        onFloor,
+                        carried);
                 end.run();
                 helper.succeed();
             } catch (RuntimeException failed) {
