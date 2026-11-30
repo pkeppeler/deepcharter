@@ -296,8 +296,6 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "seepage_bleeding",
                         "lining_dry",
                         "hard_landing",
-                        "lava_near",
-                        "lava_above",
                         "glaze_holding",
                         "glaze_spent",
                         "drifter_alarm",
@@ -309,7 +307,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             throw new AssertionError(
                     "The warnings that light the fourth lamp are the burning hull, overloaded, the glaze that holds or"
                             + " is spent, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, lava in or above the shaft, the hollows' alarm and loose ore in a pack: got "
+                            + " landing, the hollows' alarm and loose ore in a pack: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.slag", 0, 0), 0);
@@ -1606,8 +1604,6 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("seepage_bleeding"),
                 line("lining_dry"),
                 line("hard_landing"),
-                line("lava_near", 6),
-                line("lava_above", 6),
                 line("glaze_holding", 12),
                 line("glaze_spent"),
                 line("drifter_alarm", 30),

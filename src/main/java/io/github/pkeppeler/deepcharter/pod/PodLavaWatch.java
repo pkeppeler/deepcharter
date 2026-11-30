@@ -7,18 +7,14 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
-import io.netty.buffer.ByteBuf;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,13 +22,13 @@ import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The lava watch (#454): the pod warns its pilot of flowing lava that is joined to the pod's box by open cells, the lava the liner's view
- * (3 beside, 4 over the box) never sees. Every pod with a pilot has it; it is no part. It reads through {@link LoadedBlocks} only, so it
+ * The lava watch (#454): the pod tracks flowing lava that is joined to the pod's box by open cells, the lava the liner's view
+ * (3 beside, 4 over the box) never sees. It draws nothing: the thermal scanner is the pilot's lava cue (#1663). Every pod with a pilot has it; it is no part. It reads through {@link LoadedBlocks} only, so it
  * never loads a chunk, once every {@link PodLavaWatchTuning#scanEveryTicks} ticks, over at most {@link PodLavaWatchTuning#reach} blocks of open cells. Lava
  * that rock or lining cuts off from the pod does not warn. Still lava (a source) does not warn until it flows, which it does at once when a bore opens it.
  * Lava that stays where it is warns only within {@link PodLavaWatchTuning#nearBand}; farther off it warns while it comes nearer. Lava inside the box
- * itself is not read: the pod is burning, which its own cue shows. When the nearest lava's path leaves the box upward, the warning says so, and hand lining
- * then caps the shaft ({@link PodLining#cellsToLine}).
+ * itself is not read: the pod is burning, which its own cue shows. When the nearest lava's path leaves the box upward, hand lining caps the shaft
+ * ({@link PodLining#cellsToLine}).
  */
 public final class PodLavaWatch {
     public static final int VERSION = 1;
@@ -41,7 +37,7 @@ public final class PodLavaWatch {
     private record Sighting(int blocks, boolean above) {}
 
     /**
-     * What the watch has seen, as the pilot's HUD shows it and as the next look judges it.
+     * What the watch has seen, as hand lining reads it and as the next look judges it.
      *
      * @param blocksOff open cells between the pod's box and the nearest flowing lava, counting the lava's own cell, so lava beside the box is 1; 0 while the watch is quiet
      * @param above     the path to that lava leaves the box upward: lava falls down the shaft the pod bored
@@ -56,16 +52,6 @@ public final class PodLavaWatch {
                         Codec.INT.fieldOf("nearest").forGetter(State::nearest),
                         Codec.INT.fieldOf("still").forGetter(State::still))
                 .apply(instance, State::new));
-        public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT,
-                State::blocksOff,
-                ByteBufCodecs.BOOL,
-                State::above,
-                ByteBufCodecs.VAR_INT,
-                State::nearest,
-                ByteBufCodecs.VAR_INT,
-                State::still,
-                State::new);
 
         public State {
             if (blocksOff < 0 || nearest < 0 || still < 0) {
@@ -95,8 +81,7 @@ public final class PodLavaWatch {
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_lava_watch"),
             builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
-                    .initializer(() -> Versioned.of(State.CLEAR))
-                    .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
+                    .initializer(() -> Versioned.of(State.CLEAR)));
 
     private PodLavaWatch() {}
 
@@ -104,7 +89,7 @@ public final class PodLavaWatch {
         PodEvents.AFTER_TICK.register(PodLavaWatch::afterTick);
     }
 
-    /** What the watch warns of now, or empty when it is quiet or the state is unreadable. Works on both sides, from the synced state. */
+    /** What the watch warns of now, or empty when it is quiet or the state is unreadable. Server side: the state is not synced. */
     public static Optional<State> warning(PodEntity pod) {
         return Versioned.readable(pod, STATE).filter(state -> !state.isQuiet());
     }
