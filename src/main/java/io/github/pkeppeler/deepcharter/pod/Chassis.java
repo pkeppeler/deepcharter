@@ -31,6 +31,7 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, TUG);
 
     /** Every chassis the game ships: the ones with a look, a hangar price and a place in the handbook. A test mod may register more in {@link PodRegistry}. */
+    // test-seam: the working chassis every per-chassis test walks; the game itself draws drawn(), which adds the tug
     public static List<Chassis> all() {
         return SHIPPED;
     }
@@ -55,8 +56,7 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
         for (ComponentTrack track : ComponentTrack.values()) {
             bestTier = Math.max(bestTier, track.maxTier());
         }
-        // The cap and the seats are adjacent ints, so a swap of the two must not register: a seat count of 0 fails
-        // above.
+        // The cap and the seats are adjacent ints, so a swap must not register: no seats fails above.
         if (tierCap < 0 || tierCap > bestTier) {
             throw new IllegalArgumentException(
                     "a chassis takes part tiers 0 (none) to " + bestTier + ", " + id + " says " + tierCap);

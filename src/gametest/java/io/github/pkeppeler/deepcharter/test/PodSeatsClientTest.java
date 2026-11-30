@@ -232,8 +232,7 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                     model(pod, rider.position().add(0, HEAD_TOP, 0)),
                     HEAD_HALF_WIDTH);
             // The head is in the window band, so the pilot shows through the windows and not over the roof. The tug's
-            // tub
-            // is open (#1627): its pilot's head rises over the windscreen, as a rider's does in a boat.
+            // tub is open (#1627): its pilot's head rises over the windscreen, as a rider's does in a boat.
             require(
                     chassis.isTug() || (head[1] >= windows[1] && head[4] <= windows[4]),
                     who + "'s head spans y " + head[1] + " to " + head[4] + ", not inside the window band " + windows[1]

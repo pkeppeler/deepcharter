@@ -1770,7 +1770,7 @@ def tug_body(m):
 
 def tug():
     """The rescue tug: the smallest pod, one seat, no drill, a winch to tow a wreck home."""
-    m = Model("tug", bore=TUG_HALF_WIDTH, height=TUG_HEIGHT, texture=256, length=TUG_HALF_LENGTH)
+    m = Model("tug", bore=TUG_HALF_WIDTH, height=TUG_HEIGHT, texture=512, length=TUG_HALF_LENGTH)
     tug_body(m)
     return m
 

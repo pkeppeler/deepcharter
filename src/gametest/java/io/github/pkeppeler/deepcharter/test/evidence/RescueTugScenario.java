@@ -1,0 +1,351 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
+import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Evidence scenario "m2-rescue-tug" for #1627: the hangar console sells a rescue tug, and the player buys one. It stands
+ * in the bay. The player flies it down a dug shaft to a wrecked Mole, with the cockpit's RANGE tab in view, gets out,
+ * hooks the wreck with a tow cable, the tug first, and climbs out of the shaft with the wreck below. Back in the bay the
+ * tug docks and is used up, leaving the wreck by the console, and the console restores it.
+ *
+ * <p>SHORTCUT: the colony has no dug shaft by the bay, so the tug is carried to one in the sky, a rock with a 2-wide
+ * shaft and a tunnel at its foot, cut open behind an invisible wall; and back over the bay after the climb.
+ */
+public class RescueTugScenario extends EvidenceScenario {
+    private static final int TICKS_PER_FRAME = 3;
+    private static final int TYPING_FRAMES = 30;
+    private static final int HOLD_FRAMES = 8;
+    private static final int WAIT_TICKS = 400;
+    private static final long ACCOUNT = 1_000;
+    /** The rock with the shaft stands this far east of the hangar anchor, in the sky. */
+    private static final int SHAFT_EAST = 64;
+
+    private static final int FLOOR_Y = SKY_SLAB_Y;
+    private static final int ROCK_HEIGHT = 10;
+    /** A sink faster than this, in blocks a tick, and the pilot taps the rotor: the drop must land soft. */
+    private static final double SOFT_SINK = 0.4;
+
+    private static final int MAX_FALL_TICKS = 300;
+    private static final int MAX_CLIMB_TICKS = 600;
+    /** Blocks over the rock's top the tug climbs before it is carried home, so the wreck is out of the shaft too. */
+    private static final int OVER_THE_TOP = 10;
+    /** Blocks over the bay's floor the tug is carried to, from where it sinks onto the floor and docks. */
+    private static final int OVER_THE_BAY = 3;
+
+    @Override
+    protected String name() {
+        return "m2-rescue-tug";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            awaitWorld(context);
+            BlockPos console = singleplayer.getServer().computeOnServer(RescueTugScenario::setUp);
+            context.waitTicks(40);
+            openConsole(context, console);
+            screenshot(context, "hangar-console-sells-a-tug");
+            long price = HangarTuning.DEFAULT.tugPrice();
+            long before = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
+            context.clickScreenButton("TUG: $" + HangarTerminal.money(price));
+            await(
+                    context,
+                    singleplayer,
+                    server -> balance(server) == before - price && tug(server).isPresent());
+            context.waitTicks(5);
+            context.setScreen(() -> null);
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            UUID tugId = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> tug(server).orElseThrow().getUUID());
+            Vec3 bay = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> pod(server, tugId).position());
+            lookAt(singleplayer, console, bay.add(0, 0.5, 0));
+            hold(context);
+            screenshot(context, "a-tug-in-the-bay");
+
+            // The shaft, and a wrecked Mole in the tunnel at its foot. The tug is carried to the shaft's top.
+            BlockPos rock = singleplayer.getServer().computeOnServer(RescueTugScenario::stageShaft);
+            Vec3 top = new Vec3(rock.getX() + 2.0, FLOOR_Y + ROCK_HEIGHT + 1, rock.getZ() + 2.0);
+            UUID wreckId = singleplayer.getServer().computeOnServer(server -> {
+                ServerLevel level = server.overworld();
+                PodEntity tug = pod(server, tugId);
+                tug.setPos(top);
+                tug.setYRot(-90f);
+                PodEntity wreck = TestEntities.create(PodRegistry.POD, level);
+                wreck.setPos(rock.getX() + 5.0, FLOOR_Y, rock.getZ() + 2.0);
+                wreck.setYRot(-90f);
+                level.addFreshEntity(wreck);
+                wreck.setHull(0f);
+                return wreck.getUUID();
+            });
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .teleportTo(server.overworld(), top.x, top.y, top.z, Set.of(), -90f, 20f, true));
+            ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                if (!player.startRiding(pod(server, tugId))) {
+                    throw new AssertionError("the player could not board the tug");
+                }
+            });
+            hold(context);
+            screenshot(context, "over-the-shaft-the-range-tab");
+
+            // Down the shaft, the rotor tapped to land soft.
+            for (int ticks = 0; ticks < MAX_FALL_TICKS; ticks += TICKS_PER_FRAME) {
+                boolean landed = singleplayer.getServer().computeOnServer(server -> {
+                    PodEntity tug = pod(server, tugId);
+                    return tug.getY() <= FLOOR_Y + 0.05 && tug.onGround();
+                });
+                double sink = singleplayer
+                        .getServer()
+                        .computeOnServer(server -> pod(server, tugId).getDeltaMovement().y);
+                if (landed) {
+                    break;
+                }
+                if (sink < -SOFT_SINK) {
+                    context.getInput().holdKey(options -> options.keyJump);
+                } else {
+                    context.getInput().releaseKey(options -> options.keyJump);
+                }
+                context.waitTicks(TICKS_PER_FRAME);
+                frame(context);
+            }
+            context.getInput().releaseKey(options -> options.keyJump);
+            hold(context);
+            screenshot(context, "at-the-foot-of-the-shaft-the-wreck-ahead");
+
+            // On foot, with a tow cable: the tug first, then the wreck.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.stopRiding();
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+                UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod(server, tugId));
+                UseEntity.on(player, player.level(), InteractionHand.MAIN_HAND, pod(server, wreckId));
+                if (!PodTowing.towerId(pod(server, wreckId)).equals(Optional.of(tugId))) {
+                    throw new AssertionError("the tug did not hook the wreck");
+                }
+            });
+            hold(context);
+            screenshot(context, "the-wreck-hooked-on-foot");
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                if (!player.startRiding(pod(server, tugId))) {
+                    throw new AssertionError("the player could not board the tug again");
+                }
+            });
+            hold(context);
+
+            // Up the shaft and out of its top, the wreck below on the line.
+            context.getInput().holdKey(options -> options.keyJump);
+            boolean shot = false;
+            double out = FLOOR_Y + ROCK_HEIGHT + OVER_THE_TOP;
+            for (int ticks = 0; ticks < MAX_CLIMB_TICKS; ticks += TICKS_PER_FRAME) {
+                double y = singleplayer
+                        .getServer()
+                        .computeOnServer(server -> pod(server, tugId).getY());
+                if (y >= out) {
+                    break;
+                }
+                context.waitTicks(TICKS_PER_FRAME);
+                frame(context);
+                if (!shot && y > FLOOR_Y + ROCK_HEIGHT) {
+                    screenshot(context, "climbing-out-with-the-wreck-in-tow");
+                    shot = true;
+                }
+            }
+            context.getInput().releaseKey(options -> options.keyJump);
+            if (singleplayer
+                            .getServer()
+                            .computeOnServer(server -> pod(server, tugId).getY())
+                    < out) {
+                throw new AssertionError("the tug did not climb out of the shaft in " + MAX_CLIMB_TICKS + " ticks");
+            }
+
+            // Home: carried over the bay with the wreck on its line above it, it sinks onto the floor and docks.
+            singleplayer.getServer().runOnServer(server -> {
+                pod(server, tugId).setPos(bay.add(0, OVER_THE_BAY, 0));
+                pod(server, wreckId).setPos(bay.add(0, 2 * OVER_THE_BAY, 0));
+            });
+            await(context, singleplayer, server -> server.overworld().getEntity(tugId) == null);
+            Vec3 wreckAt = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> pod(server, wreckId).position());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SURVIVAL);
+            });
+            lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
+            context.waitTicks(20);
+            hold(context);
+            screenshot(context, "docked-the-tug-is-used-up-the-wreck-by-the-console");
+
+            openConsole(context, console);
+            long restore = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
+            long beforeRestore = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
+            context.clickScreenButton("RESTORE WRECK");
+            await(
+                    context,
+                    singleplayer,
+                    server -> balance(server) == beforeRestore - restore && !Wrecks.isWreck(pod(server, wreckId)));
+            context.waitTicks(5);
+            context.setScreen(() -> null);
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            lookAt(singleplayer, console, wreckAt.add(0, 1, 0));
+            hold(context);
+            screenshot(context, "the-wreck-restored");
+        }
+    }
+
+    /** The player founds a charter with money, the console is repaired, and the player stands by it. */
+    private static BlockPos setUp(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        if (Charters.found(server, player.getUUID(), "Tug Charter").isPresent()) {
+            throw new AssertionError("founding should succeed");
+        }
+        if (Charters.deposit(
+                        server,
+                        Charters.charterOfOrThrow(server, player.getUUID())
+                                .orElseThrow()
+                                .id(),
+                        ACCOUNT)
+                .isPresent()) {
+            throw new AssertionError("funding should succeed");
+        }
+        player.setPermanentlyInvulnerable(true);
+        player.getInventory().clearContent();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "weather clear");
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamerule advance_time false");
+        BlockPos console = HangarConsole.find(server).orElseThrow(() -> new AssertionError("the colony has no hangar"));
+        for (Item part : HangarParts.ALL) {
+            player.getInventory().add(new ItemStack(part));
+            TerminalParts.insert(player, console, part).ifPresent(refusal -> {
+                throw new AssertionError("inserting " + part + ": " + refusal);
+            });
+        }
+        Vec3 at = Vec3.atBottomCenterOf(console.west(2));
+        player.teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), 90f, 0f, true);
+        return console;
+    }
+
+    /**
+     * A rock in the sky east of the hangar: 8 x 4 blocks and {@link #ROCK_HEIGHT} tall on a stone bed, a 2-wide shaft down
+     * it, a 2-wide tunnel 3 high east from its foot, and its south face an invisible wall. Returns its low corner.
+     */
+    private static BlockPos stageShaft(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
+                .orElseThrow(() -> new AssertionError("the colony has no hangar"));
+        int x = anchor.getX() + SHAFT_EAST;
+        int z = anchor.getZ();
+        int top = FLOOR_Y + ROCK_HEIGHT;
+        TowStage.fill(level, x - 2, x + 9, FLOOR_Y - 2, FLOOR_Y - 1, z - 2, z + 5, Blocks.STONE);
+        TowStage.fill(level, x, x + 7, FLOOR_Y, top, z, z + 3, Blocks.STONE);
+        TowStage.fill(level, x, x + 7, FLOOR_Y, top, z + 3, z + 3, Blocks.BARRIER);
+        TowStage.fill(level, x + 1, x + 2, FLOOR_Y, top + 1, z + 1, z + 2, Blocks.AIR);
+        TowStage.fill(level, x + 1, x + 6, FLOOR_Y, FLOOR_Y + 2, z + 1, z + 2, Blocks.AIR);
+        return new BlockPos(x, FLOOR_Y, z);
+    }
+
+    private static Optional<PodEntity> tug(MinecraftServer server) {
+        BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR).orElseThrow();
+        // entity-query: the bay is round the player at the console, so its chunks tick
+        List<PodEntity> tugs = server.overworld()
+                .getEntitiesOfClass(
+                        PodEntity.class,
+                        new AABB(anchor).inflate(HangarTuning.DEFAULT.bayRadius() + 2),
+                        pod -> pod.getType() == PodRegistry.TUG);
+        return tugs.stream().findFirst();
+    }
+
+    private static PodEntity pod(MinecraftServer server, UUID id) {
+        return (PodEntity) Objects.requireNonNull(server.overworld().getEntity(id), () -> "no pod " + id);
+    }
+
+    private static long balance(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        return Charters.charterOfOrThrow(server, player.getUUID()).orElseThrow().account();
+    }
+
+    private void openConsole(ClientGameTestContext context, BlockPos console) {
+        context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(console)));
+        ClientWait.screen(context, HangarScreen.class);
+        HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+        }
+        hold(context);
+    }
+
+    /** Waits for {@code condition} on the server. A client {@code waitFor} predicate cannot ask the server. */
+    private static void await(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Predicate<MinecraftServer> condition) {
+        for (int tick = 0; tick < WAIT_TICKS; tick++) {
+            if (singleplayer.getServer().computeOnServer(condition::test)) {
+                return;
+            }
+            context.waitTicks(1);
+        }
+        throw new AssertionError("the server did not reach the awaited state in " + WAIT_TICKS + " ticks");
+    }
+
+    /** Stands the player two blocks in front of the console (west of it), looking at {@code target}. */
+    private static void lookAt(TestSingleplayerContext singleplayer, BlockPos console, Vec3 target) {
+        Vec3 at = Vec3.atBottomCenterOf(console.west(2));
+        teleportLooking(singleplayer, at, at.add(0, 1.62, 0), target);
+    }
+
+    private void hold(ClientGameTestContext context) {
+        for (int i = 0; i < HOLD_FRAMES; i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+        }
+    }
+}
