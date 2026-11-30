@@ -81,7 +81,7 @@ public final class HullLosses {
     /** Forgets the pod's losses once its hull is above what the last one left. */
     private static void forgetIfRaised(PodEntity pod) {
         Deque<Loss> losses = LOSSES.get(pod);
-        if (losses != null && (losses.isEmpty() || pod.hull() > losses.getLast().hullAfter())) {
+        if (losses != null && pod.hull() > losses.getLast().hullAfter()) {
             LOSSES.remove(pod);
         }
     }
