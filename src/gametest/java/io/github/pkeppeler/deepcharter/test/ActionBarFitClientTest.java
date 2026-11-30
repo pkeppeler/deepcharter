@@ -26,16 +26,16 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
 /**
- * #1769: every line the mod sends to the action bar fits it at the narrowest GUI. The vanilla action bar draws one centred,
- * unwrapped line, so a longer one loses both ends, and with them the cause or the fix. The lines are those listed in
- * {@code action-bar-lines.txt}, which {@code tools/tests/test_action_bar_lines.py} keeps equal to the sends in the code, each
- * with arguments as wide as the game passes. The test measures each with the game's font and fails listing every line
- * that does not fit.
+ * #1769: every line the mod sends to the action bar fits it at the narrowest GUI. The vanilla action bar draws one
+ * centred, unwrapped line, so a longer one loses both ends, and with them the cause or the fix. The lines are those
+ * listed in {@code action-bar-lines.txt}, which {@code tools/tests/test_action_bar_lines.py} keeps equal to the sends
+ * in the code, each with arguments as wide as the game passes. The test measures each with the game's font and fails
+ * listing every line that does not fit.
  */
 public class ActionBarFitClientTest implements FabricClientGameTest {
     /**
-     * The narrowest GUI is 320 wide: the automatic scale is the largest that leaves the GUI at least 320 by 240, and the
-     * option offers no larger one. The action bar's backdrop reaches 2 pixels past the text on each side.
+     * The narrowest GUI is 320 wide: the automatic scale is the largest that leaves the GUI at least 320 by 240, and
+     * the option offers no larger one. The action bar's backdrop reaches 2 pixels past the text on each side.
      */
     static final int FITS = 320 - 2 * 2;
 

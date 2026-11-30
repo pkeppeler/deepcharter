@@ -150,7 +150,7 @@ public final class HangarTerminal {
                 : (int) Math.max(0, ARM_WINDOW_TICKS - (now - armed.at()));
     }
 
-    /** The refusal while a write-off is filed, with the whole minutes until it lands (#1769: write-off left it blank). */
+    /** The refusal while a write-off is filed, with the whole minutes left (#1769: the write-off left them blank). */
     private static Optional<Component> writingOff(MinecraftServer server, long due) {
         long left = due - server.overworld().getGameTime();
         return refuse("mole_writing_off", Math.max(1, (left + TICKS_PER_MINUTE - 1) / TICKS_PER_MINUTE));
