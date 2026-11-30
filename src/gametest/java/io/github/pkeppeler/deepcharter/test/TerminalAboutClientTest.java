@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -80,7 +81,11 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 // With no Mole yet, and with a write-off armed: its terms are the longest status the tip must spare.
                 for (HangarView state : HANGAR_STATES) {
                     TerminalView console = new TerminalView(
-                            BlockPos.ZERO, HangarTerminal.TYPE.id(), Optional.<TerminalFeature>of(state), List.of());
+                            BlockPos.ZERO,
+                            HangarTerminal.TYPE.id(),
+                            Optional.<TerminalFeature>of(state),
+                            List.of(),
+                            PodChoice.NONE);
                     context.setScreen(() -> new HangarScreen(console));
                     HangarScreen hangar =
                             context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
@@ -96,7 +101,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     }
 
     private static TerminalView view(TerminalType type) {
-        return new TerminalView(BlockPos.ZERO, type.id(), Optional.empty(), List.of());
+        return new TerminalView(BlockPos.ZERO, type.id(), Optional.empty(), List.of(), PodChoice.NONE);
     }
 
     /** Each tab's list scrolls, so each row is looked at once it is shown, on both tabs. */

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.repair;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
@@ -443,6 +444,13 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
 
     @Override
     protected void layout() {
+        PodSwitch.add(
+                font,
+                view,
+                contentRight(MARGIN),
+                contentTop(MARGIN),
+                this::addRenderableWidget,
+                this::addRenderableOnly);
         List<Row> rows = rows(tab);
         builtLabels = rows.stream().map(Row::label).toList();
         rowItems.clear();

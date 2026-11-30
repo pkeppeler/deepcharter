@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -87,8 +88,8 @@ public class TerminalListsScenario extends EvidenceScenario {
             }
             // No pod parked: the REPAIRS rows say so, and SUPPLIES still sells.
             BlockPos farAway = scene.station().offset(FAR, 0, FAR);
-            TerminalView away =
-                    new TerminalView(farAway, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of());
+            TerminalView away = new TerminalView(
+                    farAway, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of(), PodChoice.NONE);
             context.setScreen(() -> new RepairStationScreen(away));
             RepairStationScreen empty =
                     context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
@@ -118,7 +119,8 @@ public class TerminalListsScenario extends EvidenceScenario {
                 at,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
                 Optional.of(new UpgradeView(Optional.of(new UpgradeView.Pod("MOLE-0001", 3, slots)), false)),
-                List.of());
+                List.of(),
+                PodChoice.NONE);
         TerminalView processor = new TerminalView(
                 at,
                 TerminalTypes.ORE_PROCESSOR.id(),
@@ -128,7 +130,8 @@ public class TerminalListsScenario extends EvidenceScenario {
                                 .map(ore -> new ProcessorView.Hold(ore, 12))
                                 .toList(),
                         new ProcessorView.Bricks(0, 0, 0))),
-                List.of());
+                List.of(),
+                PodChoice.NONE);
         TransmissionLogPayload log = new TransmissionLogPayload(
                 TransmissionCatalog.all().stream().map(Transmission::id).toList(), "", "the Director");
         for (int[] size : SIZES) {

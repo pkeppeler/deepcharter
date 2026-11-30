@@ -8,12 +8,11 @@ import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.terminal.ParkedPodView;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
-import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -61,7 +60,7 @@ public final class RepairStation {
         TerminalActions.register(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, BUY, RepairStation::buy);
-        ParkedPodView.register(TerminalTypes.REPAIR_STATION);
+        PodPick.register(TerminalTypes.REPAIR_STATION);
         declareWares();
     }
 
@@ -254,9 +253,8 @@ public final class RepairStation {
         return room;
     }
 
-    /** The nearest pod parked at the station ({@link Terminals#parkedPods}) that the player's charter may use. */
+    /** The pod parked at the station that it serves the player ({@link PodPick#served}). */
     private static Optional<PodEntity> parkedPod(TerminalAction.Context context) {
-        return Terminals.parkedPods(context.player().level(), context.pos(), context.charter()).stream()
-                .findFirst();
+        return PodPick.served(context.player(), context.pos(), context.charter());
     }
 }

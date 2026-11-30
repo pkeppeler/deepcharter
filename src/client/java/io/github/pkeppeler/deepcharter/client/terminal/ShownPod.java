@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.terminal;
 
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.terminal.ParkedPodView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.Optional;
@@ -17,7 +16,7 @@ public final class ShownPod {
      * that arrives while the screen is open shows at once; an action on it is refused if the server may not use it.
      */
     public static Optional<PodEntity> of(Level level, TerminalView view) {
-        Optional<UUID> named = view.feature(ParkedPodView.class).flatMap(ParkedPodView::pod);
+        Optional<UUID> named = view.pods().selected();
         var parked = Terminals.parkedPods(level, view.pos()).stream();
         return named.isPresent()
                 ? parked.filter(pod -> pod.getUUID().equals(named.get())).findFirst()

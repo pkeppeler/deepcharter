@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
@@ -341,7 +342,8 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
     private static void overARepairStationRow(ClientGameTestContext context, Item dynamite) {
         BlockPos at =
                 context.computeOnClient(client -> ClientSession.player(client).blockPosition());
-        TerminalView view = new TerminalView(at, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of());
+        TerminalView view =
+                new TerminalView(at, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of(), PodChoice.NONE);
         context.setScreen(() -> new RepairStationScreen(view));
         ClientWait.screen(context, RepairStationScreen.class);
         RepairStationScreen screen =

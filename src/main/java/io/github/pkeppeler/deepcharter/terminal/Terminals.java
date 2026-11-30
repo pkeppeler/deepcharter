@@ -97,7 +97,8 @@ public final class Terminals {
     /**
      * The pods parked at the terminal at {@code pos}, nearest first: within {@link TerminalTuning#parkedRadius()} blocks of its
      * middle, and neither flying nor drilling. Safe on both sides, but it knows no owners: the server serves from
-     * {@link #parkedPods(ServerLevel, BlockPos, Optional)}, and a pod terminal's screen shows the pod that names ({@link ParkedPodView}).
+     * {@link #parkedPods(ServerLevel, BlockPos, Optional)}, and a pod terminal serves and shows the pod {@link PodPick}
+     * picks from it.
      */
     public static List<PodEntity> parkedPods(Level level, BlockPos pos) {
         double radius = TerminalTuning.DEFAULT.parkedRadius();
@@ -304,10 +305,12 @@ public final class Terminals {
             Optional<TerminalFeature> feature =
                     TerminalFeatures.supply(access.type(), server, player, access.charter(), pos);
             List<Component> notices = TerminalNotices.collect(server, player, access.charter(), pos);
+            PodChoice pods =
+                    PodPick.serves(access.type()) ? PodPick.choice(player, pos, access.charter()) : PodChoice.NONE;
             ServerPlayNetworking.send(
                     player,
                     new TerminalViewPayload(
-                            new TerminalView(pos.immutable(), access.type().id(), feature, notices)));
+                            new TerminalView(pos.immutable(), access.type().id(), feature, notices, pods)));
         }
     }
 }
