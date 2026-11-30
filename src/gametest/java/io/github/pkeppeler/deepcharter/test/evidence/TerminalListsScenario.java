@@ -63,8 +63,6 @@ public class TerminalListsScenario extends EvidenceScenario {
             RepairStationScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            // The scene's directives complete as it is built: their toasts would sit over the stills.
-            context.runOnClient(client -> client.gui.toastManager().clear());
             for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
@@ -158,10 +156,7 @@ public class TerminalListsScenario extends EvidenceScenario {
         if (press != null) {
             context.clickScreenButton(press);
         }
-        context.runOnClient(client -> {
-            ScreenScroll.scrollTo(ClientSession.screen(client, Screen.class), 0);
-            client.gui.toastManager().clear();
-        });
+        context.runOnClient(client -> ScreenScroll.scrollTo(ClientSession.screen(client, Screen.class), 0));
         hold(context);
         screenshot(context, name);
     }
@@ -171,8 +166,10 @@ public class TerminalListsScenario extends EvidenceScenario {
         ScreenScroll.scrollTo(screen, 0);
     }
 
+    /** Holds a few frames; the scene's directive toasts arrive one by one, so each frame clears any that came. */
     private void hold(ClientGameTestContext context) {
         for (int i = 0; i < HOLD_FRAMES; i++) {
+            context.runOnClient(client -> client.gui.toastManager().clear());
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
