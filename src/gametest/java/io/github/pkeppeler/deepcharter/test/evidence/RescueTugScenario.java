@@ -239,6 +239,19 @@ public class RescueTugScenario extends EvidenceScenario {
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().stopRiding());
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+            // The wall's cells before the shaft become light for this still: they light the 2 x 2, and the crosshair
+            // passes through them, so no barrier outline or name hides the tug. The barrier is back after.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TowStage.fill(
+                            server.overworld(),
+                            rock.getX() + 1,
+                            rock.getX() + 2,
+                            FLOOR_Y,
+                            FLOOR_Y + 3,
+                            rock.getZ() + 3,
+                            rock.getZ() + 3,
+                            Blocks.LIGHT));
             Vec3 outside = new Vec3(rock.getX() + 2.0, FLOOR_Y, rock.getZ() + OUTSIDE_SOUTH);
             teleportLooking(
                     singleplayer,
@@ -248,6 +261,17 @@ public class RescueTugScenario extends EvidenceScenario {
             ClientWait.arrived(context, singleplayer.getServer());
             hold(context);
             screenshot(context, "the-tug-in-a-2x2-shaft");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TowStage.fill(
+                            server.overworld(),
+                            rock.getX() + 1,
+                            rock.getX() + 2,
+                            FLOOR_Y,
+                            FLOOR_Y + 3,
+                            rock.getZ() + 3,
+                            rock.getZ() + 3,
+                            Blocks.BARRIER));
 
             // In the tunnel between the tug and the wreck, with a tow cable: the tug first, then the wreck.
             Vec3 tunnel = new Vec3(rock.getX() + 3.2, FLOOR_Y, rock.getZ() + 2.0);
