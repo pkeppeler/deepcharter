@@ -202,7 +202,8 @@ public class ThemeLooksTest {
                                 15,
                                 2,
                                 3,
-                                8,
+                                // #1625: 8 to 14, so the panel hangs under the gauge tabs, which grew a value row.
+                                14,
                                 0xC0081018,
                                 0xFF000000,
                                 0xFF7CE0FF,
