@@ -22,9 +22,9 @@ import net.minecraft.network.chat.Component;
 /**
  * The pod switch of a pod terminal's screen (#1657), at the right of the header. With one pod parked it is a plain
  * label naming the pod the terminal serves. With two or more it is a cycle button, as vanilla's option buttons are
- * ({@code MOLE-0001 PLUM  1/2 >}, a swatch of the paint before it): a press makes the next pod the player's active pod ({@link PodPick#SELECT}), a
- * shift-press the one before. The server's answer is a new view, which the screen rebuilds from, so the switch always
- * names the pod the server will use.
+ * ({@code MOLE-0001 PLUM  1/2 >}, a swatch of the paint before it): a press makes the next pod the player's active pod
+ * ({@link PodPick#SELECT}), a shift-press the one before. The server's answer is a new view, which the screen rebuilds
+ * from, so the switch always names the pod the server will use.
  *
  * <p>A swatch of the pod's paint stands left of the switch and the paint's name follows the serial (#1601), so the
  * pod named on the screen matches the one in the bay. An unowned pod and a wreck show neither.
@@ -95,10 +95,10 @@ public final class PodSwitch {
     }
 
     /**
-     * What the switch calls {@code pod}: its serial and its paint's name after the paint's swatch, so a player who cannot
-     * tell two paints apart by colour still matches the pod (#1601). The swatch stands where the word POD would, which
-     * keeps the longest switch clear of the longest title. A pod that shows no paint (a wreck) or has no serial is
-     * named with the word.
+     * What the switch calls {@code pod}: its serial and its paint's name after the paint's swatch, so a player who
+     * cannot tell two paints apart by colour still matches the pod (#1601). The swatch stands where the word POD would,
+     * which keeps the longest switch clear of the longest title. A pod that shows no paint (a wreck) or has no serial
+     * is named with the word.
      */
     public static String name(PodChoice.Option pod) {
         if (pod.serial().isEmpty()) {

@@ -368,9 +368,9 @@ public final class HangarTerminal {
     }
 
     /**
-     * What a pick would do to {@code pod} for {@code charter}: only a working pod registered to the charter takes paint.
-     * A parked pod the charter may use is its own or unowned ({@code PodComponents.mayAccess}), so a registered one is
-     * its own. Never throws.
+     * What a pick would do to {@code pod} for {@code charter}: only a working pod registered to the charter takes
+     * paint. A parked pod the charter may use is its own or unowned ({@code PodComponents.mayAccess}), so a registered
+     * one is its own. Never throws.
      */
     private static HangarView.PaintOffer paintOffer(PodEntity pod, Charter charter) {
         boolean ours = PodComponents.registration(pod)

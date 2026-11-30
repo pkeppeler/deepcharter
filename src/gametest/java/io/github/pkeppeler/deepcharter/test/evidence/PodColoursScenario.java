@@ -199,9 +199,9 @@ public class PodColoursScenario extends EvidenceScenario {
     }
 
     /**
-     * Six pods of the charter, one in each paint, in a row lit only by two Company lamps behind it, seen from 10 blocks:
-     * the light a pod is met in underground, with no light blocks added. The three pods of the console and the light
-     * blocks go first.
+     * Six pods of the charter, one in each paint, in a row lit only by two Company lamps behind it, seen from 10
+     * blocks: the light a pod is met in underground, with no light blocks added. The three pods of the console and the
+     * light blocks go first.
      */
     private void sixPaints(ClientGameTestContext context, TestSingleplayerContext world, Stage stage) {
         List<PodEntity> six = world.getServer().computeOnServer(server -> {

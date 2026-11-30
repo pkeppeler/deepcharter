@@ -382,9 +382,9 @@ public class ThemeLooksTest {
     /**
      * The shipped paints read apart (#1601): every pair is at least {@value #PAINTS_APART} apart in CIE76 Lab, lit, and
      * {@value #PAINTS_APART_DARK} apart at a quarter of the light, as a pod under another's lamp in the dark layers is;
-     * for a deuteranope and a protanope (Machado 2009, severity 1), at least {@value #PAINTS_APART_DARK} lit, the margin
-     * normal sight keeps in the dark; and each swatch stands off the terminal's glass by the 3:1 that WCAG asks of a
-     * graphic beside text.
+     * for a deuteranope and a protanope (Machado 2009, severity 1), at least {@value #PAINTS_APART_DARK} lit, the
+     * margin normal sight keeps in the dark; and each swatch stands off the terminal's glass by the 3:1 that WCAG asks
+     * of a graphic beside text.
      */
     @GameTest
     public void theShippedPaintsReadApartAndAgainstTheGlass(GameTestHelper helper) {

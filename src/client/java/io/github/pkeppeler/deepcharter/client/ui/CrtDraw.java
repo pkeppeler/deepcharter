@@ -164,9 +164,9 @@ public final class CrtDraw {
     }
 
     /**
-     * A square of {@code fill} in a thin {@code border} beside text whose line starts at {@code labelY}: a pod's paint by
-     * its serial or on its button (#1601). It is drawn by {@link #drawSwatches} once the screen's scanlines are down, so
-     * the phosphor tint never shifts the colour it shows.
+     * A square of {@code fill} in a thin {@code border} beside text whose line starts at {@code labelY}: a pod's paint
+     * by its serial or on its button (#1601). It is drawn by {@link #drawSwatches} once the screen's scanlines are
+     * down, so the phosphor tint never shifts the colour it shows.
      */
     public static void swatch(Font font, int fill, int border, int x, int labelY) {
         SWATCHES.add(new Swatch(x, labelY - 1, swatchSize(font), fill, border));

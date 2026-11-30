@@ -325,8 +325,8 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     }
 
     /**
-     * Saves {@code stackName}: the same rectangle at ({@code x}, {@code y}), {@code width} by {@code height} GUI pixels,
-     * cut from each of {@code screenshotNames} (stills already taken), scaled up {@code zoom} times with
+     * Saves {@code stackName}: the same rectangle at ({@code x}, {@code y}), {@code width} by {@code height} GUI
+     * pixels, cut from each of {@code screenshotNames} (stills already taken), scaled up {@code zoom} times with
      * nearest-neighbour and stacked top to bottom, so one image compares a detail across several stills.
      */
     protected final void stackStills(
