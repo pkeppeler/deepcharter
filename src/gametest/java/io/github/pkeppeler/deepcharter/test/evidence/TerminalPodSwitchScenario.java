@@ -50,7 +50,9 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
         }
     }
 
+    /** Clears the toasts (the setup's repaired pump completes a handbook step), then lets the screen settle. */
     private void hold(ClientGameTestContext context) {
+        context.runOnClient(client -> client.gui.toastManager().clear());
         for (int i = 0; i < HOLD_FRAMES; i++) {
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
