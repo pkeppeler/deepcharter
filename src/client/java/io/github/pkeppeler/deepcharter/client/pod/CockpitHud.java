@@ -21,7 +21,6 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Instrument;
 import java.util.ArrayList;
@@ -206,8 +205,6 @@ public final class CockpitHud {
     private static final int TICKS_PER_SECOND = 20;
 
     private static final String PUMP_TITLE = "deepcharter.fuel.short.pump";
-    /** The rescue tug's DEPTH tab title: the depth over the deepest its fuel keeps the climb home from (#1627). */
-    private static final String RANGE_TITLE = "hud.deepcharter.cockpit.range";
 
     /**
      * The lang key of every short name the FUEL tab can show besides FUEL, in the order the handbook's fuel tab sheet
@@ -593,13 +590,9 @@ public final class CockpitHud {
     /**
      * The title on {@code gauge}'s tab for {@code pod}: the gauge's word, except that the FUEL tab names what the
      * engine burns (#1438), as {@link PodStatusHud#fuelLine} does: the short name of the solid fuel still in the tank,
-     * "PUMP" for pump fuel, and the plain "FUEL" for an empty tank, where nothing burns. A rescue tug's DEPTH tab is
-     * its RANGE (#1627): its value is the depth over the deepest its fuel keeps the climb home from.
+     * "PUMP" for pump fuel, and the plain "FUEL" for an empty tank, where nothing burns.
      */
     public static Component title(Meter gauge, PodEntity pod) {
-        if (gauge == Meter.DEPTH && PodTug.isTug(pod)) {
-            return Component.translatable(RANGE_TITLE);
-        }
         if (gauge != Meter.FUEL || !(pod.fuel() > 0f)) {
             return gauge.title();
         }
@@ -613,12 +606,8 @@ public final class CockpitHud {
      * its size as the title changes.
      */
     private static int titleWidth(Font font, Meter gauge) {
-        List<Component> titles = switch (gauge) {
-            case FUEL -> fuelTitles();
-            case DEPTH -> List.of(gauge.title(), Component.translatable(RANGE_TITLE));
-            case HULL, CARGO, HEAT -> List.of(gauge.title());
-        };
-        return titles.stream().mapToInt(font::width).max().orElseThrow();
+        return (gauge == Meter.FUEL ? fuelTitles() : List.of(gauge.title()))
+                .stream().mapToInt(font::width).max().orElseThrow();
     }
 
     /** Every title the FUEL tab can show. */
@@ -699,10 +688,7 @@ public final class CockpitHud {
                 PodLoad load = PodLoad.of(pod);
                 yield loadValue(load.load(), load.climbLimit());
             }
-            case DEPTH ->
-                depthValue(
-                        Depth.of(pod.level(), pod.getBlockY()),
-                        PodTug.isTug(pod) ? Math.max(0, PodTug.depthLimit(pod)) : LayerChain.deepestDepth(pod.level()));
+            case DEPTH -> depthValue(Depth.of(pod.level(), pod.getBlockY()), LayerChain.deepestDepth(pod.level()));
             case HEAT -> heatValue(reading.heat());
         };
     }

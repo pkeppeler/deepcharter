@@ -507,7 +507,7 @@ final class TestSiteTable {
         claim("RetainedTest", 0, 6336, 6399, 6592, 6607);
         claim("RetainedTest", 0, 6336, 6399, 6784, 6799);
 
-        row("RescueTugTest", 1, 26999, 27013, 32, 3, 26999, 27013);
+        claim("RescueTugTest", 1, 26999, 27013, 26999, 27013);
 
         claim("RoomCarverSendTest", 1, 26403, 26411, 26403, 26411);
         claim("RoomCarverSendTest", 1, 26803, 26811, 26803, 26811);

@@ -134,7 +134,7 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                     for (Stop stop : stops.subList(first, end)) {
                         body.addAll(bodyOf(text, stop, size));
                     }
-                    String expected = normal(Component.translatable(HandbookScreen.textKey(text.id(), text.part()))
+                    String expected = normal(HandbookScreen.chapterText(text.id(), text.part())
                             .getString());
                     String drawn = normal(String.join(" ", body));
                     require(

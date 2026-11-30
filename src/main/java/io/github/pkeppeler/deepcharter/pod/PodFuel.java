@@ -61,10 +61,6 @@ public final class PodFuel {
         float before = pod.fuel();
         float fuel =
                 Math.max(0f, before - drainPercentPerTick(stats, activity) * EngineSoot.burnMultiplier(pod) * sprint);
-        if (PodTug.isTug(pod)) {
-            // The tug never burns the climb home (#1627): its reserve for this depth is not for idling or driving.
-            fuel = Math.max(fuel, Math.min(before, PodTug.floorPercent(pod)));
-        }
         pod.setFuel(fuel);
         EngineSoot.burned(pod, (before - fuel) / PodTuning.DEFAULT.shell().fullFuel() * stats.tankLitres());
         if (fuel <= 0f) {
@@ -79,9 +75,7 @@ public final class PodFuel {
     public static float drain(PodEntity pod, float litres, float floorPercent) {
         PodStats stats = PodStats.of(pod);
         float before = pod.fuel();
-        // Nothing takes a tug's climb home (#1627).
-        float floor = PodTug.isTug(pod) ? Math.max(floorPercent, PodTug.floorPercent(pod)) : floorPercent;
-        float after = Math.max(Math.min(before, floor), before - litresToPercent(stats, litres));
+        float after = Math.max(Math.min(before, floorPercent), before - litresToPercent(stats, litres));
         pod.setFuel(after);
         return (before - after) / PodTuning.DEFAULT.shell().fullFuel() * stats.tankLitres();
     }

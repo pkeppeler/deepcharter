@@ -376,6 +376,10 @@ public final class PodTowing {
         if (tower == towed) {
             return Optional.of(Refusal.SAME_POD);
         }
+        // Every way a cable is fitted asks this, the tow cable and the tether alike (#1627).
+        if (tower.chassis().isTug() && !PodTether.isWrecked(towed)) {
+            return Optional.of(Refusal.TUG_TOWS_WRECKS_ONLY);
+        }
         // Both are read before the test, so each unreadable pod is logged.
         boolean towerReadable = Versioned.readable(tower, STATE).isPresent();
         boolean towedReadable = Versioned.readable(towed, STATE).isPresent();
@@ -430,6 +434,11 @@ public final class PodTowing {
         LINES.remove(towed);
         leaveRock(towed, toward);
         return true;
+    }
+
+    /** The pods on a cable from {@code tower} within its reach: what a tug docking brings home. Never throws. */
+    public static List<PodEntity> towed(PodEntity tower) {
+        return towedBy(tower, TowTuning.DEFAULT);
     }
 
     /**
@@ -963,9 +972,6 @@ public final class PodTowing {
         }
         if (PodTether.isWrecked(tower)) {
             return refuse(person, Refusal.TOWER_IS_WRECK);
-        }
-        if (tower.chassis().isTug() && !PodTether.isWrecked(target)) {
-            return refuse(person, Refusal.TUG_TOWS_WRECKS_ONLY);
         }
         Optional<Refusal> refusal = refusal(tower, target);
         if (refusal.isPresent()) {

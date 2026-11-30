@@ -137,14 +137,14 @@ public class OddChassisTest {
         for (ComponentTrack track : ComponentTrack.values()) {
             best = Math.max(best, track.maxTier());
         }
-        // A cap of 0 takes no parts, as the rescue tug's (#1627): below it and past the best tier are refused.
-        for (int cap : new int[] {-1, best + 1}) {
+        for (int cap : new int[] {0, best + 1}) {
             try {
                 new Chassis("bad", 1, cap, 1.9f, 1.9f);
             } catch (IllegalArgumentException expected) {
                 continue;
             }
-            throw failure(helper, "a chassis with part tier cap %s should be refused, caps go from 0 to %s", cap, best);
+            throw failure(
+                    helper, "a chassis with part tier cap %s should be refused, tiers go from 1 to %s", cap, best);
         }
         helper.succeed();
     }

@@ -11,7 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -234,22 +234,21 @@ public final class Wrecks {
     }
 
     /**
-     * The rescue tug leaves no wreck (#1627, ADR 0128): at hull 0 it is lost. It held no Mole place, so none is freed.
+     * The rescue tug leaves no wreck (#1627, ADR 0129): at hull 0 it is lost. It held no Mole place, so none is freed.
      * Its crew meet a wrecked pod's crew's fate, but with no wreck to hold their packs, what they carry drops where
-     * they fall. A wreck it towed comes off the cable where it is, to be fetched again.
+     * they fall, and so does what its hold and fuel slot held. A wreck it towed comes off the cable where it is.
      */
     private static void loseTug(PodEntity tug) {
         ServerLevel level = (ServerLevel) tug.level();
         List<Entity> crew = List.copyOf(tug.getPassengers());
         tug.ejectPassengers();
-        PodTowing.releaseTowed(tug);
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 player.sendSystemMessage(Component.translatable("deepcharter.wreck.tug_lost"));
             }
         }
         crew.forEach(member -> CrewFate.die(member, level));
-        tug.discard();
+        PodTug.retire(tug);
     }
 
     /**
@@ -261,7 +260,7 @@ public final class Wrecks {
             return;
         }
         if (pod.chassis().isTug()) {
-            pod.discard();
+            PodTug.retire(pod);
             return;
         }
         if (!isReadable(pod)) {

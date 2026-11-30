@@ -3,16 +3,19 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
-import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
-import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -27,68 +30,69 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1627, the rescue tug (ADR 0128): one seat, no drill and no parts, a cable for wrecks only at
- * one load whatever the wreck holds, lost and not wrecked when its hull runs out, and a tank that always keeps the
- * climb home. {@link RescueTugHangarTest} has the purchase and the dock.
+ * Server GameTests for #1627, the rescue tug (ADR 0129): one seat, no drill, a fuel tank its one kind of part, a cable
+ * for wrecks only at one load whatever the wreck holds, lost and not wrecked when its hull runs out, what it carries
+ * dropped, and fuel burned as any pod burns it, to a dry, stranded tank. {@link RescueTugHangarTest} has the purchase,
+ * the cap and the dock.
  *
- * <p>The fuel tests drive the real tug in rooms of layer 1: a climb with a wreck in tow burns less a block than the
- * reserve keeps, a tug at its reserve idles without burning it, and a tug below its range is held at it. With a full
- * tank reaching past the deepest floor, they make the deepest round trip safe.
+ * <p>The range test drives the real tug up a room of layer 1 with a wreck in tow and measures the litres a metre; from
+ * that, the tank tiers are held to the depths they are tuned for (a model, with its assumptions named there).
  */
 public class RescueTugTest {
-    /** The rooms, a row along x in layer 1, one per test that needs height. */
     private static final int ROOM_X = 27000;
-
-    private static final int ROOM_STEP = 32;
     private static final int ROOM_Z = 27000;
     private static final int ROOM_SIDE = 12;
     private static final int ROOM_HEIGHT = 45;
     private static final int ROOM_FLOOR = TestLayers.worldY(1, 60);
-    /**
-     * Blocks the tug must climb before the burn is measured, so its rotor has reached its speed, and before the
-     * measuring stops.
-     */
+    /** Blocks the tug must climb before the burn is measured, so its rotor has reached its speed, and before it stops. */
     private static final double CLIMB_START = 2;
 
     private static final double CLIMB_END = 38;
-    /** Ticks the reserve test idles a tug at its reserve. */
-    private static final int IDLE_TICKS = 400;
-    /** Ticks the hold test watches a tug below its range. */
-    private static final int HOLD_TICKS = 80;
-    /** Blocks above the floor a held tug starts, and how far over it the range ends. */
-    private static final int HOLD_START = 15;
-
-    private static final int HOLD_ABOVE = 12;
-    /** Ticks after which a refused pilot has been sent the line. */
+    /** Seconds of driving the range model adds to each round trip, to find the wreck along the bores. */
+    private static final float SEARCH_SECONDS = 60f;
+    /** Ticks after which a mock has recorded a line the server sent it, and a retired tug is gone. */
+    private static final int MESSAGE_TICKS = 4;
+    /** Ticks after which a refused pilot has been sent the drill line. */
     private static final int LINE_TICKS = 81;
+    /** Ticks a dry tug's pilot sits aboard before the test looks. */
+    private static final int DRY_TICKS = 40;
 
     private static final float EPSILON = 1e-4f;
-    /** Ticks after which a mock has recorded a line the server sent it. */
-    private static final int MESSAGE_TICKS = 4;
 
     @GameTest
-    public void aTugHasOneSeatNoPartsAndAHitboxThatFitsEveryBore(GameTestHelper helper) {
+    public void aTugHasOneSeatTakesOnlyAFuelTankAndFitsEveryBore(GameTestHelper helper) {
         floor(helper);
         PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
         MockPlayer pilot = MockPlayers.join(helper, "tug-pilot");
@@ -99,22 +103,19 @@ public class RescueTugTest {
                     helper,
                     chassis.isTug()
                             && chassis.seats() == 1
-                            && !chassis.takesParts()
+                            && chassis.takes(ComponentTrack.FUEL_TANK)
+                            && !chassis.takes(ComponentTrack.DRILL)
                             && tug.getBbWidth() == 0.95f
                             && tug.getBbHeight() == 1.9f
                             && chassis.boreWidth() == 1,
-                    "the tug is one seat and no parts in a 0.95 x 1.9 hitbox, got %s",
+                    "the tug is one seat, a fuel tank its only part, in a 0.95 x 1.9 hitbox, got %s",
                     chassis);
-            expect(
-                    helper,
-                    !Chassis.all().contains(chassis),
-                    "the tug is no working chassis: Chassis.all() leaves it out");
+            expect(helper, !Chassis.all().contains(chassis), "the tug is no working chassis: Chassis.all() leaves it out");
             expect(helper, Chassis.drawn().contains(chassis), "the tug is drawn, so it has a look and a model");
             expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
             expect(
                     helper,
-                    !second.player().startRiding(tug, true, false)
-                            && tug.getPassengers().size() == 1,
+                    !second.player().startRiding(tug, true, false) && tug.getPassengers().size() == 1,
                     "a second player finds no seat, the tug carries %s",
                     tug.getPassengers());
             CharterId charter = foundCharter(helper, pilot);
@@ -122,14 +123,58 @@ public class RescueTugTest {
             expect(
                     helper,
                     PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL)
-                            .equals(Optional.of(PartFitting.Refusal.NO_PARTS)),
-                    "a part unit is refused on a tug, got %s",
+                            .equals(Optional.of(PartFitting.Refusal.TUG_TANK_ONLY)),
+                    "a drill unit is refused on a tug, got %s",
                     PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL));
+            expect(
+                    helper,
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK).isEmpty(),
+                    "a fuel tank unit fits a tug, got %s",
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK));
             helper.succeed();
         } finally {
             pilot.leave();
             second.leave();
             tug.discard();
+            clearFloor(helper);
+        }
+    }
+
+    /** A tug's tank is a share of a Mole's at every fuel tank tier, up to its cap of 3, the part's own ladder. */
+    @GameTest
+    public void aTugsTankIsAShareOfAMolesAtEveryTankTier(GameTestHelper helper) {
+        floor(helper);
+        PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
+        PodEntity mole = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 5.5));
+        MockPlayer owner = MockPlayers.join(helper, "tug-tanks");
+        try {
+            CharterId charter = foundCharter(helper, owner);
+            PodComponents.register(tug, charter);
+            PodComponents.register(mole, charter);
+            float share = TugTuning.DEFAULT.tankShare();
+            for (int tier = 0; tier <= Chassis.TUG.tierCap(); tier++) {
+                if (tier > 0) {
+                    ItemStack part = ComponentItems.mint(
+                            helper.getLevel().getServer(), ComponentTrack.FUEL_TANK, tier, charter);
+                    PodComponents.install(tug, part.copy());
+                    PodComponents.install(mole, part);
+                }
+                float tugTank = PodStats.of(tug).tankLitres();
+                float moleTank = PodStats.of(mole).tankLitres();
+                expect(
+                        helper,
+                        Math.abs(tugTank - moleTank * share) < EPSILON,
+                        "with a tier %s tank the tug holds %s L, a Mole %s L: the tug's share is %s",
+                        tier,
+                        tugTank,
+                        moleTank,
+                        share);
+            }
+            helper.succeed();
+        } finally {
+            owner.leave();
+            tug.discard();
+            mole.discard();
             clearFloor(helper);
         }
     }
@@ -167,73 +212,75 @@ public class RescueTugTest {
         PodEntity wreck = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 5.5));
         wreck.damageHull(wreck.maxHull());
         MockPlayer person = MockPlayers.join(helper, "tug-hooker");
-        try {
-            person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
-            expect(helper, use(person, tug) == InteractionResult.SUCCESS, "picking the tug on foot works");
-            expect(helper, use(person, working) == InteractionResult.FAIL, "a tug cannot tow a pod that still works");
-            expect(helper, !PodTowing.isTowed(working), "the working pod stays off the cable");
-            helper.runAfterDelay(2, () -> {
-                try {
-                    expectTold(
-                            helper,
-                            person.actionBarMessages(),
-                            "message.deepcharter.towing.refused.tug_tows_wrecks_only");
-                    expect(helper, Wrecks.isWreck(wreck), "the second pod is a wreck");
-                    expect(helper, use(person, wreck) == InteractionResult.SUCCESS, "the tug hooks the wreck");
-                    expect(
-                            helper,
-                            PodTowing.towerId(wreck).equals(Optional.of(tug.getUUID())),
-                            "the wreck hangs from the tug, its tower is %s",
-                            PodTowing.towerId(wreck));
-                    expect(
-                            helper,
-                            Math.abs(PodEvents.extraMass(tug) - TugTuning.DEFAULT.towLoad()) < EPSILON,
-                            "the wreck weighs the tug's tow load %s, it weighs %s",
-                            TugTuning.DEFAULT.towLoad(),
-                            PodEvents.extraMass(tug));
-                    helper.succeed();
-                } finally {
-                    person.leave();
-                    tug.discard();
-                    working.discard();
-                    wreck.discard();
-                    clearFloor(helper);
-                }
-            });
-        } catch (RuntimeException failed) {
+        Runnable end = () -> {
             person.leave();
             tug.discard();
             working.discard();
             wreck.discard();
             clearFloor(helper);
+        };
+        try {
+            person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            expect(
+                    helper,
+                    PodTowing.refusal(tug, working).equals(Optional.of(PodTowing.Refusal.TUG_TOWS_WRECKS_ONLY)),
+                    "every route that fits a cable refuses a tug and a working pod, got %s",
+                    PodTowing.refusal(tug, working));
+            expect(helper, use(person, tug) == InteractionResult.SUCCESS, "picking the tug on foot works");
+            expect(helper, use(person, working) == InteractionResult.FAIL, "a tug cannot tow a pod that still works");
+            expect(helper, !PodTowing.isTowed(working), "the working pod stays off the cable");
+        } catch (RuntimeException failed) {
+            end.run();
             throw failed;
         }
+        helper.runAfterDelay(2, () -> {
+            try {
+                expectTold(
+                        helper, person.actionBarMessages(), "message.deepcharter.towing.refused.tug_tows_wrecks_only");
+                expect(helper, Wrecks.isWreck(wreck), "the second pod is a wreck");
+                expect(helper, use(person, wreck) == InteractionResult.SUCCESS, "the tug hooks the wreck");
+                expect(
+                        helper,
+                        PodTowing.towerId(wreck).equals(Optional.of(tug.getUUID())),
+                        "the wreck hangs from the tug, its tower is %s",
+                        PodTowing.towerId(wreck));
+                expect(
+                        helper,
+                        Math.abs(PodEvents.extraMass(tug) - TugTuning.DEFAULT.towLoad()) < EPSILON,
+                        "the wreck weighs the tug's tow load %s, it weighs %s",
+                        TugTuning.DEFAULT.towLoad(),
+                        PodEvents.extraMass(tug));
+                helper.succeed();
+            } finally {
+                end.run();
+            }
+        });
     }
 
     @GameTest
-    public void aTugWhoseHullRunsOutIsLostAndLeavesNoWreck(GameTestHelper helper) {
+    public void aTugWhoseHullRunsOutIsLostLeavesNoWreckAndDropsWhatItCarried(GameTestHelper helper) {
         floor(helper);
         PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
         PodEntity wreck = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 5.5));
         wreck.damageHull(wreck.maxHull());
         PodTowing.attach(tug, wreck);
         MockPlayer pilot = MockPlayers.join(helper, "tug-lost");
+        AABB around = tug.getBoundingBox().inflate(2);
+        OreType ore = OreType.values()[0];
         Runnable end = () -> {
             pilot.leave();
             tug.discard();
             wreck.discard();
+            helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).forEach(ItemEntity::discard);
             clearFloor(helper);
         };
         try {
             CharterId charter = foundCharter(helper, pilot);
             PodComponents.register(tug, charter);
+            PodFuelSlot.container(tug).setItem(0, new ItemStack(Items.COAL, 5));
+            expect(helper, tug.cargo().tryAdd(tug, OreRegistry.stack(ore)), "the tug's hold takes an ore");
             expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
             tug.damageHull(tug.maxHull());
-            // Only round where the tug stood: other tests' tugs stand in their own structures nearby.
-            AABB around = tug.getBoundingBox().inflate(2);
-            List<PodEntity> tugs = helper.getLevel()
-                    .getEntitiesOfClass(PodEntity.class, around, pod -> pod.getType() == PodRegistry.TUG);
-            expect(helper, tug.isRemoved() && tugs.isEmpty(), "the tug is gone, and no tug wreck lies there: %s", tugs);
             expect(helper, !PodTowing.isTowed(wreck), "the wreck it towed is off the cable");
             expect(
                     helper,
@@ -246,9 +293,21 @@ public class RescueTugTest {
             end.run();
             throw failed;
         }
-        // The mock records what the server told it a tick after.
+        // The tug goes at the end of its tick, and the mock records what it was told a tick after.
         helper.runAfterDelay(MESSAGE_TICKS, () -> {
             try {
+                List<PodEntity> tugs = helper.getLevel()
+                        .getEntitiesOfClass(PodEntity.class, around, pod -> pod.getType() == PodRegistry.TUG);
+                expect(helper, tug.isRemoved() && tugs.isEmpty(), "the tug is gone and leaves no wreck: %s", tugs);
+                List<ItemStack> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, around).stream()
+                        .map(ItemEntity::getItem)
+                        .toList();
+                expect(
+                        helper,
+                        dropped.stream().anyMatch(stack -> stack.is(Items.COAL) && stack.getCount() == 5)
+                                && dropped.stream().anyMatch(stack -> stack.is(OreRegistry.item(ore))),
+                        "the fuel slot's coal and the hold's ore drop where the tug was lost, dropped %s",
+                        dropped);
                 expectTold(helper, pilot.chatMessages(), "deepcharter.wreck.tug_lost");
                 helper.succeed();
             } finally {
@@ -257,53 +316,42 @@ public class RescueTugTest {
         });
     }
 
-    @GameTest
-    public void aFullTugKeepsTheClimbHomeFromTheDeepestFloorAndTimeToFindTheWreck(GameTestHelper helper) {
+    /** A tug burns fuel as any pod does: no reserve is kept, and a dry tug strands, dark, until it is refuelled. */
+    @GameTest(maxTicks = DRY_TICKS + 20)
+    public void aTugBurnsItsTankDryAndStrandsAsAnyPodDoes(GameTestHelper helper) {
         floor(helper);
         PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
-        try {
-            PodStats stats = PodStats.of(tug);
-            TugTuning tuning = TugTuning.DEFAULT;
-            int deepest = TugTuning.deepestCampaignDepth();
-            float spare = stats.tankLitres() - tuning.reserveLitres(stats, deepest);
-            float travel = tuning.travelSeconds() * stats.movingLitresPerSecond();
-            expect(helper, tug.fuel() == PodTuning.DEFAULT.shell().fullFuel(), "a new tug is full, has %s", tug.fuel());
-            expect(
-                    helper,
-                    PodTug.depthLimit(tug) >= deepest,
-                    "a full tug keeps the climb home from %s m, the deepest floor is %s m",
-                    PodTug.depthLimit(tug),
-                    deepest);
-            expect(
-                    helper,
-                    spare + EPSILON >= travel,
-                    "a full tank holds %s L beyond the deepest floor's reserve, %s s of driving needs %s L",
-                    spare,
-                    tuning.travelSeconds(),
-                    travel);
-            helper.succeed();
-        } finally {
-            tug.discard();
-            clearFloor(helper);
-        }
+        MockPlayer pilot = MockPlayers.join(helper, "tug-dry");
+        expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
+        // A sliver: a few ticks of idling burns it.
+        tug.setFuel(0.01f);
+        helper.runAfterDelay(DRY_TICKS, () -> {
+            try {
+                expect(
+                        helper,
+                        tug.fuel() == 0f && tug.stranded() && !PodEvents.isPowered(tug),
+                        "a tug idling on a sliver of fuel runs dry and strands, has %s%%, stranded %s",
+                        tug.fuel(),
+                        tug.stranded());
+                helper.succeed();
+            } finally {
+                pilot.leave();
+                tug.discard();
+                clearFloor(helper);
+            }
+        });
     }
 
-    /** The handbook's tug page quotes the tuned price, so a retune that forgets the text fails here. */
-    @GameTest
-    public void theHandbookQuotesTheTugsPrice(GameTestHelper helper) {
-        String page = HandbookChaptersOneToFiveTest.lang()
-                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4")
-                .getAsString();
-        String price = "$" + HangarTerminal.money(HangarTuning.DEFAULT.tugPrice());
-        expect(helper, page.contains(price), "the tug page says the price %s", price);
-        expect(helper, page.contains("RANGE"), "the tug page names the RANGE tab that shows its reserve");
-        helper.succeed();
-    }
-
+    /**
+     * The tug's range, measured and modelled. Measured: the litres a metre a tug burns climbing a room of layer 1 with
+     * a wreck in tow. Modelled from it, for a wreck at the floor of each layer: the way down costs what the way up does
+     * (the pilot feathers the rotor), and {@link #SEARCH_SECONDS} of driving finds the wreck. A stock tug makes the
+     * round trip to layer 1's floor and not layer 2's; a tier 2 tank makes layer 2's, a tier 3 tank the last layer's.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
-    public void aTugClimbingWithAWreckInTowBurnsLessABlockThanItsReserveKeeps(GameTestHelper helper) {
+    public void aTugsTankTiersReachTheLayersTheyAreTunedFor(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
-        Vec3 start = room(level, 0);
+        Vec3 start = room(level);
         PodEntity[] pods = {null, null};
         MockPlayer[] pilot = {null};
         float[] from = {Float.NaN, Float.NaN};
@@ -339,14 +387,17 @@ public class RescueTugTest {
                     return;
                 }
                 PodStats stats = PodStats.of(tug);
-                float perBlock = (from[0] - litres(tug)) / (float) (tug.getY() - from[1]);
-                float kept = TugTuning.DEFAULT.litresPerBlock(stats);
-                expect(
-                        helper,
-                        perBlock > 0f && perBlock <= kept,
-                        "a climb with a wreck in tow burns %s L a block, the reserve keeps %s",
-                        perBlock,
-                        kept);
+                float perMetre = (from[0] - litres(tug)) / (float) (tug.getY() - from[1]);
+                expect(helper, perMetre > 0f, "the climb burns fuel, %s L a metre", perMetre);
+                float search = SEARCH_SECONDS * stats.movingLitresPerSecond();
+                float stock = stats.tankLitres();
+                UpgradeTuning upgrades = UpgradeTuning.DEFAULT;
+                float tierTwo = stock * upgrades.ratio(ComponentTrack.FUEL_TANK, 2);
+                float tierThree = stock * upgrades.ratio(ComponentTrack.FUEL_TANK, 3);
+                expectReach(helper, "a stock tug", stock, perMetre, search, 1, true);
+                expectReach(helper, "a stock tug", stock, perMetre, search, 2, false);
+                expectReach(helper, "a tier 2 tank", tierTwo, perMetre, search, 2, true);
+                expectReach(helper, "a tier 3 tank", tierThree, perMetre, search, CampaignBands.lastLayer(), true);
                 end(pods, pilot);
                 helper.succeed();
             } catch (RuntimeException failed) {
@@ -356,100 +407,97 @@ public class RescueTugTest {
         });
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + IDLE_TICKS + 40)
-    public void aTugAtItsReserveIdlesWithoutBurningItAndIsNeverStranded(GameTestHelper helper) {
-        ServerLevel level = TestLayers.level(helper, 1);
-        Vec3 start = room(level, 1);
-        PodEntity[] pods = {null, null};
-        MockPlayer[] pilot = {null};
-        float[] reserve = {0f};
-        int[] age = {0};
-        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(start), () -> {
-            pods[0] = spawn(level, PodRegistry.TUG, start);
-            reserve[0] = PodTug.floorPercent(pods[0]);
-            pods[0].setFuel(reserve[0]);
-            pilot[0] = MockPlayers.join(level.getServer(), "tug-idler", level, start);
-            expect(helper, pilot[0].player().startRiding(pods[0], true, false), "the pilot boards the tug");
-        });
-        TestTicks.each(helper, () -> {
-            PodEntity tug = pods[0];
-            if (tug == null || ++age[0] < IDLE_TICKS) {
-                return;
-            }
-            try {
-                expect(
-                        helper,
-                        tug.fuel() >= reserve[0] - EPSILON && !tug.stranded(),
-                        "a tug at its reserve of %s%% keeps it idling and is not stranded: has %s%%, stranded %s",
-                        reserve[0],
-                        tug.fuel(),
-                        tug.stranded());
-                expect(
-                        helper,
-                        PodTug.depthLimit(tug) >= Depth.of(level, tug.getBlockY()),
-                        "the tug's range %s m reaches its own depth %s m",
-                        PodTug.depthLimit(tug),
-                        Depth.of(level, tug.getBlockY()));
-                end(pods, pilot);
-                helper.succeed();
-            } catch (RuntimeException failed) {
-                end(pods, pilot);
-                throw failed;
-            }
-        });
+    /** The saved launch mark survives a save and a load, so a restart mid-trip still docks the tug. */
+    @GameTest
+    public void aTugsLaunchMarkSurvivesASaveAndALoad(GameTestHelper helper) {
+        floor(helper);
+        PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
+        PodTug.markLaunched(tug);
+        ServerLevel level = helper.getLevel();
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        tug.saveWithoutId(output);
+        tug.discard();
+        CompoundTag saved = output.buildResult();
+        PodEntity loaded = (PodEntity) EntityType.create(
+                        PodRegistry.TUG,
+                        TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved),
+                        level,
+                        EntitySpawnReason.LOAD)
+                .orElseThrow(() -> failure(helper, "the saved tug did not load"));
+        try {
+            expect(helper, PodTug.launched(loaded), "a launched tug is still launched after a save and a load");
+            expect(helper, loaded.chassis().isTug(), "it loads as a tug");
+            helper.succeed();
+        } finally {
+            loaded.discard();
+            clearFloor(helper);
+        }
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + HOLD_TICKS + 40)
-    public void aTugBelowItsRangeIsHeldAtItAndToldWhy(GameTestHelper helper) {
-        ServerLevel level = TestLayers.level(helper, 1);
-        Vec3 floor = room(level, 2);
-        Vec3 start = floor.add(0, HOLD_START, 0);
-        int limitY = (int) floor.y + HOLD_START + HOLD_ABOVE;
-        PodEntity[] pods = {null, null};
-        MockPlayer[] pilot = {null};
-        int[] age = {0};
-        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(floor), () -> {
-            pods[0] = spawn(level, PodRegistry.TUG, start);
-            PodStats stats = PodStats.of(pods[0]);
-            float litres = TugTuning.DEFAULT.reserveLitres(stats, Depth.of(level, limitY));
-            pods[0].setFuel(
-                    litres / stats.tankLitres() * PodTuning.DEFAULT.shell().fullFuel());
-            pilot[0] = MockPlayers.join(level.getServer(), "tug-held", level, start);
-            expect(helper, pilot[0].player().startRiding(pods[0], true, false), "the pilot boards the tug");
-        });
-        TestTicks.each(helper, () -> {
-            PodEntity tug = pods[0];
-            if (tug == null || ++age[0] < HOLD_TICKS) {
-                return;
-            }
-            try {
-                expect(
-                        helper,
-                        tug.getBlockY() >= limitY - 1 && tug.getY() > start.y,
-                        "a tug whose fuel keeps the climb from y %s is held there, not at %s",
-                        limitY,
-                        tug.getY());
-                expectTold(helper, pilot[0].actionBarMessages(), "deepcharter.pod.tug.depth_held");
-                end(pods, pilot);
-                helper.succeed();
-            } catch (RuntimeException failed) {
-                end(pods, pilot);
-                throw failed;
-            }
-        });
+    /**
+     * A launch mark of another version is kept as it was read and never throws: such a tug reads as never launched, so
+     * it never docks, and it still ticks.
+     */
+    @GameTest
+    public void aTugsLaunchMarkOfAnotherVersionIsKeptAndNeverThrows(GameTestHelper helper) {
+        floor(helper);
+        PodEntity tug = helper.spawn(PodRegistry.TUG, new Vec3(1.5, 2, 1.5));
+        try {
+            UnreadableChecks.makeUnreadable(tug, PodTug.STATE);
+            UnreadableChecks.assertNoThrow(
+                    helper,
+                    "rescue tug",
+                    Map.of(
+                            "launched", () -> PodTug.launched(tug),
+                            "mark launched", () -> PodTug.markLaunched(tug),
+                            "the tick", () -> PodEvents.AFTER_TICK.invoker().afterTick(tug),
+                            "the stats", () -> PodStats.of(tug)));
+            expect(
+                    helper,
+                    tug.getAttached(PodTug.STATE) instanceof Versioned.Unreadable<PodTug.State> && !PodTug.launched(tug),
+                    "an unreadable launch mark is left as it was read, and reads as not launched");
+            helper.succeed();
+        } finally {
+            tug.discard();
+            clearFloor(helper);
+        }
+    }
+
+    /** The handbook's tug page takes the price from the tuning, so a retune cannot leave the text behind. */
+    @GameTest
+    public void theHandbookTugPageQuotesTheTunedPrice(GameTestHelper helper) {
+        String page = HandbookChaptersOneToFiveTest.lang()
+                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4")
+                .getAsString();
+        expect(helper, page.contains("$%s"), "the tug page takes its price as an argument");
+        expect(helper, !page.contains("RANGE"), "the tug page names no RANGE tab: the tug shows fuel as a Mole does");
+        helper.succeed();
+    }
+
+    private static void expectReach(
+            GameTestHelper helper, String what, float tank, float perMetre, float search, int layer, boolean reaches) {
+        int depth = LayerTuning.DEFAULT.seaLevel() - CampaignBands.layer(layer).minY();
+        float trip = 2 * depth * perMetre + search;
+        expect(
+                helper,
+                (tank >= trip) == reaches,
+                "%s of %s L %s the round trip to layer %s's floor, %s m down, which takes %s L",
+                what,
+                tank,
+                reaches ? "should make" : "should not make",
+                layer,
+                depth,
+                trip);
     }
 
     private static float litres(PodEntity tug) {
-        return tug.fuel()
-                / PodTuning.DEFAULT.shell().fullFuel()
-                * PodStats.of(tug).tankLitres();
+        return tug.fuel() / PodTuning.DEFAULT.shell().fullFuel() * PodStats.of(tug).tankLitres();
     }
 
-    /** Room {@code index} of the row: a stone bed and open air over it; returns the middle of its floor. */
-    private static Vec3 room(ServerLevel level, int index) {
-        int x = ROOM_X + index * ROOM_STEP;
-        RoomCarver.carve(
-                level, x, x + ROOM_SIDE, ROOM_FLOOR - 2, ROOM_FLOOR - 1, ROOM_Z, ROOM_Z + ROOM_SIDE, Blocks.STONE);
+    /** The test's room: a stone bed and open air over it; returns the middle of its floor. */
+    private static Vec3 room(ServerLevel level) {
+        int x = ROOM_X;
+        RoomCarver.carve(level, x, x + ROOM_SIDE, ROOM_FLOOR - 2, ROOM_FLOOR - 1, ROOM_Z, ROOM_Z + ROOM_SIDE, Blocks.STONE);
         RoomCarver.carve(
                 level, x, x + ROOM_SIDE, ROOM_FLOOR, ROOM_FLOOR + ROOM_HEIGHT, ROOM_Z, ROOM_Z + ROOM_SIDE, Blocks.AIR);
         return new Vec3(x + ROOM_SIDE / 2 + 0.5, ROOM_FLOOR, ROOM_Z + ROOM_SIDE / 2 + 0.5);
@@ -485,8 +533,7 @@ public class RescueTugTest {
                 .isPresent()) {
             throw failure(helper, "founding the charter should succeed");
         }
-        return Charters.charterOfOrThrow(
-                        helper.getLevel().getServer(), founder.player().getUUID())
+        return Charters.charterOfOrThrow(helper.getLevel().getServer(), founder.player().getUUID())
                 .orElseThrow()
                 .id();
     }

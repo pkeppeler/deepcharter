@@ -129,8 +129,8 @@ public final class ReserveTank {
         if (isInstalled(pod)) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_fitted"));
         }
-        if (!pod.chassis().takesParts()) {
-            // The tug's tank already keeps its climb home, and it takes no fittings (#1627).
+        if (pod.chassis().isTug()) {
+            // The tug's tank grows with the fuel tank part at the upgrade terminal, its one kind of part (#1627).
             return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_tug"));
         }
         if (!Charters.isReadable(server)) {

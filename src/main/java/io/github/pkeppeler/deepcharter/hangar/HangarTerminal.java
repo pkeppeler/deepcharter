@@ -231,10 +231,9 @@ public final class HangarTerminal {
     }
 
     /**
-     * Sells a rescue tug (#1627, ADR 0128): a one-seat pod with no drill and no parts, full of fuel, standing in a free
-     * place in the bay and registered to the player's charter. It holds no Mole place, so any member may buy one
-     * whatever their Mole's state. It tows only a wreck, and it is used up when it docks back in the bay ({@link
-     * Hangar}).
+     * Sells a rescue tug (#1627, ADR 0129): a one-seat pod with no drill, full of fuel, standing in a free place in the
+     * bay and registered to the player's charter. It holds no Mole place, so any member may buy one whatever their
+     * Mole's state, but one at a time: the record goes when the tug docks or is lost ({@link Hangar}).
      */
     private static Optional<Component> buyTug(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -244,6 +243,14 @@ public final class HangarTerminal {
         }
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
+        Optional<HangarData> data = HangarData.readable(server);
+        if (data.isEmpty()) {
+            return refuse("unreadable");
+        }
+        // One tug out for each member, so tugs cannot fill the bay and lock out a Mole.
+        if (data.get().tugOf(context.player().getUUID()).isPresent()) {
+            return refuse("tug_out");
+        }
         long price = HangarTuning.DEFAULT.tugPrice();
         if (charter.account() < price) {
             return refuse("insufficient_funds", money(price));
@@ -271,6 +278,7 @@ public final class HangarTerminal {
             tug.discard();
             throw new IllegalStateException("a tug that passed the funds check was refused: " + refusal.get());
         }
+        data.get().holdTug(context.player().getUUID(), tug.getUUID());
         context.player()
                 .sendOverlayMessage(Component.translatable(
                         "deepcharter.hangar.tug_bought",

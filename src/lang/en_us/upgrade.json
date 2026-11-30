@@ -1,7 +1,7 @@
 {
   "deepcharter.upgrade.refusal.bad_request": "The terminal does not sell that part",
   "deepcharter.upgrade.refusal.crafted": "Not sold here: craft that part and fit it to the pod",
-  "deepcharter.upgrade.refusal.no_parts": "A rescue tug takes no parts",
+  "deepcharter.upgrade.refusal.tug_tank_only": "A rescue tug takes a fuel tank and no other part",
   "deepcharter.upgrade.refusal.no_pod": "Park a pod of your charter at the terminal first",
   "deepcharter.upgrade.refusal.not_an_upgrade": "The pod already has that part or a better one",
   "deepcharter.upgrade.refusal.not_registered": "The pod has no owner: register it first",
@@ -130,7 +130,7 @@
   "deepcharter.upgrade.refusal.over_cap.none": "This pod takes up to tier %s; no chassis takes tier %s yet",
   "deepcharter.upgrade.refusal.skips_tier": "Buy tier %s first: the terminal sells tiers in order",
   "deepcharter.upgrade.refusal.skips_tier.unit": "Craft and fit the %s first: tier 2 goes over it",
-  "message.deepcharter.upgrade.fitting.refusal.no_parts": "A rescue tug takes no parts, not even a %s",
+  "message.deepcharter.upgrade.fitting.refusal.tug_tank_only": "A rescue tug takes a fuel tank, not a %s",
   "screen.deepcharter.upgrade.locked.order": "TIER %s  LOCKED: BUY TIER %s FIRST",
   "screen.deepcharter.upgrade.locked.order_short": "TIER %s  LOCKED",
   "screen.deepcharter.upgrade.over_cap": "TIER %s  %s",

@@ -71,6 +71,7 @@ public final class Hangar {
     /** Blocks above or below the bay's floor a tug may stand and count as in the bay. */
     private static final double BAY_HEIGHT = 2.0;
 
+
     private static final Identifier AFTER_UNLOADS =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_after_unloads");
 
@@ -134,7 +135,10 @@ public final class Hangar {
         if (reason != Entity.RemovalReason.KILLED && reason != Entity.RemovalReason.DISCARDED) {
             return;
         }
-        HangarData.readable(level.getServer()).ifPresent(data -> data.release(pod.getUUID()));
+        HangarData.readable(level.getServer()).ifPresent(data -> {
+            data.release(pod.getUUID());
+            data.releaseTug(pod.getUUID());
+        });
     }
 
     /** Records on the pod's Mole place, if it holds one, whether the pod is a wreck. Never throws. */
@@ -242,13 +246,16 @@ public final class Hangar {
     }
 
     /**
-     * After each tick of a rescue tug (#1627, ADR 0128): a tug out of the bay is marked launched, and a launched tug
-     * back on the bay's floor docks. Docking uses it up: its pilot steps out, the wreck it tows comes off the cable
-     * where it hangs, in reach of the console to restore or scrap, and the tug is gone. A tug the player has not yet
-     * taken out of the bay stays. Never throws.
+     * After each tick of a rescue tug (#1627, ADR 0129): a tug out of the bay is marked launched, and a launched tug back
+     * on the bay's floor docks. Docking uses it up: its pilot steps out, what it carries drops in the bay, the wreck it
+     * tows comes off the cable in reach of the console, to restore or scrap, and the tug is gone at the end of the tick.
+     * A tug the player has not yet taken out of the bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
-        if (!pod.chassis().isTug() || !(pod.level() instanceof ServerLevel level) || PodTowing.isTowed(pod)) {
+        if (!pod.chassis().isTug()
+                || pod.isRemoved()
+                || !(pod.level() instanceof ServerLevel level)
+                || PodTowing.isTowed(pod)) {
             return;
         }
         MinecraftServer server = level.getServer();
@@ -263,15 +270,31 @@ public final class Hangar {
         if (!PodTug.launched(pod) || !pod.onGround()) {
             return;
         }
+        // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
+        boolean towing = !PodTowing.towed(pod).isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());
         pod.ejectPassengers();
-        PodTowing.releaseTowed(pod);
+        PodTug.retire(pod);
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
-                player.sendOverlayMessage(Component.translatable("deepcharter.hangar.tug_docked"));
+                // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty
+                player.sendOverlayMessage(Component.translatable(
+                        towing ? "deepcharter.hangar.tug_docked" : "deepcharter.hangar.tug_docked_empty"));
             }
         }
-        pod.discard();
+    }
+
+    /**
+     * The farthest, in blocks, that a wreck on the cable of a docking tug can be from the console: the bay's edge, the
+     * console's place beside the anchor and the cable's reach. {@code RescueTugHangarTest} holds it within {@link
+     * HangarTuning#wreckRadius}, so a docked tug always leaves its wreck where the console restores it.
+     */
+    public static double farthestDockedWreck() {
+        return HangarTuning.DEFAULT.bayRadius()
+                + BAY_EDGE
+                + Math.hypot(CONSOLE_OFFSET.getX(), CONSOLE_OFFSET.getZ())
+                + PodTowing.reachBlocks()
+                + 1;
     }
 
     /**

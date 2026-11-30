@@ -58,10 +58,10 @@ public final class PodRegistry {
     private PodRegistry() {}
 
     /**
-     * Registers a pod entity type for {@code chassis}, with one seat offset for each of its seats, the pilot's first
-     * (rider offsets from the pod's feet: they depend on the model, so they are per chassis and cannot be derived). The
-     * two chassis the game ships are registered above with the tug; this is public only so that a test mod can register
-     * an odd-sized one (see {@code OddPods} in the gametest source set) before the registry freezes.
+     * Registers a pod entity type for {@code chassis}, with one seat offset for each of its seats, the pilot's first (rider offsets from the
+     * pod's feet: they depend on the model, so they are per chassis and cannot be derived). The two chassis the game ships are registered
+     * above; this is public only so that a test mod can register an odd-sized one (see {@code OddPods} in the gametest source set) before
+     * the registry freezes.
      */
     public static EntityType<PodEntity> register(Identifier id, Chassis chassis, List<Vec3> seats) {
         if (seats.size() != chassis.seats()) {

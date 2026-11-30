@@ -5,6 +5,8 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
@@ -47,6 +49,9 @@ import org.jspecify.annotations.Nullable;
  * marked; opening a Note shows its text and reports it the same way, once, if it is not read yet.
  */
 public final class HandbookScreen extends Screen {
+    /** The Fuel Is Life page on the rescue tug, which quotes its price. */
+    private static final String TUG_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4";
+
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
     /** The label of the intro's tab: the chapters' tabs carry their numbers. */
@@ -266,6 +271,17 @@ public final class HandbookScreen extends Screen {
     /** The lang key of page {@code part} (from 1) of the text of a chapter: the chapter's key, then {@code .text.<part>}. */
     public static String textKey(Identifier chapter, int part) {
         return chapterKey(chapter) + ".text." + part;
+    }
+
+    /**
+     * Page {@code part} of the text of a chapter, with the tuned numbers it quotes: the rescue tug's page gives the tug's
+     * price (#1627), so a retune cannot leave the page behind.
+     */
+    public static Component chapterText(Identifier chapter, int part) {
+        String key = textKey(chapter, part);
+        return key.equals(TUG_PAGE)
+                ? Component.translatable(key, HangarTerminal.money(HangarTuning.DEFAULT.tugPrice()))
+                : Component.translatable(key);
     }
 
     /** The lang key of the margin note beside page {@code part} of the text of a chapter. */
@@ -973,7 +989,7 @@ public final class HandbookScreen extends Screen {
     private Flow chapterTextFlow(HandbookPage.ChapterText text) {
         return new Flow(
                 heading(tr("chapter.label", text.number()), text.chapter().title()),
-                inked(Component.translatable(textKey(text.id(), text.part())), tuning().inkColor()),
+                inked(chapterText(text.id(), text.part()), tuning().inkColor()),
                 textMarginKey(text.id(), text.part()));
     }
 

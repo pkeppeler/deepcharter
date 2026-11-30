@@ -63,7 +63,6 @@ deepcharter.pod.overloaded_load
 deepcharter.pod.overloaded_loose  @key.keyboard.right.control
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.not_yours
-deepcharter.pod.tug.depth_held  1,623
 deepcharter.pod.tug.no_drill
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
