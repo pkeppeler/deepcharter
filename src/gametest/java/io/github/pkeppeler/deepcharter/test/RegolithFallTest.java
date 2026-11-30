@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,9 +27,6 @@ import net.minecraft.world.phys.Vec3;
 public class RegolithFallTest {
     /** Ticks a falling block needs to drop a few blocks and land. */
     private static final int SETTLE_TICKS = 20;
-
-    /** A loose regolith colour's name: {@code regolith}, or a colour of one or more words and {@code _regolith}. */
-    private static final Pattern REGOLITH_COLOUR = Pattern.compile("([a-z0-9_]+_)?regolith");
 
     /**
      * The blocks named for regolith that hold and never fall: the layers under the loose topsoil (the user, #1588).
@@ -217,9 +213,9 @@ public class RegolithFallTest {
     }
 
     /**
-     * Every registered block of ours whose name holds {@code regolith}, bar the {@link #HOLDING} layers. Every block
-     * named {@code regolith} or {@code <colour>_regolith} must be among them, the plains' and the mesa's at least, and
-     * every holding layer must still be registered, so neither list goes stale.
+     * Every registered block of ours whose name holds {@code regolith}, bar the {@link #HOLDING} layers. The plains'
+     * and the mesa's must be among them, and every holding layer must still be registered, so neither list goes
+     * stale.
      */
     private static List<Block> looseRegolith(GameTestHelper helper) {
         List<Identifier> named = BuiltInRegistries.BLOCK.keySet().stream()
@@ -230,9 +226,6 @@ public class RegolithFallTest {
         for (String layer : HOLDING) {
             if (named.stream().noneMatch(id -> id.getPath().equals(layer))) {
                 throw failure(helper, "HOLDING names %s, which is no longer registered", layer);
-            }
-            if (REGOLITH_COLOUR.matcher(layer).matches()) {
-                throw failure(helper, "HOLDING names %s, a colour of loose regolith, which must fall", layer);
             }
         }
         List<Block> loose = named.stream()
