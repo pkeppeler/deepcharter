@@ -29,7 +29,7 @@ GUI_SIZES = [(320, 240), (321, 240), (427, 240), (480, 270), (640, 360), (683, 3
 GAUGES = cockpit_ribbon.GAUGES
 LOOK = cockpit_ribbon.ribbon()
 # A line of the plain readout that is long: "CRUST 3 DOWN  HULL 40, IT TAKES 55" is 34 characters.
-WIDE_ALERT = {"alerts": ["x" * 34], "tally": cockpit_ribbon.STATES["calm"]["tally"], "lines": [], "lamps": [0, 0, 0, 0, 0]}
+WIDE_ALERT = {**cockpit_ribbon.STATES["calm"], "alerts": ["x" * 34]}
 
 
 def png_size(path: Path) -> tuple[int, int]:
@@ -215,8 +215,10 @@ class Titles(unittest.TestCase):
                 self.assertLessEqual(cockpit_ribbon.title_width(text), word, "the tab holds no more than the word FUEL did")
                 self.assertEqual(text, text.upper(), "the tabs are in capitals")
         widest = max(cockpit_ribbon.title_width(t) for t in [*names.values(), cockpit_ribbon.TITLES["fuel"]])
-        chrome = cockpit_ribbon.tab_size("hull")[0] - cockpit_ribbon.title_width(cockpit_ribbon.TITLES["hull"])
-        self.assertEqual(chrome + widest, cockpit_ribbon.tab_size("fuel")[0], "the FUEL tab is sized for the widest title it shows")
+        chrome = 2 * (cockpit_ribbon.title_tab().border[0] + THEME["titleGap"])
+        title_row = THEME["iconWidth"] + THEME["iconGap"] + widest
+        value_row = cockpit_ribbon.digits_width(cockpit_ribbon.VALUE_TEMPLATES["fuel"])
+        self.assertEqual(chrome + max(title_row, value_row), cockpit_ribbon.tab_size("fuel")[0], "the FUEL tab is sized for the widest title it shows")
 
     def test_each_title_is_centred_under_its_bar_and_rides_the_bands_lower_edge_clear_of_the_bar(self):
         for screen in GUI_SIZES:
@@ -255,14 +257,53 @@ class Titles(unittest.TestCase):
                     for state in list(cockpit_ribbon.STATES.values()) + [WIDE_ALERT]:
                         self.assertFalse(overlap(title, plate_rect(screen, state)))
 
-    def test_the_tallys_hull_fuel_and_depth_carry_their_gauges_icons_and_the_bay_count_the_cart(self):
-        # The tally's cargo number counts the ore in the bay, not the LOAD gauge's weight, so it carries the cart and the LOAD gauge the weight.
-        tally = cockpit_ribbon.plate_rows(cockpit_ribbon.STATES["calm"])[0]
+    def test_the_tally_is_only_the_bay_count_after_the_cart(self):
+        # Each gauge shows its own value (#1625), so the tally keeps only what no gauge shows: the ore in the bay over its slots, not the LOAD gauge's weight,
+        # so it carries the cart and the LOAD gauge the weight. The account's money is not on the plate (#1710, #1762).
+        rows = cockpit_ribbon.plate_rows(cockpit_ribbon.STATES["calm"])
+        self.assertEqual([[("0/7", THEME["cargoColor"], "cart")]], rows)
         icons = cockpit_ribbon.GAUGE_ICONS
-        self.assertEqual([icons["hull"], icons["fuel"], "cart", icons["depth"]], [icon for _, _, icon in tally])
         self.assertEqual("weight", icons["cargo"])
         self.assertNotIn("cart", icons.values())
         self.assertTrue(all(icon is None for row in cockpit_ribbon.plate_rows(cockpit_ribbon.STATES["burning"])[1:] for _, _, icon in row))
+
+
+class Values(unittest.TestCase):
+    """Each gauge's value (#1625): current over capacity with its unit, or a share, in the pixel digits on a row of its tab under the title."""
+
+    def test_every_value_and_template_is_drawn_in_glyphs_the_sheet_has(self):
+        for gauge, template in cockpit_ribbon.VALUE_TEMPLATES.items():
+            for state in cockpit_ribbon.STATES.values():
+                value = state["values"][gauge]
+                with self.subTest(gauge=gauge, value=value):
+                    self.assertLessEqual(cockpit_ribbon.digits_width(value), cockpit_ribbon.digits_width(template), "the tab is sized for the widest value")
+        cockpit_ribbon.digits_width(cockpit_ribbon.SINK_TEMPLATE)
+
+    def test_the_templates_are_the_clients(self):
+        # CockpitHud.Meter and SINK_WIDEST hold the same templates the client sizes its tabs by; a change to one side alone would leave the model's
+        # band laid out for tabs of another width.
+        java = (ROOT / "src/client/java/io/github/pkeppeler/deepcharter/client/pod/CockpitHud.java").read_text(encoding="utf-8")
+        meters = dict(re.findall(r'^\s+[A-Z]+\(Part\.[A-Z]+, "(\w+)",[^;\n]*"([^"]+)"\)[,;]$', java, re.M))
+        keys = {key: gauge for gauge, key in cockpit_ribbon.TITLE_KEYS.items()}
+        self.assertEqual(cockpit_ribbon.VALUE_TEMPLATES, {keys[title]: template for title, template in meters.items()})
+        sink = re.search(r'SINK_WIDEST = "([^"]+)";', java)
+        self.assertIsNotNone(sink)
+        self.assertEqual(cockpit_ribbon.SINK_TEMPLATE, sink.group(1))
+
+    def test_each_tab_holds_its_title_row_and_its_value_row(self):
+        chrome = 2 * (cockpit_ribbon.title_tab().border[0] + THEME["titleGap"])
+        self.assertEqual(THEME["titleGap"] + cockpit_ribbon.DIGIT_H, cockpit_ribbon.VALUE_ROW, "the value row is a title gap and the digits, as the client draws it")
+        for gauge in GAUGES:
+            width, height = cockpit_ribbon.tab_size(gauge)
+            with self.subTest(gauge=gauge):
+                self.assertGreaterEqual(width - chrome, cockpit_ribbon.digits_width(cockpit_ribbon.VALUE_TEMPLATES[gauge]))
+                self.assertEqual(chrome + THEME["titleTextHeight"] + cockpit_ribbon.VALUE_ROW, height)
+
+    def test_the_sink_tab_holds_its_value_under_its_title_and_bar(self):
+        inset = cockpit_ribbon.title_tab().border[0] + THEME["titleGap"]
+        _, _, width, height = cockpit_ribbon.sink_box(LOOK)
+        self.assertGreaterEqual(width - 2 * inset, cockpit_ribbon.digits_width(cockpit_ribbon.SINK_TEMPLATE))
+        self.assertEqual(max(THEME["titleTextHeight"], THEME["sinkBarH"]) + cockpit_ribbon.VALUE_ROW + 2 * inset, height)
 
 
 # The game font's digits and capitals, the 5 x 7 of each glyph's cell, transcribed from assets/minecraft/textures/font/ascii.png in the 26.3 client jar (the

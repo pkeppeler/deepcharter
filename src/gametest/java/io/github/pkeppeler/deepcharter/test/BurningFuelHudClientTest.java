@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
-import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
@@ -230,11 +229,7 @@ public class BurningFuelHudClientTest implements FabricClientGameTest {
 
     private static List<CockpitHud.Row> rows(Minecraft client) {
         PodEntity pod = pod(client);
-        return CockpitHud.rows(
-                pod,
-                CockpitReading.of(pod, CockpitHud.heat()),
-                CockpitLook.current(),
-                PodStatusHud.readout(ClientSession.player(client), pod));
+        return CockpitHud.rows(pod, CockpitLook.current(), PodStatusHud.readout(ClientSession.player(client), pod));
     }
 
     /** The plate never has a row of what burns: the FUEL tab names it, and a row would push it over the hotbar. */

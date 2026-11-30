@@ -202,7 +202,8 @@ public class ThemeLooksTest {
                                 15,
                                 2,
                                 3,
-                                8,
+                                // #1625: 8 to 14, so the panel hangs under the gauge tabs, which grew a value row.
+                                14,
                                 0xC0081018,
                                 0xFF000000,
                                 0xFF7CE0FF,
@@ -627,8 +628,10 @@ public class ThemeLooksTest {
     }
 
     /**
-     * The altimeter's pixel digits (#1539): the shipped theme gives 3 x 5 glyphs a pixel apart, a glyph's sheet column follows the wide glyphs and then the narrow
-     * ones, a space takes a narrow glyph's room and draws nothing, the width has no gap after the last glyph, and a character with no glyph is refused.
+     * The altimeter's pixel digits (#1539): the shipped theme gives 3 x 5 glyphs a pixel apart, a glyph's sheet column
+     * follows the wide glyphs and then the narrow ones, a space takes a narrow glyph's room and draws nothing, the
+     * width has no gap after the last glyph, and a character with no glyph is refused. The gauges' values (#1625) add
+     * the wide glyphs of their units after the altimeter's: a slash, L, H, P, a percent sign and s.
      */
     @GameTest
     public void theAltimetersDigitsAreLaidOutOnTheirSheet(GameTestHelper helper) {
@@ -645,7 +648,7 @@ public class ThemeLooksTest {
         List<PixelDigits.Cell> expected = List.of(
                 new PixelDigits.Cell(0, 10 * 3, 3),
                 new PixelDigits.Cell(4, 1 * 3, 3),
-                new PixelDigits.Cell(8, 12 * 3, 1),
+                new PixelDigits.Cell(8, 18 * 3, 1),
                 new PixelDigits.Cell(10, 2 * 3, 3),
                 new PixelDigits.Cell(16, 11 * 3, 3));
         if (!cells.equals(expected)) {
@@ -657,6 +660,16 @@ public class ThemeLooksTest {
         // The longest reading is 31 wide: 7 wide glyphs, 2 narrow ones and 8 gaps (#1604: metres).
         if (!PixelDigits.LONGEST_READING.equals("-12,345 m") || PixelDigits.width("-12,345 m", digits) != 31) {
             throw failure(helper, "the longest reading is -12,345 m, 31 wide, got %s", PixelDigits.LONGEST_READING);
+        }
+        // "2.83/10L": the full stop after the wide glyphs, the slash and the L after the m.
+        List<PixelDigits.Cell> fuel = PixelDigits.layout("2.83/10L", digits);
+        if (!fuel.get(1).equals(new PixelDigits.Cell(4, 18 * 3 + 1, 1))
+                || !fuel.get(4).equals(new PixelDigits.Cell(14, 12 * 3, 3))
+                || !fuel.get(7).equals(new PixelDigits.Cell(26, 13 * 3, 3))
+                || PixelDigits.width("100/120HP", digits) != 35
+                || PixelDigits.width("12m/s", digits) != 19
+                || PixelDigits.width("45%", digits) != 11) {
+            throw failure(helper, "the gauges' values are laid out on the sheet's unit glyphs, got %s", fuel);
         }
         try {
             PixelDigits.layout("12 ft", digits);

@@ -11,11 +11,16 @@ import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
-import io.github.pkeppeler.deepcharter.layer.Altimeter;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.layer.Depth;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Instrument;
 import java.util.ArrayList;
@@ -59,13 +64,15 @@ import org.jspecify.annotations.Nullable;
  * <p>The cargo slot's gauge reads the pod's load against its climb limit (#1449, {@link CockpitReading#load}): a mark in the limit colour after
  * {@link Layout#loadLimit} segments, and the bar in that colour at and over it.
  *
- * <p>Each gauge is titled (#1436, a playtester could not tell what H or the plate's coloured numbers were): a tab under its bar, riding the band's lower edge, holds
- * the gauge's icon and its name in the gauge's colour ({@link Meter}). Each number of the plate's tally carries an icon, so the plate needs no words to stay small:
- * hull, fuel and depth their gauge's, and the bay's ore count the {@link Icon#CART}.
+ * <p>Each gauge is titled (#1436, a playtester could not tell what H or the plate's coloured numbers were): a tab under
+ * its bar, riding the band's lower edge, holds the gauge's icon and its name in the gauge's colour ({@link Meter}), and
+ * under them its value with its unit in the pixel digits (#1625, {@link #value}): fuel {@code 7.80/10L}, hull
+ * {@code 100/100HP}, load {@code 13/50} (the ore tooltips' unitless mass), depth {@code 87/480m} and heat {@code 0%}.
+ * The plate's tally holds only what no gauge shows: the bay's ore count over its slots, after the {@link Icon#CART}.
  *
  * <p>While the pod sinks fast, a SINK plate hangs under the band's middle (#1432, {@link CockpitReading#sink}, coloured
  * by {@link #sinkColor}). It reads the depth gauge's signal, as the altimeter does. Its title is the plate's own, a bar
- * beside it, so it needs no tab.
+ * beside it and the sink in metres a second under both ({@link #sinkValue}), so it needs no tab.
  * <p>The FUEL tab names what the engine burns ({@link #title}, #1438), so the plate needs no row for it: a row there
  * would push the plate over the seated hotbar at the smallest GUIs.
  */
@@ -127,28 +134,41 @@ public final class CockpitHud {
     }
 
     /**
-     * The gauges, in the order they sit on the band: each one's {@link Part}, its title's lang key under {@code hud.deepcharter.cockpit.}, its icon, its colour when
-     * it is not in warning (its title's and its icon's) and its bar. The cargo slot's gauge reads the load (#1449).
+     * The gauges, in the order they sit on the band: each one's {@link Part}, its title's lang key under
+     * {@code hud.deepcharter.cockpit.}, its icon, its colour when it is not in warning (its title's, its icon's and its
+     * value's), its bar, and the widest value it shows (#1625), which its tab is sized for: every wide glyph of the
+     * pixel digits is as wide as a digit, so the template only counts glyphs. {@code tools/cockpit_ribbon.py} holds the
+     * same templates ({@code VALUE_TEMPLATES}): a tank of up to 99 litres, a hull of up to 9999 HP (a tier 6 hull is
+     * 1800), a load of up to 999, the deepest floor in metres and a full share. The cargo slot's gauge reads the load
+     * (#1449).
      */
     public enum Meter {
-        FUEL(Part.FUEL, "fuel", Icon.FUEL, CockpitLook::fuelColor, Layout::fuel),
-        HULL(Part.HULL, "hull", Icon.HULL, CockpitLook::hullColor, Layout::hull),
-        CARGO(Part.CARGO, "load", Icon.WEIGHT, CockpitLook::cargoColor, Layout::cargo),
-        DEPTH(Part.DEPTH, "depth", Icon.DEPTH, CockpitLook::depthColor, Layout::depth),
-        HEAT(Part.HEAT, "heat", Icon.HEAT, CockpitLook::heatColor, Layout::heat);
+        FUEL(Part.FUEL, "fuel", Icon.FUEL, CockpitLook::fuelColor, Layout::fuel, "00.00/00L"),
+        HULL(Part.HULL, "hull", Icon.HULL, CockpitLook::hullColor, Layout::hull, "0000/0000HP"),
+        CARGO(Part.CARGO, "load", Icon.WEIGHT, CockpitLook::cargoColor, Layout::cargo, "000/000"),
+        DEPTH(Part.DEPTH, "depth", Icon.DEPTH, CockpitLook::depthColor, Layout::depth, "0000/0000m"),
+        HEAT(Part.HEAT, "heat", Icon.HEAT, CockpitLook::heatColor, Layout::heat, "000%");
 
         private final Part part;
         private final String title;
         private final Icon icon;
         private final ToIntFunction<CockpitLook> color;
         private final Function<Layout, Gauge> bar;
+        private final String widest;
 
-        Meter(Part part, String title, Icon icon, ToIntFunction<CockpitLook> color, Function<Layout, Gauge> bar) {
+        Meter(
+                Part part,
+                String title,
+                Icon icon,
+                ToIntFunction<CockpitLook> color,
+                Function<Layout, Gauge> bar,
+                String widest) {
             this.part = part;
             this.title = title;
             this.icon = icon;
             this.color = color;
             this.bar = bar;
+            this.widest = widest;
         }
 
         public Part part() {
@@ -171,7 +191,18 @@ public final class CockpitHud {
         public Gauge bar(Layout layout) {
             return bar.apply(layout);
         }
+
+        /** The widest value the gauge shows, in the glyphs its tab is sized for. */
+        public String widest() {
+            return widest;
+        }
     }
+
+    /** The widest sink the SINK plate shows, in metres a second, which it is sized for. */
+    public static final String SINK_WIDEST = "00m/s";
+
+    /** Client ticks in a second: the sink is kept in blocks a tick, and read in metres a second. */
+    private static final int TICKS_PER_SECOND = 20;
 
     private static final String PUMP_TITLE = "deepcharter.fuel.short.pump";
 
@@ -288,7 +319,7 @@ public final class CockpitHud {
                     client.font,
                     layout,
                     look,
-                    rows(pod, CockpitReading.of(pod, heat), look, PodStatusHud.readout(client.player, pod)),
+                    rows(pod, look, PodStatusHud.readout(client.player, pod)),
                     SeatedHotbar.slots(client, guiWidth, guiHeight),
                     guiWidth,
                     guiHeight);
@@ -371,11 +402,17 @@ public final class CockpitHud {
                 () -> loadGauge(graphics, layout, decay, reading, look));
         bar(graphics, decay, layout, Meter.DEPTH, reading.depth(), false, look);
         bar(graphics, decay, layout, Meter.HEAT, reading.heat(), false, look);
-        titles(graphics, client.font, layout, look, pod);
+        titles(graphics, client.font, layout, look, pod, reading, decay);
         if (sinkShown(pod) && decay.fault(Part.DEPTH) != Fault.DROP) {
             double bar = Math.min(
                     1.0, reading.sink() * look.sink().limit() / look.sink().segments());
-            sinkReadout(graphics, client.font, layout, look, decay.shown(Part.DEPTH, bar));
+            sinkReadout(
+                    graphics,
+                    client.font,
+                    layout,
+                    look,
+                    decay.shown(Part.DEPTH, bar),
+                    decay.garbled(Part.DEPTH, sinkValue(reading.sinkSpeed())));
         }
         draw(
                 graphics,
@@ -395,7 +432,7 @@ public final class CockpitHud {
                 decay,
                 Part.PLATE,
                 null,
-                () -> plate(graphics, client, layout, look, decay, rows(pod, reading, look, lines)));
+                () -> plate(graphics, client, layout, look, decay, rows(pod, look, lines)));
     }
 
     private static @Nullable PodEntity seatedPod(Minecraft client) {
@@ -531,19 +568,20 @@ public final class CockpitHud {
     }
 
     /**
-     * Where {@code gauge}'s title tab is: its icon, {@link CockpitLook#iconGap} and its title in the game's font (the terminal font's 6 pixels read as "I NAD" at GUI
-     * scale 1), {@link CockpitLook#titleGap} inside the tab sprite's border, as tall as the font's capitals ({@link CockpitLook#titleTextHeight}); centred under
-     * the bar and {@link Layout#titleY} under the band's top, so it rides the band's lower edge (on a narrow GUI, the joint of the band and the scanner's bezel).
+     * Where {@code gauge}'s title tab is: its icon, {@link CockpitLook#iconGap} and its title in the game's font (the
+     * terminal font's 6 pixels read as "I NAD" at GUI scale 1), as tall as the font's capitals
+     * ({@link CockpitLook#titleTextHeight}), and {@link CockpitLook#titleGap} under them the row of its value in the
+     * pixel digits (#1625), as wide as the widest of the two, {@link CockpitLook#titleGap} inside the tab sprite's
+     * border; centred under the bar and {@link Layout#titleY} under the band's top, so it rides the band's lower edge
+     * (on a narrow GUI, the joint of the band and the scanner's bezel).
      */
     public static Box titleBox(Font font, Layout layout, CockpitLook look, Meter gauge, int guiWidth, int guiHeight) {
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
-        int width = border.left()
-                + border.right()
-                + 2 * look.titleGap()
-                + look.iconWidth()
-                + look.iconGap()
-                + titleWidth(font, gauge);
-        int height = border.top() + border.bottom() + 2 * look.titleGap() + look.titleTextHeight();
+        int content = Math.max(
+                look.iconWidth() + look.iconGap() + titleWidth(font, gauge),
+                PixelDigits.width(gauge.widest(), look.digits()));
+        int width = border.left() + border.right() + 2 * look.titleGap() + content;
+        int height = border.top() + border.bottom() + 2 * look.titleGap() + look.titleTextHeight() + valueRow(look);
         Decal area = gauge.bar(layout).area();
         int left = area.left(guiWidth) + Math.floorDiv(area.width() - width, 2);
         return new Box(left, layout.band().top(guiHeight) + layout.titleY(), width, height);
@@ -578,9 +616,24 @@ public final class CockpitHud {
                 .toList();
     }
 
-    /** Each gauge's title: the cab's labels, not the signal's, so they stay when a gauge goes dark. */
+    /** The height of a tab's value row under its title: {@link CockpitLook#titleGap} and the pixel digits. */
+    private static int valueRow(CockpitLook look) {
+        return look.titleGap() + look.digits().height();
+    }
+
+    /**
+     * Each gauge's title and its value under it. The titles are the cab's labels, not the signal's, so they stay when a
+     * gauge goes dark; a value is the signal's, so it goes with a dark gauge and its digits jump with a jumping one. A
+     * value is in the low colour when its gauge is.
+     */
     private static void titles(
-            GuiGraphicsExtractor graphics, Font font, Layout layout, CockpitLook look, PodEntity pod) {
+            GuiGraphicsExtractor graphics,
+            Font font,
+            Layout layout,
+            CockpitLook look,
+            PodEntity pod,
+            CockpitReading reading,
+            CockpitDecay decay) {
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
         for (Meter gauge : Meter.values()) {
             if (!gauge.bar(layout).on()) {
@@ -594,7 +647,80 @@ public final class CockpitHud {
             int color = gauge.color(look);
             icon(graphics, layout, look, gauge.icon(), x, y, color);
             graphics.text(font, title, x + look.iconWidth() + look.iconGap(), y, color);
+            if (decay.fault(gauge.part()) != Fault.DROP) {
+                valueDigits(
+                        graphics,
+                        look,
+                        box,
+                        border,
+                        decay.garbled(gauge.part(), value(gauge, pod, reading)),
+                        y + look.titleTextHeight() + look.titleGap(),
+                        low(gauge, pod, reading, look) ? look.lowColor() : color);
+            }
         }
+    }
+
+    /**
+     * Whether {@code gauge} reads in warning, as its bar does: fuel at the low-fuel beep, the hull under its low share,
+     * a load the rotor cannot climb with.
+     */
+    private static boolean low(Meter gauge, PodEntity pod, CockpitReading reading, CockpitLook look) {
+        return switch (gauge) {
+            case FUEL -> PodFuel.isLow(pod.fuel());
+            case HULL -> reading.hull() <= look.hullLowFraction();
+            case CARGO -> reading.overloaded();
+            case DEPTH, HEAT -> false;
+        };
+    }
+
+    /**
+     * {@code gauge}'s value for {@code pod} (#1625), as its tab shows it under the title: fuel in litres to two
+     * decimals over the tank, the hull in HP over its most, the load over the climb limit in the ore tooltips' unitless
+     * mass (#1538, #1541), the depth in metres over the deepest floor (#1604), and the heat a share. The units are the
+     * upgrade terminal's and the spec sheets' (#1494). Not a lang key: the pixel digits hold only these glyphs, and a
+     * translation with another would be refused.
+     */
+    public static String value(Meter gauge, PodEntity pod, CockpitReading reading) {
+        return switch (gauge) {
+            case FUEL -> fuelValue(FuelPump.litres(pod), PodStats.of(pod).tankLitres());
+            case HULL -> hullValue(pod.hull(), pod.maxHull());
+            case CARGO -> {
+                PodLoad load = PodLoad.of(pod);
+                yield loadValue(load.load(), load.climbLimit());
+            }
+            case DEPTH -> depthValue(Depth.of(pod.level(), pod.getBlockY()), LayerChain.deepestDepth(pod.level()));
+            case HEAT -> heatValue(reading.heat());
+        };
+    }
+
+    /** Litres to two decimals over the tank in whole litres: {@code 2.83/10L}. */
+    public static String fuelValue(float litres, float tank) {
+        return String.format(Locale.ROOT, "%.2f/%dL", litres, Math.round(tank));
+    }
+
+    /** Hull points over the most, whole: {@code 87/120HP}. */
+    public static String hullValue(float hull, float most) {
+        return Math.round(hull) + "/" + Math.round(most) + "HP";
+    }
+
+    /** The load over the climb limit, whole and unitless, as an ore's mass and an engine's lift read: {@code 13/50}. */
+    public static String loadValue(float load, float climbLimit) {
+        return Math.round(load) + "/" + Math.round(climbLimit);
+    }
+
+    /** The depth in metres over the deepest floor, 0 above sea level as the bar is empty there: {@code 87/480m}. */
+    public static String depthValue(int depth, int deepest) {
+        return Math.max(0, depth) + "/" + deepest + "m";
+    }
+
+    /** The heat, 0 to 1, as a whole share: {@code 45%}. */
+    public static String heatValue(double heat) {
+        return Math.round(heat * 100) + "%";
+    }
+
+    /** A sink of {@code blocksPerTick} in whole metres a second, a block a metre: {@code 12m/s}. */
+    public static String sinkValue(double blocksPerTick) {
+        return Math.round(blocksPerTick * TICKS_PER_SECOND) + "m/s";
     }
 
     /** {@code icon} at ({@code x}, {@code y}), its white tinted {@code color}. */
@@ -620,20 +746,22 @@ public final class CockpitHud {
     }
 
     /**
-     * Where the SINK plate is: the title and the bar side by side on a tab, {@link CockpitLook#titleGap} past the tab sprite's
-     * border, as tall as the taller of the font's capitals and the bar, centred under the band (so under the
-     * altimeter's recess) and hung from its lower edge.
+     * Where the SINK plate is: the title and the bar side by side on a tab, and under them the sink's value row
+     * (#1625), {@link CockpitLook#titleGap} past the tab sprite's border, as tall as the taller of the font's capitals
+     * and the bar and the value row, centred under the band (so under the altimeter's recess) and hung from its lower
+     * edge.
      */
     public static Box sinkBox(Font font, Layout layout, CockpitLook look, int guiWidth, int guiHeight) {
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
         CockpitLook.SinkLook sink = look.sink();
-        int width = font.width(sinkTitleText())
-                + sink.barGap()
-                + sink.barWidth()
+        int width = Math.max(
+                        font.width(sinkTitleText()) + sink.barGap() + sink.barWidth(),
+                        PixelDigits.width(SINK_WIDEST, look.digits()))
                 + border.left()
                 + border.right()
                 + 2 * look.titleGap();
         int height = Math.max(look.titleTextHeight(), sink.barHeight())
+                + valueRow(look)
                 + border.top()
                 + border.bottom()
                 + 2 * look.titleGap();
@@ -655,10 +783,10 @@ public final class CockpitHud {
 
     /**
      * The SINK plate with its bar at {@code bar} (0 to 1, the full bar {@code segments / limit} of the buffer): its
-     * title, and its bar lit to it with the buffer marked in the warning colour.
+     * title, its bar lit to it with the buffer marked in the warning colour, and under them {@code value}, centred.
      */
     private static void sinkReadout(
-            GuiGraphicsExtractor graphics, Font font, Layout layout, CockpitLook look, double bar) {
+            GuiGraphicsExtractor graphics, Font font, Layout layout, CockpitLook look, double bar, String value) {
         Box box = sinkBox(font, layout, look, graphics.guiWidth(), graphics.guiHeight());
         CrtDraw.sprite(graphics, layout.sprite("tab"), box.left(), box.top(), box.width(), box.height());
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
@@ -678,6 +806,21 @@ public final class CockpitHud {
         }
         int mark = left + sink.limit() * sink.barWidth() / sink.segments() - 1;
         graphics.fill(mark, top - 1, mark + 1, top + sink.barHeight() + 1, look.lowColor());
+        valueDigits(graphics, look, box, border, value, y + content + look.titleGap(), color);
+    }
+
+    /** {@code value} in the pixel digits at {@code y}, centred between {@code box}'s borders. */
+    private static void valueDigits(
+            GuiGraphicsExtractor graphics,
+            CockpitLook look,
+            Box box,
+            GuiSpriteScaling.NineSlice.Border border,
+            String value,
+            int y,
+            int color) {
+        int inside = box.width() - border.left() - border.right() - 2 * look.titleGap();
+        int x = box.left() + border.left() + look.titleGap() + (inside - PixelDigits.width(value, look.digits())) / 2;
+        CrtDraw.pixelDigits(graphics, value, x, y, color, look.digits());
     }
 
     /** The warning lamps: {@link #LAMPS} squares in a row (a slot wider than it is tall) or a column, each lit in its colour or off. */
@@ -731,39 +874,19 @@ public final class CockpitHud {
     }
 
     /**
-     * The rows of the plate: the tally on one row (hull, fuel and depth each in its gauge's colour after its gauge's
-     * icon, and the bay's ore count in the cargo colour after the {@link Icon#CART}), and under it every other line of
-     * the readout, so the numbers stay where they are as lines come and go.
+     * The rows of the plate: the tally, which since each gauge shows its own value (#1625) holds only what no gauge
+     * shows, the bay's ore count over its slots in the cargo colour after the {@link Icon#CART}, and under it every
+     * other line of the readout, so the count stays where it is as lines come and go.
      */
-    public static List<Row> rows(PodEntity pod, CockpitReading reading, CockpitLook look, List<Line> readout) {
-        boolean fuelLow = PodFuel.isLow(pod.fuel());
-        boolean hullLow = reading.hull() <= look.hullLowFraction();
-        List<Row> rows = new ArrayList<>(List.of(new Row(List.of(
-                new Cell(
-                        new Line(
-                                Component.translatable(
-                                        "hud.deepcharter.pod.tally_hull",
-                                        Math.round(pod.hull()),
-                                        Math.round(pod.maxHull())),
-                                hullLow ? look.lowColor() : look.hullColor()),
-                        Meter.HULL.icon()),
-                new Cell(
-                        new Line(
-                                Component.translatable("hud.deepcharter.pod.tally_fuel", Math.round(pod.fuel())),
-                                fuelLow ? look.lowColor() : look.fuelColor()),
-                        Meter.FUEL.icon()),
-                new Cell(
-                        new Line(
-                                Component.translatable("hud.deepcharter.pod.tally_cargo", pod.cargoUsed()),
-                                look.cargoColor()),
-                        Icon.CART),
-                new Cell(
-                        new Line(
-                                Component.translatable(
-                                        "hud.deepcharter.pod.tally_depth",
-                                        Altimeter.readingNumber(pod.level(), pod.getBlockY())),
-                                look.depthColor()),
-                        Meter.DEPTH.icon())))));
+    public static List<Row> rows(PodEntity pod, CockpitLook look, List<Line> readout) {
+        List<Row> rows = new ArrayList<>(List.of(new Row(List.of(new Cell(
+                new Line(
+                        Component.translatable(
+                                "hud.deepcharter.pod.tally_cargo",
+                                pod.cargoUsed(),
+                                PodStats.of(pod).cargoSlots()),
+                        look.cargoColor()),
+                Icon.CART)))));
         readout.stream().filter(line -> line.kind() != Kind.BASE).map(Row::of).forEach(rows::add);
         return rows;
     }
