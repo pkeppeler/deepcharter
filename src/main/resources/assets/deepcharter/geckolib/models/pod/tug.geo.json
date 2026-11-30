@@ -234,6 +234,16 @@
 						{"origin": [-8, 2.5, 7], "size": [1, 2, 1], "uv": [50, 65]},
 						{"origin": [-8, 2.5, 10], "size": [1, 2, 1], "uv": [55, 65]}
 					]
+				},
+				{
+					"name": "drill_mount",
+					"parent": "body",
+					"pivot": [0, 9, -14]
+				},
+				{
+					"name": "drill_head",
+					"parent": "drill_mount",
+					"pivot": [0, 9, -14]
 				}
 			]
 		}

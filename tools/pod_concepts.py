@@ -1766,6 +1766,9 @@ def tug_body(m):
     blade_r.box(-7, hub - 0.5, 11, -6, hub + 0.5, 12, "trim")
     track(m, "l", "body", 3, 7, -13, 13, 6, ((-9, 4), (0, 4), (9, 4)))
     track(m, "r", "body", -7, -3, -13, 13, 6, ((-9, 4), (0, 4), (9, 4)))
+    # No drill: an empty mount and head, with no cube, because the renderer poses every pod's one mount (PodPose).
+    m.bone("drill_mount", "body", (0, 9, -14))
+    m.bone("drill_head", "drill_mount", (0, 9, -14))
 
 
 def tug():
@@ -1885,8 +1888,8 @@ def check_model(model):
     """Runs every rule on the model, once for each cutter it holds."""
     for variant in model.cutters() or [None]:
         check_bounds(model, variant)
-        # The tug has no drill, so nothing swings (#1627).
-        if any(bone.name == "drill_mount" for bone in model.bones):
+        # The tug has no drill (#1627): its mount holds no cube, so nothing swings.
+        if any(is_cutter(model, bone) and bone.cubes for bone in model.bones):
             check_swing(model, variant)
         if model.name in CONES or variant is not None:
             check_cone(model, variant)

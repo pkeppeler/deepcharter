@@ -76,7 +76,9 @@ class Pods(unittest.TestCase):
         model = pc.tug()
         self.assertEqual([], model.cutters())
         names = [bone.name for bone in model.bones]
-        self.assertNotIn("drill_mount", names)
+        # The renderer poses every pod's one mount, so the tug has one, and neither it nor its head holds a cube.
+        self.assertEqual([], [cube for bone in model.bones if pc.is_cutter(model, bone) or bone.name == "drill_mount" for cube in bone.cubes])
+        self.assertIn("drill_mount", names)
         self.assertIn("seat_pilot", names)
         self.assertIn("winch", names)
         lo, hi = pc.rest_bounds(model)
