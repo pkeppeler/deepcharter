@@ -31,9 +31,11 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -401,7 +403,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     /**
      * #1616: every ore in the cargo, more than the withdraw list shows, so it scrolls and takes its bar. At 427 and at
      * 320 by 240, at every scroll position, no row's ore and count runs under a button, and no drawn line touches
-     * another (the heading wraps to three lines at 320 and must end above the first row).
+     * another (the heading wraps to three lines at 320 and must end above the first row); and the buttons read the same
+     * at every scroll position.
      */
     private static void withdrawListFits(ClientGameTestContext context, BlockPos processor) {
         TerminalView everyOre = new TerminalView(
@@ -424,14 +427,22 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             ClientWait.until(context, "the withdraw list", client -> screen.withdrawing());
             require(context.computeOnClient(client -> screen.scrollBar().isPresent()), when + ": the list scrolls");
             ClientChecks.requireNone(when, context.computeOnClient(client -> {
+                Set<String> wordings = new LinkedHashSet<>();
                 for (int first = 0; first < OreType.values().length; first++) {
                     ScreenScroll.scrollTo(screen, first);
                     Optional<String> problem = withdrawRowsProblem(screen);
                     if (problem.isPresent()) {
                         return Optional.of("scrolled to row " + first + ": " + problem.get());
                     }
+                    wordings.add(ClientChecks.buttons(screen).stream()
+                            .map(ClientChecks::labelOf)
+                            .toList()
+                            .toString());
                 }
-                return Optional.<String>empty();
+                // The wording is chosen for the whole list, so scrolling never changes a button's label.
+                return wordings.size() == 1
+                        ? Optional.<String>empty()
+                        : Optional.of("the button labels change as the list scrolls: " + wordings);
             }));
         }
     }

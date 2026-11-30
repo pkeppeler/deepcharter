@@ -290,7 +290,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     /**
-     * The first wording, longest first, under which the ore and count of every row shown fit left of the buttons: the
+     * The first wording, longest first, under which the ore and count of every row in the list fit left of the buttons: the
      * count is what the player reads the row for. Long buttons (TAKE ONE), then short ones (ONE), then also the row
      * without "IN CARGO", which the heading already says. The last is used even if a row still does not fit.
      */
@@ -335,7 +335,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         int barWidth = CrtTuning.current().scrollBarWidth();
         int barRoom = holds.scrolls() ? barWidth + GAP : 0;
         holds.placeBar(contentRight(MARGIN) - barWidth, holdsTop(), holdsTop() + shown * (BUTTON_HEIGHT + GAP) - GAP);
-        Amounts amounts = amounts(all.subList(holds.first(), holds.first() + shown), contentRight(MARGIN) - barRoom);
+        // Chosen over every row, not the ones shown, so the wording holds still while the list scrolls.
+        Amounts amounts = amounts(all, contentRight(MARGIN) - barRoom);
         rowKey = amounts.row();
         int width = amounts.width();
         for (int row = 0; row < shown; row++) {
