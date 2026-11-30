@@ -141,7 +141,9 @@ public class TerminalListsScenario extends EvidenceScenario {
         }
     }
 
-    /** Opens a screen at {@code size}, presses {@code press} if not null, scrolls its list to the top and takes a still. */
+    /**
+     * Opens a screen at {@code size}, presses {@code press} if not null, scrolls its list to the top and takes a still.
+     */
     private void still(
             ClientGameTestContext context,
             Supplier<@Nullable Screen> make,
