@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
-import io.github.pkeppeler.deepcharter.pod.PodLavaWatch;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -135,17 +134,6 @@ public final class PodStatusHud {
                 pod.glazeBricks() > 0
                         ? Component.translatable("hud.deepcharter.pod.glaze_holding", pod.glazeBricks())
                         : Component.translatable("hud.deepcharter.pod.glaze_spent"));
-    }
-
-    /**
-     * The warning line shown, in the burning colour, while flowing lava comes toward the pod through open cells ({@link PodLavaWatch}): how many blocks off it is, and
-     * whether it comes down the shaft from above, where a cap of slag brick stops it.
-     */
-    public static Optional<Component> lavaNearLine(PodEntity pod) {
-        return PodLavaWatch.warning(pod)
-                .map(state -> Component.translatable(
-                        state.above() ? "hud.deepcharter.pod.lava_above" : "hud.deepcharter.pod.lava_near",
-                        state.blocksOff()));
     }
 
     /**
@@ -324,8 +312,6 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.seepage_bleeding", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.lining_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.hard_landing", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.lava_near", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.lava_above", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.drifter_alarm", Kind.ALERT));
 
     /** A line of the readout and the colour it is drawn in. */
@@ -357,7 +343,6 @@ public final class PodStatusHud {
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
-        lavaNearLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         drifterAlarmLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         linerLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLinerColor())));
         sounderLines(pod).forEach(line -> readout.add(new Line(line, look.podSounderColor())));
