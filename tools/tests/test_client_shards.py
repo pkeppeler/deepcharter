@@ -1,7 +1,10 @@
 """The client suite's shard matrix in .github/workflows/client-tests.yml must cover shards 1..N of the N the jobs pass to
 -PclientShard, or a class in a missing shard would never run (#1079). The selection itself is tested in
 client_filter_gate_check.py; this checks the workflow that calls it."""
+import itertools
+import os
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -72,6 +75,39 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("cache-warm: ${{ steps.seeded.outputs.cache-matched-key != '' }}", changes)
         compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
         self.assertIn("needs.changes.outputs.cache-warm != 'true'", compile_job)
+
+    def test_a_change_to_game_java_sends_the_run_through_the_compile_job(self):
+        # A shard that compiles for itself after such a change misses the build cache and ran out of its five minutes (#1788, ADR 0128).
+        changes = re.search(r"^  changes:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
+        self.assertIn("client-compile: ${{ steps.plan.outputs.client-compile }}", changes)
+        compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
+        self.assertIn("needs.changes.outputs.client-compile == 'true'", compile_job)
+        self.assertNotIn("client-full", compile_job, "client-compile is true for every full run")
+        self.assertIn("NEEDS_COMPILE: ${{ needs.changes.outputs.client-compile }}", self.aggregate_job())
+
+    def verdict_script(self) -> str:
+        """The run script of the aggregate's first step, the one that judges the compile job and the shards."""
+        step = self.aggregate_job().split("NEEDS_COMPILE:", 1)[1]
+        lines = step.split("run: |\n", 1)[1].splitlines()
+        body = list(itertools.takewhile(lambda line: line.startswith("          ") or not line.strip(), lines))
+        return "\n".join(line[10:] for line in body) + "\n"
+
+    def test_the_aggregate_passes_exactly_the_runs_whose_compile_and_shards_did_their_part(self):
+        script = self.verdict_script()
+        results = ("success", "skipped", "failure", "cancelled")
+        for count, needs, warm, compile_result, shards in itertools.product(("0", "3"), ("true", "false"), ("true", "false"), results, results):
+            env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "SHARDS": shards}
+            # A selected run needs its shards green, and the compile job green or skipped by the plan: one the plan needed (client-compile, or
+            # a cold cache) must have run.
+            compile_ok = compile_result == "success" or compile_result == "skipped" and needs == "false" and warm == "true"
+            want_pass = count == "0" or compile_ok and shards == "success"
+            with self.subTest(**env):
+                done = subprocess.run(["bash", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
+                self.assertEqual(want_pass, done.returncode == 0, done.stdout + done.stderr)
+                if not want_pass and compile_result == "skipped" and not compile_ok:
+                    self.assertIn("client-compile was skipped, but the plan needed it", done.stdout, "a skipped compile names the plan, not the shards")
+                elif not want_pass and compile_ok:
+                    self.assertIn("the client shards finished as", done.stdout)
 
     def test_each_shard_uploads_its_own_screenshots(self):
         self.assertIn("name: client-gametest-screenshots${{ inputs.artifact-suffix }}", ACTION)

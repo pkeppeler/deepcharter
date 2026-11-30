@@ -48,6 +48,7 @@ jobs:
       client-classes: ${{ steps.plan.outputs.client-classes }}
       client-count: ${{ steps.plan.outputs.client-count }}
       client-matrix: ${{ steps.plan.outputs.client-matrix }}
+      client-compile: ${{ steps.plan.outputs.client-compile }}
       cache-warm: ${{ steps.seeded.outputs.cache-matched-key != '' }}
     steps:
       # The PR head merged with the real main (#979): main-sha..HEAD is exactly the PR's changes.
@@ -96,9 +97,10 @@ jobs:
   compile:
     name: client-compile
     needs: changes
-    # For a full run, whose shards download one compile, and for a PR-tier run on a cold cache (a shard that compiled for itself would not
-    # fit its five minutes); a PR-tier shard on a warm cache compiles for itself from the Gradle build cache.
-    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.client-count != '0' && (needs.changes.outputs.client-full == 'true' || needs.changes.outputs.cache-warm != 'true')
+    # For a full run, whose shards download one compile; for a PR-tier run that changes the Java of src/main, src/client or src/gametest,
+    # which misses the build cache and would recompile in every shard (#1788, ADR 0128); and for a PR-tier run on a cold cache (a shard
+    # that compiled for itself would not fit its five minutes). Any other PR-tier shard compiles for itself from the Gradle build cache.
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.client-count != '0' && (needs.changes.outputs.client-compile == 'true' || needs.changes.outputs.cache-warm != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -116,7 +118,7 @@ jobs:
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
           name: compile
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
@@ -196,13 +198,23 @@ jobs:
       # With no class selected (the PR tier, ADR 0116) the compile job and the shards are skipped, and that is a pass.
       - env:
           COUNT: ${{ needs.changes.outputs.client-count }}
-          FULL: ${{ needs.changes.outputs.client-full }}
+          NEEDS_COMPILE: ${{ needs.changes.outputs.client-compile }}
           WARM: ${{ needs.changes.outputs.cache-warm }}
           COMPILE: ${{ needs.compile.result }}
           SHARDS: ${{ needs.client-shard.result }}
+        # tools/tests/test_client_shards.py runs this script over every combination of its inputs.
         run: |
-          if [ "$COUNT" != 0 ] && { { [ "$COMPILE" != success ] && { [ "$COMPILE" != skipped ] || [ "$FULL" = true ] || [ "$WARM" != true ]; }; } || [ "$SHARDS" != success ]; }; then
-            echo "::error::client-compile finished as '$COMPILE' and the client shards as '$SHARDS' ($COUNT selected), not both success"
+          [ "$COUNT" != 0 ] || exit 0
+          if [ "$COMPILE" = skipped ] && { [ "$NEEDS_COMPILE" = true ] || [ "$WARM" != true ]; }; then
+            echo "::error::client-compile was skipped, but the plan needed it (client-compile=$NEEDS_COMPILE, cache warm=$WARM), so the shards compiled for themselves (ADR 0128). The compile job's if: disagrees with the plan: fix it in .github/workflows/client-tests.yml; a re-run skips it again."
+            exit 1
+          fi
+          if [ "$COMPILE" != success ] && [ "$COMPILE" != skipped ]; then
+            echo "::error::client-compile finished as '$COMPILE': read its log, then re-run the failed jobs"
+            exit 1
+          fi
+          if [ "$SHARDS" != success ]; then
+            echo "::error::the client shards finished as '$SHARDS' ($COUNT selected): read the failed shard's log"
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
