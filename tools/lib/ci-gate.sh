@@ -72,6 +72,10 @@ check_ci_gate() {
   # two runs of one workflow on one head (a push and a label event a second apart) leave the older cancelled by the
   # concurrency group, and GitHub stamps the cancelled job with a start time at its cancellation, so by time it sorts
   # newest and would read as red while the surviving run decides (#1754). A cancelled run with the highest id still refuses.
+  # Check runs do not name their workflow, so this keys on the check name, like the newest-run pick below: the check names
+  # the gate requires (build, tool-tests, client-gametest and their shards, build-checks) are each one workflow's. `compile`
+  # is shared (CI, Client tests, Record evidence) and required by none; a cancelled one beside a newer live one of another
+  # workflow is dropped, which the newest-run pick already did when the live one started later.
   # shellcheck disable=SC2016 # a literal template, not an expansion
   checks_full=$(grep $'\t' <<<"$run_lines" | grep -vF -e 'client-gametest-shard ${{' -e 'build-shard ${{' | awk -F'\t' '
     { row[NR] = $0; name[NR] = $1; id[NR] = $3 + 0; s[NR] = ($4 == "completed") ? $5 : $4
