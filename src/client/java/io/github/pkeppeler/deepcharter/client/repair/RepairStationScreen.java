@@ -567,7 +567,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return (scroll().barDragged(event.y())) || super.mouseDragged(event, dragX, dragY);
+        return scroll().barDragged(event.y()) || super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
@@ -603,7 +603,10 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                 introTop() + Math.max(introLines().size(), 1) * lineStep());
     }
 
-    /** The readouts the tip must not cover: the account, the hull and, while the list scrolls, which rows are shown and its bar. */
+    /**
+     * The readouts the tip must not cover: the account, the hull and, while the list scrolls, which rows are shown and
+     * its bar.
+     */
     public List<AboutTip.Rect> tipReadouts() {
         List<AboutTip.Rect> readouts = new ArrayList<>(textLines().stream()
                 .map(line -> AboutTip.Rect.ofText(font, line.text(), line.x(), line.y()))

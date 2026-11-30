@@ -283,7 +283,7 @@ public final class TransmissionLogScreen extends CrtScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return (scroll.barDragged(event.y())) || super.mouseDragged(event, dragX, dragY);
+        return scroll.barDragged(event.y()) || super.mouseDragged(event, dragX, dragY);
     }
 
     @Override

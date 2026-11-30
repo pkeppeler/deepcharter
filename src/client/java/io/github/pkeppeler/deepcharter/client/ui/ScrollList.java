@@ -43,8 +43,8 @@ public final class ScrollList {
 
     /**
      * Where the bar is drawn: its outline from {@code left} to {@code right} and {@code top} to {@code bottom}
-     * (exclusive), the up arrow's cell above {@code trackTop}, the down arrow's below {@code trackBottom}, and the thumb
-     * from {@code thumbTop} to {@code thumbBottom}, both inside the track.
+     * (exclusive), the up arrow's cell above {@code trackTop}, the down arrow's below {@code trackBottom}, and the
+     * thumb from {@code thumbTop} to {@code thumbBottom}, both inside the track.
      */
     public record Bar(
             int left, int top, int right, int bottom, int trackTop, int trackBottom, int thumbTop, int thumbBottom) {
@@ -81,8 +81,8 @@ public final class ScrollList {
     }
 
     /**
-     * Starts a layout: keeps the first row inside the list, which may have changed size, and forgets the buttons and the
-     * bar of the last layout.
+     * Starts a layout: keeps the first row inside the list, which may have changed size, and forgets the buttons and
+     * the bar of the last layout.
      */
     public void beginLayout() {
         first = clamp(first);
@@ -107,8 +107,8 @@ public final class ScrollList {
 
     /**
      * Places the bar at {@code x}, from {@code top} to {@code bottom}, beside the rows it scrolls, for {@link #drawBar}
-     * and {@link #barClicked}; empty, and nothing placed, while the list fits. Call it after {@link #beginLayout}, so the
-     * thumb is where the first row is.
+     * and {@link #barClicked}; empty, and nothing placed, while the list fits. Call it after {@link #beginLayout}, so
+     * the thumb is where the first row is.
      */
     public Optional<Bar> placeBar(int x, int top, int bottom) {
         if (!scrolls()) {
@@ -136,8 +136,8 @@ public final class ScrollList {
     }
 
     /**
-     * Scrolls to a click on the bar: a row on an arrow, a page on the track above or below the thumb; a click on the thumb
-     * takes hold of it for {@link #barDragged}. False when the click is not on the bar.
+     * Scrolls to a click on the bar: a row on an arrow, a page on the track above or below the thumb; a click on the
+     * thumb takes hold of it for {@link #barDragged}. False when the click is not on the bar.
      */
     public boolean barClicked(double x, double y) {
         if (bar.isEmpty() || !bar.get().contains(x, y)) {

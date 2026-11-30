@@ -16,10 +16,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
 
 /**
- * Evidence scenario "terminal-lists" for #1616 and #1617: the repair station on each tab at the 427 by 240 GUI and at 320 by
- * 240, the smallest. A tab whose list holds more than it shows has the scroll bar beside its rows, with the arrow lit toward
- * the hidden rows; SUPPLIES is shown at its top, its middle (both arrows lit) and its end. REPAIRS is shown with a pod parked
- * and with none, when its rows say to park one.
+ * Evidence scenario "terminal-lists" for #1616 and #1617: the repair station on each tab at the 427 by 240 GUI and at
+ * 320 by 240, the smallest. A tab whose list holds more than it shows has the scroll bar beside its rows, with the
+ * arrow lit toward the hidden rows; SUPPLIES is shown at its top, its middle (both arrows lit) and its end. REPAIRS is
+ * shown with a pod parked and with none, when its rows say to park one.
  */
 public class TerminalListsScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
