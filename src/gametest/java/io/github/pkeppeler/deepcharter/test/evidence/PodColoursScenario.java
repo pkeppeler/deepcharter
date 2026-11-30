@@ -104,21 +104,21 @@ public class PodColoursScenario extends EvidenceScenario {
                 open(context, stage.console(), HangarScreen.class, width);
                 List<String> names = names(singleplayer, stage);
                 for (int i = 0; i < names.size(); i++) {
-                    String label = "POD " + names.get(i) + "  " + (i + 1) + "/" + names.size() + " >";
+                    String label = names.get(i) + "  " + (i + 1) + "/" + names.size() + " >";
                     awaitSwitch(context, label);
                     hold(context);
                     screenshot(context, "hangar-switch-" + (i + 1) + "-" + width);
                     context.clickScreenButton(label);
                 }
-                awaitSwitch(context, "POD " + names.getFirst() + "  1/" + names.size() + " >");
+                awaitSwitch(context, names.getFirst() + "  1/" + names.size() + " >");
             }
             // The second Mole goes to the paint shop: its first coat is free.
             open(context, stage.console(), HangarScreen.class, WIDTHS[0]);
             List<String> listed = names(singleplayer, stage);
             String second = serials(singleplayer, stage).get(1);
             int painted = indexOf(singleplayer, stage, second);
-            context.clickScreenButton("POD " + listed.getFirst() + "  1/3 >");
-            awaitSwitch(context, "POD " + listed.get(1) + "  2/3 >");
+            context.clickScreenButton(listed.getFirst() + "  1/3 >");
+            awaitSwitch(context, listed.get(1) + "  2/3 >");
             context.clickScreenButton("PAINT POD");
             ClientWait.screen(context, HangarPaintScreen.class);
             for (int width : WIDTHS) {
@@ -165,8 +165,7 @@ public class PodColoursScenario extends EvidenceScenario {
         for (HullPaint paint : HullPaint.values()) {
             world.getServer().runOnServer(server -> PodCoat.paint(pod(server, stage, index), paint));
             open(context, stage.console(), HangarScreen.class, WIDTHS[1]);
-            String prefix =
-                    "POD " + serials(world, stage).get(1) + " " + paint.id().toUpperCase(Locale.ROOT) + " ";
+            String prefix = serials(world, stage).get(1) + " " + paint.id().toUpperCase(Locale.ROOT) + " ";
             ClientWait.until(
                     context,
                     "the switch naming " + paint,

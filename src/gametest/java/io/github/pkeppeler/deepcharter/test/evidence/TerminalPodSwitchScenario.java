@@ -41,7 +41,7 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
                     singleplayer.getServer().computeOnServer(TerminalPodSwitchClientTest::setUp);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
             ClientWait.screen(context, FuelPumpScreen.class);
-            String first = "POD " + scene.nearName() + "  1/2 >";
+            String first = scene.nearName() + "  1/2 >";
             TerminalPodSwitchClientTest.awaitSwitch(context, first);
             FuelPumpScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
@@ -53,13 +53,13 @@ public class TerminalPodSwitchScenario extends EvidenceScenario {
             screenshot(context, "switch-own-pod");
 
             context.clickScreenButton(first);
-            TerminalPodSwitchClientTest.awaitSwitch(context, "POD " + scene.farName() + "  2/2 >");
+            TerminalPodSwitchClientTest.awaitSwitch(context, scene.farName() + "  2/2 >");
             hold(context);
             screenshot(context, "switch-other-pod");
 
             // The pick is the player's active pod: the repair station and the upgrade terminal serve it too, at the
             // default GUI and the smallest.
-            String picked = "POD " + scene.farName() + "  2/2 >";
+            String picked = scene.farName() + "  2/2 >";
             for (int width : WIDTHS) {
                 open(context, scene.station(), RepairStationScreen.class, width);
                 TerminalPodSwitchClientTest.awaitSwitch(context, picked);

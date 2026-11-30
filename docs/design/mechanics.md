@@ -3157,7 +3157,7 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 - Six paints, not eight. Every pair stays apart under a lamp in the dark and for a red-green colour-blind eye (`ThemeLooksTest`). To get there, the old violet became plum and four paints changed lightness.
 - The stock paint follows the serial, not a counter: no saved state until a pilot picks.
 - The repaint is $25, a quarter of a Mole restore: paint stays a choice of look, not money.
-- The switch names the paint as well as showing it (`POD MOLE-0001 PLUM`), so colour is never the only cue. The text stays phosphor because three paints are too dark for text on the glass.
+- The switch names the paint as well as showing it (`MOLE-0001 PLUM`), so colour is never the only cue. The text stays phosphor because three paints are too dark for text on the glass.
 
 **Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
 
