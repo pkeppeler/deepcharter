@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
@@ -354,7 +355,7 @@ public class HangarScenario extends EvidenceScenario {
         // The catalysts are the last rows of the SUPPLIES tab: show it and scroll to its end.
         context.runOnClient(client -> {
             screen.showTab(RepairStationScreen.Tab.SUPPLIES);
-            for (int i = 0; i < screen.rowCount(); i++) {
+            for (int i = 0; i < RepairRows.rowCount(screen); i++) {
                 screen.mouseScrolled(0, 0, 0, -1);
             }
         });

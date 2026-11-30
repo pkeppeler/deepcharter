@@ -159,7 +159,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
             Set<String> seen = new LinkedHashSet<>();
             for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
                 screen.showTab(tab);
-                for (int first = 0; first < screen.rowCount(); first++) {
+                for (int first = 0; first < RepairRows.rowCount(screen); first++) {
                     ScreenScroll.scrollTo(screen, first);
                     ClientChecks.buttons(screen)
                             .forEach(button -> seen.add(button.getMessage().getString()));
@@ -256,7 +256,7 @@ public class RepairStationClientTest implements FabricClientGameTest {
         return context.computeOnClient(client -> {
             for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
                 screen.showTab(tab);
-                for (int first = 0; first < screen.rowCount(); first++) {
+                for (int first = 0; first < RepairRows.rowCount(screen); first++) {
                     ScreenScroll.scrollTo(screen, first);
                     for (Button button : ClientChecks.buttons(screen)) {
                         if (button.getMessage().getString().equals(label)) {
@@ -279,11 +279,11 @@ public class RepairStationClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
         int matches = context.computeOnClient(client -> {
             Set<String> rows = new HashSet<>();
-            RepairStationScreen.Tab shownOn = screen.tab();
+            RepairStationScreen.Tab shownOn = RepairRows.tab(screen);
             int shownAt = 0;
             for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
                 screen.showTab(tab);
-                for (int first = 0; first < screen.rowCount(); first++) {
+                for (int first = 0; first < RepairRows.rowCount(screen); first++) {
                     ScreenScroll.scrollTo(screen, first);
                     List<Button> buttons = ClientChecks.buttons(screen);
                     for (int i = 0; i < buttons.size(); i++) {

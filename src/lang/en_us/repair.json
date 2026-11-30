@@ -95,7 +95,7 @@
   "screen.deepcharter.repair.total_no_pod": "REPAIR ALL: PARK POD",
   "screen.deepcharter.repair.tab.repairs": "REPAIRS",
   "screen.deepcharter.repair.tab.supplies": "SUPPLIES",
-  "screen.deepcharter.repair.tab_narration": "%s tab",
+  "screen.deepcharter.repair.tab_narration": "%s. %s tab",
   "screen.deepcharter.repair.about.tab.repairs": "Work on the pod parked beside the station: hull, engine soot, the flue.",
   "screen.deepcharter.repair.about.tab.supplies": "Suit tiers, kit and catalysts, delivered to your pack. No pod needed."
 }

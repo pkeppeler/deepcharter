@@ -34,7 +34,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -367,29 +366,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return scroll.barClicked(event.x(), event.y()) || super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return scroll.barDragged(event.y()) || super.mouseDragged(event, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        scroll.barReleased();
-        return super.mouseReleased(event);
+    protected Optional<ScrollList> scrolledList() {
+        return Optional.of(scroll);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
         return scroll.keyPressed(event, this) || super.keyPressed(event);
-    }
-
-    /** The track list's scroll bar as the last layout placed it; empty while every track fits. */
-    public Optional<ScrollList.Bar> scrollBar() {
-        return scroll.bar();
     }
 
     /** The widest track label in the terminal font, so that its button can leave the label its room however the names are worded. */
@@ -443,10 +426,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 contentTop(MARGIN) + font.lineHeight + 10,
                 contentWidth(MARGIN));
         CrtDraw.glowText(graphics, font, status(), contentLeft(MARGIN), below, tuning.phosphorColor());
-        scroll.hint()
-                .ifPresent(hint ->
-                        CrtDraw.glowText(graphics, font, hint, hintX, hintY, PanelLook.dimText(tuning.dimColor())));
-        scroll.drawBar(graphics);
+        scroll.hint().ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
         for (Text text : texts) {
             CrtDraw.glowText(graphics, font, text.text(), text.x(), text.y(), tuning.phosphorColor());
         }

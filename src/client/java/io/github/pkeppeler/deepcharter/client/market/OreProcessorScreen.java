@@ -31,7 +31,6 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -343,27 +342,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return (withdrawing() && holds.barClicked(event.x(), event.y())) || super.mouseClicked(event, doubleClick);
-    }
-
-    /**
-     * The withdraw list's scroll bar as the last layout placed it; empty while every hold fits or the list is not
-     * shown.
-     */
-    public Optional<ScrollList.Bar> scrollBar() {
-        return withdrawing() ? holds.bar() : Optional.empty();
-    }
-
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return (withdrawing() && holds.barDragged(event.y())) || super.mouseDragged(event, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        holds.barReleased();
-        return super.mouseReleased(event);
+    protected Optional<ScrollList> scrolledList() {
+        return withdrawing() ? Optional.of(holds) : Optional.empty();
     }
 
     @Override
@@ -615,8 +595,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                         hint,
                         contentLeft(MARGIN) + CLOSE_WIDTH + GAP,
                         contentBottom(MARGIN) - BUTTON_HEIGHT + (BUTTON_HEIGHT - font.lineHeight) / 2,
-                        PanelLook.dimText(tuning.dimColor())));
-        holds.drawBar(graphics);
+                        tuning.phosphorColor()));
     }
 
     @Override

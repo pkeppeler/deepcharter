@@ -14,7 +14,6 @@ import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -250,8 +249,7 @@ public final class TransmissionLogScreen extends CrtScreen {
                         hint,
                         left + 2 * (BUTTON_WIDTH + GAP),
                         buttonY() + (BUTTON_HEIGHT - font.lineHeight) / 2,
-                        tuning.dimColor()));
-        scroll.drawBar(graphics);
+                        tuning.phosphorColor()));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
@@ -277,28 +275,12 @@ public final class TransmissionLogScreen extends CrtScreen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return scroll.barClicked(event.x(), event.y()) || super.mouseClicked(event, doubleClick);
-    }
-
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        return scroll.barDragged(event.y()) || super.mouseDragged(event, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        scroll.barReleased();
-        return super.mouseReleased(event);
+    protected Optional<ScrollList> scrolledList() {
+        return Optional.of(scroll);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
         return scroll.keyPressed(event, this) || super.keyPressed(event);
-    }
-
-    /** The list's scroll bar as the last layout placed it; empty while every row fits. */
-    public Optional<ScrollList.Bar> scrollBar() {
-        return scroll.bar();
     }
 }

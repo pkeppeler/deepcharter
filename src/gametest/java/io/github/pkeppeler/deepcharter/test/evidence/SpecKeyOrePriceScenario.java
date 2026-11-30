@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -129,7 +130,7 @@ public class SpecKeyOrePriceScenario extends EvidenceScenario {
         String name = context.computeOnClient(
                 client -> new ItemStack(dynamite).getHoverName().getString().toUpperCase(Locale.ROOT));
         CrtButton row = context.computeOnClient(client -> {
-            for (int first = 0; first < screen.rowCount(); first++) {
+            for (int first = 0; first < RepairRows.rowCount(screen); first++) {
                 ScreenScroll.scrollTo(screen, first);
                 for (GuiEventListener child : screen.children()) {
                     if (child instanceof CrtButton button

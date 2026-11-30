@@ -121,7 +121,8 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                         context.runOnClient(client -> screen.showTab(tab));
                         ClientChecks.requireNone(
                                 when, context.computeOnClient(client -> problem(screen, size[2], at != farAway)));
-                        boolean scrolls = context.computeOnClient(client -> screen.rowCount() > screen.visibleRows());
+                        boolean scrolls =
+                                context.computeOnClient(client -> RepairRows.rowCount(screen) > screen.visibleRows());
                         sawBar |= scrolls;
                         sawNoBar |= !scrolls;
                     }
@@ -144,7 +145,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
         RepairStationScreen reopened =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
         require(
-                context.computeOnClient(client -> reopened.tab()) == RepairStationScreen.Tab.SUPPLIES,
+                context.computeOnClient(client -> RepairRows.tab(reopened)) == RepairStationScreen.Tab.SUPPLIES,
                 "the station reopens on SUPPLIES, the tab last shown");
         context.runOnClient(client -> {
             reopened.resize(320, 240);
@@ -162,30 +163,32 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
         if (screen.visibleRows() < fewestRows) {
             return Optional.of("the list shows " + screen.visibleRows() + " rows, fewer than " + fewestRows);
         }
-        boolean scrolls = screen.rowCount() > screen.visibleRows();
-        if (scrolls != screen.getNarrationMessage().getString().contains("OF " + screen.rowCount())) {
+        boolean scrolls = RepairRows.rowCount(screen) > screen.visibleRows();
+        if (scrolls != screen.getNarrationMessage().getString().contains("OF " + RepairRows.rowCount(screen))) {
             return Optional.of("the narration should say which rows are shown exactly while the list scrolls: "
                     + screen.getNarrationMessage().getString());
         }
-        if (!screen.getNarrationMessage().getString().contains(screen.tab().name() + " tab")) {
+        if (!screen.getNarrationMessage()
+                .getString()
+                .contains(RepairRows.tab(screen).name() + " tab")) {
             return Optional.of("the narration does not name the tab: "
                     + screen.getNarrationMessage().getString());
         }
         ScreenScroll.scrollTo(screen, 0);
         if (scrolls != screen.scrollBar().isPresent()) {
-            return Optional.of(screen.rowCount() + " rows in a list showing " + screen.visibleRows()
+            return Optional.of(RepairRows.rowCount(screen) + " rows in a list showing " + screen.visibleRows()
                     + (scrolls ? " but no" : " and a") + " scroll bar");
         }
         Set<String> seen = new HashSet<>();
         ScreenScroll.scrollTo(screen, 0);
-        for (int first = 0; first < screen.rowCount(); first++) {
+        for (int first = 0; first < RepairRows.rowCount(screen); first++) {
             ScreenScroll.scrollTo(screen, first);
             Optional<String> problem = stepProblem(screen, seen);
             if (problem.isPresent()) {
                 return Optional.of("scrolled to row " + RepairRows.firstRow(screen) + ": " + problem.get());
             }
         }
-        boolean supplies = screen.tab() == RepairStationScreen.Tab.SUPPLIES;
+        boolean supplies = RepairRows.tab(screen) == RepairStationScreen.Tab.SUPPLIES;
         if (supplies && !seen.contains(LAST_ROW)) {
             return Optional.of("SUPPLIES never shows '" + LAST_ROW + "'");
         }
@@ -196,8 +199,8 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
             return Optional.of("REPAIRS without a pod should show " + NO_POD_ROWS + ", it shows " + seen);
         }
         // The rows, the two tabs and CLOSE.
-        if (seen.size() != screen.rowCount() + 3) {
-            return Optional.of("the list shows " + (seen.size() - 3) + " rows of " + screen.rowCount());
+        if (seen.size() != RepairRows.rowCount(screen) + 3) {
+            return Optional.of("the list shows " + (seen.size() - 3) + " rows of " + RepairRows.rowCount(screen));
         }
         Optional<String> pressable = pressableProblem(screen, withPod);
         if (pressable.isPresent()) {
@@ -210,11 +213,11 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
      * Without a pod the REPAIRS rows cannot be pressed (the server would refuse them), and SUPPLIES sells all the same.
      */
     private static Optional<String> pressableProblem(RepairStationScreen screen, boolean withPod) {
-        for (int first = 0; first < screen.rowCount(); first++) {
+        for (int first = 0; first < RepairRows.rowCount(screen); first++) {
             ScreenScroll.scrollTo(screen, first);
             for (Button row : rows(screen)) {
                 String label = row.getMessage().getString();
-                if (!withPod && screen.tab() == RepairStationScreen.Tab.REPAIRS && row.active) {
+                if (!withPod && RepairRows.tab(screen) == RepairStationScreen.Tab.REPAIRS && row.active) {
                     return Optional.of("'" + label + "' can be pressed with no pod parked");
                 }
                 if (label.equals(SOLD_WITHOUT_A_POD) && !row.active) {
@@ -325,7 +328,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
             ClientChecks.Box box = ClientChecks.Box.ofText(line.x(), line.y(), line.text());
             Optional<String> problem = ClientChecks.textLeavesScreen(
                             screen, "the line", line.x(), line.y(), line.text())
-                    .or(() -> !line.dim() && box.bottom() > screen.listTop()
+                    .or(() -> line.y() < screen.listTop() && box.bottom() > screen.listTop()
                             ? Optional.of("the line '" + line.text() + "' ends at " + box.bottom()
                                     + ", past where the list starts at " + screen.listTop())
                             : Optional.empty())

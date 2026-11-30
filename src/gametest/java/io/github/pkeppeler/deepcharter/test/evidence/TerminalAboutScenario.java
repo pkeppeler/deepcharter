@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.FuelPumpClientTest;
 import io.github.pkeppeler.deepcharter.test.RepairStationClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.List;
 import java.util.Locale;
@@ -143,7 +144,8 @@ public class TerminalAboutScenario extends EvidenceScenario {
                         repair.showTab(tab);
                     }
                     for (int first = 0;
-                            first < repair.rowCount() && shown(screen, label).isEmpty();
+                            first < RepairRows.rowCount(repair)
+                                    && shown(screen, label).isEmpty();
                             first++) {
                         ScreenScroll.scrollTo(screen, first);
                     }

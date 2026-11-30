@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScreens;
@@ -168,7 +169,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
     private static @Nullable Object check(Screen screen, String when, List<String> problems, boolean panel) {
         if (screen instanceof RepairStationScreen repair) {
             // Each tab has its own list (#1617), so each is checked.
-            RepairStationScreen.Tab was = repair.tab();
+            RepairStationScreen.Tab was = RepairRows.tab(repair);
             for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
                 repair.showTab(tab);
                 checkShown(screen, when + " on " + tab, problems, panel);

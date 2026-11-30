@@ -4,8 +4,8 @@ import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
 
 /**
- * The look of the CRT UI kit, read as {@code CrtTuning.current()} from {@code theme/crt.json} (ADR 0032). Colours are
- * ARGB; all lengths are GUI pixels. Read it on every draw and never keep it: a resource reload swaps in a new one.
+ * The look of the CRT UI kit, read as {@code CrtTuning.current()} from {@code theme/crt.json} (ADR 0032). Colours are ARGB; all lengths are
+ * GUI pixels. Read it on every draw and never keep it: a resource reload swaps in a new one.
  *
  * @param lettersPerSecond typewriter speed
  * @param cursorBlinkTicks ticks the typewriter block cursor stays on, then off

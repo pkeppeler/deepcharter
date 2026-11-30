@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -350,7 +351,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
         CrtButton row = context.computeOnClient(client -> {
             // The shop's rows are on the SUPPLIES tab (#1617).
             screen.showTab(RepairStationScreen.Tab.SUPPLIES);
-            for (int first = 0; first < screen.rowCount(); first++) {
+            for (int first = 0; first < RepairRows.rowCount(screen); first++) {
                 ScreenScroll.scrollTo(screen, first);
                 for (GuiEventListener child : screen.children()) {
                     if (child instanceof CrtButton button
