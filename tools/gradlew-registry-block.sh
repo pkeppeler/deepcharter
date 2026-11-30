@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Re-adds Deep Charter's #1120 block (one daemon registry per checkout) to gradlew after `gradle wrapper` regenerates it.
 # A Gradle wrapper upgrade, Renovate's included, rewrites gradlew from Gradle's template and drops the block;
-# tools/tests/gradle-worktree-isolation.test.sh fails until it is back. Renovate runs this as a post-upgrade task when its
-# host allows the command (renovate.json). Idempotent: a gradlew that already has the block is left alone.
+# tools/tests/gradle-worktree-isolation.test.sh fails until it is back. renovate.json runs it after a wrapper update. Idempotent: a gradlew that already has the block is left alone.
 # Usage: tools/gradlew-registry-block.sh [path/to/gradlew]   (default: the repo's gradlew)
 set -euo pipefail
 
