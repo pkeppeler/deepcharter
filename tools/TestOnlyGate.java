@@ -5,6 +5,7 @@ import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.CodeElement;
+import java.lang.classfile.Instruction;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.Opcode;
 import java.lang.classfile.constantpool.LoadableConstantEntry;
@@ -55,6 +56,10 @@ import java.util.zip.ZipFile;
  * <li>A member nothing references, tests included, is not this gate's business.
  * </ul>
  *
+ * <p>A method that returns a value fails the same way when production calls it only to discard the value (every production call is
+ * followed by a {@code pop}) and a test reads it: the return value is the test-only member (#1795). A method handle (a lambda or method
+ * reference) counts as a read, since the functional interface may use the value.
+ *
  * <p>A deliberate, permanent seam ends its declaration line, or sits in the block of comment lines just above (palantir wraps a long comment onto more lines), with {@code // test-seam: <reason>};
  * the reason is required. The marker binds to the exact declaration: the same name in another class of the file, or another overload,
  * is not exempted by it.
@@ -89,10 +94,15 @@ public final class TestOnlyGate {
             "net/minecraft/resources/ResourceKey",
             "net/minecraft/core/component/DataComponentType");
 
-    /** Who references a member: production code (the mod, own class included) or the GameTest source set. */
+    /**
+     * Who references a member: production code (the mod, own class included) or the GameTest source set, and who reads a method's
+     * return value rather than discarding it.
+     */
     private static final class Refs {
         boolean production;
+        boolean productionReads;
         String firstTest;
+        String firstTestReader;
     }
 
     record Member(ClassModel owner, String name, String descriptor, boolean field) {
@@ -173,9 +183,10 @@ public final class TestOnlyGate {
         }
         List<String> fresh = List.copyOf(findings.values());
         if (!fresh.isEmpty()) {
-            System.err.println("Members referenced only from src/gametest (" + fresh.size()
+            System.err.println("Members, or return values, only src/gametest uses (" + fresh.size()
                     + "). A test is not a production caller."
                     + " Fix the member: delete it and have the test use the seam production uses, or make it private."
+                    + " A return value only a test reads: return void and have the test read the state production keeps."
                     + " A deliberate, permanent seam ends its declaration line, or sits on the comment line above, with"
                     + " '// test-seam: <why it is deliberate>'.");
             fresh.forEach(message -> System.err.println("  " + message));
@@ -203,15 +214,30 @@ public final class TestOnlyGate {
         for (ClassModel model : production.values()) {
             for (Member member : candidates(model)) {
                 Refs found = refs.get(member.refKey());
-                if (found != null && !found.production) {
-                    String message = report(member, found);
-                    if (message != null) {
-                        findings.put(member.key(), message);
-                    }
+                String message = found == null
+                        ? null
+                        : !found.production
+                                ? report(member, "is referenced only from src/gametest", found.firstTest)
+                                : discardsItsValue(member, found)
+                                        ? report(
+                                                member,
+                                                "returns a value only src/gametest reads; production discards it",
+                                                found.firstTestReader)
+                                        : null;
+                if (message != null) {
+                    findings.put(member.key(), message);
                 }
             }
         }
         return findings;
+    }
+
+    /** A method that returns a value, which every production call discards and some test reads. */
+    private static boolean discardsItsValue(Member member, Refs found) {
+        return !member.field()
+                && !member.descriptor().endsWith(")V")
+                && !found.productionReads
+                && found.firstTestReader != null;
     }
 
     static void read(List<Path> dirs, Map<String, ClassModel> into) throws IOException {
@@ -297,8 +323,9 @@ public final class TestOnlyGate {
         String origin = from.thisClass().asInternalName();
         for (MethodModel method : from.methods()) {
             method.code().ifPresent(code -> {
-                for (CodeElement element : code) {
-                    switch (element) {
+                List<CodeElement> elements = code.elementList();
+                for (int i = 0; i < elements.size(); i++) {
+                    switch (elements.get(i)) {
                         case InvokeInstruction call ->
                             credit(
                                     call.owner().asInternalName(),
@@ -306,7 +333,8 @@ public final class TestOnlyGate {
                                     call.type().stringValue(),
                                     false,
                                     origin,
-                                    fromProduction);
+                                    fromProduction,
+                                    !discarded(elements, i));
                         case FieldInstruction access when isOwnWrite(access, origin) -> {}
                         case FieldInstruction access ->
                             credit(
@@ -315,7 +343,8 @@ public final class TestOnlyGate {
                                     access.type().stringValue(),
                                     true,
                                     origin,
-                                    fromProduction);
+                                    fromProduction,
+                                    true);
                         case InvokeDynamicInstruction dynamic ->
                             dynamic.invokedynamic()
                                     .bootstrap()
@@ -328,6 +357,16 @@ public final class TestOnlyGate {
                 }
             });
         }
+    }
+
+    /** The call at {@code index} returns a value and the next instruction pops it: the caller discards it. */
+    private static boolean discarded(List<CodeElement> elements, int index) {
+        for (int i = index + 1; i < elements.size(); i++) {
+            if (elements.get(i) instanceof Instruction next) {
+                return next.opcode() == Opcode.POP || next.opcode() == Opcode.POP2;
+            }
+        }
+        return false;
     }
 
     /** A class assigning its own field (an initializer, a constructor) uses nothing: only a read, or a write from another class, does. */
@@ -346,13 +385,20 @@ public final class TestOnlyGate {
                     target.type().stringValue(),
                     field,
                     origin,
-                    fromProduction);
+                    fromProduction,
+                    true);
         }
     }
 
     /** Credits every production class in the owner's hierarchy that declares the member: javac names the receiver's type, not the declarer. */
     private void credit(
-            String owner, String name, String descriptor, boolean field, String origin, boolean fromProduction) {
+            String owner,
+            String name,
+            String descriptor,
+            boolean field,
+            String origin,
+            boolean fromProduction,
+            boolean readsValue) {
         ArrayDeque<String> queue = new ArrayDeque<>(List.of(owner));
         Set<String> seen = new HashSet<>();
         while (!queue.isEmpty()) {
@@ -368,8 +414,10 @@ public final class TestOnlyGate {
                 Refs entry = refs.computeIfAbsent(refKey(next, name, field, descriptor), key -> new Refs());
                 if (fromProduction) {
                     entry.production = true;
-                } else if (entry.firstTest == null) {
-                    entry.firstTest = origin;
+                    entry.productionReads |= readsValue;
+                } else {
+                    entry.firstTest = entry.firstTest == null ? origin : entry.firstTest;
+                    entry.firstTestReader = entry.firstTestReader == null && readsValue ? origin : entry.firstTestReader;
                 }
             }
             enqueueSupers(model, queue);
@@ -513,7 +561,7 @@ public final class TestOnlyGate {
     }
 
     /** The finding line, or null when a valid marker on this exact declaration exempts it (or it is an implicit constructor). */
-    private String report(Member member, Refs found) {
+    private String report(Member member, String finding, String firstTest) {
         String binary = member.owner().thisClass().asInternalName();
         String classPath = binary.substring(binary.lastIndexOf('/') + 1).replace('$', '.');
         String innermost = classPath.substring(classPath.lastIndexOf('.') + 1);
@@ -547,8 +595,8 @@ public final class TestOnlyGate {
         if (line == 0 && constructor) {
             return null;
         }
-        String caller = found.firstTest.substring(found.firstTest.lastIndexOf('/') + 1);
-        return where + ":" + line + " " + label + " is referenced only from src/gametest (first: " + caller + ")"
+        String caller = firstTest.substring(firstTest.lastIndexOf('/') + 1);
+        return where + ":" + line + " " + label + " " + finding + " (first: " + caller + ")"
                 + (bare ? "; its '// test-seam:' marker has no reason" : "");
     }
 

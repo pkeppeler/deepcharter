@@ -211,6 +211,37 @@ public interface Greeter {
 public class Polite implements Greeter {
 }
 """,
+    # Return values production reads somewhere, or that no test reads: none is a test-only return (#1795).
+    "fx/Kept.java": """package fx;
+
+public class Kept implements Runnable {
+    public int readOnce() {
+        return 1;
+    }
+
+    public int bothDiscard() {
+        return 2;
+    }
+
+    public int viaSupplier() {
+        return 3;
+    }
+
+    // test-seam: the test checks the count this step reports
+    public int markedReturn() {
+        return 4;
+    }
+
+    @Override
+    public void run() {
+        readOnce();
+        int read = readOnce();
+        bothDiscard();
+        java.util.function.IntSupplier supplier = this::viaSupplier;
+        markedReturn();
+    }
+}
+""",
 }
 GREEN_USES = """
         total += seams.calledByMod() + seams.markedAbove() + seams.markedSameLine() + seams.markedAboveWrapped() + seams.viaReference() + seams.calledField;
@@ -225,6 +256,10 @@ GREEN_USES = """
         new fx.Hooks().callback();
         total += new fx.Polite().waves();
         total += fx.Blocks.HANDLE == null ? 0 : 1;
+        fx.Kept kept = new fx.Kept();
+        kept.run();
+        kept.bothDiscard();
+        total += kept.readOnce() + kept.viaSupplier() + kept.markedReturn();
 """
 # Mod files that hold the members the gate must report.
 MOD_RED = {
@@ -287,6 +322,25 @@ public class Marks {
     }
 }
 """,
+    # Production calls each only to discard its value, and the test reads it (#1795, ScrollList.placeBar in PR #1784).
+    "fx/Placer.java": """package fx;
+
+public class Placer implements Runnable {
+    public java.util.Optional<String> placeBar() {
+        return java.util.Optional.of("bar");
+    }
+
+    public long wideValue() {
+        return 7L;
+    }
+
+    @Override
+    public void run() {
+        placeBar();
+        wideValue();
+    }
+}
+""",
     "fx/Outer.java": """package fx;
 
 public class Outer {
@@ -316,6 +370,9 @@ RED_USES = """
         fx.Outer outer = new fx.Outer();
         total += outer.deep() + new fx.Outer.Inner().deep();
         new fx.Hooks().nullable();
+        fx.Placer placer = new fx.Placer();
+        placer.run();
+        total += placer.placeBar().map(String::length).orElse(0) + (int) placer.wideValue();
 """
 
 # One class per apostrophe placement, so each case is red or green on its own: the old lexer lost its place at the first apostrophe
@@ -362,6 +419,11 @@ RED = [
     ("fx/Marks.java", "public int codeSeparated()", "Marks.codeSeparated()", "fx.Marks#codeSeparated()", ""),
     ("fx/Outer.java", "        public int deep()", "Outer.Inner.deep()", "fx.Outer$Inner#deep()", ""),
     ("fx/Hooks.java", "public String nullable()", "Hooks.nullable()", "fx.Hooks#nullable()", ""),
+]
+# (file, declaration text, how the gate names it): methods whose value only the test reads
+RETURNS = [
+    ("fx/Placer.java", "public java.util.Optional<String> placeBar()", "Placer.placeBar()"),
+    ("fx/Placer.java", "public long wideValue()", "Placer.wideValue()"),
 ]
 RED += [
     (f"fx/Q{name}.java", "public int m()" if member == "m()" else "public String f", f"Q{name}.{member}", f"fx.Q{name}#{member}", "")
@@ -420,7 +482,9 @@ class Tree:
 
     def expected(self) -> set[str]:
         return {f"mod/{file}:{self.line(file, text)} {label} is referenced only from src/gametest (first: ModTest){extra}"
-                for file, text, label, _, extra in RED}
+                for file, text, label, _, extra in RED} | {
+            f"mod/{file}:{self.line(file, text)} {label} returns a value only src/gametest reads; production discards it (first: ModTest)"
+            for file, text, label in RETURNS}
 
 
 def findings(done: subprocess.CompletedProcess[str]) -> set[str]:
