@@ -20,8 +20,8 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     public static final Chassis PROSPECTOR = new Chassis("prospector", 2, 3, 2.9f, 2.9f);
 
     /**
-     * The rescue tug (#1627, ADR 0129): one seat and no drill, sold at the hangar console to tow a wreck home. Of all the
-     * parts it takes only a fuel tank, up to tier 3 ({@link #takes}). Its model is one block wide and two long; its
+     * The rescue tug (#1627, ADR 0129): one seat and no drill, sold at the hangar console to tow a wreck home. Of all
+     * the parts it takes only a fuel tank, up to tier 3 ({@link #takes}). Its model is one block wide and two long; its
      * hitbox is square, as every entity's is (an entity's box does not turn with it), 0.95 a side so it fits every
      * bore, and 1.9 tall for one seated pilot.
      */
@@ -75,7 +75,9 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
         return equals(TUG);
     }
 
-    /** Whether a part of {@code track} can be fitted: any track, except on the rescue tug, which takes a fuel tank only. */
+    /**
+     * Whether a part of {@code track} can be fitted: any track, except on the rescue tug, which takes a fuel tank only.
+     */
     public boolean takes(ComponentTrack track) {
         return !isTug() || track == ComponentTrack.FUEL_TANK;
     }

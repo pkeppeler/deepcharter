@@ -245,10 +245,10 @@ public final class Hangar {
     }
 
     /**
-     * After each tick of a rescue tug (#1627, ADR 0129): a tug out of the bay is marked launched, and a launched tug back
-     * on the bay's floor docks. Docking uses it up: its pilot steps out, what it carries drops in the bay, the wreck it
-     * tows comes off the cable in reach of the console, to restore or scrap, and the tug is gone at the end of the tick.
-     * A tug the player has not yet taken out of the bay stays. Never throws.
+     * After each tick of a rescue tug (#1627, ADR 0129): a tug out of the bay is marked launched, and a launched tug
+     * back on the bay's floor docks. Docking uses it up: its pilot steps out, what it carries drops in the bay, the
+     * wreck it tows comes off the cable in reach of the console, to restore or scrap, and the tug is gone at the end of
+     * the tick. A tug the player has not yet taken out of the bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
         if (!pod.chassis().isTug()
@@ -288,6 +288,7 @@ public final class Hangar {
      * console's place beside the anchor and the cable's reach. {@code RescueTugHangarTest} holds it within {@link
      * HangarTuning#wreckRadius}, so a docked tug always leaves its wreck where the console restores it.
      */
+    // test-seam: the docking bound RescueTugHangarTest holds within the console's restore radius
     public static double farthestDockedWreck() {
         return HangarTuning.DEFAULT.bayRadius()
                 + BAY_EDGE

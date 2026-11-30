@@ -234,8 +234,8 @@ public class RescueTugHangarTest {
 
     /**
      * A tug in the bay stays while it has not left. Lifted out of the bay, the hangar marks it launched; back on the
-     * floor it docks: the pilot steps out and is told, the fuel slot's coal comes back in the bay, the wreck comes off the
-     * cable, and the tug is gone.
+     * floor it docks: the pilot steps out and is told, the fuel slot's coal comes back in the bay, the wreck comes off
+     * the cable, and the tug is gone.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + STAY_TICKS + DOCK_TICKS + 40)
     public void aTugThatLeavesTheBayAndComesBackDocksAndIsUsedUp(GameTestHelper helper) {

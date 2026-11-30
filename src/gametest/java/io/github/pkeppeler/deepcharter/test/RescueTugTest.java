@@ -76,7 +76,9 @@ public class RescueTugTest {
     private static final int ROOM_SIDE = 12;
     private static final int ROOM_HEIGHT = 45;
     private static final int ROOM_FLOOR = TestLayers.worldY(1, 60);
-    /** Blocks the tug must climb before the burn is measured, so its rotor has reached its speed, and before it stops. */
+    /**
+     * Blocks the tug must climb before the burn is measured, so its rotor has reached its speed, and before it stops.
+     */
     private static final double CLIMB_START = 2;
 
     private static final double CLIMB_END = 38;

@@ -32,8 +32,8 @@ public final class PodTug {
     private static final int LINE_TICKS = 40;
 
     /**
-     * Whether the tug has left the hangar bay since it was bought: only a tug that has been out docks when it comes back,
-     * so a pilot who climbs in and out in the bay does not lose it.
+     * Whether the tug has left the hangar bay since it was bought: only a tug that has been out docks when it comes
+     * back, so a pilot who climbs in and out in the bay does not lose it.
      */
     public record State(boolean launched) {
         public static final State NEW = new State(false);
@@ -87,14 +87,17 @@ public final class PodTug {
     }
 
     /**
-     * A tug's stats: its tank is {@link TugTuning#tankShare} of what the same stats give a Mole. A share, so it does not
-     * matter whether the fuel tank part has scaled the tank before or after.
+     * A tug's stats: its tank is {@link TugTuning#tankShare} of what the same stats give a Mole. A share, so it does
+     * not matter whether the fuel tank part has scaled the tank before or after.
      */
     public static PodStats withTank(PodStats stats) {
         return stats.withTankLitres(stats.tankLitres() * TugTuning.DEFAULT.tankShare());
     }
 
-    /** True once the tug has left the hangar bay. Unreadable state reads as not yet (logged once), so such a tug never docks. */
+    /**
+     * True once the tug has left the hangar bay. Unreadable state reads as not yet (logged once), so such a tug never
+     * docks.
+     */
     public static boolean launched(PodEntity pod) {
         return Versioned.readable(pod, STATE).map(State::launched).orElse(false);
     }
@@ -107,9 +110,9 @@ public final class PodTug {
     }
 
     /**
-     * Server only: what the tug carries, its hold and its fuel slot, dropped where it stands, before it leaves the world
-     * for good (it docks, or is lost), so nothing a player put in it vanishes. Unreadable cargo is left alone, as the
-     * cargo's own load refused it. Returns the stacks dropped.
+     * Server only: what the tug carries, its hold and its fuel slot, dropped where it stands, before it leaves the
+     * world for good (it docks, or is lost), so nothing a player put in it vanishes. Unreadable cargo is left alone, as
+     * the cargo's own load refused it. Returns the stacks dropped.
      */
     public static List<ItemStack> spill(PodEntity tug) {
         List<ItemStack> spilled = new ArrayList<>();
