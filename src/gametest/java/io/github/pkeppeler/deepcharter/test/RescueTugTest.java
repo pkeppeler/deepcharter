@@ -6,6 +6,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -79,6 +81,8 @@ public class RescueTugTest {
     private static final int LINE_TICKS = 81;
 
     private static final float EPSILON = 1e-4f;
+    /** Ticks after which a mock has recorded a line the server sent it. */
+    private static final int MESSAGE_TICKS = 4;
 
     @GameTest
     public void aTugHasOneSeatNoPartsAndAHitboxThatFitsEveryBore(GameTestHelper helper) {
@@ -211,12 +215,19 @@ public class RescueTugTest {
         wreck.damageHull(wreck.maxHull());
         PodTowing.attach(tug, wreck);
         MockPlayer pilot = MockPlayers.join(helper, "tug-lost");
+        Runnable end = () -> {
+            pilot.leave();
+            tug.discard();
+            wreck.discard();
+            clearFloor(helper);
+        };
         try {
             CharterId charter = foundCharter(helper, pilot);
             PodComponents.register(tug, charter);
             expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
             tug.damageHull(tug.maxHull());
-            AABB around = new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16);
+            // Only round where the tug stood: other tests' tugs stand in their own structures nearby.
+            AABB around = tug.getBoundingBox().inflate(2);
             List<PodEntity> tugs = helper.getLevel()
                     .getEntitiesOfClass(PodEntity.class, around, pod -> pod.getType() == PodRegistry.TUG);
             expect(helper, tug.isRemoved() && tugs.isEmpty(), "the tug is gone, and no tug wreck lies there: %s", tugs);
@@ -228,14 +239,19 @@ public class RescueTugTest {
                             .isEmpty(),
                     "the tug held no Mole place for its pilot");
             expect(helper, !pilot.player().isAlive(), "the pilot meets a wrecked pod's crew's fate");
-            expectTold(helper, pilot.chatMessages(), "deepcharter.wreck.tug_lost");
-            helper.succeed();
-        } finally {
-            pilot.leave();
-            tug.discard();
-            wreck.discard();
-            clearFloor(helper);
+        } catch (RuntimeException failed) {
+            end.run();
+            throw failed;
         }
+        // The mock records what the server told it a tick after.
+        helper.runAfterDelay(MESSAGE_TICKS, () -> {
+            try {
+                expectTold(helper, pilot.chatMessages(), "deepcharter.wreck.tug_lost");
+                helper.succeed();
+            } finally {
+                end.run();
+            }
+        });
     }
 
     @GameTest
@@ -267,6 +283,18 @@ public class RescueTugTest {
             tug.discard();
             clearFloor(helper);
         }
+    }
+
+    /** The handbook's tug page quotes the tuned price, so a retune that forgets the text fails here. */
+    @GameTest
+    public void theHandbookQuotesTheTugsPrice(GameTestHelper helper) {
+        String page = HandbookChaptersOneToFiveTest.lang()
+                .get("deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4")
+                .getAsString();
+        String price = "$" + HangarTerminal.money(HangarTuning.DEFAULT.tugPrice());
+        expect(helper, page.contains(price), "the tug page says the price %s", price);
+        expect(helper, page.contains("RANGE"), "the tug page names the RANGE tab that shows its reserve");
+        helper.succeed();
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)

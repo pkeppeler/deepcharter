@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -121,7 +122,8 @@ public final class PodTug {
         Long told = HELD_TOLD.get(pod);
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot && (told == null || now - told >= LINE_TICKS)) {
             HELD_TOLD.put(pod, now);
-            pilot.sendOverlayMessage(Component.translatable("deepcharter.pod.tug.depth_held", depthLimit(pod)));
+            pilot.sendOverlayMessage(Component.translatable(
+                    "deepcharter.pod.tug.depth_held", String.format(Locale.ROOT, "%,d", depthLimit(pod))));
         }
     }
 

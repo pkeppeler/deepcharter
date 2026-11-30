@@ -7,6 +7,8 @@ import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import java.util.ArrayList;
@@ -145,7 +147,13 @@ public final class HandbookControls {
                                                     List.of(
                                                             () -> TowTuning.DEFAULT.pickTicks() / TICKS_PER_SECOND,
                                                             PodTowing::reachBlocks)),
-                                            new Row("free", List.of(options -> options.keyUse)))))),
+                                            new Row("free", List.of(options -> options.keyUse)),
+                                            // The tug's price is the tuned one, read when the line is built (#1627).
+                                            new Row(
+                                                    "tug",
+                                                    List.of(),
+                                                    List.of(() ->
+                                                            HangarTerminal.money(HangarTuning.DEFAULT.tugPrice()))))))),
             new ChapterSheets(
                     chapter("every_sale_counts"),
                     List.of(
