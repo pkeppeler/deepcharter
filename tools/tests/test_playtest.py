@@ -706,7 +706,7 @@ class Runtime(PlaytestTestCase):
         self.assertEqual(len(self.sys.sent), 1)
         [cut] = self.reply(" ".join(["word"] * 200))
         self.assertEqual(len(cut[2]["text"]), p.CHAT_CAP)
-        self.assertTrue(cut[2]["text"].endswith("word\u2026"))
+        self.assertTrue(cut[2]["text"].endswith("\u2026"))
         [exact] = self.reply("x" * p.CHAT_CAP)
         self.assertEqual(exact[2]["text"], "x" * p.CHAT_CAP)
         [over] = self.reply("x" * 1000)

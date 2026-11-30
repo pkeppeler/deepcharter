@@ -710,8 +710,8 @@ def file_issue(env: Env, title: str, body_file: Path, *, bug: bool, duplicate_of
 def _reply_text(text: str) -> str:
     """The reply cleaned of control characters and `§` (legacy colour codes), capped at CHAT_CAP characters, the last one `…` when cut.
 
-    One message: the client wraps it to the chat width (#1650). The console takes a command of any length and a chat
-    component far longer than this, so no limit forces a split."""
+    One message: the client wraps it to the chat width (#1650). CHAT_CAP keeps the command far inside a console line, so
+    nothing forces a split."""
     whole = _clean(text.replace("§", ""), CHAT_CAP + 1)
     if not whole:
         raise Fail("the reply is empty")
