@@ -2,7 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -22,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 public class HullLossesTest {
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 1);
     private static final int FLOOR_RADIUS = 3;
+    private static final AtomicInteger CHARTERS = new AtomicInteger();
 
     private static PodEntity podOverFloor(GameTestHelper helper, double height) {
         for (int x = 0; x <= 2 * FLOOR_RADIUS; x++) {
@@ -31,9 +33,18 @@ public class HullLossesTest {
         }
         PodEntity pod =
                 helper.spawn(PodRegistry.POD, new Vec3(FLOOR_RADIUS + 0.5, FLOOR_Y + 1 + height, FLOOR_RADIUS + 0.5));
-        // A charter of its own: an unowned wreck is anyone's to restore, and a neighbouring test's hangar console
-        // reaches 24 blocks and restored this one mid-test (FoundingMoleHangarTest, CI shard of #1811).
-        PodComponents.register(pod, new CharterId(UUID.randomUUID()));
+        // A founded charter of its own: an unowned pod, or one whose charter was never founded, is anyone's to restore
+        // (PodComponents.mayAccess), and a neighbouring test's hangar console reaches 24 blocks (#1811's CI).
+        UUID founder = UUID.randomUUID();
+        if (Charters.found(helper.getLevel().getServer(), founder, "Hull Losses " + CHARTERS.incrementAndGet())
+                .isPresent()) {
+            throw failure(helper, "founding the pod's charter should succeed");
+        }
+        PodComponents.register(
+                pod,
+                Charters.charterOfOrThrow(helper.getLevel().getServer(), founder)
+                        .orElseThrow()
+                        .id());
         return pod;
     }
 
