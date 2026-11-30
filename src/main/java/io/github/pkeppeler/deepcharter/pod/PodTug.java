@@ -57,7 +57,7 @@ public final class PodTug {
             Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     static void init() {
-        PodStats.MODIFY.register(PodStats.BASE, (pod, stats) -> isTug(pod) ? withTank(stats) : stats);
+        PodStats.MODIFY.register(PodStats.BASE, (pod, stats) -> pod.chassis().isTug() ? withTank(stats) : stats);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             List<PodEntity> due;
             synchronized (RETIRING) {
@@ -74,16 +74,12 @@ public final class PodTug {
      * listeners still running on it this tick see it whole. Its riders are the caller's.
      */
     public static void retire(PodEntity tug) {
-        if (!isTug(tug) || tug.level().isClientSide()) {
+        if (!tug.chassis().isTug() || tug.level().isClientSide()) {
             throw new IllegalArgumentException("only a server's rescue tug retires: " + tug);
         }
         spill(tug);
         PodTowing.releaseTowed(tug);
         RETIRING.add(tug);
-    }
-
-    public static boolean isTug(PodEntity pod) {
-        return pod.chassis().isTug();
     }
 
     /**
@@ -112,9 +108,9 @@ public final class PodTug {
     /**
      * Server only: what the tug carries, its hold and its fuel slot, dropped where it stands, before it leaves the
      * world for good (it docks, or is lost), so nothing a player put in it vanishes. Unreadable cargo is left alone, as
-     * the cargo's own load refused it. Returns the stacks dropped.
+     * the cargo's own load refused it.
      */
-    public static List<ItemStack> spill(PodEntity tug) {
+    private static void spill(PodEntity tug) {
         List<ItemStack> spilled = new ArrayList<>();
         if (tug.cargo().isReadable()) {
             spilled.addAll(tug.cargo().takeAll(tug));
@@ -130,7 +126,6 @@ public final class PodTug {
         for (ItemStack stack : spilled) {
             tug.level().addFreshEntity(new ItemEntity(tug.level(), tug.getX(), tug.getY() + 0.5, tug.getZ(), stack));
         }
-        return spilled;
     }
 
     /** Tells the pilot, now and then while it holds, that the tug has no drill. */

@@ -62,7 +62,7 @@ public final class PodDrill {
             stop(pod);
             return;
         }
-        if (PodTug.isTug(pod)) {
+        if (pod.chassis().isTug()) {
             // The tug has no drill (#1627): it only goes where bores already are.
             PodTug.refuseDrill(pod);
             stop(pod);
