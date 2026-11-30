@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Set;
@@ -52,6 +53,10 @@ public class RegolithSlumpScenario extends EvidenceScenario {
                 player.teleportTo(one, X + 0.5, FLOOR_Y + 2, Z - VIEW_DISTANCE, Set.of(), 0, LOOK_PITCH, true);
             });
             awaitWorld(context);
+            // The software renderer can take a while to draw the room: the "before" still must show the skin standing.
+            ClientWait.chunksAround(context, X, Z, 5);
+            ClientWait.lightSettled(context, singleplayer.getServer(), 1, X, Z, 5);
+            singleplayer.getConnection().waitForChunksRender();
             context.waitTicks(40);
             screenshot(context, "regolith-slump-before");
             frame(context);
