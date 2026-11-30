@@ -11,5 +11,16 @@
     "**/tests/**",
     "**/__fixtures__/**",
     "tooling/**"
+  ],
+  "packageRules": [
+    {
+      "description": "A wrapper update regenerates gradlew and drops the #1120 block (one daemon registry per checkout); this re-adds it. It needs the command in the Renovate host's allowedCommands; without that, tools/tests/gradle-worktree-isolation.test.sh fails and names the fix.",
+      "matchManagers": ["gradle-wrapper"],
+      "postUpgradeTasks": {
+        "commands": ["bash tools/gradlew-registry-block.sh"],
+        "fileFilters": ["gradlew"],
+        "executionMode": "update"
+      }
+    }
   ]
 }
