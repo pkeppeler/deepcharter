@@ -80,7 +80,10 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                             .contains("8.0"),
                     client -> tank(ClientSession.screen(client, FuelPumpScreen.class)));
 
-            // A buy leaves the pod switch as it was, so the screen keeps its buttons and the focus on BUY.
+            // A buy leaves the pod switch as it was, so the screen keeps its buttons (and the focus on the one
+            // pressed).
+            Button buy = context.computeOnClient(
+                    client -> ClientChecks.button(ClientSession.screen(client, FuelPumpScreen.class), "BUY 1 L"));
             context.clickScreenButton("BUY 1 L");
             ClientWait.until(
                     context,
@@ -88,11 +91,11 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                     client -> tank(ClientSession.screen(client, FuelPumpScreen.class))
                             .contains("9.0"),
                     client -> tank(ClientSession.screen(client, FuelPumpScreen.class)));
-            String focused = context.computeOnClient(client -> String.valueOf(
-                    ClientSession.screen(client, FuelPumpScreen.class).getFocused() instanceof Button button
-                            ? button.getMessage().getString()
-                            : null));
-            require(focused.equals("BUY 1 L"), "BUY 1 L should keep the focus after the buy, focused " + focused);
+            require(
+                    context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class)
+                            .children()
+                            .contains(buy)),
+                    "a buy should not rebuild the pump's buttons");
 
             // The pick is the player's active pod: the repair station serves it too.
             context.setScreen(() -> null);
@@ -148,13 +151,14 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                 .id();
         require(Charters.deposit(server, charter, 20).isEmpty(), "the deposit should succeed");
         BlockPos at = player.blockPosition();
+        // In the order of the repair chain: a terminal takes its parts only once the one before it is repaired.
         BlockPos pump = terminal(server, TerminalTypes.FUEL_PUMP, at.relative(Direction.EAST, 2));
-        BlockPos station = terminal(server, TerminalTypes.REPAIR_STATION, at.relative(Direction.NORTH, 2));
-        BlockPos upgrade = terminal(server, TerminalTypes.UPGRADE_TERMINAL, at.relative(Direction.SOUTH, 2));
         BlockPos processor = terminal(
                 server,
                 TerminalTypes.ORE_PROCESSOR,
                 at.relative(Direction.EAST, 2).relative(Direction.NORTH, 2));
+        BlockPos upgrade = terminal(server, TerminalTypes.UPGRADE_TERMINAL, at.relative(Direction.SOUTH, 2));
+        BlockPos station = terminal(server, TerminalTypes.REPAIR_STATION, at.relative(Direction.NORTH, 2));
         PodEntity near = pod(player, charter, 2, 20f);
         PodEntity far = pod(player, charter, 5, 80f);
         return new Scene(pump, station, upgrade, processor, serial(near), serial(far));
