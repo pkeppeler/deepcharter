@@ -46,7 +46,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
-import io.github.pkeppeler.deepcharter.terminal.ParkedPodView;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatureProbe;
@@ -186,8 +186,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
         features.put(HangarTerminal.TYPE, new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
-        features.put(TerminalTypes.FUEL_PUMP, new ParkedPodView(Optional.of(UUID.randomUUID())));
-        features.put(TerminalTypes.REPAIR_STATION, new ParkedPodView(Optional.of(UUID.randomUUID())));
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
             orders.add(new WorkOrdersView.Entry(order, Math.max(0, order.quantity() - 1), 99));
@@ -575,9 +573,27 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         return cases;
     }
 
-    /** The online view of {@code type}, its feature at its largest. */
+    /** The online view of {@code type}, its feature and its pod switch (#1657) at their largest. */
     private static TerminalView onlineView(TerminalType type, Map<TerminalType, TerminalFeature> features) {
-        return new TerminalView(POS, type.id(), Optional.ofNullable(features.get(type)), List.of());
+        return new TerminalView(POS, type.id(), Optional.ofNullable(features.get(type)), List.of(), pods(type));
+    }
+
+    /**
+     * What a pod terminal's switch offers at its longest: a parked pod of each of several charters' longest serials, the
+     * last one served, so the switch reads its highest place. The ore processor uses them all, so it names none.
+     */
+    private static PodChoice pods(TerminalType type) {
+        List<PodChoice.Option> parked = List.of(
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9999"),
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9998"),
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9997"));
+        if (type == TerminalTypes.ORE_PROCESSOR) {
+            return new PodChoice(parked, Optional.empty());
+        }
+        boolean servesOne = type == TerminalTypes.FUEL_PUMP
+                || type == TerminalTypes.REPAIR_STATION
+                || type == TerminalTypes.UPGRADE_TERMINAL;
+        return servesOne ? new PodChoice(parked, Optional.of(parked.getLast().id())) : PodChoice.NONE;
     }
 
     /**
@@ -591,7 +607,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 online.feature(),
                 OutpostRisks.lines(
                         Optional.of(new Ratings(5, 5, 5, 5)),
-                        new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES)));
+                        new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES)),
+                online.pods());
     }
 
     /**
@@ -669,7 +686,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 view.pos(),
                 view.type(),
                 Optional.of(new ProcessorView(new WorkOrdersView(true, orders), processor.cargo(), processor.bricks())),
-                view.notices());
+                view.notices(),
+                view.pods());
     }
 
     /** The contract terminal at each role, with the longest names and as many rows as it lists. */

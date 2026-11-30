@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.market;
 
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
@@ -19,6 +20,7 @@ public final class MarketRegistry {
         guarded(OreProcessor.WITHDRAW_ORE, OreProcessor::withdrawOre);
         TerminalFeatures.register(TerminalTypes.ORE_PROCESSOR, ProcessorView.STREAM_CODEC, OreProcessor::view);
         WorkOrders.register();
+        PodPick.registerShared(TerminalTypes.ORE_PROCESSOR);
     }
 
     private static void guarded(Identifier action, TerminalAction handler) {

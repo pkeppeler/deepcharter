@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatures;
@@ -33,7 +34,7 @@ import net.minecraft.world.item.ItemStack;
  * and the damage, because other callers need that.
  *
  * <p>A pod is parked at the terminal as {@link Terminals#parkedPods} says, and is the player's to use as
- * {@link PodComponents#mayAccess} says. The charter's own pod wins over an unowned one; within each, the nearer wins.
+ * {@link PodComponents#mayAccess} says. Of those, it serves the one {@link PodPick#served} picks (#1657).
  *
  * <p>Which tiers it sells is {@link TierRefusal#of}: never the crafted tier 1 ({@link PartUnits}), never a tier
  * above the pod's chassis cap (#1672), and each tier only over the tier below of the charter's (#1610).
@@ -54,6 +55,7 @@ public final class UpgradeTerminal {
     static void register() {
         TerminalActions.register(TerminalTypes.UPGRADE_TERMINAL, BUY, UpgradeTerminal::runBuy);
         TerminalFeatures.register(TerminalTypes.UPGRADE_TERMINAL, UpgradeView.STREAM_CODEC, UpgradeTerminal::view);
+        PodPick.register(TerminalTypes.UPGRADE_TERMINAL);
     }
 
     private sealed interface Parked {
@@ -157,8 +159,7 @@ public final class UpgradeTerminal {
     private static Parked parked(ServerPlayer player, Charter charter, BlockPos terminal) {
         ServerLevel level = player.level();
         List<PodEntity> parked = Terminals.parkedPods(level, terminal);
-        Optional<PodEntity> ours = Terminals.parkedPods(level, terminal, Optional.of(charter)).stream()
-                .findFirst();
+        Optional<PodEntity> ours = PodPick.served(player, terminal, Optional.of(charter));
         if (ours.isPresent()) {
             return new Parked.Ours(ours.get());
         }

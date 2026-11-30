@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.fuel;
 import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
@@ -79,6 +80,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     @Override
     public void update(TerminalView newer) {
         view = newer;
+        // The pod switch names the pod the server now serves.
+        rebuildWidgets();
     }
 
     @Override
@@ -94,6 +97,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     @Override
     protected void layout() {
         buyButtons.clear();
+        PodSwitch.button(font, view, contentRight(MARGIN), contentTop(MARGIN)).ifPresent(this::addRenderableWidget);
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
         // The row of purchases and FILL UP takes the room there is, down to narrower buttons: at the smallest GUI (320
         // wide) it would leave the screen.

@@ -1,0 +1,273 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
+import io.github.pkeppeler.deepcharter.terminal.RepairState;
+import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Server GameTests for #1657: with two of the charter's pods parked at a pod terminal (a fuel pump here, as every pod
+ * terminal asks {@link PodPick#served}), it serves the pod the player last piloted, else the nearest; a pick switches
+ * it, holds only at that terminal, and is refused for a pod the player may not use; and every action goes to the
+ * served pod only.
+ */
+public class TerminalPodPickTest {
+    private static final AtomicInteger PLAYERS = new AtomicInteger();
+
+    /** A repaired pump with two of the charter's pods parked at it, {@code near} nearer than {@code far}. */
+    private record Scene(MockPlayer mock, BlockPos pump, PodEntity near, PodEntity far) {
+        ServerPlayer player() {
+            return mock.player();
+        }
+    }
+
+    private static Scene scene(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        for (int x = 0; x <= 8; x++) {
+            for (int z = 0; z <= 8; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+            }
+        }
+        BlockPos pump = helper.absolutePos(new BlockPos(1, 2, 1));
+        helper.getLevel().setBlock(pump, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
+        MockPlayer mock = MockPlayers.join(helper, "pod-picker-" + PLAYERS.incrementAndGet());
+        mock.player().setGameMode(GameType.SURVIVAL);
+        CharterId charter = found(helper, mock);
+        if (Charters.deposit(server, charter, 100).isPresent()) {
+            throw failure(helper, "the deposit should succeed");
+        }
+        Vec3 centre = Vec3.atCenterOf(pump);
+        mock.teleportTo(
+                helper.getLevel(),
+                new Vec3(centre.x + 1, centre.y - mock.player().getEyeHeight(), centre.z),
+                0,
+                0);
+        PodEntity near = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 1.5));
+        PodEntity far = helper.spawn(PodRegistry.POD, new Vec3(6.5, 2, 1.5));
+        for (PodEntity pod : new PodEntity[] {near, far}) {
+            PodComponents.register(pod, charter);
+            pod.setFuel(0f);
+        }
+        return new Scene(mock, pump, near, far);
+    }
+
+    private static CharterId found(GameTestHelper helper, MockPlayer mock) {
+        MinecraftServer server = helper.getLevel().getServer();
+        if (Charters.found(server, mock.player().getUUID(), "Pick Test " + PLAYERS.incrementAndGet())
+                .isPresent()) {
+            throw failure(helper, "founding the charter should succeed");
+        }
+        return Charters.charterOfOrThrow(server, mock.player().getUUID())
+                .orElseThrow()
+                .id();
+    }
+
+    /** Runs {@code body} with the pump repaired, then puts the world's repair state back and clears the pods away. */
+    private static void run(GameTestHelper helper, Scene scene, Consumer<Scene> body) {
+        RepairState fresh = new RepairState();
+        TerminalTypes.FUEL_PUMP.parts().forEach(part -> fresh.insert(TerminalTypes.FUEL_PUMP, part));
+        try {
+            WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, fresh, () -> body.accept(scene));
+            helper.succeed();
+        } finally {
+            scene.near().discard();
+            scene.far().discard();
+        }
+    }
+
+    private static Optional<UUID> served(Scene scene) {
+        return PodPick.served(
+                        scene.player(),
+                        scene.pump(),
+                        Charters.readableCharterOf(
+                                scene.player().level().getServer(),
+                                scene.player().getUUID()))
+                .map(Entity::getUUID);
+    }
+
+    private static Optional<TerminalRefusal> select(Scene scene, BlockPos terminal, String pod) {
+        CompoundTag args = new CompoundTag();
+        args.putString(PodPick.POD_KEY, pod);
+        return Terminals.act(scene.player(), terminal, PodPick.SELECT, args);
+    }
+
+    private static Optional<TerminalRefusal> buyOne(Scene scene) {
+        CompoundTag args = new CompoundTag();
+        args.putInt(FuelPump.LITRES_KEY, 1);
+        return Terminals.act(scene.player(), scene.pump(), FuelPump.BUY, args);
+    }
+
+    private static void expectServed(GameTestHelper helper, Scene scene, PodEntity expected, String when) {
+        if (!served(scene).equals(Optional.of(expected.getUUID()))) {
+            throw failure(
+                    helper,
+                    "%s the pump should serve %s, served %s",
+                    when,
+                    expected == scene.near() ? "the nearer pod" : "the farther pod",
+                    served(scene));
+        }
+    }
+
+    private static void expectFuelled(GameTestHelper helper, PodEntity pod, boolean fuelled, String which) {
+        if ((pod.fuel() > 0f) != fuelled) {
+            throw failure(helper, "%s should %shave fuel, has %s", which, fuelled ? "" : "not ", pod.fuel());
+        }
+    }
+
+    private static void expectDone(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
+        if (refusal.isPresent()) {
+            throw failure(helper, "%s should succeed, was refused: %s", what, refusal.get());
+        }
+    }
+
+    private static void expectRefused(GameTestHelper helper, Optional<TerminalRefusal> refusal, String what) {
+        if (!refusal.equals(Optional.of(TerminalRefusal.ACTION_REFUSED))) {
+            throw failure(helper, "%s should be refused, got %s", what, refusal);
+        }
+    }
+
+    @GameTest
+    public void byDefaultTheNearerPodIsServedAndTheSwitchSendsTheFuelToTheOther(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        run(helper, scene, s -> {
+            expectServed(helper, s, s.near(), "with no pod ever piloted");
+            expectDone(helper, buyOne(s), "buying a litre for the default pod");
+            expectFuelled(helper, s.near(), true, "the nearer pod, served by default,");
+            expectFuelled(helper, s.far(), false, "the farther pod, not served,");
+
+            expectDone(helper, select(s, s.pump(), s.far().getUUID().toString()), "switching to the farther pod");
+            expectServed(helper, s, s.far(), "after the switch");
+            s.near().setFuel(0f);
+            expectDone(helper, buyOne(s), "buying a litre after the switch");
+            expectFuelled(helper, s.far(), true, "the farther pod, now served,");
+            expectFuelled(helper, s.near(), false, "the nearer pod, no longer served,");
+
+            expectDone(helper, select(s, s.pump(), s.near().getUUID().toString()), "switching back");
+            expectServed(helper, s, s.near(), "after switching back");
+        });
+    }
+
+    @GameTest
+    public void theLastPilotedPodIsTheDefaultAndAPickStillWins(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        run(helper, scene, s -> {
+            s.player()
+                    .setAttached(
+                            PodPick.LAST_PILOTED,
+                            Versioned.of(
+                                    new PodPick.LastPiloted(Optional.of(s.far().getUUID()))));
+            expectServed(helper, s, s.far(), "with the farther pod piloted last");
+            expectDone(helper, buyOne(s), "buying a litre for the last piloted pod");
+            expectFuelled(helper, s.far(), true, "the last piloted pod");
+            expectFuelled(helper, s.near(), false, "the nearer pod");
+
+            expectDone(helper, select(s, s.pump(), s.near().getUUID().toString()), "picking the nearer pod");
+            expectServed(helper, s, s.near(), "after a pick over the last piloted pod");
+
+            // The pick holds at its terminal only: a second pump in reach still serves the last piloted pod.
+            BlockPos second = s.pump().south(2);
+            helper.getLevel().setBlock(second, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
+            Optional<UUID> atSecond = PodPick.served(
+                            s.player(),
+                            second,
+                            Charters.readableCharterOf(
+                                    helper.getLevel().getServer(), s.player().getUUID()))
+                    .map(Entity::getUUID);
+            if (!atSecond.equals(Optional.of(s.far().getUUID()))) {
+                throw failure(helper, "a pick at one pump must not move another, which served %s", atSecond);
+            }
+        });
+    }
+
+    @GameTest
+    public void aPickOfAPodNotParkedForThePlayerIsRefused(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        MockPlayer stranger = MockPlayers.join(helper, "pod-stranger-" + PLAYERS.incrementAndGet());
+        CharterId other = found(helper, stranger);
+        PodEntity foreign = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 4.5));
+        try {
+            PodComponents.register(foreign, other);
+            run(helper, scene, s -> {
+                expectRefused(
+                        helper, select(s, s.pump(), foreign.getUUID().toString()), "picking another charter's pod");
+                expectRefused(helper, select(s, s.pump(), UUID.randomUUID().toString()), "picking no pod at all");
+                expectRefused(helper, select(s, s.pump(), "not-a-uuid"), "picking a malformed id");
+                expectRefused(
+                        helper,
+                        Terminals.act(s.player(), s.pump(), PodPick.SELECT, new CompoundTag()),
+                        "an empty pick");
+                Vec3 parked = s.far().position();
+                s.far().setPos(parked.add(20, 0, 0));
+                expectRefused(helper, select(s, s.pump(), s.far().getUUID().toString()), "picking a pod out of range");
+                expectServed(helper, s, s.near(), "after the refused picks");
+
+                // A pick that leaves goes back to the default, and comes back if the pod does.
+                s.far().setPos(parked);
+                expectDone(helper, select(s, s.pump(), s.far().getUUID().toString()), "picking the farther pod");
+                s.far().setFlying(true);
+                expectServed(helper, s, s.near(), "with the picked pod flying off");
+                s.far().setFlying(false);
+                expectServed(helper, s, s.far(), "with the picked pod parked again");
+            });
+        } finally {
+            foreign.discard();
+        }
+    }
+
+    @GameTest
+    public void anUnreadableLastPilotedPodFallsBackToTheNearest(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        run(helper, scene, s -> {
+            UnreadableChecks.makeUnreadable(s.player(), PodPick.LAST_PILOTED);
+            expectServed(helper, s, s.near(), "with the last piloted pod unreadable");
+            expectDone(helper, buyOne(s), "buying with the last piloted pod unreadable");
+            expectFuelled(helper, s.near(), true, "the nearer pod");
+        });
+    }
+
+    @GameTest
+    public void pilotingAPodMakesItTheDefault(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        if (!scene.player().startRiding(scene.far(), true, false)) {
+            throw failure(helper, "the player could not board the farther pod");
+        }
+        helper.succeedWhen(() -> {
+            Optional<UUID> last =
+                    Versioned.readable(scene.player(), PodPick.LAST_PILOTED).flatMap(PodPick.LastPiloted::pod);
+            if (!last.equals(Optional.of(scene.far().getUUID()))) {
+                throw failure(helper, "piloting the farther pod should note it, noted %s", last);
+            }
+            scene.player().stopRiding();
+            scene.near().discard();
+            scene.far().discard();
+        });
+    }
+}
