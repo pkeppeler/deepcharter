@@ -36,6 +36,8 @@ public final class PartFitting {
         CHARTERS_UNREADABLE,
         /** The player is on no charter, so a part would be stamped for nobody. */
         NO_CHARTER,
+        /** The pod is a rescue tug, which takes no parts (#1627). */
+        NO_PARTS,
         /** The pod has no owner: a part in it would be void. */
         NOT_REGISTERED,
         /** The pod belongs to another charter. */
@@ -94,6 +96,9 @@ public final class PartFitting {
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         if (charter.isEmpty()) {
             return Optional.of(Refusal.NO_CHARTER);
+        }
+        if (!pod.chassis().takesParts()) {
+            return Optional.of(Refusal.NO_PARTS);
         }
         Optional<PodComponents.Registration> registration = PodComponents.registration(pod);
         if (registration.isEmpty()) {

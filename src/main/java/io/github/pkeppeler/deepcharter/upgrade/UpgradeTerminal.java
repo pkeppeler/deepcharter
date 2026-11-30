@@ -98,6 +98,9 @@ public final class UpgradeTerminal {
             }
             case Parked.Ours ours -> pod = ours.pod();
         }
+        if (!pod.chassis().takesParts()) {
+            return Optional.of(UpgradeRefusal.NO_PARTS.message());
+        }
         if (PodComponents.registration(pod).isEmpty()) {
             // A part there would be void, and the refill would make the purchase a repair.
             return Optional.of(UpgradeRefusal.NOT_REGISTERED.message());

@@ -38,11 +38,16 @@ public final class PodRegistry {
     /** The pilot on the left and the navigator on the right, side by side in one wide cab (#1684). */
     private static final List<Vec3> PROSPECTOR_SEATS = List.of(seat(7.5, 10), seat(-7.5, 10));
 
+    /** The tug's one pilot sits on its middle line, six pixels back, in an open tub (#1627). */
+    private static final List<Vec3> TUG_SEATS = List.of(seat(0, 6));
+
     // The rider sits inside the cab. Updates every tick because pods move fast.
     public static final EntityType<PodEntity> POD = register(id("pod"), Chassis.MOLE, MOLE_SEATS);
     // The pilot and the navigator sit side by side.
     public static final EntityType<PodEntity> PROSPECTOR =
             register(id("prospector"), Chassis.PROSPECTOR, PROSPECTOR_SEATS);
+    // One pilot, no drill: bought at the hangar console to tow a wreck home (#1627).
+    public static final EntityType<PodEntity> TUG = register(id("rescue_tug"), Chassis.TUG, TUG_SEATS);
 
     /**
      * Used on one pod and then another by a person on foot, it hooks the first to tow the second; used on a towed pod
@@ -55,7 +60,7 @@ public final class PodRegistry {
     /**
      * Registers a pod entity type for {@code chassis}, with one seat offset for each of its seats, the pilot's first (rider offsets from the
      * pod's feet: they depend on the model, so they are per chassis and cannot be derived). The two chassis the game ships are registered
-     * above; this is public only so that a test mod can register an odd-sized one (see {@code OddPods} in the gametest source set) before
+     * above with the tug; this is public only so that a test mod can register an odd-sized one (see {@code OddPods} in the gametest source set) before
      * the registry freezes.
      */
     public static EntityType<PodEntity> register(Identifier id, Chassis chassis, List<Vec3> seats) {

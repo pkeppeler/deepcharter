@@ -86,6 +86,9 @@ public class TowingTest {
     private static final int GROUND_X = 15000;
     private static final int SKY_X = 15100;
     private static final int SHAFT_X = 15300;
+    /** The tug's shaft (#1627), between the first two of {@link #SHAFT_X}'s row. */
+    private static final int TUG_SHAFT_X = 15364;
+
     private static final int RELOAD_X = 15500;
     private static final int PILLAR_X = 15700;
     private static final int CHUNK_X = 15600;
@@ -655,6 +658,47 @@ public class TowingTest {
                 });
     }
 
+    /**
+     * A rescue tug (#1627), a hull of 0.95, tows a wrecked Mole of 1.9 up the same 2-wide shaft and out of its top: the wreck hangs in
+     * the shaft below the tug and its hull is never in a wall, though the tug is narrower than the pod it tows.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aTugTowsAWreckedMoleUpAShaftWithoutItsHullInTheWalls(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        Vec3 base = shaft(level, TUG_SHAFT_X);
+        towScene(
+                helper,
+                level,
+                columns(TUG_SHAFT_X, TUG_SHAFT_X + 4, TOW_Z + 103),
+                PodRegistry.TUG,
+                PodRegistry.POD,
+                base.add(0, 4, 0),
+                base,
+                step -> base.add(0, 4 + 0.15 * Math.min(step, 140), 0),
+                (tower, towed, age) -> {
+                    if (age == 1) {
+                        towed.damageHull(towed.maxHull());
+                    }
+                    requireNoWalls(helper, towed);
+                    if (age < 200) {
+                        return false;
+                    }
+                    double trail = TowTuning.DEFAULT.trailDistance(tower, towed);
+                    if (tower.getY() < base.y + 20
+                            || tower.position().distanceTo(towed.position()) > trail + 0.1
+                            || tower.getY() - towed.getY() < 0.8 * trail
+                            || !PodTowing.isTowed(towed)) {
+                        throw failure(
+                                helper,
+                                "the tug out of the shaft at %s should hold the wreck on a taut line of %s below it, the wreck is at %s",
+                                tower.position(),
+                                trail,
+                                towed.position());
+                    }
+                    return true;
+                });
+    }
+
     /** Up the shaft and along a gallery, the line follows the bend: the pod is carried round the corner, never through the rock of it. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
     public void aTowRoundABendInAShaftFollowsTheTowersPathWithoutSnagging(GameTestHelper helper) {
@@ -712,6 +756,7 @@ public class TowingTest {
                 helper,
                 level,
                 columns(x, x + 40, TOW_Z),
+                PodRegistry.POD,
                 PodRegistry.typeOf(Chassis.PROSPECTOR),
                 start,
                 start.add(-7.4, 0, 0),
@@ -1465,14 +1510,18 @@ public class TowingTest {
             Vec3 towedAt,
             IntFunction<Vec3> path,
             TowWatch watch) {
-        towScene(helper, level, columns, PodRegistry.POD, towerAt, towedAt, path, watch);
+        towScene(helper, level, columns, PodRegistry.POD, PodRegistry.POD, towerAt, towedAt, path, watch);
     }
 
-    /** As {@link #towScene(GameTestHelper, ServerLevel, List, Vec3, Vec3, IntFunction, TowWatch)} with a towed pod of {@code towedType}. */
+    /**
+     * As {@link #towScene(GameTestHelper, ServerLevel, List, Vec3, Vec3, IntFunction, TowWatch)} with a tower of {@code towerType}
+     * and a towed pod of {@code towedType}.
+     */
     private static void towScene(
             GameTestHelper helper,
             ServerLevel level,
             List<BlockPos> columns,
+            EntityType<PodEntity> towerType,
             EntityType<PodEntity> towedType,
             Vec3 towerAt,
             Vec3 towedAt,
@@ -1483,7 +1532,7 @@ public class TowingTest {
         int[] age = {0};
         FarChunks.awaitEntityTicking(helper, level, columns, index -> {
             if (++ready[0] == columns.size()) {
-                pods[0] = spawn(level, towerAt.x, towerAt.y, towerAt.z);
+                pods[0] = spawn(level, towerType, towerAt.x, towerAt.y, towerAt.z);
                 pods[1] = spawn(level, towedType, towedAt.x, towedAt.y, towedAt.z);
                 PodTowing.attach(pods[0], pods[1]);
             }

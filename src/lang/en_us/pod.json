@@ -22,6 +22,7 @@
   "hud.deepcharter.cockpit.heat": "HEAT",
   "hud.deepcharter.cockpit.hull": "HULL",
   "hud.deepcharter.cockpit.load": "LOAD",
+  "hud.deepcharter.cockpit.range": "RANGE",
   "hud.deepcharter.cockpit.sink": "SINK",
   "hud.deepcharter.pod.overloaded": "OVERLOADED",
   "hud.deepcharter.pod.camera": "CAM",
@@ -67,5 +68,8 @@
   "hud.deepcharter.pod.loose": "LOOSE",
   "deepcharter.pod.overloaded_loose": "Overloaded by pack ore: rack it in the hold (%s)",
   "deepcharter.chassis.mole": "Mole",
-  "deepcharter.chassis.prospector": "Prospector"
+  "deepcharter.chassis.prospector": "Prospector",
+  "deepcharter.pod.tug.depth_held": "Tug held at %s m: its fuel keeps the climb home",
+  "deepcharter.pod.tug.no_drill": "The tug has no drill: it uses the bores you dug",
+  "entity.deepcharter.rescue_tug": "Rescue Tug"
 }

@@ -22,6 +22,7 @@
   "message.deepcharter.fuel.no_room": "The tank has room for %s litres only",
   "message.deepcharter.fuel.reserve_fitted": "That pod has a reserve tank already",
   "message.deepcharter.fuel.reserve_not_yours": "That pod belongs to another charter",
+  "message.deepcharter.fuel.reserve_tug": "A tug takes no reserve: its tank keeps the climb home",
   "message.deepcharter.fuel.reserve_unreadable": "This pod has data from another version of the mod",
   "message.deepcharter.fuel.tank_full": "The tank is full",
   "notice.deepcharter.fuel.solid_first": "%s STILL IN THE TANK BURNS FIRST: %s L",

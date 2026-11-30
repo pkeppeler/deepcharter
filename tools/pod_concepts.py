@@ -136,13 +136,16 @@ class Bone:
 
 
 class Model:
-    def __init__(self, name, bore=BORE_HALF_WIDTH, height=HITBOX_HEIGHT, texture=TEXTURE_SIZE):
+    def __init__(self, name, bore=BORE_HALF_WIDTH, height=HITBOX_HEIGHT, texture=TEXTURE_SIZE, length=None):
         self.name = name
         self.bones = []
         # The bore this pod digs, as its half width in pixels, the pod's hitbox height, and the side of its square texture.
         self.bore = bore
         self.height = height
         self.texture = texture
+        # Half the pod's length along z in pixels: the bore's half width for a pod as long as it is wide, more for the tug (#1627),
+        # which is one block wide and two long.
+        self.length = bore if length is None else length
 
     def bone(self, name, parent=None, pivot=(0, 0, 0), rotation=(0, 0, 0)):
         if any(b.name == name for b in self.bones):
@@ -263,9 +266,9 @@ def rest_bounds(model, cutter=None, variant=None):
 def check_bounds(model, variant=None):
     """Throws unless the model at rest fits its bore (the cutter may lead the face by CUTTER_REACH_PX) and its hitbox's height."""
     eps = 1e-6
-    bore, height = model.bore, model.height
+    bore, height, length = model.bore, model.height, model.length
     lo, hi = rest_bounds(model, cutter=False, variant=variant)
-    if lo[0] < -bore - eps or hi[0] > bore + eps or lo[2] < -bore - eps or hi[2] > bore + eps:
+    if lo[0] < -bore - eps or hi[0] > bore + eps or lo[2] < -length - eps or hi[2] > length + eps:
         raise ValueError(f"{model.name} at rest is wider than its bore: x {lo[0]:.2f}..{hi[0]:.2f}, z {lo[2]:.2f}..{hi[2]:.2f}")
     if lo[1] < -eps or hi[1] > height + eps:
         raise ValueError(f"{model.name} at rest leaves 0..{height} in y: {lo[1]:.2f}..{hi[1]:.2f}")
@@ -1711,7 +1714,68 @@ def prospector():
     return m
 
 
-PODS = {"mole": mole, "prospector": prospector}
+# The rescue tug (#1627): one block wide and two long, 1.9 tall, for one seated pilot and no drill. Its hitbox is square, 0.95 blocks a
+# side (an entity's box does not turn with it), so the nose and the tail stand half a block past it; the model keeps within the 1 x 2
+# footprint. An open tub: the pilot's head rises over the roll bar, as a rider's does in a boat.
+TUG_HALF_WIDTH = 8
+TUG_HALF_LENGTH = 16
+TUG_HEIGHT = 30.4
+TUG_SEAT_Z = 6
+
+
+def tug_body(m):
+    """A low tub on two short treads: a bevelled hull to the cab's floor, a rim and a dash, a windscreen, the seat back, a roll bar
+    behind the pilot with a small rotor on it, one caged lamp on the nose, and the winch on the tail that its cable pays out from."""
+    body = m.bone("body")
+    bevelled_box(body, -7, 6, -14, 7, CAB_FLOOR, 14, 2)
+    body.box(-7, CAB_FLOOR, -8, 7, MOLE_SILL, -5, "paint")
+    for x0, x1 in ((-7, -6), (6, 7)):
+        body.box(x0, CAB_FLOOR, -5, x1, MOLE_SILL, 10, "paint")
+    body.box(-7, CAB_FLOOR, 10, 7, MOLE_SILL, 12, "paint")
+    body.box(-7.5, 12, -14.5, 7.5, 13, 14.5, "trim")
+    body.box(-7, 4, -15, 7, 6, -13, "iron")
+    body.box(-6, 6, 14, 6, 11, 15, "grille")
+    seat_back(body, 0, TUG_SEAT_Z, 8)
+    canopy = m.bone("canopy", "body")
+    canopy.box(-6, MOLE_SILL, -8, 6, 24, -7, "pane")
+    canopy.box(-6.5, 24, -8.5, 6.5, 25, -6.5, "brass")
+    for x0, x1 in ((-7, -6), (6, 7)):
+        canopy.box(x0, MOLE_SILL, -8.5, x1, 25, -6.5, "brass")
+    m.bone("seat_pilot", "body", (0, SEAT_FEET, TUG_SEAT_Z))
+    frame = m.bone("frame", "body")
+    for x0, x1 in ((-7, -6), (6, 7)):
+        frame.box(x0, MOLE_SILL, 11, x1, 27, 12, "frame")
+    frame.box(-7, 27, 11, 7, 28, 12, "frame")
+    lamps = m.bone("lamps", "body")
+    caged_lamp(lamps, 0, 9, -14)
+    winch = m.bone("winch", "body")
+    winch.box(-5, MOLE_SILL, 12, 5, 21, 15, "tank")
+    winch.box(-6, MOLE_SILL, 12, -5, 22, 16, "frame")
+    winch.box(5, MOLE_SILL, 12, 6, 22, 16, "frame")
+    winch.box(-1, 11, 15, 1, 17, 16, "brass")
+    mast = m.bone("mast", "body")
+    mast.box(-1, 28, 10.5, 1, 29, 12.5, "frame")
+    hub = 29.5
+    rotor = m.bone("rotor", "mast", (0, hub, 11.5))
+    rotor.box(-1, hub - 0.5, 10.5, 1, hub + 0.5, 12.5, "brass")
+    blade_l = m.bone("blade_l", "rotor", (1, hub, 11.5))
+    blade_l.box(1, hub - 0.5, 11, 6, hub + 0.5, 12, "paint")
+    blade_l.box(6, hub - 0.5, 11, 7, hub + 0.5, 12, "trim")
+    blade_r = m.bone("blade_r", "rotor", (-1, hub, 11.5))
+    blade_r.box(-6, hub - 0.5, 11, -1, hub + 0.5, 12, "paint")
+    blade_r.box(-7, hub - 0.5, 11, -6, hub + 0.5, 12, "trim")
+    track(m, "l", "body", 3, 7, -13, 13, 6, ((-9, 4), (0, 4), (9, 4)))
+    track(m, "r", "body", -7, -3, -13, 13, 6, ((-9, 4), (0, 4), (9, 4)))
+
+
+def tug():
+    """The rescue tug: the smallest pod, one seat, no drill, a winch to tow a wreck home."""
+    m = Model("tug", bore=TUG_HALF_WIDTH, height=TUG_HEIGHT, texture=256, length=TUG_HALF_LENGTH)
+    tug_body(m)
+    return m
+
+
+PODS = {"mole": mole, "prospector": prospector, "tug": tug}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1821,7 +1885,9 @@ def check_model(model):
     """Runs every rule on the model, once for each cutter it holds."""
     for variant in model.cutters() or [None]:
         check_bounds(model, variant)
-        check_swing(model, variant)
+        # The tug has no drill, so nothing swings (#1627).
+        if any(bone.name == "drill_mount" for bone in model.bones):
+            check_swing(model, variant)
         if model.name in CONES or variant is not None:
             check_cone(model, variant)
 

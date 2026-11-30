@@ -19,6 +19,7 @@
   "message.deepcharter.towing.refused.towed_tows": "That pod is towing a pod, so it cannot be towed",
   "message.deepcharter.towing.refused.tower_is_towed": "That pod is being towed, so it cannot tow",
   "message.deepcharter.towing.refused.tower_is_wreck": "A wreck cannot tow. Click the working pod first",
+  "message.deepcharter.towing.refused.tug_tows_wrecks_only": "A tug tows wrecks only: that pod still works",
   "message.deepcharter.towing.refused.unreadable": "A pod here has data from another version of the mod",
   "message.deepcharter.towing.towing_now": "Your pod is towing another pod now"
 }

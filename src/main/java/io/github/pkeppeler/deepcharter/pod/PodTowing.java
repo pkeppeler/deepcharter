@@ -242,6 +242,7 @@ public final class PodTowing {
         TOWER_IS_TOWED,
         TOWED_TOWS,
         ALREADY_TOWING,
+        TUG_TOWS_WRECKS_ONLY,
         UNREADABLE;
 
         public Component message() {
@@ -431,6 +432,19 @@ public final class PodTowing {
         return true;
     }
 
+    /**
+     * Server only: takes the cable off every pod {@code tower} tows, before the tower leaves the world for good (a tug that docks or is
+     * lost), so no wreck is left on a cable to a pod that is gone. Never throws: an unreadable cable is left as it is (logged once).
+     */
+    public static void releaseTowed(PodEntity tower) {
+        requireServer(tower);
+        for (PodEntity towed : towedBy(tower, TowTuning.DEFAULT)) {
+            if (Versioned.readable(towed, STATE).isPresent()) {
+                detach(towed);
+            }
+        }
+    }
+
     /** The tower of a towed pod, when it is in the same level and still there. */
     public static Optional<PodEntity> tower(PodEntity towed) {
         Optional<UUID> id = towerId(towed);
@@ -486,7 +500,10 @@ public final class PodTowing {
         }
         float mass = 0f;
         for (PodEntity towed : towedBy(tower, TowTuning.DEFAULT)) {
-            mass += TowTuning.DEFAULT.baseMass() + towed.cargoMass() + PodEvents.extraMass(towed);
+            // A tug's winch takes any wreck at one load, whatever its hold (#1627): no hold pins a tug to the floor.
+            mass += tower.chassis().isTug()
+                    ? TugTuning.DEFAULT.towLoad()
+                    : TowTuning.DEFAULT.baseMass() + towed.cargoMass() + PodEvents.extraMass(towed);
         }
         return mass;
     }
@@ -945,6 +962,9 @@ public final class PodTowing {
         }
         if (PodTether.isWrecked(tower)) {
             return refuse(person, Refusal.TOWER_IS_WRECK);
+        }
+        if (tower.chassis().isTug() && !PodTether.isWrecked(target)) {
+            return refuse(person, Refusal.TUG_TOWS_WRECKS_ONLY);
         }
         Optional<Refusal> refusal = refusal(tower, target);
         if (refusal.isPresent()) {

@@ -507,6 +507,8 @@ final class TestSiteTable {
         claim("RetainedTest", 0, 6336, 6399, 6592, 6607);
         claim("RetainedTest", 0, 6336, 6399, 6784, 6799);
 
+        row("RescueTugTest", 1, 26999, 27013, 32, 3, 26999, 27013);
+
         claim("RoomCarverSendTest", 1, 26403, 26411, 26403, 26411);
         claim("RoomCarverSendTest", 1, 26803, 26811, 26803, 26811);
         claim("RoomCarverSendTest", 2, 26601, 26615, 26601, 26615);
@@ -587,6 +589,7 @@ final class TestSiteTable {
         row("TowingTest", 1, 15299, 15341, 100, 5, 15007, 15019);
         claim("TowingTest", 1, 15149, 15269, 15007, 15019);
         row("TowingTest", 1, 15294, 15328, 128, 3, 15102, 15120);
+        claim("TowingTest", 1, 15358, 15392, 15102, 15120);
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowRescueHintTest", 2, 120000, 120335, 120000, 120015);
@@ -631,6 +634,7 @@ final class TestSiteTable {
         exempt("HandbookChaptersOneToFiveTest", spawn);
         exempt("LayerAtmosphereTest", spawn);
         exempt("PencilPathsTest", spawn);
+        exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
         String structure =
                 "stages at its own GameTest structure, which the runner places at a different spot of the world per run";

@@ -16,6 +16,8 @@ public enum UpgradeRefusal {
     NOT_YOUR_POD,
     /** The pod has no owner, so a part in it would be void and a refill would repair it. */
     NOT_REGISTERED,
+    /** The pod is a rescue tug, which takes no parts (#1627). */
+    NO_PARTS,
     /** The world's saved serials are of a version this build cannot read, so no part can be minted. */
     SERIALS_UNREADABLE;
 

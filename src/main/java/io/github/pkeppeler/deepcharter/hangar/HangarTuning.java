@@ -24,6 +24,9 @@ import net.minecraft.resources.Identifier;
  * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and
  * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
  * a rescue could.
+ * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford to
+ * fetch it, and the whole recovery, tug and restore, is $200: dearer than the field kit's $150 (#1608), which mends the
+ * wreck where it lies but must already be in the pack. The tug is used up when it docks.
  * </ul>
  *
  * @param restoreCosts      what the hangar charges to restore a wreck, by chassis id
@@ -32,6 +35,7 @@ import net.minecraft.resources.Identifier;
  * @param slotGap           the places of the bay are a pod's bore width plus this many blocks apart, so two parked pods of any chassis leave a block between them
  * @param writeOffCost     what filing a write-off at the console costs, in dollars
  * @param writeOffTicks    the game ticks from filing a write-off to its taking effect: one in-game day
+ * @param tugPrice         what a rescue tug costs at the console, in dollars
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -39,7 +43,8 @@ public record HangarTuning(
         int bayRadius,
         int slotGap,
         long writeOffCost,
-        long writeOffTicks) {
+        long writeOffTicks,
+        long tugPrice) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -53,7 +58,8 @@ public record HangarTuning(
             6,
             1,
             2_000,
-            24_000);
+            24_000,
+            100);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
@@ -83,6 +89,9 @@ public record HangarTuning(
         }
         if (writeOffTicks <= 0) {
             throw new IllegalArgumentException("a write-off needs a positive wait, got " + writeOffTicks);
+        }
+        if (tugPrice <= 0) {
+            throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);
         }
     }
 

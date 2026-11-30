@@ -9,6 +9,7 @@
   "hint.deepcharter.right_click_salvage": "Right-click to salvage",
   "death.attack.deepcharter.hull_loss": "%1$s was lost with the pod",
   "death.attack.deepcharter.hull_loss.player": "%1$s was lost with the pod, fighting %2$s",
+  "deepcharter.wreck.tug_lost": "The rescue tug broke up. A tug leaves no wreck and held no Mole place.",
   "key.deepcharter.wreck_locator": "Show or hide the wreck locator",
   "hud.deepcharter.wreck_locator.title": "WRECK [%s]",
   "hud.deepcharter.wreck_locator.across": "%s %s m",
