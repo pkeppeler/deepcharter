@@ -351,8 +351,9 @@ public class HangarScenario extends EvidenceScenario {
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
-        // The catalysts are the list's last rows: scroll to its end.
+        // The catalysts are the last rows of the SUPPLIES tab: show it and scroll to its end.
         context.runOnClient(client -> {
+            screen.showTab(RepairStationScreen.Tab.SUPPLIES);
             for (int i = 0; i < screen.rowCount(); i++) {
                 screen.mouseScrolled(0, 0, 0, -1);
             }

@@ -31,6 +31,7 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -269,12 +270,16 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         holds.beginLayout();
         List<ProcessorView.Hold> all = cargo();
         int shown = Math.min(holdsPerPage(), all.size() - holds.first());
+        // A list that scrolls keeps the room for its bar at the right of the rows (#1616).
+        int barWidth = CrtTuning.current().scrollBarWidth();
+        int barRoom = holds.scrolls() ? barWidth + GAP : 0;
+        holds.placeBar(contentRight(MARGIN) - barWidth, holdsTop(), holdsTop() + shown * (BUTTON_HEIGHT + GAP) - GAP);
         for (int row = 0; row < shown; row++) {
             ProcessorView.Hold hold = all.get(holds.first() + row);
             int y = holdsTop() + row * (BUTTON_HEIGHT + GAP);
             listedHolds.add(hold);
             holdRows.add(y);
-            int x = contentRight(MARGIN) - 3 * AMOUNT_WIDTH - 2 * GAP;
+            int x = contentRight(MARGIN) - barRoom - 3 * AMOUNT_WIDTH - 2 * GAP;
             addRenderableWidget(holds.shown(new CrtButton(
                     x,
                     y,
@@ -335,6 +340,16 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return (withdrawing() && holds.mouseScrolled(scrollY)) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return (withdrawing() && holds.barClicked(event.x(), event.y())) || super.mouseClicked(event, doubleClick);
+    }
+
+    /** The withdraw list's scroll bar as the last layout placed it; empty while every hold fits or the list is not shown. */
+    public Optional<ScrollList.Bar> scrollBar() {
+        return withdrawing() ? holds.bar() : Optional.empty();
     }
 
     @Override
@@ -586,7 +601,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                         hint,
                         contentLeft(MARGIN) + CLOSE_WIDTH + GAP,
                         contentBottom(MARGIN) - BUTTON_HEIGHT + (BUTTON_HEIGHT - font.lineHeight) / 2,
-                        tuning.phosphorColor()));
+                        PanelLook.dimText(tuning.dimColor())));
+        holds.drawBar(graphics);
     }
 
     @Override

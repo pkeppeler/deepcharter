@@ -41,10 +41,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -54,10 +56,12 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The online repair station: the hull repair buttons, then the shop, in one list under the header. The list is longer than a
- * small screen, so it scrolls: only the rows that fit are buttons, and the mouse wheel or Page Up and Page Down move the
- * list. The screen never decides anything: it sends the press and the server checks it, charges the account and answers with
- * a new {@link TerminalView}.
+ * The online repair station, in two tabs under the header (#1617): REPAIRS, the work on the pod parked beside it (hull,
+ * engine soot, the flue), and SUPPLIES, what it sells to the player's pack (suit tiers, the consumables, the restore
+ * catalysts), which needs no pod. The tab last shown is remembered for the player. Each tab's list scrolls on its own: only
+ * the rows that fit are buttons, the bar beside them shows there are more (#1616), and the mouse wheel, Page Up and Page Down
+ * or a click on the bar move the list. The screen never decides anything: it sends the press and the server checks it,
+ * charges the account and answers with a new {@link TerminalView}.
  */
 public final class RepairStationScreen extends CrtScreen implements TerminalViewScreen, HoveredItemScreen {
     private static final int MARGIN = 24;
@@ -69,6 +73,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
 
     private static final int PANEL_ROW_GAP = 4;
     private static final int CLOSE_WIDTH = 90;
+    private static final int TAB_WIDTH = 70;
     private static final int[] REPAIR_STEPS = {10, 25, 50};
 
     /**
@@ -107,20 +112,67 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     /** One line of text beside the list, where it is drawn: in the theme's phosphor colour, or its dim colour when {@code dim}. */
     public record TextLine(String text, int x, int y, boolean dim) {}
 
+    /** The screen's two tabs, each with its label and what it holds, which its tip says. */
+    public enum Tab {
+        REPAIRS,
+        SUPPLIES;
+
+        Component label() {
+            return Component.translatable("screen.deepcharter.repair.tab." + name().toLowerCase(Locale.ROOT));
+        }
+
+        Component about() {
+            return Component.translatable("screen.deepcharter.repair.about.tab." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    /** The tab each player last looked at, for this game session, so the station opens where they left it. */
+    private static final Map<UUID, Tab> LAST_TAB = new HashMap<>();
+
     private TerminalView view;
     /** The labels of the rows as the list was last built, so {@link #tick} rebuilds it only when one changes. */
     private List<Component> builtLabels = List.of();
     /** The shown buttons of the rows that sell an item, and the item, as the list was last built. */
     private final Map<CrtButton, Item> rowItems = new HashMap<>();
 
-    private final ScrollList scroll =
-            new ScrollList("screen.deepcharter.repair.scroll", this::rowCount, this::visibleRows, this::rebuildWidgets);
+    private Tab tab;
+    /** Each tab's own scroll, by the tab's ordinal, so switching back finds the list where it was. */
+    private final List<ScrollList> scrolls = new ArrayList<>();
+
     private final Typewriter typewriter;
 
     public RepairStationScreen(TerminalView view) {
         super(Component.translatable(TerminalTypes.REPAIR_STATION.block().getDescriptionId()));
         this.view = view;
         this.typewriter = typewriter(Component.translatable("screen.deepcharter.repair.intro"), new TypewriterSound());
+        this.tab = playerId().map(id -> LAST_TAB.getOrDefault(id, Tab.REPAIRS)).orElse(Tab.REPAIRS);
+        for (Tab each : Tab.values()) {
+            scrolls.add(new ScrollList(
+                    "screen.deepcharter.repair.scroll",
+                    () -> rows(each).size(),
+                    this::visibleRows,
+                    this::rebuildWidgets));
+        }
+    }
+
+    private static Optional<UUID> playerId() {
+        return Optional.ofNullable(Minecraft.getInstance().player).map(LocalPlayer::getUUID);
+    }
+
+    /** The tab shown. */
+    public Tab tab() {
+        return tab;
+    }
+
+    /** Shows {@code shown}, and remembers it for the player. */
+    public void showTab(Tab shown) {
+        tab = shown;
+        playerId().ifPresent(id -> LAST_TAB.put(id, shown));
+        rebuildWidgets();
+    }
+
+    private ScrollList scroll() {
+        return scrolls.get(tab.ordinal());
     }
 
     @Override
@@ -146,31 +198,61 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     @Override
     public void tick() {
         super.tick();
-        List<Component> labels = rows().stream().map(Row::label).toList();
+        List<Component> labels = rows(tab).stream().map(Row::label).toList();
         if (!labels.equals(builtLabels)) {
             rebuildWidgets();
         }
     }
 
-    private List<Row> rows() {
+    private List<Row> rows(Tab of) {
+        return switch (of) {
+            case REPAIRS -> repairRows();
+            case SUPPLIES -> supplyRows();
+        };
+    }
+
+    /**
+     * The work on the parked pod: the hull repairs, then the soot rows. With no pod parked the hull rows say so on the
+     * button and cannot be pressed, since the server would refuse them.
+     */
+    private List<Row> repairRows() {
+        boolean parked = nearbyPod().isPresent();
         List<Row> rows = new ArrayList<>();
         for (int hp : REPAIR_STEPS) {
             long cost = hp * RepairTuning.DEFAULT.repairCostPerHp();
             CompoundTag args = new CompoundTag();
             args.putInt(RepairStation.HP_KEY, hp);
-            rows.add(new Row(
-                    Component.translatable("screen.deepcharter.repair.repair", hp, cost),
-                    RepairStation.REPAIR,
-                    args,
-                    about(RepairStation.REPAIR)));
+            rows.add(
+                    parked
+                            ? new Row(
+                                    Component.translatable("screen.deepcharter.repair.repair", hp, cost),
+                                    RepairStation.REPAIR,
+                                    args,
+                                    about(RepairStation.REPAIR))
+                            : Row.inactive(
+                                    Component.translatable("screen.deepcharter.repair.repair_no_pod", hp),
+                                    RepairStation.REPAIR,
+                                    args,
+                                    about(RepairStation.REPAIR)));
         }
-        rows.add(new Row(
-                Component.translatable("screen.deepcharter.repair.total"),
-                RepairStation.REPAIR_TOTAL,
-                new CompoundTag(),
-                about(RepairStation.REPAIR_TOTAL)));
+        Component total = Component.translatable(
+                parked ? "screen.deepcharter.repair.total" : "screen.deepcharter.repair.total_no_pod");
+        rows.add(
+                parked
+                        ? new Row(
+                                total, RepairStation.REPAIR_TOTAL, new CompoundTag(), about(RepairStation.REPAIR_TOTAL))
+                        : Row.inactive(
+                                total,
+                                RepairStation.REPAIR_TOTAL,
+                                new CompoundTag(),
+                                about(RepairStation.REPAIR_TOTAL)));
         rows.addAll(sootRows());
-        rows.addAll(suitRows());
+        return rows;
+    }
+
+    /** What the station sells to the pack, which needs no pod: the suit tiers, the consumables, the catalysts. */
+    private List<Row> supplyRows() {
+        List<Row> rows = new ArrayList<>(suitRows());
         for (Consumable consumable : Consumable.values()) {
             CompoundTag args = new CompoundTag();
             args.putString(RepairStation.ITEM_KEY, consumable.itemId().toString());
@@ -330,10 +412,14 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return lines;
     }
 
-    /** The y below the hull line once the intro has typed out in full, so the list does not move while it types. */
+    /** The y below the intro once it has typed out in full, so the list does not move while it types. */
+    private int introBottom() {
+        return introTop() + Math.max(introLines().size(), 1) * lineStep();
+    }
+
+    /** The y below the tab buttons. */
     private int headerBottom() {
-        int introBottom = introTop() + Math.max(introLines().size(), 1) * lineStep();
-        return introBottom + 2 * (GAP + font.lineHeight);
+        return tabY() + buttonHeight();
     }
 
     /** The y where the first row starts. */
@@ -352,20 +438,47 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return Math.max(1, (space + rowGap()) / (buttonHeight() + rowGap()));
     }
 
-    /** All the rows of the list, shown or not. */
+    /** All the rows of the shown tab's list, shown or not. */
     public int rowCount() {
-        return rows().size();
+        return rows(tab).size();
+    }
+
+    /** The y of the tab buttons, under the account line. */
+    private int tabY() {
+        return introBottom() + GAP + font.lineHeight + GAP;
+    }
+
+    /** The shown tab's scroll bar, beside its rows, as the last layout placed it; empty while its list fits. */
+    public Optional<ScrollList.Bar> scrollBar() {
+        return scroll().bar();
     }
 
     @Override
     protected void layout() {
-        List<Row> rows = rows();
+        List<Row> rows = rows(tab);
         builtLabels = rows.stream().map(Row::label).toList();
         rowItems.clear();
         int visible = visibleRows();
+        ScrollList scroll = scroll();
         scroll.beginLayout();
         int firstRow = scroll.first();
-        for (int i = firstRow; i < Math.min(rows.size(), firstRow + visible); i++) {
+        for (Tab each : Tab.values()) {
+            addRenderableWidget(new CrtButton(
+                                    contentLeft(MARGIN) + each.ordinal() * (TAB_WIDTH + GAP),
+                                    tabY(),
+                                    TAB_WIDTH,
+                                    buttonHeight(),
+                                    each.label(),
+                                    pressed -> showTab(each))
+                            .marked(each == tab))
+                    .about(each.about());
+        }
+        int shownRows = Math.min(rows.size() - firstRow, visible);
+        scroll.placeBar(
+                contentLeft(MARGIN) + COLUMN_WIDTH + GAP,
+                listTop(),
+                listTop() + shownRows * (buttonHeight() + rowGap()) - rowGap());
+        for (int i = firstRow; i < firstRow + shownRows; i++) {
             Row row = rows.get(i);
             CrtButton button = new CrtButton(
                     contentLeft(MARGIN),
@@ -402,21 +515,29 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         return null;
     }
 
-    /** The account line, the hull line and, when the list is longer than the screen, which rows are shown, as drawn. */
+    /**
+     * The account line, on the REPAIRS tab the hull line beside the tabs, and, when the list is longer than the screen,
+     * which rows are shown, as drawn.
+     */
     public List<TextLine> textLines() {
         String account = ClientCharter.view()
                 .map(charter -> Component.translatable("screen.deepcharter.terminal.account", charter.balance())
                         .getString())
                 .orElse("");
-        Component hull = nearbyPod()
-                .map(pod -> Component.translatable(
-                        "screen.deepcharter.repair.hull", Math.round(pod.hull()), Math.round(pod.maxHull())))
-                .orElse(Component.translatable("screen.deepcharter.repair.no_pod"));
-        int hullY = headerBottom() - font.lineHeight;
         List<TextLine> lines = new ArrayList<>();
-        lines.add(new TextLine(account, contentLeft(MARGIN), hullY - GAP - font.lineHeight, false));
-        lines.add(new TextLine(hull.getString().toUpperCase(Locale.ROOT), contentLeft(MARGIN), hullY, false));
-        scroll.hint()
+        lines.add(new TextLine(account, contentLeft(MARGIN), introBottom() + GAP, false));
+        if (tab == Tab.REPAIRS) {
+            Component hull = nearbyPod()
+                    .map(pod -> Component.translatable(
+                            "screen.deepcharter.repair.hull", Math.round(pod.hull()), Math.round(pod.maxHull())))
+                    .orElse(Component.translatable("screen.deepcharter.repair.no_pod"));
+            lines.add(new TextLine(
+                    hull.getString().toUpperCase(Locale.ROOT),
+                    contentLeft(MARGIN) + Tab.values().length * (TAB_WIDTH + GAP),
+                    tabY() + (buttonHeight() - font.lineHeight) / 2,
+                    false));
+        }
+        scroll().hint()
                 .ifPresent(hint -> lines.add(new TextLine(
                         hint,
                         contentLeft(MARGIN) + CLOSE_WIDTH + GAP,
@@ -428,17 +549,25 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
     /** The narrator also tells which rows are shown, so that a player who cannot see the screen knows that there are more. */
     @Override
     public Component getNarrationMessage() {
-        return scroll.narrate(super.getNarrationMessage());
+        Component tabbed = Component.literal(super.getNarrationMessage().getString() + ". "
+                + Component.translatable("screen.deepcharter.repair.tab_narration", tab.label())
+                        .getString());
+        return scroll().narrate(tabbed);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        return scroll.mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return scroll().mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return scroll().barClicked(event.x(), event.y()) || super.mouseClicked(event, doubleClick);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return scroll.keyPressed(event, this) || super.keyPressed(event);
+        return scroll().keyPressed(event, this) || super.keyPressed(event);
     }
 
     /** The pod the screen shows: the one the server will repair. */
@@ -461,11 +590,13 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                 introTop() + Math.max(introLines().size(), 1) * lineStep());
     }
 
-    /** The readouts the tip must not cover: the account, the hull and, while the list scrolls, which rows are shown. */
+    /** The readouts the tip must not cover: the account, the hull and, while the list scrolls, which rows are shown and its bar. */
     public List<AboutTip.Rect> tipReadouts() {
-        return textLines().stream()
+        List<AboutTip.Rect> readouts = new ArrayList<>(textLines().stream()
                 .map(line -> AboutTip.Rect.ofText(font, line.text(), line.x(), line.y()))
-                .toList();
+                .toList());
+        scrollBar().ifPresent(bar -> readouts.add(AboutTip.Rect.of(bar)));
+        return readouts;
     }
 
     @Override
@@ -488,6 +619,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                     line.y(),
                     line.dim() ? PanelLook.dimText(tuning.dimColor()) : tuning.phosphorColor());
         }
+        scroll().drawBar(graphics);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
     }

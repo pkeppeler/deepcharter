@@ -348,6 +348,8 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
         String name = context.computeOnClient(
                 client -> new ItemStack(dynamite).getHoverName().getString().toUpperCase(Locale.ROOT));
         CrtButton row = context.computeOnClient(client -> {
+            // The shop's rows are on the SUPPLIES tab (#1617).
+            screen.showTab(RepairStationScreen.Tab.SUPPLIES);
             for (int first = 0; first < screen.rowCount(); first++) {
                 ScreenScroll.scrollTo(screen, first);
                 for (GuiEventListener child : screen.children()) {

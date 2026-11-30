@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
+import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -36,9 +37,13 @@ import net.minecraft.network.chat.Component;
 /**
  * Client GameTest for #268: the repair station fits the screen at the GUI size of an 854 by 480 window (about 427 by 240) and
  * at 320 by 240, the smallest GUI. The account is the longest the screen can show, and the hull line is both the one with a
- * pod and the longer one without. At every scroll position each button and text line, the typed-out intro included, is inside
- * the screen and clear of the others, and between them the positions show every row of the list. The pod is limp with
- * a four-digit service, so both soot rows (#1280) show at their widest and must clear their buttons' edges.
+ * pod and the one without. On each tab (#1617), at every scroll position, each button, text line and the scroll bar, the
+ * typed-out intro included, is inside the screen and clear of the others, and between them the positions show every row of
+ * that tab's list. The pod is limp with a four-digit service, so both soot rows (#1280) show at their widest and must clear
+ * their buttons' edges.
+ *
+ * <p>A tab's list draws its bar (#1616) exactly when it holds more rows than it shows. With no pod the REPAIRS rows say so
+ * and cannot be pressed, while SUPPLIES still sells; and the station reopens on the tab the player last looked at.
  */
 public class RepairStationFitClientTest implements FabricClientGameTest {
     private static final String LAST_ROW = "BUY MATTER TRANSMITTER $1650";
@@ -46,6 +51,14 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
     private static final float SOOT = 113f;
 
     private static final List<String> SOOT_ROWS = List.of("SERVICE ALL 113 L ($1130)", "SCRAPE FLUE (FREE, SLOW)");
+
+    /** The REPAIRS rows with no pod parked: they name what is missing instead of a price. */
+    private static final List<String> NO_POD_ROWS = List.of("REPAIR 10 HP: PARK POD", "REPAIR ALL: PARK POD");
+
+    /** A SUPPLIES row, which sells to the pack with or without a pod (#1617). */
+    private static final String SOLD_WITHOUT_A_POD = "BUY DYNAMITE $120";
+
+    private static final List<String> TAB_LABELS = List.of("REPAIRS", "SUPPLIES");
 
     /**
      * Every other label a soot row can take, at its widest: a part service and a countdown of four digits each, and
@@ -90,6 +103,8 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                             .orElse(false),
                     client -> "charter " + ClientCharter.view());
             BlockPos farAway = scene.station().offset(FAR, 0, FAR);
+            boolean sawBar = false;
+            boolean sawNoBar = false;
             // Both hull lines: the pod parked at the station, and no pod.
             for (BlockPos at : List.of(scene.station(), farAway)) {
                 TerminalView view =
@@ -100,22 +115,66 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                     RepairStationScreen screen =
                             context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
                     context.runOnClient(client -> screen.resize(size[0], size[1]));
-                    ClientChecks.requireNone(
-                            "at " + size[0] + " by " + size[1] + (at == farAway ? " without a pod" : " with a pod"),
-                            context.computeOnClient(client -> problem(screen, size[2], at != farAway)));
+                    for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
+                        String when = "at " + size[0] + " by " + size[1] + " on " + tab
+                                + (at == farAway ? " without a pod" : " with a pod");
+                        context.runOnClient(client -> screen.showTab(tab));
+                        ClientChecks.requireNone(
+                                when, context.computeOnClient(client -> problem(screen, size[2], at != farAway)));
+                        boolean scrolls = context.computeOnClient(client -> screen.rowCount() > screen.visibleRows());
+                        sawBar |= scrolls;
+                        sawNoBar |= !scrolls;
+                    }
                 }
             }
+            require(
+                    sawBar && sawNoBar,
+                    "the checks should meet a list that scrolls and one that fits, to see the bar shown and not");
+            rememberedTab(context, scene.station());
             context.setScreen(() -> null);
         }
+    }
+
+    /** Opening the station again shows the tab the player last chose, and each tab keeps its own scroll. */
+    private static void rememberedTab(ClientGameTestContext context, BlockPos station) {
+        TerminalView view = new TerminalView(station, TerminalTypes.REPAIR_STATION.id(), Optional.empty(), List.of());
+        context.runOnClient(client ->
+                ClientSession.screen(client, RepairStationScreen.class).showTab(RepairStationScreen.Tab.SUPPLIES));
+        context.setScreen(() -> new RepairStationScreen(view));
+        RepairStationScreen reopened =
+                context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
+        require(
+                context.computeOnClient(client -> reopened.tab()) == RepairStationScreen.Tab.SUPPLIES,
+                "the station reopens on SUPPLIES, the tab last shown");
+        context.runOnClient(client -> {
+            reopened.resize(320, 240);
+            ScreenScroll.scrollTo(reopened, 2);
+            reopened.showTab(RepairStationScreen.Tab.REPAIRS);
+            reopened.showTab(RepairStationScreen.Tab.SUPPLIES);
+        });
+        require(
+                context.computeOnClient(client -> ScreenScroll.first(reopened)) == 2,
+                "SUPPLIES keeps its scroll across a look at REPAIRS");
+        context.runOnClient(client -> reopened.showTab(RepairStationScreen.Tab.REPAIRS));
     }
 
     private static Optional<String> problem(RepairStationScreen screen, int fewestRows, boolean withPod) {
         if (screen.visibleRows() < fewestRows) {
             return Optional.of("the list shows " + screen.visibleRows() + " rows, fewer than " + fewestRows);
         }
-        if (!screen.getNarrationMessage().getString().contains("OF " + screen.rowCount())) {
-            return Optional.of("the narration does not say which rows are shown: "
+        boolean scrolls = screen.rowCount() > screen.visibleRows();
+        if (scrolls != screen.getNarrationMessage().getString().contains("OF " + screen.rowCount())) {
+            return Optional.of("the narration should say which rows are shown exactly while the list scrolls: "
                     + screen.getNarrationMessage().getString());
+        }
+        if (!screen.getNarrationMessage().getString().contains(screen.tab().name() + " tab")) {
+            return Optional.of("the narration does not name the tab: "
+                    + screen.getNarrationMessage().getString());
+        }
+        ScreenScroll.scrollTo(screen, 0);
+        if (scrolls != screen.scrollBar().isPresent()) {
+            return Optional.of(screen.rowCount() + " rows in a list showing " + screen.visibleRows()
+                    + (scrolls ? " but no" : " and a") + " scroll bar");
         }
         Set<String> seen = new HashSet<>();
         ScreenScroll.scrollTo(screen, 0);
@@ -126,23 +185,57 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                 return Optional.of("scrolled to row " + RepairRows.firstRow(screen) + ": " + problem.get());
             }
         }
-        if (!seen.contains(LAST_ROW)) {
-            return Optional.of("the list never shows '" + LAST_ROW + "'");
+        boolean supplies = screen.tab() == RepairStationScreen.Tab.SUPPLIES;
+        if (supplies && !seen.contains(LAST_ROW)) {
+            return Optional.of("SUPPLIES never shows '" + LAST_ROW + "'");
         }
-        if (withPod && !seen.containsAll(SOOT_ROWS)) {
-            return Optional.of("the list never shows the soot rows " + SOOT_ROWS + ", it shows " + seen);
+        if (!supplies && withPod && !seen.containsAll(SOOT_ROWS)) {
+            return Optional.of("REPAIRS never shows the soot rows " + SOOT_ROWS + ", it shows " + seen);
         }
-        // The rows, and CLOSE.
-        if (seen.size() != screen.rowCount() + 1) {
-            return Optional.of("the list shows " + (seen.size() - 1) + " rows of " + screen.rowCount());
+        if (!supplies && !withPod && !seen.containsAll(NO_POD_ROWS)) {
+            return Optional.of("REPAIRS without a pod should show " + NO_POD_ROWS + ", it shows " + seen);
         }
-        return keyProblem(screen);
+        // The rows, the two tabs and CLOSE.
+        if (seen.size() != screen.rowCount() + 3) {
+            return Optional.of("the list shows " + (seen.size() - 3) + " rows of " + screen.rowCount());
+        }
+        Optional<String> pressable = pressableProblem(screen, withPod);
+        if (pressable.isPresent()) {
+            return pressable;
+        }
+        return scrolls ? keyProblem(screen) : Optional.empty();
+    }
+
+    /** Without a pod the REPAIRS rows cannot be pressed (the server would refuse them), and SUPPLIES sells all the same. */
+    private static Optional<String> pressableProblem(RepairStationScreen screen, boolean withPod) {
+        for (int first = 0; first < screen.rowCount(); first++) {
+            ScreenScroll.scrollTo(screen, first);
+            for (Button row : rows(screen)) {
+                String label = row.getMessage().getString();
+                if (!withPod && screen.tab() == RepairStationScreen.Tab.REPAIRS && row.active) {
+                    return Optional.of("'" + label + "' can be pressed with no pod parked");
+                }
+                if (label.equals(SOLD_WITHOUT_A_POD) && !row.active) {
+                    return Optional.of("'" + label + "' cannot be pressed" + (withPod ? "" : " with no pod parked"));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The list's rows as shown: the buttons less the two tabs and CLOSE. */
+    private static List<Button> rows(RepairStationScreen screen) {
+        Set<String> notRows = new HashSet<>(TAB_LABELS);
+        notRows.add(Component.translatable("screen.deepcharter.terminal.close").getString());
+        return ClientChecks.buttons(screen).stream()
+                .filter(button -> !notRows.contains(button.getMessage().getString()))
+                .toList();
     }
 
     /** Down from the last shown row scrolls one row and focuses the row that came into view; Up from the first row goes back. */
     private static Optional<String> keyProblem(RepairStationScreen screen) {
         ScreenScroll.scrollTo(screen, 0);
-        List<Button> buttons = ClientChecks.buttons(screen);
+        List<Button> buttons = rows(screen);
         Button last = buttons.get(screen.visibleRows() - 1);
         screen.setFocused(last);
         screen.keyPressed(new KeyEvent(InputConstants.KEY_DOWN, 0, 0));
@@ -151,7 +244,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                 || now.getY() != last.getY()) {
             return Optional.of("Down from the last row did not scroll one row and focus the row that came into view");
         }
-        Button first = ClientChecks.buttons(screen).getFirst();
+        Button first = rows(screen).getFirst();
         screen.setFocused(first);
         screen.keyPressed(new KeyEvent(InputConstants.KEY_TAB, 0, InputConstants.MOD_SHIFT));
         if (RepairRows.firstRow(screen) != 0
@@ -184,11 +277,34 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
         return Optional.empty();
     }
 
-    /** Every button and text line lies inside the screen, a button holds its whole label, and nothing overlaps. */
+    /** Every button, text line and the scroll bar lies inside the screen, a button holds its whole label, and nothing overlaps. */
     private static Optional<String> stepProblem(RepairStationScreen screen, Set<String> seen) {
         List<Button> buttons = ClientChecks.buttons(screen);
         List<RepairStationScreen.TextLine> lines = new ArrayList<>(screen.introLines());
         lines.addAll(screen.textLines());
+        Optional<ScrollList.Bar> bar = screen.scrollBar();
+        if (bar.isPresent()) {
+            ClientChecks.Box box = new ClientChecks.Box(
+                    bar.get().left(),
+                    bar.get().top(),
+                    bar.get().right() - bar.get().left(),
+                    bar.get().bottom() - bar.get().top());
+            Optional<String> problem = ClientChecks.boxLeavesScreen(screen, "the scroll bar", box);
+            for (Button button : buttons) {
+                if (problem.isEmpty() && ClientChecks.overlaps(box, ClientChecks.Box.of(button))) {
+                    problem = Optional.of("the scroll bar " + box + " overlaps " + ClientChecks.labelOf(button));
+                }
+            }
+            for (RepairStationScreen.TextLine line : lines) {
+                if (problem.isEmpty()
+                        && ClientChecks.overlaps(box, ClientChecks.Box.ofText(line.x(), line.y(), line.text()))) {
+                    problem = Optional.of("the scroll bar " + box + " overlaps the line '" + line.text() + "'");
+                }
+            }
+            if (problem.isPresent()) {
+                return problem;
+            }
+        }
         for (Button button : buttons) {
             String label = button.getMessage().getString();
             seen.add(label);

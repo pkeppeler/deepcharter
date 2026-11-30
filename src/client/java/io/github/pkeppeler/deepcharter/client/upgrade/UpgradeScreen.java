@@ -34,6 +34,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -133,7 +134,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         scroll.beginLayout();
         texts = new ArrayList<>();
         int trackWidth = Math.max(TRACK_WIDTH, widestTrackLabel() + LABEL_ROOM);
-        int tierX = left + trackWidth + COLUMN_GAP;
+        // A list that scrolls takes its bar between the tracks and the tiers (#1616).
+        int barX = left + trackWidth + COLUMN_GAP;
+        int tierX = barX + (scroll.scrolls() ? CrtTuning.current().scrollBarWidth() + COLUMN_GAP : 0);
         int tierWidth = Math.min(contentRight(MARGIN) - tierX, TIER_MAX_WIDTH);
         Optional<UpgradeView.Pod> shownPod = upgrade().flatMap(UpgradeView::pod);
         // Close sits under the tallest column any track of this pod has, so it stays put whichever track is chosen and
@@ -158,6 +161,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             return;
         }
         UpgradeView.Pod pod = shownPod.get();
+        int shownTracks = Math.min(visible, ComponentTrack.values().length - scroll.first());
+        scroll.placeBar(barX, listTop(), listTop() + shownTracks * PITCH - rowGap);
         for (UpgradeView.Slot slot : pod.slots()) {
             ComponentTrack track = slot.track();
             Component label =
@@ -354,8 +359,18 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     }
 
     @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return scroll.barClicked(event.x(), event.y()) || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
         return scroll.keyPressed(event, this) || super.keyPressed(event);
+    }
+
+    /** The track list's scroll bar as the last layout placed it; empty while every track fits. */
+    public Optional<ScrollList.Bar> scrollBar() {
+        return scroll.bar();
     }
 
     /** The widest track label in the terminal font, so that its button can leave the label its room however the names are worded. */
@@ -409,7 +424,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 contentTop(MARGIN) + font.lineHeight + 10,
                 contentWidth(MARGIN));
         CrtDraw.glowText(graphics, font, status(), contentLeft(MARGIN), below, tuning.phosphorColor());
-        scroll.hint().ifPresent(hint -> CrtDraw.glowText(graphics, font, hint, hintX, hintY, tuning.phosphorColor()));
+        scroll.hint()
+                .ifPresent(hint ->
+                        CrtDraw.glowText(graphics, font, hint, hintX, hintY, PanelLook.dimText(tuning.dimColor())));
+        scroll.drawBar(graphics);
         for (Text text : texts) {
             CrtDraw.glowText(graphics, font, text.text(), text.x(), text.y(), tuning.phosphorColor());
         }

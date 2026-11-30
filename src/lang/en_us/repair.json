@@ -73,8 +73,8 @@
   "screen.deepcharter.repair.about.suit.pressure": "Raises your suit's pressure rating, so it holds out longer in the deep.",
   "screen.deepcharter.repair.about.suit.air": "Raises your suit's air supply, on foot and when the pod floods.",
   "screen.deepcharter.repair.hull": "HULL %s / %s",
-  "screen.deepcharter.repair.intro": "Emendation Station online. Park your pod beside it to repair the hull. Prices are on the buttons. Suit tiers pay off from layer 3 down. Point at a row for details.",
-  "screen.deepcharter.repair.no_pod": "No pod of yours is parked here",
+  "screen.deepcharter.repair.intro": "Emendation Station online. REPAIRS work on a pod parked beside it. SUPPLIES go to your pack, no pod needed. Point at a row for details.",
+  "screen.deepcharter.repair.no_pod": "No pod parked",
   "screen.deepcharter.repair.repair": "REPAIR %s HP ($%s)",
   "screen.deepcharter.repair.scroll": "%s-%s OF %s - SCROLL",
   "screen.deepcharter.repair.service": "SERVICE ALL %s L ($%s)",
@@ -90,5 +90,12 @@
   "screen.deepcharter.repair.service_part": "SERVICE %s/%s L ($%s)",
   "screen.deepcharter.repair.service_unpaid": "SERVICE: $%s A LITRE",
   "screen.deepcharter.repair.scrape": "SCRAPE FLUE (FREE, SLOW)",
-  "screen.deepcharter.repair.scraping": "SCRAPING FLUE: %s S"
+  "screen.deepcharter.repair.scraping": "SCRAPING FLUE: %s S",
+  "screen.deepcharter.repair.repair_no_pod": "REPAIR %s HP: PARK POD",
+  "screen.deepcharter.repair.total_no_pod": "REPAIR ALL: PARK POD",
+  "screen.deepcharter.repair.tab.repairs": "REPAIRS",
+  "screen.deepcharter.repair.tab.supplies": "SUPPLIES",
+  "screen.deepcharter.repair.tab_narration": "%s tab",
+  "screen.deepcharter.repair.about.tab.repairs": "Work on the pod parked beside the station: hull, engine soot, the flue.",
+  "screen.deepcharter.repair.about.tab.supplies": "Suit tiers, kit and catalysts, delivered to your pack. No pod needed."
 }

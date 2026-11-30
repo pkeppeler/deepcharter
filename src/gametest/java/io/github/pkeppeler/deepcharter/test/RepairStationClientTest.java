@@ -151,16 +151,19 @@ public class RepairStationClientTest implements FabricClientGameTest {
                                 Versioned.of(new EngineSoot.State(litres, 0f, 0f, Optional.empty()))));
     }
 
-    /** Every row's label, scrolling the list through. */
+    /** Every row's label, on both tabs, scrolling each list through. */
     private static List<String> labels(ClientGameTestContext context) {
         RepairStationScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
         return context.computeOnClient(client -> {
             Set<String> seen = new LinkedHashSet<>();
-            for (int first = 0; first < screen.rowCount(); first++) {
-                ScreenScroll.scrollTo(screen, first);
-                ClientChecks.buttons(screen)
-                        .forEach(button -> seen.add(button.getMessage().getString()));
+            for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
+                screen.showTab(tab);
+                for (int first = 0; first < screen.rowCount(); first++) {
+                    ScreenScroll.scrollTo(screen, first);
+                    ClientChecks.buttons(screen)
+                            .forEach(button -> seen.add(button.getMessage().getString()));
+                }
             }
             return List.copyOf(seen);
         });
@@ -243,16 +246,19 @@ public class RepairStationClientTest implements FabricClientGameTest {
                         SuitScenes.tracks(server.getPlayerList().getPlayers().getFirst()));
     }
 
-    /** Whether the button labelled {@code label} can be pressed, or empty when no row has that label. Scrolls the list to find it. */
+    /** Whether the button labelled {@code label} can be pressed, or empty when no row has that label. Looks through both tabs, scrolling each list. */
     private static Optional<Boolean> rowActive(ClientGameTestContext context, String label) {
         RepairStationScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
         return context.computeOnClient(client -> {
-            for (int first = 0; first < screen.rowCount(); first++) {
-                ScreenScroll.scrollTo(screen, first);
-                for (Button button : ClientChecks.buttons(screen)) {
-                    if (button.getMessage().getString().equals(label)) {
-                        return Optional.of(button.active);
+            for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
+                screen.showTab(tab);
+                for (int first = 0; first < screen.rowCount(); first++) {
+                    ScreenScroll.scrollTo(screen, first);
+                    for (Button button : ClientChecks.buttons(screen)) {
+                        if (button.getMessage().getString().equals(label)) {
+                            return Optional.of(button.active);
+                        }
                     }
                 }
             }
@@ -261,29 +267,32 @@ public class RepairStationClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Scrolls the open repair station until the button labelled {@code label} is shown, then clicks it: a small screen shows only
-     * some rows. Fails when no row has the label, or when two do (the click would take the first).
+     * Shows the tab and scrolls the open repair station until the button labelled {@code label} is shown, then clicks it: a small
+     * screen shows only some rows. Fails when no row has the label, or when two do (the click would take the first).
      */
     public static void clickRow(ClientGameTestContext context, String label) {
         RepairStationScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
         int matches = context.computeOnClient(client -> {
-            Set<Integer> rows = new HashSet<>();
+            Set<String> rows = new HashSet<>();
+            RepairStationScreen.Tab shownOn = screen.tab();
             int shownAt = 0;
-            for (int first = 0; first < screen.rowCount(); first++) {
-                ScreenScroll.scrollTo(screen, first);
-                List<Button> buttons = screen.children().stream()
-                        .filter(Button.class::isInstance)
-                        .map(Button.class::cast)
-                        .toList();
-                for (int i = 0; i < buttons.size(); i++) {
-                    if (buttons.get(i).getMessage().getString().equals(label)
-                            && rows.add(RepairRows.firstRow(screen) + i)) {
-                        shownAt = RepairRows.firstRow(screen);
+            for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
+                screen.showTab(tab);
+                for (int first = 0; first < screen.rowCount(); first++) {
+                    ScreenScroll.scrollTo(screen, first);
+                    List<Button> buttons = ClientChecks.buttons(screen);
+                    for (int i = 0; i < buttons.size(); i++) {
+                        if (buttons.get(i).getMessage().getString().equals(label)
+                                && rows.add(tab + " " + (RepairRows.firstRow(screen) + i))) {
+                            shownOn = tab;
+                            shownAt = RepairRows.firstRow(screen);
+                        }
                     }
                 }
             }
             // Leave the list where the row is shown, so that the click finds it.
+            screen.showTab(shownOn);
             ScreenScroll.scrollTo(screen, shownAt);
             return rows.size();
         });

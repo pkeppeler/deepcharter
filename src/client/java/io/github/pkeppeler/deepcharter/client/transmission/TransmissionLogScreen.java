@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -142,8 +143,13 @@ public final class TransmissionLogScreen extends CrtScreen {
         }
         scroll.beginLayout();
         int first = scroll.first();
-        int width = contentWidth(MARGIN);
-        for (int i = first; i < Math.min(entries.size(), first + visibleRows()); i++) {
+        // A list that scrolls keeps the room for its bar at the right of the rows (#1616).
+        int barWidth = CrtTuning.current().scrollBarWidth();
+        int width = contentWidth(MARGIN) - (scroll.scrolls() ? barWidth + ROW_GAP : 0);
+        int shownRows = Math.min(entries.size() - first, visibleRows());
+        scroll.placeBar(
+                contentRight(MARGIN) - barWidth, listTop(), listTop() + shownRows * (ROW_HEIGHT + ROW_GAP) - ROW_GAP);
+        for (int i = first; i < first + shownRows; i++) {
             int index = i;
             Transmission transmission = entries.get(i);
             String label = String.format(Locale.ROOT, "%02d  %s", i + 1, when(transmission));
@@ -245,6 +251,7 @@ public final class TransmissionLogScreen extends CrtScreen {
                         left + 2 * (BUTTON_WIDTH + GAP),
                         buttonY() + (BUTTON_HEIGHT - font.lineHeight) / 2,
                         tuning.dimColor()));
+        scroll.drawBar(graphics);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
@@ -270,7 +277,17 @@ public final class TransmissionLogScreen extends CrtScreen {
     }
 
     @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return scroll.barClicked(event.x(), event.y()) || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
         return scroll.keyPressed(event, this) || super.keyPressed(event);
+    }
+
+    /** The list's scroll bar as the last layout placed it; empty while every row fits. */
+    public Optional<ScrollList.Bar> scrollBar() {
+        return scroll.bar();
     }
 }

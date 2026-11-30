@@ -72,7 +72,7 @@ public class ThemeLooksTest {
     }
 
     // The expected values below are the literals the Java held before #226, written out, and the values added since
-    // (#1265 added the ghost veil, 0xA8050A06). Do not read them from the files.
+    // (#1265 added the ghost veil, 0xA8050A06; #1616 the scroll bar's width, 7). Do not read them from the files.
 
     @GameTest
     public void theDefaultCrtLookIsTheOldOne(GameTestHelper helper) {
@@ -97,7 +97,8 @@ public class ThemeLooksTest {
                         2,
                         1,
                         6,
-                        4),
+                        4,
+                        7),
                 CrtTuning.of(area("crt", null)));
         helper.succeed();
     }

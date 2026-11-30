@@ -16,5 +16,6 @@
   "lineSpacing": 2,
   "buttonLabelOffset": 1,
   "headerRuleInset": 6,
-  "headerRuleGap": 4
+  "headerRuleGap": 4,
+  "scrollBarWidth": 7
 }

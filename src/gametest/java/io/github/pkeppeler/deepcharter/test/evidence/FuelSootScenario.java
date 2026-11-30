@@ -154,8 +154,11 @@ public class FuelSootScenario extends EvidenceScenario {
             ClientWait.screen(context, RepairStationScreen.class);
             RepairStationScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
-            // Rows: three hull repairs and REPAIR ALL, then the service and the scrape.
-            context.runOnClient(client -> ScreenScroll.scrollTo(screen, 2));
+            // The REPAIRS tab's rows: three hull repairs and REPAIR ALL, then the service and the scrape.
+            context.runOnClient(client -> {
+                screen.showTab(RepairStationScreen.Tab.REPAIRS);
+                ScreenScroll.scrollTo(screen, 2);
+            });
             ClientWait.until(
                     context,
                     "the broke station's soot rows",
