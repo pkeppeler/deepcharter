@@ -33,8 +33,8 @@ public class RegolithFallTest {
     private static final Pattern REGOLITH_COLOUR = Pattern.compile("([a-z0-9_]+_)?regolith");
 
     /**
-     * The blocks named for regolith that hold and never fall: the layers under the loose topsoil (the user, #1588). Shaft
-     * walls and shoring a cut rely on them standing; {@code packedRegolithAndRockDoNotFall} pins it.
+     * The blocks named for regolith that hold and never fall: the layers under the loose topsoil (the user, #1588).
+     * Shaft walls and shoring a cut rely on them standing; {@code packedRegolithAndRockDoNotFall} pins it.
      */
     private static final Set<String> HOLDING = Set.of("regolith_packed", "regolith_rock");
 
