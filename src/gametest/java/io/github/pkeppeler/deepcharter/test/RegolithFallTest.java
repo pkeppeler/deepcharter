@@ -2,12 +2,16 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.List;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
@@ -15,10 +19,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Loose regolith falls like sand (#836); the packed layer and the rock under it hold, so shafts and the colony pad stay put. */
+/** Loose regolith of every colour falls like sand (#836, #1588); the packed layer and the rock under it hold, so shafts and the colony pad stay put. */
 public class RegolithFallTest {
     /** Ticks a falling block needs to drop a few blocks and land. */
     private static final int SETTLE_TICKS = 20;
+
+    /** A loose regolith colour's name: {@code regolith}, or a colour and {@code _regolith}. Not the packed layer or the rock. */
+    private static final Pattern REGOLITH_COLOUR = Pattern.compile("([a-z0-9]+_)?regolith");
 
     private static final BlockPos HIGH = new BlockPos(1, 4, 1);
 
@@ -143,14 +150,76 @@ public class RegolithFallTest {
         });
     }
 
-    /** The mesa's ochre topsoil is not regolith's loose grain: it keeps its place. */
+    /**
+     * Every colour of loose regolith falls (#1588): each block named {@code regolith} or {@code <colour>_regolith} drops from {@code HIGH}
+     * and lands, one column apart. A colour registered as a plain block, so that it hangs, fails here.
+     */
     @GameTest
-    public void ochreRegolithDoesNotFall(GameTestHelper helper) {
-        Block ochre = SurfaceBlocks.OCHRE_REGOLITH;
-        helper.setBlock(HIGH, ochre);
-        helper.runAfterDelay(SETTLE_TICKS, () -> {
-            helper.assertBlockPresent(ochre, HIGH);
-            helper.succeed();
+    public void everyRegolithColourFalls(GameTestHelper helper) {
+        List<Block> colours = regolithColours(helper);
+        for (int i = 0; i < colours.size(); i++) {
+            helper.setBlock(column(i), colours.get(i));
+        }
+        helper.succeedWhen(() -> {
+            for (int i = 0; i < colours.size(); i++) {
+                Block colour = colours.get(i);
+                BlockPos from = column(i);
+                if (helper.getBlockState(from).is(colour)) {
+                    throw failure(helper, "%s hangs at %s with air under it", name(colour), from.toShortString());
+                }
+                boolean landed = false;
+                for (int y = from.getY() - 1; y >= 0 && !landed; y--) {
+                    landed = helper.getBlockState(from.atY(y)).is(colour);
+                }
+                if (!landed) {
+                    throw failure(
+                            helper, "%s vanished instead of landing under %s", name(colour), from.toShortString());
+                }
+            }
         });
+    }
+
+    /**
+     * Every colour of loose regolith is the same block as the plains' kind, so it shares the counterplay: a pod refuses it, and the
+     * placed packed layer under it holds it.
+     */
+    @GameTest
+    public void everyRegolithColourIsThePlainsKind(GameTestHelper helper) {
+        for (Block colour : regolithColours(helper)) {
+            if (colour.getClass() != SurfaceBlocks.REGOLITH.getClass()) {
+                throw failure(
+                        helper,
+                        "%s is a %s, not the plains' %s",
+                        name(colour),
+                        colour.getClass().getSimpleName(),
+                        SurfaceBlocks.REGOLITH.getClass().getSimpleName());
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Every registered block of ours named {@code regolith} or {@code <colour>_regolith}; the plains' and the mesa's must be among them. */
+    private static List<Block> regolithColours(GameTestHelper helper) {
+        List<Block> colours = BuiltInRegistries.BLOCK.keySet().stream()
+                .filter(id -> id.getNamespace().equals(DeepCharter.MOD_ID)
+                        && REGOLITH_COLOUR.matcher(id.getPath()).matches())
+                .sorted()
+                .map(BuiltInRegistries.BLOCK::getValue)
+                .toList();
+        for (Block known : List.of(SurfaceBlocks.REGOLITH, SurfaceBlocks.OCHRE_REGOLITH)) {
+            if (!colours.contains(known)) {
+                throw failure(helper, "the registry walk missed %s, so it checks nothing", name(known));
+            }
+        }
+        return colours;
+    }
+
+    /** The cell a colour drops from: {@code HIGH}, two blocks further along z for each colour. */
+    private static BlockPos column(int index) {
+        return HIGH.south(2 * index);
+    }
+
+    private static String name(Block block) {
+        return BuiltInRegistries.BLOCK.getKey(block).toString();
     }
 }

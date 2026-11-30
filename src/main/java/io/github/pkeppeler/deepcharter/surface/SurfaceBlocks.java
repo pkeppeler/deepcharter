@@ -22,15 +22,8 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntPr
  * looks are blockstate variants in the resource pack: how many textures a block has is data, not code.
  */
 public final class SurfaceBlocks {
-    /** The dust a falling regolith block kicks up: the average of the four regolith textures. */
-    private static final int REGOLITH_DUST = 0x94482F;
-
     /** Loose plains topsoil: it falls like sand when nothing holds it (#836). The packed layer and the rock under it do not. */
-    public static final Block REGOLITH = registerBlock(
-            id("regolith"),
-            key -> new RegolithBlock(
-                    new ColorRGBA(REGOLITH_DUST),
-                    BlockBehaviour.Properties.of().setId(key).strength(0.5F).sound(SoundType.GRAVEL)));
+    public static final Block REGOLITH = registerRegolith("regolith", 0x94482F);
 
     /** The packed layer under the topsoil. */
     public static final Block REGOLITH_PACKED = registerBlock(
@@ -38,11 +31,8 @@ public final class SurfaceBlocks {
             key -> new Block(
                     BlockBehaviour.Properties.of().setId(key).strength(0.8F).sound(SoundType.GRAVEL)));
 
-    /** Mesa topsoil. */
-    public static final Block OCHRE_REGOLITH = registerBlock(
-            id("ochre_regolith"),
-            key -> new Block(
-                    BlockBehaviour.Properties.of().setId(key).strength(0.5F).sound(SoundType.GRAVEL)));
+    /** Mesa topsoil: loose regolith of another colour, so it falls as the plains' does (#1588). */
+    public static final Block OCHRE_REGOLITH = registerRegolith("ochre_regolith", 0xBF8E54);
 
     /** The rust-red rock under the packed layer, down to where vanilla stone starts. */
     public static final Block REGOLITH_ROCK = registerBlock(
@@ -109,6 +99,20 @@ public final class SurfaceBlocks {
 
     private static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
+    }
+
+    /**
+     * Loose regolith of one colour, named {@code regolith} or {@code <colour>_regolith}. Every colour falls (#1588): falling is a property
+     * of loose regolith, not of one colour, so a new colour registers here and falls with no other code. {@code RegolithFallTest} walks
+     * the registry by that name and fails a colour that does not. {@code dust} is the average colour of the block's textures, the dust a
+     * falling block kicks up.
+     */
+    private static Block registerRegolith(String path, int dust) {
+        return registerBlock(
+                id(path),
+                key -> new RegolithBlock(
+                        new ColorRGBA(dust),
+                        BlockBehaviour.Properties.of().setId(key).strength(0.5F).sound(SoundType.GRAVEL)));
     }
 
     private static Block registerBlock(Identifier id, Function<ResourceKey<Block>, Block> factory) {
