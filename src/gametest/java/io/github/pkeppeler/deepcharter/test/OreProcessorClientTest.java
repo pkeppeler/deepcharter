@@ -403,7 +403,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     /**
      * #1616: every ore in the cargo, more than the withdraw list shows, so it scrolls and takes its bar. At 427 and at
      * 320 by 240, at every scroll position, no row's ore and count runs under a button, and no drawn line touches
-     * another (the heading wraps to three lines at 320 and must end above the first row); and the buttons read the same
+     * another, and the heading, which wraps to three lines at 320, ends above the first row; and the buttons read the same
      * at every scroll position.
      */
     private static void withdrawListFits(ClientGameTestContext context, BlockPos processor) {
@@ -451,6 +451,15 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     private static Optional<String> withdrawRowsProblem(OreProcessorScreen screen) {
         List<Button> buttons = ClientChecks.buttons(screen);
         List<DrawnText.Drawn> drawn = DrawnText.of(screen, -1, -1);
+        // The rows start under the heading: a line that starts above the first row ends above it, wherever it sits
+        // across the screen.
+        int firstRow = buttons.stream().mapToInt(Button::getY).min().orElseThrow();
+        for (DrawnText.Drawn line : drawn) {
+            if (line.box().y() < firstRow && line.box().bottom() > firstRow) {
+                return Optional.of("'" + line.shortText() + "' ends at "
+                        + line.box().bottom() + ", below where the first row starts at " + firstRow);
+            }
+        }
         for (DrawnText.Drawn line : drawn) {
             for (Button button : buttons) {
                 if (ClientChecks.overlaps(line.box(), ClientChecks.Box.of(button))) {
