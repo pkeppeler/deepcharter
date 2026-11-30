@@ -2179,22 +2179,22 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 
 **Problem.** The user's first playtest: "regolith should fall like sand". Plain regolith is the surface's loose skin, one block thick over the packed layer, and a block that hangs in the air over a cut looks wrong. Making it fall also gives the surface a hazard of its own: a shallow bore under the skin brings the skin down into the tunnel.
 
-**What the material does.** `regolith` is a falling block, as sand is. `regolith_packed`, `regolith_rock` and the mesa's `ochre_regolith` are not, so a deep shaft's walls, the colony pad (its regolith always lies on dirt, packed regolith or rock) and anything placed on the pad hold. A fall is only started by an update to the block or the one under it, so generation, which writes blocks without updates, does not bring overhangs down.
+**What the material does.** Loose regolith of every colour is a falling block, as sand is: the plains' `regolith`, the mesa's `ochre_regolith`, and any colour added later (#1588). `regolith_packed` and `regolith_rock` are not, so a deep shaft's walls, the colony pad (its regolith, and the mesa's ochre where a build keeps it, always lies on dirt, packed regolith or rock) and anything placed on the pad hold. A fall is only started by an update to the block or the one under it, so generation, which writes blocks without updates, does not bring overhangs down.
 
 | Situation | What happens | Counterplay |
 |---|---|---|
 | A bore or a hand cut leaves the skin with air under it | The skin falls into the cut and lands on whatever is under it | Cut deeper, through the packed layer, where the walls hold; or leave the skin standing and cut under packed |
-| The skin falls where a pod sits | The pod refuses the block: it spills as a regolith item and never lands inside the pod | None needed: a slump cannot bury or trap a pod |
+| The skin falls where a pod sits | The pod refuses the block: it spills as an item of its colour and never lands inside the pod | None needed: a slump cannot bury or trap a pod |
 | A shaft goes straight down from the surface | The skin round the shaft keeps its support, so it stands | None needed |
 
 **Ladder.** By hand: the pilot learns to bore below the skin, or shore a cut with packed regolith (a placed block does not fall). There is no upgrade, since the hazard is cheap: loose regolith in a tunnel is dust the drill clears like any block.
 
 **Decisions (A).**
-- Only `regolith` falls. Mesa topsoil (`ochre_regolith`) stays put: the issue named the plains' regolith only, and `ColonyBuilder` keeps the mesa's own surface. A test pins it. Making it fall is a one-line change.
+- Every colour of loose regolith falls (the user, #1588): falling is a property of regolith, not of one colour. A colour is a block named `regolith` or `<colour>_regolith`, registered through `SurfaceBlocks.registerRegolith`. `RegolithFallTest` walks every block of ours named for regolith and fails one that hangs or is not the plains' block, unless it is a named holding layer (`regolith_packed`, `regolith_rock`, which the user kept holding). The spec sheets say which is which: loose regolith "falls like sand when nothing holds it", packed "holds, so shore a cut with it". The mesa's surface lies on the packed layer as the plains' does, so its ground and a colony graded into it hold. #836 made only the plains' kind fall, since its issue named the plains only.
 - A pod in the landing cell refuses the block, which spills as an item, rather than sitting inside it. Minecraft's falling block ignores entities when it lands, so a slump could otherwise leave the pod embedded.
-- The dust a falling block kicks up is the average colour of the four regolith textures (`0x94482F`).
+- The dust a falling block kicks up is the average colour of that colour's textures (`0x94482F` plain, `0xBF8E54` ochre).
 
-**Knobs.** None: the behaviour is the vanilla falling block's. `SurfaceBlocks.REGOLITH_DUST` is the dust colour.
+**Knobs.** None: the behaviour is the vanilla falling block's. The dust colours are the arguments of `SurfaceBlocks.registerRegolith`.
 
 **Open questions.** Whether a slump should cost the pod something (a hull knock, a slowed drill) so a shallow bore has a price; whether the scanner should show a thin skin over a cut. Neither is built.
 
