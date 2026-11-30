@@ -87,6 +87,13 @@ license.ignore = true
 reason = "Mojang libraries and the Loom-generated Minecraft jar under the Minecraft EULA; the POMs carry no license. The game provides them; not shipped"
 
 [[PackageOverrides]]
+name = "org.lwjgl:lwjgl-freetype"
+version = "3.4.3-mojang-2.15.0"
+ecosystem = "Maven"
+license.ignore = true
+reason = "BSD-3-Clause per its POM on libraries.minecraft.net; Mojang's own build, absent from Maven Central, so the registry reports no license. Minecraft 26.3's manifest pins it since Mojang re-published 26.3 on 2026-11-27; the game provides it, not shipped"
+
+[[PackageOverrides]]
 name = "(com\\.mojang:(brigadier|datafixerupper))"
 nameIsRegex = true
 ecosystem = "Maven"
