@@ -28,6 +28,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for #1657: two of the charter's pods are parked at a fuel pump. The screen's switch names the nearer
@@ -53,10 +54,12 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
             ClientWait.screen(context, FuelPumpScreen.class);
             String first = "POD " + scene.nearSerial() + "  1/2 >";
             awaitSwitch(context, first);
-            require(
-                    context.computeOnClient(client -> tank(ClientSession.screen(client, FuelPumpScreen.class)))
+            ClientWait.until(
+                    context,
+                    "the tank line of the nearer pod",
+                    client -> tank(ClientSession.screen(client, FuelPumpScreen.class))
                             .contains("2.0"),
-                    "the tank line should show the nearer pod's 2 litres");
+                    client -> tank(ClientSession.screen(client, FuelPumpScreen.class)));
 
             context.clickScreenButton(first);
             awaitSwitch(context, "POD " + scene.farSerial() + "  2/2 >");
@@ -75,14 +78,13 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the pod switch reading '" + label + "'",
-                client -> podSwitch(client.screen).filter(button -> button.getMessage()
-                                .getString()
-                                .equals(label))
+                client -> podSwitch(client.gui.screen())
+                        .filter(button -> button.getMessage().getString().equals(label))
                         .isPresent(),
-                client -> "the switch reads " + podSwitch(client.screen).map(ClientChecks::labelOf));
+                client -> "the switch reads " + podSwitch(client.gui.screen()).map(ClientChecks::labelOf));
     }
 
-    private static Optional<Button> podSwitch(Screen screen) {
+    private static Optional<Button> podSwitch(@Nullable Screen screen) {
         return screen == null
                 ? Optional.empty()
                 : ClientChecks.buttons(screen).stream()
