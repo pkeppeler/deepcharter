@@ -476,7 +476,7 @@ public final class HangarTerminal {
                         .getEntitiesOfClass(PodEntity.class, new AABB(context.pos()).inflate(radius))
                         .stream()
                         // A pod whose components cannot be read shows no registration, so it never counts. A tug takes
-                        // no parts, so it is no pod to move them to or from.
+                        // a tank only and is used up at the dock, so it is no pod to move parts to or from.
                         .filter(pod -> !pod.chassis().isTug()
                                 && pod.position().distanceTo(console) <= radius
                                 && PodComponents.registration(pod)

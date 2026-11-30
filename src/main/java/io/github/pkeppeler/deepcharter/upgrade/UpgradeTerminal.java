@@ -192,7 +192,9 @@ public final class UpgradeTerminal {
                         .map(PodComponents.Registration::serial)
                         .orElse("");
                 yield new UpgradeView(
-                        Optional.of(new UpgradeView.Pod(serial, pod.chassis().tierCap(), slots)), false);
+                        Optional.of(new UpgradeView.Pod(
+                                serial, pod.chassis().tierCap(), pod.chassis().isTug(), slots)),
+                        false);
             }
         };
     }

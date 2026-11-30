@@ -373,6 +373,6 @@ public class UpgradeOfferTest {
                         ? new UpgradeView.Slot(each, installed, effective)
                         : new UpgradeView.Slot(each, 0, 0))
                 .toList();
-        return new UpgradeView.Pod("MOLE-0001", cap, slots);
+        return new UpgradeView.Pod("MOLE-0001", cap, false, slots);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
@@ -11,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
@@ -29,6 +31,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeRefusal;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
@@ -303,6 +306,68 @@ public class UpgradeTerminalTest {
                                 4),
                         Optional.of(Component.translatable("deepcharter.upgrade.refusal.over_cap.none", 3, 4)),
                         "tier 4 is above every shipped chassis");
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /**
+     * #1627: on a rescue tug the terminal sells the fuel tank ladder at the Mole's prices and nothing else. A part of
+     * any other track is refused with no money spent and nothing fitted; tier 2 and 3 tanks are fitted and hold the
+     * tug's share of a Mole's litres. The view tells the screen the pod is a tug.
+     */
+    @GameTest
+    public void aTugBuysTanksAtTheTerminalAndIsRefusedEveryOtherPart(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            MinecraftServer server = helper.getLevel().getServer();
+            Scene scene = scene(helper, 50_000, PodRegistry.TUG);
+            try {
+                for (ComponentTrack track : ComponentTrack.values()) {
+                    if (track == ComponentTrack.FUEL_TANK || track.maxTier() < 2) {
+                        continue;
+                    }
+                    expectSame(
+                            helper,
+                            UpgradeTerminal.buy(server, scene.player(), scene.terminal(), track, 2),
+                            Optional.of(UpgradeRefusal.TUG_TANK_ONLY.message()),
+                            "a tier 2 " + track.id() + " on a tug");
+                    expectEqual(helper, "nothing was charged for " + track.id(), 50_000, balance(helper, scene));
+                    expectEqual(
+                            helper,
+                            "nothing fitted on the " + track.id(),
+                            0,
+                            PodComponents.partOf(scene.pod(), track)
+                                    .map(PartLabel::tier)
+                                    .orElse(0));
+                }
+                fitUnit(helper, scene, ComponentTrack.FUEL_TANK);
+                long paid = 0;
+                for (int tier = 2; tier <= Chassis.TUG.tierCap(); tier++) {
+                    long price = UpgradeTuning.DEFAULT.priceOver(ComponentTrack.FUEL_TANK, tier, tier - 1);
+                    expectDone(helper, buy(scene, ComponentTrack.FUEL_TANK, tier), "a tier " + tier + " tank on a tug");
+                    paid += price;
+                    expectEqual(helper, "the account after tier " + tier, 50_000 - paid, balance(helper, scene));
+                    float litres = UpgradeStat.TANK.value(tier).orElseThrow() * TugTuning.DEFAULT.tankShare();
+                    expectEqual(
+                            helper,
+                            "the tug's litres with a tier " + tier + " tank",
+                            litres,
+                            PodStats.of(scene.pod()).tankLitres());
+                }
+                expect(
+                        helper,
+                        UpgradeTerminal.view(
+                                        server,
+                                        scene.player(),
+                                        Charters.charterOfOrThrow(
+                                                server, scene.player().getUUID()),
+                                        scene.terminal())
+                                .pod()
+                                .map(UpgradeView.Pod::tug)
+                                .orElse(false),
+                        "the view marks the parked pod as a tug");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -1015,6 +1080,7 @@ public class UpgradeTerminalTest {
                 Optional.of(new UpgradeView.Pod(
                         "MOLE-0001",
                         2,
+                        true,
                         List.of(
                                 new UpgradeView.Slot(ComponentTrack.HULL, 4, 2),
                                 new UpgradeView.Slot(ComponentTrack.LIGHTS, 0, 0)))),

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
@@ -13,7 +14,12 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.TugUpgradeClientTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -130,6 +136,31 @@ public class RescueTugScenario extends EvidenceScenario {
             context.waitTicks(5);
             context.setScreen(() -> null);
             context.runOnClient(client -> TransmissionOverlay.reset());
+            // SHORTCUT: the colony's upgrade terminal is across town, so its screen opens here on the view a tug with
+            // the crafted tier 1 tank sends: the tank ladder in the tug's litres, every other track dimmed.
+            TerminalView upgrade = new TerminalView(
+                    console,
+                    TerminalTypes.UPGRADE_TERMINAL.id(),
+                    Optional.<TerminalFeature>of(TugUpgradeClientTest.tugView()),
+                    List.of(),
+                    PodChoice.NONE);
+            context.setScreen(() -> new UpgradeScreen(upgrade));
+            UpgradeScreen upgradeScreen =
+                    context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+            ClientWait.until(
+                    context,
+                    "the upgrade screen typed",
+                    client -> upgradeScreen.typewriter().done());
+            hold(context);
+            screenshot(context, "a-tug-at-the-upgrade-terminal");
+            context.runOnClient(client -> upgradeScreen.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
+            ClientWait.until(
+                    context,
+                    "the upgrade screen typed at 320",
+                    client -> upgradeScreen.typewriter().done());
+            hold(context);
+            screenshot(context, "a-tug-at-the-upgrade-terminal-at-320");
+            context.setScreen(() -> null);
             UUID tugId = singleplayer
                     .getServer()
                     .computeOnServer(server -> tug(server).orElseThrow().getUUID());

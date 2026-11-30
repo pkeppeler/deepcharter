@@ -52,7 +52,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -168,6 +170,53 @@ public class RescueTugHangarTest {
                             TerminalWares.of(HangarTerminal.TYPE).stream()
                                     .anyMatch(ware -> ware.action().equals(HangarTerminal.BUY_TUG)),
                             "the console sells the tug as a ware, with its line");
+                    clearFloor(helper);
+                    helper.succeed();
+                }));
+    }
+
+    /**
+     * The operator's release frees a tug the hangar never saw leave: a member with a tug out and no Mole place is
+     * released, not refused as holding nothing, and can buy a tug again.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theOperatorsReleaseFreesATugTheHangarNeverSawLeave(GameTestHelper helper) {
+        inTheHangar(
+                helper,
+                before -> withFreshWorld(helper, () -> {
+                    repairTheConsole(helper);
+                    MinecraftServer server = server(helper);
+                    MockPlayer pilot = member(helper, "TugStranded");
+                    BlockPos console = console(helper, pilot);
+                    long price = HangarTuning.DEFAULT.tugPrice();
+                    deposit(helper, pilot, 2 * price);
+                    expectDone(helper, act(pilot.player(), console, HangarTerminal.BUY_TUG), "buying a tug");
+                    PodEntity tug = madeSince(helper, before).getFirst();
+                    // Unloaded with a far chunk, as a tug stranded deep is: the record stays, so no tug can be bought.
+                    tug.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    HangarData data = HangarData.readable(server)
+                            .orElseThrow(() -> failure(helper, "the hangar data is unreadable"));
+                    expect(
+                            helper,
+                            data.tugOf(pilot.player().getUUID()).isPresent()
+                                    && data.slotOf(pilot.player().getUUID()).isEmpty(),
+                            "an unloaded tug keeps its record, and its pilot holds no Mole place");
+                    expectRefused(
+                            helper,
+                            act(pilot.player(), console, HangarTerminal.BUY_TUG),
+                            "a second tug while the stranded one is out");
+                    server.getCommands()
+                            .performPrefixedCommand(
+                                    server.createCommandSourceStack(), "deepcharter hangar release TugStranded");
+                    // A refusal ("holds nothing") would leave the record: its absence is the release.
+                    expect(
+                            helper,
+                            data.tugOf(pilot.player().getUUID()).isEmpty(),
+                            "the operator's release frees a tug-only record rather than refusing it");
+                    expectDone(
+                            helper,
+                            act(pilot.player(), console, HangarTerminal.BUY_TUG),
+                            "buying a tug once the stranded one is released");
                     clearFloor(helper);
                     helper.succeed();
                 }));

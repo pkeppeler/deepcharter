@@ -212,8 +212,13 @@ public class MovePartsTest {
             PodEntity wreck = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 2.5), Optional.of(charter));
             wreck.damageHull(wreck.maxHull());
             made.add(wreck);
+            // A rescue tug of the charter's takes a tank only and is used up at the dock (#1627): it is never the
+            // second pod, and no part moves onto it.
+            PodEntity tug = podOf(helper, PodRegistry.TUG, new Vec3(5.5, 2, 2.5), Optional.of(charter));
+            made.add(tug);
             expectRefused(
                     helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "a move with one working pod");
+            expect(helper, PodComponents.partOf(tug, ComponentTrack.DRILL).isEmpty(), "no drill moves onto a tug");
             owed.add("deepcharter.hangar.refusal.move_needs_two");
             owed.add("deepcharter.hangar.refusal.move_wrecked");
 
