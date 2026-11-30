@@ -42,54 +42,60 @@ public class TugUpgradeClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
-            TerminalView view = new TerminalView(
-                    BlockPos.ZERO,
-                    TerminalTypes.UPGRADE_TERMINAL.id(),
-                    Optional.<TerminalFeature>of(tugView()),
-                    List.of(),
-                    PodChoice.NONE);
-            for (int[] gui : GUIS) {
-                context.setScreen(() -> new UpgradeScreen(view));
-                UpgradeScreen screen =
-                        context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
-                context.runOnClient(client -> screen.resize(gui[0], gui[1]));
-                ClientWait.until(
-                        context,
-                        "the upgrade screen finished typing",
-                        client -> screen.typewriter().done(),
-                        client -> "typewriter text '" + screen.typewriter().text() + "'");
-                ClientChecks.requireNone(
-                        "a tug at the upgrade terminal at " + gui[0] + " by " + gui[1],
-                        context.computeOnClient(client -> problem(screen)));
+            // The tank tier fitted: the row for the tier above it is for sale, with its price and the tug's litres.
+            for (int held = 1; held < Chassis.TUG.tierCap(); held++) {
+                int fitted = held;
+                TerminalView view = new TerminalView(
+                        BlockPos.ZERO,
+                        TerminalTypes.UPGRADE_TERMINAL.id(),
+                        Optional.<TerminalFeature>of(tugView(fitted)),
+                        List.of(),
+                        PodChoice.NONE);
+                for (int[] gui : GUIS) {
+                    context.setScreen(() -> new UpgradeScreen(view));
+                    UpgradeScreen screen =
+                            context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+                    context.runOnClient(client -> screen.resize(gui[0], gui[1]));
+                    ClientWait.until(
+                            context,
+                            "the upgrade screen finished typing",
+                            client -> screen.typewriter().done(),
+                            client -> "typewriter text '" + screen.typewriter().text() + "'");
+                    ClientChecks.requireNone(
+                            "a tug with a tier " + fitted + " tank at the upgrade terminal at " + gui[0] + " by "
+                                    + gui[1],
+                            context.computeOnClient(client -> problem(screen, fitted)));
+                }
             }
             context.setScreen(() -> null);
         }
     }
 
-    /** A registered tug with the crafted tier 1 tank fitted and nothing else, as the server's view carries it. */
-    public static UpgradeView tugView() {
+    /** A registered tug with a tier {@code tank} fuel tank and nothing else, as the server's view carries it. */
+    public static UpgradeView tugView(int tank) {
         List<UpgradeView.Slot> slots = new ArrayList<>();
         for (ComponentTrack track : ComponentTrack.values()) {
-            int tier = track == ComponentTrack.FUEL_TANK ? 1 : 0;
+            int tier = track == ComponentTrack.FUEL_TANK ? tank : 0;
             slots.add(new UpgradeView.Slot(track, tier, tier));
         }
         return new UpgradeView(Optional.of(new UpgradeView.Pod("TUG-0001", Chassis.TUG.tierCap(), true, slots)), false);
     }
 
-    private static Optional<String> problem(UpgradeScreen screen) {
+    private static Optional<String> problem(UpgradeScreen screen, int held) {
         float share = TugTuning.DEFAULT.tankShare();
         if (!UpgradeShown.isChosen(screen, ComponentTrack.FUEL_TANK)) {
             return Optional.of("the screen should open on the fuel tank for a tug");
         }
-        String next = UpgradeStat.TANK.figure(1, share) + " -> "
-                + UpgradeStat.TANK.written(2, share).getString();
+        String next = UpgradeStat.TANK.figure(held, share) + " -> "
+                + UpgradeStat.TANK.written(held + 1, share).getString();
         List<DrawnText.Drawn> drawn = DrawnText.of(screen);
         if (drawn.stream().noneMatch(line -> line.text().contains(next))) {
             return Optional.of("the next-tier line should read the tug's " + next + ", drew "
                     + drawn.stream().map(DrawnText.Drawn::text).toList());
         }
         List<Button> buttons = ClientChecks.buttons(screen);
-        for (int tier = 2; tier <= Chassis.TUG.tierCap(); tier++) {
+        {
+            int tier = held + 1;
             String price = "$" + UpgradeTuning.DEFAULT.priceOver(ComponentTrack.FUEL_TANK, tier, tier - 1);
             String litres = UpgradeStat.TANK.written(tier, share).getString();
             String buy = Component.translatable("screen.deepcharter.upgrade.buy", tier, "", "")

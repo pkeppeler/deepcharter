@@ -141,7 +141,7 @@ public class RescueTugScenario extends EvidenceScenario {
             TerminalView upgrade = new TerminalView(
                     console,
                     TerminalTypes.UPGRADE_TERMINAL.id(),
-                    Optional.<TerminalFeature>of(TugUpgradeClientTest.tugView()),
+                    Optional.<TerminalFeature>of(TugUpgradeClientTest.tugView(1)),
                     List.of(),
                     PodChoice.NONE);
             context.setScreen(() -> new UpgradeScreen(upgrade));
