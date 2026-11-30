@@ -374,7 +374,7 @@ public class ThemeLooksTest {
             throw failure(
                     helper, "a pack recolours one paint by its key and keeps the rest, got %s", restyled.paints());
         }
-        rejected(helper, () -> new PodPaintLook(List.of(0xFF000000)), "PLUM");
+        rejected(helper, () -> PodPaintLook.of(area("pod", "{ \"plum\": \"#12\" }")), "plum");
         helper.succeed();
     }
 
