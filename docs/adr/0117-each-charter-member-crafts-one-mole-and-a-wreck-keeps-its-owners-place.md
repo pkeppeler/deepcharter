@@ -4,6 +4,8 @@ status: accepted
 
 # Each charter member crafts one Mole, and a wreck keeps its owner's place
 
+Amended 2026-11-30 (#1805): the field repair kit (#1608) is closed as not planned. A wreck is not repaired where it lies; recovery is fetching it home, by a crewmate's tow or the rescue tug (#1627). The lines below that name the field kit, as a way to restore a wreck and as later counterplay, no longer apply.
+
 Amends [ADR 0021](0021-the-hangar-is-a-terminal-and-its-repair-founds-the-mole.md): the hangar's `buy_mole` action, the refurbished Mole and its prices are retired. [ADR 0028](0028-chapters-one-to-five-complete-from-the-events-that-own-the-deed.md) credits "Repair the Mole" to the new `assemble_mole` action instead. User decisions of 2026-11-27 on issue #1595.
 
 ## Decision
