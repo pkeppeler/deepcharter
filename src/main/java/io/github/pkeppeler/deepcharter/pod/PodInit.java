@@ -9,6 +9,7 @@ public final class PodInit {
 
     public static void init() {
         PodRegistry.register();
+        HullLosses.init();
         PodRenames.init();
         PodCommands.init();
         PodMovement.init();
@@ -17,7 +18,6 @@ public final class PodInit {
         PodSprint.init();
         HardLanding.init();
         PodCues.init();
-        HullLosses.init();
         PodDrill.init();
         PodCargo.init();
         PodMenu.init();

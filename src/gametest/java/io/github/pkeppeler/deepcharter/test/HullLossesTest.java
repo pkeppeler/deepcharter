@@ -98,4 +98,25 @@ public class HullLossesTest {
             }
         });
     }
+
+    @GameTest(maxTicks = 40)
+    public void aRepairedPodZeroedDirectlyBlamesNoOldLoss(GameTestHelper helper) {
+        PodEntity pod = podOverFloor(helper, 0);
+        LogCapture log = LogCapture.start(pod.getUUID().toString());
+        HullLosses.take(pod, HullCause.LAVA, 2f);
+        pod.setHull(pod.maxHull());
+        // The repair is seen on the pod's next tick; the hull is then zeroed by a path that is no loss.
+        helper.runAfterDelay(2, () -> {
+            try {
+                pod.setHull(0f);
+                String line = wreckLine(helper, log, pod);
+                if (!line.contains("final cause unrecorded") || !line.endsWith("oldest first: none")) {
+                    throw failure(helper, "a repaired pod zeroed directly should blame no old loss: %s", line);
+                }
+                helper.succeed();
+            } finally {
+                clear(helper, pod);
+            }
+        });
+    }
 }

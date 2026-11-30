@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Takes hull off a pod with a {@link HullCause}, and when the hull runs out logs one INFO line saying what drained it
@@ -18,6 +19,10 @@ import net.minecraft.core.BlockPos;
  * a restart or a breach crossing (a new entity) starts it afresh, and the line then lists fewer losses. A run of one
  * cause, such as a pod sitting in lava, is one entry while each tick follows the last within {@link #MERGE_TICKS}. An
  * amount is the hit as dealt, so the last one can be more than the hull that was left.
+ *
+ * <p>Any rise in the hull (a repair, a restore, a part) forgets the losses before it, so a repaired pod never blames
+ * an old one. The final cause is named only when a loss taken here empties the hull; a hull set to 0 any other way
+ * logs {@link #UNRECORDED}.
  */
 public final class HullLosses {
     /** The final cause of a pod whose hull ran out with no loss on record. */
@@ -28,58 +33,79 @@ public final class HullLosses {
     /** Ticks between two losses of one cause that still count as one run. */
     static final int MERGE_TICKS = 20;
 
-    /** The latest losses per pod. Server thread only; weak-keyed, and a {@link Loss} holds no entity. */
+    /** Each pod's losses since its hull last rose. Server thread only; weak-keyed, a {@link Loss} holds no entity. */
     private static final Map<PodEntity, Deque<Loss>> LOSSES = new WeakHashMap<>();
+
+    /** The pod a {@link #take} is hurting now, so the depleted hook knows its last loss is the final cause. */
+    private static @Nullable PodEntity taking;
 
     private HullLosses() {}
 
+    /** Called first in {@link PodInit}: this hook runs before the wreck's, so it logs even if a later one throws. */
     public static void init() {
         PodEvents.HULL_DEPLETED.register(HullLosses::log);
+        PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, HullLosses::forgetIfRaised);
     }
 
     /** Takes {@code damage} (not negative) off the hull for {@code cause}, through {@link PodEntity#damageHull}. */
     public static void take(PodEntity pod, HullCause cause, float damage) {
-        if (!pod.level().isClientSide() && damage > 0f) {
-            record(pod, cause, damage);
+        if (pod.level().isClientSide() || !(damage > 0f) || pod.hull() <= 0f) {
+            pod.damageHull(damage);
+            return;
         }
-        pod.damageHull(damage);
+        forgetIfRaised(pod);
+        record(pod, cause, damage, pod.hull() - damage);
+        taking = pod;
+        try {
+            pod.damageHull(damage);
+        } finally {
+            taking = null;
+        }
     }
 
-    private static void record(PodEntity pod, HullCause cause, float damage) {
+    private static void record(PodEntity pod, HullCause cause, float damage, float hullAfter) {
         long now = pod.level().getGameTime();
         Deque<Loss> losses = LOSSES.computeIfAbsent(pod, p -> new ArrayDeque<>());
         Loss last = losses.peekLast();
         if (last != null && last.cause() == cause && now - last.lastTick() <= MERGE_TICKS) {
             losses.pollLast();
-            losses.addLast(new Loss(cause, last.amount() + damage, last.firstTick(), now));
+            losses.addLast(new Loss(cause, last.amount() + damage, last.firstTick(), now, hullAfter));
             return;
         }
-        losses.addLast(new Loss(cause, damage, now, now));
+        losses.addLast(new Loss(cause, damage, now, now, hullAfter));
         while (losses.size() > KEPT) {
             losses.pollFirst();
         }
     }
 
-    /** The pod's latest losses, oldest first. */
+    /** Forgets the pod's losses once its hull is above what the last one left. */
+    private static void forgetIfRaised(PodEntity pod) {
+        Deque<Loss> losses = LOSSES.get(pod);
+        if (losses != null && (losses.isEmpty() || pod.hull() > losses.getLast().hullAfter())) {
+            LOSSES.remove(pod);
+        }
+    }
+
+    /** The pod's latest losses since its hull last rose, oldest first. */
     static List<Loss> losses(PodEntity pod) {
         Deque<Loss> losses = LOSSES.get(pod);
         return losses == null ? List.of() : List.copyOf(losses);
     }
 
     private static void log(PodEntity pod) {
-        DeepCharter.LOGGER.info(line(pod));
+        DeepCharter.LOGGER.info(line(pod, pod == taking));
         LOSSES.remove(pod);
     }
 
-    /** The log line for {@code pod}, whose hull has just run out. */
-    static String line(PodEntity pod) {
+    /** The log line for {@code pod}, whose hull has just run out, by its last loss when {@code byLastLoss}. */
+    static String line(PodEntity pod, boolean byLastLoss) {
         String serial = PodComponents.registration(pod)
                 .map(PodComponents.Registration::serial)
                 .orElse("unregistered");
         BlockPos at = pod.blockPosition();
         List<Loss> losses = losses(pod);
         String finalCause =
-                losses.isEmpty() ? UNRECORDED : losses.getLast().cause().words();
+                byLastLoss && !losses.isEmpty() ? losses.getLast().cause().words() : UNRECORDED;
         String history =
                 losses.isEmpty() ? "none" : losses.stream().map(Loss::describe).collect(Collectors.joining("; "));
         return String.format(
@@ -95,8 +121,8 @@ public final class HullLosses {
                 history);
     }
 
-    /** One run of hull loss of one cause, from {@code firstTick} to {@code lastTick} (game time). */
-    record Loss(HullCause cause, float amount, long firstTick, long lastTick) {
+    /** A run of loss of one cause from {@code firstTick} to {@code lastTick} (game time), leaving {@code hullAfter}. */
+    record Loss(HullCause cause, float amount, long firstTick, long lastTick, float hullAfter) {
         String describe() {
             long ticks = lastTick - firstTick;
             String over = ticks == 0 ? "" : String.format(Locale.ROOT, " over %.1fs", (ticks + 1) / 20.0);
