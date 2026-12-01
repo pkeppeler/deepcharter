@@ -404,13 +404,9 @@ public final class PodLining {
         return cells.stream().filter(cell -> cell.part() != Part.RING).toList();
     }
 
-    private static List<BlockPos> positions(List<Cell> cells) {
-        return cells.stream().map(Cell::pos).toList();
-    }
-
     /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
-        return positions(planned(pod, reach, true).cells());
+        return planned(pod, reach, true).cells().stream().map(Cell::pos).toList();
     }
 
     /**
