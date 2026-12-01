@@ -174,7 +174,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         # The delay: a shard sets up in about 45 s, and the gametest step and upload took 32 to 74 s (#1821's runs). Released at
         # the step's end, the shards idled up to 28 s in their own five minutes on the long one; 20 s more trims that to about 9.
-        run: tools/py tools/ci_await.py step client-compile "Compile main and client" --timeout 240 --delay 20
+        # Budget: about 20 s of setup (checkout, merge, Python) + 210 s of wait + 20 s of delay + about 5 s of teardown = 255 s of
+        # the 300 s limit, so a stalled compile ends here with ci_await.py's message, not a silent kill.
+        run: tools/py tools/ci_await.py step client-compile "Compile main and client" --timeout 210 --delay 20
 
   # The suite runs as CLIENT_SHARDS parallel jobs, each its own runner and Minecraft client. Each takes the
   # shard `i/n` of the client classes that gradle/gametest.gradle.kts picks by weight (-PclientShard), so every class
