@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded by 0131
 ---
 
 # A hand tool can brute-force a pod-only block, at a ruinous cost
+
+**Superseded by [ADR 0131](0131-hand-tools-slow-through-layer-one-stop-at-layer-two-and-dear-drills-go-deeper.md)** (#1647): no vanilla tool breaks a pod-only block at all, a pick slows through layer 1, and two dear drills cut rock below it.
 
 Amended 2026-11-25 (#858): every hand tool breaks a pod-only block, in every layer, and nothing is refused for being too weak. A diamond or better tool pays half its durability, flat; any lesser tool pays all of it and is destroyed as the block goes. This replaces the per-layer tool tags and the 0.75, 0.9 and 1.0 shares below.
 
