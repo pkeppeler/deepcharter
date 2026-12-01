@@ -24,7 +24,7 @@ public final class Directives {
 
     /**
      * Completes {@code directive} for {@code player}'s whole charter. A directive that is already done stays done. A
-     * player on no charter completes nothing: founding or joining one is the first step ({@link
+     * player on no charter completes nothing, and is told once that founding or joining one is the first step ({@link
      * HandbookProgress#JOIN_CHARTER}). A directive no chapter defines completes nothing and is logged once: a feature
      * may call this before the chapter that defines the directive exists. While the saved charters or progress are
      * unreadable this logs once and does nothing, so a gameplay callback that calls it never throws.
@@ -41,8 +41,11 @@ public final class Directives {
             }
             return;
         }
-        if (HandbookProgress.readableData(server).isEmpty()
-                || Charters.readableCharterOf(server, player.getUUID()).isEmpty()) {
+        if (HandbookProgress.readableData(server).isEmpty()) {
+            return;
+        }
+        if (Charters.readableCharterOf(server, player.getUUID()).isEmpty()) {
+            HandbookProgress.waitsOnACharter(player);
             return;
         }
         HandbookRegistry.DIRECTIVE_TRIGGER.trigger(player, directive);

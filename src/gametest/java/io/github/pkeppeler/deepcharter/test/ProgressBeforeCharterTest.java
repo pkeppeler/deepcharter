@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,9 +38,12 @@ import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -150,15 +154,35 @@ public class ProgressBeforeCharterTest {
         }
     }
 
-    /**
-     * Saves {@code directives} as {@code player}'s own, as a world from before #1585 holds them: play no longer adds
-     * any.
-     */
-    private static void savedBeforeTheGate(MinecraftServer server, ServerPlayer player, Identifier... directives) {
-        PersonalHandbookData personal = PersonalHandbookData.get(server);
-        for (Identifier directive : directives) {
-            personal.completeDirective(player.getUUID(), directive);
-        }
+    /** A saved personal store of {@code version} holding {@code directives} as {@code player}'s own. */
+    private static CompoundTag personalStore(int version, UUID player, Collection<Identifier> directives) {
+        CompoundTag entry = new CompoundTag();
+        entry.put("player", UUIDUtil.CODEC.encodeStart(NbtOps.INSTANCE, player).getOrThrow());
+        ListTag saved = new ListTag();
+        directives.forEach(directive -> saved.add(StringTag.valueOf(directive.toString())));
+        entry.put("directives", saved);
+        entry.put("notes", new ListTag());
+        ListTag players = new ListTag();
+        players.add(entry);
+        CompoundTag store = new CompoundTag();
+        store.putInt(Versioned.VERSION_KEY, version);
+        store.put("players", players);
+        return store;
+    }
+
+    private static PersonalHandbookData load(CompoundTag store) {
+        return PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, store).getOrThrow();
+    }
+
+    /** The personal store of a world saved before #1585 (version 2), holding {@code directives} as {@code player}'s own. */
+    private static PersonalHandbookData savedBeforeTheGate(ServerPlayer player, Collection<Identifier> directives) {
+        return load(personalStore(2, player.getUUID(), directives));
+    }
+
+    private static List<Identifier> chapterOneBeforeTheGate() {
+        return HandbookChaptersOneToFiveTest.chapterOneItemSteps().stream()
+                .map(Identifier::parse)
+                .toList();
     }
 
     @GameTest
@@ -263,27 +287,30 @@ public class ProgressBeforeCharterTest {
     public void foundingACharterCarriesTheFoundersSavedProgressAndNotes(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerPlayer founder = MockPlayers.join(helper, "Founder").player();
-        savedBeforeTheGate(server, founder, CUSTOM_DIRECTIVE);
-        // A vanilla criterion met on no charter now carries nothing.
-        CriteriaTriggers.SLEPT_IN_BED.trigger(founder);
-        Notes.find(founder, FIRST);
+        // Everything runs inside this one tick, so no other test sees the swapped store.
+        WorldData.with(
+                server, PersonalHandbookData.TYPE, savedBeforeTheGate(founder, List.of(CUSTOM_DIRECTIVE)), () -> {
+                    // A vanilla criterion met on no charter now carries nothing.
+                    CriteriaTriggers.SLEPT_IN_BED.trigger(founder);
+                    Notes.find(founder, FIRST);
 
-        CharterId id = found(helper, server, founder);
+                    CharterId id = found(helper, server, founder);
 
-        Set<Identifier> carried = HandbookProgressData.get(server).completed(id);
-        if (!carried.equals(Set.of(JOIN_CHARTER, CUSTOM_DIRECTIVE))) {
-            throw failure(
-                    helper,
-                    "the charter should hold the first step and the founder's saved directives, has %s",
-                    carried);
-        }
-        if (!NotesData.get(server).found(id).equals(Set.of(FIRST))) {
-            throw failure(helper, "the charter should hold the founder's Notes");
-        }
-        expectComplete(helper, server, founder, CUSTOM_DIRECTIVE, true);
-        expectAdvancement(helper, server, founder, CUSTOM_DIRECTIVE, true);
-        expectAdvancement(helper, server, founder, VANILLA_DIRECTIVE, false);
-        expectNotes(helper, server, founder, List.of(FIRST));
+                    Set<Identifier> carried = HandbookProgressData.get(server).completed(id);
+                    if (!carried.equals(Set.of(JOIN_CHARTER, CUSTOM_DIRECTIVE))) {
+                        throw failure(
+                                helper,
+                                "the charter should hold the first step and the founder's saved directives, has %s",
+                                carried);
+                    }
+                    if (!NotesData.get(server).found(id).equals(Set.of(FIRST))) {
+                        throw failure(helper, "the charter should hold the founder's Notes");
+                    }
+                    expectComplete(helper, server, founder, CUSTOM_DIRECTIVE, true);
+                    expectAdvancement(helper, server, founder, CUSTOM_DIRECTIVE, true);
+                    expectAdvancement(helper, server, founder, VANILLA_DIRECTIVE, false);
+                    expectNotes(helper, server, founder, List.of(FIRST));
+                });
         helper.succeed();
     }
 
@@ -294,24 +321,26 @@ public class ProgressBeforeCharterTest {
         ServerPlayer joiner = MockPlayers.join(helper, "Joiner").player();
         CharterId id = found(helper, server, director);
         Notes.find(director, SECOND);
-        savedBeforeTheGate(server, joiner, CUSTOM_DIRECTIVE);
-        Notes.find(joiner, FIRST);
+        // Everything runs inside this one tick, so no other test sees the swapped store.
+        WorldData.with(server, PersonalHandbookData.TYPE, savedBeforeTheGate(joiner, List.of(CUSTOM_DIRECTIVE)), () -> {
+            Notes.find(joiner, FIRST);
 
-        join(helper, server, id, director, joiner);
+            join(helper, server, id, director, joiner);
 
-        // The joiner's own progress completes none of the charter's steps, and the charter's advancements follow.
-        if (HandbookProgressData.get(server).completed(id).contains(CUSTOM_DIRECTIVE)) {
-            throw failure(helper, "a joiner's own progress must not complete the charter's step");
-        }
-        expectComplete(helper, server, joiner, CUSTOM_DIRECTIVE, false);
-        expectComplete(helper, server, director, CUSTOM_DIRECTIVE, false);
-        expectAdvancement(helper, server, joiner, CUSTOM_DIRECTIVE, false);
-        // Notes merge into the charter's, unread for the other members.
-        expectNotes(helper, server, director, List.of(FIRST, SECOND));
-        expectNotes(helper, server, joiner, List.of(FIRST, SECOND));
-        if (ReadMarks.isRead(director, FIRST)) {
-            throw failure(helper, "a Note the joiner brought is unread for the director");
-        }
+            // The joiner's own progress completes none of the charter's steps, and its advancements follow.
+            if (HandbookProgressData.get(server).completed(id).contains(CUSTOM_DIRECTIVE)) {
+                throw failure(helper, "a joiner's own progress must not complete the charter's step");
+            }
+            expectComplete(helper, server, joiner, CUSTOM_DIRECTIVE, false);
+            expectComplete(helper, server, director, CUSTOM_DIRECTIVE, false);
+            expectAdvancement(helper, server, joiner, CUSTOM_DIRECTIVE, false);
+            // Notes merge into the charter's, unread for the other members.
+            expectNotes(helper, server, director, List.of(FIRST, SECOND));
+            expectNotes(helper, server, joiner, List.of(FIRST, SECOND));
+            if (ReadMarks.isRead(director, FIRST)) {
+                throw failure(helper, "a Note the joiner brought is unread for the director");
+            }
+        });
         helper.succeed();
     }
 
@@ -321,16 +350,107 @@ public class ProgressBeforeCharterTest {
         ServerPlayer director = MockPlayers.join(helper, "Director").player();
         ServerPlayer member = MockPlayers.join(helper, "Member").player();
         CharterId id = found(helper, server, director);
-        savedBeforeTheGate(server, member, CUSTOM_DIRECTIVE);
-        join(helper, server, id, director, member);
-        Directives.fire(director, VANILLA_DIRECTIVE);
+        // Everything runs inside this one tick, so no other test sees the swapped store.
+        WorldData.with(server, PersonalHandbookData.TYPE, savedBeforeTheGate(member, List.of(CUSTOM_DIRECTIVE)), () -> {
+            join(helper, server, id, director, member);
+            Directives.fire(director, VANILLA_DIRECTIVE);
 
-        expectDone(helper, Charters.leave(server, member.getUUID()), "leaving");
+            expectDone(helper, Charters.leave(server, member.getUUID()), "leaving");
 
-        expectComplete(helper, server, member, CUSTOM_DIRECTIVE, true);
-        expectComplete(helper, server, member, VANILLA_DIRECTIVE, false);
-        expectAdvancement(helper, server, member, CUSTOM_DIRECTIVE, true);
+            expectComplete(helper, server, member, CUSTOM_DIRECTIVE, true);
+            expectComplete(helper, server, member, VANILLA_DIRECTIVE, false);
+            expectAdvancement(helper, server, member, CUSTOM_DIRECTIVE, true);
+        });
         helper.succeed();
+    }
+
+    /**
+     * A player who finished chapter 1 on no charter before #1585 keeps it finished: on no charter still, and after
+     * leaving a charter, chapter 1 does not reopen behind its new first step (ADR 0132).
+     */
+    @GameTest
+    public void chapterOneFinishedOnNoCharterBeforeTheGateStaysFinished(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer director = MockPlayers.join(helper, "Director").player();
+        ServerPlayer drifter = MockPlayers.join(helper, "Drifter").player();
+        ServerPlayer leaver = MockPlayers.join(helper, "Leaver").player();
+        List<Identifier> chapterOne = new ArrayList<>(chapterOneBeforeTheGate());
+        chapterOne.add(JOIN_CHARTER);
+        ListTag players = new ListTag();
+        for (ServerPlayer player : List.of(drifter, leaver)) {
+            players.add(personalStore(2, player.getUUID(), chapterOneBeforeTheGate())
+                    .getListOrEmpty("players")
+                    .get(0));
+        }
+        CompoundTag both = personalStore(2, drifter.getUUID(), List.of());
+        both.put("players", players);
+        CharterId id = found(helper, server, director);
+        // Everything runs inside this one tick, so no other test sees the swapped store.
+        WorldData.with(server, PersonalHandbookData.TYPE, load(both), () -> {
+            join(helper, server, id, director, leaver);
+            expectDone(helper, Charters.leave(server, leaver.getUUID()), "leaving");
+            for (ServerPlayer player : List.of(drifter, leaver)) {
+                Set<Identifier> done = HandbookProgress.completedFor(server, player.getUUID());
+                if (!done.containsAll(chapterOne)) {
+                    throw failure(
+                            helper,
+                            "%s finished chapter 1 before the gate and should still have, has %s",
+                            player.getGameProfile().name(),
+                            done);
+                }
+            }
+        });
+        helper.succeed();
+    }
+
+    /**
+     * A version 2 personal store, saved before #1585, gives the charter step to a player who finished chapter 1, and
+     * to nobody else; a store of this version that lacks it still lacks it after a reload (ADR 0132).
+     */
+    @GameTest
+    public void aVersionTwoPersonalStoreGivesTheCharterStepOnlyToAFinishedChapterOne(GameTestHelper helper) {
+        UUID finished = UUID.randomUUID();
+        UUID partway = UUID.randomUUID();
+        List<Identifier> chapterOne = chapterOneBeforeTheGate();
+        if (!load(personalStore(2, finished, chapterOne)).directives(finished).contains(JOIN_CHARTER)) {
+            throw failure(helper, "a version 2 player who finished chapter 1 should have done %s", JOIN_CHARTER);
+        }
+        if (load(personalStore(2, partway, chapterOne.subList(1, chapterOne.size())))
+                .directives(partway)
+                .contains(JOIN_CHARTER)) {
+            throw failure(helper, "a version 2 player still on chapter 1 should not have done %s", JOIN_CHARTER);
+        }
+        PersonalHandbookData current = load(personalStore(PersonalHandbookData.VERSION, finished, chapterOne));
+        Tag saved =
+                PersonalHandbookData.CODEC.encodeStart(NbtOps.INSTANCE, current).getOrThrow();
+        if (PersonalHandbookData.CODEC
+                .parse(NbtOps.INSTANCE, saved)
+                .getOrThrow()
+                .directives(finished)
+                .contains(JOIN_CHARTER)) {
+            throw failure(
+                    helper, "a reload of version %s should not give %s", PersonalHandbookData.VERSION, JOIN_CHARTER);
+        }
+        helper.succeed();
+    }
+
+    /** A deed on no charter says, once until the player logs out, that Directives wait on a charter. */
+    @GameTest(maxTicks = 40)
+    public void aDeedOnNoCharterSaysOnceThatDirectivesWaitOnACharter(GameTestHelper helper) {
+        MockPlayer loner = MockPlayers.join(helper, "Waiting");
+        Directives.fire(loner.player(), CUSTOM_DIRECTIVE);
+        CriteriaTriggers.SLEPT_IN_BED.trigger(loner.player());
+        HandbookProgress.sweep(loner.player());
+        Directives.fire(loner.player(), CUSTOM_DIRECTIVE);
+        helper.succeedWhen(() -> {
+            long said = loner.actionBarMessages().stream()
+                    .filter(line -> line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("deepcharter.handbook.waits_on_a_charter"))
+                    .count();
+            if (said != 1) {
+                throw failure(helper, "the line should show once, got %s", loner.actionBarMessages());
+            }
+        });
     }
 
     @GameTest
@@ -354,8 +474,8 @@ public class ProgressBeforeCharterTest {
     @GameTest
     public void personalProgressIsSavedWithItsVersion(GameTestHelper helper) {
         UUID player = UUID.randomUUID();
-        PersonalHandbookData data = new PersonalHandbookData();
-        data.completeDirective(player, CUSTOM_DIRECTIVE);
+        PersonalHandbookData data =
+                load(personalStore(PersonalHandbookData.VERSION, player, List.of(CUSTOM_DIRECTIVE)));
         data.addNote(player, FIRST);
 
         Tag saved =
@@ -375,32 +495,25 @@ public class ProgressBeforeCharterTest {
 
     /**
      * A version 1 personal store, saved before #1423, holds a player who finished chapter 1 on no charter: they have
-     * done the charcoal step too, so founding a charter does not carry a reopened chapter 1 into it. A store of this
-     * version that lacks the step still lacks it after a reload.
+     * done the charcoal step too, so founding a charter does not carry a reopened chapter 1 into it. A version 2 store
+     * that lacks the step still lacks it after a reload.
      */
     @GameTest
     public void aVersionOnePersonalStoreThatFinishedChapterOneHasDoneTheCharcoalStepOnce(GameTestHelper helper) {
         Identifier charcoal = Identifier.parse(HandbookChaptersOneToFiveTest.directive("welcome", "smelt_charcoal"));
         UUID player = UUID.randomUUID();
-        PersonalHandbookData data = new PersonalHandbookData();
-        HandbookChaptersOneToFiveTest.chapterOneBeforeCharcoal()
-                .forEach(directive -> data.completeDirective(player, directive));
-        CompoundTag saved = (CompoundTag)
-                PersonalHandbookData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
-
-        PersonalHandbookData current =
-                PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        if (current.directives(player).contains(charcoal)) {
-            throw failure(helper, "a reload of this version should not give %s", charcoal);
+        List<Identifier> beforeCharcoal = HandbookChaptersOneToFiveTest.chapterOneBeforeCharcoal();
+        if (load(personalStore(2, player, beforeCharcoal)).directives(player).contains(charcoal)) {
+            throw failure(helper, "a reload of version 2 should not give %s", charcoal);
         }
-        saved.putInt(Versioned.VERSION_KEY, 1);
-        PersonalHandbookData older =
-                PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        if (!older.directives(player).contains(charcoal)) {
+        PersonalHandbookData older = load(personalStore(1, player, beforeCharcoal));
+        // Then the version 2 reading: with the charcoal step, chapter 1 is finished, so the charter step follows.
+        if (!older.directives(player).containsAll(Set.of(charcoal, JOIN_CHARTER))) {
             throw failure(
                     helper,
-                    "a version 1 player who finished chapter 1 should have done %s, got %s",
+                    "a version 1 player who finished chapter 1 should have done %s and %s, got %s",
                     charcoal,
+                    JOIN_CHARTER,
                     older.directives(player));
         }
         helper.succeed();

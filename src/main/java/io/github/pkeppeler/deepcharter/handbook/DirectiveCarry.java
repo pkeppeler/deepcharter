@@ -11,7 +11,8 @@ import net.minecraft.resources.Identifier;
 /**
  * How a saved set of completed directives reaches the directives this build ships, for both stores that hold one
  * ({@link HandbookProgressData}, {@link PersonalHandbookData}): a renamed id on every load (ADR 0047), and a step added
- * to a finished chapter once, when a store of the version before it is read.
+ * to a finished chapter once, when a store of the version before it is read (ADR 0107). Chapter 1's charter step
+ * (#1585) is granted only in the personal store: a charter has always done it (ADR 0132).
  */
 final class DirectiveCarry {
     /** A directive whose id changed, by its old id: whoever completed the old one has completed the new one. */
@@ -29,6 +30,17 @@ final class DirectiveCarry {
                     welcome("smelt_iron"),
                     welcome("craft_scanner"),
                     welcome("make_light")));
+
+    /** Chapter 1 as version 2 stores knew it, before the charter step (#1585). */
+    private static final Set<Identifier> CHAPTER_ONE_BEFORE_THE_GATE = Set.of(
+            welcome("gather_wood"),
+            welcome("craft_crafting_table"),
+            welcome("craft_stone_tools"),
+            welcome("gather_scrap"),
+            welcome("smelt_charcoal"),
+            welcome("smelt_iron"),
+            welcome("craft_scanner"),
+            welcome("make_light"));
 
     private DirectiveCarry() {}
 
@@ -51,6 +63,18 @@ final class DirectiveCarry {
                 carried.add(added);
             }
         });
+        return List.copyOf(carried);
+    }
+
+    /**
+     * A version 2 personal store read as version 3: a player who finished chapter 1 on no charter before #1585 has done
+     * its new first step too, so the chapter does not reopen for them (ADR 0132).
+     */
+    static List<Identifier> beforeTheGate(List<Identifier> completed) {
+        Set<Identifier> carried = renamed(completed);
+        if (carried.containsAll(CHAPTER_ONE_BEFORE_THE_GATE)) {
+            carried.add(HandbookProgress.JOIN_CHARTER);
+        }
         return List.copyOf(carried);
     }
 
