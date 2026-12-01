@@ -1,62 +1,31 @@
 package io.github.pkeppeler.deepcharter.layer;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
+import java.util.List;
 
 /**
- * What it takes to brute-force a pod-only block with a hand tool (#858, ADR 0069), the one record of it. Any item in
- * {@code tools} does it, in any layer, in {@code breakTicks}. A tool in {@code durableTools} pays {@code durableShare}
- * of its maximum durability; any other tool is destroyed by the block, and one that cannot be damaged pays nothing.
+ * How hand tools fare against the rock with depth (#1647, ADR 0131), the one record of it: the slowdown of a vanilla
+ * tool through layer 1 ({@link HandDepth}) and the two drills that cut rock below it ({@link HandDrill}).
  *
- * @param breakTicks     ticks a tool needs for one block, whatever its enchantments, effects or footing
- * @param stopSlackTicks ticks short of {@code breakTicks} that a STOP may come and still break the block. The break
- *     time is a floor, and vanilla's own check would let a STOP through at 0.7 of it; the slack only covers the skew
- *     between the client's count and the server's. The integrated client was measured 5 ticks ahead under load, and a
- *     network or a lag spike adds more, so 20 ticks (1 s, under 2% of the floor) keeps a legitimate break from failing
- * @param tools          the item tag of what counts as a tool: pickaxes, axes, shovels, hoes, swords and spears
- * @param durableShare the share of a durable tool's maximum durability one block costs, in any layer
- * @param durableTools the item tag of the tools that survive a block: diamond and better, and what a pack adds
- * @param sparkTicks   ticks between two bursts of sparks at the face the player is grinding
- * @param soundTicks   ticks between two grinding sounds
- * @param messageTicks ticks between two refreshes of the action bar line that says the pick is burning out
- * @param doublingRows rows below layer 1's first zone over which a hand tool's break time on natural rock doubles
- *     ({@link HandDepth}, #1647)
+ * @param doublingRows rows below layer 1's first zone over which a vanilla tool's break time on natural rock doubles
+ * @param messageTicks ticks between two refreshes of the action bar line that says the rock is slowing the pick
+ * @param handDrill    the hand drill, the first tier of the ladder
+ * @param rockDrill    the rock drill, the second
  */
-public record HandBreakTuning(
-        int breakTicks,
-        int stopSlackTicks,
-        TagKey<Item> tools,
-        double durableShare,
-        TagKey<Item> durableTools,
-        int sparkTicks,
-        int soundTicks,
-        int messageTicks,
-        int doublingRows) {
+public record HandBreakTuning(int doublingRows, int messageTicks, DrillTier handDrill, DrillTier rockDrill) {
+    /**
+     * The user's numbers of 2026-12-01 (#1647). The first zone of layer 1 is untouched; 24 rows a doubling puts its
+     * floor at vanilla speed, the Stone Benches' floor at 6.3x and the last row of rock above layer 1's crust, 125 rows
+     * down, at 37x (an iron pick: 14 s a rock, 28 s an ore).
+     */
     public static final HandBreakTuning DEFAULT =
-            new HandBreakTuning(1200, 20, tool("hand_break/tools"), 0.5, tool("hand_break/durable"), 4, 10, 40, 24);
+            new HandBreakTuning(24, 40, new DrillTier(400, List.of(30, 160)), new DrillTier(800, List.of(20, 80, 200)));
 
     public HandBreakTuning {
-        if (breakTicks < 2) {
-            throw new IllegalArgumentException("breakTicks must be at least 2, got " + breakTicks);
-        }
-        if (stopSlackTicks < 0 || stopSlackTicks >= breakTicks) {
-            throw new IllegalArgumentException("stopSlackTicks must be in [0, breakTicks), got " + stopSlackTicks);
-        }
-        if (durableShare <= 0 || durableShare > 1) {
-            throw new IllegalArgumentException("durableShare must be in (0, 1], got " + durableShare);
-        }
-        if (sparkTicks < 1 || soundTicks < 1 || messageTicks < 1) {
-            throw new IllegalArgumentException("the effect cadences must be at least 1 tick");
-        }
         if (doublingRows < 1) {
             throw new IllegalArgumentException("doublingRows must be at least 1, got " + doublingRows);
         }
-    }
-
-    private static TagKey<Item> tool(String path) {
-        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
+        if (messageTicks < 1) {
+            throw new IllegalArgumentException("messageTicks must be at least 1, got " + messageTicks);
+        }
     }
 }

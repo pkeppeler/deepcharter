@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.HandDepth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -12,15 +14,22 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,6 +45,8 @@ public class HandDepthTest {
     private static final int Z = 41300;
     private static final int X_PIN = 41300;
     private static final int X_DEEPER = 41400;
+    private static final int X_BOTTOM = 41500;
+    private static final int X_TOLD = 41600;
 
     /** An iron pick (speed 6) on ore, hardness 3: 6 / 3 / 30 a tick, so 15 ticks. */
     private static final int IRON_ON_ORE_TICKS = 15;
@@ -130,6 +141,88 @@ public class HandDepthTest {
                         "an iron pick takes %d ticks on rock %d rows below the first zone, expected twice 7.5",
                         rock,
                         doubling);
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * At the last row of rock above layer 1's crust, 125 rows below the first zone, an iron pick is about 37 times
+     * slower: 278 ticks (14 s) a rock, which makes hand mining pointless there. Efficiency V and Haste II do not help.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void atLayerOnesLastRowAPickIsPointlessAndEfficiencyDoesNotHelp(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int lastRow = TestLayers.band(level, 1).minY() + CampaignBands.crustRows();
+        int rows = HandDepth.firstZoneFloor(TestLayers.band(level, 1)) - lastRow;
+        int expected = ticks((float) (6.0 / 1.5 / 30 / Math.pow(2, rows / 24.0)));
+        Rig rig = rig(helper, X_BOTTOM, lastRow, "hd-bottom");
+        boolean[] ready = {false};
+        FarChunks.awaitEntityTicking(helper, rig.level, rig.cell, () -> ready[0] = true);
+        TestTicks.each(helper, () -> {
+            if (!ready[0] || !rig.player().onGround()) {
+                return;
+            }
+            int plain = ticksAt(rig, LayerBlocks.GREEN_SHALE.defaultBlockState());
+            if (Math.abs(plain - expected) > 1 || plain < 20 * 12) {
+                throw failure(
+                        helper,
+                        "an iron pick takes %d ticks %d rows down, expected %d (over 12 s)",
+                        plain,
+                        rows,
+                        expected);
+            }
+            ItemStack tuned = new ItemStack(Items.IRON_PICKAXE);
+            tuned.enchant(
+                    rig.level
+                            .registryAccess()
+                            .lookupOrThrow(Registries.ENCHANTMENT)
+                            .getOrThrow(Enchantments.EFFICIENCY),
+                    5);
+            rig.player().setItemInHand(InteractionHand.MAIN_HAND, tuned);
+            rig.player().addEffect(new MobEffectInstance(MobEffects.HASTE, MobEffectInstance.INFINITE_DURATION, 1));
+            int boosted = ticksAt(rig, LayerBlocks.GREEN_SHALE.defaultBlockState());
+            rig.player().removeAllEffects();
+            if (boosted != plain) {
+                throw failure(
+                        helper, "Efficiency V and Haste II made it %d ticks, not the plain pick's %d", boosted, plain);
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The first swing at slowed rock says why in chat, once a session, and the action bar says how much slower: two
+     * times, one doubling down.
+     */
+    @GameTest
+    public void theFirstSlowedSwingSaysWhyAndTheActionBarSaysHowMuch(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int doubling = LayerTuning.DEFAULT.handBreak().doublingRows();
+        int y = HandDepth.firstZoneFloor(TestLayers.band(level, 1)) - doubling;
+        Rig rig = rig(helper, X_TOLD, y, "hd-told");
+        rig.level.setBlock(rig.cell, LayerBlocks.HARDPAN.defaultBlockState(), 3);
+        for (int i = 0; i < 3; i++) {
+            AttackBlockCallback.EVENT
+                    .invoker()
+                    .interact(rig.player(), rig.level, InteractionHand.MAIN_HAND, rig.cell, Direction.UP);
+        }
+        // The mock reads its chat on its own tick, so a line shows a tick or two later.
+        helper.runAfterDelay(3, () -> {
+            long told = rig.mock.chatMessages().stream()
+                    .filter(m -> m.getContents() instanceof TranslatableContents t
+                            && t.getKey().equals(HandBreak.HARDENING_KEY))
+                    .count();
+            if (told != 1) {
+                throw failure(helper, "the hardening line came %d times, expected once", told);
+            }
+            boolean bar = rig.mock.actionBarMessages().stream()
+                    .anyMatch(m -> m.getContents() instanceof TranslatableContents t
+                            && t.getKey().equals(HandBreak.SLOWED_KEY)
+                            && t.getArgs().length == 1
+                            && String.valueOf(t.getArgs()[0]).equals("2"));
+            if (!bar) {
+                throw failure(helper, "the action bar never said 2x slower: %s", rig.mock.actionBarMessages());
             }
             helper.succeed();
         });

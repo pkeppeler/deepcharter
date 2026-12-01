@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
-import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.HandBreakChecks;
@@ -26,24 +25,22 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * Client GameTests for #858 (ADR 0069), in two classes, {@link HandBreakClientTest} and {@link
- * HandBreakIronClientTest}, so that neither outruns a CI shard (#1574): the real client mines pod-only crust as the
- * attack button does, and the client
- * and the server agree. A diamond pick breaks the block on both sides, with no ghost break and no block that comes
- * back, and so does an iron pick, which the block destroys as it goes; a bare hand breaks it on neither, however long
- * it swings.
+ * Client GameTests for the hand rule (#1647, ADR 0131), in two classes, {@link HandBreakClientTest} and {@link
+ * HandBreakIronClientTest}, so that neither outruns a CI shard (#1574): the real client mines as the attack button
+ * does, and the client and the server agree. A pick at layer 2 rock makes no crack and breaks nothing on either side;
+ * a hand drill cuts it in its 8 s; an iron pick in the Stone Benches is slowed on both sides alike, with no ghost
+ * break and no block that comes back.
  */
 abstract class HandBreakCases implements FabricClientGameTest {
     static final int X = 9300;
     static final int Z = 9300;
-    /** The break time is 1200 ticks; the margin covers the tick the client starts on and the one it sends STOP on. */
-    static final int BITING_LIMIT_TICKS = 1500;
 
     /** The ticks after which a tool must have moved the client's progress: the pin is the only miner. */
     static final int PROGRESS_TICKS = 40;
 
-    static final int BARE_HAND_TICKS = 160;
-    static final int MIDWAY_TICKS = 600;
+    /** How long a refused tool swings, past any break time it could have had. */
+    static final int REFUSED_TICKS = 160;
+
     static final int SETTLE_TICKS = 40;
 
     /**
@@ -66,20 +63,20 @@ abstract class HandBreakCases implements FabricClientGameTest {
     abstract void cases(ClientGameTestContext context, TwoPlayerServer two);
 
     /**
-     * A room in {@code layer} at column {@code x} with a crust block in front of the real player, who holds nothing
-     * yet. Returns the crust's position.
+     * A room in {@code layer} at column {@code x}, its floor {@code localY} up the layer, with {@code block} in front
+     * of the real player, who holds nothing yet. Returns the block's position.
      */
-    static BlockPos prepare(TwoPlayerServer two, int layer, int x) {
+    static BlockPos prepare(TwoPlayerServer two, int layer, int x, int localY, Block block) {
         return two.server().computeOnServer(server -> {
             ServerLevel level = TestLayers.level(server, layer);
-            BlockPos floor = TestLayers.pos(layer, x, 80, Z);
+            BlockPos floor = TestLayers.pos(layer, x, localY, Z);
             RoomCarver.carve(level, x - 4, x + 4, floor.getY() - 3, floor.getY(), Z - 5, Z + 5, Blocks.STONE);
             RoomCarver.carve(level, x - 4, x + 4, floor.getY() + 1, floor.getY() + 6, Z - 5, Z + 5, Blocks.AIR);
             BlockPos target = floor.offset(0, 2, -2);
-            level.setBlock(target, LayerBlocks.BREACH_CRUST.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(target, block.defaultBlockState(), Block.UPDATE_ALL);
             ServerPlayer player = realPlayer(server);
             player.setGameMode(GameType.SURVIVAL);
-            // Facing north, at the crust: a teleport that reaches the client after the test aims must not turn the
+            // Facing north, at the block: a teleport that reaches the client after the test aims must not turn the
             // player away.
             player.teleportTo(level, x + 0.5, floor.getY() + 1, Z + 0.5, Set.of(), 180, 0, true);
             return target;
@@ -96,38 +93,44 @@ abstract class HandBreakCases implements FabricClientGameTest {
      * only miner, nothing steps the game mode here). Returns the ticks until the client saw the block gone, or {@code
      * limit} when it never did; when {@code expectBreak} the block must go.
      */
-    static int mine(ClientGameTestContext context, BlockPos target, int limit, boolean bites, boolean expectBreak) {
+    static int mine(
+            ClientGameTestContext context,
+            BlockPos target,
+            Block block,
+            int limit,
+            boolean bites,
+            boolean expectBreak) {
         float start = HandBreakChecks.clientProgress(context);
         for (int tick = 0; tick < limit; tick++) {
             if (bites && tick == PROGRESS_TICKS) {
                 HandBreakChecks.requireProgressedFrom(context, start, tick);
             }
             context.waitTicks(1); // tick-wait: the mining is one step a tick
-            if (!clientHolds(context, target)) {
+            if (!clientHolds(context, target, block)) {
                 return tick;
             }
         }
-        require(!expectBreak, "the client never broke the crust in " + limit + " ticks");
+        require(!expectBreak, "the client never broke " + block + " in " + limit + " ticks");
         return limit;
     }
 
     /**
-     * Waits for the client to hold the crust the server placed: a block set on the server reaches the client a few
+     * Waits for the client to hold the block the server placed: a block set on the server reaches the client a few
      * ticks later, and a new layer is a new level.
      */
-    static void awaitCrust(ClientGameTestContext context, BlockPos target) {
+    static void awaitBlock(ClientGameTestContext context, BlockPos target, Block block) {
         ClientWait.until(
                 context,
-                "the crust at " + target.toShortString() + " in the client's level",
+                block + " at " + target.toShortString() + " in the client's level",
                 client -> client.level != null
-                        && client.level.getBlockState(target).is(LayerBlocks.BREACH_CRUST)
+                        && client.level.getBlockState(target).is(block)
                         && client.player != null
                         && client.player.blockPosition().distSqr(target) < 36);
         context.getInput().lookAt(target);
-        // The crosshair, which the game's own mining follows, must be on the crust before anything is mined.
+        // The crosshair, which the game's own mining follows, must be on the block before anything is mined.
         ClientWait.until(
                 context,
-                "the crosshair on the crust at " + target.toShortString(),
+                "the crosshair on the block at " + target.toShortString(),
                 client -> client.hitResult instanceof BlockHitResult hit
                         && hit.getBlockPos().equals(target),
                 client -> "the crosshair is " + client.hitResult
@@ -155,17 +158,39 @@ abstract class HandBreakCases implements FabricClientGameTest {
                                 + ", player at " + client.player.blockPosition().toShortString());
     }
 
-    static boolean clientHolds(ClientGameTestContext context, BlockPos target) {
+    static boolean clientHolds(ClientGameTestContext context, BlockPos target, Block block) {
         return context.computeOnClient(client -> {
             ClientLevel level = Objects.requireNonNull(client.level, "the client has no level");
-            return level.getBlockState(target).is(LayerBlocks.BREACH_CRUST);
+            return level.getBlockState(target).is(block);
         });
     }
 
-    static boolean serverHolds(TwoPlayerServer two, int layer, BlockPos target) {
+    static boolean serverHolds(TwoPlayerServer two, int layer, BlockPos target, Block block) {
         return two.server()
                 .computeOnServer(server ->
-                        TestLayers.level(server, layer).getBlockState(target).is(LayerBlocks.BREACH_CRUST));
+                        TestLayers.level(server, layer).getBlockState(target).is(block));
+    }
+
+    /** Fails unless {@code block} stands on both sides for {@link #SETTLE_TICKS} more ticks. */
+    static void requireStands(
+            ClientGameTestContext context, TwoPlayerServer two, int layer, BlockPos target, Block block, String what) {
+        for (int tick = 0; tick < SETTLE_TICKS; tick++) {
+            context.waitTicks(1); // tick-wait: a ghost break shows within a few ticks
+            require(
+                    clientHolds(context, target, block),
+                    what + " broke on the client: " + clientFacts(context, target));
+        }
+        require(serverHolds(two, layer, target, block), what + " broke on the server");
+    }
+
+    /** Fails unless {@code block} stays gone on both sides for {@link #SETTLE_TICKS} more ticks: no ghost break. */
+    static void requireGone(
+            ClientGameTestContext context, TwoPlayerServer two, int layer, BlockPos target, Block block, String what) {
+        for (int tick = 0; tick < SETTLE_TICKS; tick++) {
+            context.waitTicks(1); // tick-wait: the server's correction of a ghost break arrives within a few ticks
+            require(!clientHolds(context, target, block), what + ": the block came back on the client (a ghost break)");
+        }
+        require(!serverHolds(two, layer, target, block), what + ": the client broke it but the server still has it");
     }
 
     /**

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.pod.TetherItem;
 import java.util.EnumMap;
 import java.util.Map;
@@ -11,9 +12,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -23,6 +27,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  * repair station's actions.
  */
 public final class RepairRegistry {
+    /** Nothing repairs a drill at an anvil: a worn one is bought again. Before the items, which read it. */
+    private static final TagKey<Item> NO_REPAIR =
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "repairs_nothing"));
+
     private static final Map<Consumable, Item> ITEMS = new EnumMap<>(Consumable.class);
 
     static {
@@ -84,10 +92,27 @@ public final class RepairRegistry {
         return switch (consumable) {
             case TETHER -> new TetherItem(properties);
             case BOLT_DRIVER -> new BoltDriverItem(properties);
+            case HAND_DRILL -> drill(HandDrill.HAND_DRILL, properties);
+            case ROCK_DRILL -> drill(HandDrill.ROCK_DRILL, properties);
             // enum-default: only item()'s TOOL arm calls this, so a new tool needs its own arm and the throw refuses
             // any other member at registration
             default -> throw new IllegalStateException(consumable + " is not a tool");
         };
+    }
+
+    /**
+     * A drill is a pickaxe to everything but the rock ({@code HandBreak} sets its speed there): iron's speed, drops and
+     * damage, and its tier's uses as durability, one a block.
+     */
+    private static Item drill(HandDrill drill, Item.Properties properties) {
+        ToolMaterial material = new ToolMaterial(
+                BlockTags.INCORRECT_FOR_IRON_TOOL,
+                drill.tier().uses(),
+                ToolMaterial.IRON.speed(),
+                ToolMaterial.IRON.attackDamageBonus(),
+                ToolMaterial.IRON.enchantmentValue(),
+                NO_REPAIR);
+        return new Item(properties.pickaxe(material, 1.0F, -2.8F));
     }
 
     public static void register() {

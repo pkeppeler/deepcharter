@@ -4,18 +4,19 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Rock hardens with depth for a hand tool (#1647): through layer 1, natural rock breaks slower by hand the deeper it
- * lies, so hand mining becomes pointless before layer 2, where a vanilla tool cannot bite at all ({@link HandBreak}).
- * The pod drill never reads this.
+ * Rock hardens with depth for a hand tool (#1647, ADR 0131): through layer 1, natural rock breaks slower by hand the
+ * deeper it lies, so hand mining becomes pointless before layer 2, where a vanilla tool cannot bite at all
+ * ({@link HandBreak}). The pod drill never reads this, and a drill ({@link HandDrill}) keeps its own flat speed.
  *
  * <p>The first zone of layer 1, the Topsoil Claims, is untouched: an iron pick mines it at vanilla speed all the way to
  * its floor (the user's rule of 2026-12-01). Below it, the break time grows by {@code 2^(rows / doublingRows)}, with
- * {@code rows} counted down from the zone's floor. Like {@link HandBreak} it reads only the level, so the client
- * predicts the same progress the server checks.
+ * {@code rows} counted down from the zone's floor, and Efficiency and Haste no longer count: only the tool's own speed
+ * does. Like {@link HandBreak} it reads only the level, so the client predicts the same progress the server checks.
  */
 public final class HandDepth {
     private HandDepth() {}
@@ -32,6 +33,20 @@ public final class HandDepth {
                 .map(rows -> Math.pow(
                         2.0, rows / (double) LayerTuning.DEFAULT.handBreak().doublingRows()))
                 .orElse(1.0);
+    }
+
+    /**
+     * The destroy progress a tick of {@code player}'s held tool on {@code state} before the slowdown: vanilla's, but
+     * from the tool's own speed alone, so Efficiency, Haste, Mining Fatigue, water and footing do not count (as ADR
+     * 0069 ruled for a pod-only block).
+     */
+    public static float baseProgress(Player player, Level level, BlockPos pos, BlockState state) {
+        float hardness = state.getDestroySpeed(level, pos);
+        if (hardness <= 0.0F) {
+            return hardness == 0.0F ? 1.0F : 0.0F;
+        }
+        float speed = player.getMainHandItem().getDestroySpeed(state);
+        return speed / hardness / (player.hasCorrectToolForDrops(state) ? 30.0F : 100.0F);
     }
 
     /**

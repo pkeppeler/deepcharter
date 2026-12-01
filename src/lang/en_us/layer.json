@@ -31,11 +31,14 @@
   "deepcharter.layer.grain_skates": "The drill skates on the grain. It only cuts down.",
   "deepcharter.layer.grain_squeeze_foot": "The grain closes on you. Get off the crust.",
   "deepcharter.layer.grain_squeeze_pod": "The grain closes on the hull. Keep moving.",
-  "deepcharter.layer.pod_only.burning": "Pod drill only: your pick is burning out",
-  "deepcharter.layer.pod_only.cannot_bite": "This item cannot do this at all. A pod drill is the way through. A pick could grind through, but it would burn itself out doing it.",
-  "deepcharter.layer.pod_only.destroying": "Pod drill only: this will destroy your pick",
-  "deepcharter.layer.pod_only.first_try": "A pod drill is the way through this. A pick can grind through it, but the pick burns itself out doing it.",
+  "deepcharter.layer.hand.beyond_drill": "This rock is below your drill's reach. A better drill from the repair station goes deeper; a pod drills it.",
+  "deepcharter.layer.hand.hardening": "The rock hardens below the Topsoil Claims: a pick slows the deeper you dig, and stops at layer 2. A pod drill does not slow.",
+  "deepcharter.layer.hand.slowed": "Hard rock: %sx slower by hand",
+  "deepcharter.layer.hand.too_hard": "Rock this deep is too hard for any pick. A hand drill from the repair station cuts layer 2 rock, slowly; the Mole drills it.",
+  "deepcharter.layer.pod_only.refused": "No hand tool cuts this, not even a drill. A pod's drill or a charge is the way through.",
+  "hint.deepcharter.beyond_drill": "Below this drill's reach",
   "hint.deepcharter.pod_drill_only": "Pod drill only",
-  "hint.deepcharter.pod_drill_only_burns": "Pod drill only: your pick would burn out",
-  "hint.deepcharter.pod_drill_only_destroys": "Pod drill only: this will destroy your pick"
+  "hint.deepcharter.too_hard_by_hand": "Too hard by hand: hand drill or pod",
+  "tooltip.deepcharter.hand_drill.not_crust": "Not crust or Company rock",
+  "tooltip.deepcharter.hand_drill.reach": "Cuts rock down to layer %s"
 }

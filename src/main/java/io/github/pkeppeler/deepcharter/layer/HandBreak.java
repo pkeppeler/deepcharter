@@ -3,8 +3,9 @@ package io.github.pkeppeler.deepcharter.layer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -13,82 +14,79 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The one rule for pod-only blocks (ADR 0069): the breach crust, the grained crust that takes its place at a seam or a
- * decoy (#1022), Company rock ({@code deepcharter:undiggable}) and the rock of layer 2 and below
- * ({@code deepcharter:deep_rock}, which includes {@code #c:ores}). A pod drill or a charge removes them directly and
- * never meets this. Any hand tool may brute-force one at a ruinous cost ({@link HandBreakCost}): 60 s a block, then
- * half the durability of a diamond or better tool, or the whole of a lesser one, which is destroyed as the block goes.
+ * The one rule for what a hand breaks with depth (#1647, ADR 0131, which supersedes ADR 0069's brute force).
  *
- * <p>This class holds what both sides must agree on, so it runs on the client as well: the predicate, the layer a block
- * counts as, what a tool costs, the destroy progress (read by the client's prediction and by the server's check through
- * {@code BlockStateBaseMixin}, so the client never predicts a break the server refuses) and the swing callback.
- * Creative players are exempt from all of it.
+ * <ul>
+ *   <li>Pod-only blocks: the breach crust, the grained crust (#1022), Company rock ({@code deepcharter:undiggable})
+ *       and the rock of layer 2 and below ({@code deepcharter:deep_rock}, which includes {@code #c:ores}). No vanilla
+ *       tool breaks one, however good: it makes no progress, and the game says why.</li>
+ *   <li>A drill ({@link HandDrill}) cuts natural rock in its reach at its flat speed, in layer 1 too, and is refused
+ *       below it. No drill cuts the crusts or Company rock.</li>
+ *   <li>Natural rock in layer 1 below its first zone breaks slower by hand with depth ({@link HandDepth}).</li>
+ * </ul>
+ *
+ * <p>A pod drill or a charge removes blocks directly and never meets this. It reads only the level, so it runs on the
+ * client as well: {@code BlockStateBaseMixin} gives both sides the same progress, so the client never predicts a break
+ * the server refuses. Creative players are exempt from all of it.
  */
 public final class HandBreak {
-    /** Rock below layer 1 is pod-only; {@code #c:ores} is part of it. */
+    /** Rock below layer 1 is pod-only for a vanilla tool; {@code #c:ores} is part of it. */
     private static final TagKey<Block> DEEP_ROCK =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "deep_rock"));
 
-    /** What brute-forcing a block costs the tool that does it. */
-    public enum Wear {
-        /** Not a tool (a bare hand, a stick, a fishing rod): it makes no progress and cannot break the block. */
-        NONE,
-        /**
-         * A tool that cannot be damaged (Unbreakable): it breaks the block and pays nothing, as nothing can wear it.
-         */
-        FREE,
-        /** A diamond or better tool, in {@code deepcharter:hand_break/durable}: a share of its durability. */
-        SHARE,
-        /** Any other tool: all of its durability, spent so that it is destroyed as the block goes. */
-        DESTROYED
-    }
+    /** The line for a crust or Company rock, which no hand tool cuts. */
+    public static final String POD_ONLY_KEY = "deepcharter.layer.pod_only.refused";
+    /** The line for rock below layer 1 and a tool that is no drill. */
+    public static final String TOO_HARD_KEY = "deepcharter.layer.hand.too_hard";
+    /** The line for rock below a drill's reach. */
+    public static final String BEYOND_DRILL_KEY = "deepcharter.layer.hand.beyond_drill";
+    /** The line for the first swing at rock that slows a hand tool. */
+    public static final String HARDENING_KEY = "deepcharter.layer.hand.hardening";
+    /** The action bar line while a hand tool mines rock that slows it; its argument is the slowdown. */
+    public static final String SLOWED_KEY = "deepcharter.layer.hand.slowed";
 
-    private static final String FIRST_TRY_KEY = "deepcharter.layer.pod_only.first_try";
-    /**
-     * The line for a held item that is no tool; the client says it too, for a swing it refuses before the server hears
-     * of it.
-     */
-    public static final String CANNOT_BITE_KEY = "deepcharter.layer.pod_only.cannot_bite";
-
-    /** Players the server has told each line, for this session and not saved: it forgets one on disconnect. */
-    private static final Set<UUID> TOLD_FIRST_TRY = ConcurrentHashMap.newKeySet();
-
-    private static final Set<UUID> TOLD_CANNOT_BITE = ConcurrentHashMap.newKeySet();
+    /** Players the server has told each line, for this session and not saved: it forgets them on disconnect. */
+    private static final Set<String> TOLD = ConcurrentHashMap.newKeySet();
 
     private HandBreak() {}
 
     public static void init() {
-        // The server's refusal of a swing with no tool is the backstop; the client refuses it first, in
-        // HandBreakClient, so no crack starts.
+        // The client refuses a swing first (HandBreakClient), so no crack starts; this is the server's copy, and the
+        // one that says the line for a slowed pick, which the client lets through.
         AttackBlockCallback.EVENT.register(HandBreak::onSwing);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            TOLD_FIRST_TRY.remove(handler.getPlayer().getUUID());
-            TOLD_CANNOT_BITE.remove(handler.getPlayer().getUUID());
+            String prefix = handler.getPlayer().getUUID() + "/";
+            TOLD.removeIf(told -> told.startsWith(prefix));
         });
     }
 
     /**
-     * True for a block a hand cannot break at the speed of a hand: crust, Company rock, and deep rock below layer 1. It
-     * reads only the level, so it works on the client.
+     * True for a block no vanilla hand tool breaks: crust, Company rock, and deep rock below layer 1. It reads only the
+     * level, so it works on the client.
      */
     public static boolean isPodOnly(Level level, BlockPos pos, BlockState state) {
         // Picking through a grained floor would skip the breach as surely as picking through breach crust.
-        if (state.is(LayerBlocks.BREACH_CRUST)
-                || state.is(LayerBlocks.GRAINED_CRUST)
-                || state.is(HazardBlocks.UNDIGGABLE)) {
+        if (neverByHand(state)) {
             return true;
         }
         return state.is(DEEP_ROCK) && layerOf(level, pos) > 1;
+    }
+
+    /** The crusts and Company rock: no hand tool of any tier cuts them. */
+    private static boolean neverByHand(BlockState state) {
+        return state.is(LayerBlocks.BREACH_CRUST)
+                || state.is(LayerBlocks.GRAINED_CRUST)
+                || state.is(HazardBlocks.UNDIGGABLE);
     }
 
     /**
@@ -99,17 +97,15 @@ public final class HandBreak {
     }
 
     /**
-     * The layer a block counts as, which decides whether rock is pod-only (below layer 1) and nothing else: the rule is
-     * the same in every layer. The crust counts as the layer whose floor it is. Unbuilt depth of the campaign world
-     * counts as the layer below the last one built; the surface and a level outside the chain (the Nether, the End, a
-     * dimension type given inline) count as layer 1. It never throws.
+     * The layer a block counts as, which decides whether rock is pod-only (below layer 1) and how a drill fares. The
+     * crust counts as the layer whose floor it is. Unbuilt depth of the campaign world counts as the layer below the
+     * last one built; the surface and a level outside the chain (the Nether, the End, a dimension type given inline)
+     * count as layer 1. It never throws.
      */
     public static int layerOf(Level level, BlockPos pos) {
         // A dimension type a data pack gives inline has no key, which LayerChain rejects: such a level is outside
         // the chain.
-        if (!level.dimension().equals(Level.OVERWORLD)
-                && !LayerChain.isCampaign(level)
-                && level.dimensionTypeRegistration().unwrapKey().isEmpty()) {
+        if (outsideChain(level)) {
             return 1;
         }
         return LayerChain.layerAt(level, pos.getY())
@@ -117,65 +113,114 @@ public final class HandBreak {
                 .orElseGet(() -> unbuiltDepth(level, pos) ? CampaignBands.lastLayer() + 1 : 1);
     }
 
+    private static boolean outsideChain(Level level) {
+        return !level.dimension().equals(Level.OVERWORLD)
+                && !LayerChain.isCampaign(level)
+                && level.dimensionTypeRegistration().unwrapKey().isEmpty();
+    }
+
+    /** The layer of rock a drill reads at {@code pos}: empty on the surface and outside the chain, where it is a pick. */
+    private static OptionalInt drillLayer(Level level, BlockPos pos) {
+        if (outsideChain(level)) {
+            return OptionalInt.empty();
+        }
+        Optional<Band> band = LayerChain.layerAt(level, pos.getY());
+        if (band.isPresent()) {
+            return OptionalInt.of(band.get().layer());
+        }
+        return unbuiltDepth(level, pos) ? OptionalInt.of(CampaignBands.lastLayer() + 1) : OptionalInt.empty();
+    }
+
     private static boolean unbuiltDepth(Level level, BlockPos pos) {
         return LayerChain.isCampaign(level)
                 && pos.getY() < CampaignBands.layer(CampaignBands.lastLayer()).minY();
     }
 
-    /** True when {@code tool} is in the tool tag, and so can brute-force a pod-only block in any layer. */
-    public static boolean isTool(ItemStack tool) {
-        return tool.is(LayerTuning.DEFAULT.handBreak().tools());
+    /**
+     * The destroy progress the rule sets for {@code player} on {@code state}, or empty to leave vanilla's: a drill's
+     * flat speed on natural rock of a layer (none past its reach), none for a pod-only block, and a slowed pick on
+     * layer 1 rock below its first zone.
+     */
+    public static Optional<Float> progress(Player player, Level level, BlockPos pos, BlockState state) {
+        if (player.isCreative()) {
+            return Optional.empty();
+        }
+        Optional<HandDrill> drill = HandDrill.of(player.getMainHandItem());
+        if (drill.isPresent() && state.is(DEEP_ROCK) && !neverByHand(state)) {
+            OptionalInt layer = drillLayer(level, pos);
+            if (layer.isPresent()) {
+                return Optional.of(
+                        drill.get().reaches(layer.getAsInt())
+                                ? 1.0F / drill.get().ticksIn(layer.getAsInt())
+                                : 0.0F);
+            }
+        }
+        if (isPodOnly(level, pos, state)) {
+            return Optional.of(0.0F);
+        }
+        double slowdown = HandDepth.slowdown(level, pos, state);
+        if (slowdown > 1.0) {
+            return Optional.of((float) (HandDepth.baseProgress(player, level, pos, state) / slowdown));
+        }
+        return Optional.empty();
     }
 
-    /** What brute-forcing a block costs {@code tool}, whatever the layer. */
-    public static Wear wearOf(ItemStack tool) {
-        if (!isTool(tool)) {
-            return Wear.NONE;
+    /** True when the rule stops {@code player} breaking {@code state} at all. */
+    public static boolean refuses(Player player, Level level, BlockPos pos, BlockState state) {
+        return progress(player, level, pos, state)
+                .filter(progress -> progress == 0.0F)
+                .isPresent();
+    }
+
+    /** The line that says why {@code player} cannot break {@code state}, or empty when they can. */
+    public static Optional<String> refusalKey(Player player, Level level, BlockPos pos, BlockState state) {
+        if (!refuses(player, level, pos, state)) {
+            return Optional.empty();
         }
-        // An Unbreakable tool is not damageable, so there is nothing to spend: it breaks the block for free.
-        if (!tool.isDamageableItem()) {
-            return Wear.FREE;
+        if (neverByHand(state)) {
+            return Optional.of(POD_ONLY_KEY);
         }
-        return tool.is(LayerTuning.DEFAULT.handBreak().durableTools()) ? Wear.SHARE : Wear.DESTROYED;
+        return Optional.of(HandDrill.of(player.getMainHandItem()).isPresent() ? BEYOND_DRILL_KEY : TOO_HARD_KEY);
+    }
+
+    /** True when {@code player} mines {@code state} slower than vanilla because of depth: a pick, not a drill. */
+    public static boolean slowed(Player player, Level level, BlockPos pos, BlockState state) {
+        return !player.isCreative()
+                && HandDrill.of(player.getMainHandItem()).isEmpty()
+                && HandDepth.slowdown(level, pos, state) > 1.0;
+    }
+
+    /** The action bar line for a pick slowed by {@code slowdown}, rounded to a whole number of times. */
+    public static Component slowedLine(double slowdown) {
+        return Component.translatable(SLOWED_KEY, Math.round(slowdown));
     }
 
     /**
-     * The destroy progress of a pod-only block for a player under the rule: one tick's share of {@code breakTicks}
-     * whatever the tool, the layer, the enchantments, effects or footing, for a tool, and none for any other item.
+     * Says {@code key} to {@code player} once a session on whichever side runs it; the client keeps its own set
+     * ({@code HandBreakClient}).
      */
-    public static float progress(Player player) {
-        return isTool(player.getMainHandItem())
-                ? 1.0F / LayerTuning.DEFAULT.handBreak().breakTicks()
-                : 0.0F;
-    }
-
-    /**
-     * True when {@code now} is the stack {@code began} was, worn down: the same item and components but for the
-     * damage. The client uses it to go on mining while the server wears the pick, which vanilla would take for a new
-     * tool and restart.
-     */
-    public static boolean sameButWorn(ItemStack began, ItemStack now) {
-        if (!ItemStack.isSameItem(began, now)) {
-            return false;
+    private static void tellOnce(ServerPlayer player, String key) {
+        if (TOLD.add(player.getUUID() + "/" + key)) {
+            player.sendSystemMessage(Component.translatable(key));
         }
-        ItemStack unworn = began.copy();
-        unworn.setDamageValue(0);
-        ItemStack other = now.copy();
-        other.setDamageValue(0);
-        return ItemStack.isSameItemSameComponents(unworn, other);
     }
 
     private static InteractionResult onSwing(
             Player player, Level level, InteractionHand hand, BlockPos pos, Direction direction) {
-        // The client decides for itself (HandBreakClient): its swing is only ever sent with a tool in hand.
-        if (level.isClientSide() || !governs(player, level, pos, level.getBlockState(pos))) {
+        if (level.isClientSide() || !(player instanceof ServerPlayer server)) {
             return InteractionResult.PASS;
         }
-        boolean tool = isTool(player.getMainHandItem());
-        Set<UUID> told = tool ? TOLD_FIRST_TRY : TOLD_CANNOT_BITE;
-        if (told.add(player.getUUID())) {
-            player.sendSystemMessage(Component.translatable(tool ? FIRST_TRY_KEY : CANNOT_BITE_KEY));
+        BlockState state = level.getBlockState(pos);
+        Optional<String> refusal = refusalKey(player, level, pos, state);
+        if (refusal.isPresent()) {
+            tellOnce(server, refusal.get());
+            return InteractionResult.FAIL;
         }
-        return tool ? InteractionResult.PASS : InteractionResult.FAIL;
+        if (slowed(player, level, pos, state)) {
+            tellOnce(server, HARDENING_KEY);
+            // action-bar: deepcharter.layer.hand.slowed
+            server.sendOverlayMessage(slowedLine(HandDepth.slowdown(level, pos, state)));
+        }
+        return InteractionResult.PASS;
     }
 }

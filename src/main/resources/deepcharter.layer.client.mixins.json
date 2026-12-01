@@ -9,8 +9,7 @@
     "ClientPacketListenerAccess",
     "ClientPacketListenerRespawnMixin",
     "ClientPacketListenerSeamSwapMixin",
-    "MinecraftSeamAccess",
-    "MultiPlayerGameModeMixin"
+    "MinecraftSeamAccess"
   ],
   "injectors": {
     "defaultRequire": 1

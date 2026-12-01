@@ -2,6 +2,9 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.HandBreakChecks;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
@@ -10,8 +13,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
-/** A bare hand and a diamond pick on the crust of layer 1 ({@link HandBreakCases}). */
+/** A diamond pick, then a hand drill, at layer 2 rock ({@link HandBreakCases}). */
 public class HandBreakClientTest extends HandBreakCases implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -21,39 +26,31 @@ public class HandBreakClientTest extends HandBreakCases implements FabricClientG
 
     @Override
     void cases(ClientGameTestContext context, TwoPlayerServer two) {
-        BlockPos target = prepare(two, 1, X);
-        awaitCrust(context, target);
+        Block rock = Blocks.STONE;
+        BlockPos target = prepare(two, 2, X, 80, rock);
+        awaitBlock(context, target, rock);
 
-        // A bare hand is no tool: the swing refuses on the client, and the block stays on both sides.
-        hold(two, ItemStack.EMPTY);
-        EvidencePins.attackHeld = true;
-        mine(context, target, BARE_HAND_TICKS, false, false);
-        EvidencePins.attackHeld = false;
-        require(
-                clientHolds(context, target),
-                "a bare hand broke the crust on the client: " + clientFacts(context, target));
-        require(serverHolds(two, 1, target), "a bare hand broke the crust on the server");
-
-        // A diamond pick: the client's prediction and the server's check agree.
+        // A diamond pick cannot bite layer 2 rock: the swing refuses on the client, no crack starts, and the block
+        // stands on both sides however long it swings.
         hold(two, new ItemStack(Items.DIAMOND_PICKAXE));
         EvidencePins.attackHeld = true;
-        mine(context, target, MIDWAY_TICKS, true, false);
-        // Half way, the player must be able to SEE the work: the pick worn on the client, and the crack well along.
-        HandBreakChecks.requireWorkShows(
-                context,
-                MIDWAY_TICKS,
-                () -> two.server()
-                        .computeOnServer(
-                                server -> realPlayer(server).getMainHandItem().getDamageValue()),
-                () -> two.server().computeOnServer(server -> HandBreakChecks.serverFacts(server, target)));
-        int ticks = MIDWAY_TICKS + mine(context, target, BITING_LIMIT_TICKS - MIDWAY_TICKS, true, true);
+        mine(context, target, rock, REFUSED_TICKS, false, false);
+        require(
+                HandBreakChecks.clientProgress(context) == 0.0F,
+                "a diamond pick cracked layer 2 rock on the client: " + clientFacts(context, target));
         EvidencePins.attackHeld = false;
-        require(ticks >= 1000, "the crust broke after only " + ticks + " ticks, not about 1200");
-        for (int tick = 0; tick < SETTLE_TICKS; tick++) {
-            context.waitTicks(1); // tick-wait: the server's correction of a ghost break arrives within a few ticks
-            require(!clientHolds(context, target), "the crust came back on the client after it broke (a ghost break)");
-        }
-        require(!serverHolds(two, 1, target), "the client broke the crust but the server still has it");
-        context.takeScreenshot("hand-break-crust-gone");
+        requireStands(context, two, 2, target, rock, "layer 2 rock mined with a diamond pick");
+
+        // The hand drill cuts it in its 8 s, and the client and the server agree the block is gone.
+        hold(two, new ItemStack(RepairRegistry.item(Consumable.HAND_DRILL)));
+        int expected = HandDrill.HAND_DRILL.ticksIn(2);
+        EvidencePins.attackHeld = true;
+        int ticks = mine(context, target, rock, expected * 2, true, true);
+        EvidencePins.attackHeld = false;
+        require(
+                ticks >= expected * 3 / 4,
+                "the hand drill broke layer 2 rock after only " + ticks + " ticks, not about " + expected);
+        requireGone(context, two, 2, target, rock, "layer 2 rock cut with the hand drill");
+        context.takeScreenshot("hand-drill-layer-two");
     }
 }

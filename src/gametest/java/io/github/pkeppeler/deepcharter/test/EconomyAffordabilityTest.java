@@ -107,7 +107,11 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.BOLT, new Target(true, 0.02, 0.25)),
             // A layer 3 item (#1194), about a third of a Mole layer 2 run: a minute of suit that a trip below layer
             // 2 buys.
-            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.25, 0.5)));
+            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.25, 0.5)),
+            // The hand tool ladder below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down. The hand
+            // drill is about 5.5 Mole layer 2 runs, the rock drill about 28.
+            Map.entry(Consumable.HAND_DRILL, new Target(true, 4.5, 7)),
+            Map.entry(Consumable.ROCK_DRILL, new Target(true, 22, 34)));
 
     private static Run stockRunInLayerOne() {
         return EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0);
@@ -849,6 +853,26 @@ public class EconomyAffordabilityTest {
                         target.minRuns(),
                         target.maxRuns());
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * (A) A hand drill costs at least twice the Mole's tier 3 pod drill, and the rock drill more than its tier 4: a
+     * hand going deeper is never the cheap way down (#1647).
+     */
+    @GameTest
+    public void theHandDrillsCostMoreThanThePodDrillsThatDoTheSameJob(GameTestHelper helper) {
+        long tierThree = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 3);
+        long tierFour = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 4);
+        if (Consumable.HAND_DRILL.price() < 2 * tierThree || Consumable.ROCK_DRILL.price() <= tierFour) {
+            throw failure(
+                    helper,
+                    "the hand drill costs $%d (tier 3 pod drill $%d) and the rock drill $%d (tier 4 $%d)",
+                    Consumable.HAND_DRILL.price(),
+                    tierThree,
+                    Consumable.ROCK_DRILL.price(),
+                    tierFour);
         }
         helper.succeed();
     }
