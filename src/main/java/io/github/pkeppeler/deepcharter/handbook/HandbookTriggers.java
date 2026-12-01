@@ -54,10 +54,9 @@ import net.minecraft.world.level.Level;
  *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
  *       {@link HandbookTuning#drillDownBlocks()} blocks below the colony's ground, and returning to the colony after that.</li>
  *   <li>A scanner or spoil hopper fitted from the crafted unit ({@link UpgradeEvents#FITTED}) or bought ({@link
- *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the
- *       processor, a hull repaired at the repair station, the first breach crossed
- *       ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED}) complete the directive of the
- *       player who did it.</li>
+ *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the processor, a hull repaired at the repair station, the
+ *   first breach crossed ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED})
+ *   complete the directive of the player who did it.</li>
  *   <li>A pod whose rider has laid a slag brick by hand ({@link PodLining}) is polled on the same ticks.</li>
  *   <li>A pod with a pilot whose bay holds ore (drilled in, as the player's pack is too heavy to haul it) is polled on the same ticks,
  *       until the pilot's charter has hauled ore (#853).</li>

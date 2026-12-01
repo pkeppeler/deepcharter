@@ -2,11 +2,11 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLavaWatch;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -31,9 +31,9 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Evidence scenario "pod-lining-cover" (#1673, #1667): a Mole rests at the bottom of a 2 x 2 shaft. Lava runs in the
  * east wall of its ring below its feet, an open cave is in the west wall, and lava pours down the shaft from above. One
- * press of the
- * lining key lays the lid over the pod (the readout says LINING LID), then bricks over the lava in the ring (LINING
- * LAVA), and stops by itself with the cave still open. A second press lines the rest of the ring (LINING RING).
+ * press of the lining key lays the lid over the pod (the readout says LINING LID), then bricks over the lava in the
+ * ring (LINING LAVA), and stops by itself with the cave still open. A second press lines the rest of the ring (LINING
+ * RING).
  */
 public class PodLiningCoverScenario extends EvidenceScenario {
     private static final int X = 4500;
@@ -97,12 +97,17 @@ public class PodLiningCoverScenario extends EvidenceScenario {
             tickFrames(context, 10);
 
             // Lava pours down the shaft. The lava watch reads it from above, so the lining lays the lid first.
-            singleplayer.getServer().runOnServer(server -> TestLayers.level(server, 1)
-                    .setBlock(new BlockPos(X, SOURCE_Y, Z), Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL));
-            awaitServer(context, singleplayer, "the lava watch reading lava from above", pod -> PodLavaWatch.reading(
-                            pod)
-                    .filter(PodLavaWatch.State::above)
-                    .isPresent());
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TestLayers.level(server, 1)
+                            .setBlock(new BlockPos(X, SOURCE_Y, Z), Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL));
+            awaitServer(
+                    context,
+                    singleplayer,
+                    "the lava watch reading lava from above",
+                    pod -> PodLavaWatch.reading(pod)
+                            .filter(PodLavaWatch.State::above)
+                            .isPresent());
             context.getInput().pressKey(LiningKeys.LINE);
             awaitReadout(context, "hud.deepcharter.pod.lining_lid");
             screenshot(context, "pod-lining-cover-lid");
@@ -182,9 +187,8 @@ public class PodLiningCoverScenario extends EvidenceScenario {
                     && client.player.getVehicle() instanceof PodEntity pod
                     && PodStatusHud.liningLine(pod)
                             .map(Component::getContents)
-                            .filter(contents ->
-                                    contents instanceof TranslatableContents translatable
-                                            && translatable.getKey().equals(key))
+                            .filter(contents -> contents instanceof TranslatableContents translatable
+                                    && translatable.getKey().equals(key))
                             .isPresent());
             if (shown) {
                 return;
@@ -208,8 +212,7 @@ public class PodLiningCoverScenario extends EvidenceScenario {
 
     /**
      * The lava in the east wall of the ring, in the slab under the pod's feet: sealed in rock, so it stays put until
-     * the
-     * drill would open the slab.
+     * the drill would open the slab.
      */
     private static List<BlockPos> east() {
         return List.of(new BlockPos(X + 1, FEET_Y - 1, Z - 1), new BlockPos(X + 1, FEET_Y - 1, Z));
@@ -229,8 +232,7 @@ public class PodLiningCoverScenario extends EvidenceScenario {
      * lava pocket sealed in the east wall, and lamps so the walls show.
      */
     private static void build(ServerLevel level) {
-        RoomCarver.carve(
-                level, X - RADIUS, X + RADIUS, FEET_Y - 2, SOURCE_Y + 2, Z - RADIUS, Z + RADIUS, Blocks.STONE);
+        RoomCarver.carve(level, X - RADIUS, X + RADIUS, FEET_Y - 2, SOURCE_Y + 2, Z - RADIUS, Z + RADIUS, Blocks.STONE);
         RoomCarver.carve(
                 level,
                 new BlockPos(X - 1, FEET_Y, Z - 1),
@@ -247,7 +249,9 @@ public class PodLiningCoverScenario extends EvidenceScenario {
             level.setBlock(cell, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         for (BlockPos lamp : new BlockPos[] {
-            new BlockPos(X - 4, FEET_Y + 1, Z), new BlockPos(X - 1, FEET_Y + 2, Z - 2), new BlockPos(X, FEET_Y + 2, Z + 1)
+            new BlockPos(X - 4, FEET_Y + 1, Z),
+            new BlockPos(X - 1, FEET_Y + 2, Z - 2),
+            new BlockPos(X, FEET_Y + 2, Z + 1)
         }) {
             level.setBlock(lamp, Blocks.GLOWSTONE.defaultBlockState(), Block.UPDATE_ALL);
         }
