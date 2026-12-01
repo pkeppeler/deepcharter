@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -19,28 +21,24 @@ final class DirectiveCarry {
     private static final Map<Identifier, Identifier> RENAMED =
             Map.of(welcome("mine_iron_ore"), welcome("gather_scrap"));
 
-    /** Version 1 stores predate chapter 1's charcoal step: finishing the old chapter counts as doing it (#1423). */
-    private static final Map<Identifier, Set<Identifier>> ADDED_AFTER_VERSION_1 = Map.of(
-            welcome("smelt_charcoal"),
-            Set.of(
-                    welcome("gather_wood"),
-                    welcome("craft_crafting_table"),
-                    welcome("craft_stone_tools"),
-                    welcome("gather_scrap"),
-                    welcome("smelt_iron"),
-                    welcome("craft_scanner"),
-                    welcome("make_light")));
-
-    /** Chapter 1 as version 2 stores knew it, before the charter step (#1585). */
-    private static final Set<Identifier> CHAPTER_ONE_BEFORE_THE_GATE = Set.of(
+    /** Chapter 1 as version 1 stores knew it, before the charcoal step. */
+    private static final Set<Identifier> CHAPTER_ONE_BEFORE_CHARCOAL = Set.of(
             welcome("gather_wood"),
             welcome("craft_crafting_table"),
             welcome("craft_stone_tools"),
             welcome("gather_scrap"),
-            welcome("smelt_charcoal"),
             welcome("smelt_iron"),
             welcome("craft_scanner"),
             welcome("make_light"));
+
+    /** Version 1 stores predate chapter 1's charcoal step: finishing the old chapter counts as doing it (#1423). */
+    private static final Map<Identifier, Set<Identifier>> ADDED_AFTER_VERSION_1 =
+            Map.of(welcome("smelt_charcoal"), CHAPTER_ONE_BEFORE_CHARCOAL);
+
+    /** Chapter 1 as version 2 stores knew it, before the charter step (#1585). */
+    private static final Set<Identifier> CHAPTER_ONE_BEFORE_THE_GATE = Stream.concat(
+                    CHAPTER_ONE_BEFORE_CHARCOAL.stream(), Stream.of(welcome("smelt_charcoal")))
+            .collect(Collectors.toUnmodifiableSet());
 
     private DirectiveCarry() {}
 
