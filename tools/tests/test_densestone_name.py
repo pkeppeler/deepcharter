@@ -1,7 +1,7 @@
 """The block players dig is Densestone (#1607): no en_us lang line may call it Company Rock again.
 
-The block id and code names stay `company_rock` (the issue's decision: renaming the id needs a data fixer, ADR 0059), so the
-check reads lang values only, never keys.
+The block id and code names stay `company_rock` (the issue's decision: renaming the id needs a data fixer, ADR 0059),
+so the check reads lang values only, never keys.
 """
 import json
 import re
