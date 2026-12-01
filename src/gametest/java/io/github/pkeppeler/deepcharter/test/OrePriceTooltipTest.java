@@ -36,7 +36,7 @@ public class OrePriceTooltipTest {
             OreType.GOLDIUM, List.of("250", "200"),
             OreType.PLATINIUM, List.of("750", "600"),
             OreType.EINSTEINIUM, List.of("2,000", "1,600"),
-            OreType.CICATRIUM, List.of("1,500", "1,200"));
+            OreType.CICATRIUM, List.of("2,500", "2,000"));
 
     /** The figures {@code stack}'s price line shows; fails when it has none or it is not the price line. */
     static List<String> shownPrices(GameTestHelper helper, ItemStack stack) {
@@ -52,6 +52,36 @@ public class OrePriceTooltipTest {
     /** What the colony figure of {@code shown} is worth in dollars: "2,000" is 2000. */
     static long dollars(String shown) {
         return Long.parseLong(shown.replace(",", ""));
+    }
+
+    /**
+     * #1445: the processor lists the ores by price, dearest first, and the order is read from the values, so a price
+     * change keeps it right. Every ore is in it once, and Cicatrium, the user's pick for the most valuable, leads.
+     */
+    @GameTest
+    public void theOresByPriceRunFromTheDearestAndCicatriumLeads(GameTestHelper helper) {
+        List<OreType> byPrice = OreType.byPrice();
+        if (byPrice.size() != OreType.values().length || !byPrice.containsAll(Arrays.asList(OreType.values()))) {
+            throw failure(helper, "the price order %s must hold every ore once", byPrice);
+        }
+        for (int i = 1; i < byPrice.size(); i++) {
+            if (byPrice.get(i).value() > byPrice.get(i - 1).value()) {
+                throw failure(
+                        helper,
+                        "%s sells for more than %s above it in %s",
+                        byPrice.get(i),
+                        byPrice.get(i - 1),
+                        byPrice);
+            }
+        }
+        expect(helper, byPrice.getFirst() == OreType.CICATRIUM, "Cicatrium is the most valuable ore, got %s", byPrice);
+        expect(
+                helper,
+                OreType.CICATRIUM.value() > OreType.EINSTEINIUM.value(),
+                "Cicatrium ($%d) sells for more than Einsteinium ($%d)",
+                OreType.CICATRIUM.value(),
+                OreType.EINSTEINIUM.value());
+        helper.succeed();
     }
 
     @GameTest

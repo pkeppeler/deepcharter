@@ -22,7 +22,7 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 **Trade-offs.**
 - A locker's Einsteinium sells for $2,000 at the colony ($1,600 at an outpost), the best single sale in a bay. That stays: the station's $3,000 is above it (the `Catalyst` record refuses a price at or under the ore's value), so selling the locker's one and buying it back loses at least $1,000. A crew that sells it has chosen money over that bay's free restore.
 - A restore with a bought Einsteinium costs $5,500, about 12 layer 2 runs. That is the price of having sold or spent the free one.
-- Cicatrium has no use but sale now. It stays in the ore tables for SPEC's later catalysts (every couple of component tiers).
+- Cicatrium has no use but sale now, and since #1445 it is the dearest ore ([Ore prices and their order](#ore-prices-and-their-order-1445-user-decision)). It stays in the ore tables for SPEC's later catalysts (every couple of component tiers).
 - Saved hangars keep an `advanced` list from before; it is ignored on load and dropped on the next save (a GameTest pins it).
 
 **What the player is told.** The console lists both prices ("RESTORE PRICES: MOLE $100, PROSPECTOR $2,500 AND 1 EINSTEINIUM"). A refusal short of the ore names where to get it ("Need 1 Einsteinium from her bay's locker or the repair station"); short of the money and the ore together, one line names both ("Needs $2,500 and 1 Einsteinium; her bay's locker has the Einsteinium"). Both fit the action bar at the 427-wide GUI, which does not wrap. The confirmation names what it took ("Wreck restored for $2,500 and 1 Einsteinium").
@@ -31,6 +31,23 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **Open questions.**
 - Is $2,500 at the top of the band right once layer 2 incomes are retuned? It moves with the run's net.
+
+## Ore prices and their order (#1445, user decision)
+
+**Problem.** Playtesters asked for the ore processor's prices in price order; the screen listed them in `OreType` declaration order, which put Cicatrium ($1,500) under Einsteinium ($2,000). The user decided Cicatrium is the most valuable ore.
+
+**Decision.**
+- The processor lists ores dearest first, both the price column and the WITHDRAW ORE list. Dearest first because the eye lands on the top row and the ore a crew hunts for is the dear one; the cheap ores are the ones nobody reads a price for. The order is `OreType.byPrice()`, sorted from the values at class load (a tie keeps declaration order), so a price change reorders the list with no hand-kept order to forget. The enum's declaration order is unchanged: it is the network ordinal and the order the registry, scanner, tints and handbook sheets use, and none of those read as a price list.
+- Cicatrium sells for **$2,500** at the colony ($2,000 at an outpost). Since #1679 it is no catalyst, so the choice it offers is not sell-or-keep but where to spend a windfall: one find is the Prospector restore's money ($2,500, 5.5 runs of a Mole with tier 2 parts), or a bought Einsteinium ($3,000) less $500.
+- At mass 2 it is by far the best haul per unit of engine power ($1,250, against Einsteinium's $500).
+
+**Measured (`EconomyAffordabilityTest`).** A layer 2 run of a Mole with tier 2 parts in Prospector's Run finds 0.081 Cicatrium (one in about 12 runs): $202 if sold, against $526 of other ore, so 38% of the run's income, under the 50% stop that keeps the rare find from becoming the main income. One find is worth about 4.75 such runs. In Shift Change (0.02%) it adds about an eighth; in layer 3's zones (0.08% to 0.12%) about a quarter to a third of the ore's value per block. `EarlyRunModel` keeps Cicatrium out of a run's net, so every price band still measures the steady haul. A crew that sells its Cicatrium therefore earns about 1.38 times the modelled net in Prospector's Run and reaches that zone's price bands up to about a quarter sooner than the bands state (1 / 1.38 is 0.72 of the runs). That is accepted as the windfall's intent (orchestrator decision in review): it pays only a crew that digs the deepest layer 2 zone, it comes in lumps one find in about 12 runs, not as a steady rate, and the bands still hold for a crew that never finds one.
+
+**Why the stop stays at half.** `CICATRIUM_SALE_SHARE` (0.5) is where a seller would earn 1.5 times the net and reach the bands a third sooner. Past that the rare find stops being a bonus beside the ore and becomes the reason to dig, and every band that counts runs would need a second, Cicatrium-inclusive column. Today's 38% leaves room for a retune of the price or the rate before that line.
+
+**Rejected.** $5,000 or more, a step like the original's ladder: one find would be 11 runs and its expected sale about three quarters of a layer 2 run's income, which moves every band that counts in runs. Just over $2,000: "most valuable" by a rounding error, and no windfall.
+
+**Knobs.** `OreType.CICATRIUM` value. `EconomyAffordabilityTest.CICATRIUM_SALE_SHARE` (0.5) caps it; the same test fails if another ore sells for as much or if one find stops paying for a Prospector restore.
 
 ## Lava and the bore (#231, #232, #288)
 

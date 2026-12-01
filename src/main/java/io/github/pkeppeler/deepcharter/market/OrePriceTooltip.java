@@ -27,7 +27,8 @@ public final class OrePriceTooltip {
                         .withStyle(ChatFormatting.GRAY));
     }
 
-    private static String dollars(long amount) {
+    /** A dollar figure as the tooltip writes it, with a thousands separator: 2,500. The processor's price list too. */
+    public static String dollars(long amount) {
         return String.format(Locale.ROOT, "%,d", amount);
     }
 }
