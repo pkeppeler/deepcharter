@@ -112,7 +112,7 @@ public final class HandBreak {
                 && level.dimensionTypeRegistration().unwrapKey().isEmpty();
     }
 
-    /** The layer of rock a drill reads at {@code pos}: empty on the surface and outside the chain, where it is a pick. */
+    /** The layer a drill reads at {@code pos}; empty on the surface and outside the chain, where it is a pick. */
     private static OptionalInt drillLayer(Level level, BlockPos pos) {
         if (outsideChain(level)) {
             return OptionalInt.empty();
