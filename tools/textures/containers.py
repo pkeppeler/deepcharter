@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Company look of the vanilla furnace and chest screens (#1421, ADR 0133): the panels and the furnace's flame and arrow.
+"""Draws the Company look of the vanilla furnace and chest screens (#1421, ADR 0134): the panels and the furnace's flame and arrow.
 
 Usage: tools/py tools/textures/containers.py [--check]
 

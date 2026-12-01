@@ -31,7 +31,7 @@ ORES_DOC = texgen.ROOT / "docs/design/ores.md"
 # overrides vanilla art the mod promised not to touch, an ore's host stone first.
 VANILLA_FILES = {"textures/environment/celestial/sun.png", *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
                                                            for suffix in (".png", ".png.mcmeta")),
-                 # The furnace and chest in the Company look (#1421, ADR 0133): models that point at the mod's own, the chest
+                 # The furnace and chest in the Company look (#1421, ADR 0134): models that point at the mod's own, the chest
                  # item, and the furnace and chest screens that tools/textures/containers.py draws.
                  *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in texgen.RESTYLED),
                  "textures/gui/container/furnace.png", "textures/gui/container/generic_54.png",

@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Draws the vanilla chest as the Company supply crate (#1421, ADR 0133): a framed freight crate whose twin doors swing
+ * Draws the vanilla chest as the Company supply crate (#1421, ADR 0134): a framed freight crate whose twin doors swing
  * out on hinges at its front corners as the chest opens, with cargo inside. Vanilla draws the chest's lid by code, so
  * the crate needs a renderer of its own; it draws three block models (the body and each door) that the mod's resource
  * pack holds, so the art is ordinary model JSON and the chest item draws the same models.
@@ -50,10 +50,14 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     private static final float EAST_HINGE_X = 13f / 16f;
     private static final float HINGE_Z = 1.5f / 16f;
     private static final long PART_SEED = 42L;
+    private static final int[] NO_TINTS = new int[0];
 
     private final ChestRenderer<ChestBlockEntity> vanilla;
-    private final RandomSource random = RandomSource.create(PART_SEED);
-    private final List<BlockStateModelPart> parts = new ArrayList<>();
+    /** Each model's parts, collected once per resource load: a load bakes new models, which collect afresh. */
+    private @Nullable Collected body;
+
+    private @Nullable Collected westDoor;
+    private @Nullable Collected eastDoor;
 
     public SupplyCrateRenderer(BlockEntityRendererProvider.Context context) {
         this.vanilla = new ChestRenderer<>(context);
@@ -100,23 +104,29 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     public void submit(
             ChestRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         ModelManager models = Minecraft.getInstance().getModelManager();
-        BlockStateModel body = models.getModel(BODY);
-        BlockStateModel westDoor = models.getModel(WEST_DOOR);
-        BlockStateModel eastDoor = models.getModel(EAST_DOOR);
+        BlockStateModel bodyModel = models.getModel(BODY);
+        BlockStateModel westModel = models.getModel(WEST_DOOR);
+        BlockStateModel eastModel = models.getModel(EAST_DOOR);
         // The models are null only before the first resource load; vanilla's chest stands in until then.
-        if (!isCrate(state.material) || body == null || westDoor == null || eastDoor == null) {
+        if (!isCrate(state.material) || bodyModel == null || westModel == null || eastModel == null) {
             vanilla.submit(state, pose, collector, camera);
             return;
         }
+        Collected drawnBody = Collected.of(body, bodyModel);
+        Collected drawnWest = Collected.of(westDoor, westModel);
+        Collected drawnEast = Collected.of(eastDoor, eastModel);
+        body = drawnBody;
+        westDoor = drawnWest;
+        eastDoor = drawnEast;
         float angle = doorAngle(state.open);
         pose.pushPose();
         pose.translate(0.5f, 0f, 0.5f);
         // The models face north; a chest facing another way turns about the block's middle.
         pose.rotateDegrees(Axis.YP, 180f - state.facing.toYRot());
         pose.translate(-0.5f, 0f, -0.5f);
-        submitModel(body, state, pose, collector);
-        submitDoor(westDoor, WEST_HINGE_X, angle, state, pose, collector);
-        submitDoor(eastDoor, EAST_HINGE_X, -angle, state, pose, collector);
+        submitModel(drawnBody.parts(), state, pose, collector);
+        submitDoor(drawnWest.parts(), WEST_HINGE_X, angle, state, pose, collector);
+        submitDoor(drawnEast.parts(), EAST_HINGE_X, -angle, state, pose, collector);
         pose.popPose();
     }
 
@@ -128,8 +138,21 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
         };
     }
 
-    private void submitDoor(
-            BlockStateModel door,
+    /** A baked model and its parts, which stay the same until the next resource load replaces the model. */
+    private record Collected(BlockStateModel model, List<BlockStateModelPart> parts) {
+        /** The parts held for {@code model}, collected anew when the model is not the one held. */
+        static Collected of(@Nullable Collected held, BlockStateModel model) {
+            if (held != null && held.model() == model) {
+                return held;
+            }
+            List<BlockStateModelPart> parts = new ArrayList<>();
+            model.collectParts(RandomSource.create(PART_SEED), parts);
+            return new Collected(model, List.copyOf(parts));
+        }
+    }
+
+    private static void submitDoor(
+            List<BlockStateModelPart> door,
             float hingeX,
             float degrees,
             ChestRenderState state,
@@ -143,20 +166,10 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
         pose.popPose();
     }
 
-    private void submitModel(
-            BlockStateModel model, ChestRenderState state, PoseStack pose, SubmitNodeCollector collector) {
-        parts.clear();
-        random.setSeed(PART_SEED);
-        model.collectParts(random, parts);
-        List<BlockStateModelPart> drawn = List.copyOf(parts);
+    private static void submitModel(
+            List<BlockStateModelPart> drawn, ChestRenderState state, PoseStack pose, SubmitNodeCollector collector) {
         collector.submitBlockModel(
-                pose,
-                Sheets.cutoutBlockItemSheet(),
-                drawn,
-                new int[0],
-                state.lightCoords,
-                OverlayTexture.NO_OVERLAY,
-                0);
+                pose, Sheets.cutoutBlockItemSheet(), drawn, NO_TINTS, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         ModelFeatureRenderer.CrumblingOverlay crumbling = state.breakProgress;
         if (crumbling != null) {
             collector.submitBreakingBlockModel(pose, drawn, crumbling.progress(), false);

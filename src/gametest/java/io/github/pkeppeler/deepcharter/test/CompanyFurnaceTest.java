@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Server GameTests for #1421 (ADR 0133): the vanilla furnace draws as the Company firebox, a shaped model smaller than
+ * Server GameTests for #1421 (ADR 0134): the vanilla furnace draws as the Company firebox, a shaped model smaller than
  * its block, so it hides no face of a block beside it, or the world would show through the gap. Everything else stays
  * vanilla's: it still stops light as a solid block does, still has a whole block's collision and still conducts
  * redstone. The smoker and the blast furnace are not restyled yet, so they stay whole occluders.

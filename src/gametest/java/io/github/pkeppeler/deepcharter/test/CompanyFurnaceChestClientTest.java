@@ -34,7 +34,7 @@ import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The Company furnace and chest as the client loads them (#1421, ADR 0133). The vanilla furnace draws the firebox from
+ * The Company furnace and chest as the client loads them (#1421, ADR 0134). The vanilla furnace draws the firebox from
  * the mod's own textures in every state, its firedoor glowing only while it burns; the vanilla chest draws the supply
  * crate through the mod's renderer, while the trapped chest keeps vanilla's; the chest item and the chest's breaking
  * bits are the crate's; and the furnace and chest screens draw on the mod's panels, not vanilla's grey ones.

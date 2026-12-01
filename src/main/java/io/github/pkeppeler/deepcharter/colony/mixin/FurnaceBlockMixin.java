@@ -8,7 +8,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Mixin;
 
 /**
- * The vanilla furnace draws as the Company firebox (#1421, ADR 0133), a model on skids with a flue that leaves gaps
+ * The vanilla furnace draws as the Company firebox (#1421, ADR 0134), a model on skids with a flue that leaves gaps
  * inside its block. Vanilla counts the furnace a whole occluder, so a block beside it skips the face it turns to the
  * furnace and the world shows through the gaps. This mixin adds two overrides to {@code FurnaceBlock}, which declares
  * neither: {@code getOcclusionShape(BlockState)} returns no shape, so no neighbour face is culled, and
