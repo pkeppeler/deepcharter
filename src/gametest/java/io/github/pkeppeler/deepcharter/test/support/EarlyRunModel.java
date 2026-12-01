@@ -89,14 +89,15 @@ public final class EarlyRunModel {
     private EarlyRunModel() {}
 
     /**
-     * The ore of a zone: the chance of each sellable ore for one stone block, and apart from them the chance of the catalyst
-     * (Cicatrium). The catalyst is kept for the hangar, so it is not counted as income.
+     * The ore of a zone: the chance of each ore for one stone block, Cicatrium apart. Cicatrium sells (it is the dearest
+     * ore, #1445), but a run finds it once in many, so it is kept out of a run's income and the price bands measure the
+     * steady haul; {@code EconomyAffordabilityTest} caps what it adds in expectation.
      */
-    public record Zone(Map<OreType, Double> chances, double catalystChance) {
+    public record Zone(Map<OreType, Double> chances, double cicatriumChance) {
         /** The zone's fill, read from the same JSON that the world generator reads. */
         public static Zone load(String name) {
             Map<OreType, Double> chances = new EnumMap<>(OreType.class);
-            double catalystChance = 0;
+            double cicatriumChance = 0;
             for (JsonElement entry : json("/data/deepcharter/worldgen/feature/fill_" + name + ".json")
                     .getAsJsonArray("ores")) {
                 String block = entry.getAsJsonObject().get("block").getAsString();
@@ -104,14 +105,14 @@ public final class EarlyRunModel {
                 for (OreType type : OreType.values()) {
                     if (type.blockId().toString().equals(block)) {
                         if (type == OreType.CICATRIUM) {
-                            catalystChance = chance;
+                            cicatriumChance = chance;
                         } else {
                             chances.put(type, chance);
                         }
                     }
                 }
             }
-            return new Zone(chances, catalystChance);
+            return new Zone(chances, cicatriumChance);
         }
 
         public double oreChance() {
@@ -127,9 +128,9 @@ public final class EarlyRunModel {
 
     /**
      * One run: how deep it bores, the fuel it burns, the ore it brings and what that is worth, before and after fuel, and the
-     * Cicatrium it brings (in expectation, so a fraction).
+     * Cicatrium it finds (in expectation, so a fraction), which is not in its income.
      */
-    public record Run(int slabs, double litres, double ores, double gross, double net, double catalysts) {
+    public record Run(int slabs, double litres, double ores, double gross, double net, double cicatrium) {
         /** Runs to earn {@code price}, rounded up. */
         public int toAfford(long price) {
             return (int) Math.ceil(price / net);
@@ -296,8 +297,8 @@ public final class EarlyRunModel {
         double ores = slabs * cells * oreChance * YIELD;
         double averageOre = zone.valuePerBlock() / oreChance;
         double gross = averageOre * Math.min(ores, stats.cargoSlots()) * start.sellShare();
-        double catalysts = slabs * cells * zone.catalystChance() * YIELD;
-        return new Run(slabs, litres, ores, gross, gross - litres * start.pricePerLitre(), catalysts);
+        double cicatrium = slabs * cells * zone.cicatriumChance() * YIELD;
+        return new Run(slabs, litres, ores, gross, gross - litres * start.pricePerLitre(), cicatrium);
     }
 
     /**

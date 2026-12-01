@@ -1383,7 +1383,10 @@ public class OreProcessorTest {
         helper.succeed();
     }
 
-    /** Cargo the build cannot read is refused and kept, and the processor's view skips it instead of throwing; the view counts the ores of the readable pods by ore. */
+    /**
+     * Cargo the build cannot read is refused and kept, and the processor's view skips it instead of throwing; the view
+     * counts the ores of the readable pods by ore, dearest first (#1445).
+     */
     @GameTest
     public void withdrawingLeavesUnreadableCargoAloneAndTheViewListsTheRest(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -1400,9 +1403,10 @@ public class OreProcessorTest {
                 ProcessorView view = OreProcessor.view(server, player, charter, processor);
                 if (!view.cargo()
                         .equals(List.of(
-                                new ProcessorView.Hold(OreType.BRONZIUM, 3),
-                                new ProcessorView.Hold(OreType.SILVERIUM, 1)))) {
-                    throw failure(helper, "the view lists the ore of the pods, by ore: %s", view.cargo());
+                                new ProcessorView.Hold(OreType.SILVERIUM, 1),
+                                new ProcessorView.Hold(OreType.BRONZIUM, 3)))) {
+                    throw failure(
+                            helper, "the view lists the ore of the pods, dearest first (#1445): %s", view.cargo());
                 }
                 TagValueOutput output =
                         TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
@@ -1413,8 +1417,8 @@ public class OreProcessorTest {
                 ProcessorView skipped = OreProcessor.view(server, player, charter, processor);
                 if (!skipped.cargo()
                         .equals(List.of(
-                                new ProcessorView.Hold(OreType.BRONZIUM, 2),
-                                new ProcessorView.Hold(OreType.SILVERIUM, 1)))) {
+                                new ProcessorView.Hold(OreType.SILVERIUM, 1),
+                                new ProcessorView.Hold(OreType.BRONZIUM, 2)))) {
                     throw failure(
                             helper,
                             "the view skips a pod whose cargo it cannot read and lists the other: %s",

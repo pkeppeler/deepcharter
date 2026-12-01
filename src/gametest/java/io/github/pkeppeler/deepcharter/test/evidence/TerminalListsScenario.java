@@ -126,7 +126,7 @@ public class TerminalListsScenario extends EvidenceScenario {
                 TerminalTypes.ORE_PROCESSOR.id(),
                 Optional.of(new ProcessorView(
                         new WorkOrdersView(true, List.of()),
-                        Arrays.stream(OreType.values())
+                        OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 12))
                                 .toList(),
                         new ProcessorView.Bricks(0, 0, 0))),

@@ -31,7 +31,6 @@ import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +44,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -83,6 +83,21 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     "the processor screen finished typing",
                     client -> screen.typewriter().done(),
                     client -> "typewriter text '" + screen.typewriter().text() + "'");
+
+            // #1445: the price list runs from the dearest ore down, in the order the values give.
+            List<String> prices = context.computeOnClient(client -> screen.priceLines());
+            List<String> names = OreType.byPrice().stream()
+                    .map(ore -> Component.translatable(OreRegistry.item(ore).getDescriptionId())
+                            .getString()
+                            .toUpperCase(Locale.ROOT))
+                    .toList();
+            require(prices.size() == names.size(), "the screen prices every ore, got " + prices);
+            for (int i = 0; i < names.size(); i++) {
+                require(
+                        prices.get(i).startsWith(names.get(i) + " "),
+                        "price line " + i + " is " + names.get(i) + ", got " + prices);
+            }
+            require(prices.getFirst().startsWith("CICATRIUM "), "Cicatrium heads the price list, got " + prices);
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
             context.clickScreenButton("SELL ALL POD CARGO");
@@ -414,7 +429,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 TerminalTypes.ORE_PROCESSOR.id(),
                 Optional.of(new ProcessorView(
                         new WorkOrdersView(true, List.of()),
-                        Arrays.stream(OreType.values())
+                        OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 9999))
                                 .toList(),
                         WIDEST_BRICKS)),
