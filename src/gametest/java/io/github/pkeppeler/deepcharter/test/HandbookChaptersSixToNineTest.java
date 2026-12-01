@@ -362,47 +362,33 @@ public class HandbookChaptersSixToNineTest {
     @GameTest
     public void savedProgressFromBeforeTheMoveReadsTheCraftStepInChapterSix(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        Set<Identifier> oldChapterOne = new LinkedHashSet<>(ids(through(1)));
-        oldChapterOne.add(id(CRAFT_SCANNER));
-        expect(
+        String chapterTwo = "deepcharter:handbook/back_online/repair_fuel_pump";
+        Set<String> oldChapterOne = new LinkedHashSet<>(through(1));
+        oldChapterOne.add(CRAFT_SCANNER);
+        expectCurrentStep(helper, server, oldChapterOne, chapterTwo, "chapter 1 done with the scanner");
+        expectCurrentStep(helper, server, through(1), chapterTwo, "chapter 1 without the scanner");
+        expectCurrentStep(
                 helper,
-                currentStep(server, oldChapterOne).equals("deepcharter:handbook/back_online/repair_fuel_pump"),
-                "chapter 1 done with the scanner should leave the crew on chapter 2, got %s",
-                currentStep(server, oldChapterOne));
-        expect(
-                helper,
-                currentStep(server, ids(through(1))).equals("deepcharter:handbook/back_online/repair_fuel_pump"),
-                "chapter 1 should not wait on the scanner, got %s",
-                currentStep(server, ids(through(1))));
-        Set<Identifier> crafted = ids(through(5, CRAFT_SCANNER));
-        expect(
-                helper,
-                currentStep(server, crafted).equals("deepcharter:handbook/seeing_below/install_scanner"),
-                "a scanner crafted before chapter 6 should leave the crew on fitting it, got %s",
-                currentStep(server, crafted));
-        expect(
-                helper,
-                currentStep(server, ids(through(5))).equals(CRAFT_SCANNER),
-                "chapter 6 should open on crafting the scanner, got %s",
-                currentStep(server, ids(through(5))));
+                server,
+                through(5, CRAFT_SCANNER),
+                "deepcharter:handbook/seeing_below/install_scanner",
+                "a scanner crafted before chapter 6");
+        expectCurrentStep(helper, server, through(5), CRAFT_SCANNER, "chapter 5 done with no scanner");
         helper.succeed();
     }
 
-    private static Set<Identifier> ids(Set<String> directives) {
-        Set<Identifier> ids = new LinkedHashSet<>();
-        directives.forEach(directive -> ids.add(id(directive)));
-        return ids;
-    }
-
-    /** The step {@code completed} leaves a crew on, with the test pack's sample chapter counted as done. */
-    private static String currentStep(MinecraftServer server, Set<Identifier> completed) {
-        Set<Identifier> done = new LinkedHashSet<>(completed);
+    private static void expectCurrentStep(
+            GameTestHelper helper, MinecraftServer server, Set<String> completed, String expected, String what) {
+        Set<Identifier> done = new LinkedHashSet<>();
+        completed.forEach(directive -> done.add(id(directive)));
+        // the test pack's sample chapter counts as done
         HandbookChapters.directivesOrEmpty(server).stream()
                 .filter(directive -> directive.getPath().startsWith("handbook/sample/"))
                 .forEach(done::add);
-        return HandbookChapters.current(server, done)
+        String current = HandbookChapters.current(server, done)
                 .map(entry -> entry.id().toString())
                 .orElse("none");
+        expect(helper, current.equals(expected), "%s should leave the crew on %s, got %s", what, expected, current);
     }
 
     /**
