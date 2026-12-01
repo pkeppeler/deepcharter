@@ -163,7 +163,8 @@ The **Employee Handbook** is a company-issued onboarding manual.
 - A completed step shows a themed popup. Nothing is pinned on screen. The book opens where the player left it, and L opens it as well as H.
 - Directives give no rewards. The employer's transmission bonuses still exist separately.
 - Progress is shared by the charter, with personal read marks for each player.
-- **Before a charter:** founding carries the founder's Directive progress, recipe discoveries and found Notes into the new charter. Joining takes the charter's Directive progress and adds the joiner's discoveries and Notes to it.
+- **The first step is a charter** ([#1585](https://github.com/pkeppeler/deepcharter/issues/1585)): chapter 1 opens with founding a charter or applying to join one at the contract terminal, and every other step waits on it. A player on no charter completes no Directive.
+- **Before a charter:** founding or joining carries the player's recipe discoveries and found Notes into the charter. A joiner takes the charter's Directive progress. Directive progress a player saved on no charter before #1585 carries into a charter they found.
 - Terminals might show the same map later, in CRT style (an idea).
 
 ### Three channels

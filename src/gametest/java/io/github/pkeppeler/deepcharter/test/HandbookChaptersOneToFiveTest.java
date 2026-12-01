@@ -100,11 +100,13 @@ public class HandbookChaptersOneToFiveTest {
      * The permanent ids: a world's saved progress names these directives. The one rename since they were pinned is
      * chapter 1's {@code mine_iron_ore}, now {@code gather_scrap} (#245, ADR 0047); {@link HandbookProgressData} reads
      * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
-     * counts a finished chapter 1 as having done it.
+     * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
+     * charter has always done it, so a store needs no carry for it.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
                     List.of(
+                            "deepcharter:handbook/welcome/join_charter",
                             "deepcharter:handbook/welcome/gather_wood",
                             "deepcharter:handbook/welcome/craft_crafting_table",
                             "deepcharter:handbook/welcome/craft_stone_tools",
@@ -138,6 +140,13 @@ public class HandbookChaptersOneToFiveTest {
     /** Chapter 1's pinned directives, in order. */
     static List<String> chapterOne() {
         return Objects.requireNonNull(PINNED.get("deepcharter:welcome"), "chapter 1 is pinned");
+    }
+
+    /** Chapter 1's steps that ask for an item: all but the first, founding or joining a charter (#1585). */
+    static List<String> chapterOneItemSteps() {
+        return chapterOne().stream()
+                .filter(directive -> !directive.equals(directive("welcome", "join_charter")))
+                .toList();
     }
 
     static final List<String> ORDER = List.of(
@@ -259,9 +268,9 @@ public class HandbookChaptersOneToFiveTest {
         helper.succeed();
     }
 
-    /** Chapter 1's pinned directives as they were before the charcoal step. */
+    /** Chapter 1's pinned directives as they were before the charcoal step, and so before the charter step too. */
     static List<Identifier> chapterOneBeforeCharcoal() {
-        return chapterOne().stream()
+        return chapterOneItemSteps().stream()
                 .filter(directive -> !directive.equals(directive("welcome", "smelt_charcoal")))
                 .map(HandbookChaptersOneToFiveTest::id)
                 .toList();
@@ -406,10 +415,10 @@ public class HandbookChaptersOneToFiveTest {
                 }
             }
         }
-        if (itemDirectives < chapterOne().size()) {
+        if (itemDirectives < chapterOneItemSteps().size()) {
             throw helper.assertionException(
                     "the shipped chapters should hold at least the %s item directives of chapter 1, found %s",
-                    chapterOne().size(), itemDirectives);
+                    chapterOneItemSteps().size(), itemDirectives);
         }
         helper.succeed();
     }
@@ -760,13 +769,17 @@ public class HandbookChaptersOneToFiveTest {
                         BlockPos terminal = helper.absolutePos(TERMINAL);
                         stand(helper, director, terminal);
                         stand(helper, crew, terminal);
-                        expectCompleted(helper, server, "joining", both, Set.of());
+                        expectCompleted(helper, server, "joining", both, Set.of(directive("welcome", "join_charter")));
                         expectRoadAt(helper, server, first, 0);
 
                         // Chapter 1: bootstrap crafting, shared between the two.
                         give(first, ours("fungal_stalk"));
                         expectCompleted(
-                                helper, server, "cutting a stalk", both, Set.of(directive("welcome", "gather_wood")));
+                                helper,
+                                server,
+                                "cutting a stalk",
+                                both,
+                                Set.of(directive("welcome", "join_charter"), directive("welcome", "gather_wood")));
                         give(second, Items.CRAFTING_TABLE);
                         give(second, Items.STONE_AXE);
                         give(first, ours("scrap_iron"));
@@ -776,6 +789,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "gathering scrap",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
@@ -788,6 +802,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "smelting a stalk",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
@@ -800,6 +815,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "smelting scrap",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
@@ -813,6 +829,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "a scanner unit, before any light",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -19,8 +20,10 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Directive progress, which belongs to the charter: a directive one member completes is complete for everyone on it, and a
- * new member inherits what is done. A player on no charter has progress of their own ({@link PersonalHandbookData}), which
- * carries into a charter they found ({@link ProgressCarry}). A directive is complete when the advancement with its id is done for one online member.
+ * new member inherits what is done. The first step, {@link #JOIN_CHARTER}, is founding or joining a charter, and every other
+ * step waits on it (#1585): a player on no charter completes nothing. What such a player saved before that rule
+ * ({@link PersonalHandbookData}) is still theirs, and carries into a charter they found ({@link ProgressCarry}). A directive is
+ * complete when the advancement with its id is done for one online member.
  * Our own code reaches that through {@link Directives#fire}; a vanilla criterion reaches it by the poll in {@link #sweep}.
  * A directive {@link #sweep} records that finishes a chapter fires {@link HandbookEvents#CHAPTER_COMPLETED}.
  *
@@ -34,6 +37,10 @@ import net.minecraft.server.level.ServerPlayer;
  * {@link HandbookProgressData#completed} is an explicit call and throws instead.
  */
 public final class HandbookProgress {
+    /** Chapter 1's first step: found or join a charter. Every charter has done it. */
+    public static final Identifier JOIN_CHARTER =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/join_charter");
+
     private HandbookProgress() {}
 
     /** Syncs progress to clients, mirrors it into advancements, and polls vanilla criteria. */
@@ -72,8 +79,8 @@ public final class HandbookProgress {
     }
 
     /**
-     * Completes, for {@code player}'s charter, every directive whose advancement {@code player} has finished; a player on no
-     * charter completes them for themselves ({@link PersonalHandbookData}). Does nothing while the saved charters or progress are
+     * Completes, for {@code player}'s charter, every directive whose advancement {@code player} has finished. A player on no
+     * charter completes nothing: founding or joining one is the first step. Does nothing while the saved charters or progress are
      * unreadable.
      */
     public static void sweep(ServerPlayer player) {
@@ -84,16 +91,12 @@ public final class HandbookProgress {
         }
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         if (charter.isEmpty()) {
-            Set<Identifier> before = completedFor(server, player.getUUID());
-            if (recordPersonal(server, player)) {
-                HandbookSyncPayload.send(server, player);
-                announceChapters(server, before, completedFor(server, player.getUUID()), List.of(player.getUUID()));
-            }
             return;
         }
         HandbookProgressData data = readable.get();
+        // Recorded before reading what is done, so a charter saved without it announces no chapter it had finished.
+        boolean changed = signedOn(server, data, charter.get());
         Set<Identifier> done = data.completed(charter.get().id());
-        boolean changed = false;
         for (Identifier directive : HandbookChapters.directivesOrEmpty(server)) {
             if (done.contains(directive)) {
                 continue;
@@ -141,28 +144,12 @@ public final class HandbookProgress {
     }
 
     /**
-     * Records, as {@code player}'s own, every directive whose advancement they have finished. Returns whether any was new. Does
-     * nothing while the personal data is unreadable. The caller decides that the player is on no charter, or is about to carry
-     * this into one ({@link ProgressCarry}).
+     * Records {@link #JOIN_CHARTER} for {@code charter}, which a member founded or joined. Founding and joining record it this way,
+     * as does a charter saved before the step existed, on a member's next join or poll. Returns whether it was new.
      */
-    static boolean recordPersonal(MinecraftServer server, ServerPlayer player) {
-        Optional<PersonalHandbookData> personal = readablePersonal(server);
-        if (personal.isEmpty()) {
-            return false;
-        }
-        Set<Identifier> done = personal.get().directives(player.getUUID());
-        boolean changed = false;
-        for (Identifier directive : HandbookChapters.directivesOrEmpty(server)) {
-            if (done.contains(directive)) {
-                continue;
-            }
-            AdvancementHolder advancement = server.getAdvancements().get(directive);
-            if (advancement != null
-                    && player.getAdvancements().getOrStartProgress(advancement).isDone()) {
-                changed |= personal.get().completeDirective(player.getUUID(), directive);
-            }
-        }
-        return changed;
+    private static boolean signedOn(MinecraftServer server, HandbookProgressData data, Charter charter) {
+        return HandbookChapters.directivesOrEmpty(server).contains(JOIN_CHARTER)
+                && data.complete(charter.id(), JOIN_CHARTER);
     }
 
     /** The personal data, or empty (logged once) when it is of a version this build cannot read. */
@@ -188,13 +175,18 @@ public final class HandbookProgress {
     }
 
     private static void refresh(MinecraftServer server, ServerPlayer player) {
+        Optional<HandbookProgressData> data = readableData(server);
+        Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
+        if (data.isPresent() && charter.isPresent() && signedOn(server, data.get(), charter.get())) {
+            charter.get().roster().forEach(member -> HandbookSyncPayload.send(server, member));
+        }
         mirror(server, player);
         HandbookSyncPayload.send(server, player);
     }
 
     /**
      * Makes {@code player}'s directive advancements match their charter: done for the directives the charter has completed, not
-     * done for the rest. A player on no charter has the directives they completed on their own done.
+     * done for the rest. A player on no charter has the directives they saved on their own done.
      */
     private static void mirror(MinecraftServer server, ServerPlayer player) {
         Optional<HandbookProgressData> data = readableData(server);
