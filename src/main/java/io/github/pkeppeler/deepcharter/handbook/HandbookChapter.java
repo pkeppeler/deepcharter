@@ -1,3 +1,4 @@
+// TEMPORARY #1801 CI timing sample; reverted before review.
 package io.github.pkeppeler.deepcharter.handbook;
 
 import com.mojang.serialization.Codec;
