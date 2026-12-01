@@ -81,6 +81,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -281,6 +282,26 @@ public class HandbookChaptersSixToNineTest {
         Set<String> directives = new LinkedHashSet<>(base);
         directives.addAll(List.of(more));
         return directives;
+    }
+
+    /**
+     * Takes away the gold ore a test set over its pod. The scripted run's scanner reads blocks well past its own
+     * structure, so ore left in a neighbour's would be ore it finds.
+     */
+    private static void clearGoldOre(GameTestHelper helper) {
+        AABB bounds = helper.getBounds();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                (int) Math.floor(bounds.minX),
+                (int) Math.floor(bounds.minY),
+                (int) Math.floor(bounds.minZ),
+                (int) Math.ceil(bounds.maxX) - 1,
+                (int) Math.ceil(bounds.maxY) - 1,
+                (int) Math.ceil(bounds.maxZ) - 1)) {
+            if (helper.getLevel().getBlockState(pos).is(Blocks.GOLD_ORE)) {
+                // room-carver: removes a block this test placed itself in the overworld test structure, not layer rock
+                helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
     }
 
     private static MockPlayer charterMember(GameTestHelper helper, String name) {
@@ -937,6 +958,7 @@ public class HandbookChaptersSixToNineTest {
                     rivals);
             helper.succeed();
         } finally {
+            clearGoldOre(helper);
             if (pod != null) {
                 pod.discard();
             }
@@ -1151,6 +1173,7 @@ public class HandbookChaptersSixToNineTest {
                     completed(server, pilot));
             helper.succeed();
         } finally {
+            clearGoldOre(helper);
             if (pod != null) {
                 pod.discard();
             }
@@ -1260,6 +1283,7 @@ public class HandbookChaptersSixToNineTest {
                         CharterData.CODEC.parse(NbtOps.INSTANCE, FUTURE).getOrThrow(),
                         callbacks);
             } finally {
+                clearGoldOre(helper);
                 chartersReadable[0] = true;
             }
             WorldData.with(
