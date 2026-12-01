@@ -49,7 +49,10 @@ public final class PersonalHandbookData extends SavedData {
                     3,
                     carried(DirectiveCarry::beforeTheLavaLoop)));
 
-    /** The body of an older store: the same shape, each player's directives given the steps added since by {@code carry}. */
+    /**
+     * The body of an older store: the same shape, each player's directives given the steps added since by {@code
+     * carry}.
+     */
     private static MapCodec<List<Entry>> carried(UnaryOperator<List<Identifier>> carry) {
         return BODY.xmap(
                 entries -> entries.stream()

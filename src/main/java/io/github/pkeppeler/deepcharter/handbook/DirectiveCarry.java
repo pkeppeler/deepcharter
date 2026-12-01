@@ -86,8 +86,8 @@ final class DirectiveCarry {
     }
 
     /**
-     * A store saved before #1667, read as this build's: a crew that finished chapter 7 as it was has gone past where the
-     * lava loop's steps teach, and has done them, so the chapter does not reopen (ADR 0107).
+     * A store saved before #1667, read as this build's: a crew that finished chapter 7 as it was has gone past where
+     * the lava loop's steps teach, and has done them, so the chapter does not reopen (ADR 0107).
      */
     static List<Identifier> beforeTheLavaLoop(List<Identifier> completed) {
         Set<Identifier> carried = renamed(completed);

@@ -541,9 +541,9 @@ public class ProgressBeforeCharterTest {
     }
 
     /**
-     * #1667: a personal store saved before the lava loop (version 3, 2 or 1) holds a player who finished chapter 7 on no
-     * charter, the hull repaired and the Deep Claim reached: they have done the lava loop's three steps. A player short of
-     * the Deep Claim has not, and a store of this version gets nothing on a reload.
+     * #1667: a personal store saved before the lava loop (version 3, 2 or 1) holds a player who finished chapter 7 on
+     * no charter, the hull repaired and the Deep Claim reached: they have done the lava loop's three steps. A player
+     * short of the Deep Claim has not, and a store of this version gets nothing on a reload.
      */
     @GameTest
     public void aPersonalStoreSavedBeforeTheLavaLoopGivesItToAFinishedChapterSeven(GameTestHelper helper) {
