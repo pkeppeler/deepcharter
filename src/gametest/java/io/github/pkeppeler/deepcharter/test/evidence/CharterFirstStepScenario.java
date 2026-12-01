@@ -72,7 +72,8 @@ public class CharterFirstStepScenario extends EvidenceScenario {
             try {
                 context.runOnClient(client -> client.getWindow().setGuiScale(2));
                 openChapterOne(context);
-                hold(context);
+                // No GIF frames here: the frames are all 854 x 480.
+                context.waitTicks(HOLD_FRAMES); // tick-wait: the page settles over a few frames
                 context.takeScreenshot("charter-first-step-before-founding-320");
                 context.setScreen(() -> null);
             } finally {
