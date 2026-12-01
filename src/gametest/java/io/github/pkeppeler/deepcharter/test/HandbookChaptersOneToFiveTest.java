@@ -1051,6 +1051,14 @@ public class HandbookChaptersOneToFiveTest {
             directive("back_online", "repair_ore_processor"),
             directive("back_online", "repair_upgrade_terminal"));
 
+    /** Chapter 1's first step, founding or joining a charter (#1585), which every charter has done, and {@code more}. */
+    static Set<String> signedOn(Set<String> more) {
+        Set<String> directives = new LinkedHashSet<>();
+        directives.add(directive("welcome", "join_charter"));
+        directives.addAll(more);
+        return directives;
+    }
+
     static Set<Identifier> completed(MinecraftServer server, ServerPlayer player) {
         return HandbookProgress.completedFor(server, player.getUUID());
     }
@@ -1063,9 +1071,10 @@ public class HandbookChaptersOneToFiveTest {
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         try {
             foundCharter(helper, server, late);
-            expectCompleted(helper, server, "founding before any credit", List.of(late.player()), Set.of());
+            expectCompleted(helper, server, "founding before any credit", List.of(late.player()), signedOn(Set.of()));
             withTheTerminalsRepaired(server, () -> HandbookTriggers.creditRepairs(server, late.player()));
-            expectCompleted(helper, server, "founding after the repairs", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(
+                    helper, server, "founding after the repairs", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (RepairState.get(server) != world) {
                 throw helper.assertionException(
                         "the world's own repair state should be back in place after the credit");
@@ -1103,7 +1112,7 @@ public class HandbookChaptersOneToFiveTest {
                             completed(server, late.player()), once);
                 }
             });
-            expectCompleted(helper, server, "two credits", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(helper, server, "two credits", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (!bystanderBefore.equals(completed(server, bystander.player()))) {
                 throw helper.assertionException(
                         "another charter should be untouched, got %s from %s",
@@ -1116,9 +1125,12 @@ public class HandbookChaptersOneToFiveTest {
         }
     }
 
-    /** A pilot and a terminal user on no charter earn only their own credit, nothing for the charter (#843), and nothing throws. */
+    /**
+     * A pilot and a terminal user on no charter complete nothing, for the charter (#843) or for themselves: founding or joining a
+     * charter is the first step (#1585). Nothing throws.
+     */
     @GameTest
-    public void aPilotAndATerminalUserOnNoCharterCompleteNothingForTheCharter(GameTestHelper helper) {
+    public void aPilotAndATerminalUserOnNoCharterCompleteNothing(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer member = MockPlayers.join(helper, "Member");
         MockPlayer drifter = MockPlayers.join(helper, "Drifter");
@@ -1151,22 +1163,12 @@ public class HandbookChaptersOneToFiveTest {
             }
             pod.tickCount = 0;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
-            Set<Identifier> drifterOwn = Set.of(
-                    id(directive("back_online", "repair_upgrade_terminal")),
-                    id(directive("back_online", "repair_fuel_pump")),
-                    id(directive("back_online", "repair_ore_processor")),
-                    id(directive("fuel_is_life", "refuel_mole")),
-                    id(directive("every_sale_counts", "install_component")),
-                    id(directive("every_sale_counts", "sell_ore")),
-                    id(directive("every_sale_counts", "buy_component")),
-                    id(directive("meet_the_mole", "board_mole")),
-                    id(directive("meet_the_mole", "repair_mole")));
             Set<Identifier> memberNew = new java.util.HashSet<>(completed(server, member.player()));
             memberNew.removeAll(memberBefore);
-            if (!drifterOwn.equals(completed(server, drifter.player())) || !memberNew.isEmpty()) {
+            if (!completed(server, drifter.player()).isEmpty() || !memberNew.isEmpty()) {
                 throw helper.assertionException(
-                        "the drifter earns only their own credit %s, has %s; the member has %s new",
-                        drifterOwn, completed(server, drifter.player()), memberNew);
+                        "the drifter completes nothing, has %s; the member has %s new",
+                        completed(server, drifter.player()), memberNew);
             }
             helper.succeed();
         } finally {
@@ -1203,7 +1205,7 @@ public class HandbookChaptersOneToFiveTest {
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
             pod.tickCount = interval + 1;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
-            expectCompleted(helper, server, "ticks between polls", List.of(pilot.player()), Set.of());
+            expectCompleted(helper, server, "ticks between polls", List.of(pilot.player()), signedOn(Set.of()));
             pod.tickCount = interval;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
             expectCompleted(
@@ -1211,7 +1213,7 @@ public class HandbookChaptersOneToFiveTest {
                     server,
                     "a poll tick",
                     List.of(pilot.player()),
-                    Set.of(directive("meet_the_mole", "board_mole")));
+                    signedOn(Set.of(directive("meet_the_mole", "board_mole"))));
             helper.succeed();
         } finally {
             if (pod != null) {
@@ -1283,7 +1285,7 @@ public class HandbookChaptersOneToFiveTest {
             if (CharterData.get(server) != charters || HandbookProgressData.get(server) != progress) {
                 throw helper.assertionException("the saved data should be back in place");
             }
-            expectCompleted(helper, server, "unreadable data", List.of(pilot.player()), Set.of());
+            expectCompleted(helper, server, "unreadable data", List.of(pilot.player()), signedOn(Set.of()));
             helper.succeed();
         } finally {
             if (pod != null) {
@@ -1347,10 +1349,10 @@ public class HandbookChaptersOneToFiveTest {
         RepairState world = RepairState.get(server);
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         foundCharter(helper, server, late);
-        expectCompleted(helper, server, "founding before the poll", List.of(late.player()), Set.of());
+        expectCompleted(helper, server, "founding before the poll", List.of(late.player()), signedOn(Set.of()));
         ARMED_UNTIL.set(server.getTickCount() + HandbookTuning.DEFAULT.triggerPollTicks());
         helper.succeedWhen(() -> {
-            expectCompleted(helper, server, "a poll tick", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(helper, server, "a poll tick", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (RepairState.get(server) != world || worldsRepairs != null) {
                 throw helper.assertionException(
                         "the world's own repair state should be back in place after the poll tick");
@@ -1409,7 +1411,8 @@ public class HandbookChaptersOneToFiveTest {
                                     .setBlock(
                                             console, HangarTerminal.TYPE.block().defaultBlockState(), 3);
                             stand(helper, buyer, console);
-                            expectCompleted(helper, server, "joining late", List.of(buyer.player()), Set.of());
+                            expectCompleted(
+                                    helper, server, "joining late", List.of(buyer.player()), signedOn(Set.of()));
                             expectDone(
                                     helper,
                                     Terminals.act(
@@ -1420,7 +1423,7 @@ public class HandbookChaptersOneToFiveTest {
                                     server,
                                     "assembling a Mole",
                                     List.of(buyer.player()),
-                                    Set.of(directive("meet_the_mole", "repair_mole")));
+                                    signedOn(Set.of(directive("meet_the_mole", "repair_mole"))));
                             helper.succeed();
                         } finally {
                             server.overworld().getEntitiesOfClass(PodEntity.class, bay).stream()
