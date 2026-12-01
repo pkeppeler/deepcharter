@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
@@ -535,6 +536,59 @@ public class ProgressBeforeCharterTest {
                     charcoal,
                     JOIN_CHARTER,
                     older.directives(player));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #1667: a personal store saved before the lava loop (version 3, 2 or 1) holds a player who finished chapter 7 on
+     * no charter, the hull repaired and the Deep Claim reached: they have done the lava loop's three steps. A player
+     * short of the Deep Claim has not, and a store of this version gets nothing on a reload.
+     */
+    @GameTest
+    public void aPersonalStoreSavedBeforeTheLavaLoopGivesItToAFinishedChapterSeven(GameTestHelper helper) {
+        List<Identifier> lavaLoop = Stream.of("fit_hopper", "fuse_brick", "line_slab")
+                .map(step -> Identifier.parse(HandbookChaptersOneToFiveTest.directive("staying_safe", step)))
+                .toList();
+        Identifier repaired = Identifier.parse(HandbookChaptersOneToFiveTest.directive("staying_safe", "repair_hull"));
+        Identifier reached =
+                Identifier.parse(HandbookChaptersOneToFiveTest.directive("staying_safe", "reach_deep_claim"));
+        UUID finished = UUID.randomUUID();
+        UUID shortOfTheClaim = UUID.randomUUID();
+        List<Identifier> chapterSeven = List.of(repaired, reached);
+        if (lavaLoop.stream()
+                .anyMatch(load(personalStore(PersonalHandbookData.VERSION, finished, chapterSeven))
+                        .directives(finished)::contains)) {
+            throw failure(helper, "a reload of version %s should not give the lava loop", PersonalHandbookData.VERSION);
+        }
+        // A version 3 store was read through #1585's carry when it was saved: a player there who finished chapter 1
+        // without the charter step does not get it now. The lava loop is the only step added since.
+        UUID afterTheGate = UUID.randomUUID();
+        if (load(personalStore(3, afterTheGate, chapterOneBeforeTheGate()))
+                .directives(afterTheGate)
+                .contains(JOIN_CHARTER)) {
+            throw failure(
+                    helper, "a version 3 store gets %s once, when it was a version 2 one, not again", JOIN_CHARTER);
+        }
+        for (int version = 1; version < PersonalHandbookData.VERSION; version++) {
+            Set<Identifier> older =
+                    load(personalStore(version, finished, chapterSeven)).directives(finished);
+            if (!older.containsAll(lavaLoop)) {
+                throw failure(
+                        helper,
+                        "a version %s player who finished chapter 7 should have done the lava loop, got %s",
+                        version,
+                        older);
+            }
+            Set<Identifier> partway = load(personalStore(version, shortOfTheClaim, List.of(repaired)))
+                    .directives(shortOfTheClaim);
+            if (lavaLoop.stream().anyMatch(partway::contains)) {
+                throw failure(
+                        helper,
+                        "a version %s player short of the Deep Claim still has the lava loop to do, got %s",
+                        version,
+                        partway);
+            }
         }
         helper.succeed();
     }

@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.LavaHazard;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -9,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -18,9 +21,14 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -63,6 +71,68 @@ public class LavaShieldTest {
             seated.pod.discard();
             helper.succeed();
         });
+    }
+
+    /**
+     * #1667: the first time a rider's hull burns, one chat line says what holds lava off. Every rider gets it, the crew
+     * as well as the pilot, and once only: a pilot who leaves and comes back to a burning pod is not told again.
+     */
+    @GameTest(maxTicks = 3 * LAVA_TICKS)
+    public void theFirstBurnExplainsItselfOnceToEachRiderAndNotAgainAfterARelog(GameTestHelper helper) {
+        // A Prospector, so a crewmate rides beside the pilot.
+        Seated seated = seatedInLava(helper, PodRegistry.PROSPECTOR);
+        MockPlayer crew = MockPlayers.join(helper, "Lava crew");
+        crew.teleportTo(helper.getLevel(), seated.pod.position(), 0f, 0f);
+        if (!crew.player().startRiding(seated.pod, true, false)) {
+            throw failure(helper, "the crew could not board the pod");
+        }
+        UUID pilotId = seated.pilot.player().getUUID();
+        helper.runAfterDelay(LAVA_TICKS / 2, () -> {
+            for (MockPlayer rider : List.of(seated.pilot, crew)) {
+                if (burnLines(rider) != 1) {
+                    throw failure(
+                            helper,
+                            "%s should be told once why the hull burns, got %s lines",
+                            rider.player().getScoreboardName(),
+                            burnLines(rider));
+                }
+                if (!ReadMarks.isRead(rider.player(), LavaHazard.FIRST_BURN_MARK)) {
+                    throw failure(helper, "the first-burn line should be marked read, so it is never said again");
+                }
+            }
+            seated.pilot.player().stopRiding();
+            // What the server saves of the pilot as they leave, and loads as they log back in: a mock join does not
+            // load it, so the test does.
+            TagValueOutput saved = TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+            seated.pilot.player().saveWithoutId(saved);
+            seated.pilot.leave();
+            MockPlayer back = MockPlayers.join(helper, "Lava pilot", pilotId);
+            back.player()
+                    .load(TagValueInput.create(
+                            ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved.buildResult()));
+            back.teleportTo(helper.getLevel(), seated.pod.position(), 0f, 0f);
+            if (!back.player().startRiding(seated.pod, true, false)) {
+                throw failure(helper, "the pilot could not board the pod again");
+            }
+            helper.runAfterDelay(LAVA_TICKS / 2, () -> {
+                if (!ReadMarks.isRead(back.player(), LavaHazard.FIRST_BURN_MARK) || burnLines(back) != 0) {
+                    throw failure(
+                            helper,
+                            "a pilot back from a relog keeps the mark and is not told again, got %s lines",
+                            burnLines(back));
+                }
+                seated.pod.discard();
+                helper.succeed();
+            });
+        });
+    }
+
+    private static long burnLines(MockPlayer rider) {
+        return rider.chatMessages().stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.layer.first_lava_burn"))
+                .count();
     }
 
     @GameTest(maxTicks = LAVA_TICKS + 20)
@@ -165,9 +235,14 @@ public class LavaShieldTest {
 
     /** A pod on a stone floor with lava in its own cell, and a survival pilot seated in it. */
     private static Seated seatedInLava(GameTestHelper helper) {
+        return seatedInLava(helper, PodRegistry.POD);
+    }
+
+    /** As {@link #seatedInLava(GameTestHelper)} in a pod of {@code type}: a Prospector has a second seat. */
+    private static Seated seatedInLava(GameTestHelper helper, EntityType<PodEntity> type) {
         floor(helper);
         helper.setBlock(new BlockPos(3, 2, 3), Blocks.LAVA);
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
+        PodEntity pod = helper.spawn(type, new Vec3(3.5, 2, 3.5));
         POD_TICKS.put(pod.getUUID(), 0);
         MockPlayer pilot = MockPlayers.join(helper, "Lava pilot");
         pilot.player().setGameMode(GameType.SURVIVAL);

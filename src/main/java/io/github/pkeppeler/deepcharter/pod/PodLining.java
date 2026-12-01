@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -33,6 +34,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -45,26 +47,67 @@ import net.minecraft.world.phys.AABB;
 
 /** Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore; a pod's spoil and brick rack are one versioned attachment. */
 public final class PodLining {
-    public static final int VERSION = 1;
+    /**
+     * 2 (#1673) added the mode and the part; a version 1 state reads as a whole-ring lining ({@link State#V1_BODY}).
+     */
+    public static final int VERSION = 2;
 
     /**
-     * What a pod keeps for lining, and what it is doing.
+     * The part of the slab a lining is laying, which the LINING readout names: the lid over the pod (lava above), the
+     * lava and the open cells beside it (a lining that stops once the lava is covered), or the rest of the ring.
+     */
+    public enum Part implements StringRepresentable {
+        LID("lid"),
+        LAVA("lava"),
+        RING("ring");
+
+        public static final Codec<Part> CODEC = StringRepresentable.fromEnum(Part::values);
+        public static final StreamCodec<ByteBuf, Part> STREAM =
+                ByteBufCodecs.idMapper(index -> values()[index], Part::ordinal);
+
+        private final String name;
+
+        Part(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return name;
+        }
+    }
+
+    /**
+     * What a pod keeps for lining, and what it is doing. Version 2 (#1673) added {@code whole} and {@code part}.
      *
      * @param spoil   waste rock in the bay, up to {@link PodLiningTuning#spoilCapacity}
      * @param bricks  slag brick in the rack, up to {@link PodLiningTuning#brickCapacity}
-     * @param used    bricks placed by the lining in progress, or by the last one
+     * @param used    bricks laid by the hand lining in progress, or by the last lining or liner ring
      * @param working the pilot is lining: the pod holds still
      * @param dry     the last lining stopped for want of brick; shown until the pod is lining again
+     * @param whole   the lining builds the whole ring; otherwise it covers the lava in reach and stops
+     * @param part    the part the hand lining lays now, or laid last: what the LINING readout names
      */
-    public record State(int spoil, int bricks, int used, boolean working, boolean dry) {
+    public record State(int spoil, int bricks, int used, boolean working, boolean dry, boolean whole, Part part) {
         public static final State EMPTY = new State(0, 0, 0, false, false);
         public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spoil").forGetter(State::spoil),
                         ExtraCodecs.NON_NEGATIVE_INT.fieldOf("bricks").forGetter(State::bricks),
                         ExtraCodecs.NON_NEGATIVE_INT.fieldOf("used").forGetter(State::used),
                         Codec.BOOL.fieldOf("working").forGetter(State::working),
+                        Codec.BOOL.fieldOf("dry").forGetter(State::dry),
+                        Codec.BOOL.fieldOf("whole").forGetter(State::whole),
+                        Part.CODEC.fieldOf("part").forGetter(State::part))
+                .apply(instance, State::new));
+        /** Version 1 had no mode and no part: it reads as a whole-ring lining of the ring, which is what it did. */
+        static final MapCodec<State> V1_BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("spoil").forGetter(State::spoil),
+                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("bricks").forGetter(State::bricks),
+                        ExtraCodecs.NON_NEGATIVE_INT.fieldOf("used").forGetter(State::used),
+                        Codec.BOOL.fieldOf("working").forGetter(State::working),
                         Codec.BOOL.fieldOf("dry").forGetter(State::dry))
                 .apply(instance, State::new));
+
         public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT,
                 State::spoil,
@@ -76,6 +119,10 @@ public final class PodLining {
                 State::working,
                 ByteBufCodecs.BOOL,
                 State::dry,
+                ByteBufCodecs.BOOL,
+                State::whole,
+                Part.STREAM,
+                State::part,
                 State::new);
 
         public State {
@@ -85,40 +132,52 @@ public final class PodLining {
             }
         }
 
+        /** A pod's stock, as a version 1 state or a test sets it: the mode and part are a whole ring's. */
+        public State(int spoil, int bricks, int used, boolean working, boolean dry) {
+            this(spoil, bricks, used, working, dry, true, Part.RING);
+        }
+
         public State withSpoil(int spoil) {
-            return new State(spoil, bricks, used, working, dry);
+            return new State(spoil, bricks, used, working, dry, whole, part);
         }
 
         /** After the processor took {@code spoilUsed} spoil and put {@code toRack} bricks in the rack: fresh stock clears the out-of-brick line. */
         public State fused(int spoilUsed, int toRack) {
-            return new State(spoil - spoilUsed, bricks + toRack, used, working, false);
+            return new State(spoil - spoilUsed, bricks + toRack, used, working, false, whole, part);
         }
 
-        State begun() {
-            return new State(spoil, bricks, 0, true, false);
+        State begun(boolean whole, Part part) {
+            return new State(spoil, bricks, 0, true, false, whole, part);
         }
 
         public State placed(boolean fromRack) {
-            return new State(spoil, fromRack ? bricks - 1 : bricks, used + 1, working, dry);
+            return new State(spoil, fromRack ? bricks - 1 : bricks, used + 1, working, dry, whole, part);
+        }
+
+        State laying(Part part) {
+            return new State(spoil, bricks, used, working, dry, whole, part);
         }
 
         State stopped() {
-            return new State(spoil, bricks, used, false, dry);
+            return new State(spoil, bricks, used, false, dry, whole, part);
         }
 
-        /** The liner used {@code bricksUsed} bricks of the rack; {@code ranOut} when the rack paid for fewer cells than the ring needed. */
-        State linedByLiner(int bricksUsed, boolean ranOut) {
-            return new State(spoil, bricks - bricksUsed, used, working, ranOut);
+        /**
+         * The liner laid a ring of {@code laid} bricks, {@code fromRack} of them from the rack; {@code ranOut} when the
+         * bricks paid for fewer cells than the ring needed. A ring that laid bricks counts as the last lining.
+         */
+        State linedByLiner(int fromRack, int laid, boolean ranOut) {
+            return new State(spoil, bricks - fromRack, laid > 0 ? laid : used, working, ranOut, whole, part);
         }
 
         State ranDry() {
-            return new State(spoil, bricks, used, false, true);
+            return new State(spoil, bricks, used, false, true, whole, part);
         }
     }
 
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_lining"),
-            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
+            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY, Map.of(1, State.V1_BODY)))
                     .initializer(() -> Versioned.of(State.EMPTY))
                     .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
 
@@ -189,8 +248,11 @@ public final class PodLining {
     }
 
     /**
-     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens for a player
-     * who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so and starts nothing.
+     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens
+     * for a player who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so
+     * and starts nothing. With lava in reach (or over the pod) the lining covers it and stops ({@link #plan} not
+     * whole); with none, it lines the whole ring. So a second press after the lava is covered builds the rest of the
+     * ring (#1673).
      */
     public static void toggle(ServerPlayer player) {
         if (!(player.getVehicle() instanceof PodEntity pod) || pod.getControllingPassenger() != player) {
@@ -205,7 +267,12 @@ public final class PodLining {
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.no_power"));
             return;
         }
-        if (cellsToLine(pod).isEmpty()) {
+        Plan all = planned(pod, HAND_REACH, false);
+        boolean whole = !all.lavaInReach();
+        List<Cell> plan = whole ? all.cells() : covering(all.cells());
+        if (plan.isEmpty()) {
+            // Lava in reach that no brick can go over (an unloaded edge, a stranger in the cell) starts no ring either:
+            // the pilot waits or moves.
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.nothing"));
             return;
         }
@@ -214,7 +281,7 @@ public final class PodLining {
             outOfBrick(pod, player);
             return;
         }
-        modify(pod, State::begun);
+        modify(pod, current -> current.begun(whole, plan.getFirst().part()));
     }
 
     /** Bricks the pilot can line with now: the rack, if the pilot may use the pod's stores, and the inventory. */
@@ -263,11 +330,14 @@ public final class PodLining {
         }
     }
 
-    /** Places the next brick of the plan, or ends the lining: the plan is done, or the brick are. */
+    /**
+     * Places the next brick of the plan, or ends the lining: the plan is done, or the brick are. A lining that covers
+     * lava ends once no lava is left in its reach, and says the ring is a press away.
+     */
     private static void placeNext(PodEntity pod, ServerPlayer pilot, State state) {
-        List<BlockPos> cells = cellsToLine(pod);
+        List<Cell> cells = plan(pod, state.whole());
         if (cells.isEmpty()) {
-            stop(pod, pilot, state, "deepcharter.pod.lining.done");
+            stop(pod, pilot, state, state.whole() ? "deepcharter.pod.lining.done" : "deepcharter.pod.lining.covered");
             return;
         }
         boolean fromRack = mayUseStores(pod, pilot) && state.bricks() > 0;
@@ -279,11 +349,11 @@ public final class PodLining {
         if (!fromRack) {
             takeCarried(pilot.getInventory());
         }
-        BlockPos cell = cells.getFirst();
+        BlockPos cell = cells.getFirst().pos();
         ServerLevel level = (ServerLevel) pod.level();
         setBrick(level, cell);
         level.playSound(null, cell, DeepSound.POD_LINING_PLACE.event(), SoundSource.BLOCKS);
-        State after = state.placed(fromRack);
+        State after = state.laying(cells.getFirst().part()).placed(fromRack);
         pod.setAttached(STATE, Versioned.of(after));
         pilot.sendOverlayMessage(
                 Component.translatable("deepcharter.pod.lining.progress", after.used(), available(pod, pilot, after)));
@@ -296,7 +366,7 @@ public final class PodLining {
 
     private static void stop(PodEntity pod, ServerPlayer pilot, State state, String messageKey) {
         modify(pod, State::stopped);
-        // action-bar: deepcharter.pod.lining.stopped deepcharter.pod.lining.done
+        // action-bar: deepcharter.pod.lining.stopped deepcharter.pod.lining.done deepcharter.pod.lining.covered
         pilot.sendOverlayMessage(Component.translatable(messageKey, state.used(), available(pod, pilot, state)));
     }
 
@@ -308,25 +378,47 @@ public final class PodLining {
     }
 
     /**
-     * The cells the next lining places a brick in, in the order it places them. The ring is the open cells (air or any fluid) beside the
-     * pod's footprint from the slab below the pod to the top of its box. The floor is the lava in the footprint's cells of the slab below
-     * (which the drill will not bore) and of the one under that (which the pod touches the moment it sinks into the slab below). Lava goes
-     * first, then open cells beside lava, then the rest, lowest first. Rock, ore, company rock and a cell in or beside an unloaded chunk
-     * are never in the list.
+     * A hand lining's plan: the cells it lays a brick in, in the order it lays them, each with its part. The ring is
+     * the open cells (air or any fluid) beside the pod's footprint from the slab below the pod to the top of its box.
+     * The floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one
+     * under that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the pod,
+     * goes first, then lava, then open cells beside lava, then the rest, lowest first. Rock, ore, company rock and a
+     * cell in or beside an unloaded chunk are never in it. With {@code whole} it is every such cell; otherwise only the
+     * lid and the lava with the open cells beside it, which is empty once the lava is covered, where a covering lining
+     * stops (#1673).
      */
-    public static List<BlockPos> cellsToLine(PodEntity pod) {
-        return cellsToLine(pod, HAND_REACH, false);
+    public static List<Cell> plan(PodEntity pod, boolean whole) {
+        List<Cell> cells = planned(pod, HAND_REACH, false).cells();
+        return whole ? cells : covering(cells);
+    }
+
+    /** A cell of a lining's plan and the part of the slab it belongs to. */
+    public record Cell(BlockPos pos, Part part) {}
+
+    /**
+     * A plan's cells, and whether lava is in its reach: over the pod, in a ring or floor cell, or beside an open one.
+     */
+    private record Plan(List<Cell> cells, boolean lavaInReach) {}
+
+    private static List<Cell> covering(List<Cell> cells) {
+        return cells.stream().filter(cell -> cell.part() != Part.RING).toList();
+    }
+
+    /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
+    static List<BlockPos> linerCells(PodEntity pod, int reach) {
+        return planned(pod, reach, true).cells().stream().map(Cell::pos).toList();
     }
 
     /**
-     * As {@link #cellsToLine(PodEntity)} for a lining that reaches {@code reach} slabs below the pod's feet: the ring starts that far down
-     * (the liner lines the stretch it is about to bore), and the floor reaches that far if it is more than {@link #FLOOR_DEPTH}. With
-     * {@code lavaOnly} the ring keeps only the cells lava can reach: those joined to lava by open cells ({@link #lavaReach}). The rest of
-     * the open ring is air that cannot flood, so a brick there is wasted. A hand lining (not {@code lavaOnly}) of a pod
-     * whose lava watch reads lava from above also takes the cells of the box's width over it, the lid, first: one brick
-     * for each cell of the bore ({@link Chassis#slabCells}).
+     * As {@link #plan} for a lining that reaches {@code reach} slabs below the pod's feet: the ring
+     * starts that far down (the liner lines the stretch it is about to bore), and the floor reaches that far if it is
+     * more than {@link #FLOOR_DEPTH}. With {@code lavaOnly} the ring keeps only the cells lava can reach: those joined
+     * to lava by open cells ({@link #lavaReach}). The rest of the open ring is air that cannot flood, so a brick there
+     * is wasted. A hand lining (not {@code lavaOnly}) of a pod whose lava watch reads lava from above also takes the
+     * cells of the box's width over it, the lid, first: one brick for each cell of the bore ({@link
+     * Chassis#slabCells}). Each cell carries its part: the lid, lava or a cell beside it, or the rest of the ring.
      */
-    static List<BlockPos> cellsToLine(PodEntity pod, int reach, boolean lavaOnly) {
+    private static Plan planned(PodEntity pod, int reach, boolean lavaOnly) {
         ServerLevel level = (ServerLevel) pod.level();
         LoadedBlocks blocks = new LoadedBlocks(level);
         PodFootprint foot = PodFootprint.of(pod);
@@ -335,7 +427,8 @@ public final class PodLining {
         // cap over the box.
         boolean cap = !lavaOnly && PodLavaWatch.lavaAbove(pod);
         int capY = foot.feetY() + foot.height();
-        List<BlockPos> cells = new ArrayList<>();
+        List<Cell> cells = new ArrayList<>();
+        boolean lavaInReach = cap;
         for (int y = foot.feetY() - Math.max(FLOOR_DEPTH, reach); y < capY + (cap ? 1 : 0); y++) {
             for (int x = foot.lowX() - 1; x <= foot.lowX() + foot.width(); x++) {
                 for (int z = foot.lowZ() - 1; z <= foot.lowZ() + foot.width(); z++) {
@@ -345,6 +438,7 @@ public final class PodLining {
                     boolean floor = insideX && insideZ && y < foot.feetY();
                     boolean lid = insideX && insideZ && y == capY;
                     BlockPos pos = new BlockPos(x, y, z);
+                    lavaInReach |= (ring || floor) && blocks.getFluidState(pos).is(FluidTags.LAVA);
                     // The pod's own riders do not block its lining, even in the cell under the pod (a low seat puts
                     // them there); a stranger does.
                     boolean reachedByLava = floor || !lavaOnly || flooded.contains(pos);
@@ -360,15 +454,15 @@ public final class PodLining {
                                             new AABB(pos),
                                             entity -> !entity.isSpectator() && !pod.hasPassenger(entity))
                                     .isEmpty()) {
-                        cells.add(pos);
+                        cells.add(new Cell(pos, lid ? Part.LID : urgency(blocks, pos) < 2 ? Part.LAVA : Part.RING));
                     }
                 }
             }
         }
-        cells.sort(Comparator.comparingInt((BlockPos pos) -> pos.getY() == capY && cap ? -1 : urgency(blocks, pos))
-                .thenComparingInt(BlockPos::getY)
-                .thenComparingLong(BlockPos::asLong));
-        return cells;
+        cells.sort(Comparator.comparingInt((Cell cell) -> cell.part() == Part.LID ? -1 : urgency(blocks, cell.pos()))
+                .thenComparingInt(cell -> cell.pos().getY())
+                .thenComparingLong(cell -> cell.pos().asLong()));
+        return new Plan(cells, lavaInReach || cells.stream().anyMatch(cell -> cell.part() == Part.LAVA));
     }
 
     /**

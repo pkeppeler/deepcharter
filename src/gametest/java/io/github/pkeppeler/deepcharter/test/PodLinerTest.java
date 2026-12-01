@@ -216,6 +216,10 @@ public class PodLinerTest {
                         state.bricks(),
                         state.dry());
             }
+            // The ring counts as the pod's last lining (#1667): two bricks laid, which the handbook's step reads.
+            if (state.used() != 2) {
+                throw failure(helper, "the ring's two bricks are the last lining's count, got %s", state.used());
+            }
         });
     }
 

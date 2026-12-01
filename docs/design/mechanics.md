@@ -118,12 +118,12 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 - **The spoil hopper.** The stock pod keeps no spoil: SPEC section 7 says only ore is kept, and the hopper is the "keep stone" upgrade it allows. The hopper is a part of its own track (`spoil_hopper`, one tier) that was sold for $100 at first, one early layer 1 run of a stock Mole, so a charter had it before Deep Claim, where lava starts. Since #536 it is crafted only: a spoil hopper unit, fitted by use ([Crafted first-tier parts](#crafted-first-tier-parts-536-a)). Without it the drill destroys stone and dirt as before. The user chose this form (#313).
 - **Spoil.** With a hopper the drill keeps one spoil for each block of waste rock it bores: the blocks in the tag `deepcharter:waste_rock` (stone and dirt). The bay holds 64, and a drill past that loses the rock, as it loses ore past a full cargo bay. Spoil is not cargo, so it takes no ore slot. It is a pod attachment (`PodLining.State`), and it cuts lift like ore does (0.1 mass each).
 - **Slag brick.** The processor's new button, MAKE SLAG BRICK, turns 2 spoil into 1 brick, for no money ([#363](#liner-bricks-363-a)), from every pod the charter may use that is parked at the processor. The bricks go to each pod's rack (24, 0.2 mass each) and, when a rack is full, to the buyer's pack (a stack is 64). The processor's title row shows the racks against their size and the bricks in the pack, so the result stays on screen, and the pod screen shows its rack (#1649). It makes only the bricks that have a place to go. A brick is a plain full block, so lava neither flows into it nor replaces it. It drops itself when broken by hand. The drill bores it and gets nothing.
-- **Lining.** The key R, from the pilot's seat (`key.deepcharter.line_slab`). The pod places one brick every 8 ticks, and stops while it does: no drive, no climb, no drill (the pod keeps its power, its lights and its fuel burn). Another press stops it. The cells, in order: lava first, then open cells beside lava, then the rest, lowest first.
+- **Lining.** The key R, from the pilot's seat (`key.deepcharter.line_slab`). The pod places one brick every 8 ticks, and stops while it does: no drive, no climb, no drill (the pod keeps its power, its lights and its fuel burn). Another press stops it. The cells, in order: lava first, then open cells beside lava, then the rest, lowest first. Since #1673 a press with lava in reach lines only the lava and the cells beside it, and stops ([Cover the lava, then the ring](#cover-the-lava-then-the-ring-1673-a)).
   - The ring: the air and fluid cells beside the footprint (2 wide and 3 tall for a Mole since #400), from the slab below the pod to the top of its box.
   - The floor: lava in the footprint's cells in the slab below and the one under it. The drill bores no liquid, and the pod touches lava the moment it sinks onto it.
   - Never replaced: rock, ore, company rock, and a cell next to an unloaded chunk.
 - **Bricks used.** The rack first (if `PodComponents.mayAccess` lets the pilot use the pod's stores), then the pilot's pack. No brick is made by lining.
-- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works ("LINING 3"), the stock line ("Slag 14  Spoil 20"), and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
+- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  3 BRICKS", #1673), the stock line ("Slag 14  Spoil 20"), and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
 - **Persists.** Bricks are blocks in the world, saved with the chunk. Hazards do not delete them (SPEC section 10; the gas blast clears only `natural_rock`).
 
 **Trade-offs.**
@@ -135,6 +135,26 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 - Honest limits: the pod lines only at rest. In a fall through a cave nothing can be done by hand.
 
 **Tuning knobs.** `PodLiningTuning`: `spoilCapacity` (64), `spoilPerBrick` (2), `brickCapacity` (24, [#442](#liner-economy-after-432-442-a); it was 32), `ticksPerBrick` (8), `spoilMass` (0.1), `brickMass` (0.2). The tag `data/deepcharter/tags/block/waste_rock.json`. `PodLining.FLOOR_DEPTH` (2). The hopper's price: `UpgradeTuning` `SPOIL_HOPPER`, tier 1 ($100). The brick's stack size is the vanilla default of 64. Skins: the block texture, model and loot table, the hopper's item model and icon, the sound `pod.lining_place`, the lang keys, and `theme/hud.json` `podLiningColor` and `podLiningDryColor`.
+
+### Cover the lava, then the ring (#1673, A)
+
+**Problem.** Playtesters wanted a press to brick over the lava round the pod and stop, not go on to build the whole ring: bricks are scarce early, and stopping by hand meant watching for the moment the lava was covered. The lid over the pod (#1663) was laid first with nothing on screen to say so, once the lava warning line went (#1810).
+
+**The mechanic.** Two modes, one key, no new key:
+- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered: 2 bricks, 18 left. Press again for ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
+- Lava in reach that no brick can go over (a stranger in the cell, an unloaded edge) starts nothing, not the ring: the press says there is nothing to line, and the pilot waits or moves.
+- A press with no lava in reach lines the whole ring, as before. So a second press after a cover builds the rest of the ring, and a press on a dry slab still builds it all.
+- A press while lining still stops it.
+- The HUD line names the part being laid and the bricks so far: LINING LID, LINING LAVA or LINING RING. The lid comes first in either mode.
+
+**Decisions (A).**
+- The split is press again for the ring, not hold or double-press: the server sees one press at a time, and "again" needs no timing.
+- "Beside lava" is the face-adjacent rule the order already used (urgency 1), not the liner's flood reach (#339): a hand cover is the cheap, local fix, and a pilot who wants more presses again.
+- The state gained `whole` and `part`; it is version 2, and a version 1 save reads as a whole-ring lining (`PodLiningTest`). Its `used` count is the last lining's, by hand or by the liner's ring.
+
+**Tuning knobs.** None new: the order is `PodLining.urgency`, the lid `PodLavaWatch.lavaAbove`.
+
+**Open questions.** A measured bot that presses once and waits now covers instead of lining the ring; the [table below](#lining-vs-a-straight-bore-measured) was measured before #1673.
 
 ### Lining vs. a straight bore: measured
 
@@ -165,6 +185,19 @@ The no-lining column is a new run of the #300 bot: a pod with no hopper keeps no
 - Should a pilot be able to line from a hover (a pod in the air with its rotor)? It would cover the falls, at a cost of fuel.
 - Should the ring reach one more slab? It would make the lining cover creeping lava, and cost twice the bricks.
 - Do abandoned lined shafts from earlier charters belong in the world (the persistent highway)?
+
+## Teaching the lava loop (#1667, A)
+
+**Problem.** Playtesters could not tell how to get past lava, and did not see that the spoil hopper and slag brick go together. Each piece was described on its own (the hopper's and the brick's spec sheets, the controls page), and nothing joined them.
+
+**The mechanic.**
+- **A step chain in chapter 7**, Staying Safe on the Claim, between the hull repair and the Deep Claim (where lava starts): fit a spoil hopper (`staying_safe/fit_hopper`, fitted from the unit or bought), fuse spoil into slag brick at the ore processor (`fuse_brick`, the MAKE SLAG BRICK action), and line a slab with slag brick (`line_slab`, a hand lining that has laid a brick). Each is a deed a player does once, as the operator asked.
+- **Two pages** in the chapter, before the layer-floor page: the loop by hand in order (hopper, spoil, MAKE SLAG BRICK, the lining key, cover then ring, the lid and the readout's LID, LAVA, RING), then the later counters (liner, heat shield, radiator, the tier 2 scanner).
+- **The spec sheets point at each other**: the hopper's names MAKE SLAG BRICK at the processor; the brick's names hopper spoil and the button.
+- **A one-time line** the first time a rider's hull burns in lava (`hint/first_lava_burn` in the rider's read marks, kept over a relog) names the actions, not the chapter, which may still be hidden for that rider: fit a spoil hopper, MAKE SLAG BRICK, then the lining key beside the lava. Every rider gets it once, crew as well as pilot.
+- **Catch-up.** A step a crew did before this build is credited: the pilot poll completes the hopper step for any pod that has one (a fit before the step existed fires no event again), the lining step counts the liner's rings, and a handbook store saved before the steps gives all three to a crew that finished the old chapter 7, once, as [ADR 0107](../adr/0107-a-step-added-to-a-shipped-chapter-reaches-old-saves-once-through-a-version-bump.md) did for the charcoal step. The charter store goes to version 3 and the personal store to version 4 (after #1585's version 3); each older version runs the steps added since, oldest first (`DirectiveCarry.beforeTheLavaLoop` last).
+
+**Decisions.** The steps go in chapter 7 rather than a new chapter (A), so the chapter order and the quest map's rungs stay. Chapter 7 now closes only after a slab is lined, so chapters 8 and on wait for it: the user confirmed this gate (2026-12-01, on #1667). The first-burn line goes to chat, not the action bar: it names a chapter and the fix, which does not fit 316 pixels.
 
 ## Liner (#339, A)
 
