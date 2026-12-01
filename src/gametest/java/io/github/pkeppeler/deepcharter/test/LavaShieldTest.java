@@ -23,9 +23,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -98,8 +101,16 @@ public class LavaShieldTest {
                 }
             }
             seated.pilot.player().stopRiding();
+            // What the server saves of the pilot as they leave, and loads as they log back in: a mock join does not
+            // load it, so the test does.
+            TagValueOutput saved = TagValueOutput.createWithContext(
+                    ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+            seated.pilot.player().saveWithoutId(saved);
             seated.pilot.leave();
             MockPlayer back = MockPlayers.join(helper, "Lava pilot", pilotId);
+            back.player()
+                    .load(TagValueInput.create(
+                            ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), saved.buildResult()));
             back.teleportTo(helper.getLevel(), seated.pod.position(), 0f, 0f);
             if (!back.player().startRiding(seated.pod, true, false)) {
                 throw failure(helper, "the pilot could not board the pod again");
