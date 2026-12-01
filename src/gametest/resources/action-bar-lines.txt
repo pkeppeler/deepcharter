@@ -36,7 +36,6 @@ deepcharter.phonograph.rack_shut
 deepcharter.transmission.log_screen_open
 deepcharter.transmission.log_unavailable
 deepcharter.handbook.note.use.*
-deepcharter.handbook.waits_on_a_charter
 
 # Layer hazards
 deepcharter.layer.cave_in_holds

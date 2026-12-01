@@ -25,7 +25,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "charter-first-step" for #1585: the quest book before and after founding a charter. A new player on
- * no charter picks up a log: the action bar says once that Directives wait on a charter, and chapter 1's map still has
+ * no charter picks up a log: chat says once that Directives wait on a charter, and chapter 1's map still has
  * the charter step current and the wood step not done, at 427 x 240 and at the narrowest GUI, 320 x 240. Founding the
  * charter (what the contract terminal's FOUND CHARTER button does) completes the first step while the Company's welcome
  * transmission opens; the step's popup waits for the transmission to close. The next log completes the wood step.
@@ -54,7 +54,7 @@ public class CharterFirstStepScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
             pickUpALog(singleplayer);
-            // The poll that sees the log runs within progressPollTicks, and its line holds for about 3 s.
+            // The poll that sees the log runs within progressPollTicks, and its chat line stays a few seconds.
             int poll = HandbookTuning.DEFAULT.progressPollTicks() + 10;
             context.waitTicks(poll); // tick-wait: the step must not complete, so there is nothing to await
             frame(context);

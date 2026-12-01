@@ -45,6 +45,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -436,21 +437,38 @@ public class ProgressBeforeCharterTest {
         helper.succeed();
     }
 
-    /** A deed on no charter says, once until the player logs out, that Directives wait on a charter. */
+    private static long saysWaitsOnACharter(List<Component> lines) {
+        return lines.stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.handbook.waits_on_a_charter"))
+                .count();
+    }
+
+    /**
+     * A step's deed on no charter says in chat, once until the player logs out, that Directives wait on a charter. It
+     * never takes the action bar, so a refusal or hazard line there stays: the pod's own polls and terminal deeds, which
+     * go through {@code Directives.fire}, do not say it at all.
+     */
     @GameTest(maxTicks = 40)
-    public void aDeedOnNoCharterSaysOnceThatDirectivesWaitOnACharter(GameTestHelper helper) {
+    public void aDeedOnNoCharterSaysOnceInChatThatDirectivesWaitOnACharter(GameTestHelper helper) {
         MockPlayer loner = MockPlayers.join(helper, "Waiting");
+        Component refusal = Component.literal("REFUSED: the bay is full");
         Directives.fire(loner.player(), CUSTOM_DIRECTIVE);
+        HandbookProgress.sweep(loner.player());
+        if (saysWaitsOnACharter(loner.chatMessages()) != 0) {
+            throw failure(helper, "a fired directive should not say it, chat %s", loner.chatMessages());
+        }
+        loner.player().sendOverlayMessage(refusal);
         CriteriaTriggers.SLEPT_IN_BED.trigger(loner.player());
         HandbookProgress.sweep(loner.player());
-        Directives.fire(loner.player(), CUSTOM_DIRECTIVE);
+        HandbookProgress.sweep(loner.player());
         helper.succeedWhen(() -> {
-            long said = loner.actionBarMessages().stream()
-                    .filter(line -> line.getContents() instanceof TranslatableContents contents
-                            && contents.getKey().equals("deepcharter.handbook.waits_on_a_charter"))
-                    .count();
-            if (said != 1) {
-                throw failure(helper, "the line should show once, got %s", loner.actionBarMessages());
+            if (saysWaitsOnACharter(loner.chatMessages()) != 1) {
+                throw failure(helper, "the line should show once in chat, got %s", loner.chatMessages());
+            }
+            List<Component> bar = loner.actionBarMessages();
+            if (saysWaitsOnACharter(bar) != 0 || bar.isEmpty() || !bar.getLast().equals(refusal)) {
+                throw failure(helper, "the action bar should still hold the refusal, got %s", bar);
             }
         });
     }
