@@ -2198,19 +2198,20 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 
 **Ladder.**
 1. **By hand: slowing, then stopped.** The Topsoil Claims are vanilla speed. Below them a pick takes twice as long every 24 rows, and Efficiency and Haste stop counting. By the floor of layer 1 a pick is 37 times slower, which is pointless but still possible. From layer 2 down no vanilla tool bites at all: crust, Company rock and deep rock give it no progress.
-2. **A drill, bought.** The repair station's hand drill ($2,500) cuts layer 1 at 1.5 s a block whatever the depth, and layer 2 at 8 s. The rock drill ($12,500) cuts layer 1 at 1 s, layer 2 at 4 s and layer 3 at 10 s. Both wear out (400 and 800 blocks), drop the ore, and never cut crust or Company rock.
+2. **A drill, bought.** The repair station's hand drill ($2,500) cuts layer 1 at 1.5 s a block whatever the depth, and layer 2 at 8 s. The rock drill ($12,500) cuts layer 1 at 1 s, layer 2 at 4 s and layer 3 at 10 s. Both wear out (400 and 800 blocks) and nothing lifts that: no enchantment, and no anvil, grindstone or crafting grid combines two. Both drop the ore, and never cut crust or Company rock.
 3. **Mastery** is the pod: the Mole drills layer 2 rock with no slowdown by depth, carries the ore home and crosses the crust. The drills are for a pocket the pod cannot reach, a tunnel on foot or a spare hand; never the way down.
 
-**How the player is told.** On the first slowed swing, a chat line says the rock hardens below the Topsoil Claims, a pick stops at layer 2 and a pod drill does not slow. While mining slowed rock, the action bar says "Hard rock: Nx slower by hand". The crosshair readout says the same while the player looks at it. A refused swing makes no crack and says why once a session: too hard for any pick (the hand drill and the Mole named), below the drill's reach, or a crust no hand tool cuts. A drill's tooltip and spec sheet give its reach and its time a block in each layer.
+**How the player is told.** On the first slowed swing, a chat line says the rock hardens below the Topsoil Claims, a pick stops at layer 2 and a pod drill does not slow. A swing at slowed rock puts "Hard rock: Nx slower by hand" on the action bar when the figure changes, so it never keeps pushing the suit's air line off the bar. The crosshair readout says the same while the player looks at it. A refused swing makes no crack and says why once a session: too hard for any pick (the hand drill and the Mole named), below the drill's reach, or a crust no hand tool cuts. A drill's tooltip and spec sheet give its reach and its time a block in each layer.
 
 **Trade-offs.**
 - The drills are dear on purpose: the hand drill is about 5.5 Mole layer 2 runs and twice a tier 3 pod drill, the rock drill about 28 runs. A drill's block is 8 or 10 times a pod's time, with no hold and no fuel.
 - Efficiency no longer helps below the first zone, so an enchanted pick gains nothing there; the gradient would be pointless otherwise.
 - (A) The ores join `mineable/pickaxe`. A pick broke them at a fist's 4.5 s before, which made ore the slowest block in the first zone.
-- (A) The drills are sold at the repair station, not the upgrade terminal: it is the shop for on-foot tools (the tether, the bolt driver), and the upgrade terminal sells only pod parts.
+- The drills are sold at the repair station, the shop for on-foot tools (the tether, the bolt driver); the user confirmed it on #1647.
+- (A) Placed stone and deepslate count as rock: in layer 2 and below they are pod, charge or drill only.
 - (A) The default build gets harder in one place: brute-forcing crust or Company rock by hand is gone.
 
-**Knobs (`HandBreakTuning` in `LayerTuning`).** `doublingRows` (24), `messageTicks` (40), `handDrill` and `rockDrill` (`DrillTier`: `uses`, `ticksPerLayer`). Prices are `Consumable.HAND_DRILL` and `ROCK_DRILL`.
+**Knobs (`HandBreakTuning` in `LayerTuning`).** `doublingRows` (24), `handDrill` and `rockDrill` (`DrillTier`: `uses`, `ticksPerLayer`). Prices are `Consumable.HAND_DRILL` and `ROCK_DRILL`.
 
 ### Pacing, in player units
 

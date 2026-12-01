@@ -3,9 +3,11 @@ package io.github.pkeppeler.deepcharter.layer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -58,6 +60,9 @@ public final class HandBreak {
     /** Players the server has told each line, for this session and not saved: it forgets them on disconnect. */
     private static final Set<String> TOLD = ConcurrentHashMap.newKeySet();
 
+    /** The slowdown each player's action bar last showed, so it is sent again only when it changes. */
+    private static final Map<UUID, Long> LAST_SLOWED = new ConcurrentHashMap<>();
+
     private HandBreak() {}
 
     public static void init() {
@@ -67,6 +72,7 @@ public final class HandBreak {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             String prefix = handler.getPlayer().getUUID() + "/";
             TOLD.removeIf(told -> told.startsWith(prefix));
+            LAST_SLOWED.remove(handler.getPlayer().getUUID());
         });
     }
 
@@ -106,7 +112,8 @@ public final class HandBreak {
                 .orElseGet(() -> unbuiltDepth(level, pos) ? CampaignBands.lastLayer() + 1 : 1);
     }
 
-    private static boolean outsideChain(Level level) {
+    /** True for a level whose dimension type is given inline: outside the chain, where LayerChain would throw. */
+    static boolean outsideChain(Level level) {
         return !level.dimension().equals(Level.OVERWORLD)
                 && !LayerChain.isCampaign(level)
                 && level.dimensionTypeRegistration().unwrapKey().isEmpty();
@@ -173,7 +180,11 @@ public final class HandBreak {
         if (neverByHand(state)) {
             return Optional.of(POD_ONLY_KEY);
         }
-        return Optional.of(HandDrill.of(player.getMainHandItem()).isPresent() ? BEYOND_DRILL_KEY : TOO_HARD_KEY);
+        if (HandDrill.of(player.getMainHandItem()).isPresent()) {
+            return Optional.of(BEYOND_DRILL_KEY);
+        }
+        // An item that makes no progress on ordinary rock (no speed at all) is no case of the rule: say nothing.
+        return isPodOnly(level, pos, state) ? Optional.of(TOO_HARD_KEY) : Optional.empty();
     }
 
     /** True when {@code player} mines {@code state} slower than vanilla because of depth: a pick, not a drill. */
@@ -211,8 +222,14 @@ public final class HandBreak {
         }
         if (slowed(player, level, pos, state)) {
             tellOnce(server, HARDENING_KEY);
-            // action-bar: deepcharter.layer.hand.slowed
-            server.sendOverlayMessage(slowedLine(HandDepth.slowdown(level, pos, state)));
+            // Only when the figure changes, so a line that matters more (the suit's air) is not pushed off the bar.
+            double slowdown = HandDepth.slowdown(level, pos, state);
+            long times = Math.round(slowdown);
+            Long shown = LAST_SLOWED.put(server.getUUID(), times);
+            if (shown == null || shown != times) {
+                // action-bar: deepcharter.layer.hand.slowed
+                server.sendOverlayMessage(slowedLine(slowdown));
+            }
         }
         return InteractionResult.PASS;
     }

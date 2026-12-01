@@ -25,6 +25,7 @@ import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -36,10 +37,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.GrindstoneMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RepairItemRecipe;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -516,5 +523,78 @@ public class HandBreakTest {
         if (!expected.equals(actual)) {
             throw failure(helper, "%s: hint %s, expected %s", what, actual, expected);
         }
+    }
+
+    /**
+     * A drill's uses are what it is priced for, so nothing lifts them: it takes no Unbreaking, Mending or Efficiency,
+     * and the anvil, the grindstone and the crafting grid will not combine two worn drills. Two worn iron picks do
+     * combine in each, which shows the check reaches the path it guards.
+     */
+    @GameTest
+    public void aDrillTakesNoEnchantmentAndNeverCombines(GameTestHelper helper) {
+        ServerPlayer player = MockPlayers.join(helper, "hb-no-combine").player();
+        for (HandDrill drill : HandDrill.values()) {
+            ItemStack stack = drill(drill);
+            List<EnchantmentInstance> table = EnchantmentHelper.selectEnchantment(
+                    helper.getLevel().getRandom(),
+                    stack,
+                    30,
+                    helper.getLevel()
+                            .registryAccess()
+                            .lookupOrThrow(Registries.ENCHANTMENT)
+                            .listElements()
+                            .map(holder -> (Holder<Enchantment>) holder));
+            if (!table.isEmpty()) {
+                throw failure(helper, "an enchanting table offers the %s %s", drill, table);
+            }
+            for (ResourceKey<Enchantment> key :
+                    List.of(Enchantments.UNBREAKING, Enchantments.MENDING, Enchantments.EFFICIENCY)) {
+                Enchantment enchantment = helper.getLevel()
+                        .registryAccess()
+                        .lookupOrThrow(Registries.ENCHANTMENT)
+                        .getOrThrow(key)
+                        .value();
+                if (enchantment.canEnchant(stack)) {
+                    throw failure(helper, "%s can go on the %s", key.identifier(), drill);
+                }
+            }
+            if (combinesAtAnvil(player, worn(drill(drill)), worn(drill(drill)))
+                    || combinesAtGrindstone(player, worn(drill(drill)), worn(drill(drill)))
+                    || combinesInGrid(helper, worn(drill(drill)), worn(drill(drill)))) {
+                throw failure(helper, "two worn %s drills combined", drill);
+            }
+        }
+        if (!combinesAtAnvil(player, worn(new ItemStack(Items.IRON_PICKAXE)), worn(new ItemStack(Items.IRON_PICKAXE)))
+                || !combinesAtGrindstone(
+                        player, worn(new ItemStack(Items.IRON_PICKAXE)), worn(new ItemStack(Items.IRON_PICKAXE)))
+                || !combinesInGrid(
+                        helper, worn(new ItemStack(Items.IRON_PICKAXE)), worn(new ItemStack(Items.IRON_PICKAXE)))) {
+            throw failure(helper, "two worn iron picks did not combine, so the drill checks prove nothing");
+        }
+        helper.succeed();
+    }
+
+    private static ItemStack worn(ItemStack stack) {
+        stack.setDamageValue(stack.getMaxDamage() / 2);
+        return stack;
+    }
+
+    private static boolean combinesAtAnvil(ServerPlayer player, ItemStack first, ItemStack second) {
+        AnvilMenu menu = new AnvilMenu(0, player.getInventory());
+        menu.getSlot(AnvilMenu.INPUT_SLOT).set(first);
+        menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(second);
+        menu.createResult();
+        return !menu.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty();
+    }
+
+    private static boolean combinesAtGrindstone(ServerPlayer player, ItemStack first, ItemStack second) {
+        GrindstoneMenu menu = new GrindstoneMenu(0, player.getInventory());
+        menu.getSlot(GrindstoneMenu.INPUT_SLOT).set(first);
+        menu.getSlot(GrindstoneMenu.ADDITIONAL_SLOT).set(second);
+        return !menu.getSlot(GrindstoneMenu.RESULT_SLOT).getItem().isEmpty();
+    }
+
+    private static boolean combinesInGrid(GameTestHelper helper, ItemStack first, ItemStack second) {
+        return RepairItemRecipe.INSTANCE.matches(CraftingInput.of(2, 1, List.of(first, second)), helper.getLevel());
     }
 }

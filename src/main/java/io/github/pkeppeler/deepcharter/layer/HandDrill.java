@@ -2,7 +2,10 @@ package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -48,12 +51,26 @@ public enum HandDrill {
         return tier().ticksPerLayer().get(layer - 1);
     }
 
+    /**
+     * The drill each item id is, built once: {@link #of} runs on every destroy-progress call, on both sides, so it
+     * looks up rather than streams.
+     */
+    private static final Map<Identifier, HandDrill> BY_ITEM =
+            Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(HandDrill::itemId, Function.identity()));
+
     /** The drill {@code stack} is, if it is one. */
     public static Optional<HandDrill> of(ItemStack stack) {
         if (stack.isEmpty()) {
             return Optional.empty();
         }
-        Identifier id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return Arrays.stream(values()).filter(drill -> drill.itemId.equals(id)).findFirst();
+        return Optional.ofNullable(BY_ITEM.get(BuiltInRegistries.ITEM.getKey(stack.getItem())));
+    }
+
+    /**
+     * True when both stacks are drills: an anvil, a grindstone or the crafting grid would merge their uses, which the
+     * drills refuse (ADR 0131).
+     */
+    public static boolean bothDrills(ItemStack first, ItemStack second) {
+        return of(first).isPresent() && of(second).isPresent();
     }
 }

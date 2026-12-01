@@ -15,8 +15,9 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p>The first zone of layer 1, the Topsoil Claims, is untouched: an iron pick mines it at vanilla speed all the way to
  * its floor (the user's rule of 2026-12-01). Below it, the break time grows by {@code 2^(rows / doublingRows)}, with
- * {@code rows} counted down from the zone's floor, and Efficiency and Haste no longer count: only the tool's own speed
- * does. Like {@link HandBreak} it reads only the level, so the client predicts the same progress the server checks.
+ * {@code rows} counted down from the zone's floor (0 there, so twice as slow {@code doublingRows} rows below it), and
+ * Efficiency and Haste no longer count: only the tool's own speed does. Like {@link HandBreak} it reads only the level,
+ * so the client predicts the same progress the server checks.
  */
 public final class HandDepth {
     private HandDepth() {}
@@ -54,6 +55,10 @@ public final class HandDepth {
      * just below that zone's floor.
      */
     public static Optional<Integer> rowsBelowFirstZone(Level level, int y) {
+        // LayerChain throws on a dimension type given inline; such a level is outside the chain.
+        if (HandBreak.outsideChain(level)) {
+            return Optional.empty();
+        }
         Optional<Band> band = LayerChain.layerAt(level, y);
         if (band.isEmpty() || band.get().layer() != 1) {
             return Optional.empty();

@@ -112,6 +112,8 @@ public final class RepairRegistry {
                 ToolMaterial.IRON.attackDamageBonus(),
                 ToolMaterial.IRON.enchantmentValue(),
                 NO_REPAIR);
+        // No enchantment reaches it: each one's supported-item tag lists vanilla's items, not the drills, so neither a
+        // table nor a book can put Unbreaking or Mending on it and lift the uses it is priced for (ADR 0131).
         return new Item(properties.pickaxe(material, 1.0F, -2.8F));
     }
 
