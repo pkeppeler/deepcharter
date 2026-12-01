@@ -63,6 +63,12 @@ class StepTest(unittest.TestCase):
         self.assertEqual(0, code, out)
         self.assertEqual(2, len(sleeps), "one poll before the job is listed, one while the step runs")
 
+    def test_the_delay_holds_the_release_after_the_step(self):
+        fetch = steps_run([[job(steps=[(STEP, "completed", "success")])]])
+        code, out, sleeps = run_main(["step", "client-compile", STEP, "--timeout", "100", "--delay", "20"], fetch)
+        self.assertEqual(0, code, out)
+        self.assertEqual([20], sleeps)
+
     def test_a_job_that_already_succeeded_passes(self):
         code, out, _ = run_main(["step", "client-compile", STEP, "--timeout", "100"], steps_run([[job("completed", "success")]]))
         self.assertEqual(0, code, out)

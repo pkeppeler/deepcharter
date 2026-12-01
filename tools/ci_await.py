@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Usage: tools/py tools/ci_await.py step <job> <step> --timeout S
+"""Usage: tools/py tools/ci_await.py step <job> <step> --timeout S [--delay D]
        tools/py tools/ci_await.py artifact <job> <artifact> --timeout S
 
 Waits, inside a GitHub Actions run, for another job of the same run (#1801, ADR 0128):
@@ -7,6 +7,8 @@ Waits, inside a GitHub Actions run, for another job of the same run (#1801, ADR 
   step      until the job `<job>` has finished the step named `<step>` with success, or has finished whole with success. The
             client-tests.yml gate job waits here for `client-compile`'s main-and-client compile, so the client shards start while the
             gametest source set still compiles and do their setup in that time instead of after the compile job ends.
+            `--delay D` waits D seconds more after the step: a shard that set up before the artifact came would idle inside
+            its own five minutes (ADR 0115), so the gate holds the shards back by about the shortest gametest compile.
   artifact  until the artifact `<artifact>` exists and was made by the job's current attempt (created no earlier than the job
             started), so a shard downloads it the moment it is uploaded, not when the compile job's post steps end. A re-run's
             stale artifact from an earlier attempt is not taken.
@@ -102,6 +104,7 @@ def main(argv: list[str], fetch: Fetch = github_fetch, sleep: Callable[[float], 
     parser.add_argument("job")
     parser.add_argument("target")
     parser.add_argument("--timeout", type=float, required=True)
+    parser.add_argument("--delay", type=float, default=0)
     args = parser.parse_args(argv)
     if args.kind == "step":
         what, check = f"success of {args.job}'s step '{args.target}'", step_done
@@ -113,6 +116,9 @@ def main(argv: list[str], fetch: Fetch = github_fetch, sleep: Callable[[float], 
         print(f"::error::Waited for the {what}, but {gone}. Read {args.job}'s log.")
         return 1
     print(f"Waited {waited:.0f} s for the {what}.")
+    if args.delay:
+        print(f"Waiting {args.delay:.0f} s more before releasing the jobs that need this one.")
+        sleep(args.delay)
     return 0
 
 

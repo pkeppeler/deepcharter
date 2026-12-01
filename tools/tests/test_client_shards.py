@@ -141,12 +141,12 @@ class ClientShardWorkflowTest(unittest.TestCase):
         # own five minutes (ADR 0115).
         gate = job("compile-gate")
         self.assertIn("name: client-compile-gate\n", gate)
-        waited = re.search(r'tools/ci_await.py step client-compile "([^"]+)" --timeout (\d+)', gate)
+        waited = re.search(r'tools/ci_await.py step client-compile "([^"]+)" --timeout (\d+) --delay (\d+)', gate)
         self.assertIsNotNone(waited, "the gate waits on a step of client-compile")
         self.assertIn(f"- name: {waited[1]}\n        run: tools/ci-gradle-resolve.sh classes clientClasses", job("compile"),
                       "the gate's step is the compile job's main-and-client step, its first Gradle call")
         self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses\n", job("compile"))
-        self.assertLess(int(waited[2]), 5 * 60)
+        self.assertLess(int(waited[2]) + int(waited[3]), 5 * 60, "the wait and the delay fit the gate's own five minutes")
         self.assertIn("needs: [changes, compile-gate]", self.shard_job())
         self.assertIn("needs.compile-gate.result == 'success' || needs.compile-gate.result == 'skipped'", self.shard_job())
 
