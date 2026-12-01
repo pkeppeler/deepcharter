@@ -38,6 +38,8 @@ import net.minecraft.world.phys.Vec3;
 public class BlockReadoutsTest {
     private static final BlockReadouts SHARED = BlockReadouts.SHARED;
     private static final String POD_DRILL_ONLY = "hint.deepcharter.pod_drill_only";
+    private static final String TOO_HARD = "hint.deepcharter.too_hard_by_hand";
+    private static final String SLOWED = "deepcharter.layer.hand.slowed";
 
     private static String key(GameTestHelper helper, Component component) {
         if (component.getContents() instanceof TranslatableContents translatable) {
@@ -155,15 +157,19 @@ public class BlockReadoutsTest {
         helper.succeed();
     }
 
+    /**
+     * Rock reads no hint on the surface; at the floor of layer 1, a hand is slowed there and the readout says so; below
+     * layer 1 a hand cannot break it at all (#1647, ADR 0131).
+     */
     @GameTest
-    public void deepRockIsPodDrillOnlyOnlyBelowLayerOne(GameTestHelper helper) {
+    public void rockSaysHowAHandFaresByDepth(GameTestHelper helper) {
         BlockState shale = LayerBlocks.GREEN_SHALE.defaultBlockState();
-        for (int layer : new int[] {TestLayers.SURFACE, 1}) {
-            Readout readout = readoutIn(helper, shale, layer);
-            expectWords(helper, readout, "block.deepcharter.green_shale", Optional.empty(), "rock in layer " + layer);
-        }
+        Readout surface = readoutIn(helper, shale, TestLayers.SURFACE);
+        expectWords(helper, surface, "block.deepcharter.green_shale", Optional.empty(), "rock on the surface");
+        Readout one = readoutIn(helper, shale, 1);
+        expectWords(helper, one, "block.deepcharter.green_shale", Optional.of(SLOWED), "rock at layer 1's floor");
         Readout deep = readoutIn(helper, shale, 2);
-        expectWords(helper, deep, "block.deepcharter.green_shale", Optional.of(POD_DRILL_ONLY), "rock in layer 2");
+        expectWords(helper, deep, "block.deepcharter.green_shale", Optional.of(TOO_HARD), "rock in layer 2");
         helper.succeed();
     }
 
@@ -171,9 +177,9 @@ public class BlockReadoutsTest {
     public void aDisguisedBlockReadsAsItsDisguiseHintIncluded(GameTestHelper helper) {
         BlockState pocket = HazardBlocks.GAS_POCKET.defaultBlockState();
         Readout shallow = readoutIn(helper, pocket, 1);
-        expectWords(helper, shallow, "block.minecraft.stone", Optional.empty(), "a gas pocket in layer 1");
+        expectWords(helper, shallow, "block.minecraft.stone", Optional.of(SLOWED), "a gas pocket in layer 1");
         Readout deep = readoutIn(helper, pocket, 2);
-        expectWords(helper, deep, "block.minecraft.stone", Optional.of(POD_DRILL_ONLY), "a gas pocket in layer 2");
+        expectWords(helper, deep, "block.minecraft.stone", Optional.of(TOO_HARD), "a gas pocket in layer 2");
         Readout stone = readoutIn(helper, Blocks.STONE.defaultBlockState(), 2);
         if (!stone.equals(deep)) {
             throw helper.assertionException("a gas pocket read %s, stone %s: they must read alike", deep, stone);

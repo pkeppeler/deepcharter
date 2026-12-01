@@ -36,7 +36,7 @@ import java.util.Arrays;
  * @param seamMissedWindowTicks ticks after a crossing that the server keeps the chunks it skipped, for a client that reports them missing
  * @param seamSwapRadius    chunks out from the arrival chunk that a rider must hold before the crossing may be a swap
  *     (#1229); at most the chunks the server can send ahead, {@code seamRadius} less 1
- * @param handBreak       what it takes to brute-force a pod-only block with a hand tool (#858, ADR 0069)
+ * @param handBreak       how hand tools fare against rock with depth: the slowdown and the drills (#1647, ADR 0131)
  */
 public record LayerTuning(
         int seaLevel,

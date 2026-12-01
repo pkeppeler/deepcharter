@@ -2225,24 +2225,40 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 
 **Open questions.** Whether a slump should cost the pod something (a hull knock, a slowed drill) so a shallow bore has a price; whether the scanner should show a thin skin over a cut. Neither is built.
 
-## Hand tools against pod-only blocks (#858, A)
+## Hard rock and the hand drills (#1647, A)
 
-**Problem.** Crust, Company rock and rock below layer 1 were refused to hands by a cancelled break the client was not told about, so a strong pick ghost-broke a block that then came back, and nothing said why. The rule is one intended way to play with no hard block: brute force is possible, futile, and the game says so ([ADR 0069](../adr/0069-a-hand-tool-can-brute-force-a-pod-only-block-at-a-ruinous-cost.md)).
+**Problem.** The user found mining dark shale with a pickaxe at a depth of about 1,000 feet felt wrong. Until #1647, layer 1 broke at vanilla speed all the way down, and then every hand tool could brute-force the rock below at 60 s and a ruinous cost ([ADR 0069](../adr/0069-a-hand-tool-can-brute-force-a-pod-only-block-at-a-ruinous-cost.md), #858). There was no gradient, only a step. The user's design: hand mining gets slower through layer 1 and stops at layer 2, and a costly hand-tool ladder goes deeper. Their rule: an iron pick digs all the way through the first zone, the Topsoil Claims ([ADR 0131](../adr/0131-hand-tools-slow-through-layer-one-stop-at-layer-two-and-dear-drills-go-deeper.md)).
 
 **Ladder.**
-1. **By hand: ruinous.** Any tool (a pickaxe, axe, shovel, hoe, sword or spear) breaks one block in 60 s, in any layer, whatever its enchantments. 60 s is a floor: a stop more than 20 ticks short of it is refused and charges nothing. An Unbreakable tool breaks it for free. A diamond or netherite tool spends half its durability, flat. A lesser tool (wood, stone, iron, gold, copper) is destroyed as the block goes: its durability is spent over the 60 s so it reaches its last point on the last tick, never before. Sparks, a grinding sound and a "burning out" or "this will destroy your pick" line show the cost; the first swing says a pod drill is the way. Nothing drops, and an item that is no tool, a bare hand or a fishing rod, still cannot break the block.
-2. **A pod drill** (and the charges) clears the same blocks with no cost to a pick: the intended way.
-3. **Mastery** is the pod's own ladder, unchanged: Company rock still wants a charge or a tier 3 drill, and the hand route only ever clears one block at a time.
+1. **By hand: slowing, then stopped.** The Topsoil Claims are vanilla speed. Below them a pick takes twice as long every 24 rows, and Efficiency and Haste stop counting. By the floor of layer 1 a pick is 37 times slower, which is pointless but still possible. From layer 2 down no vanilla tool bites at all: crust, Company rock and deep rock give it no progress.
+2. **A drill, bought.** The repair station's hand drill ($2,500) cuts layer 1 at 1.5 s a block whatever the depth, and layer 2 at 8 s. The rock drill ($12,500) cuts layer 1 at 1 s, layer 2 at 4 s and layer 3 at 10 s. Both wear out (400 and 800 blocks) and nothing lifts that: no enchantment, and no anvil, grindstone or crafting grid combines two. Both drop the ore, and never cut crust or Company rock.
+3. **Mastery** is the pod: the Mole drills layer 2 rock with no slowdown by depth, carries the ore home and crosses the crust. The drills are for a pocket the pod cannot reach, a tunnel on foot or a spare hand; never the way down.
+
+**How the player is told** ([ADR 0131](../adr/0131-hand-tools-slow-through-layer-one-stop-at-layer-two-and-dear-drills-go-deeper.md) has the whole cue design). On the first slowed swing, a chat line says the rock hardens below the Topsoil Claims, a pick stops at layer 2, and neither a pod's drill nor a hand drill slows. The slowdown is said from 1.5x, with one decimal under 2x. A swing at slowed rock puts "Hard rock: Nx slower by hand" on the action bar when the figure changes, so it never keeps pushing the suit's air line off the bar. The crosshair readout says the same while the player looks at it. A refused swing makes no crack, says why in chat once a session (too hard to dig by hand, below this drill's reach or every drill's, or a crust no hand tool cuts), and echoes the short reason on the action bar at most every 3 s, only when the readout is not already saying it and no other line is still on the bar. A drill's tooltip and spec sheet give its reach and its time a block in each layer.
 
 **Trade-offs.**
-- A diamond or netherite pick pays for two blocks. A wooden or iron pick pays for one, and is gone.
-- Stopping early wastes what was spent; Mending cannot refund it and Unbreaking cannot lower it.
-- It makes the default build marginally easier: any pick can now pass Company rock, which no tool could before. That is fine: a block costs half a diamond pick or a whole lesser one, so a straight shaft by hand is far dearer than the charges of [Company Rock and the straight shaft](#company-rock-and-the-straight-shaft-509-a).
-- Drops are never given, so brute force is not an ore exploit. The break still fires the hand-break events, so (A) brute-forcing a gas pocket vents it and the hazard still bites; a protection mod's veto refuses the break and charges nothing.
+- The drills are dear on purpose: the hand drill is about 5.5 Mole layer 2 runs and twice a tier 3 pod drill, the rock drill about 28 runs. A drill's block is 8 or 10 times a pod's time, with no hold and no fuel.
+- Efficiency no longer helps below the first zone, so an enchanted pick gains nothing there; the gradient would be pointless otherwise.
+- (A) The ores join `mineable/pickaxe`. A pick broke them at a fist's 4.5 s before, which made ore the slowest block in the first zone.
+- The drills are sold at the repair station, the shop for on-foot tools (the tether, the bolt driver); the user confirmed it on #1647.
+- (A) Placed stone and deepslate count as rock: in layer 2 and below they are pod, charge or drill only.
+- (A) The default build gets harder in one place: brute-forcing crust or Company rock by hand is gone.
 
-**Knobs (`HandBreakTuning` in `LayerTuning`).** `breakTicks` (1200), `stopSlackTicks` (20), `tools` (the tag `deepcharter:hand_break/tools`), `durableShare` (0.5), `durableTools` (the tag `deepcharter:hand_break/durable`: diamond and netherite tools; a pack adds to it), `sparkTicks` (4), `soundTicks` (10), `messageTicks` (40).
+**Knobs (`HandBreakTuning` in `LayerTuning`).** `doublingRows` (24), `shownFrom` (1.5), `refusalEchoTicks` (60), `handDrill` and `rockDrill` (`DrillTier`: `uses`, `ticksPerLayer`). Prices are `Consumable.HAND_DRILL` and `ROCK_DRILL`.
 
-**Open questions.** Whether a block should drop its stone after the first deep layer; whether a pod crewmate's pick should count when the pod is the pilot's.
+### Pacing, in player units
+
+| Row | Value | |
+|---|---|---|
+| Iron pick, ore at the Topsoil Claims' floor | 15 ticks (0.75 s) | Measured (`HandDepthTest`) |
+| Iron pick, rock one doubling (24 rows) below | 15 ticks (2x) | Measured (`HandDepthTest`) |
+| Iron pick, rock 72 rows below, real client | 1/60 a tick (8x) on the client and the server alike | Measured (`HandBreakIronClientTest`) |
+| Iron pick, last rock row of layer 1, with or without Efficiency V and Haste II | 278 ticks (37x, 14 s) | Measured (`HandDepthTest`) |
+| Any vanilla tool, layer 2 rock | never | Measured (`HandBreakTest`) |
+| Hand drill, layer 2 rock, real client | 1/160 a tick (8 s) on the client and the server alike, then the block goes | Measured (`HandBreakClientTest`) |
+| Hand drill price | 5.5 Mole layer 2 runs | Measured (`EconomyAffordabilityTest`) |
+
+**Open questions.** More drill tiers once layers below 3 are built. Whether a drill should cut grained crust at a seam. A drill head as a pod part that shares the ladder.
 
 ## The navigator's sonar (#988, A)
 

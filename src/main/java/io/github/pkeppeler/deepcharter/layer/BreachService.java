@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
  * above, with its pocket and fade.
  *
  * <p>The breach and grained crusts are pod-only ({@link HandBreak}): drills break them through {@link #breakCrust},
- * creative players break them as any block, and a hand tool brute-forces them only at the cost ADR 0069 sets.
+ * creative players break them as any block, and no hand tool breaks them at all (ADR 0131).
  */
 public final class BreachService {
     /** How far a crossing looks for a pocket column free of protected blocks. */
@@ -55,7 +55,7 @@ public final class BreachService {
     }
 
     /**
-     * The drill's way through the crust. A hand tool brute-forces it only through {@link HandBreak};
+     * The drill's way through the crust. No hand tool breaks it ({@link HandBreak});
      * this removes the block directly, so it is not subject to that rule. Returns false when
      * {@code pos} holds no crust.
      */

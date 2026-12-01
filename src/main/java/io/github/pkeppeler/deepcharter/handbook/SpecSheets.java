@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
@@ -147,7 +148,21 @@ public final class SpecSheets {
             case QUANTUM_TELEPORTER ->
                 ratings.add(rating("scatter", "metres", number((float) tuning.quantumScatter())));
             case AIR_CANISTER -> ratings.add(rating("adds", "seconds", number(SuitTuning.DEFAULT.canisterSeconds())));
+            case HAND_DRILL -> drill(HandDrill.HAND_DRILL, ratings);
+            case ROCK_DRILL -> drill(HandDrill.ROCK_DRILL, ratings);
             case MATTER_TRANSMITTER, TETHER, THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE, BOLT_DRIVER, BOLT -> {}
+        }
+    }
+
+    /**
+     * One row for each layer a drill cuts, with its time a block there (#1647); its uses show as the sheet's own
+     * DURABILITY row.
+     */
+    private static void drill(HandDrill drill, List<SpecSheet.Rating> ratings) {
+        for (int layer = 1; layer <= drill.tier().reach(); layer++) {
+            ratings.add(new SpecSheet.Rating(
+                    Component.translatable(KEY + "rating.cuts_layer", layer),
+                    Component.translatable(KEY + "unit.seconds_a_block", number(drill.ticksIn(layer) / 20f))));
         }
     }
 

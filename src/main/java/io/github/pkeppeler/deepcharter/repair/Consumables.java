@@ -57,8 +57,15 @@ final class Consumables {
                 pod.onGround() ? atRest(pod, tuning, consumable) : LooseCharges.drop(pod, player, consumable);
             case QUANTUM_TELEPORTER -> Teleports.send(pod, tuning.quantumScatter());
             case MATTER_TRANSMITTER -> Teleports.send(pod, 0.0);
-            case THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE, TETHER, BOLT_DRIVER, BOLT, AIR_CANISTER ->
-                throw new IllegalStateException(consumable + " is not used from the pilot's seat");
+            case THROWN_FLARE,
+                    THROWN_DECOY,
+                    THROWN_CHARGE,
+                    TETHER,
+                    BOLT_DRIVER,
+                    BOLT,
+                    AIR_CANISTER,
+                    HAND_DRILL,
+                    ROCK_DRILL -> throw new IllegalStateException(consumable + " is not used from the pilot's seat");
         };
     }
 
