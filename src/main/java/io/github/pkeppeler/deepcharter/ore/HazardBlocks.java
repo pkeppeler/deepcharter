@@ -27,7 +27,7 @@ public final class HazardBlocks {
     public static final TagKey<Block> UNDIGGABLE = tag("undiggable");
 
     /**
-     * Hardness -1, so a hand makes no progress but through the pod-only rule ({@code HandBreak}), and a drill refuses
+     * Hardness -1, so a hand makes no progress (and {@code HandBreak} refuses every hand tool), and a drill refuses
      * it through {@link #UNDIGGABLE}. Its look follows its layer and a blast ({@link CompanyRockBlock}).
      */
     public static final Block COMPANY_ROCK = registerBlock(

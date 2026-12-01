@@ -54,7 +54,13 @@ public enum Consumable {
     BOLT("bolt", 24, Kind.CONSUMED, Use.OWN, 8),
     // On foot (#1194): a layer 3 item, about a third of a Mole layer 2 run ($455). It tops up the suit's reserve
     // anywhere, so it is sold at the repair station and has no recipe.
-    AIR_CANISTER("air_canister", 150, Kind.CONSUMED, Use.SUIT);
+    AIR_CANISTER("air_canister", 150, Kind.CONSUMED, Use.SUIT),
+    // On foot (#1647, ADR 0131): the hand tool ladder below layer 1, where no pick bites. Kept, and worn by
+    // durability. Very dear on purpose, so the Mole stays the way down: the hand drill is about 5.5 Mole layer 2
+    // runs ($452) and twice a tier 3 pod drill, the rock drill about 28 such runs, between tier 4 and 5 pod drills.
+    // HandBreakTuning holds what each cuts and how fast.
+    HAND_DRILL("hand_drill", 2_500, Kind.TOOL, Use.OWN),
+    ROCK_DRILL("rock_drill", 12_500, Kind.TOOL, Use.OWN);
 
     /** What using the item does to it. */
     public enum Kind {

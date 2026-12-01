@@ -88,6 +88,7 @@ FungalHollowsTest 21
 GrainedCrustDecoyTest 15
 GrainedCrustTest 19
 HandBreakTest 73
+HandDepthTest 3
 HandbookChaptersOneToFiveTest 3
 HandbookChaptersSixToNineTest 2
 HandbookCoreTest 5

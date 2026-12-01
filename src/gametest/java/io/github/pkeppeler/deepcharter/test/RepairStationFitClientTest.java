@@ -47,7 +47,7 @@ import net.minecraft.network.chat.Component;
  * so and cannot be pressed, while SUPPLIES still sells; and the station reopens on the tab the player last looked at.
  */
 public class RepairStationFitClientTest implements FabricClientGameTest {
-    private static final String LAST_ROW = "BUY MATTER TRANSMITTER $1650";
+    private static final String LAST_ROW = "BUY MATTER TRANSMITTER $1,650";
     /** Soot whose full service costs four digits: the widest the paid row gets. */
     private static final float SOOT = 113f;
 

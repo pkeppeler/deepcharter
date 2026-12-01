@@ -511,8 +511,8 @@ class RealTreeMemberSelectionTest(unittest.TestCase):
             "a decode error in STREAM_CODEC: ContractStatePayload uses it, and the tests reach the payload only through ContractTerminal, "
             "a second game class"
         ),
-        "src/main/java/io/github/pkeppeler/deepcharter/layer/HandBreakTuning.java": (
-            "read as LayerTuning.DEFAULT.handBreak().tools(): through LayerTuning, a hub, and HandBreak names no HandBreakTuning"
+        "src/main/java/io/github/pkeppeler/deepcharter/layer/DrillTier.java": (
+            "built only in HandBreakTuning.DEFAULT, read as LayerTuning.DEFAULT.handBreak(): through LayerTuning, a hub"
         ),
         "src/main/java/io/github/pkeppeler/deepcharter/upgrade/PartLabel.java": "CODEC is read by PodComponents and ComponentItems, both hubs",
     }
