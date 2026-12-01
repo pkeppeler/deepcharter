@@ -1611,7 +1611,7 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 
 **What the other first-tier pieces are today.** The Mole's own first-tier pieces are not separately crafted: the hangar's four parts (tread assembly, rotor hub, drill head, fuel injector, `HangarParts`) repair the founding Mole, and the Mole then has its stock tier 0 parts. They go into the hangar console. The scanner has no stock tier, so it is the one first-tier piece with a crafted item of its own, and nothing else is changed here.
 
-**Trade-offs.** The scanner costs crates before the first run instead of dollars after two. A charter that does not craft and fit it digs blind and finds ore by luck, which is the slowness that tier 2 then sells the cure to.
+**Trade-offs.** The scanner costs crates, not dollars. The handbook asks for it in chapter 6, beside fitting it (#1431), so the runs of chapters 4 and 5 are blind unless a charter makes it early. A charter that does not craft and fit it digs blind and finds ore by luck, which is the slowness that tier 2 then sells the cure to.
 
 **Measured.** By `ScannerCostTest`, from the shipped recipe files, the real crate loot table (crate `n` of a start is seed `n`, 1,500 starts) and the game's own block and furnace numbers. The kit is what a charter makes before its first run: the parts of the fuel pump, the ore processor and the upgrade terminal, and the Mole's four hangar parts. The minutes are one trip to the yard and back, the crates, the furnace and the crafting, with (A) marking what the model assumes.
 
