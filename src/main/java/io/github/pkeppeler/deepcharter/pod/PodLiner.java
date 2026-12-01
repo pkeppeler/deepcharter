@@ -171,7 +171,7 @@ public final class PodLiner {
      * bricks are the rack's first, then the seated pilot's pack, as by hand ({@link PodLining.State}).
      */
     private static void ring(PodEntity pod, PodLinerTuning.Tier spec) {
-        List<BlockPos> cells = PodLining.cellsToLine(pod, spec.ringEverySlabs(), true);
+        List<BlockPos> cells = PodLining.linerCells(pod, spec.ringEverySlabs());
         if (cells.isEmpty()) {
             return;
         }

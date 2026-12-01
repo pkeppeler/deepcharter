@@ -198,44 +198,53 @@ public class PodLiningTest {
         if (!begun.working() || begun.whole() || begun.part() != PodLining.Part.LAVA) {
             throw failure(helper, "a press with lava in reach should start covering the lava, got %s", begun);
         }
-        whenLiningEnds(helper, rig, () -> {
-            PodLining.State covered = PodLining.of(rig.pod);
-            if (!isBrick(helper, lava) || !isBrick(helper, upperLava) || bricksIn(helper, ringEast()) != 0) {
-                throw failure(helper, "the two lava cells should be slag brick and the cave cells still open");
+        boolean[] ringStarted = {false};
+        boolean[] finished = {false};
+        TestTicks.each(helper, () -> {
+            if (finished[0] || PodLining.working(rig.pod)) {
+                return;
             }
-            if (covered.used() != 2 || covered.bricks() != 18 || covered.dry()) {
-                throw failure(helper, "covering the lava takes two bricks of 20, leaving 18: got %s", covered);
+            if (!ringStarted[0]) {
+                ringStarted[0] = true;
+                PodLining.State covered = PodLining.of(rig.pod);
+                if (!isBrick(helper, lava) || !isBrick(helper, upperLava) || bricksIn(helper, ringEast()) != 0) {
+                    throw failure(helper, "the two lava cells should be slag brick and the cave cells still open");
+                }
+                if (covered.used() != 2 || covered.bricks() != 18 || covered.dry()) {
+                    throw failure(helper, "covering the lava takes two bricks of 20, leaving 18: got %s", covered);
+                }
+                if (!PodLining.cellsToCover(rig.pod).isEmpty()) {
+                    throw failure(helper, "covered lava leaves nothing to cover: %s", PodLining.cellsToCover(rig.pod));
+                }
+                PodLining.toggle(rig.pilot.player());
+                PodLining.State ring = PodLining.of(rig.pod);
+                if (!ring.working() || !ring.whole() || ring.part() != PodLining.Part.RING) {
+                    throw failure(
+                            helper, "a second press with the lava covered should line the whole ring, got %s", ring);
+                }
+                return;
             }
-            if (!PodLining.cellsToCover(rig.pod).isEmpty()) {
-                throw failure(helper, "covered lava leaves nothing to cover: %s", PodLining.cellsToCover(rig.pod));
+            finished[0] = true;
+            PodLining.State after = PodLining.of(rig.pod);
+            if (bricksIn(helper, ringEast()) != 4) {
+                throw failure(helper, "the second press should brick the four cave cells");
             }
-            PodLining.toggle(rig.pilot.player());
-            PodLining.State ring = PodLining.of(rig.pod);
-            if (!ring.working() || !ring.whole() || ring.part() != PodLining.Part.RING) {
-                throw failure(helper, "a second press with the lava covered should line the whole ring, got %s", ring);
+            if (!helper.getBlockState(companyRock).is(HazardBlocks.COMPANY_ROCK)
+                    || !helper.getBlockState(ore).is(OreBlocks.of(OreType.IRONIUM))
+                    || !helper.getBlockState(stone).is(Blocks.STONE)) {
+                throw failure(helper, "company rock, ore and stone must be left as they are");
             }
-            whenLiningEnds(helper, rig, () -> {
-                PodLining.State after = PodLining.of(rig.pod);
-                if (bricksIn(helper, ringEast()) != 4) {
-                    throw failure(helper, "the second press should brick the four cave cells");
-                }
-                if (!helper.getBlockState(companyRock).is(HazardBlocks.COMPANY_ROCK)
-                        || !helper.getBlockState(ore).is(OreBlocks.of(OreType.IRONIUM))
-                        || !helper.getBlockState(stone).is(Blocks.STONE)) {
-                    throw failure(helper, "company rock, ore and stone must be left as they are");
-                }
-                if (after.used() != 4 || after.bricks() != 14 || after.dry()) {
-                    throw failure(helper, "the ring takes four bricks of the 18 left, leaving 14: got %s", after);
-                }
-                BlockPos behind = new BlockPos(BEHIND, 2, 4);
-                if (!helper.getBlockState(behind).isAir()) {
-                    throw failure(helper, "the cave cell behind the lining is not in the ring and must stay open");
-                }
-                if (!PodLining.cellsToLine(rig.pod).isEmpty()) {
-                    throw failure(helper, "a lined slab has nothing left to line");
-                }
-                helper.succeed();
-            });
+            if (after.used() != 4 || after.bricks() != 14 || after.dry()) {
+                throw failure(helper, "the ring takes four bricks of the 18 left, leaving 14: got %s", after);
+            }
+            BlockPos behind = new BlockPos(BEHIND, 2, 4);
+            if (!helper.getBlockState(behind).isAir()) {
+                throw failure(helper, "the cave cell behind the lining is not in the ring and must stay open");
+            }
+            if (!PodLining.cellsToLine(rig.pod).isEmpty()) {
+                throw failure(helper, "a lined slab has nothing left to line");
+            }
+            helper.succeed();
         });
     }
 
