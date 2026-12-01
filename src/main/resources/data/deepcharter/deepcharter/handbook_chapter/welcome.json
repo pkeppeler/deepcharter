@@ -5,6 +5,12 @@
   },
   "directives": [
     {
+      "id": "deepcharter:handbook/welcome/join_charter",
+      "text": {
+        "translate": "deepcharter.handbook.directive.welcome.join_charter"
+      }
+    },
+    {
       "id": "deepcharter:handbook/welcome/gather_wood",
       "text": {
         "translate": "deepcharter.handbook.directive.welcome.gather_wood"

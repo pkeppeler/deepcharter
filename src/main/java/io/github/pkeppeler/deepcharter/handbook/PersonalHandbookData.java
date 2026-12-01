@@ -20,27 +20,37 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * What each player did on their own, while on no charter (ADR 0065): the directives they completed and the Notes they found,
- * saved with the world and keyed by the player's UUID. A player on a charter adds nothing here: their progress is the charter's
- * ({@link HandbookProgressData}, {@link NotesData}). {@link ProgressCarry} moves it into a charter the player founds or joins.
- * It only records: {@link HandbookProgress} and {@link Notes} are what the rest of the mod calls.
+ * What each player did on their own, while on no charter (ADR 0065): the Notes they found, and the directives they
+ * completed before #1585 made founding or joining a charter the first step (ADR 0132: play adds none since), saved with
+ * the world and keyed by the player's UUID. A player on a charter adds nothing here: their progress is the charter's
+ * ({@link HandbookProgressData}, {@link NotesData}). {@link ProgressCarry} moves it into a charter the player founds or
+ * joins. It only records: {@link HandbookProgress} and {@link Notes} are what the rest of the mod calls.
  *
- * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and every use
- * of it throws, so a newer world is never overwritten by an older build (see ADR 0007).
- * Version 1 has the same shape and is read through {@link DirectiveCarry#fromVersion1}.
+ * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and
+ * every use of it throws, so a newer world is never overwritten by an older build (see ADR 0007). Versions 1 and 2 have
+ * the same shape. Version 1 is read through {@link DirectiveCarry#fromVersion1} and then as version 2; version 2
+ * through {@link DirectiveCarry#beforeTheGate}.
  */
 public final class PersonalHandbookData extends SavedData {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook_personal");
     private static final MapCodec<List<Entry>> BODY = Entry.CODEC.listOf().fieldOf("players");
-    private static final MapCodec<List<Entry>> V1_BODY = BODY.xmap(
+    private static final MapCodec<List<Entry>> V2_BODY = BODY.xmap(
             entries -> entries.stream()
                     .map(entry ->
-                            new Entry(entry.player(), DirectiveCarry.fromVersion1(entry.directives()), entry.notes()))
+                            new Entry(entry.player(), DirectiveCarry.beforeTheGate(entry.directives()), entry.notes()))
+                    .toList(),
+            entries -> entries);
+    private static final MapCodec<List<Entry>> V1_BODY = BODY.xmap(
+            entries -> entries.stream()
+                    .map(entry -> new Entry(
+                            entry.player(),
+                            DirectiveCarry.beforeTheGate(DirectiveCarry.fromVersion1(entry.directives())),
+                            entry.notes()))
                     .toList(),
             entries -> entries);
     private static final Codec<Versioned<List<Entry>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(1, V1_BODY));
+            Versioned.codec(VERSION, BODY, Map.of(1, V1_BODY, 2, V2_BODY));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<PersonalHandbookData> CODEC =
@@ -84,15 +94,6 @@ public final class PersonalHandbookData extends SavedData {
     /** The Notes {@code player} found on no charter. Throws if the saved data is of a version this build cannot read. */
     public Set<Identifier> notes(UUID player) {
         return Set.copyOf(progress(player).notes());
-    }
-
-    /** Records {@code directive} as completed by {@code player}. Returns false when it already was. */
-    public boolean completeDirective(UUID player, Identifier directive) {
-        boolean added = progressOrCreate(player).directives().add(directive);
-        if (added) {
-            setDirty();
-        }
-        return added;
     }
 
     /** Records {@code note} as found by {@code player}. Returns false when it already was. */

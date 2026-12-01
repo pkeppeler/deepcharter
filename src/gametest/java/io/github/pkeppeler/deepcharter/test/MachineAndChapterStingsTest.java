@@ -282,15 +282,17 @@ public class MachineAndChapterStingsTest {
                 .thenSucceed();
     }
 
+    /** A player on no charter completes no step (#1585), so no chapter of theirs completes and no phrase plays. */
     @GameTest(maxTicks = POLL_BUDGET_TICKS)
-    public void aPlayerOnNoCharterHearsThePhraseForTheirOwnChapter(GameTestHelper helper) {
+    public void aPlayerOnNoCharterHearsNoChapterPhrase(GameTestHelper helper) {
         MockPlayer loner = MockPlayers.join(helper, "ChapterLoner");
         helper.startSequence()
-                .thenExecute(() -> CriteriaTriggers.SLEPT_IN_BED.trigger(loner.player()))
-                .thenWaitUntil(() -> expectSleepRecorded(helper, loner))
-                .thenExecute(() -> Directives.fire(loner.player(), CUSTOM))
-                .thenWaitUntil(() -> expectPhrases(
-                        helper, 1, List.of(SAMPLE_CHAPTER), "the loner's own chapter plays the phrase once", loner))
+                .thenExecute(() -> {
+                    CriteriaTriggers.SLEPT_IN_BED.trigger(loner.player());
+                    Directives.fire(loner.player(), CUSTOM);
+                })
+                .thenIdle(HandbookTuning.DEFAULT.progressPollTicks() * 2)
+                .thenExecute(() -> expectPhrases(helper, 0, List.of(), "a loner's deeds complete no chapter", loner))
                 .thenSucceed();
     }
 

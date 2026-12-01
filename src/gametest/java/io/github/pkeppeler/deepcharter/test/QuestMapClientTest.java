@@ -467,7 +467,7 @@ public class QuestMapClientTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             clicked++;
         }
-        int chapterOne = HandbookChaptersOneToFiveTest.chapterOne().size();
+        int chapterOne = HandbookChaptersOneToFiveTest.chapterOneItemSteps().size();
         require(clicked >= chapterOne, "chapter 1 has at least " + chapterOne + " item steps, clicked " + clicked);
     }
 

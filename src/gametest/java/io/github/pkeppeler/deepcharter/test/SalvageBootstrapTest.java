@@ -534,9 +534,11 @@ public class SalvageBootstrapTest {
                         for (int crate = 0; crate < CRATES_FOR_FIRST_GOALS; crate++) {
                             drops(level, block("salvage_crate"), crate + 1).forEach(bag::add);
                         }
-                        Set<String> done = new LinkedHashSet<>();
+                        // Founding the charter is the first step (#1585).
+                        Set<String> done = new LinkedHashSet<>(
+                                Set.of(HandbookChaptersOneToFiveTest.directive("welcome", "join_charter")));
 
-                        // Wood: a crate's planks complete the first directive on their own.
+                        // Wood: a crate's planks complete the wood directive on their own.
                         HandbookChaptersOneToFiveTest.give(player, Items.OAK_PLANKS);
                         done.add(HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood"));
                         HandbookChaptersOneToFiveTest.expectCompleted(
@@ -755,7 +757,7 @@ public class SalvageBootstrapTest {
     }
 
     @GameTest
-    public void aStalkAloneCompletesTheFirstDirectiveOfTheHandbook(GameTestHelper helper) {
+    public void aStalkAloneCompletesTheWoodDirectiveOfTheHandbook(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(helper, "Woodcutter");
         try {
@@ -766,7 +768,9 @@ public class SalvageBootstrapTest {
                     server,
                     "a stalk plank",
                     List.of(mock.player()),
-                    Set.of(HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood")));
+                    Set.of(
+                            HandbookChaptersOneToFiveTest.directive("welcome", "join_charter"),
+                            HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood")));
             helper.succeed();
         } finally {
             mock.leave();

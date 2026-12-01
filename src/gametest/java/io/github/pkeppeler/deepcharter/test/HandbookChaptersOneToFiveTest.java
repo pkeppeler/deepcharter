@@ -100,11 +100,13 @@ public class HandbookChaptersOneToFiveTest {
      * The permanent ids: a world's saved progress names these directives. The one rename since they were pinned is
      * chapter 1's {@code mine_iron_ore}, now {@code gather_scrap} (#245, ADR 0047); {@link HandbookProgressData} reads
      * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
-     * counts a finished chapter 1 as having done it.
+     * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
+     * charter has always done it, so a store needs no carry for it.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
                     List.of(
+                            "deepcharter:handbook/welcome/join_charter",
                             "deepcharter:handbook/welcome/gather_wood",
                             "deepcharter:handbook/welcome/craft_crafting_table",
                             "deepcharter:handbook/welcome/craft_stone_tools",
@@ -138,6 +140,13 @@ public class HandbookChaptersOneToFiveTest {
     /** Chapter 1's pinned directives, in order. */
     static List<String> chapterOne() {
         return Objects.requireNonNull(PINNED.get("deepcharter:welcome"), "chapter 1 is pinned");
+    }
+
+    /** Chapter 1's steps that ask for an item: all but the first, founding or joining a charter (#1585). */
+    static List<String> chapterOneItemSteps() {
+        return chapterOne().stream()
+                .filter(directive -> !directive.equals(directive("welcome", "join_charter")))
+                .toList();
     }
 
     static final List<String> ORDER = List.of(
@@ -259,9 +268,9 @@ public class HandbookChaptersOneToFiveTest {
         helper.succeed();
     }
 
-    /** Chapter 1's pinned directives as they were before the charcoal step. */
+    /** Chapter 1's pinned directives as they were before the charcoal step, and so before the charter step too. */
     static List<Identifier> chapterOneBeforeCharcoal() {
-        return chapterOne().stream()
+        return chapterOneItemSteps().stream()
                 .filter(directive -> !directive.equals(directive("welcome", "smelt_charcoal")))
                 .map(HandbookChaptersOneToFiveTest::id)
                 .toList();
@@ -406,10 +415,10 @@ public class HandbookChaptersOneToFiveTest {
                 }
             }
         }
-        if (itemDirectives < chapterOne().size()) {
+        if (itemDirectives < chapterOneItemSteps().size()) {
             throw helper.assertionException(
                     "the shipped chapters should hold at least the %s item directives of chapter 1, found %s",
-                    chapterOne().size(), itemDirectives);
+                    chapterOneItemSteps().size(), itemDirectives);
         }
         helper.succeed();
     }
@@ -760,13 +769,17 @@ public class HandbookChaptersOneToFiveTest {
                         BlockPos terminal = helper.absolutePos(TERMINAL);
                         stand(helper, director, terminal);
                         stand(helper, crew, terminal);
-                        expectCompleted(helper, server, "joining", both, Set.of());
+                        expectCompleted(helper, server, "joining", both, Set.of(directive("welcome", "join_charter")));
                         expectRoadAt(helper, server, first, 0);
 
                         // Chapter 1: bootstrap crafting, shared between the two.
                         give(first, ours("fungal_stalk"));
                         expectCompleted(
-                                helper, server, "cutting a stalk", both, Set.of(directive("welcome", "gather_wood")));
+                                helper,
+                                server,
+                                "cutting a stalk",
+                                both,
+                                Set.of(directive("welcome", "join_charter"), directive("welcome", "gather_wood")));
                         give(second, Items.CRAFTING_TABLE);
                         give(second, Items.STONE_AXE);
                         give(first, ours("scrap_iron"));
@@ -776,6 +789,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "gathering scrap",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
@@ -788,6 +802,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "smelting a stalk",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
@@ -800,6 +815,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "smelting scrap",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
@@ -813,6 +829,7 @@ public class HandbookChaptersOneToFiveTest {
                                 "a scanner unit, before any light",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
@@ -1034,6 +1051,16 @@ public class HandbookChaptersOneToFiveTest {
             directive("back_online", "repair_ore_processor"),
             directive("back_online", "repair_upgrade_terminal"));
 
+    /**
+     * Chapter 1's first step, founding or joining a charter (#1585), which every charter has done, and {@code more}.
+     */
+    static Set<String> signedOn(Set<String> more) {
+        Set<String> directives = new LinkedHashSet<>();
+        directives.add(directive("welcome", "join_charter"));
+        directives.addAll(more);
+        return directives;
+    }
+
     static Set<Identifier> completed(MinecraftServer server, ServerPlayer player) {
         return HandbookProgress.completedFor(server, player.getUUID());
     }
@@ -1046,9 +1073,10 @@ public class HandbookChaptersOneToFiveTest {
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         try {
             foundCharter(helper, server, late);
-            expectCompleted(helper, server, "founding before any credit", List.of(late.player()), Set.of());
+            expectCompleted(helper, server, "founding before any credit", List.of(late.player()), signedOn(Set.of()));
             withTheTerminalsRepaired(server, () -> HandbookTriggers.creditRepairs(server, late.player()));
-            expectCompleted(helper, server, "founding after the repairs", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(
+                    helper, server, "founding after the repairs", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (RepairState.get(server) != world) {
                 throw helper.assertionException(
                         "the world's own repair state should be back in place after the credit");
@@ -1086,7 +1114,7 @@ public class HandbookChaptersOneToFiveTest {
                             completed(server, late.player()), once);
                 }
             });
-            expectCompleted(helper, server, "two credits", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(helper, server, "two credits", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (!bystanderBefore.equals(completed(server, bystander.player()))) {
                 throw helper.assertionException(
                         "another charter should be untouched, got %s from %s",
@@ -1099,9 +1127,12 @@ public class HandbookChaptersOneToFiveTest {
         }
     }
 
-    /** A pilot and a terminal user on no charter earn only their own credit, nothing for the charter (#843), and nothing throws. */
+    /**
+     * A pilot and a terminal user on no charter complete nothing, for the charter (#843) or for themselves: founding or
+     * joining a charter is the first step (#1585). Nothing throws.
+     */
     @GameTest
-    public void aPilotAndATerminalUserOnNoCharterCompleteNothingForTheCharter(GameTestHelper helper) {
+    public void aPilotAndATerminalUserOnNoCharterCompleteNothing(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer member = MockPlayers.join(helper, "Member");
         MockPlayer drifter = MockPlayers.join(helper, "Drifter");
@@ -1134,22 +1165,12 @@ public class HandbookChaptersOneToFiveTest {
             }
             pod.tickCount = 0;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
-            Set<Identifier> drifterOwn = Set.of(
-                    id(directive("back_online", "repair_upgrade_terminal")),
-                    id(directive("back_online", "repair_fuel_pump")),
-                    id(directive("back_online", "repair_ore_processor")),
-                    id(directive("fuel_is_life", "refuel_mole")),
-                    id(directive("every_sale_counts", "install_component")),
-                    id(directive("every_sale_counts", "sell_ore")),
-                    id(directive("every_sale_counts", "buy_component")),
-                    id(directive("meet_the_mole", "board_mole")),
-                    id(directive("meet_the_mole", "repair_mole")));
             Set<Identifier> memberNew = new java.util.HashSet<>(completed(server, member.player()));
             memberNew.removeAll(memberBefore);
-            if (!drifterOwn.equals(completed(server, drifter.player())) || !memberNew.isEmpty()) {
+            if (!completed(server, drifter.player()).isEmpty() || !memberNew.isEmpty()) {
                 throw helper.assertionException(
-                        "the drifter earns only their own credit %s, has %s; the member has %s new",
-                        drifterOwn, completed(server, drifter.player()), memberNew);
+                        "the drifter completes nothing, has %s; the member has %s new",
+                        completed(server, drifter.player()), memberNew);
             }
             helper.succeed();
         } finally {
@@ -1186,7 +1207,7 @@ public class HandbookChaptersOneToFiveTest {
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
             pod.tickCount = interval + 1;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
-            expectCompleted(helper, server, "ticks between polls", List.of(pilot.player()), Set.of());
+            expectCompleted(helper, server, "ticks between polls", List.of(pilot.player()), signedOn(Set.of()));
             pod.tickCount = interval;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
             expectCompleted(
@@ -1194,7 +1215,7 @@ public class HandbookChaptersOneToFiveTest {
                     server,
                     "a poll tick",
                     List.of(pilot.player()),
-                    Set.of(directive("meet_the_mole", "board_mole")));
+                    signedOn(Set.of(directive("meet_the_mole", "board_mole"))));
             helper.succeed();
         } finally {
             if (pod != null) {
@@ -1266,7 +1287,7 @@ public class HandbookChaptersOneToFiveTest {
             if (CharterData.get(server) != charters || HandbookProgressData.get(server) != progress) {
                 throw helper.assertionException("the saved data should be back in place");
             }
-            expectCompleted(helper, server, "unreadable data", List.of(pilot.player()), Set.of());
+            expectCompleted(helper, server, "unreadable data", List.of(pilot.player()), signedOn(Set.of()));
             helper.succeed();
         } finally {
             if (pod != null) {
@@ -1330,10 +1351,10 @@ public class HandbookChaptersOneToFiveTest {
         RepairState world = RepairState.get(server);
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         foundCharter(helper, server, late);
-        expectCompleted(helper, server, "founding before the poll", List.of(late.player()), Set.of());
+        expectCompleted(helper, server, "founding before the poll", List.of(late.player()), signedOn(Set.of()));
         ARMED_UNTIL.set(server.getTickCount() + HandbookTuning.DEFAULT.triggerPollTicks());
         helper.succeedWhen(() -> {
-            expectCompleted(helper, server, "a poll tick", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(helper, server, "a poll tick", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (RepairState.get(server) != world || worldsRepairs != null) {
                 throw helper.assertionException(
                         "the world's own repair state should be back in place after the poll tick");
@@ -1392,7 +1413,8 @@ public class HandbookChaptersOneToFiveTest {
                                     .setBlock(
                                             console, HangarTerminal.TYPE.block().defaultBlockState(), 3);
                             stand(helper, buyer, console);
-                            expectCompleted(helper, server, "joining late", List.of(buyer.player()), Set.of());
+                            expectCompleted(
+                                    helper, server, "joining late", List.of(buyer.player()), signedOn(Set.of()));
                             expectDone(
                                     helper,
                                     Terminals.act(
@@ -1403,7 +1425,7 @@ public class HandbookChaptersOneToFiveTest {
                                     server,
                                     "assembling a Mole",
                                     List.of(buyer.player()),
-                                    Set.of(directive("meet_the_mole", "repair_mole")));
+                                    signedOn(Set.of(directive("meet_the_mole", "repair_mole"))));
                             helper.succeed();
                         } finally {
                             server.overworld().getEntitiesOfClass(PodEntity.class, bay).stream()
