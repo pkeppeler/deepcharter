@@ -1,6 +1,7 @@
 # Runs the client GameTests headless on a Linux runner. Shared by client-tests.yml (all tests) and record-evidence.yml
-# (one evidence scenario). The caller checks out the repo (and, for evidence, downloads the compiled build) first; a shard
-# names the compile job instead, and this action downloads its output once it is uploaded (#1801). This action does the rest. Composite steps take no timeout, so the run step enforces its own deadline.
+# (one evidence scenario). The caller checks out the repo first. For evidence it also downloads the compiled build; a shard
+# names the compile job instead, and this action downloads its output once it is uploaded (#1801). This action does the
+# rest. Composite steps take no timeout, so the run step enforces its own deadline.
 name: Client GameTests
 description: Headless client GameTests on a Linux runner, optionally selecting one evidence scenario.
 

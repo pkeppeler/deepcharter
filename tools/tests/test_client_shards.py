@@ -51,7 +51,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         aggregate = re.search(r"^  client-gametest:\n(.*)", WORKFLOW, re.M | re.S)
         self.assertIsNotNone(aggregate, "no client-gametest aggregate job")
         self.assertIn("name: client-gametest\n", aggregate[1])
-        self.assertIn("needs: [changes, compile, client-shard]", aggregate[1])
+        self.assertIn("needs: [changes, compile, compile-gate, client-shard]", aggregate[1])
         self.assertIn("needs.compile.result", aggregate[1])
         self.assertIn("always()", aggregate[1])
         self.assertIn("needs.client-shard.result", aggregate[1])
@@ -93,28 +93,39 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("NEEDS_COMPILE: ${{ needs.changes.outputs.client-compile }}", self.aggregate_job())
 
     def verdict_script(self) -> str:
-        """The run script of the aggregate's first step, the one that judges the compile job and the shards."""
+        """The run script of the aggregate's first step, the one that judges the compile job, the gate and the shards."""
         step = self.aggregate_job().split("NEEDS_COMPILE:", 1)[1]
         lines = step.split("run: |\n", 1)[1].splitlines()
         body = list(itertools.takewhile(lambda line: line.startswith("          ") or not line.strip(), lines))
         return "\n".join(line[10:] for line in body) + "\n"
 
-    def test_the_aggregate_passes_exactly_the_runs_whose_compile_and_shards_did_their_part(self):
+    def test_the_aggregate_passes_exactly_the_runs_whose_compile_gate_and_shards_did_their_part(self):
         script = self.verdict_script()
         results = ("success", "skipped", "failure", "cancelled")
-        for count, needs, warm, compile_result, shards in itertools.product(("0", "3"), ("true", "false"), ("true", "false"), results, results):
-            env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "SHARDS": shards}
-            # A selected run needs its shards green, and the compile job green or skipped by the plan: one the plan needed (client-compile, or
-            # a cold cache) must have run.
+        for count, needs, warm, compile_result, gate, shards in itertools.product(
+                ("0", "3"), ("true", "false"), ("true", "false"), results, results, results):
+            env = {"COUNT": count, "NEEDS_COMPILE": needs, "WARM": warm, "COMPILE": compile_result, "GATE": gate, "SHARDS": shards}
+            # A selected run needs its shards green, the gate green or skipped, and the compile job green or skipped by the plan: one the
+            # plan needed (client-compile, or a cold cache) must have run.
             compile_ok = compile_result == "success" or compile_result == "skipped" and needs == "false" and warm == "true"
-            want_pass = count == "0" or compile_ok and shards == "success"
+            gate_ok = gate in ("success", "skipped")
+            want_pass = count == "0" or compile_ok and gate_ok and shards == "success"
             with self.subTest(**env):
                 done = subprocess.run(["bash", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
                 self.assertEqual(want_pass, done.returncode == 0, done.stdout + done.stderr)
-                if not want_pass and compile_result == "skipped" and not compile_ok:
-                    self.assertIn("client-compile was skipped, but the plan needed it", done.stdout, "a skipped compile names the plan, not the shards")
-                elif not want_pass and compile_ok:
-                    self.assertIn("the client shards finished as", done.stdout)
+                if want_pass:
+                    continue
+                # Each cause has its own message, the earliest job's first: a failed compile also fails the gate and skips the shards.
+                if compile_result == "skipped" and not compile_ok:
+                    want = "client-compile was skipped, but the plan needed it"
+                elif not compile_ok:
+                    want = f"client-compile finished as '{compile_result}'"
+                elif not gate_ok:
+                    want = f"client-compile-gate finished as '{gate}', so the shards never started"
+                else:
+                    want = "the client shards finished as"
+                self.assertIn(want, done.stdout)
+                self.assertEqual(1, done.stdout.count("::error::"), "one cause, one message")
 
     def test_each_shard_uploads_its_own_screenshots(self):
         self.assertIn("name: client-gametest-screenshots${{ inputs.artifact-suffix }}", ACTION)
