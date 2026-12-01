@@ -9,7 +9,7 @@ Amends [ADR 0048](0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md) (w
 ## Decision
 
 - **The step is chapter 6's first.** `seeing_below` asks for a scanner unit, then for fitting it (`install_scanner`), then for finding ore. Chapter 1 no longer asks for the scanner.
-- **The id stays `deepcharter:handbook/welcome/craft_scanner`.** ADR 0048 made it permanent because saved progress names it. A chapter lists its directives by id, and nothing reads a chapter from an id's path, so the old id works in chapter 6. Its advancement stays at `advancement/handbook/welcome/craft_scanner.json`, still completed by holding a unit. The lang key is not saved data, so it moves to `deepcharter.handbook.directive.seeing_below.craft_scanner`.
+- **The id stays `deepcharter:handbook/welcome/craft_scanner`.** ADR 0048 made it permanent because saved progress names it. A chapter lists its directives by id, and nothing reads a chapter from an id's path, so the old id works in chapter 6. Its advancement stays at `advancement/handbook/welcome/craft_scanner.json`, still completed by holding a unit. Its lang key stays `deepcharter.handbook.directive.welcome.craft_scanner`, since a directive's key follows its id.
 - **No carry and no version bump.** A crew that crafted the scanner already has the id done, and reads it done in chapter 6. A crew that did the rest of chapter 1 but not the scanner now has chapter 1 finished. [ADR 0107](0107-a-step-added-to-a-shipped-chapter-reaches-old-saves-once-through-a-version-bump.md) is about a new id reaching old saves; this step adds none.
 
 ## Considered Options

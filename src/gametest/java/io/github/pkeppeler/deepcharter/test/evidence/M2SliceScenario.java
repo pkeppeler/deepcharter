@@ -314,9 +314,8 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void starterItems() {
-            say(
-                    "2. Handbook chapter 1. SHORTCUT: a stalk, a crafting table, stone tools, scrap, charcoal, iron and a"
-                            + " torch are handed over, not gathered.");
+            say("2. Handbook chapter 1. SHORTCUT: a stalk, a crafting table, stone tools, scrap, charcoal, iron and a"
+                    + " torch are handed over, not gathered.");
             onServer(server -> {
                 ServerPlayer real = real(server);
                 stash(real, new ItemStack(HandbookChaptersOneToFiveTest.ours("fungal_stalk"), 4));

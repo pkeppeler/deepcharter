@@ -268,9 +268,19 @@ public class HandbookChaptersOneToFiveTest {
         helper.succeed();
     }
 
+    /**
+     * Chapter 1's item steps as stores saved before #1431 knew them, with the scanner step after the iron: older carries
+     * ({@code DirectiveCarry}) name the chapter as it was.
+     */
+    static List<String> chapterOneItemStepsBeforeTheScannerMoved() {
+        List<String> steps = new ArrayList<>(chapterOneItemSteps());
+        steps.add(steps.indexOf(directive("welcome", "smelt_iron")) + 1, directive("welcome", "craft_scanner"));
+        return List.copyOf(steps);
+    }
+
     /** Chapter 1's pinned directives as they were before the charcoal step, and so before the charter step too. */
     static List<Identifier> chapterOneBeforeCharcoal() {
-        return chapterOneItemSteps().stream()
+        return chapterOneItemStepsBeforeTheScannerMoved().stream()
                 .filter(directive -> !directive.equals(directive("welcome", "smelt_charcoal")))
                 .map(HandbookChaptersOneToFiveTest::id)
                 .toList();

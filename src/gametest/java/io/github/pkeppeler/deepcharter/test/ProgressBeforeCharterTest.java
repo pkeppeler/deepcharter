@@ -184,7 +184,7 @@ public class ProgressBeforeCharterTest {
     }
 
     private static List<Identifier> chapterOneBeforeTheGate() {
-        return HandbookChaptersOneToFiveTest.chapterOneItemSteps().stream()
+        return HandbookChaptersOneToFiveTest.chapterOneItemStepsBeforeTheScannerMoved().stream()
                 .map(Identifier::parse)
                 .toList();
     }

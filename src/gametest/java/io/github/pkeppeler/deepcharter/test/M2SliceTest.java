@@ -328,8 +328,8 @@ public class M2SliceTest {
                         PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying lights");
 
-                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then ore in view from the pilot's
-                        // seat.
+                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then ore is in view from
+                        // the pilot's seat.
                         HandbookChaptersOneToFiveTest.give(first, ScannerRegistry.SCANNER_UNIT);
                         first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
                         expect(

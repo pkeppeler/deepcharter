@@ -141,7 +141,7 @@ public class HandbookChaptersSixToNineTest {
                 "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
         CANON.put(
-                "deepcharter.handbook.directive.seeing_below.craft_scanner",
+                "deepcharter.handbook.directive.welcome.craft_scanner",
                 "Craft a scanner unit from iron, copper and redstone.");
         CANON.put("deepcharter.handbook.directive.seeing_below.install_scanner", "Install a scanner.");
         CANON.put("deepcharter.handbook.directive.seeing_below.find_ore", "Find ore with the scanner.");
