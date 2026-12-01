@@ -1,6 +1,6 @@
 # Runs the client GameTests headless on a Linux runner. Shared by client-tests.yml (all tests) and record-evidence.yml
-# (one evidence scenario). The caller checks out the repo (and, for a shard, downloads the compiled build) first; this
-# action does the rest. Composite steps take no timeout, so the run step enforces its own deadline.
+# (one evidence scenario). The caller checks out the repo (and, for evidence, downloads the compiled build) first; a shard
+# names the compile job instead, and this action downloads its output once it is uploaded (#1801). This action does the rest. Composite steps take no timeout, so the run step enforces its own deadline.
 name: Client GameTests
 description: Headless client GameTests on a Linux runner, optionally selecting one evidence scenario.
 
@@ -24,6 +24,14 @@ inputs:
     description: Gradle arguments that skip the compile tasks when the classes were downloaded from the compile job (download-compiled's skip output); empty compiles here.
     required: false
     default: ""
+  compiled-job:
+    description: The job of this run that uploads `compiled-artifact` (client-tests.yml's client-compile). With both set, the action resolves the run's dependencies first and then waits for the artifact and downloads it, so its setup overlaps the compile job's last step (#1801); empty takes `skip-compile` as given.
+    required: false
+    default: ""
+  compiled-artifact:
+    description: The artifact `compiled-job` uploads with .github/actions/upload-compiled.
+    required: false
+    default: ""
   gradle-cache-read-only:
     description: "'true' to restore the Gradle cache without saving it (a shard: the compile job saves it, and a save costs seconds of the job's five minutes)."
     required: false
@@ -36,6 +44,11 @@ inputs:
 runs:
   using: composite
   steps:
+    # The daemon registry outside the workspace: the compiled artifact's .gradle/ carries the compile job's registry
+    # (gradlew keeps one per checkout, #1120), and unpacking it after the dependency resolution below would hide that
+    # call's warm daemon from the run, which would start a second one beside it.
+    - shell: bash
+      run: echo "GRADLE_OPTS=${GRADLE_OPTS:+$GRADLE_OPTS }-Dorg.gradle.daemon.registry.base=$RUNNER_TEMP/daemon-registry" >> "$GITHUB_ENV"
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
@@ -66,12 +79,13 @@ runs:
     # resolveClientGameTestRuntime) and, on a dependency-verification failure only, clears the module cache and retries
     # once with --refresh-dependencies; when a repository fails to answer (Maven Central's 429s, #1358), it waits and
     # retries with backoff. It is work the client run would do anyway, moved ahead of it, so a healthy run costs about
-    # nothing. Never skipped: ci-gradle-resolve.sh is every job's first Gradle call and installs the Central mirror the
+    # nothing. One of the two resolve steps always runs: ci-gradle-resolve.sh is every job's first Gradle call and installs the Central mirror the
     # build refuses to run without (tools/tests/ci-gradle-resolve-gate.test.sh). With the compile job's classes
     # downloaded (skip-compile) it resolves only the run's runtime classpaths, with the compile tasks off.
     # downloadAssets runs here too, so a Minecraft asset that fails Loom's three quick attempts gets the same waits and
     # reruns (#1703); a rerun keeps the objects already fetched. With the assets restored it fetches nothing.
     - name: Resolve dependencies
+      if: inputs.compiled-job == ''
       shell: bash
       env:
         SKIP_COMPILE: ${{ inputs.skip-compile }}
@@ -83,6 +97,30 @@ runs:
         else
           tools/ci-gradle-resolve.sh classes resolveClientGameTestRuntime downloadAssets
         fi
+    # With the compile job still running (#1801): resolve the run's runtime classpaths now, with the compile tasks off,
+    # in a project cache of its own, so the artifact's .gradle/ unpacks over nothing this call wrote. Its daemon stays
+    # warm for the run.
+    - name: Resolve dependencies while the compile job runs
+      if: inputs.compiled-job != ''
+      shell: bash
+      run: |
+        tools/ci-gradle-resolve.sh --project-cache-dir "$RUNNER_TEMP/resolve-project-cache" \
+          resolveClientGameTestRuntime downloadAssets -x compileJava -x compileClientJava -x compileGametestJava
+    - if: inputs.compiled-job != ''
+      uses: ./.github/actions/setup-python-uv
+    - name: Wait for the compiled build
+      if: inputs.compiled-job != ''
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        COMPILED_JOB: ${{ inputs.compiled-job }}
+        COMPILED_ARTIFACT: ${{ inputs.compiled-artifact }}
+      run: tools/py tools/ci_await.py artifact "$COMPILED_JOB" "$COMPILED_ARTIFACT" --timeout 150
+    - id: compiled
+      if: inputs.compiled-job != ''
+      uses: ./.github/actions/download-compiled
+      with:
+        name: ${{ inputs.compiled-artifact }}
     - name: Loom assets fetched
       shell: bash
       env:
@@ -133,7 +171,7 @@ runs:
         JOB_START: ${{ inputs.job-start }}
         CLIENT_TESTS: ${{ inputs.client-tests }}
         CLIENT_SHARD: ${{ inputs.client-shard }}
-        SKIP_COMPILE: ${{ inputs.skip-compile }}
+        SKIP_COMPILE: ${{ steps.compiled.outputs.skip || inputs.skip-compile }}
         # The live heap by class at the start of each test class (HeapHistogram): the leak shows as the type that grows.
         DEEPCHARTER_CLIENT_HEAP_HISTOGRAM: ${{ github.workspace }}/build/client-heap
       run: |

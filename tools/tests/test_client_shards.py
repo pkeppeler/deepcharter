@@ -15,11 +15,20 @@ WORKFLOW = (REPO / ".github/workflows/client-tests.yml").read_text()
 ACTION = (REPO / ".github/actions/client-gametest/action.yml").read_text()
 
 
+def job(name: str) -> str:
+    match = re.search(rf"^  {name}:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)
+    if match is None:
+        raise AssertionError(f"client-tests.yml has no {name} job")
+    return match[1]
+
+
 class ClientShardWorkflowTest(unittest.TestCase):
     def shard_job(self) -> str:
-        match = re.search(r"^  client-shard:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)
-        self.assertIsNotNone(match, "client-tests.yml has no client-shard job")
-        return match[1]
+        return job("client-shard")
+
+    def planned(self) -> str:
+        """The changes job's compile-planned output: when the compile job runs and the shards take its output."""
+        return job("changes").split("compile-planned: >-", 1)[1].split("\n\n", 1)[0].split("    steps:", 1)[0]
 
     def test_the_matrix_is_the_plans_and_the_plan_gets_the_full_count(self):
         # The changes job (tools/ci_affected.py) lists the shards a run takes: every shard from one to CLIENT_SHARDS for a full run, fewer
@@ -73,16 +82,14 @@ class ClientShardWorkflowTest(unittest.TestCase):
         changes = re.search(r"^  changes:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
         self.assertIn("lookup-only: true", changes)
         self.assertIn("cache-warm: ${{ steps.seeded.outputs.cache-matched-key != '' }}", changes)
-        compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
-        self.assertIn("needs.changes.outputs.cache-warm != 'true'", compile_job)
+        self.assertIn("steps.seeded.outputs.cache-matched-key == ''", self.planned())
 
     def test_a_change_to_game_java_sends_the_run_through_the_compile_job(self):
         # A shard that compiles for itself after such a change misses the build cache and ran out of its five minutes (#1788, ADR 0128).
         changes = re.search(r"^  changes:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
         self.assertIn("client-compile: ${{ steps.plan.outputs.client-compile }}", changes)
-        compile_job = re.search(r"^  compile:\n(.*?)(?=^  \S|\Z)", WORKFLOW, re.M | re.S)[1]
-        self.assertIn("needs.changes.outputs.client-compile == 'true'", compile_job)
-        self.assertNotIn("client-full", compile_job, "client-compile is true for every full run")
+        self.assertIn("steps.plan.outputs.client-compile == 'true'", self.planned())
+        self.assertNotIn("client-full", self.planned(), "client-compile is true for every full run")
         self.assertIn("NEEDS_COMPILE: ${{ needs.changes.outputs.client-compile }}", self.aggregate_job())
 
     def verdict_script(self) -> str:
@@ -121,11 +128,46 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertLess(deadline + 15, 5 * 60, "the deadline counts from the job's start (tools/tests/test_ci_budget.py); 15 s of post steps inside the limit")
         self.assertIn("JOB_START", job, "the shard records the job's start in its first step")
 
-    def test_a_shard_downloads_the_compiled_build_and_leaves_the_cache_to_the_compile_job(self):
-        job = self.shard_job()
-        self.assertIn("needs: [changes, compile]", job)
-        self.assertIn("name: compiled-client", job)
-        self.assertIn('gradle-cache-read-only: "true"', job)
+    def test_the_compile_job_the_gate_and_the_shards_follow_one_plan(self):
+        planned = self.planned()
+        for needed in ("steps.decide.outputs.run == 'true'", "steps.plan.outputs.client-count != '0'"):
+            self.assertIn(needed, planned)
+        self.assertIn("if: needs.changes.outputs.compile-planned == 'true'\n", job("compile"))
+        self.assertIn("if: needs.changes.outputs.compile-planned == 'true'\n", job("compile-gate"))
+        self.assertIn("compiled-job: ${{ needs.changes.outputs.compile-planned == 'true' && 'client-compile' || '' }}", self.shard_job())
+
+    def test_the_gate_releases_the_shards_when_the_compile_jobs_first_step_ends(self):
+        # The shards set up while the gametest source set compiles (#1801); started with the compile job, they would idle in their
+        # own five minutes (ADR 0115).
+        gate = job("compile-gate")
+        self.assertIn("name: client-compile-gate\n", gate)
+        waited = re.search(r'tools/ci_await.py step client-compile "([^"]+)" --timeout (\d+)', gate)
+        self.assertIsNotNone(waited, "the gate waits on a step of client-compile")
+        self.assertIn(f"- name: {waited[1]}\n        run: tools/ci-gradle-resolve.sh classes clientClasses", job("compile"),
+                      "the gate's step is the compile job's main-and-client step, its first Gradle call")
+        self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses\n", job("compile"))
+        self.assertLess(int(waited[2]), 5 * 60)
+        self.assertIn("needs: [changes, compile-gate]", self.shard_job())
+        self.assertIn("needs.compile-gate.result == 'success' || needs.compile-gate.result == 'skipped'", self.shard_job())
+
+    def test_the_jobs_that_watch_the_compile_job_may_read_actions_and_nothing_else_gains(self):
+        for name in ("compile-gate", "client-shard"):
+            with self.subTest(job=name):
+                self.assertIn("    permissions:\n      contents: read\n      actions: read\n", job(name))
+        self.assertIn("permissions:\n  contents: read\n", WORKFLOW)
+
+    def test_a_shard_resolves_before_it_waits_for_the_compiled_build_and_leaves_the_cache_to_the_compile_job(self):
+        self.assertIn("compiled-artifact: compiled-client", self.shard_job())
+        self.assertIn('gradle-cache-read-only: "true"', self.shard_job())
+        order = ["- name: Resolve dependencies while the compile job runs", "tools/ci_await.py artifact", "uses: ./.github/actions/download-compiled",
+                 "- name: Client GameTests"]
+        positions = [ACTION.index(step) for step in order]
+        self.assertEqual(sorted(positions), positions, "resolve, wait, download, run")
+        self.assertIn('--project-cache-dir "$RUNNER_TEMP/resolve-project-cache"', ACTION,
+                      "the early resolve writes nothing the artifact's .gradle/ unpacks over")
+        self.assertIn("SKIP_COMPILE: ${{ steps.compiled.outputs.skip || inputs.skip-compile }}", ACTION)
+        self.assertIn("-Dorg.gradle.daemon.registry.base=$RUNNER_TEMP/daemon-registry", ACTION,
+                      "the artifact's daemon registry must not hide the resolve's warm daemon")
 
     def test_the_shards_run_at_most_10_at_once_so_a_full_run_leaves_runners_for_other_prs(self):
         self.assertIn("max-parallel: 10", self.shard_job())
