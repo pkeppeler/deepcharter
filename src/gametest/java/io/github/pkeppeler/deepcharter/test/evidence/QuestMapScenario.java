@@ -39,9 +39,9 @@ import net.minecraft.server.level.ServerPlayer;
  * two chapters are done, and chapter 3's map, with the chapters after it redacted, is shown whole. Every page carries
  * the tabs: the stills show them on the Founder's letter (the intro), on a chapter text page and on the maps, and a
  * step with a very long line shows its popup grown to fit it (#962). Then the controls pages, and the first of them
- * again with the handbook key rebound (#1260). Last, with chapters 4 and 5 done too, every page but the map of each
- * chapter that has controls bound into it (#1414), then each sheet of paper of those controls at the smallest GUI, 213
- * x 120.
+ * again with the handbook key rebound (#1260). Last, with chapters 4 and 5 done too, chapter 6's map, which opens on
+ * crafting the scanner (#1431), then every page but the map of each chapter that has controls bound into it (#1414),
+ * then each sheet of paper of those controls at the smallest GUI, 213 x 120.
  */
 public class QuestMapScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 4;
@@ -108,8 +108,8 @@ public class QuestMapScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "quest-map-chapter-1");
 
-            // the scanner step done, the current step is the light: a torch or a lantern, two items to click
-            complete(context, singleplayer, 1, 8);
+            // the iron smelted, the current step is the light: a torch or a lantern, two items to click
+            complete(context, singleplayer, 1, 7);
             open(context, 1);
             context.runOnClient(client -> client.gui.toastManager().clear());
             hold(context);
@@ -148,6 +148,11 @@ public class QuestMapScenario extends EvidenceScenario {
 
             complete(context, singleplayer, 4, Integer.MAX_VALUE);
             complete(context, singleplayer, 5, Integer.MAX_VALUE);
+            // chapter 6 opens on crafting the scanner, beside fitting it (#1431)
+            open(context, 6);
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            hold(context);
+            screenshot(context, "quest-map-chapter-6");
             context.runOnClient(client -> client.gui.toastManager().clear());
             for (String chapter : CONTROLS_CHAPTERS) {
                 List<HandbookPage> pages = context.computeOnClient(client -> pagesBeforeTheMap(client, chapter));

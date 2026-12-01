@@ -101,7 +101,8 @@ public class HandbookChaptersOneToFiveTest {
      * chapter 1's {@code mine_iron_ore}, now {@code gather_scrap} (#245, ADR 0047); {@link HandbookProgressData} reads
      * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
      * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
-     * charter has always done it, so a store needs no carry for it.
+     * charter has always done it, so a store needs no carry for it. Chapter 1's {@code craft_scanner} moved to
+     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
@@ -113,7 +114,6 @@ public class HandbookChaptersOneToFiveTest {
                             "deepcharter:handbook/welcome/gather_scrap",
                             "deepcharter:handbook/welcome/smelt_charcoal",
                             "deepcharter:handbook/welcome/smelt_iron",
-                            "deepcharter:handbook/welcome/craft_scanner",
                             "deepcharter:handbook/welcome/make_light"),
             "deepcharter:back_online",
                     List.of(
@@ -268,9 +268,19 @@ public class HandbookChaptersOneToFiveTest {
         helper.succeed();
     }
 
+    /**
+     * Chapter 1's item steps as stores saved before #1431 knew them, with the scanner step after the iron: older
+     * carries ({@code DirectiveCarry}) name the chapter as it was.
+     */
+    static List<String> chapterOneItemStepsBeforeTheScannerMoved() {
+        List<String> steps = new ArrayList<>(chapterOneItemSteps());
+        steps.add(steps.indexOf(directive("welcome", "smelt_iron")) + 1, directive("welcome", "craft_scanner"));
+        return List.copyOf(steps);
+    }
+
     /** Chapter 1's pinned directives as they were before the charcoal step, and so before the charter step too. */
     static List<Identifier> chapterOneBeforeCharcoal() {
-        return chapterOneItemSteps().stream()
+        return chapterOneItemStepsBeforeTheScannerMoved().stream()
                 .filter(directive -> !directive.equals(directive("welcome", "smelt_charcoal")))
                 .map(HandbookChaptersOneToFiveTest::id)
                 .toList();
@@ -822,21 +832,6 @@ public class HandbookChaptersOneToFiveTest {
                                         directive("welcome", "gather_scrap"),
                                         directive("welcome", "smelt_charcoal"),
                                         directive("welcome", "smelt_iron")));
-                        give(first, ours("scanner_unit"));
-                        expectCompleted(
-                                helper,
-                                server,
-                                "a scanner unit, before any light",
-                                both,
-                                Set.of(
-                                        directive("welcome", "join_charter"),
-                                        directive("welcome", "gather_wood"),
-                                        directive("welcome", "craft_crafting_table"),
-                                        directive("welcome", "craft_stone_tools"),
-                                        directive("welcome", "gather_scrap"),
-                                        directive("welcome", "smelt_charcoal"),
-                                        directive("welcome", "smelt_iron"),
-                                        directive("welcome", "craft_scanner")));
                         expectRoadAt(helper, server, first, 0);
                         give(second, Items.TORCH);
                         expectCompleted(helper, server, "chapter 1", both, through(1));

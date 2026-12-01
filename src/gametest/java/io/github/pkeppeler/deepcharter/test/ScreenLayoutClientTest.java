@@ -209,7 +209,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 TerminalTypes.ORE_PROCESSOR,
                 new ProcessorView(
                         new WorkOrdersView(true, orders),
-                        Arrays.stream(OreType.values())
+                        OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
                                 .toList(),
                         new ProcessorView.Bricks(999, 999, 9999)));

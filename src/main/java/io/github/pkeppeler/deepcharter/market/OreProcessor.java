@@ -192,7 +192,7 @@ public final class OreProcessor {
         List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
         List<PodEntity> pods =
                 parked.stream().filter(pod -> pod.cargo().isReadable()).toList();
-        for (OreType type : OreType.values()) {
+        for (OreType type : OreType.byPrice()) {
             int count = pods.stream().mapToInt(pod -> pod.cargo().count(type)).sum();
             if (count > 0) {
                 cargo.add(new ProcessorView.Hold(type, count));

@@ -13,7 +13,8 @@ import net.minecraft.network.codec.StreamCodec;
  * the screen what to offer and what came of the last one.
  *
  * @param orders the work orders
- * @param cargo  the ore the readable pods the player may use hold between them, by ore in the enum's order; an ore none holds is absent
+ * @param cargo  the ore the readable pods the player may use hold between them, dearest ore first (#1445); an ore
+ *               none holds is absent
  * @param bricks the slag brick in those pods' racks and in the player's pack, which MAKE SLAG BRICK changes (#1649)
  */
 public record ProcessorView(WorkOrdersView orders, List<Hold> cargo, Bricks bricks) implements TerminalFeature {

@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
@@ -226,6 +227,24 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private void stopWithdrawing() {
         withdrawing = false;
         rebuildWidgets();
+    }
+
+    /** The price list as drawn, top to bottom: each ore and what this terminal pays for one, dearest first (#1445). */
+    public List<String> priceLines() {
+        // The server pays the price of the band the terminal stands in, in the level that is the client's own.
+        Level level = Objects.requireNonNull(
+                Objects.requireNonNull(minecraft, "a screen draws once it is open").level,
+                "a processor screen opens in a world");
+        return OreType.byPrice().stream()
+                .map(ore -> Component.translatable(
+                                "screen.deepcharter.processor.price",
+                                Component.translatable(OreRegistry.item(ore).getDescriptionId())
+                                        .getString()
+                                        .toUpperCase(Locale.ROOT),
+                                OrePriceTooltip.dollars(
+                                        OutpostRates.orePrice(level, view.pos().getY(), ore)))
+                        .getString())
+                .toList();
     }
 
     /** The ore in the cargo of the pods parked here, as the server last sent it. */
@@ -698,18 +717,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         if (typewriter.done()) {
             int y = top;
             int x = rightColumn();
-            // The server pays the price of the band the terminal stands in, in the level that is the client's own.
-            Level level = Objects.requireNonNull(
-                    Objects.requireNonNull(minecraft, "a screen draws once it is open").level,
-                    "a processor screen opens in a world");
-            for (OreType ore : OreType.values()) {
-                String price = Component.translatable(
-                                "screen.deepcharter.processor.price",
-                                Component.translatable(OreRegistry.item(ore).getDescriptionId())
-                                        .getString()
-                                        .toUpperCase(Locale.ROOT),
-                                OutpostRates.orePrice(level, view.pos().getY(), ore))
-                        .getString();
+            for (String price : priceLines()) {
                 CrtDraw.glowText(graphics, font, price, x, y, PanelLook.dimText(tuning.dimColor()));
                 y += priceStep();
             }
