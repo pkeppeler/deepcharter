@@ -187,8 +187,8 @@ public class HandBreakTest {
                     rig.level.setBlock(pos, kind.state, 3);
                     hold(rig.player(), tool);
                     String what = kind.name + " with " + (tool.isEmpty() ? "a bare hand" : tool.toString());
-                    if (!HandBreak.governs(rig.player(), rig.level, pos, kind.state)) {
-                        throw failure(helper, "%s is not governed by the rule", what);
+                    if (!HandBreak.isPodOnly(rig.level, pos, kind.state)) {
+                        throw failure(helper, "%s is not pod-only", what);
                     }
                     if (progress(rig, pos) != 0.0F) {
                         throw failure(helper, "%s makes progress %s, expected none", what, progress(rig, pos));
@@ -392,8 +392,7 @@ public class HandBreakTest {
         for (BlockState state :
                 List.of(LayerBlocks.BREACH_CRUST.defaultBlockState(), Blocks.STONE.defaultBlockState())) {
             rig.level.setBlock(pos, state, 3);
-            if (HandBreak.governs(rig.player(), rig.level, pos, state)
-                    || HandBreak.progress(rig.player(), rig.level, pos, state).isPresent()) {
+            if (HandBreak.progress(rig.player(), rig.level, pos, state).isPresent()) {
                 throw failure(helper, "a creative player is held to the rule at %s", state.getBlock());
             }
             if (!rig.player().gameMode.destroyBlock(pos)

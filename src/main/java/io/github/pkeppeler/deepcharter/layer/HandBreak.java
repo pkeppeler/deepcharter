@@ -90,13 +90,6 @@ public final class HandBreak {
     }
 
     /**
-     * True when a swing or a break by this player is governed by the rule: not a creative player, and a pod-only block.
-     */
-    public static boolean governs(Player player, Level level, BlockPos pos, BlockState state) {
-        return !player.isCreative() && isPodOnly(level, pos, state);
-    }
-
-    /**
      * The layer a block counts as, which decides whether rock is pod-only (below layer 1) and how a drill fares. The
      * crust counts as the layer whose floor it is. Unbuilt depth of the campaign world counts as the layer below the
      * last one built; the surface and a level outside the chain (the Nether, the End, a dimension type given inline)

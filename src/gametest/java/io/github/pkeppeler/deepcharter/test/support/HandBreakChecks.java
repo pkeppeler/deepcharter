@@ -58,7 +58,7 @@ public final class HandBreakChecks {
                 + ", block " + state.getBlock()
                 + ", dimension " + level.dimension().identifier()
                 + ", layerOf " + HandBreak.layerOf(level, target)
-                + ", governs " + HandBreak.governs(player, level, target, state)
+                + ", pod-only " + HandBreak.isPodOnly(level, target, state)
                 + ", refuses " + HandBreak.refuses(player, level, target, state);
     }
 
@@ -91,7 +91,7 @@ public final class HandBreakChecks {
         BlockState state = client.level.getBlockState(pos);
         int layer = HandBreak.layerOf(client.level, pos);
         return "crosshair block " + state.getBlock() + " at " + pos.toShortString()
-                + ", governs " + HandBreak.governs(client.player, client.level, pos, state)
+                + ", pod-only " + HandBreak.isPodOnly(client.level, pos, state)
                 + ", layerOf " + layer
                 + ", refuses " + HandBreak.refuses(client.player, client.level, pos, state)
                 + ", swing answer "
