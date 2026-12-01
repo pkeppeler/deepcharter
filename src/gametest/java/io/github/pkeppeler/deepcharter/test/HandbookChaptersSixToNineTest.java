@@ -793,8 +793,9 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * A player who is on no charter, and one on another charter, complete nothing for the charter whose pod, terminal or crossing it
-     * was not: each event credits the charter of the player who did the deed (#843), and nothing if there is none (#1585).
+     * A player who is on no charter, and one on another charter, complete nothing for the charter whose pod, terminal
+     * or crossing it was not: each event credits the charter of the player who did the deed (#843), and nothing if
+     * there is none (#1585).
      */
     @GameTest
     public void eachTriggerCreditsOnlyTheCharterOfThePlayerWhoDidTheDeed(GameTestHelper helper) {

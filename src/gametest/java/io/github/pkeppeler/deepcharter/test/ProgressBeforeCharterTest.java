@@ -49,9 +49,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #843 and #1585: founding or joining a charter is the first step, so a player on no charter completes no
- * directive. The Notes they find before a charter are theirs, are kept, and carry into a charter they found or join. Directive
- * progress a player saved on no charter before #1585 is kept too, and carries into a charter they found.
+ * Server GameTests for #843 and #1585: founding or joining a charter is the first step, so a player on no charter
+ * completes no directive. The Notes they find before a charter are theirs, are kept, and carry into a charter they
+ * found or join. Directive progress a player saved on no charter before #1585 is kept too, and carries into a charter
+ * they found.
  */
 public class ProgressBeforeCharterTest {
     private static final Identifier CUSTOM_DIRECTIVE = directive("sample/custom");
@@ -149,7 +150,10 @@ public class ProgressBeforeCharterTest {
         }
     }
 
-    /** Saves {@code directives} as {@code player}'s own, as a world from before #1585 holds them: play no longer adds any. */
+    /**
+     * Saves {@code directives} as {@code player}'s own, as a world from before #1585 holds them: play no longer adds
+     * any.
+     */
     private static void savedBeforeTheGate(MinecraftServer server, ServerPlayer player, Identifier... directives) {
         PersonalHandbookData personal = PersonalHandbookData.get(server);
         for (Identifier directive : directives) {
@@ -206,8 +210,9 @@ public class ProgressBeforeCharterTest {
     }
 
     /**
-     * A charter saved before #1585 has no record of the first step, but every charter was founded: a member's poll records the
-     * step though their advancement for it is not done, and a chapter 1 the charter had finished before is not announced again.
+     * A charter saved before #1585 has no record of the first step, but every charter was founded: a member's poll
+     * records the step though their advancement for it is not done, and a chapter 1 the charter had finished before is
+     * not announced again.
      */
     @GameTest
     public void aCharterSavedBeforeTheGateHasDoneTheFirstStep(GameTestHelper helper) {

@@ -19,13 +19,13 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Directive progress, which belongs to the charter: a directive one member completes is complete for everyone on it, and a
- * new member inherits what is done. The first step, {@link #JOIN_CHARTER}, is founding or joining a charter, and every other
- * step waits on it (#1585): a player on no charter completes nothing. What such a player saved before that rule
- * ({@link PersonalHandbookData}) is still theirs, and carries into a charter they found ({@link ProgressCarry}). A directive is
- * complete when the advancement with its id is done for one online member.
- * Our own code reaches that through {@link Directives#fire}; a vanilla criterion reaches it by the poll in {@link #sweep}.
- * A directive {@link #sweep} records that finishes a chapter fires {@link HandbookEvents#CHAPTER_COMPLETED}.
+ * Directive progress, which belongs to the charter: a directive one member completes is complete for everyone on it,
+ * and a new member inherits what is done. The first step, {@link #JOIN_CHARTER}, is founding or joining a charter, and
+ * every other step waits on it (#1585): a player on no charter completes nothing. What such a player saved before that
+ * rule ({@link PersonalHandbookData}) is still theirs, and carries into a charter they found ({@link ProgressCarry}). A
+ * directive is complete when the advancement with its id is done for one online member. Our own code reaches that
+ * through {@link Directives#fire}; a vanilla criterion reaches it by the poll in {@link #sweep}. A directive {@link
+ * #sweep} records that finishes a chapter fires {@link HandbookEvents#CHAPTER_COMPLETED}.
  *
  * <p>A player's directive advancements mirror their current charter, or their own progress on none: on join, on founding or joining
  * a charter, and on leaving one, the player is given the advancements of the directives the charter has done and loses the
@@ -79,9 +79,9 @@ public final class HandbookProgress {
     }
 
     /**
-     * Completes, for {@code player}'s charter, every directive whose advancement {@code player} has finished. A player on no
-     * charter completes nothing: founding or joining one is the first step. Does nothing while the saved charters or progress are
-     * unreadable.
+     * Completes, for {@code player}'s charter, every directive whose advancement {@code player} has finished. A player
+     * on no charter completes nothing: founding or joining one is the first step. Does nothing while the saved charters
+     * or progress are unreadable.
      */
     public static void sweep(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
@@ -144,8 +144,9 @@ public final class HandbookProgress {
     }
 
     /**
-     * Records {@link #JOIN_CHARTER} for {@code charter}, which a member founded or joined. Founding and joining record it this way,
-     * as does a charter saved before the step existed, on a member's next join or poll. Returns whether it was new.
+     * Records {@link #JOIN_CHARTER} for {@code charter}, which a member founded or joined. Founding and joining record
+     * it this way, as does a charter saved before the step existed, on a member's next join or poll. Returns whether it
+     * was new.
      */
     private static boolean signedOn(MinecraftServer server, HandbookProgressData data, Charter charter) {
         return HandbookChapters.directivesOrEmpty(server).contains(JOIN_CHARTER)

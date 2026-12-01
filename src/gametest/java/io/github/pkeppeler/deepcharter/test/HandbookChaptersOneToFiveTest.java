@@ -1051,7 +1051,9 @@ public class HandbookChaptersOneToFiveTest {
             directive("back_online", "repair_ore_processor"),
             directive("back_online", "repair_upgrade_terminal"));
 
-    /** Chapter 1's first step, founding or joining a charter (#1585), which every charter has done, and {@code more}. */
+    /**
+     * Chapter 1's first step, founding or joining a charter (#1585), which every charter has done, and {@code more}.
+     */
     static Set<String> signedOn(Set<String> more) {
         Set<String> directives = new LinkedHashSet<>();
         directives.add(directive("welcome", "join_charter"));
@@ -1126,8 +1128,8 @@ public class HandbookChaptersOneToFiveTest {
     }
 
     /**
-     * A pilot and a terminal user on no charter complete nothing, for the charter (#843) or for themselves: founding or joining a
-     * charter is the first step (#1585). Nothing throws.
+     * A pilot and a terminal user on no charter complete nothing, for the charter (#843) or for themselves: founding or
+     * joining a charter is the first step (#1585). Nothing throws.
      */
     @GameTest
     public void aPilotAndATerminalUserOnNoCharterCompleteNothing(GameTestHelper helper) {

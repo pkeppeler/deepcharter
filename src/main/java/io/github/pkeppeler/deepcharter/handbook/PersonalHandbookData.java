@@ -20,10 +20,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
- * What each player did on their own, while on no charter (ADR 0065): the Notes they found, and the directives they completed
- * before #1585 made founding or joining a charter the first step (none are added since), saved with the world and keyed by the
- * player's UUID. A player on a charter adds nothing here: their progress is the charter's
- * ({@link HandbookProgressData}, {@link NotesData}). {@link ProgressCarry} moves it into a charter the player founds or joins.
+ * What each player did on their own, while on no charter (ADR 0065): the Notes they found, and the directives they
+ * completed before #1585 made founding or joining a charter the first step (none are added since), saved with the world
+ * and keyed by the player's UUID. A player on a charter adds nothing here: their progress is the charter's ({@link
+ * HandbookProgressData}, {@link NotesData}). {@link ProgressCarry} moves it into a charter the player founds or joins.
  * It only records: {@link HandbookProgress} and {@link Notes} are what the rest of the mod calls.
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and every use
@@ -88,8 +88,8 @@ public final class PersonalHandbookData extends SavedData {
     }
 
     /**
-     * Records {@code directive} as completed by {@code player}. Returns false when it already was. Play adds none since #1585,
-     * so only a test, standing in for a world saved before it, calls this.
+     * Records {@code directive} as completed by {@code player}. Returns false when it already was. Play adds none since
+     * #1585, so only a test, standing in for a world saved before it, calls this.
      */
     // test-seam: tests seed directives a player saved on no charter before #1585, which play can no longer make
     public boolean completeDirective(UUID player, Identifier directive) {

@@ -22,10 +22,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Evidence scenario "charter-first-step" for #1585: the quest book before and after founding a charter. A new player on no
- * charter picks up a log, and chapter 1's map still has the charter step current and the wood step not done. Founding the
- * charter (what the contract terminal's FOUND CHARTER button does) completes the first step, with its popup, and the next log
- * completes the wood step.
+ * Evidence scenario "charter-first-step" for #1585: the quest book before and after founding a charter. A new player on
+ * no charter picks up a log, and chapter 1's map still has the charter step current and the wood step not done.
+ * Founding the charter (what the contract terminal's FOUND CHARTER button does) completes the first step, with its
+ * popup, and the next log completes the wood step.
  */
 public class CharterFirstStepScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 4;
