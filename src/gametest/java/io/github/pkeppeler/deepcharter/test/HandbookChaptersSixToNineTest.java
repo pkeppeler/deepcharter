@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import com.google.gson.JsonObject;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -59,6 +60,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -66,6 +68,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -1027,6 +1030,100 @@ public class HandbookChaptersSixToNineTest {
                     helper,
                     !completed(server, pilot).contains(id(directive("seeing_below", "find_ore"))),
                     "find_ore should stay open, the pilot has %s",
+                    completed(server, pilot));
+            helper.succeed();
+        } finally {
+            if (pod != null) {
+                pod.discard();
+            }
+            pilot.leave();
+        }
+    }
+
+    /**
+     * #1667: a store saved before the lava loop (version 2, or version 1) holds a charter that finished chapter 7 as it
+     * was, the hull repaired and the Deep Claim reached: it has done the three new steps, so chapter 7 does not reopen
+     * and the chapters after it stay open. A charter that had not reached the Deep Claim still has the steps to do.
+     */
+    @GameTest
+    public void aStoreSavedBeforeTheLavaLoopCreditsItToACharterThatFinishedChapterSeven(GameTestHelper helper) {
+        List<Identifier> lavaLoop = List.of(
+                id(directive("staying_safe", "fit_hopper")),
+                id(directive("staying_safe", "fuse_brick")),
+                id(directive("staying_safe", "line_slab")));
+        for (int version : new int[] {1, 2}) {
+            CharterId finished = new CharterId(UUID.randomUUID());
+            CharterId shortOfTheClaim = new CharterId(UUID.randomUUID());
+            HandbookProgressData saved = new HandbookProgressData();
+            for (String done : through(6, directive("staying_safe", "repair_hull"))) {
+                saved.complete(finished, id(done));
+                saved.complete(shortOfTheClaim, id(done));
+            }
+            saved.complete(finished, id(directive("staying_safe", "reach_deep_claim")));
+            CompoundTag tag = (CompoundTag) HandbookProgressData.CODEC
+                    .encodeStart(NbtOps.INSTANCE, saved)
+                    .getOrThrow();
+            tag.putInt(Versioned.VERSION_KEY, version);
+            HandbookProgressData loaded =
+                    HandbookProgressData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+            expect(
+                    helper,
+                    loaded.completed(finished).containsAll(lavaLoop),
+                    "a version %s charter that finished chapter 7 has done the lava loop, got %s",
+                    version,
+                    loaded.completed(finished));
+            expect(
+                    helper,
+                    lavaLoop.stream().noneMatch(loaded.completed(shortOfTheClaim)::contains),
+                    "a version %s charter short of the Deep Claim still has the lava loop to do, got %s",
+                    version,
+                    loaded.completed(shortOfTheClaim));
+        }
+        // The carry runs once: a current store that lacks the steps still lacks them after a reload.
+        CharterId current = new CharterId(UUID.randomUUID());
+        HandbookProgressData saved = new HandbookProgressData();
+        saved.complete(current, id(directive("staying_safe", "repair_hull")));
+        saved.complete(current, id(directive("staying_safe", "reach_deep_claim")));
+        Tag tag = HandbookProgressData.CODEC.encodeStart(NbtOps.INSTANCE, saved).getOrThrow();
+        HandbookProgressData reloaded =
+                HandbookProgressData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+        expect(
+                helper,
+                lavaLoop.stream().noneMatch(reloaded.completed(current)::contains),
+                "a store of this version gets no step free on a reload, got %s",
+                reloaded.completed(current));
+        helper.succeed();
+    }
+
+    /**
+     * #1667: the pilot poll catches up a pod that already has its hopper (fitted before the step existed, so no fit
+     * event will come again), and a pod whose liner has laid a ring has lined a slab.
+     */
+    @GameTest
+    public void aPodWithAHopperAndALinedRingCompletesTheLavaLoopStepsOnAPoll(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer pilot = charterMember(helper, "Lava pilot");
+        PodEntity pod = null;
+        try {
+            pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+            expect(helper, pilot.player().startRiding(pod, true, false), "the player should board the pod");
+            poll(pod);
+            Set<Identifier> before = Set.copyOf(completed(server, pilot));
+            expect(
+                    helper,
+                    !before.contains(id(directive("staying_safe", "fit_hopper")))
+                            && !before.contains(id(directive("staying_safe", "line_slab"))),
+                    "a pod with no hopper and no lining completes neither step, got %s",
+                    before);
+            // Installed as a pod an earlier build fitted would have it: no fit event fires.
+            ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.SPOIL_HOPPER, 1);
+            PodLining.modify(pod, state -> new PodLining.State(0, 6, 4, false, false));
+            poll(pod);
+            expect(
+                    helper,
+                    completed(server, pilot).contains(id(directive("staying_safe", "fit_hopper")))
+                            && completed(server, pilot).contains(id(directive("staying_safe", "line_slab"))),
+                    "a poll of a pod with a hopper and a laid lining completes both steps, got %s",
                     completed(server, pilot));
             helper.succeed();
         } finally {

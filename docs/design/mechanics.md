@@ -141,7 +141,8 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **Problem.** Playtesters wanted a press to brick over the lava round the pod and stop, not go on to build the whole ring: bricks are scarce early, and stopping by hand meant watching for the moment the lava was covered. The lid over the pod (#1663) was laid first with nothing on screen to say so, once the lava warning line went (#1810).
 
 **The mechanic.** Two modes, one key, no new key:
-- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered: 2 placed, 18 left. Press again for ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
+- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered: 2 bricks, 18 left. Press again for ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
+- Lava in reach that no brick can go over (a stranger in the cell, an unloaded edge) starts nothing, not the ring: the press says there is nothing to line, and the pilot waits or moves.
 - A press with no lava in reach lines the whole ring, as before. So a second press after a cover builds the rest of the ring, and a press on a dry slab still builds it all.
 - A press while lining still stops it.
 - The HUD line names the part being laid and the bricks so far: LINING LID, LINING LAVA or LINING RING. The lid comes first in either mode.
@@ -149,7 +150,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **Decisions (A).**
 - The split is press again for the ring, not hold or double-press: the server sees one press at a time, and "again" needs no timing.
 - "Beside lava" is the face-adjacent rule the order already used (urgency 1), not the liner's flood reach (#339): a hand cover is the cheap, local fix, and a pilot who wants more presses again.
-- The state gained `whole` and `part`; it is version 2, and a version 1 save reads as a whole-ring lining (`PodLiningTest`).
+- The state gained `whole` and `part`; it is version 2, and a version 1 save reads as a whole-ring lining (`PodLiningTest`). Its `used` count is the last lining's, by hand or by the liner's ring.
 
 **Tuning knobs.** None new: the order is `PodLining.urgency`, the lid `PodLavaWatch.lavaAbove`.
 
@@ -193,9 +194,10 @@ The no-lining column is a new run of the #300 bot: a pod with no hopper keeps no
 - **A step chain in chapter 7**, Staying Safe on the Claim, between the hull repair and the Deep Claim (where lava starts): fit a spoil hopper (`staying_safe/fit_hopper`, fitted from the unit or bought), fuse spoil into slag brick at the ore processor (`fuse_brick`, the MAKE SLAG BRICK action), and line a slab with slag brick (`line_slab`, a hand lining that has laid a brick). Each is a deed a player does once, as the operator asked.
 - **Two pages** in the chapter, before the layer-floor page: the loop by hand in order (hopper, spoil, MAKE SLAG BRICK, the lining key, cover then ring, the lid and the readout's LID, LAVA, RING), then the later counters (liner, heat shield, radiator, the tier 2 scanner).
 - **The spec sheets point at each other**: the hopper's names MAKE SLAG BRICK at the processor; the brick's names hopper spoil and the button.
-- **A one-time line** the first time a rider's hull burns in lava (`hint/first_lava_burn` in the rider's read marks) names the chapter.
+- **A one-time line** the first time a rider's hull burns in lava (`hint/first_lava_burn` in the rider's read marks, kept over a relog) names the actions, not the chapter, which may still be hidden for that rider: fit a spoil hopper, MAKE SLAG BRICK, then the lining key beside the lava. Every rider gets it once, crew as well as pilot.
+- **Catch-up.** A step a crew did before this build is credited: the pilot poll completes the hopper step for any pod that has one (a fit before the step existed fires no event again), the lining step counts the liner's rings, and a handbook store saved before the steps (version 2, or 1) gives all three to a crew that finished the old chapter 7, once, as [ADR 0107](../adr/0107-a-step-added-to-a-shipped-chapter-reaches-old-saves-once-through-a-version-bump.md) did for the charcoal step. Both stores are version 3.
 
-**Decisions (A).** The steps go in chapter 7 rather than a new chapter, so the chapter order and the quest map's rungs stay; chapter 7 now closes only after a slab is lined. The first-burn line goes to chat, not the action bar: it names a chapter and the fix, which does not fit 316 pixels.
+**Decisions.** The steps go in chapter 7 rather than a new chapter (A), so the chapter order and the quest map's rungs stay. Chapter 7 now closes only after a slab is lined, so chapters 8 and on wait for it: the user confirmed this gate (2026-12-01, on #1667). The first-burn line goes to chat, not the action bar: it names a chapter and the fix, which does not fit 316 pixels.
 
 ## Liner (#339, A)
 

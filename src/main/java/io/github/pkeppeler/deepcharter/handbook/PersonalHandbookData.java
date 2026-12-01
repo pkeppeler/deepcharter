@@ -27,20 +27,24 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and every use
  * of it throws, so a newer world is never overwritten by an older build (see ADR 0007).
- * Version 1 has the same shape and is read through {@link DirectiveCarry#fromVersion1}.
+ * Versions 1 and 2 have the same shape and are read through {@link DirectiveCarry#fromVersion} (ADR 0107).
  */
 public final class PersonalHandbookData extends SavedData {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook_personal");
     private static final MapCodec<List<Entry>> BODY = Entry.CODEC.listOf().fieldOf("players");
-    private static final MapCodec<List<Entry>> V1_BODY = BODY.xmap(
-            entries -> entries.stream()
-                    .map(entry ->
-                            new Entry(entry.player(), DirectiveCarry.fromVersion1(entry.directives()), entry.notes()))
-                    .toList(),
-            entries -> entries);
     private static final Codec<Versioned<List<Entry>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(1, V1_BODY));
+            Versioned.codec(VERSION, BODY, Map.of(1, olderBody(1), 2, olderBody(2)));
+
+    /** The body of a store of an older {@code version}: the same shape, read through {@link DirectiveCarry#fromVersion}. */
+    private static MapCodec<List<Entry>> olderBody(int version) {
+        return BODY.xmap(
+                entries -> entries.stream()
+                        .map(entry -> new Entry(
+                                entry.player(), DirectiveCarry.fromVersion(version, entry.directives()), entry.notes()))
+                        .toList(),
+                entries -> entries);
+    }
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<PersonalHandbookData> CODEC =

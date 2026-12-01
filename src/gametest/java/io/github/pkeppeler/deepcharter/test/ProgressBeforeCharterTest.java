@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
@@ -296,6 +297,40 @@ public class ProgressBeforeCharterTest {
                     helper,
                     "a version 1 player who finished chapter 1 should have done %s, got %s",
                     charcoal,
+                    older.directives(player));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #1667: a version 2 personal store holds a player who finished chapter 7 on no charter, the hull repaired and the
+     * Deep Claim reached: they have done the lava loop's three steps, read once.
+     */
+    @GameTest
+    public void aVersionTwoPersonalStoreThatFinishedChapterSevenHasDoneTheLavaLoop(GameTestHelper helper) {
+        List<Identifier> lavaLoop = Stream.of("fit_hopper", "fuse_brick", "line_slab")
+                .map(step -> Identifier.parse(HandbookChaptersOneToFiveTest.directive("staying_safe", step)))
+                .toList();
+        UUID player = UUID.randomUUID();
+        PersonalHandbookData data = new PersonalHandbookData();
+        for (String step : List.of("repair_hull", "reach_deep_claim")) {
+            data.completeDirective(
+                    player, Identifier.parse(HandbookChaptersOneToFiveTest.directive("staying_safe", step)));
+        }
+        CompoundTag saved = (CompoundTag)
+                PersonalHandbookData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        PersonalHandbookData current =
+                PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        if (lavaLoop.stream().anyMatch(current.directives(player)::contains)) {
+            throw failure(helper, "a reload of this version should not give the lava loop");
+        }
+        saved.putInt(Versioned.VERSION_KEY, 2);
+        PersonalHandbookData older =
+                PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        if (!older.directives(player).containsAll(lavaLoop)) {
+            throw failure(
+                    helper,
+                    "a version 2 player who finished chapter 7 should have done the lava loop, got %s",
                     older.directives(player));
         }
         helper.succeed();

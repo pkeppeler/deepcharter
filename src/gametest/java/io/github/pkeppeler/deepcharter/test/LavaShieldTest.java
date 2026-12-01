@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -69,30 +70,56 @@ public class LavaShieldTest {
     }
 
     /**
-     * #1667: the first time a rider's hull burns, one chat line points at the handbook's lava pages; it is not said
-     * again, and a rider who has had it hears nothing more.
+     * #1667: the first time a rider's hull burns, one chat line says what holds lava off. Every rider gets it, the crew as
+     * well as the pilot, and once only: a pilot who leaves and comes back to a burning pod is not told again.
      */
-    @GameTest(maxTicks = LAVA_TICKS + 20)
-    public void theFirstBurnPointsTheRiderAtTheHandbookOnce(GameTestHelper helper) {
+    @GameTest(maxTicks = 3 * LAVA_TICKS)
+    public void theFirstBurnExplainsItselfOnceToEachRiderAndNotAgainAfterARelog(GameTestHelper helper) {
         Seated seated = seatedInLava(helper);
-        helper.runAfterDelay(LAVA_TICKS, () -> {
-            long lines = seated.pilot.chatMessages().stream()
-                    .filter(message -> message.getContents() instanceof TranslatableContents contents
-                            && contents.getKey().equals("deepcharter.layer.first_lava_burn"))
-                    .count();
-            if (lines != 1) {
-                throw failure(
-                        helper,
-                        "a burning hull should explain itself once in %s ticks, got %s lines",
-                        LAVA_TICKS,
-                        lines);
+        MockPlayer crew = MockPlayers.join(helper, "Lava crew");
+        crew.teleportTo(helper.getLevel(), seated.pod.position(), 0f, 0f);
+        if (!crew.player().startRiding(seated.pod, true, false)) {
+            throw failure(helper, "the crew could not board the pod");
+        }
+        UUID pilotId = seated.pilot.player().getUUID();
+        helper.runAfterDelay(LAVA_TICKS / 2, () -> {
+            for (MockPlayer rider : List.of(seated.pilot, crew)) {
+                if (burnLines(rider) != 1) {
+                    throw failure(
+                            helper,
+                            "%s should be told once why the hull burns, got %s lines",
+                            rider.player().getScoreboardName(),
+                            burnLines(rider));
+                }
+                if (!ReadMarks.isRead(rider.player(), LavaHazard.FIRST_BURN_MARK)) {
+                    throw failure(helper, "the first-burn line should be marked read, so it is never said again");
+                }
             }
-            if (!ReadMarks.isRead(seated.pilot.player(), LavaHazard.FIRST_BURN_MARK)) {
-                throw failure(helper, "the first-burn line should be marked read, so it is never said again");
+            seated.pilot.player().stopRiding();
+            seated.pilot.leave();
+            MockPlayer back = MockPlayers.join(helper, "Lava pilot", pilotId);
+            back.teleportTo(helper.getLevel(), seated.pod.position(), 0f, 0f);
+            if (!back.player().startRiding(seated.pod, true, false)) {
+                throw failure(helper, "the pilot could not board the pod again");
             }
-            seated.pod.discard();
-            helper.succeed();
+            helper.runAfterDelay(LAVA_TICKS / 2, () -> {
+                if (!ReadMarks.isRead(back.player(), LavaHazard.FIRST_BURN_MARK) || burnLines(back) != 0) {
+                    throw failure(
+                            helper,
+                            "a pilot back from a relog keeps the mark and is not told again, got %s lines",
+                            burnLines(back));
+                }
+                seated.pod.discard();
+                helper.succeed();
+            });
         });
+    }
+
+    private static long burnLines(MockPlayer rider) {
+        return rider.chatMessages().stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.layer.first_lava_burn"))
+                .count();
     }
 
     @GameTest(maxTicks = LAVA_TICKS + 20)

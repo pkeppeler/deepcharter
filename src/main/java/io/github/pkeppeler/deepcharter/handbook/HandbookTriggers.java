@@ -57,7 +57,8 @@ import net.minecraft.world.level.Level;
  *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the processor, a hull repaired at the repair station, the
  *   first breach crossed ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED})
  *   complete the directive of the player who did it.</li>
- *   <li>A pod whose rider has laid a slag brick by hand ({@link PodLining}) is polled on the same ticks.</li>
+ *   <li>A pod with a rider is polled on the same ticks for the lava loop ({@link PodLining}): it has a spoil hopper, and it
+ *       has laid a slag brick, by hand or by its liner.</li>
  *   <li>A pod with a pilot whose bay holds ore (drilled in, as the player's pack is too heavy to haul it) is polled on the same ticks,
  *       until the pilot's charter has hauled ore (#853).</li>
  *   <li>A pod with a pilot who has a working scanner is polled on the same ticks, until its charter has found ore: the scanner's own
@@ -272,7 +273,9 @@ public final class HandbookTriggers {
         if (!done.contains(HAUL_ORE) && !pod.cargo().entries().isEmpty()) {
             Directives.fire(player, HAUL_ORE);
         }
-        // A hand lining that has laid a brick, running or ended: the liner lays its rings without counting here.
+        // A pod that has the hopper, however it came by it: a pilot who fitted one before the step existed has done it.
+        fireOnce(player, done, FIT_HOPPER, PodLining.hasHopper(pod));
+        // A lining that has laid a brick, by hand or by the liner, running or ended.
         fireOnce(player, done, LINE_SLAB, PodLining.of(pod).used() > 0);
         if (pod.chassis().equals(Chassis.MOLE)) {
             pilotedMole(pod, player, done);

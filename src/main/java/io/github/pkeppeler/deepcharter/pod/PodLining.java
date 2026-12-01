@@ -47,10 +47,7 @@ import net.minecraft.world.phys.AABB;
 
 /** Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore; a pod's spoil and brick rack are one versioned attachment. */
 public final class PodLining {
-    /**
-     * 2 (#1673): the lining's mode ({@code whole}) and the part it lays ({@code part}); a version 1 state reads with
-     * neither.
-     */
+    /** 2 (#1673) added the mode and the part; a version 1 state reads as a whole-ring lining ({@link State#V1_BODY}). */
     public static final int VERSION = 2;
 
     /**
@@ -79,15 +76,15 @@ public final class PodLining {
     }
 
     /**
-     * What a pod keeps for lining, and what it is doing.
+     * What a pod keeps for lining, and what it is doing. Version 2 (#1673) added {@code whole} and {@code part}.
      *
      * @param spoil   waste rock in the bay, up to {@link PodLiningTuning#spoilCapacity}
      * @param bricks  slag brick in the rack, up to {@link PodLiningTuning#brickCapacity}
-     * @param used    bricks placed by the lining in progress, or by the last one
+     * @param used    bricks laid by the hand lining in progress, or by the last lining or liner ring
      * @param working the pilot is lining: the pod holds still
      * @param dry     the last lining stopped for want of brick; shown until the pod is lining again
-     * @param whole   the lining builds the whole ring; otherwise it stops once no lava is left in its reach (#1673)
-     * @param part    the part the lining lays now, or laid last
+     * @param whole   the lining builds the whole ring; otherwise it covers the lava in reach and stops
+     * @param part    the part the hand lining lays now, or laid last: what the LINING readout names
      */
     public record State(int spoil, int bricks, int used, boolean working, boolean dry, boolean whole, Part part) {
         public static final State EMPTY = new State(0, 0, 0, false, false);
@@ -133,7 +130,7 @@ public final class PodLining {
             }
         }
 
-        /** A pod's stock with no lining in its mode: the whole ring, as a lining that has not begun reads. */
+        /** A pod's stock, as a version 1 state or a test sets it: the mode and part are a whole ring's. */
         public State(int spoil, int bricks, int used, boolean working, boolean dry) {
             this(spoil, bricks, used, working, dry, true, Part.RING);
         }
@@ -163,9 +160,12 @@ public final class PodLining {
             return new State(spoil, bricks, used, false, dry, whole, part);
         }
 
-        /** The liner used {@code bricksUsed} bricks of the rack; {@code ranOut} when the rack paid for fewer cells than the ring needed. */
-        State linedByLiner(int bricksUsed, boolean ranOut) {
-            return new State(spoil, bricks - bricksUsed, used, working, ranOut, whole, part);
+        /**
+         * The liner laid a ring of {@code laid} bricks, {@code fromRack} of them from the rack; {@code ranOut} when the
+         * bricks paid for fewer cells than the ring needed. A ring that laid bricks counts as the last lining.
+         */
+        State linedByLiner(int fromRack, int laid, boolean ranOut) {
+            return new State(spoil, bricks - fromRack, laid > 0 ? laid : used, working, ranOut, whole, part);
         }
 
         State ranDry() {
@@ -248,7 +248,7 @@ public final class PodLining {
     /**
      * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens for a player
      * who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so and starts nothing.
-     * With lava in reach (or over the pod) the lining covers it and stops ({@link #cellsToCover}); with none, it lines
+     * With lava in reach (or over the pod) the lining covers it and stops ({@link #plan} not whole); with none, it lines
      * the whole ring. So a second press after the lava is covered builds the rest of the ring (#1673).
      */
     public static void toggle(ServerPlayer player) {
@@ -264,10 +264,12 @@ public final class PodLining {
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.no_power"));
             return;
         }
-        List<Cell> cover = plan(pod, false);
-        boolean whole = cover.isEmpty();
-        List<Cell> plan = whole ? plan(pod, true) : cover;
+        Plan all = planned(pod, HAND_REACH, false);
+        boolean whole = !all.lavaInReach();
+        List<Cell> plan = whole ? all.cells() : covering(all.cells());
         if (plan.isEmpty()) {
+            // Lava in reach that no brick can go over (an unloaded edge, a stranger in the cell) starts no ring either:
+            // the pilot waits or moves.
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.nothing"));
             return;
         }
@@ -373,35 +375,27 @@ public final class PodLining {
     }
 
     /**
-     * The cells the next lining places a brick in, in the order it places them. The ring is the open cells (air or any fluid) beside the
-     * pod's footprint from the slab below the pod to the top of its box. The floor is the lava in the footprint's cells of the slab below
-     * (which the drill will not bore) and of the one under that (which the pod touches the moment it sinks into the slab below). Lava goes
-     * first, then open cells beside lava, then the rest, lowest first. Rock, ore, company rock and a cell in or beside an unloaded chunk
-     * are never in the list.
+     * A hand lining's plan: the cells it lays a brick in, in the order it lays them, each with its part. The ring is the
+     * open cells (air or any fluid) beside the pod's footprint from the slab below the pod to the top of its box. The
+     * floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one under
+     * that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the pod, goes
+     * first, then lava, then open cells beside lava, then the rest, lowest first. Rock, ore, company rock and a cell in or
+     * beside an unloaded chunk are never in it. With {@code whole} it is every such cell; otherwise only the lid and the
+     * lava with the open cells beside it, which is empty once the lava is covered, where a covering lining stops (#1673).
      */
-    // test-seam: the whole plan as positions, which lining tests check before a press runs it
-    public static List<BlockPos> cellsToLine(PodEntity pod) {
-        return positions(plan(pod, true));
-    }
-
-    /**
-     * The cells a press lines when lava is in reach, in order: the lid while lava is over the pod, then the lava of the
-     * ring and the floor and the open cells beside it. Empty once the lava is covered: the lining stops (#1673).
-     */
-    // test-seam: the cover plan as positions, which tests check stops at the lava (#1673)
-    public static List<BlockPos> cellsToCover(PodEntity pod) {
-        return positions(plan(pod, false));
+    public static List<Cell> plan(PodEntity pod, boolean whole) {
+        List<Cell> cells = planned(pod, HAND_REACH, false).cells();
+        return whole ? cells : covering(cells);
     }
 
     /** A cell of a lining's plan and the part of the slab it belongs to. */
-    private record Cell(BlockPos pos, Part part) {}
+    public record Cell(BlockPos pos, Part part) {}
 
-    /** A hand lining's plan: every cell for the whole ring, or only the lid and the lava with the cells beside it. */
-    private static List<Cell> plan(PodEntity pod, boolean whole) {
-        List<Cell> cells = planned(pod, HAND_REACH, false);
-        return whole
-                ? cells
-                : cells.stream().filter(cell -> cell.part() != Part.RING).toList();
+    /** A plan's cells, and whether lava is in its reach: over the pod, in a ring or floor cell, or beside an open one. */
+    private record Plan(List<Cell> cells, boolean lavaInReach) {}
+
+    private static List<Cell> covering(List<Cell> cells) {
+        return cells.stream().filter(cell -> cell.part() != Part.RING).toList();
     }
 
     private static List<BlockPos> positions(List<Cell> cells) {
@@ -410,11 +404,11 @@ public final class PodLining {
 
     /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
-        return positions(planned(pod, reach, true));
+        return positions(planned(pod, reach, true).cells());
     }
 
     /**
-     * As {@link #cellsToLine(PodEntity)} for a lining that reaches {@code reach} slabs below the pod's feet: the ring
+     * As {@link #plan} for a lining that reaches {@code reach} slabs below the pod's feet: the ring
      * starts that far down (the liner lines the stretch it is about to bore), and the floor reaches that far if it is
      * more than {@link #FLOOR_DEPTH}. With {@code lavaOnly} the ring keeps only the cells lava can reach: those joined
      * to lava by open cells ({@link #lavaReach}). The rest of the open ring is air that cannot flood, so a brick there
@@ -422,7 +416,7 @@ public final class PodLining {
      * cells of the box's width over it, the lid, first: one brick for each cell of the bore ({@link
      * Chassis#slabCells}). Each cell carries its part: the lid, lava or a cell beside it, or the rest of the ring.
      */
-    private static List<Cell> planned(PodEntity pod, int reach, boolean lavaOnly) {
+    private static Plan planned(PodEntity pod, int reach, boolean lavaOnly) {
         ServerLevel level = (ServerLevel) pod.level();
         LoadedBlocks blocks = new LoadedBlocks(level);
         PodFootprint foot = PodFootprint.of(pod);
@@ -432,6 +426,7 @@ public final class PodLining {
         boolean cap = !lavaOnly && PodLavaWatch.lavaAbove(pod);
         int capY = foot.feetY() + foot.height();
         List<Cell> cells = new ArrayList<>();
+        boolean lavaInReach = cap;
         for (int y = foot.feetY() - Math.max(FLOOR_DEPTH, reach); y < capY + (cap ? 1 : 0); y++) {
             for (int x = foot.lowX() - 1; x <= foot.lowX() + foot.width(); x++) {
                 for (int z = foot.lowZ() - 1; z <= foot.lowZ() + foot.width(); z++) {
@@ -441,6 +436,7 @@ public final class PodLining {
                     boolean floor = insideX && insideZ && y < foot.feetY();
                     boolean lid = insideX && insideZ && y == capY;
                     BlockPos pos = new BlockPos(x, y, z);
+                    lavaInReach |= (ring || floor) && blocks.getFluidState(pos).is(FluidTags.LAVA);
                     // The pod's own riders do not block its lining, even in the cell under the pod (a low seat puts
                     // them there); a stranger does.
                     boolean reachedByLava = floor || !lavaOnly || flooded.contains(pos);
@@ -464,7 +460,7 @@ public final class PodLining {
         cells.sort(Comparator.comparingInt((Cell cell) -> cell.part() == Part.LID ? -1 : urgency(blocks, cell.pos()))
                 .thenComparingInt(cell -> cell.pos().getY())
                 .thenComparingLong(cell -> cell.pos().asLong()));
-        return cells;
+        return new Plan(cells, lavaInReach || cells.stream().anyMatch(cell -> cell.part() == Part.LAVA));
     }
 
     /**

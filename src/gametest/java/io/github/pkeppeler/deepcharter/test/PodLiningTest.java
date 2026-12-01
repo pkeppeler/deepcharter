@@ -138,6 +138,16 @@ public class PodLiningTest {
         return cells.stream().filter(cell -> isBrick(helper, cell)).count();
     }
 
+    /** The positions a press would line for the whole ring, read from the plan the lining runs. */
+    private static List<BlockPos> lined(PodEntity pod) {
+        return PodLining.plan(pod, true).stream().map(PodLining.Cell::pos).toList();
+    }
+
+    /** The positions a press with lava in reach covers before it stops. */
+    private static List<BlockPos> covered(PodEntity pod) {
+        return PodLining.plan(pod, false).stream().map(PodLining.Cell::pos).toList();
+    }
+
     /** Runs {@code done} on the first tick after the lining has ended, and fails if it does not end in time. */
     private static void whenLiningEnds(GameTestHelper helper, Rig rig, Runnable done) {
         boolean[] finished = {false};
@@ -170,7 +180,7 @@ public class PodLiningTest {
         Rig rig = seat(helper, "Lining pilot", 20);
 
         List<BlockPos> lavaCells = List.of(helper.absolutePos(lava), helper.absolutePos(upperLava));
-        List<BlockPos> plan = PodLining.cellsToLine(rig.pod);
+        List<BlockPos> plan = lined(rig.pod);
         List<BlockPos> expected =
                 new ArrayList<>(ringEast().stream().map(helper::absolutePos).toList());
         expected.addAll(lavaCells);
@@ -187,10 +197,18 @@ public class PodLiningTest {
         if (!heights.equals(heights.stream().sorted().toList())) {
             throw failure(helper, "after the lava the lowest cells should come first, the plan is %s", plan);
         }
-        List<BlockPos> cover = PodLining.cellsToCover(rig.pod);
+        List<BlockPos> cover = covered(rig.pod);
         if (cover.size() != 2 || !cover.containsAll(lavaCells)) {
             throw failure(
                     helper, "a press with lava in reach covers the two lava cells and nothing else, not %s", cover);
+        }
+        if (PodLining.plan(rig.pod, true).stream()
+                .anyMatch(cell ->
+                        cell.part() != (lavaCells.contains(cell.pos()) ? PodLining.Part.LAVA : PodLining.Part.RING))) {
+            throw failure(
+                    helper,
+                    "the lava cells are the plan's LAVA part and the cave its RING: %s",
+                    PodLining.plan(rig.pod, true));
         }
 
         PodLining.toggle(rig.pilot.player());
@@ -213,8 +231,8 @@ public class PodLiningTest {
                 if (covered.used() != 2 || covered.bricks() != 18 || covered.dry()) {
                     throw failure(helper, "covering the lava takes two bricks of 20, leaving 18: got %s", covered);
                 }
-                if (!PodLining.cellsToCover(rig.pod).isEmpty()) {
-                    throw failure(helper, "covered lava leaves nothing to cover: %s", PodLining.cellsToCover(rig.pod));
+                if (!covered(rig.pod).isEmpty()) {
+                    throw failure(helper, "covered lava leaves nothing to cover: %s", covered(rig.pod));
                 }
                 PodLining.toggle(rig.pilot.player());
                 PodLining.State ring = PodLining.of(rig.pod);
@@ -241,7 +259,7 @@ public class PodLiningTest {
             if (!helper.getBlockState(behind).isAir()) {
                 throw failure(helper, "the cave cell behind the lining is not in the ring and must stay open");
             }
-            if (!PodLining.cellsToLine(rig.pod).isEmpty()) {
+            if (!lined(rig.pod).isEmpty()) {
                 throw failure(helper, "a lined slab has nothing left to line");
             }
             helper.succeed();
@@ -258,7 +276,7 @@ public class PodLiningTest {
         helper.setBlock(next, Blocks.LAVA);
         helper.setBlock(beneath, Blocks.LAVA);
         Rig rig = seat(helper, "Floor pilot", 20);
-        List<BlockPos> plan = PodLining.cellsToLine(rig.pod);
+        List<BlockPos> plan = lined(rig.pod);
         List<BlockPos> expected = List.of(helper.absolutePos(next), helper.absolutePos(beneath));
         if (plan.size() != 2 || !plan.containsAll(expected)) {
             throw failure(helper, "the lava in the footprint under the pod, and only it, is lined: %s", plan);
@@ -291,16 +309,14 @@ public class PodLiningTest {
                     "the pilot's feet should be on the pod's floor, not in the cell under the pod, %s",
                     rig.pilot.player().getBoundingBox());
         }
-        if (!PodLining.cellsToLine(rig.pod).contains(helper.absolutePos(next))) {
-            throw failure(helper, "the cell under the pod is lined: %s", PodLining.cellsToLine(rig.pod));
+        if (!lined(rig.pod).contains(helper.absolutePos(next))) {
+            throw failure(helper, "the cell under the pod is lined: %s", lined(rig.pod));
         }
         MockPlayer stranger = MockPlayers.join(helper, "Stranger");
         stranger.teleportTo(helper.getLevel(), helper.absoluteVec(Vec3.atBottomCenterOf(next)), 0f, 0f);
-        if (PodLining.cellsToLine(rig.pod).contains(helper.absolutePos(next))) {
+        if (lined(rig.pod).contains(helper.absolutePos(next))) {
             throw failure(
-                    helper,
-                    "a stranger stands in the cell under the pod, so it is not lined: %s",
-                    PodLining.cellsToLine(rig.pod));
+                    helper, "a stranger stands in the cell under the pod, so it is not lined: %s", lined(rig.pod));
         }
         helper.succeed();
     }
@@ -336,11 +352,11 @@ public class PodLiningTest {
                     "the pilot's feet should hang into the cell under the pod, %s, or this test shows nothing",
                     pilot.player().getBoundingBox());
         }
-        if (!PodLining.cellsToLine(pod).contains(helper.absolutePos(under))) {
+        if (!lined(pod).contains(helper.absolutePos(under))) {
             throw failure(
                     helper,
                     "the pod's own pilot hangs into the cell under it, and that cell is still lined: %s",
-                    PodLining.cellsToLine(pod));
+                    lined(pod));
         }
         helper.succeed();
     }
@@ -354,7 +370,7 @@ public class PodLiningTest {
         BlockPos chest = new BlockPos(RING_EAST, 2, 4);
         helper.setBlock(chest, Blocks.CHEST.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
         Rig rig = seat(helper, "Chest pilot", 20);
-        if (PodLining.cellsToLine(rig.pod).contains(helper.absolutePos(chest))) {
+        if (lined(rig.pod).contains(helper.absolutePos(chest))) {
             throw failure(helper, "a waterlogged chest is not an open cell");
         }
         PodLining.toggle(rig.pilot.player());
@@ -369,6 +385,38 @@ public class PodLiningTest {
         });
     }
 
+    /**
+     * #1673: lava in reach that no brick can go over (another pod stands in it) starts no lining, not even of the rest of
+     * the ring: the press says there is nothing to line, and the open cave cells stay open.
+     */
+    @GameTest
+    public void lavaThatCannotBeCoveredStartsNoRingEither(GameTestHelper helper) {
+        rock(helper);
+        caveEast(helper);
+        BlockPos lava = new BlockPos(3, 2, 4);
+        helper.setBlock(lava, Blocks.LAVA);
+        // A second pod stands over the lava cell, its box in the rock west of the ring.
+        helper.spawn(PodRegistry.POD, new Vec3(3, 2, 4));
+        Rig rig = seat(helper, "Blocked pilot", 20);
+        if (!covered(rig.pod).isEmpty() || lined(rig.pod).isEmpty()) {
+            throw failure(
+                    helper,
+                    "the lava is blocked and the cave is open: cover %s, whole %s",
+                    covered(rig.pod),
+                    lined(rig.pod));
+        }
+        PodLining.toggle(rig.pilot.player());
+        List<String> said =
+                rig.pilot.actionBarMessages().stream().map(PodLiningTest::keyOf).toList();
+        if (PodLining.working(rig.pod)
+                || bricksIn(helper, ringEast()) != 0
+                || !said.contains("deepcharter.pod.lining.nothing")) {
+            throw failure(helper, "lava that cannot be covered should start nothing and say so, said %s", said);
+        }
+        helper.setBlock(lava, Blocks.STONE);
+        helper.succeed();
+    }
+
     @GameTest
     public void aCellHoldingAnotherPodIsNotBrickedIn(GameTestHelper helper) {
         rock(helper);
@@ -376,8 +424,8 @@ public class PodLiningTest {
         // A second pod stands in the cave, its box over the ring column.
         helper.spawn(PodRegistry.POD, new Vec3(BEHIND, 2, 5));
         Rig rig = seat(helper, "Neighbour pilot", 20);
-        if (!PodLining.cellsToLine(rig.pod).isEmpty()) {
-            throw failure(helper, "the cells the other pod fills are not lined: %s", PodLining.cellsToLine(rig.pod));
+        if (!lined(rig.pod).isEmpty()) {
+            throw failure(helper, "the cells the other pod fills are not lined: %s", lined(rig.pod));
         }
         PodLining.toggle(rig.pilot.player());
         if (PodLining.working(rig.pod) || bricksIn(helper, ringEast()) != 0) {

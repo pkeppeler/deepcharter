@@ -80,15 +80,16 @@ public final class LavaHazard {
     }
 
     /**
-     * Tells a rider, once ever, why the hull burns and where the handbook teaches the counter. Unreadable marks say
-     * nothing.
+     * Tells a rider, once ever, why the hull burns and what holds lava off, in steps a player can take wherever they are
+     * in the handbook. Unreadable marks say nothing.
      */
     private static void explainFirstBurn(ServerPlayer player) {
         if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_BURN_MARK)) {
             return;
         }
         ReadMarks.mark(player, FIRST_BURN_MARK);
-        player.sendSystemMessage(Component.translatable("deepcharter.layer.first_lava_burn"));
+        player.sendSystemMessage(Component.translatable(
+                "deepcharter.layer.first_lava_burn", Component.keybind("key.deepcharter.line_slab")));
     }
 
     /** A pilot seated in a working pod takes no damage from lava and none from {@code on_fire}, whatever lit it; everything else is vanilla's. */

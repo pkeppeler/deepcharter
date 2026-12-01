@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,16 @@ final class DirectiveCarry {
                     welcome("craft_scanner"),
                     welcome("make_light")));
 
+    /**
+     * Version 2 stores predate chapter 7's lava loop (#1667): a crew that finished the old chapter, the hull repaired and
+     * the Deep Claim reached, has gone past where the steps teach and is not sent back for them.
+     */
+    private static final Map<Identifier, Set<Identifier>> ADDED_AFTER_VERSION_2 = lavaLoop();
+
+    /** The steps added after each version, by the version they came after; a store of version n gets entry n and on. */
+    private static final List<Map<Identifier, Set<Identifier>>> ADDED_AFTER =
+            List.of(ADDED_AFTER_VERSION_1, ADDED_AFTER_VERSION_2);
+
     private DirectiveCarry() {}
 
     /** {@code completed}, in order, with the new id of each renamed one it holds added after it. */
@@ -43,15 +55,33 @@ final class DirectiveCarry {
         return carried;
     }
 
-    /** {@code completed} as a version 1 store saved it, read as this build's: renamed, then given the steps added. */
-    static List<Identifier> fromVersion1(List<Identifier> completed) {
+    /**
+     * {@code completed} as a store of {@code version} saved it, read as this build's: renamed, then given each step added
+     * since whose chapter, as it was before the step, it had finished.
+     */
+    static List<Identifier> fromVersion(int version, List<Identifier> completed) {
         Set<Identifier> carried = renamed(completed);
-        ADDED_AFTER_VERSION_1.forEach((added, chapter) -> {
-            if (carried.containsAll(chapter)) {
-                carried.add(added);
-            }
-        });
+        for (Map<Identifier, Set<Identifier>> added : ADDED_AFTER.subList(version - 1, ADDED_AFTER.size())) {
+            added.forEach((step, chapter) -> {
+                if (carried.containsAll(chapter)) {
+                    carried.add(step);
+                }
+            });
+        }
         return List.copyOf(carried);
+    }
+
+    private static Map<Identifier, Set<Identifier>> lavaLoop() {
+        Set<Identifier> chapter = Set.of(stayingSafe("repair_hull"), stayingSafe("reach_deep_claim"));
+        Map<Identifier, Set<Identifier>> added = new LinkedHashMap<>();
+        for (String step : List.of("fit_hopper", "fuse_brick", "line_slab")) {
+            added.put(stayingSafe(step), chapter);
+        }
+        return Collections.unmodifiableMap(added);
+    }
+
+    private static Identifier stayingSafe(String directive) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/staying_safe/" + directive);
     }
 
     private static Identifier welcome(String directive) {
