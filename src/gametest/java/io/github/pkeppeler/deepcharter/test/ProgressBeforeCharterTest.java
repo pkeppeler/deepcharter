@@ -555,15 +555,10 @@ public class ProgressBeforeCharterTest {
                 Identifier.parse(HandbookChaptersOneToFiveTest.directive("staying_safe", "reach_deep_claim"));
         UUID finished = UUID.randomUUID();
         UUID shortOfTheClaim = UUID.randomUUID();
-        PersonalHandbookData data = new PersonalHandbookData();
-        data.completeDirective(finished, repaired);
-        data.completeDirective(finished, reached);
-        data.completeDirective(shortOfTheClaim, repaired);
-        CompoundTag saved = (CompoundTag)
-                PersonalHandbookData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
-        PersonalHandbookData current =
-                PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        if (lavaLoop.stream().anyMatch(current.directives(finished)::contains)) {
+        List<Identifier> chapterSeven = List.of(repaired, reached);
+        if (lavaLoop.stream()
+                .anyMatch(load(personalStore(PersonalHandbookData.VERSION, finished, chapterSeven))
+                        .directives(finished)::contains)) {
             throw failure(helper, "a reload of version %s should not give the lava loop", PersonalHandbookData.VERSION);
         }
         // A version 3 store was read through #1585's carry when it was saved: a player there who finished chapter 1
@@ -572,25 +567,27 @@ public class ProgressBeforeCharterTest {
         if (load(personalStore(3, afterTheGate, chapterOneBeforeTheGate()))
                 .directives(afterTheGate)
                 .contains(JOIN_CHARTER)) {
-            throw failure(helper, "a version 3 store gets %s once, when it was a version 2 one, not again", JOIN_CHARTER);
+            throw failure(
+                    helper, "a version 3 store gets %s once, when it was a version 2 one, not again", JOIN_CHARTER);
         }
         for (int version = 1; version < PersonalHandbookData.VERSION; version++) {
-            saved.putInt(Versioned.VERSION_KEY, version);
-            PersonalHandbookData older =
-                    PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-            if (!older.directives(finished).containsAll(lavaLoop)) {
+            Set<Identifier> older =
+                    load(personalStore(version, finished, chapterSeven)).directives(finished);
+            if (!older.containsAll(lavaLoop)) {
                 throw failure(
                         helper,
                         "a version %s player who finished chapter 7 should have done the lava loop, got %s",
                         version,
-                        older.directives(finished));
+                        older);
             }
-            if (lavaLoop.stream().anyMatch(older.directives(shortOfTheClaim)::contains)) {
+            Set<Identifier> partway = load(personalStore(version, shortOfTheClaim, List.of(repaired)))
+                    .directives(shortOfTheClaim);
+            if (lavaLoop.stream().anyMatch(partway::contains)) {
                 throw failure(
                         helper,
                         "a version %s player short of the Deep Claim still has the lava loop to do, got %s",
                         version,
-                        older.directives(shortOfTheClaim));
+                        partway);
             }
         }
         helper.succeed();
