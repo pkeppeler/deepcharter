@@ -157,9 +157,26 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn(f"- name: {waited[1]}\n        run: tools/ci-gradle-resolve.sh classes clientClasses", job("compile"),
                       "the gate's step is the compile job's main-and-client step, its first Gradle call")
         self.assertIn("- name: Compile gametest\n        run: ./gradlew gametestClasses\n", job("compile"))
-        self.assertLess(int(waited[2]) + int(waited[3]), 5 * 60, "the wait and the delay fit the gate's own five minutes")
+        # About 20 s of setup and 5 s of teardown around the wait and the delay, with a margin of 30 s or more before the limit kills
+        # the job without ci_await.py's message.
+        self.assertLessEqual(20 + int(waited[2]) + int(waited[3]) + 5, 5 * 60 - 30, "the wait and the delay fit the gate's five minutes")
         self.assertIn("needs: [changes, compile-gate]", self.shard_job())
         self.assertIn("needs.compile-gate.result == 'success' || needs.compile-gate.result == 'skipped'", self.shard_job())
+
+    def test_the_gate_runs_the_merged_tree_not_the_bare_head(self):
+        # A branch cut before tools/ci_await.py existed has none at its head, and its gate failed every client run (#1826). The gate
+        # runs the tree the compile job and the shards run: the PR head with the run's pinned main merged in, before any tool.
+        merge = "uses: pkeppeler/deepcharter/.github/actions/merge-main@main\n        with:\n          main-sha: ${{ needs.changes.outputs.main-sha }}\n"
+        gate = job("compile-gate")
+        for other in ("compile", "client-shard"):
+            self.assertIn(merge, job(other), f"{other} merges the same way")
+        self.assertIn(merge, gate)
+        checkout, after = gate.split(merge, 1)
+        self.assertIn("fetch-depth: 0", checkout, "the merge needs the history")
+        self.assertIn("filter: blob:none", checkout, "the history without every blob, as the other jobs fetch it")
+        self.assertNotIn("sparse-checkout", checkout)
+        self.assertNotIn("run:", checkout, "nothing runs before the merge")
+        self.assertIn("tools/ci_await.py step", after)
 
     def test_the_jobs_that_watch_the_compile_job_may_read_actions_and_nothing_else_gains(self):
         for name in ("compile-gate", "client-shard"):

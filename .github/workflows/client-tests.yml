@@ -158,20 +158,25 @@ jobs:
       contents: read
       actions: read
     steps:
-      # The PR head's tools/ci_await.py, as every job here runs the PR's tools. No merge of main: the gate builds and tests nothing.
+      # The tree every other job runs: the PR head merged with the run's pinned main. The head alone fails on a branch cut before
+      # tools/ci_await.py existed (#1826), while main's copy is in every merged tree.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          sparse-checkout: |
-            tools
-            .github
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
+      - uses: pkeppeler/deepcharter/.github/actions/merge-main@main
+        with:
+          main-sha: ${{ needs.changes.outputs.main-sha }}
       - uses: ./.github/actions/setup-python-uv
       - env:
           GITHUB_TOKEN: ${{ github.token }}
         # The delay: a shard sets up in about 45 s, and the gametest step and upload took 32 to 74 s (#1821's runs). Released at
         # the step's end, the shards idled up to 28 s in their own five minutes on the long one; 20 s more trims that to about 9.
-        run: tools/py tools/ci_await.py step client-compile "Compile main and client" --timeout 240 --delay 20
+        # Budget: about 20 s of setup (checkout, merge, Python) + 210 s of wait + 20 s of delay + about 5 s of teardown = 255 s of
+        # the 300 s limit, so a stalled compile ends here with ci_await.py's message, not a silent kill.
+        run: tools/py tools/ci_await.py step client-compile "Compile main and client" --timeout 210 --delay 20
 
   # The suite runs as CLIENT_SHARDS parallel jobs, each its own runner and Minecraft client. Each takes the
   # shard `i/n` of the client classes that gradle/gametest.gradle.kts picks by weight (-PclientShard), so every class
