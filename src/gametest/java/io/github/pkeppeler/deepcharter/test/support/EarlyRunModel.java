@@ -89,9 +89,9 @@ public final class EarlyRunModel {
     private EarlyRunModel() {}
 
     /**
-     * The ore of a zone: the chance of each ore for one stone block, Cicatrium apart. Cicatrium sells (it is the dearest
-     * ore, #1445), but a run finds it once in many, so it is kept out of a run's income and the price bands measure the
-     * steady haul; {@code EconomyAffordabilityTest} caps what it adds in expectation.
+     * The ore of a zone: the chance of each ore for one stone block, Cicatrium apart. Cicatrium sells (it is the
+     * dearest ore, #1445), but a run finds it once in many, so it is kept out of a run's income and the price bands
+     * measure the steady haul; {@code EconomyAffordabilityTest} caps what it adds in expectation.
      */
     public record Zone(Map<OreType, Double> chances, double cicatriumChance) {
         /** The zone's fill, read from the same JSON that the world generator reads. */
