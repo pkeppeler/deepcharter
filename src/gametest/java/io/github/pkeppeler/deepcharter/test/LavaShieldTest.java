@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.LavaHazard;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -18,6 +20,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -59,6 +62,33 @@ public class LavaShieldTest {
             }
             if (SEEN_BURNING.contains(player.getUUID())) {
                 throw failure(helper, "a seated pilot in lava should never be on fire at the end of a tick");
+            }
+            seated.pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * #1667: the first time a rider's hull burns, one chat line points at the handbook's lava pages; it is not said again,
+     * and a rider who has had it hears nothing more.
+     */
+    @GameTest(maxTicks = LAVA_TICKS + 20)
+    public void theFirstBurnPointsTheRiderAtTheHandbookOnce(GameTestHelper helper) {
+        Seated seated = seatedInLava(helper);
+        helper.runAfterDelay(LAVA_TICKS, () -> {
+            long lines = seated.pilot.chatMessages().stream()
+                    .filter(message -> message.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("deepcharter.layer.first_lava_burn"))
+                    .count();
+            if (lines != 1) {
+                throw failure(
+                        helper,
+                        "a burning hull should explain itself once in %s ticks, got %s lines",
+                        LAVA_TICKS,
+                        lines);
+            }
+            if (!ReadMarks.isRead(seated.pilot.player(), LavaHazard.FIRST_BURN_MARK)) {
+                throw failure(helper, "the first-burn line should be marked read, so it is never said again");
             }
             seated.pod.discard();
             helper.succeed();

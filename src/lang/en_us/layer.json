@@ -37,5 +37,6 @@
   "deepcharter.layer.pod_only.first_try": "A pod drill is the way through this. A pick can grind through it, but the pick burns itself out doing it.",
   "hint.deepcharter.pod_drill_only": "Pod drill only",
   "hint.deepcharter.pod_drill_only_burns": "Pod drill only: your pick would burn out",
-  "hint.deepcharter.pod_drill_only_destroys": "Pod drill only: this will destroy your pick"
+  "hint.deepcharter.pod_drill_only_destroys": "Pod drill only: this will destroy your pick",
+  "deepcharter.layer.first_lava_burn": "Your hull is burning in lava. The handbook's Staying Safe chapter shows how to brick it off with slag brick from your own spoil."
 }

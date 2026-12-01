@@ -52,6 +52,7 @@ deepcharter.pod.hard_landing  180
 
 # Pod
 deepcharter.fuel.launch_refused
+deepcharter.pod.lining.covered  2300 | 2300
 deepcharter.pod.lining.done  2300 | 2300
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing

@@ -22,9 +22,11 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -98,6 +100,9 @@ public class HandbookChaptersSixToNineTest {
             "deepcharter:staying_safe",
                     List.of(
                             "deepcharter:handbook/staying_safe/repair_hull",
+                            "deepcharter:handbook/staying_safe/fit_hopper",
+                            "deepcharter:handbook/staying_safe/fuse_brick",
+                            "deepcharter:handbook/staying_safe/line_slab",
                             "deepcharter:handbook/staying_safe/reach_deep_claim"),
             "deepcharter:first_breach", List.of("deepcharter:handbook/first_breach/breach_workings"),
             "deepcharter:company_property",
@@ -132,6 +137,12 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "staying_safe.margin", "Not listed: what's in the Workings. —R.");
         CANON.put("deepcharter.handbook.directive.staying_safe.repair_hull", "Repair your hull at the colony.");
         CANON.put("deepcharter.handbook.directive.staying_safe.reach_deep_claim", "Reach the Deep Claim.");
+        // #1667: the lava loop, a step at a time, before the Deep Claim where lava starts.
+        CANON.put("deepcharter.handbook.directive.staying_safe.fit_hopper", "Fit a spoil hopper to your pod.");
+        CANON.put(
+                "deepcharter.handbook.directive.staying_safe.fuse_brick",
+                "Fuse spoil into slag brick at the ore processor.");
+        CANON.put("deepcharter.handbook.directive.staying_safe.line_slab", "Line a slab with slag brick.");
         CANON.put(base + "first_breach.title", "Your First Breach");
         CANON.put(
                 base + "first_breach.text.1",
@@ -544,21 +555,52 @@ public class HandbookChaptersSixToNineTest {
                                 "the hull repair",
                                 both,
                                 through(6, directive("staying_safe", "repair_hull")));
-                        HandbookTriggers.pollPlayer(server, first);
+
+                        // The lava loop (#1667): fit the hopper, fuse a brick, line a slab. Each deed's neighbour does
+                        // nothing: a hull bought, ore sold, and a pod with brick that has laid none.
+                        UpgradeEvents.FITTED.invoker().onFitted(server, first, mole, ComponentTrack.HULL, 1);
+                        TerminalEvents.ACTED
+                                .invoker()
+                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.SELL_CARGO);
+                        PodLining.modify(mole, state -> new PodLining.State(0, 4, 0, false, false));
+                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                        poll(mole);
                         HandbookChaptersOneToFiveTest.expectCompleted(
                                 helper,
                                 server,
-                                "standing on the surface",
+                                "the lava loop's neighbours",
                                 both,
                                 through(6, directive("staying_safe", "repair_hull")));
+                        first.stopRiding();
+                        first.setItemInHand(
+                                InteractionHand.MAIN_HAND,
+                                new ItemStack(HandbookChaptersOneToFiveTest.ours("spoil_hopper_unit")));
+                        expect(
+                                helper,
+                                UseEntity.on(first, mole.level(), InteractionHand.MAIN_HAND, mole)
+                                        .consumesAction(),
+                                "the spoil hopper unit should fit the Mole");
+                        TerminalEvents.ACTED
+                                .invoker()
+                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
+                        PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
+                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                        poll(mole);
+                        first.stopRiding();
+                        Set<String> lavaLoop = through(
+                                6,
+                                directive("staying_safe", "repair_hull"),
+                                directive("staying_safe", "fit_hopper"),
+                                directive("staying_safe", "fuse_brick"),
+                                directive("staying_safe", "line_slab"));
+                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "the lava loop", both, lavaLoop);
+                        HandbookTriggers.pollPlayer(server, first);
+                        HandbookChaptersOneToFiveTest.expectCompleted(
+                                helper, server, "standing on the surface", both, lavaLoop);
                         director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 0), SITE + 0.5), 0, 0);
                         HandbookTriggers.pollPlayer(server, first);
                         HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "the top of the Claim",
-                                both,
-                                through(6, directive("staying_safe", "repair_hull")));
+                                helper, server, "the top of the Claim", both, lavaLoop);
                         director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 2), SITE + 0.5), 0, 0);
                         HandbookTriggers.pollPlayer(server, first);
                         HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 7", both, through(7));
