@@ -227,8 +227,8 @@ public final class ScannerHud {
     public static int windowCellTop(int guiHeight, Decal window, ScanArea area, int up) {
         int cell = windowCellSize(window, area);
         int centred = (window.height() - area.rows() * cell) / 2;
-        int keepsHeadroom =
-                headroom(area).isPresent() ? -(area.up() - headroom(area).getAsInt()) * cell : centred;
+        OptionalInt headroom = headroom(area);
+        int keepsHeadroom = headroom.isPresent() ? -(area.up() - headroom.getAsInt()) * cell : centred;
         return window.top(guiHeight) + Math.max(centred, keepsHeadroom) + (area.up() - up) * cell;
     }
 

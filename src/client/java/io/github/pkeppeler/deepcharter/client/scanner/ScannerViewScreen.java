@@ -16,6 +16,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The scanner's full view (#1507): the ridden pod's scan, the same one the cockpit window shows ({@link ScannerHud}),
@@ -140,14 +141,13 @@ public final class ScannerViewScreen extends Screen {
             case Cell.Gas gas -> Component.translatable("screen.deepcharter.scanner_view.gas");
             case Cell.Rock _, Cell.Ore _ -> {
                 Minecraft client = Minecraft.getInstance();
-                BlockPos pos = BlockPos.of(scanned.posLong(ahead, up));
+                BlockState state = scanned.state(ahead, up);
                 yield client.level == null || client.player == null
-                        ? scanned.state(ahead, up).getBlock().getName()
+                        ? state.getBlock().getName()
                         : BlockReadouts.SHARED
-                                .readout(scanned.state(ahead, up), client.level, pos, client.player)
+                                .readout(state, client.level, BlockPos.of(scanned.posLong(ahead, up)), client.player)
                                 .map(BlockReadouts.Readout::name)
-                                .orElseGet(() ->
-                                        scanned.state(ahead, up).getBlock().getName());
+                                .orElseGet(() -> state.getBlock().getName());
             }
         };
     }
