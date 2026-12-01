@@ -446,8 +446,8 @@ public class ProgressBeforeCharterTest {
 
     /**
      * A step's deed on no charter says in chat, once until the player logs out, that Directives wait on a charter. It
-     * never takes the action bar, so a refusal or hazard line there stays: the pod's own polls and terminal deeds, which
-     * go through {@code Directives.fire}, do not say it at all.
+     * never takes the action bar, so a refusal or hazard line there stays: the pod's own polls and terminal deeds,
+     * which go through {@code Directives.fire}, do not say it at all.
      */
     @GameTest(maxTicks = 40)
     public void aDeedOnNoCharterSaysOnceInChatThatDirectivesWaitOnACharter(GameTestHelper helper) {
