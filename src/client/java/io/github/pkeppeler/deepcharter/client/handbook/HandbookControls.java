@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -173,7 +174,9 @@ public final class HandbookControls {
             new ChapterSheets(
                     chapter("seeing_below"),
                     List.of(
-                            new Sheet("scanner", List.of(new Row("on"))),
+                            new Sheet(
+                                    "scanner",
+                                    List.of(new Row("on"), new Row("view", List.of(options -> ScannerViewKeys.OPEN)))),
                             new Sheet(
                                     "locator",
                                     List.of(

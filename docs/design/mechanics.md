@@ -1655,7 +1655,17 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 **Does this make the default harder?** Yes, on purpose (user decision): a pod with only the crafted scanner sees a fifth of the columns and a quarter of the depth it did, so it finds less ore without steering, and the thermal tier, tier 2, now reads lava 32 rows down instead of 48. A pilot who buys tier 2 gets the old tier 1 view with lava on it.
 
-**Knobs.** `ScannerTuning.areas`; `UpgradeTuning` (scanner prices); `theme/cockpit.json` `ribbonScannerW` and `ribbonScannerH` (a new window size needs new areas: `ScannerWindowFillClientTest` fails a band or an uneven crop at every tier).
+### The full view (#1507, user decisions and A)
+
+- **A key opens the scan full screen from any seat** (M by default, Xaero's World Map's; `ScannerViewKeys`). It shows the same slice the cockpit window shows: the same tier range, the same lava and gas rules, nothing beyond range. Past the area's edge the screen is the out-of-range raster.
+- **Controls copy the full-screen map mods.** Drag with any button to pan, scroll to zoom round the pointer, C to centre on the pod again, the key or Escape to close. A drag cannot lose the map: some of it always covers the middle of the view.
+- **Zoom is in whole GUI pixels a cell**, from 1 to the size that draws a block's 16-pixel texture at full size on screen (8 at GUI scale 2, 4 at scale 4; just over full size at an odd scale). It opens at the largest whole size that shows the whole area, or the closest zoom when that is smaller, centred on the pod.
+- **Hovering a cell names it** under the map, with where it lies from the pod's feet: a rock or ore by the block readout's name (a gas pocket below tier 3 reads as the stone it is drawn as), Lava, Lava beside the bore, Gas pocket, or Open space, then for example "3 m ahead, 4 m down". The heading names the tier, the reach each way, up and down, and the zoom in pixels a block.
+- **Pod state while it is open (user decision: as any screen).** It is not a pause screen, so the world goes on, and the pilot's keys no longer reach the pod: it stops on its treads, stops drilling, and one in the air falls as with the inventory open. A pilot should land before studying the map; a navigator can keep it open while the pilot drives.
+- **Co-op.** Each player opens their own view on their own client; nothing is sent to the server.
+- **Cost.** The full view keeps its own picture of the cells (`ScannerMap.VIEW`), rebuilt at each rescan (every 5 ticks) at the zoom shown, so it never makes the cockpit window rebuild its own. At the closest zoom a tier 2 picture is 49 x 41 cells of 16 pixels.
+
+**Knobs.** `ScannerTuning.areas`; `UpgradeTuning` (scanner prices); `ScannerViewScreen` (the full view's zoom range and layout); `theme/cockpit.json` `ribbonScannerW` and `ribbonScannerH` (a new window size needs new areas: `ScannerWindowFillClientTest` fails a band or an uneven crop at every tier).
 
 ## Crafted first-tier parts (#536, A)
 

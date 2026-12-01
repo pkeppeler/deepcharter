@@ -186,8 +186,7 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                     now.separation(),
                     old.separation());
             // A cell at a block texture's full size (tier 1 in the cockpit window since #1507) shows the host rock
-            // between
-            // the flecks pixel for pixel, so a few of its pixels are the rock's: it is held to FULL_SIZE_SHARE.
+            // between the flecks pixel for pixel, so a few of its pixels are the rock's: it is held to FULL_SIZE_SHARE.
             double wanted = size >= FULL_SIZE_PIXELS ? Math.min(old.share(), FULL_SIZE_SHARE) : old.share();
             require(
                     now.share() >= wanted,

@@ -1,0 +1,351 @@
+package io.github.pkeppeler.deepcharter.client.scanner;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.scanner.ScanArea;
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
+import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+
+/**
+ * The scanner's full view (#1507): the ridden pod's scan, the same one the cockpit window shows ({@link ScannerHud}),
+ * on the whole screen. The controls copy the full-screen map mods (JourneyMap, Xaero's World Map): drag with any button
+ * to pan, scroll to zoom round the pointer, {@value #CENTRE_KEY_NAME} to centre on the pod again, and the view's key or
+ * Escape to close. Zoom comes in whole GUI pixels a cell, from 1 to the size that draws a block's 16-pixel texture at
+ * full size on screen. The cell under the pointer is named under the map, as the block readout names a block.
+ *
+ * <p>It is not a pause screen, so the world goes on; as with any screen open, the pilot's keys reach the pod no more:
+ * it stops on its treads and stops drilling, and one in the air falls.
+ */
+public final class ScannerViewScreen extends Screen {
+    /** The key that centres the view on the pod: C, as in "centre". */
+    public static final int CENTRE_KEY = InputConstants.KEY_C;
+
+    private static final String CENTRE_KEY_NAME = "C";
+    /** The screen pixels of a block's texture: the closest zoom draws a cell this large. */
+    private static final int TEXTURE_PIXELS = 16;
+
+    private static final int MARGIN = 4;
+    private static final int LINE = 12;
+
+    private int zoom = 1;
+    /** Where the area's top left cell is drawn, in GUI pixels; fractional, so a zoom round the pointer keeps still. */
+    private double mapLeft;
+
+    private double mapTop;
+    /** Whether the view has been placed once; a resize keeps its zoom. */
+    private boolean placed;
+
+    public ScannerViewScreen() {
+        super(Component.translatable("screen.deepcharter.scanner_view.title"));
+    }
+
+    /** The closest zoom at GUI scale {@code guiScale}: a cell is a block's texture at full size, or just over. */
+    public static int maxZoom(int guiScale) {
+        return Math.max(1, Math.ceilDiv(TEXTURE_PIXELS, Math.max(1, guiScale)));
+    }
+
+    @Override
+    protected void init() {
+        ScanSlice scanned = ScannerHud.slice();
+        if (scanned == null) {
+            return;
+        }
+        ScanArea area = scanned.area();
+        int fit = Math.min(viewWidth() / area.columns(), viewHeight() / area.rows());
+        zoom = placed ? clampZoom(zoom) : clampZoom(fit);
+        placed = true;
+        centre(area);
+    }
+
+    private int clampZoom(int wanted) {
+        return Math.clamp(wanted, 1, maxZoom(Minecraft.getInstance().getWindow().getGuiScale()));
+    }
+
+    private int viewLeft() {
+        return MARGIN;
+    }
+
+    private int viewTop() {
+        return MARGIN + 2 * LINE;
+    }
+
+    private int viewWidth() {
+        return Math.max(1, width - 2 * MARGIN);
+    }
+
+    private int viewHeight() {
+        return Math.max(1, height - viewTop() - 2 * LINE - MARGIN);
+    }
+
+    /** Puts the pod's cell in the middle of the view. */
+    private void centre(ScanArea area) {
+        mapLeft = viewLeft() + viewWidth() / 2.0 - (area.halfWidth() + 0.5) * zoom;
+        mapTop = viewTop() + viewHeight() / 2.0 - (area.up() + 0.5) * zoom;
+    }
+
+    /** GUI pixels a cell, now. */
+    // test-seam: the client test reads the zoom a scroll leaves
+    public int zoom() {
+        return zoom;
+    }
+
+    /** The cell under the GUI point ({@code x}, {@code y}) as (ahead, up), or empty off the map or the view. */
+    public Optional<int[]> cellAt(double x, double y) {
+        ScanSlice scanned = ScannerHud.slice();
+        if (scanned == null
+                || x < viewLeft()
+                || x >= viewLeft() + viewWidth()
+                || y < viewTop()
+                || y >= viewTop() + viewHeight()) {
+            return Optional.empty();
+        }
+        ScanArea area = scanned.area();
+        // The cells are drawn at the rounded place, so they are read there too.
+        int ahead = (int) Math.floor((x - Math.round(mapLeft)) / zoom) - area.halfWidth();
+        int up = area.up() - (int) Math.floor((y - Math.round(mapTop)) / zoom);
+        return area.contains(ahead, up) ? Optional.of(new int[] {ahead, up}) : Optional.empty();
+    }
+
+    /** What the cell under the GUI point ({@code x}, {@code y}) reads as, or empty off the map. */
+    // test-seam: the client test reads the hover line without reading pixels
+    public Optional<Component> hoverAt(double x, double y) {
+        ScanSlice scanned = ScannerHud.slice();
+        Optional<int[]> cell = cellAt(x, y);
+        if (scanned == null || cell.isEmpty()) {
+            return Optional.empty();
+        }
+        int ahead = cell.get()[0];
+        int up = cell.get()[1];
+        return Optional.of(Component.translatable(
+                "screen.deepcharter.scanner_view.hover", name(scanned, ahead, up), where(ahead, up)));
+    }
+
+    /** The cell's name as the tier reads it: a block as its readout names it, so a disguised block stays disguised. */
+    private static Component name(ScanSlice scanned, int ahead, int up) {
+        return switch (scanned.cell(ahead, up)) {
+            case Cell.Air air -> Component.translatable("screen.deepcharter.scanner_view.open");
+            case Cell.Lava lava -> Component.translatable("screen.deepcharter.scanner_view.lava");
+            case Cell.LavaNear near -> Component.translatable("screen.deepcharter.scanner_view.lava_near");
+            case Cell.Gas gas -> Component.translatable("screen.deepcharter.scanner_view.gas");
+            case Cell.Rock _, Cell.Ore _ -> {
+                Minecraft client = Minecraft.getInstance();
+                BlockPos pos = BlockPos.of(scanned.posLong(ahead, up));
+                yield client.level == null || client.player == null
+                        ? scanned.state(ahead, up).getBlock().getName()
+                        : BlockReadouts.SHARED
+                                .readout(scanned.state(ahead, up), client.level, pos, client.player)
+                                .map(BlockReadouts.Readout::name)
+                                .orElseGet(() ->
+                                        scanned.state(ahead, up).getBlock().getName());
+            }
+        };
+    }
+
+    /** Where the cell lies from the pod's feet, in metres along the facing and up or down. */
+    private static Component where(int ahead, int up) {
+        Component along = ahead == 0
+                ? Component.translatable("screen.deepcharter.scanner_view.at_pod")
+                : Component.translatable(
+                        ahead > 0 ? "screen.deepcharter.scanner_view.ahead" : "screen.deepcharter.scanner_view.behind",
+                        Math.abs(ahead));
+        Component height = up == 0
+                ? Component.translatable("screen.deepcharter.scanner_view.level")
+                : Component.translatable(
+                        up > 0 ? "screen.deepcharter.scanner_view.up" : "screen.deepcharter.scanner_view.down",
+                        Math.abs(up));
+        return Component.translatable("screen.deepcharter.scanner_view.where", along, height);
+    }
+
+    @Override
+    public void tick() {
+        // The view shows the ridden pod's scan; once there is none (the player got out, the scanner went) it closes.
+        if (ScannerHud.slice() == null) {
+            onClose();
+        }
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // The view draws its own: the out-of-range raster, so nothing past the scanner's reach reads as rock or air.
+        ScannerLook look = ScannerLook.current();
+        graphics.fill(0, 0, width, height, look.outOfRangeColor());
+        for (int y = 1; y < height; y += 2) {
+            graphics.fill(0, y, width, y + 1, look.outOfRangeLineColor());
+        }
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        ScanSlice scanned = ScannerHud.slice();
+        if (scanned == null) {
+            return;
+        }
+        Minecraft client = Minecraft.getInstance();
+        ScannerLook look = ScannerLook.current();
+        int left = (int) Math.round(mapLeft);
+        int top = (int) Math.round(mapTop);
+        int viewBottom = viewTop() + viewHeight();
+        graphics.enableScissor(viewLeft(), viewTop(), viewLeft() + viewWidth(), viewBottom);
+        try {
+            ScannerHud.drawCells(
+                    graphics, client, scanned, ScannerMap.VIEW, zoom, left, top, viewLeft(), viewTop(), viewBottom);
+            cellAt(mouseX, mouseY).ifPresent(cell -> {
+                ScanArea area = scanned.area();
+                int x = left + (cell[0] + area.halfWidth()) * zoom;
+                int y = top + (area.up() - cell[1]) * zoom;
+                graphics.outline(x - 1, y - 1, zoom + 2, zoom + 2, look.titleColor());
+            });
+        } finally {
+            graphics.disableScissor();
+        }
+        List<Component> heading = heading(scanned);
+        for (int line = 0; line < heading.size(); line++) {
+            centred(graphics, heading.get(line), MARGIN + line * LINE, look.titleColor());
+        }
+        hoverAt(mouseX, mouseY).ifPresent(line -> centred(graphics, line, viewBottom + 2, look.titleColor()));
+        centred(graphics, hint(), viewBottom + 2 + LINE, look.rulerLabelColor());
+    }
+
+    private void centred(GuiGraphicsExtractor graphics, Component line, int y, int colour) {
+        graphics.text(font, line, (width - font.width(line)) / 2, y, colour);
+    }
+
+    /** The two lines over the map: the scanner and its reach, then the zoom. Two, so each fits a 320-wide GUI. */
+    private List<Component> heading(ScanSlice scanned) {
+        ScanArea area = scanned.area();
+        return List.of(
+                Component.translatable(
+                        "screen.deepcharter.scanner_view.heading",
+                        Component.translatable("deepcharter.scanner.title", scanned.tier()),
+                        area.halfWidth(),
+                        area.up(),
+                        area.down()),
+                Component.translatable("screen.deepcharter.scanner_view.zoom", zoom));
+    }
+
+    private static Component hint() {
+        return Component.translatable(
+                "screen.deepcharter.scanner_view.hint",
+                CENTRE_KEY_NAME,
+                ScannerViewKeys.OPEN.getTranslatedKeyMessage());
+    }
+
+    /** The lines the screen writes round the map, the pointer's line included when it is on a cell. */
+    // test-seam: the client test holds each line to the width of the smallest GUI
+    public List<Component> lines(double mouseX, double mouseY) {
+        ScanSlice scanned = ScannerHud.slice();
+        List<Component> lines = new ArrayList<>(scanned == null ? List.of() : heading(scanned));
+        hoverAt(mouseX, mouseY).ifPresent(lines::add);
+        lines.add(hint());
+        return lines;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // A press starts a drag; nothing on the map is a button.
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        pan(dragX, dragY);
+        return true;
+    }
+
+    /** Moves the map by ({@code dx}, {@code dy}) GUI pixels, keeping some of it in the middle of the view. */
+    // test-seam: the client test pans by a known amount and reads where the pod's cell went
+    public void pan(double dx, double dy) {
+        ScanSlice scanned = ScannerHud.slice();
+        if (scanned == null) {
+            return;
+        }
+        mapLeft += dx;
+        mapTop += dy;
+        keepInView(scanned.area());
+    }
+
+    /** Some of the map always covers the middle of the view, so a drag never loses it. */
+    private void keepInView(ScanArea area) {
+        double middleX = viewLeft() + viewWidth() / 2.0;
+        double middleY = viewTop() + viewHeight() / 2.0;
+        mapLeft = Math.clamp(mapLeft, middleX - area.columns() * zoom + 1, middleX - 1);
+        mapTop = Math.clamp(mapTop, middleY - area.rows() * zoom + 1, middleY - 1);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0) {
+            zoomAt(mouseX, mouseY, scrollY > 0 ? 1 : -1);
+        }
+        return true;
+    }
+
+    /** One zoom step in ({@code steps} 1) or out (-1), the point under ({@code x}, {@code y}) staying where it is. */
+    private void zoomAt(double x, double y, int steps) {
+        ScanSlice scanned = ScannerHud.slice();
+        int next = clampZoom(zoom + steps);
+        if (scanned == null || next == zoom) {
+            return;
+        }
+        mapLeft = x - (x - mapLeft) * next / zoom;
+        mapTop = y - (y - mapTop) * next / zoom;
+        zoom = next;
+        keepInView(scanned.area());
+    }
+
+    /** Where the pod's cell is drawn, its top left corner in GUI pixels. */
+    // test-seam: the client test reads where a pan or a centre left the pod
+    public int[] podCell() {
+        ScanSlice scanned = ScannerHud.slice();
+        ScanArea area = scanned == null ? new ScanArea(0, 0, 0) : scanned.area();
+        return new int[] {
+            (int) Math.round(mapLeft) + area.halfWidth() * zoom, (int) Math.round(mapTop) + area.up() * zoom
+        };
+    }
+
+    /** The middle of the map view, in GUI pixels. */
+    // test-seam: the client test checks the pod is centred there
+    public int[] viewMiddle() {
+        return new int[] {viewLeft() + viewWidth() / 2, viewTop() + viewHeight() / 2};
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key() == CENTRE_KEY) {
+            ScanSlice scanned = ScannerHud.slice();
+            if (scanned != null) {
+                centre(scanned.area());
+            }
+            return true;
+        }
+        if (ScannerViewKeys.OPEN.matches(event)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    /** Opens the view over the game, when there is a scan to show. */
+    static void open(Minecraft client) {
+        if (ScannerHud.slice() != null) {
+            client.gui.setScreen(new ScannerViewScreen());
+        }
+    }
+}

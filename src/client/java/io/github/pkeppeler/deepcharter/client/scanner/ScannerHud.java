@@ -148,7 +148,12 @@ public final class ScannerHud {
 
         graphics.fill(frame.x(), frame.y(), frame.right(), frame.bottom(), look.frameColor());
         graphics.text(client.font, title(scanned), left, look.margin() + 1, look.titleColor());
-        drawCells(graphics, client, scanned, cell, left, top, left, top, top + area.rows() * cell);
+        drawCells(graphics, client, scanned, ScannerMap.HUD, cell, left, top, left, top, top + area.rows() * cell);
+    }
+
+    /** The ridden pod's scan, which the full view (#1507) shows too; null while there is no map. */
+    static @Nullable ScanSlice slice() {
+        return slice;
     }
 
     /** Whether the ridden pod has a working scanner, so there is a map to show; the cockpit draws its scanner bezel only then. */
@@ -184,6 +189,7 @@ public final class ScannerHud {
                     graphics,
                     client,
                     scanned,
+                    ScannerMap.HUD,
                     windowCellSize(window, area),
                     windowCellLeft(graphics.guiWidth(), window, area, -area.halfWidth()),
                     windowCellTop(graphics.guiHeight(), window, area, area.up()),
@@ -239,15 +245,17 @@ public final class ScannerHud {
     }
 
     /**
-     * The cells of {@code scanned} and the pod, {@code cell} pixels each, the top left cell of the area at
-     * ({@code left}, {@code top}). The known cells are one picture of the blocks' own textures, one blit
-     * ({@link ScannerMap}); the pod is a flat marker over it, and the depth ruler ({@link ScannerRuler}) runs down the
-     * left edge of what shows: from {@code visibleLeft} across, {@code visibleTop} to {@code visibleBottom}.
+     * The cells of {@code scanned}, drawn into {@code map}'s picture, and the pod, {@code cell} pixels each, the top
+     * left cell of the area at ({@code left}, {@code top}). The known cells are one picture of the blocks' own
+     * textures, one blit ({@link ScannerMap}); the pod is a flat marker over it, and the depth ruler ({@link
+     * ScannerRuler}) runs down the left edge of what shows: from {@code visibleLeft} across, {@code visibleTop} to
+     * {@code visibleBottom}.
      */
-    private static void drawCells(
+    static void drawCells(
             GuiGraphicsExtractor graphics,
             Minecraft client,
             ScanSlice scanned,
+            ScannerMap map,
             int cell,
             int left,
             int top,
@@ -257,7 +265,7 @@ public final class ScannerHud {
         ScannerLook look = ScannerLook.current();
         ScanArea area = scanned.area();
         graphics.fill(left, top, left + area.columns() * cell, top + area.rows() * cell, look.airColor());
-        ScannerMap.draw(graphics, scanned, look, cell, left, top);
+        map.draw(graphics, scanned, look, cell, left, top);
         // The cells above the feet cell that the ridden pod fills: 1 for a Mole (two blocks tall), 2 for a Prospector.
         // The player is null for a frame after a disconnect, before the tick clears the slice.
         LocalPlayer player = client.player;

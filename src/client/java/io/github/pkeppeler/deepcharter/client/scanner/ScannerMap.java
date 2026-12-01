@@ -52,28 +52,36 @@ final class ScannerMap {
     private static final Logger LOGGER = LoggerFactory.getLogger("ScannerMap");
     private static final TagKey<Block> GOLD_ORES =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", "ores/gold"));
-    private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scanner_map");
 
     /** The alpha byte of an opaque ARGB colour: a mask, not a colour. */
     private static final int OPAQUE = 255 << 24;
 
     private static final int SUPERSAMPLE = 2;
 
+    /**
+     * The cockpit's and plain panel's picture, and the full view's (#1507): each keeps its own size, so neither
+     * rebuilds the other's.
+     */
+    static final ScannerMap HUD = new ScannerMap("scanner_map");
+
+    static final ScannerMap VIEW = new ScannerMap("scanner_view_map");
+
+    private final Identifier id;
     /** The picture; null before the first scan is drawn and after {@link #release}. */
-    private static @Nullable DynamicTexture texture;
+    private @Nullable DynamicTexture texture;
 
     /** Whether the last release of a picture ran on the render thread; null until one has. */
-    private static volatile @Nullable Boolean releasedOnRenderThread;
+    private volatile @Nullable Boolean releasedOnRenderThread;
 
-    private static int textureWidth;
-    private static int textureHeight;
+    private int textureWidth;
+    private int textureHeight;
     /** What the texture shows, so that a frame with the same slice at the same size and look draws without a rebuild. */
-    private static @Nullable ScanSlice builtFrom;
+    private @Nullable ScanSlice builtFrom;
 
-    private static int builtPixels;
-    private static @Nullable ScannerLook builtLook;
+    private int builtPixels;
+    private @Nullable ScannerLook builtLook;
     /** The model set the picture was read from: a resource reload bakes a new one, and a held slice must then be drawn again from the new pack. */
-    private static @Nullable BlockStateModelSet builtModels;
+    private @Nullable BlockStateModelSet builtModels;
 
     /** Scaled tiles by sprite and size, for the model set they were read from; a resource reload bakes a new set, which drops them. A sprite with no readable file is an empty entry. */
     private static final Map<TileKey, Optional<int[]>> TILES = new HashMap<>();
@@ -87,18 +95,21 @@ final class ScannerMap {
      */
     private record TileKey(List<Identifier> sprites, int pixels, int backdrop, int tint) {}
 
-    private ScannerMap() {}
+    private ScannerMap(String path) {
+        this.id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
+    }
 
-    static boolean held() {
+    boolean held() {
         return texture != null;
     }
 
-    static @Nullable Boolean releasedOnRenderThread() {
+    @Nullable
+    Boolean releasedOnRenderThread() {
         return releasedOnRenderThread;
     }
 
     /** Draws the known cells of {@code slice}, {@code cell} GUI pixels each, the top left of the area at ({@code left}, {@code top}). Air is left as it is. */
-    static void draw(GuiGraphicsExtractor graphics, ScanSlice slice, ScannerLook look, int cell, int left, int top) {
+    void draw(GuiGraphicsExtractor graphics, ScanSlice slice, ScannerLook look, int cell, int left, int top) {
         ScanArea area = slice.area();
         int pixels = cell * Minecraft.getInstance().getWindow().getGuiScale();
         BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
@@ -111,7 +122,7 @@ final class ScannerMap {
         }
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
-                ID,
+                id,
                 left,
                 top,
                 0f,
@@ -126,12 +137,13 @@ final class ScannerMap {
 
     /**
      * Drops the picture and everything kept for it, when the player has left the world: the texture can be large and
-     * nothing draws it until the next scan. Render thread only.
+     * nothing draws it until the next scan. The tiles go with it, as both pictures are released together. Render thread
+     * only.
      */
-    static void release() {
+    void release() {
         if (texture != null) {
             releasedOnRenderThread = RenderSystem.isOnRenderThread();
-            Minecraft.getInstance().getTextureManager().release(ID);
+            Minecraft.getInstance().getTextureManager().release(id);
             texture = null;
         }
         textureWidth = 0;
@@ -143,7 +155,7 @@ final class ScannerMap {
         tilesFrom = null;
     }
 
-    private static void build(ScanSlice slice, ScannerLook look, int pixels, BlockStateModelSet models) {
+    private void build(ScanSlice slice, ScannerLook look, int pixels, BlockStateModelSet models) {
         ScanArea area = slice.area();
         int width = area.columns() * pixels;
         int height = area.rows() * pixels;
@@ -154,10 +166,10 @@ final class ScannerMap {
         }
         if (texture == null || width != textureWidth || height != textureHeight) {
             if (texture != null) {
-                client.getTextureManager().release(ID);
+                client.getTextureManager().release(id);
             }
-            texture = new DynamicTexture(() -> "deepcharter scanner map", width, height, true);
-            client.getTextureManager().register(ID, texture);
+            texture = new DynamicTexture(() -> "deepcharter " + id.getPath(), width, height, true);
+            client.getTextureManager().register(id, texture);
             textureWidth = width;
             textureHeight = height;
         }
