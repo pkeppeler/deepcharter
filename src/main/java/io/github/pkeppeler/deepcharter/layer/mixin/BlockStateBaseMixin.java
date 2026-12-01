@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer.mixin;
 
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
+import io.github.pkeppeler.deepcharter.layer.HandDepth;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -17,7 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * {@code BlockBehaviour.BlockStateBase.getDestroyProgress(Player, BlockGetter, BlockPos)}, at its head. It is the one
  * method both the client's prediction ({@code MultiPlayerGameMode.continueDestroyBlock}) and the server's check
  * ({@code ServerPlayerGameMode}) read, and it runs the same code on both sides, so the client never predicts a break
- * the server refuses.
+ * the server refuses. At its return it also slows natural rock below layer 1's first zone ({@link HandDepth}, #1647),
+ * for the same reason.
  */
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class BlockStateBaseMixin {
@@ -28,6 +30,18 @@ public abstract class BlockStateBaseMixin {
         BlockState state = (BlockState) (Object) this;
         if (getter instanceof Level level && HandBreak.governs(player, level, pos, state)) {
             cir.setReturnValue(HandBreak.progress(player));
+        }
+    }
+
+    @Inject(method = "getDestroyProgress", at = @At("RETURN"), cancellable = true)
+    private void deepcharter$depthSlowdown(
+            Player player, BlockGetter getter, BlockPos pos, CallbackInfoReturnable<Float> cir) {
+        if (player.isCreative() || !(getter instanceof Level level)) {
+            return;
+        }
+        double slowdown = HandDepth.slowdown(level, pos, (BlockState) (Object) this);
+        if (slowdown > 1.0) {
+            cir.setReturnValue((float) (cir.getReturnValueF() / slowdown));
         }
     }
 }

@@ -22,6 +22,8 @@ import net.minecraft.world.item.Item;
  * @param sparkTicks   ticks between two bursts of sparks at the face the player is grinding
  * @param soundTicks   ticks between two grinding sounds
  * @param messageTicks ticks between two refreshes of the action bar line that says the pick is burning out
+ * @param doublingRows rows below layer 1's first zone over which a hand tool's break time on natural rock doubles
+ *     ({@link HandDepth}, #1647)
  */
 public record HandBreakTuning(
         int breakTicks,
@@ -31,9 +33,10 @@ public record HandBreakTuning(
         TagKey<Item> durableTools,
         int sparkTicks,
         int soundTicks,
-        int messageTicks) {
+        int messageTicks,
+        int doublingRows) {
     public static final HandBreakTuning DEFAULT =
-            new HandBreakTuning(1200, 20, tool("hand_break/tools"), 0.5, tool("hand_break/durable"), 4, 10, 40);
+            new HandBreakTuning(1200, 20, tool("hand_break/tools"), 0.5, tool("hand_break/durable"), 4, 10, 40, 24);
 
     public HandBreakTuning {
         if (breakTicks < 2) {
@@ -47,6 +50,9 @@ public record HandBreakTuning(
         }
         if (sparkTicks < 1 || soundTicks < 1 || messageTicks < 1) {
             throw new IllegalArgumentException("the effect cadences must be at least 1 tick");
+        }
+        if (doublingRows < 1) {
+            throw new IllegalArgumentException("doublingRows must be at least 1, got " + doublingRows);
         }
     }
 
