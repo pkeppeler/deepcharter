@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
@@ -240,7 +241,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                                 Component.translatable(OreRegistry.item(ore).getDescriptionId())
                                         .getString()
                                         .toUpperCase(Locale.ROOT),
-                                OutpostRates.orePrice(level, view.pos().getY(), ore))
+                                OrePriceTooltip.dollars(
+                                        OutpostRates.orePrice(level, view.pos().getY(), ore)))
                         .getString())
                 .toList();
     }

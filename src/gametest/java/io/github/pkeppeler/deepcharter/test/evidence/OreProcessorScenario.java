@@ -100,6 +100,28 @@ public class OreProcessorScenario extends EvidenceScenario {
                             + AccountHud.text().map(Component::getString).orElse("(none)"));
             hold(context);
             screenshot(context, "processor-after-inventory-sale");
+
+            // #1445: the withdraw list runs from the dearest ore down, as the price column does. The ore goes into the
+            // pod after the screen's last view, so the processor is opened again to refresh it.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                PodEntity pod = server.overworld()
+                        .getEntitiesOfClass(
+                                PodEntity.class, player.getBoundingBox().inflate(8))
+                        .getFirst();
+                for (OreType ore : List.of(OreType.IRONIUM, OreType.CICATRIUM, OreType.GOLDIUM, OreType.IRONIUM)) {
+                    pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+                }
+            });
+            context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(processor)));
+            ClientWait.until(
+                    context,
+                    "the screen listing the pod's three ores",
+                    client -> screen.cargo().size() == 3,
+                    client -> "cargo " + screen.cargo());
+            context.clickScreenButton("WITHDRAW ORE");
+            hold(context);
+            screenshot(context, "processor-withdraw-by-price");
             context.setScreen(() -> null);
             hold(context);
             screenshot(context, "account-hud");

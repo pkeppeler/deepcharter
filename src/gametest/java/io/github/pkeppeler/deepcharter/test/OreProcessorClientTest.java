@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
@@ -98,6 +99,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         "price line " + i + " is " + names.get(i) + ", got " + prices);
             }
             require(prices.getFirst().startsWith("CICATRIUM "), "Cicatrium heads the price list, got " + prices);
+            // The column writes a price as the ore's tooltip does, thousands separator and all.
+            String cicatrium = "CICATRIUM  $" + OrePriceTooltip.dollars(OreType.CICATRIUM.value());
+            require(prices.getFirst().equals(cicatrium), "the price line reads '" + cicatrium + "', got " + prices);
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
             context.clickScreenButton("SELL ALL POD CARGO");

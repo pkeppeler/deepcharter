@@ -72,8 +72,9 @@ public class EconomyAffordabilityTest {
     private static final int RESTORE_RUNS_MAX = 6;
     /**
      * Cicatrium is the dearest ore (#1445, user decision). What a layer 2 run finds of it in the deepest zone, sold, is
-     * at most this share of the run's other income (38% at $2,500). Half is room for a retune and still a
-     * stop for a price that makes the rare find the main income.
+     * at most this share of the run's other income (38% at $2,500, so a seller reaches that zone's bands up to a
+     * quarter sooner, accepted as the windfall's intent). Half is room for a retune and still a stop for a price that
+     * makes the rare find the reason to dig (mechanics.md, Ore prices and their order).
      */
     private static final double CICATRIUM_SALE_SHARE = 0.5;
     /**
