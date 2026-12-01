@@ -40,15 +40,10 @@ class Run:
             raise entry
         jobs, artifacts = entry if isinstance(entry, tuple) else (entry, [])
         if path.startswith("artifacts"):
-            self.assert_path(path, "artifacts?name=compiled-client&per_page=100")
+            assert path == "artifacts?name=compiled-client&per_page=100", path
             return {"artifacts": artifacts}
-        self.assert_path(path, ci_await.JOBS_PATH)
+        assert path == ci_await.JOBS_PATH, path
         return {"jobs": jobs, "total_count": len(jobs)}
-
-    @staticmethod
-    def assert_path(path, want):
-        if path != want:
-            raise AssertionError(path)
 
 
 def steps_run(polls):
