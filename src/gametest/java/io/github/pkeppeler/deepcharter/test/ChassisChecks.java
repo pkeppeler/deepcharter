@@ -274,7 +274,7 @@ final class ChassisChecks {
             }
             if (!begun[0]) {
                 // The floor is stone, so the ring is the four sides of the footprint, for the pod's whole height.
-                int cells = PodLining.cellsToLine(pod[0]).size();
+                int cells = PodLining.plan(pod[0], true).size();
                 expect(
                         helper,
                         cells == ring,
@@ -304,7 +304,7 @@ final class ChassisChecks {
                                 == ring,
                         "the ring should be %d bricks",
                         ring);
-                expect(helper, PodLining.cellsToLine(pod[0]).isEmpty(), "nothing is left to line");
+                expect(helper, PodLining.plan(pod[0], true).isEmpty(), "nothing is left to line");
                 pod[0].discard();
                 helper.succeed();
             }

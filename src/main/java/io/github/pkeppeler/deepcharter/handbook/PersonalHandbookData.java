@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -27,30 +28,35 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * joins. It only records: {@link HandbookProgress} and {@link Notes} are what the rest of the mod calls.
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and
- * every use of it throws, so a newer world is never overwritten by an older build (see ADR 0007). Versions 1 and 2 have
- * the same shape. Version 1 is read through {@link DirectiveCarry#fromVersion1} and then as version 2; version 2
- * through {@link DirectiveCarry#beforeTheGate}.
+ * every use of it throws, so a newer world is never overwritten by an older build (see ADR 0007). Versions 1 to 3 have
+ * the same shape, and each is given the steps added since, oldest first: version 1 through
+ * {@link DirectiveCarry#fromVersion1}, version 2 and older through {@link DirectiveCarry#beforeTheGate}, and version 3
+ * and older through {@link DirectiveCarry#beforeTheLavaLoop}.
  */
 public final class PersonalHandbookData extends SavedData {
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook_personal");
     private static final MapCodec<List<Entry>> BODY = Entry.CODEC.listOf().fieldOf("players");
-    private static final MapCodec<List<Entry>> V2_BODY = BODY.xmap(
-            entries -> entries.stream()
-                    .map(entry ->
-                            new Entry(entry.player(), DirectiveCarry.beforeTheGate(entry.directives()), entry.notes()))
-                    .toList(),
-            entries -> entries);
-    private static final MapCodec<List<Entry>> V1_BODY = BODY.xmap(
-            entries -> entries.stream()
-                    .map(entry -> new Entry(
-                            entry.player(),
-                            DirectiveCarry.beforeTheGate(DirectiveCarry.fromVersion1(entry.directives())),
-                            entry.notes()))
-                    .toList(),
-            entries -> entries);
-    private static final Codec<Versioned<List<Entry>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(1, V1_BODY, 2, V2_BODY));
+    private static final Codec<Versioned<List<Entry>>> VERSIONED_CODEC = Versioned.codec(
+            VERSION,
+            BODY,
+            Map.of(
+                    1,
+                    carried(completed -> DirectiveCarry.beforeTheLavaLoop(
+                            DirectiveCarry.beforeTheGate(DirectiveCarry.fromVersion1(completed)))),
+                    2,
+                    carried(completed -> DirectiveCarry.beforeTheLavaLoop(DirectiveCarry.beforeTheGate(completed))),
+                    3,
+                    carried(DirectiveCarry::beforeTheLavaLoop)));
+
+    /** An older store's body: each player's directives given the steps added since by {@code carry}. */
+    private static MapCodec<List<Entry>> carried(UnaryOperator<List<Identifier>> carry) {
+        return BODY.xmap(
+                entries -> entries.stream()
+                        .map(entry -> new Entry(entry.player(), carry.apply(entry.directives()), entry.notes()))
+                        .toList(),
+                entries -> entries);
+    }
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<PersonalHandbookData> CODEC =

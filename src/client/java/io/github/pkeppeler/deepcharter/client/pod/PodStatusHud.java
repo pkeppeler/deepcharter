@@ -207,12 +207,21 @@ public final class PodStatusHud {
         return pod.onGround() && PodBrace.idle(player.input.keyPresses);
     }
 
-    /** The line shown, in its own colour, while the pilot lines the slab: the bricks placed so far. */
+    /**
+     * The line shown, in its own colour, while the pilot lines the slab: the part being laid (lid, lava or ring) and
+     * the bricks placed so far.
+     */
     public static Optional<Component> liningLine(PodEntity pod) {
         PodLining.State lining = PodLining.of(pod);
-        return lining.working()
-                ? Optional.of(Component.translatable("hud.deepcharter.pod.lining", lining.used()))
-                : Optional.empty();
+        if (!lining.working()) {
+            return Optional.empty();
+        }
+        String key = switch (lining.part()) {
+            case LID -> "hud.deepcharter.pod.lining_lid";
+            case LAVA -> "hud.deepcharter.pod.lining_lava";
+            case RING -> "hud.deepcharter.pod.lining_ring";
+        };
+        return Optional.of(Component.translatable(key, lining.used()));
     }
 
     /** The line shown, in its own colour, for a pod with a liner: the slabs it can sink before the next ring. The rack count is in the stock line. */
@@ -289,7 +298,9 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.slag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.slag_only", Kind.INFO),
             Map.entry("hud.deepcharter.pod.liner", Kind.INFO),
-            Map.entry("hud.deepcharter.pod.lining", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot_limp", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),

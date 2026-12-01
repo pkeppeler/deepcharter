@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * until it flows, which it does at once when a bore opens it. Lava that stays where it is is read only within
  * {@link PodLavaWatchTuning#nearBand}; farther off it is read while it comes nearer. Lava inside the box itself is not
  * read: the pod is burning, which its own cue shows. When the nearest lava's path leaves the box upward, hand lining
- * caps the shaft ({@link PodLining#cellsToLine}).
+ * caps the shaft ({@link PodLining#plan}).
  */
 public final class PodLavaWatch {
     public static final int VERSION = 1;

@@ -1614,7 +1614,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("slag", 12, 8),
                 line("slag_only", 12),
                 line("liner", 3),
-                line("lining", 5),
+                line("lining_lava", 24),
                 line("brace_working"),
                 line("soot", 11, 44, 44),
                 line("sprint", 100));
@@ -1628,6 +1628,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         for (PodStatusHud.Line note : notes) {
             cases.add(rowsOf(head, List.of(note)));
         }
+        // The lining shows one part at a time (#1673): the lava line stands for it among the notes, and the lid and the
+        // ring are fitted alone.
+        cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
+        cases.add(rowsOf(head, List.of(line("lining_ring", 24))));
         cases.add(rowsOf(
                 head,
                 Stream.concat(
