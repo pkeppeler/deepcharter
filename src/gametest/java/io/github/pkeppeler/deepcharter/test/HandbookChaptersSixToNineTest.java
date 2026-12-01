@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.handbook.Directives;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
@@ -95,10 +96,17 @@ public class HandbookChaptersSixToNineTest {
 
     private static final BlockPos TERMINAL = new BlockPos(0, 1, 0);
 
-    /** The permanent ids of chapters 6 to 9: a world's saved progress names these directives. */
+    /** Chapter 6's craft step, under the id it had in chapter 1 (#1431). */
+    private static final String CRAFT_SCANNER = "deepcharter:handbook/welcome/craft_scanner";
+
+    /**
+     * The permanent ids of chapters 6 to 9: a world's saved progress names these directives. Chapter 6's first step kept
+     * the id it had in chapter 1 when it moved here (#1431, ADR 0133).
+     */
     private static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:seeing_below",
                     List.of(
+                            CRAFT_SCANNER,
                             "deepcharter:handbook/seeing_below/install_scanner",
                             "deepcharter:handbook/seeing_below/find_ore"),
             "deepcharter:staying_safe",
@@ -132,6 +140,9 @@ public class HandbookChaptersSixToNineTest {
                 base + "seeing_below.text.1",
                 "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
+        CANON.put(
+                "deepcharter.handbook.directive.seeing_below.craft_scanner",
+                "Craft a scanner unit from iron, copper and redstone.");
         CANON.put("deepcharter.handbook.directive.seeing_below.install_scanner", "Install a scanner.");
         CANON.put("deepcharter.handbook.directive.seeing_below.find_ore", "Find ore with the scanner.");
         CANON.put(base + "staying_safe.title", "Staying Safe on the Claim");
@@ -343,6 +354,57 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
+     * #1431: the craft step moved from chapter 1 to chapter 6 under its old id, so saved progress needs no carry. A crew
+     * that crafted the scanner in chapter 1 finds it done in chapter 6 and is on the fitting; a crew that had done the
+     * rest of chapter 1 but not the scanner has finished chapter 1; and a crew past chapter 5 with no scanner is on it.
+     */
+    @GameTest
+    public void savedProgressFromBeforeTheMoveReadsTheCraftStepInChapterSix(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Set<Identifier> oldChapterOne = new LinkedHashSet<>(ids(through(1)));
+        oldChapterOne.add(id(CRAFT_SCANNER));
+        expect(
+                helper,
+                currentStep(server, oldChapterOne).equals("deepcharter:handbook/back_online/repair_fuel_pump"),
+                "chapter 1 done with the scanner should leave the crew on chapter 2, got %s",
+                currentStep(server, oldChapterOne));
+        expect(
+                helper,
+                currentStep(server, ids(through(1))).equals("deepcharter:handbook/back_online/repair_fuel_pump"),
+                "chapter 1 should not wait on the scanner, got %s",
+                currentStep(server, ids(through(1))));
+        Set<Identifier> crafted = ids(through(5, CRAFT_SCANNER));
+        expect(
+                helper,
+                currentStep(server, crafted).equals("deepcharter:handbook/seeing_below/install_scanner"),
+                "a scanner crafted before chapter 6 should leave the crew on fitting it, got %s",
+                currentStep(server, crafted));
+        expect(
+                helper,
+                currentStep(server, ids(through(5))).equals(CRAFT_SCANNER),
+                "chapter 6 should open on crafting the scanner, got %s",
+                currentStep(server, ids(through(5))));
+        helper.succeed();
+    }
+
+    private static Set<Identifier> ids(Set<String> directives) {
+        Set<Identifier> ids = new LinkedHashSet<>();
+        directives.forEach(directive -> ids.add(id(directive)));
+        return ids;
+    }
+
+    /** The step {@code completed} leaves a crew on, with the test pack's sample chapter counted as done. */
+    private static String currentStep(MinecraftServer server, Set<Identifier> completed) {
+        Set<Identifier> done = new LinkedHashSet<>(completed);
+        HandbookChapters.directivesOrEmpty(server).stream()
+                .filter(directive -> directive.getPath().startsWith("handbook/sample/"))
+                .forEach(done::add);
+        return HandbookChapters.current(server, done)
+                .map(entry -> entry.id().toString())
+                .orElse("none");
+    }
+
+    /**
      * The margin note that teaches the warning in the dark (#861) is beside the Prospector's paragraph, on the page a player reads once the
      * breach into the Old Workings is made, which is where the wrecks are, and not before.
      */
@@ -486,7 +548,6 @@ public class HandbookChaptersSixToNineTest {
                                 HandbookChaptersOneToFiveTest.ours("scrap_iron"),
                                 Items.CHARCOAL,
                                 Items.IRON_INGOT,
-                                HandbookChaptersOneToFiveTest.ours("scanner_unit"),
                                 Items.TORCH)) {
                             HandbookChaptersOneToFiveTest.give(first, item);
                         }
@@ -501,7 +562,7 @@ public class HandbookChaptersSixToNineTest {
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
                         HandbookChaptersOneToFiveTest.stand(helper, crew, terminal);
 
-                        // Chapter 6: the scanner crafted in chapter 1 is fitted to the Mole, then finds ore.
+                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then finds ore.
                         PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);
                         pods.add(mole);
                         PodComponents.register(mole, charter);
@@ -520,6 +581,10 @@ public class HandbookChaptersSixToNineTest {
                                 helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
                         HandbookChaptersOneToFiveTest.expectCompleted(
                                 helper, server, "buying a part that is not a scanner", both, through(5));
+                        // The scanner is crafted here, beside the fitting, not in chapter 1 (#1431).
+                        HandbookChaptersOneToFiveTest.give(first, ScannerRegistry.SCANNER_UNIT);
+                        HandbookChaptersOneToFiveTest.expectCompleted(
+                                helper, server, "crafting a scanner unit", both, through(5, CRAFT_SCANNER));
                         first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
                         expect(
                                 helper,
@@ -531,7 +596,7 @@ public class HandbookChaptersSixToNineTest {
                                 server,
                                 "fitting a scanner",
                                 both,
-                                through(5, directive("seeing_below", "install_scanner")));
+                                through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
                         BlockPos ore = mole.blockPosition().above(2);
                         helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
                         poll(mole);
@@ -540,7 +605,7 @@ public class HandbookChaptersSixToNineTest {
                                 server,
                                 "a scanner nobody is flying",
                                 both,
-                                through(5, directive("seeing_below", "install_scanner")));
+                                through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
                         expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
                         // room-carver: removes a block this test placed itself in the overworld test structure, not
                         // layer rock
@@ -551,7 +616,7 @@ public class HandbookChaptersSixToNineTest {
                                 server,
                                 "flying a scanner with no ore in view",
                                 both,
-                                through(5, directive("seeing_below", "install_scanner")));
+                                through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
                         helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
                         poll(mole);
                         HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 6", both, through(6));
