@@ -1030,7 +1030,7 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 **Open questions.**
 - Is a liner whose rack does not run dry and whose pack is idle still a rung that asks for spoil? A bore lays 12 to 16 bricks, so the hopper is needed for one bay in two bores. Answered by [#442](#liner-economy-after-432-442-a): a rack of 24 runs dry in 10 bores of 100, and the pack brings that to 0 or 1. The lava ladder's rung 3 (the heat-shield hull) may make the liner a niche part either way.
 - Hand lining reaches one slab below the pod and lines the whole ring, 32 bricks for the taller Mole. It was not measured here and may want the same view as an option the pilot can choose.
-- Lava that flows into a lined stretch later, from beyond the view, lines nothing: the liner counts what it sees at the ring. Answered by [#454](#the-lava-watch-454-a), the warning of rung 4 of the ladder.
+- Lava that flows into a lined stretch later, from beyond the view, lines nothing: the liner counts what it sees at the ring. Answered by [#454](#the-lava-watch-454-a), the watch of rung 4 of the ladder. Since [#1663](https://github.com/pkeppeler/deepcharter/issues/1663) the watch draws no line; the thermal scanner is the pilot's cue.
 
 ## Liner economy after #432 (#442, A)
 
@@ -1112,7 +1112,7 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 **Tuning knob.** `PodLiningTuning.brickCapacity` (24). A rack above the capacity (an old save) keeps what it has and is not topped up.
 
 **Open questions.**
-- Lava that flows into a lined stretch from beyond the view is not lined. Answered by [#454](#the-lava-watch-454-a): every pod warns its pilot, and the liner stays as it is.
+- Lava that flows into a lined stretch from beyond the view is not lined. Answered by [#454](#the-lava-watch-454-a): every pod watches for it, and the liner stays as it is. Since [#1663](https://github.com/pkeppeler/deepcharter/issues/1663) the watch draws no line; the thermal scanner is the pilot's cue.
 - ~~Rung 3 (the heat-shield hull): candidate C is a start.~~ Answered by [#482](#the-heat-shield-482-a): built as the heat shield, and measured with a pilot that leaves the lava.
 - Does hand lining want a rack of its own, now that the rack is smaller than the 32 bricks a Mole's hand ring costs?
 
@@ -1122,21 +1122,18 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 
 **The design.**
 - **Trigger.** Flowing lava (not a still source) joined to the pod's box by open cells (air, fluid, a plant: the cells a ring takes a brick in) within 12 blocks of path. Rock, ore and lining cut the path, so sealed lava never warns. A source warns the moment it flows, which a bore that opens it makes happen at once. Lava inside the box itself is not read: the pod is burning then, and "HULL BURNING" says so.
-- **Only lava that comes nearer.** A lavafall that has settled would keep the line and the lamp on for as long as the pod stayed near it, which teaches the pilot to ignore both. So the watch remembers the nearest lava of its last look. It warns when the lava is nearer than at the last look (or is new), and always when the lava is within 6 blocks. Farther lava that has come no nearer for 6 looks (60 ticks, two flow steps) falls quiet, and warns again when it next comes nearer. The line is latched for those 6 looks, so a front that moves once in 30 ticks does not flicker it.
+- **Only lava that comes nearer.** A lavafall that has settled would keep the watch reading (and, while it drew a line, the line and the lamp on) for as long as the pod stayed near it. So the watch remembers the nearest lava of its last look. It warns when the lava is nearer than at the last look (or is new), and always when the lava is within 6 blocks. Farther lava that has come no nearer for 6 looks (60 ticks, two flow steps) falls quiet, and warns again when it next comes nearer. The reading is latched for those 6 looks, so a front that moves once in 30 ticks does not flicker it (it still matters for the cap).
 - **Who has it.** Every pod with a pilot, with no part and no price. The pilot who most needs the warning is the one who bought no liner, and a part to hear lava behind would make the cheapest pod the blindest. A pod with no pilot, and a wreck, read nothing.
 - **Cost.** One breadth-first walk of at most 12 blocks of open cells (about 2,300 cells in an open cave, a few dozen in a bore) every 10 ticks, so twice a second. It reads through `LoadedBlocks`: a chunk that is not loaded reads as air and is never loaded for it.
-- **The cue.** An ALERT line in the `podBurningColor`, which lights the Ribbon's warning lamp. `<n>` is the blocks of open cells to the lava (lava beside the box is 1). The walk remembers the first step of the path to the nearest lava, and the text follows it:
-  - `LAVA IN THE SHAFT <n> OFF  LINE OR LEAVE` when the path leaves the box sideways or down: the ring of hand lining cuts it;
-  - `LAVA ABOVE <n> OFF  CAP THE SHAFT OR LEAVE` when it leaves upward: lava falls down the shaft the pod bored.
-  The state is a synced attachment (`pod_lava_watch`, version 1), so the client draws it from the same numbers.
-- **The cap (rung 4's counter for lava from above).** A ring of hand lining reaches the cells beside the box and one slab down, so no brick of it can stop lava that comes from above. While the watch says "above", hand lining first lays a lid of slag brick over the box, one brick for each cell of the bore (`Chassis.slabCells`: 4 for the Mole), then goes on with the ring. The liner (`lavaOnly`) does not cap: its ring still follows lava in its own view. The lid cells are open cells one above the box, and lava or air in them is replaced. The lid is bricks the pilot already carries or the rack holds, so it costs no new item. **Cost:** 4 bricks for a Mole is one sixth of the 24-brick rack of [#452](#liner-economy-after-432-442-a), and 4 bricks at 8 ticks a brick is 32 ticks (1.6 s) of lining, well inside the 360 ticks the warning gives. A Prospector (3 x 3 bore) pays 9.
+- **No line (#1663).** The watch first drew an ALERT line (`LAVA IN THE SHAFT <n> OFF  LINE OR LEAVE`, `LAVA ABOVE <n> OFF  CAP THE SHAFT OR LEAVE`). A playtester could not read it and found it came when they were already burning, and the user decided (2026-11-27, 2026-11-28) that lava is seen on the scanner, so both lines are gone for every pilot. The thermal scanner (tier 2, `ScannerTuning.lavaTier`) is the lava counter; a pilot with a tier 1 scanner gets no lava cue before the burn, by choice: the thermal tier is what they buy. "HULL BURNING" and its hiss stay, since they report the burn itself. The walk still remembers whether the first step of the path to the nearest lava leaves the box upward, for the cap below. The state is a server-only attachment (`pod_lava_watch`, version 1).
+- **The cap (rung 4's counter for lava from above).** A ring of hand lining reaches the cells beside the box and one slab down, so no brick of it can stop lava that comes from above. While the watch reads lava above, hand lining first lays a lid of slag brick over the box, one brick for each cell of the bore (`Chassis.slabCells`: 4 for the Mole), then goes on with the ring. The liner (`lavaOnly`) does not cap: its ring still follows lava in its own view. The lid cells are open cells one above the box, and lava or air in them is replaced. The lid is bricks the pilot already carries or the rack holds, so it costs no new item. **Cost:** 4 bricks for a Mole is one sixth of the 24-brick rack of [#452](#liner-economy-after-432-442-a), and 4 bricks at 8 ticks a brick is 32 ticks (1.6 s) of lining, well inside the 360 ticks the watch reads it before the burn. A Prospector (3 x 3 bore) pays 9.
 - **Time to act.** Lava flows a block in about 1.5 seconds. The staged flow measured the watch speaking 360 ticks, 18 seconds, before the hull first lost a point, with the lava first seen 12 blocks off. At 10 hull per second a stock Mole has 10 seconds in lava on top.
-- **What the pilot does.** Lava from above: cap it by hand. Lava from beside or below: line the slab by hand (a brick between the lava and the pod silences the line), move out of the shaft (a sidestep opens a new branch the lava follows slowly), or pull up and out. A pod with a liner lines its next ring by itself and the line goes out when the ring cuts the path.
+- **What the pilot does.** Seeing lava on the thermal scanner: line by hand (the lining caps the shaft first when the watch reads lava above), move out of the shaft (a sidestep opens a new branch the lava follows slowly), or pull up and out. A pod with a liner lines its next ring by itself.
 
-**Ladder.** By hand (#313), the liner (#339), the heat-shield hull (open), and now the warning that gives them a reason to be used on the stretch already passed, with the cap for what falls from above. It makes the default build no harder: it only tells, and the cap costs 4 bricks.
+**Ladder.** By hand (#313), the liner (#339), the heat-shield hull (open), and the watch, whose cap stops what falls from above on the stretch already passed. It makes the default build no harder: the cap costs 4 bricks.
 
-**Pins.** `PodLavaWatchTest`, 17 tests:
-- lava flowing down a 19-cell shaft from outside the liner's view warns, as lava from above, before the first hull loss, and with the lava at least 2 blocks off;
+**Pins.** `PodLavaWatchTest`, 18 tests:
+- lava flowing down a 19-cell shaft from outside the liner's view is read, as lava from above, before the first hull loss, and with the lava at least 2 blocks off;
 - a pod with no lava about, and a pod with lava above a rock plug in the shaft (within reach as the crow flies, joined to nothing), read nothing for 400 ticks and keep the whole hull;
 - flowing lava put in place directly reads exactly: 12 blocks along a corridor reads 12, 13 blocks reads nothing, beside the box reads 1; over the box it reads 1, 5 blocks up the shaft 5, 12 up 12 and 13 up nothing, all from above;
 - a brick between the lava and the pod reads nothing, and a pod with no pilot reads nothing;
@@ -1144,14 +1141,11 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 - hand lining after the warning from above lays 4 bricks over the box, the warning goes out, and the lava runs on over the lid with the hull never burned;
 - the state survives a save, and an unreadable version is kept and never throws.
 
-`PodLavaWatchClientTest` waits until the client's line shows the number the server's watch reads and checks that lava from above has its own line. `CockpitHudClientTest` pins `lava_near` and `lava_above` as ALERTs that light the fourth lamp.
-
 **Tuning knobs.** `PodLavaWatchTuning.reach` (12), `scanEveryTicks` (10), `nearBand` (6) and `quietScans` (6).
 
 **Open questions.**
-- Should the line point at the side the lava comes from, as the seepage line names a side? A path walk knows the first step, so only the vertical one is used now.
 - A cap that stops further lava needs bricks the pilot may not have: lava from above is then a reason to carry a few.
-- ~~Does the heat-shield hull (rung 3) make the warning moot for a late pod?~~ No: [the heat shield](#the-heat-shield-482-a) only buys seconds, and the warning is what tells the pilot to use them.
+- ~~Does the heat-shield hull (rung 3) make the warning moot for a late pod?~~ No: [the heat shield](#the-heat-shield-482-a) only buys seconds, and the thermal scanner is what tells the pilot to use them.
 
 ## The heat shield (#482, A)
 
