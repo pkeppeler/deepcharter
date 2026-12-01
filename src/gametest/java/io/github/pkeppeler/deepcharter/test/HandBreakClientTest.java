@@ -41,15 +41,13 @@ public class HandBreakClientTest extends HandBreakCases implements FabricClientG
         EvidencePins.attackHeld = false;
         requireStands(context, two, 2, target, rock, "layer 2 rock mined with a diamond pick");
 
-        // The hand drill cuts it in its 8 s, and the client and the server agree the block is gone.
+        // The hand drill cuts it at its 8 s a block on both sides, and both agree the block is gone.
         hold(two, new ItemStack(RepairRegistry.item(Consumable.HAND_DRILL)));
         int expected = HandDrill.HAND_DRILL.ticksIn(2);
+        requireAgreed(context, two, 2, target, 1.0F / expected);
         EvidencePins.attackHeld = true;
-        int ticks = mine(context, target, rock, expected * 2, true, true);
+        mine(context, target, rock, expected * 3, true, true);
         EvidencePins.attackHeld = false;
-        require(
-                ticks >= expected * 3 / 4,
-                "the hand drill broke layer 2 rock after only " + ticks + " ticks, not about " + expected);
         requireGone(context, two, 2, target, rock, "layer 2 rock cut with the hand drill");
         context.takeScreenshot("hand-drill-layer-two");
     }

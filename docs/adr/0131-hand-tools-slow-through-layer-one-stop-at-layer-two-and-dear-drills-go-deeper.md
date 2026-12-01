@@ -40,7 +40,7 @@ Issue [#1647](https://github.com/pkeppeler/deepcharter/issues/1647). This is the
 ## Consequences
 
 - **The default build gets harder in one place.** A player who brute-forced crust or Company rock by hand can no longer. It cost a pick a block, and the user asked for it gone.
-- **Mining by hand is slower in the Stone Benches and the Deep Claim.** The table above is modelled from the curve; `HandDepthTest` measures three of its rows (the first zone's floor at 1x, one doubling at 2x and the last row at 37x) and `HandBreakIronClientTest` checks that the real client and the server agree at 8x.
+- **Mining by hand is slower in the Stone Benches and the Deep Claim.** The table above is modelled from the curve; `HandDepthTest` measures three of its rows (the first zone's floor at 1x, one doubling at 2x and the last row at 37x) and `HandBreakIronClientTest` checks that the real client and the server give the same 8x progress.
 - **The ladder is priced against a Mole layer 2 run ($452 net).** The hand drill is about 5.5 runs, and twice the tier 3 pod drill. The rock drill is about 28 runs, between the tier 4 and 5 pod drills. `EconomyAffordabilityTest` holds both bands and that each costs more than the pod drill doing the same job, so the Mole stays the way down.
 - **A follow-up may add deeper tiers** when layers past 3 are built: a `DrillTier` with a longer `ticksPerLayer`.
 - **Mixins** (the M2 rule): `BlockBehaviour.BlockStateBase.getDestroyProgress` at head (the one progress rule, on both sides), and `ServerPlayerGameMode.tick` at tail (the action bar line) and `destroyBlock(BlockPos)` at head (refuses a direct break). The client's `MultiPlayerGameMode.sameDestroyTarget` mixin is gone: nothing wears a pick while it mines any more.

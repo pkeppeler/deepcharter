@@ -2218,10 +2218,10 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 |---|---|---|
 | Iron pick, ore at the Topsoil Claims' floor | 15 ticks (0.75 s) | Measured (`HandDepthTest`) |
 | Iron pick, rock one doubling (24 rows) below | 15 ticks (2x) | Measured (`HandDepthTest`) |
-| Iron pick, rock 72 rows below, real client | about 60 ticks (8x) | Measured (`HandBreakIronClientTest`) |
+| Iron pick, rock 72 rows below, real client | 1/60 a tick (8x) on the client and the server alike | Measured (`HandBreakIronClientTest`) |
 | Iron pick, last rock row of layer 1, with or without Efficiency V and Haste II | 278 ticks (37x, 14 s) | Measured (`HandDepthTest`) |
 | Any vanilla tool, layer 2 rock | never | Measured (`HandBreakTest`) |
-| Hand drill, layer 2 rock, real client | about 160 ticks (8 s) | Measured (`HandBreakClientTest`) |
+| Hand drill, layer 2 rock, real client | 1/160 a tick (8 s) on the client and the server alike, then the block goes | Measured (`HandBreakClientTest`) |
 | Hand drill price | 5.5 Mole layer 2 runs | Measured (`EconomyAffordabilityTest`) |
 
 **Open questions.** More drill tiers once layers below 3 are built. Whether a drill should cut grained crust at a seam. A drill head as a pod part that shares the ladder.

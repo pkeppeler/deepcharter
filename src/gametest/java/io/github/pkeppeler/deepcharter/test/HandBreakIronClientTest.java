@@ -1,7 +1,5 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
-
 import io.github.pkeppeler.deepcharter.layer.HandDepth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -40,14 +38,11 @@ public class HandBreakIronClientTest extends HandBreakCases implements FabricCli
         BlockPos target = prepare(two, 1, X + 40, localY, rock);
         awaitBlock(context, target, rock);
         hold(two, new ItemStack(Items.IRON_PICKAXE));
-        int expected = (int) Math.ceil(7.5 * (1 << DOUBLINGS));
+        // An iron pick on layer rock: 6 / 1.5 / 30 a tick at vanilla speed, slowed by 2 for each doubling.
+        requireAgreed(context, two, 1, target, 6.0F / 1.5F / 30 / (1 << DOUBLINGS));
         EvidencePins.attackHeld = true;
-        int ticks = mine(context, target, rock, expected * 3, true, true);
+        mine(context, target, rock, 8 * 8 * 3, true, true);
         EvidencePins.attackHeld = false;
-        require(
-                ticks >= expected * 3 / 4,
-                "an iron pick broke Stone Benches rock " + rows + " rows down after " + ticks + " ticks, not about "
-                        + expected);
         requireGone(context, two, 1, target, rock, "slowed rock mined with an iron pick");
 
         Block crust = LayerBlocks.BREACH_CRUST;

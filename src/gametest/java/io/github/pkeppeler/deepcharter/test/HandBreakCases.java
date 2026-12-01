@@ -18,6 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -169,6 +170,37 @@ abstract class HandBreakCases implements FabricClientGameTest {
         return two.server()
                 .computeOnServer(server ->
                         TestLayers.level(server, layer).getBlockState(target).is(block));
+    }
+
+    /**
+     * Fails unless the client and the server give the real player's held tool the same destroy progress at {@code
+     * target}, and it is {@code expected}: the client predicts what the server checks. Ticks mean nothing on the
+     * software renderer, so the rule is checked by its value, not by how long a break took.
+     */
+    static void requireAgreed(
+            ClientGameTestContext context, TwoPlayerServer two, int layer, BlockPos target, float expected) {
+        // A held item set on the server reaches the client a few ticks later.
+        Item held = two.server()
+                .computeOnServer(
+                        minecraft -> realPlayer(minecraft).getMainHandItem().getItem());
+        ClientWait.until(
+                context,
+                "the client holding " + held,
+                minecraft -> minecraft.player != null
+                        && minecraft.player.getMainHandItem().is(held));
+        float client = context.computeOnClient(minecraft -> {
+            ClientLevel level = Objects.requireNonNull(minecraft.level, "the client has no level");
+            return level.getBlockState(target)
+                    .getDestroyProgress(Objects.requireNonNull(minecraft.player), level, target);
+        });
+        float server = two.server().computeOnServer(minecraft -> {
+            ServerLevel level = TestLayers.level(minecraft, layer);
+            return level.getBlockState(target).getDestroyProgress(realPlayer(minecraft), level, target);
+        });
+        require(
+                Math.abs(client - expected) < 1e-6 && Math.abs(server - expected) < 1e-6,
+                "destroy progress at " + target.toShortString() + ": client " + client + ", server " + server
+                        + ", expected " + expected);
     }
 
     /** Fails unless {@code block} stands on both sides for {@link #SETTLE_TICKS} more ticks. */

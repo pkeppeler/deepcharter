@@ -9,10 +9,12 @@ import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
@@ -86,8 +88,33 @@ public class HandDepthScenario extends EvidenceScenario {
         }
     }
 
-    /** Mines {@code face} with the attack button pinned until it goes; returns the ticks it took. */
-    private int mine(ClientGameTestContext context, TestSingleplayerContext singleplayer, int layer, BlockPos face) {
+    /**
+     * Fails unless the client and the server give the held tool the same destroy progress at {@code face}, and it is
+     * {@code expected}: ticks mean nothing on the software renderer, so the rule is checked by its value.
+     */
+    private static void requireAgreed(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            int layer,
+            BlockPos face,
+            float expected) {
+        float client = context.computeOnClient(client1 -> {
+            ClientLevel level = Objects.requireNonNull(client1.level, "the client has no level");
+            return level.getBlockState(face).getDestroyProgress(Objects.requireNonNull(client1.player), level, face);
+        });
+        float server = singleplayer.getServer().computeOnServer(server1 -> {
+            ServerLevel level = TestLayers.level(server1, layer);
+            return level.getBlockState(face)
+                    .getDestroyProgress(server1.getPlayerList().getPlayers().getFirst(), level, face);
+        });
+        if (Math.abs(client - expected) > 1e-6 || Math.abs(server - expected) > 1e-6) {
+            throw new AssertionError("destroy progress at " + face.toShortString() + ": client " + client + ", server "
+                    + server + ", expected " + expected);
+        }
+    }
+
+    /** Mines {@code face} with the attack button pinned until it goes. */
+    private void mine(ClientGameTestContext context, TestSingleplayerContext singleplayer, int layer, BlockPos face) {
         EvidencePins.attackHeld = true;
         try {
             for (int tick = 1; tick <= LIMIT_TICKS; tick++) {
@@ -100,7 +127,7 @@ public class HandDepthScenario extends EvidenceScenario {
                         .computeOnServer(server -> TestLayers.level(server, layer)
                                 .getBlockState(face)
                                 .isAir())) {
-                    return tick;
+                    return;
                 }
             }
         } finally {
@@ -130,7 +157,8 @@ public class HandDepthScenario extends EvidenceScenario {
             ClientWait.until(
                     context, "the slowed hint on the shale", client -> hintIs("deepcharter.layer.hand.slowed"));
             hold(context, 6);
-            int slowed = mine(context, singleplayer, 1, shale);
+            requireAgreed(context, singleplayer, 1, shale, 6.0F / 1.5F / 30 / (1 << DOUBLINGS));
+            mine(context, singleplayer, 1, shale);
             hold(context, 2);
             screenshot(context, "slowed");
 
@@ -170,13 +198,10 @@ public class HandDepthScenario extends EvidenceScenario {
                                     InteractionHand.MAIN_HAND,
                                     new ItemStack(RepairRegistry.item(Consumable.HAND_DRILL))));
             hold(context, 4);
-            int drilled = mine(context, singleplayer, 2, rock);
+            requireAgreed(context, singleplayer, 2, rock, 1.0F / 160);
+            mine(context, singleplayer, 2, rock);
             hold(context, 2);
             screenshot(context, "drilled");
-            if (slowed < 30 || drilled < 120) {
-                throw new AssertionError("the slowed pick took " + slowed + " ticks and the drill " + drilled
-                        + ", too quick for the rule");
-            }
         }
     }
 }
