@@ -1,4 +1,3 @@
-// TEMPORARY #1801 CI timing sample; reverted before review.
 package io.github.pkeppeler.deepcharter.handbook;
 
 import com.mojang.serialization.Codec;
@@ -28,9 +27,6 @@ import net.minecraft.world.item.Item;
  * @param directives what the chapter asks of the crew, in the order shown; never empty, ids unique
  */
 public record HandbookChapter(int order, Component title, List<Entry> directives) {
-    /** TEMPORARY #1801 CI timing sample (an ABI change, so client and gametest recompile); reverted before review. */
-    public static final int TIMING_SAMPLE_1801 = 3;
-
     public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(
                     instance -> instance.group(
                                     Codec.INT.fieldOf("order").forGetter(HandbookChapter::order),
