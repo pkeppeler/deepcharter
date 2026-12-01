@@ -29,7 +29,7 @@ import net.minecraft.world.item.Item;
  */
 public record HandbookChapter(int order, Component title, List<Entry> directives) {
     /** TEMPORARY #1801 CI timing sample (an ABI change, so client and gametest recompile); reverted before review. */
-    public static final int TIMING_SAMPLE_1801 = 2;
+    public static final int TIMING_SAMPLE_1801 = 3;
 
     public static final Codec<HandbookChapter> CODEC = RecordCodecBuilder.<HandbookChapter>create(
                     instance -> instance.group(
