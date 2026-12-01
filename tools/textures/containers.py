@@ -126,6 +126,8 @@ GRATE = [
     ".#.#.#..#.#.#.",
     ".############.",
 ]
+
+
 def _arrow() -> list[str]:
     """A shaft four rows thick and a head that widens back from its point, in a 24 x 16 box."""
     rows = []
@@ -133,7 +135,7 @@ def _arrow() -> list[str]:
         row = ""
         for x in range(24):
             shaft = 1 <= x <= 14 and 6 <= y <= 9
-            head = 14 <= x <= 22 and y >= 1 and y <= 14 and (22 - x) >= abs(y - 7.5) - 0.5
+            head = 14 <= x <= 22 and 1 <= y <= 14 and (22 - x) >= abs(y - 7.5) - 0.5
             row += "#" if shaft or head else "."
         rows.append(row)
     return rows

@@ -112,21 +112,18 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
             vanilla.submit(state, pose, collector, camera);
             return;
         }
-        Collected drawnBody = Collected.of(body, bodyModel);
-        Collected drawnWest = Collected.of(westDoor, westModel);
-        Collected drawnEast = Collected.of(eastDoor, eastModel);
-        body = drawnBody;
-        westDoor = drawnWest;
-        eastDoor = drawnEast;
+        body = Collected.of(body, bodyModel);
+        westDoor = Collected.of(westDoor, westModel);
+        eastDoor = Collected.of(eastDoor, eastModel);
         float angle = doorAngle(state.open);
         pose.pushPose();
         pose.translate(0.5f, 0f, 0.5f);
         // The models face north; a chest facing another way turns about the block's middle.
         pose.rotateDegrees(Axis.YP, 180f - state.facing.toYRot());
         pose.translate(-0.5f, 0f, -0.5f);
-        submitModel(drawnBody.parts(), state, pose, collector);
-        submitDoor(drawnWest.parts(), WEST_HINGE_X, angle, state, pose, collector);
-        submitDoor(drawnEast.parts(), EAST_HINGE_X, -angle, state, pose, collector);
+        submitModel(body.parts(), state, pose, collector);
+        submitDoor(westDoor.parts(), WEST_HINGE_X, angle, state, pose, collector);
+        submitDoor(eastDoor.parts(), EAST_HINGE_X, -angle, state, pose, collector);
         pose.popPose();
     }
 
