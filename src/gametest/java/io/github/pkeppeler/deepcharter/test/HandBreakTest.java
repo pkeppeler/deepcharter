@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.layer.HandRefusal;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -95,17 +96,21 @@ public class HandBreakTest {
         BlockState stone = Blocks.STONE.defaultBlockState();
         BlockState ore = ore();
         return List.of(
-                new Kind("crust in layer 1", 1, crust, HandBreak.POD_ONLY_KEY),
-                new Kind("crust in layer 2", 2, crust, HandBreak.POD_ONLY_KEY),
-                new Kind("crust in layer 3", 3, crust, HandBreak.POD_ONLY_KEY),
-                new Kind("grained crust in layer 1", 1, grained, HandBreak.POD_ONLY_KEY),
-                new Kind("grained crust in layer 2", 2, grained, HandBreak.POD_ONLY_KEY),
-                new Kind("Company rock in layer 1", 1, company, HandBreak.POD_ONLY_KEY),
-                new Kind("Company rock in layer 2", 2, company, HandBreak.POD_ONLY_KEY),
-                new Kind("rock in layer 2", 2, stone, HandBreak.TOO_HARD_KEY),
-                new Kind("shale in layer 2", 2, LayerBlocks.GREEN_SHALE.defaultBlockState(), HandBreak.TOO_HARD_KEY),
-                new Kind("ore in layer 2", 2, ore, HandBreak.TOO_HARD_KEY),
-                new Kind("rock in layer 3", 3, stone, HandBreak.TOO_HARD_KEY));
+                new Kind("crust in layer 1", 1, crust, HandRefusal.POD_ONLY.chat()),
+                new Kind("crust in layer 2", 2, crust, HandRefusal.POD_ONLY.chat()),
+                new Kind("crust in layer 3", 3, crust, HandRefusal.POD_ONLY.chat()),
+                new Kind("grained crust in layer 1", 1, grained, HandRefusal.POD_ONLY.chat()),
+                new Kind("grained crust in layer 2", 2, grained, HandRefusal.POD_ONLY.chat()),
+                new Kind("Company rock in layer 1", 1, company, HandRefusal.POD_ONLY.chat()),
+                new Kind("Company rock in layer 2", 2, company, HandRefusal.POD_ONLY.chat()),
+                new Kind("rock in layer 2", 2, stone, HandRefusal.TOO_HARD.chat()),
+                new Kind(
+                        "shale in layer 2",
+                        2,
+                        LayerBlocks.GREEN_SHALE.defaultBlockState(),
+                        HandRefusal.TOO_HARD.chat()),
+                new Kind("ore in layer 2", 2, ore, HandRefusal.TOO_HARD.chat()),
+                new Kind("rock in layer 3", 3, stone, HandRefusal.TOO_HARD.chat()));
     }
 
     private static BlockState ore() {
@@ -210,7 +215,8 @@ public class HandBreakTest {
                     if (tool.getDamageValue() != 0) {
                         throw failure(helper, "%s wore the tool by %d", what, tool.getDamageValue());
                     }
-                    String line = HandBreak.refusalKey(rig.player(), rig.level, pos, kind.state)
+                    String line = HandBreak.refusal(rig.player(), rig.level, pos, kind.state)
+                            .map(HandRefusal::chat)
                             .orElse("(none)");
                     if (!line.equals(kind.line)) {
                         throw failure(helper, "%s says %s, expected %s", what, line, kind.line);
@@ -237,9 +243,10 @@ public class HandBreakTest {
                 if (progress(rig, pos) != 0.0F || rig.player().gameMode.destroyBlock(pos)) {
                     throw failure(helper, "the %s cut %s", drill, state.getBlock());
                 }
-                String line = HandBreak.refusalKey(rig.player(), rig.level, pos, state)
+                String line = HandBreak.refusal(rig.player(), rig.level, pos, state)
+                        .map(HandRefusal::chat)
                         .orElse("(none)");
-                if (!line.equals(HandBreak.POD_ONLY_KEY)) {
+                if (!line.equals(HandRefusal.POD_ONLY.chat())) {
                     throw failure(helper, "the %s at %s says %s", drill, state.getBlock(), line);
                 }
             }
@@ -357,7 +364,7 @@ public class HandBreakTest {
         }
         // The mock reads its chat on its own tick, so a line shows a tick or two later.
         helper.runAfterDelay(3, () -> {
-            if (toldCount(rig.mock, HandBreak.BEYOND_DRILL_KEY) != 1) {
+            if (toldCount(rig.mock, HandRefusal.BEYOND_DRILL.chat()) != 1) {
                 throw failure(helper, "the hand drill in layer 3 was not told it is below its reach");
             }
             helper.succeed();
@@ -385,6 +392,12 @@ public class HandBreakTest {
             hold(player, drill(drill));
             if (!HandBreak.refuses(player, level, pos, level.getBlockState(pos))) {
                 throw failure(helper, "the %s cuts rock in unbuilt depth", drill);
+            }
+            // No drill goes deeper, so the line must not send the player to buy one.
+            HandRefusal why = HandBreak.refusal(player, level, pos, level.getBlockState(pos))
+                    .orElse(null);
+            if (why != HandRefusal.BEYOND_EVERY_DRILL) {
+                throw failure(helper, "the %s in unbuilt depth is told %s, expected BEYOND_EVERY_DRILL", drill, why);
             }
         }
         helper.succeed();
@@ -429,12 +442,23 @@ public class HandBreakTest {
         }
         // The mock reads its chat on its own tick, so a line shows a tick or two later.
         helper.runAfterDelay(3, () -> {
-            if (toldCount(rig.mock, HandBreak.TOO_HARD_KEY) != 1 || toldCount(rig.mock, HandBreak.POD_ONLY_KEY) != 1) {
+            long echoes = rig.mock.actionBarMessages().stream()
+                    .filter(message -> message.getContents() instanceof TranslatableContents translatable
+                            && translatable.getKey().equals(HandRefusal.TOO_HARD.hint()))
+                    .count();
+            if (echoes != 1) {
+                throw failure(
+                        helper,
+                        "three quick swings at layer 2 rock echoed %d times on the action bar, expected 1",
+                        echoes);
+            }
+            if (toldCount(rig.mock, HandRefusal.TOO_HARD.chat()) != 1
+                    || toldCount(rig.mock, HandRefusal.POD_ONLY.chat()) != 1) {
                 throw failure(
                         helper,
                         "told the rock line %d times and the crust line %d times, expected once each",
-                        toldCount(rig.mock, HandBreak.TOO_HARD_KEY),
-                        toldCount(rig.mock, HandBreak.POD_ONLY_KEY));
+                        toldCount(rig.mock, HandRefusal.TOO_HARD.chat()),
+                        toldCount(rig.mock, HandRefusal.POD_ONLY.chat()));
             }
             helper.succeed();
         });

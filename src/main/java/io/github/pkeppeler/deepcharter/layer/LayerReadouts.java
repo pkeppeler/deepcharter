@@ -13,25 +13,15 @@ import net.minecraft.network.chat.Component;
  * player is exempt from the rule, so they read no hint.
  */
 final class LayerReadouts {
-    private static final Component POD_DRILL_ONLY = Component.translatable("hint.deepcharter.pod_drill_only");
-    private static final Component TOO_HARD = Component.translatable("hint.deepcharter.too_hard_by_hand");
-    private static final Component BEYOND_DRILL = Component.translatable("hint.deepcharter.beyond_drill");
-
     private LayerReadouts() {}
 
     static void init() {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) -> {
-            Optional<String> refusal = HandBreak.refusalKey(viewer, level, pos, state);
+            Optional<HandRefusal> refusal = HandBreak.refusal(viewer, level, pos, state);
             if (refusal.isPresent()) {
-                if (state.is(HazardBlocks.COMPANY_ROCK)) {
-                    return Optional.empty();
-                }
-                return Optional.of(
-                        switch (refusal.get()) {
-                            case HandBreak.TOO_HARD_KEY -> TOO_HARD;
-                            case HandBreak.BEYOND_DRILL_KEY -> BEYOND_DRILL;
-                            default -> POD_DRILL_ONLY;
-                        });
+                return state.is(HazardBlocks.COMPANY_ROCK)
+                        ? Optional.empty()
+                        : Optional.of(Component.translatable(refusal.get().hint()));
             }
             if (HandBreak.slowed(viewer, level, pos, state)) {
                 return Optional.of(HandBreak.slowedLine(HandDepth.slowdown(level, pos, state)));

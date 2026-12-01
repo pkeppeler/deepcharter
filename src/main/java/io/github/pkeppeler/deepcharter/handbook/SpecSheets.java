@@ -154,9 +154,11 @@ public final class SpecSheets {
         }
     }
 
-    /** A drill's uses, then one row for each layer it cuts, with its time a block there (#1647). */
+    /**
+     * One row for each layer a drill cuts, with its time a block there (#1647); its uses show as the sheet's own
+     * DURABILITY row.
+     */
     private static void drill(HandDrill drill, List<SpecSheet.Rating> ratings) {
-        ratings.add(rating("uses", "blocks", drill.tier().uses()));
         for (int layer = 1; layer <= drill.tier().reach(); layer++) {
             ratings.add(new SpecSheet.Rating(
                     Component.translatable(KEY + "rating.cuts_layer", layer),

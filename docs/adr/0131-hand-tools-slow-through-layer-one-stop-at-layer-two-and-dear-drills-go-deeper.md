@@ -28,12 +28,12 @@ Issue [#1647](https://github.com/pkeppeler/deepcharter/issues/1647). This is the
   | Rock drill | $12,500 | 1 s | 4 s | 10 s | 800 |
 
   A drill is a pickaxe to every other block (iron's speed and drops) and wears one point a block. Its uses are what it is priced for, so nothing lifts them: it takes no enchantment (each enchantment's supported-item tag lists vanilla's items, not the drills, so a table offers none and a book does not apply), no material repairs it, and the anvil, the grindstone and the crafting grid refuse to combine two drills. A drilled block drops what it holds, ore included. No drill cuts the breach crust, the grained crust or Company rock: those stay a pod's or a charge's.
-- **The game says why.**
-  - The first swing at slowed rock says in chat, once a session, that the rock hardens below the Topsoil Claims, that a pick stops at layer 2, and that a pod drill does not slow.
-  - A swing at slowed rock puts "Hard rock: Nx slower by hand" on the action bar when the figure differs from the last one shown, so it never keeps pushing a more urgent line (the suit's air) off the bar.
-  - A refused swing says why once a session: rock too hard for any pick (with the hand drill and the Mole named), rock below the drill's reach, or a crust no hand tool cuts.
-  - The crosshair readout shows the slowdown, "Too hard by hand: hand drill or pod", or "Below this drill's reach" for as long as it holds. Company rock keeps its own hint.
-  - A drill's tooltip and spec sheet give its reach and its time a block in each layer.
+- **The game says why**, in three layers, each in the player's sight when it matters and never flooding it:
+  - **Chat, once a session:** the first slowed swing says the rock hardens below the Topsoil Claims, a pick stops at layer 2, and neither a pod's drill nor a hand drill slows. A refused swing says why: no hand can dig rock this deep (a hand drill or a pod's drill can); the rock is below this drill's reach (the rock drill goes deeper), or below every drill's (only a pod's drill); or nothing but a pod's drill or a charge cuts a crust.
+  - **The action bar:** "Hard rock: 1.5x slower by hand" on a swing at slowed rock, when the figure changes. A refused swing echoes its short reason ("Too hard by hand: hand drill or pod") at most every 3 s while the player keeps swinging. Neither keeps pushing a more urgent line (the suit's air) off the bar.
+  - **The crosshair readout:** the same short line for as long as the player looks at the rock. Company rock keeps its own hint.
+  - The slowdown is said from 1.5x, with one decimal under 2x ("1.5x", "1.9x", then "2x", "37x"). The first 14 rows below the Topsoil Claims slow a pick by under 1.5x and say nothing, so no line reads "1x slower".
+  - A drill's tooltip and spec sheet give its reach and its time a block in each layer, and the repair station's SUPPLIES rows its price. The handbook's chapter 7, the one that takes the player into the Deep Claim where the slowdown bites, has a page on it; the handbook has no chapter on the repair station's on-foot tools.
 - **The pod drill does not change.** It reads block hardness, not a player's progress.
 - **Creative players are exempt** from all of it.
 
@@ -46,4 +46,4 @@ Issue [#1647](https://github.com/pkeppeler/deepcharter/issues/1647). This is the
 - **A follow-up may add deeper tiers** when layers past 3 are built: a `DrillTier` with a longer `ticksPerLayer`.
 - **Mixins** (the M2 rule): `BlockBehaviour.BlockStateBase.getDestroyProgress` at head (the one progress rule, on both sides); `ServerPlayerGameMode.destroyBlock(BlockPos)` at head (refuses a direct break); and, so two drills never merge, `AnvilMenu.createResult` at head (with an accessor on `ItemCombinerMenu` for its slots), `GrindstoneMenu.mergeItems` at head and `RepairItemRecipe.canCombine` at head. The client's `MultiPlayerGameMode.sameDestroyTarget` mixin is gone: nothing wears a pick while it mines any more.
 - **A level outside the chain** (a dimension type given inline by a data pack) has no slowdown and no pod-only rock: every read of a layer on this path goes through `HandBreak.layerOf` or checks `HandBreak.outsideChain` first, since `LayerChain.layerAt` throws there. No GameTest hosts such a level yet: one crashes the server on its first tick elsewhere (`BreachService.crossEntities` reads `LayerChain.bandAt`), which is a separate fix.
-- **Tuning** is `HandBreakTuning` in `LayerTuning`: `doublingRows` (24) and each drill's `DrillTier`.
+- **Tuning** is `HandBreakTuning` in `LayerTuning`: `doublingRows` (24), `shownFrom` (1.5), `refusalEchoTicks` (60) and each drill's `DrillTier`.

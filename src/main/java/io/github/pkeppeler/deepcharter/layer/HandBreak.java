@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.layer;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -46,12 +48,6 @@ public final class HandBreak {
     private static final TagKey<Block> DEEP_ROCK =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "deep_rock"));
 
-    /** The line for a crust or Company rock, which no hand tool cuts. */
-    public static final String POD_ONLY_KEY = "deepcharter.layer.pod_only.refused";
-    /** The line for rock below layer 1 and a tool that is no drill. */
-    public static final String TOO_HARD_KEY = "deepcharter.layer.hand.too_hard";
-    /** The line for rock below a drill's reach. */
-    public static final String BEYOND_DRILL_KEY = "deepcharter.layer.hand.beyond_drill";
     /** The line for the first swing at rock that slows a hand tool. */
     public static final String HARDENING_KEY = "deepcharter.layer.hand.hardening";
     /** The action bar line while a hand tool mines rock that slows it; its argument is the slowdown. */
@@ -61,7 +57,10 @@ public final class HandBreak {
     private static final Set<String> TOLD = ConcurrentHashMap.newKeySet();
 
     /** The slowdown each player's action bar last showed, so it is sent again only when it changes. */
-    private static final Map<UUID, Long> LAST_SLOWED = new ConcurrentHashMap<>();
+    private static final Map<UUID, String> LAST_SLOWED = new ConcurrentHashMap<>();
+
+    /** The game time each player's action bar last echoed a refusal, so a held swing does not flood it. */
+    private static final Map<UUID, Long> LAST_REFUSAL = new ConcurrentHashMap<>();
 
     private HandBreak() {}
 
@@ -73,6 +72,7 @@ public final class HandBreak {
             String prefix = handler.getPlayer().getUUID() + "/";
             TOLD.removeIf(told -> told.startsWith(prefix));
             LAST_SLOWED.remove(handler.getPlayer().getUUID());
+            LAST_REFUSAL.remove(handler.getPlayer().getUUID());
         });
     }
 
@@ -172,31 +172,51 @@ public final class HandBreak {
                 .isPresent();
     }
 
-    /** The line that says why {@code player} cannot break {@code state}, or empty when they can. */
-    public static Optional<String> refusalKey(Player player, Level level, BlockPos pos, BlockState state) {
+    /** Why {@code player} cannot break {@code state} at all, or empty when they can. */
+    public static Optional<HandRefusal> refusal(Player player, Level level, BlockPos pos, BlockState state) {
         if (!refuses(player, level, pos, state)) {
             return Optional.empty();
         }
         if (neverByHand(state)) {
-            return Optional.of(POD_ONLY_KEY);
+            return Optional.of(HandRefusal.POD_ONLY);
         }
         if (HandDrill.of(player.getMainHandItem()).isPresent()) {
-            return Optional.of(BEYOND_DRILL_KEY);
+            int layer = layerOf(level, pos);
+            boolean anyReaches = Arrays.stream(HandDrill.values()).anyMatch(drill -> drill.reaches(layer));
+            return Optional.of(anyReaches ? HandRefusal.BEYOND_DRILL : HandRefusal.BEYOND_EVERY_DRILL);
         }
         // An item that makes no progress on ordinary rock (no speed at all) is no case of the rule: say nothing.
-        return isPodOnly(level, pos, state) ? Optional.of(TOO_HARD_KEY) : Optional.empty();
+        return isPodOnly(level, pos, state) ? Optional.of(HandRefusal.TOO_HARD) : Optional.empty();
     }
 
-    /** True when {@code player} mines {@code state} slower than vanilla because of depth: a pick, not a drill. */
+    /**
+     * True when {@code player} mines {@code state} slower than vanilla because of depth by enough to say so: a pick,
+     * not a drill, at {@code shownFrom} times or more. A slowdown under it (the first rows below the Topsoil Claims)
+     * still applies, and is too small to tell.
+     */
     public static boolean slowed(Player player, Level level, BlockPos pos, BlockState state) {
         return !player.isCreative()
                 && HandDrill.of(player.getMainHandItem()).isEmpty()
-                && HandDepth.slowdown(level, pos, state) > 1.0;
+                && HandDepth.slowdown(level, pos, state)
+                        >= LayerTuning.DEFAULT.handBreak().shownFrom();
     }
 
-    /** The action bar line for a pick slowed by {@code slowdown}, rounded to a whole number of times. */
+    /** How many times slower, as the player reads it: one decimal under 2 ("1.5"), whole from there ("37"). */
+    public static String slowedFigure(double slowdown) {
+        return slowdown < 2.0 ? String.format(Locale.ROOT, "%.1f", slowdown) : Long.toString(Math.round(slowdown));
+    }
+
+    /** The action bar line and readout hint for a pick slowed by {@code slowdown}. */
     public static Component slowedLine(double slowdown) {
-        return Component.translatable(SLOWED_KEY, Math.round(slowdown));
+        return Component.translatable(SLOWED_KEY, slowedFigure(slowdown));
+    }
+
+    /**
+     * True when the action bar may echo a refusal for this player at {@code gameTime}: at most once every {@code
+     * refusalEchoTicks}, so a held swing keeps the reason in sight without flooding the bar.
+     */
+    public static boolean echoDue(long last, long gameTime) {
+        return last < 0 || gameTime - last >= LayerTuning.DEFAULT.handBreak().refusalEchoTicks();
     }
 
     /**
@@ -215,18 +235,24 @@ public final class HandBreak {
             return InteractionResult.PASS;
         }
         BlockState state = level.getBlockState(pos);
-        Optional<String> refusal = refusalKey(player, level, pos, state);
+        Optional<HandRefusal> refusal = refusal(player, level, pos, state);
         if (refusal.isPresent()) {
-            tellOnce(server, refusal.get());
+            tellOnce(server, refusal.get().chat());
+            long now = level.getGameTime();
+            if (echoDue(LAST_REFUSAL.getOrDefault(server.getUUID(), -1L), now)) {
+                LAST_REFUSAL.put(server.getUUID(), now);
+                // action-bar: hint.deepcharter.pod_drill_only hint.deepcharter.too_hard_by_hand
+                // action-bar: hint.deepcharter.beyond_drill hint.deepcharter.beyond_every_drill
+                server.sendOverlayMessage(Component.translatable(refusal.get().hint()));
+            }
             return InteractionResult.FAIL;
         }
         if (slowed(player, level, pos, state)) {
             tellOnce(server, HARDENING_KEY);
             // Only when the figure changes, so a line that matters more (the suit's air) is not pushed off the bar.
             double slowdown = HandDepth.slowdown(level, pos, state);
-            long times = Math.round(slowdown);
-            Long shown = LAST_SLOWED.put(server.getUUID(), times);
-            if (shown == null || shown != times) {
+            String figure = slowedFigure(slowdown);
+            if (!figure.equals(LAST_SLOWED.put(server.getUUID(), figure))) {
                 // action-bar: deepcharter.layer.hand.slowed
                 server.sendOverlayMessage(slowedLine(slowdown));
             }

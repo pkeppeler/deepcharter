@@ -227,4 +227,49 @@ public class HandDepthTest {
             helper.succeed();
         });
     }
+
+    /**
+     * The slowdown is said from 1.5 times, with one decimal under 2: the first 14 rows below the Topsoil Claims (under
+     * 1.5x) slow a pick but say nothing, so the line never reads "1x slower". The figure is the one the player reads.
+     */
+    @GameTest
+    public void theSlowdownIsSaidFromOnePointFiveWithADecimalUnderTwo(GameTestHelper helper) {
+        if (!HandBreak.slowedFigure(1.5).equals("1.5")
+                || !HandBreak.slowedFigure(1.94).equals("1.9")
+                || !HandBreak.slowedFigure(2.0).equals("2")
+                || !HandBreak.slowedFigure(37.4).equals("37")) {
+            throw failure(
+                    helper,
+                    "the figures read %s, %s, %s and %s",
+                    HandBreak.slowedFigure(1.5),
+                    HandBreak.slowedFigure(1.94),
+                    HandBreak.slowedFigure(2.0),
+                    HandBreak.slowedFigure(37.4));
+        }
+        ServerLevel level = TestLayers.level(helper, 1);
+        int floor = HandDepth.firstZoneFloor(TestLayers.band(level, 1));
+        ServerPlayer player = MockPlayers.join(helper, "hd-figure").player();
+        player.setGameMode(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+        BlockState rock = LayerBlocks.HARDPAN.defaultBlockState();
+        for (int rows = 1; rows <= 14; rows++) {
+            BlockPos pos = new BlockPos(X_TOLD, floor - rows, Z);
+            if (HandDepth.slowdown(level, pos, rock) <= 1.0) {
+                throw failure(helper, "%d rows down a pick is not slowed at all", rows);
+            }
+            if (HandBreak.slowed(player, level, pos, rock)) {
+                throw failure(
+                        helper,
+                        "%d rows down (%.2fx) the game says the pick is slowed",
+                        rows,
+                        HandDepth.slowdown(level, pos, rock));
+            }
+        }
+        BlockPos fifteen = new BlockPos(X_TOLD, floor - 15, Z);
+        String figure = HandBreak.slowedFigure(HandDepth.slowdown(level, fifteen, rock));
+        if (!HandBreak.slowed(player, level, fifteen, rock) || !figure.equals("1.5")) {
+            throw failure(helper, "15 rows down the line reads %s, expected 1.5", figure);
+        }
+        helper.succeed();
+    }
 }

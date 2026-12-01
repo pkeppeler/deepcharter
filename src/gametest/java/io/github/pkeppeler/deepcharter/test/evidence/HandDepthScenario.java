@@ -35,7 +35,8 @@ import net.minecraft.world.level.block.Blocks;
  *       rock: 8x slower by hand", the action bar says it while the pick works, and the block goes (still
  *       {@code slowed}).</li>
  *   <li>In layer 2, a diamond pick at the rock: the readout says it is too hard by hand, the swing makes no crack,
- *       and chat names the hand drill and the Mole (still {@code refused}).</li>
+ *       chat names the hand drill and a pod's drill, and the action bar echoes the reason (stills {@code bare-hand}
+ *       and {@code refused}).</li>
  *   <li>The same rock with a hand drill: no hint, a crack that grows over 8 s, and the block goes (still
  *       {@code drilled}).</li>
  * </ol>
@@ -162,17 +163,32 @@ public class HandDepthScenario extends EvidenceScenario {
             hold(context, 2);
             screenshot(context, "slowed");
 
-            // 2. Refused: a diamond pick at layer 2 rock.
+            // 2. Refused: a bare hand, then a diamond pick, at layer 2 rock. The readout is the same for both: it
+            // names what does cut it and never says "pick" to an empty hand.
             BlockPos rock = singleplayer
                     .getServer()
-                    .computeOnServer(server -> stage(
-                            server, 2, TestLayers.worldY(2, 80), Blocks.STONE, new ItemStack(Items.DIAMOND_PICKAXE)));
+                    .computeOnServer(
+                            server -> stage(server, 2, TestLayers.worldY(2, 80), Blocks.STONE, ItemStack.EMPTY));
             ClientWait.until(context, "the player in layer 2", client -> TestLayers.clientIsIn(client, 2));
             context.getInput().lookAt(rock);
             ClientWait.until(
                     context,
-                    "the too-hard hint on layer 2 rock",
+                    "the too-hard hint on layer 2 rock, bare handed",
                     client -> hintIs("hint.deepcharter.too_hard_by_hand"));
+            hold(context, 4);
+            screenshot(context, "bare-hand");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE)));
+            ClientWait.until(
+                    context,
+                    "the too-hard hint on layer 2 rock, with a diamond pick",
+                    client -> hintIs("hint.deepcharter.too_hard_by_hand")
+                            && client.player != null
+                            && client.player.getMainHandItem().is(Items.DIAMOND_PICKAXE));
             EvidencePins.attackHeld = true;
             try {
                 hold(context, REFUSED_TICKS / TICKS_PER_FRAME);
