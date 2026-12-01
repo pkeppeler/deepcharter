@@ -34,8 +34,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Evidence scenario "m2-quest-map" for #847: the handbook's quest map, in the real game with the shipped chapters. A
- * player on a charter has done five of chapter 1's steps, the last of them, the charcoal (#1423), just now (the step
- * popup); the card of the sixth shows the iron it asks for. Then the first two chapters are done, and chapter 3's map,
+ * player on a charter has done six of chapter 1's steps (the first is founding the charter, #1585), the last of them, the
+ * charcoal (#1423), just now (the step popup); the card of the seventh shows the iron it asks for. Then the first two chapters are done, and chapter 3's map,
  * with the chapters after it redacted, is shown whole. Every page carries the tabs: the stills show them on the
  * Founder's letter (the intro), on a chapter text page and on the maps, and a step with a very long line shows its
  * popup grown to fit it (#962). Then the controls pages, and the first of them again with the handbook key rebound
@@ -74,16 +74,17 @@ public class QuestMapScenario extends EvidenceScenario {
                 }
             });
 
-            // two steps done, the current step is the stone tools: one any-of slot, its icon cycling through the tools
-            complete(context, singleplayer, 1, 2);
+            // the charter and two steps done, the current step is the stone tools: one any-of slot, its icon cycling
+            // through the tools
+            complete(context, singleplayer, 1, 3);
             open(context, 1);
             context.runOnClient(client -> client.gui.toastManager().clear());
             hold(context);
             screenshot(context, "quest-card-stone-tools");
 
-            // four steps at once are a handover, not news; the fifth alone is the popup
-            complete(context, singleplayer, 1, 4);
+            // five steps at once are a handover, not news; the sixth alone is the popup
             complete(context, singleplayer, 1, 5);
+            complete(context, singleplayer, 1, 6);
             context.waitTicks(TOAST_SETTLE_TICKS);
             frame(context);
             screenshot(context, "step-popup");
@@ -107,7 +108,7 @@ public class QuestMapScenario extends EvidenceScenario {
             screenshot(context, "quest-map-chapter-1");
 
             // the scanner step done, the current step is the light: a torch or a lantern, two items to click
-            complete(context, singleplayer, 1, 7);
+            complete(context, singleplayer, 1, 8);
             open(context, 1);
             context.runOnClient(client -> client.gui.toastManager().clear());
             hold(context);
