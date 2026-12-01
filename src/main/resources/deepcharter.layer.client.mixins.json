@@ -9,7 +9,8 @@
     "ClientPacketListenerAccess",
     "ClientPacketListenerRespawnMixin",
     "ClientPacketListenerSeamSwapMixin",
-    "MinecraftSeamAccess"
+    "MinecraftSeamAccess",
+    "HudOverlayAccess"
   ],
   "injectors": {
     "defaultRequire": 1

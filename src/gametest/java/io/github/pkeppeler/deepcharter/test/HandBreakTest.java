@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -446,11 +447,9 @@ public class HandBreakTest {
                     .filter(message -> message.getContents() instanceof TranslatableContents translatable
                             && translatable.getKey().equals(HandRefusal.TOO_HARD.hint()))
                     .count();
-            if (echoes != 1) {
-                throw failure(
-                        helper,
-                        "three quick swings at layer 2 rock echoed %d times on the action bar, expected 1",
-                        echoes);
+            // The echo is the client's, which sees the readout and the bar; the server never takes the bar.
+            if (echoes != 0) {
+                throw failure(helper, "the server echoed a refusal on the action bar %d times, expected none", echoes);
             }
             if (toldCount(rig.mock, HandRefusal.TOO_HARD.chat()) != 1
                     || toldCount(rig.mock, HandRefusal.POD_ONLY.chat()) != 1) {
@@ -620,5 +619,37 @@ public class HandBreakTest {
 
     private static boolean combinesInGrid(GameTestHelper helper, ItemStack first, ItemStack second) {
         return RepairItemRecipe.INSTANCE.matches(CraftingInput.of(2, 1, List.of(first, second)), helper.getLevel());
+    }
+
+    /**
+     * The refusal echo never takes the action bar from anything else: not while the readout already says the reason,
+     * not while another line (a cave-in warning) is still on the bar, and at most every 3 s. A clear bar, or the echo's
+     * own line still showing, lets it through once the 3 s are up.
+     */
+    @GameTest
+    public void theRefusalEchoNeverTakesTheBarFromAnotherLine(GameTestHelper helper) {
+        HandRefusal why = HandRefusal.TOO_HARD;
+        int gap = 60;
+        record Case(String what, long last, long now, boolean readout, Optional<String> live, boolean echoes) {}
+        List<Case> cases = List.of(
+                new Case("a clear bar, never echoed", -1, 100, false, Optional.empty(), true),
+                new Case("the readout already says it", -1, 100, true, Optional.empty(), false),
+                new Case(
+                        "a cave-in warning still up",
+                        -1,
+                        100,
+                        false,
+                        Optional.of("deepcharter.layer.cave_in_warn"),
+                        false),
+                new Case("a gas blast still up", -1, 100, false, Optional.of("deepcharter.ore.gas_blast"), false),
+                new Case("its own line still up, 3 s on", 100, 100 + gap, false, Optional.of(why.hint()), true),
+                new Case("a clear bar inside 3 s", 100, 100 + gap - 1, false, Optional.empty(), false),
+                new Case("a clear bar 3 s on", 100, 100 + gap, false, Optional.empty(), true));
+        for (Case c : cases) {
+            if (HandBreak.echoDue(why, c.last(), c.now(), c.readout(), c.live()) != c.echoes()) {
+                throw failure(helper, "%s: echo %s, expected %s", c.what(), !c.echoes(), c.echoes());
+            }
+        }
+        helper.succeed();
     }
 }

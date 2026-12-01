@@ -59,9 +59,6 @@ public final class HandBreak {
     /** The slowdown each player's action bar last showed, so it is sent again only when it changes. */
     private static final Map<UUID, String> LAST_SLOWED = new ConcurrentHashMap<>();
 
-    /** The game time each player's action bar last echoed a refusal, so a held swing does not flood it. */
-    private static final Map<UUID, Long> LAST_REFUSAL = new ConcurrentHashMap<>();
-
     private HandBreak() {}
 
     public static void init() {
@@ -72,7 +69,6 @@ public final class HandBreak {
             String prefix = handler.getPlayer().getUUID() + "/";
             TOLD.removeIf(told -> told.startsWith(prefix));
             LAST_SLOWED.remove(handler.getPlayer().getUUID());
-            LAST_REFUSAL.remove(handler.getPlayer().getUUID());
         });
     }
 
@@ -212,10 +208,20 @@ public final class HandBreak {
     }
 
     /**
-     * True when the action bar may echo a refusal for this player at {@code gameTime}: at most once every {@code
-     * refusalEchoTicks}, so a held swing keeps the reason in sight without flooding the bar.
+     * True when the action bar may echo {@code refusal} on a refused swing at {@code gameTime}. The echo is the
+     * smallest of the cues and never takes the bar from anything else: not while the crosshair readout already says
+     * the same reason, not while another line (a cave-in warning, a gas blast, a creature's grab) is still on the bar,
+     * and at most once every {@code refusalEchoTicks} ({@code last}, or -1 for never). {@code liveLine} is the lang key
+     * of the line on the bar now, empty when the bar is clear.
      */
-    public static boolean echoDue(long last, long gameTime) {
+    public static boolean echoDue(
+            HandRefusal refusal, long last, long gameTime, boolean readoutSaysIt, Optional<String> liveLine) {
+        if (readoutSaysIt) {
+            return false;
+        }
+        if (liveLine.isPresent() && !liveLine.get().equals(refusal.hint())) {
+            return false;
+        }
         return last < 0 || gameTime - last >= LayerTuning.DEFAULT.handBreak().refusalEchoTicks();
     }
 
@@ -237,14 +243,8 @@ public final class HandBreak {
         BlockState state = level.getBlockState(pos);
         Optional<HandRefusal> refusal = refusal(player, level, pos, state);
         if (refusal.isPresent()) {
+            // The action bar echo is the client's (HandBreakClient): only it can see the readout and the bar.
             tellOnce(server, refusal.get().chat());
-            long now = level.getGameTime();
-            if (echoDue(LAST_REFUSAL.getOrDefault(server.getUUID(), -1L), now)) {
-                LAST_REFUSAL.put(server.getUUID(), now);
-                // action-bar: hint.deepcharter.pod_drill_only hint.deepcharter.too_hard_by_hand
-                // action-bar: hint.deepcharter.beyond_drill hint.deepcharter.beyond_every_drill
-                server.sendOverlayMessage(Component.translatable(refusal.get().hint()));
-            }
             return InteractionResult.FAIL;
         }
         if (slowed(player, level, pos, state)) {
