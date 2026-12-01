@@ -53,7 +53,8 @@ import net.minecraft.world.level.Level;
  *       {@link #creditRepairs} completes the repair directives of every online player whose charter has not done them.</li>
  *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
  *       {@link HandbookTuning#drillDownBlocks()} blocks below the colony's ground, and returning to the colony after that.</li>
- *   <li>A scanner or spoil hopper fitted from the crafted unit ({@link UpgradeEvents#FITTED}) or bought ({@link UpgradeEvents#BOUGHT}), spoil fused into slag brick at the
+ *   <li>A scanner or spoil hopper fitted from the crafted unit ({@link UpgradeEvents#FITTED}) or bought ({@link
+ *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the
  *       processor, a hull repaired at the repair station, the first breach crossed
  *       ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED}) complete the directive of the
  *       player who did it.</li>
@@ -132,7 +133,10 @@ public final class HandbookTriggers {
         });
     }
 
-    /** A part fitted from its crafted unit or bought at the upgrade terminal: the scanner and the spoil hopper are steps. */
+    /**
+     * A part fitted from its crafted unit or bought at the upgrade terminal: the scanner and the spoil hopper are
+     * steps.
+     */
     private static void onFitted(ServerPlayer player, ComponentTrack track) {
         if (track == ComponentTrack.SCANNER) {
             Directives.fire(player, INSTALL_SCANNER);

@@ -751,7 +751,10 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    /** A pod saved before #1673 (version 1: no mode, no part) loads with its stock as a whole-ring lining and saves as version 2. */
+    /**
+     * A pod saved before #1673 (version 1: no mode, no part) loads with its stock as a whole-ring lining and saves as
+     * version 2.
+     */
     @GameTest
     public void aVersionOneLiningStateLoadsAsAWholeRingAndSavesAsVersionTwo(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

@@ -69,7 +69,8 @@ public class LavaShieldTest {
     }
 
     /**
-     * #1667: the first time a rider's hull burns, one chat line points at the handbook's lava pages; it is not said again,
+     * #1667: the first time a rider's hull burns, one chat line points at the handbook's lava pages; it is not said
+     * again,
      * and a rider who has had it hears nothing more.
      */
     @GameTest(maxTicks = LAVA_TICKS + 20)

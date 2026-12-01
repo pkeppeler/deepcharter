@@ -207,7 +207,10 @@ public final class PodStatusHud {
         return pod.onGround() && PodBrace.idle(player.input.keyPresses);
     }
 
-    /** The line shown, in its own colour, while the pilot lines the slab: the part being laid (lid, lava or ring) and the bricks placed so far. */
+    /**
+     * The line shown, in its own colour, while the pilot lines the slab: the part being laid (lid, lava or ring) and
+     * the bricks placed so far.
+     */
     public static Optional<Component> liningLine(PodEntity pod) {
         PodLining.State lining = PodLining.of(pod);
         if (!lining.working()) {

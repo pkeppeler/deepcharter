@@ -30,7 +30,8 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "pod-lining-cover" (#1673, #1667): a Mole rests at the bottom of a 2 x 2 shaft. Lava runs in the
- * east wall of its ring below its feet, an open cave is in the west wall, and lava pours down the shaft from above. One press of the
+ * east wall of its ring below its feet, an open cave is in the west wall, and lava pours down the shaft from above. One
+ * press of the
  * lining key lays the lid over the pod (the readout says LINING LID), then bricks over the lava in the ring (LINING
  * LAVA), and stops by itself with the cave still open. A second press lines the rest of the ring (LINING RING).
  */
@@ -206,7 +207,8 @@ public class PodLiningCoverScenario extends EvidenceScenario {
     }
 
     /**
-     * The lava in the east wall of the ring, in the slab under the pod's feet: sealed in rock, so it stays put until the
+     * The lava in the east wall of the ring, in the slab under the pod's feet: sealed in rock, so it stays put until
+     * the
      * drill would open the slab.
      */
     private static List<BlockPos> east() {

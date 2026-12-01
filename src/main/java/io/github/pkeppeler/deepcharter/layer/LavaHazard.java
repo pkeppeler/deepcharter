@@ -33,7 +33,10 @@ public final class LavaHazard {
     /** How far past the pod's box a lava block still counts as touching it. */
     public static final double TOUCH_REACH = 0.01;
 
-    /** The read mark of the one-time line that points a rider at the handbook's lava pages the first time their hull burns (#1667). */
+    /**
+     * The read mark of the one-time line that points a rider at the handbook's lava pages the first time their hull
+     * burns (#1667).
+     */
     public static final Identifier FIRST_BURN_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_lava_burn");
 
@@ -76,7 +79,10 @@ public final class LavaHazard {
         }
     }
 
-    /** Tells a rider, once ever, why the hull burns and where the handbook teaches the counter. Unreadable marks say nothing. */
+    /**
+     * Tells a rider, once ever, why the hull burns and where the handbook teaches the counter. Unreadable marks say
+     * nothing.
+     */
     private static void explainFirstBurn(ServerPlayer player) {
         if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_BURN_MARK)) {
             return;

@@ -47,7 +47,10 @@ import net.minecraft.world.phys.AABB;
 
 /** Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore; a pod's spoil and brick rack are one versioned attachment. */
 public final class PodLining {
-    /** 2 (#1673): the lining's mode ({@code whole}) and the part it lays ({@code part}); a version 1 state reads with neither. */
+    /**
+     * 2 (#1673): the lining's mode ({@code whole}) and the part it lays ({@code part}); a version 1 state reads with
+     * neither.
+     */
     public static final int VERSION = 2;
 
     /**
@@ -245,7 +248,8 @@ public final class PodLining {
     /**
      * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens for a player
      * who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so and starts nothing.
-     * With lava in reach (or over the pod) the lining covers it and stops ({@link #cellsToCover}); with none, it lines the
+     * With lava in reach (or over the pod) the lining covers it and stops ({@link #cellsToCover}); with none, it lines
+     * the
      * whole ring. So a second press after the lava is covered builds the rest of the ring (#1673).
      */
     public static void toggle(ServerPlayer player) {
@@ -323,7 +327,8 @@ public final class PodLining {
     }
 
     /**
-     * Places the next brick of the plan, or ends the lining: the plan is done, or the brick are. A lining that covers lava
+     * Places the next brick of the plan, or ends the lining: the plan is done, or the brick are. A lining that covers
+     * lava
      * ends once no lava is left in its reach, and says the ring is a press away.
      */
     private static void placeNext(PodEntity pod, ServerPlayer pilot, State state) {
@@ -383,7 +388,8 @@ public final class PodLining {
 
     /**
      * The cells a press lines when lava is in reach, in order: the lid while lava is over the pod, then the lava of the
-     * ring and the floor and the open cells beside it. Empty when the lava is covered, so the lining stops there (#1673).
+     * ring and the floor and the open cells beside it. Empty when the lava is covered, so the lining stops there
+     * (#1673).
      */
     // test-seam: the cover plan as positions, which tests check stops at the lava (#1673)
     public static List<BlockPos> cellsToCover(PodEntity pod) {
@@ -405,7 +411,10 @@ public final class PodLining {
         return cells.stream().map(Cell::pos).toList();
     }
 
-    /** The cells the liner lines, {@code reach} slabs down: the lava and the ring cells lava can reach ({@link #planned}). */
+    /**
+     * The cells the liner lines, {@code reach} slabs down: the lava and the ring cells lava can reach ({@link
+     * #planned}).
+     */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
         return positions(planned(pod, reach, true));
     }
@@ -416,7 +425,8 @@ public final class PodLining {
      * {@code lavaOnly} the ring keeps only the cells lava can reach: those joined to lava by open cells ({@link #lavaReach}). The rest of
      * the open ring is air that cannot flood, so a brick there is wasted. A hand lining (not {@code lavaOnly}) of a pod
      * whose lava watch reads lava from above also takes the cells of the box's width over it, the lid, first: one brick
-     * for each cell of the bore ({@link Chassis#slabCells}). Each cell carries its part: the lid, lava or a cell beside it, or
+     * for each cell of the bore ({@link Chassis#slabCells}). Each cell carries its part: the lid, lava or a cell beside
+     * it, or
      * the rest of the ring.
      */
     private static List<Cell> planned(PodEntity pod, int reach, boolean lavaOnly) {
