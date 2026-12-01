@@ -42,10 +42,7 @@ public final class HandbookProgressData extends SavedData {
                     2,
                     carried(DirectiveCarry::beforeTheLavaLoop)));
 
-    /**
-     * The body of an older store: the same shape, each charter's directives given the steps added since by {@code
-     * carry}.
-     */
+    /** An older store's body: the same shape, each charter's directives given the steps added since by {@code carry}. */
     private static MapCodec<List<Entry>> carried(UnaryOperator<List<Identifier>> carry) {
         return BODY.xmap(
                 entries -> entries.stream()
