@@ -174,7 +174,9 @@ public class ProgressBeforeCharterTest {
         return PersonalHandbookData.CODEC.parse(NbtOps.INSTANCE, store).getOrThrow();
     }
 
-    /** The personal store of a world saved before #1585 (version 2), holding {@code directives} as {@code player}'s own. */
+    /**
+     * The personal store of a world saved before #1585 (version 2), holding {@code directives} as {@code player}'s own.
+     */
     private static PersonalHandbookData savedBeforeTheGate(ServerPlayer player, Collection<Identifier> directives) {
         return load(personalStore(2, player.getUUID(), directives));
     }

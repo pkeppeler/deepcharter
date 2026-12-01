@@ -165,8 +165,8 @@ public final class HandbookProgress {
     }
 
     /**
-     * Whether {@code player}, on no charter, has met the advancement of a step they have not saved as their own: a deed that
-     * completed nothing. False while their saved progress is unreadable.
+     * Whether {@code player}, on no charter, has met the advancement of a step they have not saved as their own: a deed
+     * that completed nothing. False while their saved progress is unreadable.
      */
     private static boolean didAStepAlone(MinecraftServer server, ServerPlayer player, Set<Identifier> directives) {
         Optional<PersonalHandbookData> personal = readablePersonal(server);
@@ -186,8 +186,8 @@ public final class HandbookProgress {
     }
 
     /**
-     * Tells {@code player}, who is on no charter and did a step's deed, that Directives wait on a charter: once until they
-     * log out.
+     * Tells {@code player}, who is on no charter and did a step's deed, that Directives wait on a charter: once until
+     * they log out.
      */
     static void waitsOnACharter(ServerPlayer player) {
         if (TOLD.add(player.getUUID())) {

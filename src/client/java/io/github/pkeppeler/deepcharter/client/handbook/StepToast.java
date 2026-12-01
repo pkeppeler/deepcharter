@@ -28,13 +28,14 @@ import org.jspecify.annotations.Nullable;
  * on screen; nothing stays pinned. The slip of a new spec sheet ({@link #specSlip}) is the same paper under another
  * head, so it is placed and kept clear of the HUD, the vanilla toasts and the other slips the same way.
  *
- * <p>It never covers the HUD (#1030). It sits in the left column, at the highest place where it is clear of every rectangle that
- * {@link HudKeepClear} lists and of the slips above it; it moves down when a part of the HUD grows under it. Where the left column has
- * no such place (a long step beside the navigator's sonar scope) it takes the right column, where vanilla's toasts are, and slides in
- * from the right edge there (#1075). On a GUI with no such place in either column it draws nothing and its time does not run, until
- * there is one or {@link QuestMapTuning#toastWaitMillis} are up. While a transmission is on screen it waits too, without a limit, so
- * the step founding a charter completes shows after the Company's welcome, not under it (#1585). The toast manager still queues it,
- * times it and clears it.
+ * <p>It never covers the HUD (#1030). It sits in the left column, at the highest place where it is clear of every
+ * rectangle that {@link HudKeepClear} lists and of the slips above it; it moves down when a part of the HUD grows under
+ * it. Where the left column has no such place (a long step beside the navigator's sonar scope) it takes the right
+ * column, where vanilla's toasts are, and slides in from the right edge there (#1075). On a GUI with no such place in
+ * either column it draws nothing and its time does not run, until there is one or {@link
+ * QuestMapTuning#toastWaitMillis} are up. While a transmission is on screen it waits too, without a limit, so the step
+ * founding a charter completes shows after the Company's welcome, not under it (#1585). The toast manager still queues
+ * it, times it and clears it.
  */
 public final class StepToast implements Toast {
     private static final List<StepToast> PLACED = new ArrayList<>();
