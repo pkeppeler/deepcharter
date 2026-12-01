@@ -21,7 +21,7 @@ that it does not make, since an overlay pack replaces nothing of vanilla.
 The default run (no --palette, --recipes or --out) also writes the blockstates and models of the mod's ore blocks
 (overlays.json, docs/design/ores.md), each the host's own texture, by reference, with the ore art over it, and its --check fails
 on any file under the mod's assets/minecraft/ block or item textures, models, blockstates or items, since the mod overrides
-no vanilla block or item.
+no vanilla block or item but the furnace and chest it restyles (RESTYLED, ADR 0133).
 
 A file whose pixels already match is not rewritten, so a build on another zlib does not churn the repo. --check writes nothing:
 it exits 1 and lists every texture or .mcmeta that differs from what the recipes make, and every PNG under the managed
@@ -54,10 +54,14 @@ VARIANTS = HERE / "variants.json"
 OVERLAYS = HERE / "overlays.json"
 MOD_ASSETS = ROOT / "src/main/resources/assets"
 # The parts of the vanilla namespace in the mod's assets where no file may be: the mod draws vanilla stone by name and overrides no
-# block or item texture or model. (The sky's sun texture, ADR 0030, and the lava of the layers, #241, which tools/layer_concepts/make.py draws as
-# animated strips, are the vanilla files it ships, and test_texture_packs pins them.)
+# block or item texture or model but those of RESTYLED. (The sky's sun texture, ADR 0030, and the lava of the layers, #241, which
+# tools/layer_concepts/make.py draws as animated strips, are the vanilla files it ships, and test_texture_packs pins them.)
 MOD_OWNED = tuple(MOD_ASSETS / "minecraft" / part for part in ("textures/block", "textures/item", "models", "blockstates", "items"))
 LAVA = tuple(MOD_ASSETS / f"minecraft/textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow") for suffix in (".png", ".png.mcmeta"))
+# The vanilla furnace and chest in the Company look (#1421, ADR 0133): their models point at the mod's own models and textures, which
+# the recipes draw, and the chest item draws the supply crate. test_texture_packs pins them too.
+RESTYLED = tuple(MOD_ASSETS / f"minecraft/{path}" for path in (
+    "models/block/furnace.json", "models/block/furnace_on.json", "models/block/chest.json", "items/chest.json"))
 # Where a variant pack keeps its textures, under its pack directory.
 PACK_TEXTURES = Path("assets/deepcharter/textures")
 # Directories of --out whose every PNG must come from a recipe.
@@ -157,7 +161,7 @@ def strays(target: Target) -> list[str]:
 def unmade(target: Target) -> list[str]:
     """Every file in the target's owned directories that it does not make, by its path from the repo root."""
     return [path.relative_to(ROOT).as_posix() for directory in target.owned for path in sorted(directory.rglob("*"))
-            if path.is_file() and path not in target.models and path not in LAVA]
+            if path.is_file() and path not in target.models and path not in LAVA + RESTYLED]
 
 
 def unmade_help(files: list[str]) -> str:
