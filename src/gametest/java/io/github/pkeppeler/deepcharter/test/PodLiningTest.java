@@ -406,15 +406,22 @@ public class PodLiningTest {
                     lined(rig.pod));
         }
         PodLining.toggle(rig.pilot.player());
-        List<String> said =
-                rig.pilot.actionBarMessages().stream().map(PodLiningTest::keyOf).toList();
-        if (PodLining.working(rig.pod)
-                || bricksIn(helper, ringEast()) != 0
-                || !said.contains("deepcharter.pod.lining.nothing")) {
-            throw failure(helper, "lava that cannot be covered should start nothing and say so, said %s", said);
+        if (PodLining.working(rig.pod) || bricksIn(helper, ringEast()) != 0) {
+            throw failure(helper, "lava that cannot be covered should start no lining, not even of the ring");
         }
-        helper.setBlock(lava, Blocks.STONE);
-        helper.succeed();
+        // The action bar line reaches the mock pilot's connection on a later tick.
+        helper.runAfterDelay(2, () -> {
+            List<String> said = rig.pilot.actionBarMessages().stream()
+                    .map(PodLiningTest::keyOf)
+                    .toList();
+            if (!said.contains("deepcharter.pod.lining.nothing")
+                    || PodLining.working(rig.pod)
+                    || bricksIn(helper, ringEast()) != 0) {
+                throw failure(helper, "the press should say there is nothing to line and lay nothing, said %s", said);
+            }
+            helper.setBlock(lava, Blocks.STONE);
+            helper.succeed();
+        });
     }
 
     @GameTest

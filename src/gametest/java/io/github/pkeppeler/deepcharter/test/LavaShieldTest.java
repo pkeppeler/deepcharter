@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import net.minecraft.world.entity.EntityType;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
@@ -75,7 +76,8 @@ public class LavaShieldTest {
      */
     @GameTest(maxTicks = 3 * LAVA_TICKS)
     public void theFirstBurnExplainsItselfOnceToEachRiderAndNotAgainAfterARelog(GameTestHelper helper) {
-        Seated seated = seatedInLava(helper);
+        // A Prospector, so a crewmate rides beside the pilot.
+        Seated seated = seatedInLava(helper, PodRegistry.PROSPECTOR);
         MockPlayer crew = MockPlayers.join(helper, "Lava crew");
         crew.teleportTo(helper.getLevel(), seated.pod.position(), 0f, 0f);
         if (!crew.player().startRiding(seated.pod, true, false)) {
@@ -222,9 +224,14 @@ public class LavaShieldTest {
 
     /** A pod on a stone floor with lava in its own cell, and a survival pilot seated in it. */
     private static Seated seatedInLava(GameTestHelper helper) {
+        return seatedInLava(helper, PodRegistry.POD);
+    }
+
+    /** As {@link #seatedInLava(GameTestHelper)} in a pod of {@code type}: a Prospector has a second seat. */
+    private static Seated seatedInLava(GameTestHelper helper, EntityType<PodEntity> type) {
         floor(helper);
         helper.setBlock(new BlockPos(3, 2, 3), Blocks.LAVA);
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3.5, 2, 3.5));
+        PodEntity pod = helper.spawn(type, new Vec3(3.5, 2, 3.5));
         POD_TICKS.put(pod.getUUID(), 0);
         MockPlayer pilot = MockPlayers.join(helper, "Lava pilot");
         pilot.player().setGameMode(GameType.SURVIVAL);
