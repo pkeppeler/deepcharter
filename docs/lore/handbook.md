@@ -41,9 +41,9 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 1. Welcome to Prosperity (bootstrap crafting)
 
-> Prosperity has been a little quiet lately, so you'll start the way our founders did: with your own two hands. Gather wood and stone, make yourself some tools, and dig up the iron and copper you'll need for repairs. Everything you craft is yours to keep. Nothing builds character like a fresh start!
+> Prosperity has been a little quiet lately, so you'll start the way our founders did: by signing on. Found a charter at the contract terminal, or apply to join one, and your crew's progress is filed together. Then make do with your own two hands. Gather wood and stone, make yourself some tools, and dig up the iron and copper you'll need for repairs. Everything you craft is yours to keep. Nothing builds character like a fresh start!
 >
-> *Directives (draft):* Gather wood. · Craft a crafting table. · Craft stone tools. · Mine iron ore. · Smelt iron.
+> *Directives (draft):* Sign on with a charter. · Gather wood. · Craft a crafting table. · Craft stone tools. · Mine iron ore. · Smelt iron.
 >
 > *Margin:* Every terminal in town went dark tonight except the contract terminal. Think about that. —R.
 

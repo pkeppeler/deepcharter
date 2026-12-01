@@ -702,7 +702,7 @@ Every look that is fixed in Java and cannot be replaced by swapping a resource-p
 
 Two runs of one commit give the same stills, apart from one that can differ a little (`colony-aerial-northwest`): see [evidence.md](../../.claude/skills/deepcharter-conventions/evidence.md).
 
-`design-tour` shoots these stills (name = file name on `pr-media`, under `227/`):
+`design-tour` shoots these stills (name = file name on `pr-media`, under `227/`). The tour was reshot in full at `5a844375` for #1813; the list below is out of date (#1823).
 
 1. `handbook-opened-from-the-item`
 2. `handbook-page-cover`

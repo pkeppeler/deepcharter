@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -24,23 +25,28 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and every use
  * of it throws, so a newer world is never overwritten by an older build (see ADR 0007).
- * Versions 1 and 2 have the same shape and are read through {@link DirectiveCarry#fromVersion} (ADR 0107).
+ * Versions 1 and 2 have the same shape, and each is given the steps added since, oldest first (ADR 0107): version 1
+ * through {@link DirectiveCarry#fromVersion1}, and both through {@link DirectiveCarry#beforeTheLavaLoop}. The charter
+ * step of #1585 is never granted here: a charter has always done it (ADR 0132).
  */
 public final class HandbookProgressData extends SavedData {
     public static final int VERSION = 3;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook_progress");
     private static final MapCodec<List<Entry>> BODY = Entry.CODEC.listOf().fieldOf("progress");
-    private static final Codec<Versioned<List<Entry>>> VERSIONED_CODEC =
-            Versioned.codec(VERSION, BODY, Map.of(1, olderBody(1), 2, olderBody(2)));
+    private static final Codec<Versioned<List<Entry>>> VERSIONED_CODEC = Versioned.codec(
+            VERSION,
+            BODY,
+            Map.of(
+                    1,
+                    carried(completed -> DirectiveCarry.beforeTheLavaLoop(DirectiveCarry.fromVersion1(completed))),
+                    2,
+                    carried(DirectiveCarry::beforeTheLavaLoop)));
 
-    /**
-     * The body of a store of an older {@code version}: the same shape, read through {@link DirectiveCarry#fromVersion}.
-     */
-    private static MapCodec<List<Entry>> olderBody(int version) {
+    /** The body of an older store: the same shape, each charter's directives given the steps added since by {@code carry}. */
+    private static MapCodec<List<Entry>> carried(UnaryOperator<List<Identifier>> carry) {
         return BODY.xmap(
                 entries -> entries.stream()
-                        .map(entry ->
-                                new Entry(entry.charter(), DirectiveCarry.fromVersion(version, entry.completed())))
+                        .map(entry -> new Entry(entry.charter(), carry.apply(entry.completed())))
                         .toList(),
                 entries -> entries);
     }

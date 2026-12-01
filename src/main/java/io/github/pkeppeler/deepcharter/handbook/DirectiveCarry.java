@@ -2,45 +2,52 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.resources.Identifier;
 
 /**
  * How a saved set of completed directives reaches the directives this build ships, for both stores that hold one
  * ({@link HandbookProgressData}, {@link PersonalHandbookData}): a renamed id on every load (ADR 0047), and a step added
- * to a finished chapter once, when a store of the version before it is read.
+ * to a finished chapter once, when a store of the version before it is read (ADR 0107). Chapter 1's charter step
+ * (#1585) is granted only in the personal store: a charter has always done it (ADR 0132). Chapter 7's lava loop (#1667)
+ * is granted in both.
  */
 final class DirectiveCarry {
     /** A directive whose id changed, by its old id: whoever completed the old one has completed the new one. */
     private static final Map<Identifier, Identifier> RENAMED =
             Map.of(welcome("mine_iron_ore"), welcome("gather_scrap"));
 
+    /** Chapter 1 as version 1 stores knew it, before the charcoal step. */
+    private static final Set<Identifier> CHAPTER_ONE_BEFORE_CHARCOAL = Set.of(
+            welcome("gather_wood"),
+            welcome("craft_crafting_table"),
+            welcome("craft_stone_tools"),
+            welcome("gather_scrap"),
+            welcome("smelt_iron"),
+            welcome("craft_scanner"),
+            welcome("make_light"));
+
     /** Version 1 stores predate chapter 1's charcoal step: finishing the old chapter counts as doing it (#1423). */
-    private static final Map<Identifier, Set<Identifier>> ADDED_AFTER_VERSION_1 = Map.of(
-            welcome("smelt_charcoal"),
-            Set.of(
-                    welcome("gather_wood"),
-                    welcome("craft_crafting_table"),
-                    welcome("craft_stone_tools"),
-                    welcome("gather_scrap"),
-                    welcome("smelt_iron"),
-                    welcome("craft_scanner"),
-                    welcome("make_light")));
+    private static final Map<Identifier, Set<Identifier>> ADDED_AFTER_VERSION_1 =
+            Map.of(welcome("smelt_charcoal"), CHAPTER_ONE_BEFORE_CHARCOAL);
 
-    /**
-     * Version 2 stores predate chapter 7's lava loop (#1667): a crew that finished the old chapter, the hull repaired
-     * and the Deep Claim reached, has gone past where the steps teach and is not sent back for them.
-     */
-    private static final Map<Identifier, Set<Identifier>> ADDED_AFTER_VERSION_2 = lavaLoop();
+    /** Chapter 1 as version 2 stores knew it, before the charter step (#1585). */
+    private static final Set<Identifier> CHAPTER_ONE_BEFORE_THE_GATE = Stream.concat(
+                    CHAPTER_ONE_BEFORE_CHARCOAL.stream(), Stream.of(welcome("smelt_charcoal")))
+            .collect(Collectors.toUnmodifiableSet());
 
-    /** The steps added after each version, by the version they came after; a store of version n gets entry n and on. */
-    private static final List<Map<Identifier, Set<Identifier>>> ADDED_AFTER =
-            List.of(ADDED_AFTER_VERSION_1, ADDED_AFTER_VERSION_2);
+    /** Chapter 7 as the stores knew it before the lava loop: the hull repaired and the Deep Claim reached. */
+    private static final Set<Identifier> CHAPTER_SEVEN_BEFORE_THE_LAVA_LOOP =
+            Set.of(stayingSafe("repair_hull"), stayingSafe("reach_deep_claim"));
+
+    /** The lava loop's steps (#1667), in the order the chapter lists them. */
+    private static final List<Identifier> LAVA_LOOP =
+            List.of(stayingSafe("fit_hopper"), stayingSafe("fuse_brick"), stayingSafe("line_slab"));
 
     private DirectiveCarry() {}
 
@@ -55,29 +62,39 @@ final class DirectiveCarry {
         return carried;
     }
 
-    /**
-     * {@code completed} as a store of {@code version} saved it, read as this build's: renamed, then given each step
-     * added since whose chapter, as it was before the step, it had finished.
-     */
-    static List<Identifier> fromVersion(int version, List<Identifier> completed) {
+    /** {@code completed} as a version 1 store saved it, read as this build's: renamed, then given the steps added. */
+    static List<Identifier> fromVersion1(List<Identifier> completed) {
         Set<Identifier> carried = renamed(completed);
-        for (Map<Identifier, Set<Identifier>> added : ADDED_AFTER.subList(version - 1, ADDED_AFTER.size())) {
-            added.forEach((step, chapter) -> {
-                if (carried.containsAll(chapter)) {
-                    carried.add(step);
-                }
-            });
+        ADDED_AFTER_VERSION_1.forEach((added, chapter) -> {
+            if (carried.containsAll(chapter)) {
+                carried.add(added);
+            }
+        });
+        return List.copyOf(carried);
+    }
+
+    /**
+     * A version 2 personal store read as version 3: a player who finished chapter 1 on no charter before #1585 has done
+     * its new first step too, so the chapter does not reopen for them (ADR 0132).
+     */
+    static List<Identifier> beforeTheGate(List<Identifier> completed) {
+        Set<Identifier> carried = renamed(completed);
+        if (carried.containsAll(CHAPTER_ONE_BEFORE_THE_GATE)) {
+            carried.add(HandbookProgress.JOIN_CHARTER);
         }
         return List.copyOf(carried);
     }
 
-    private static Map<Identifier, Set<Identifier>> lavaLoop() {
-        Set<Identifier> chapter = Set.of(stayingSafe("repair_hull"), stayingSafe("reach_deep_claim"));
-        Map<Identifier, Set<Identifier>> added = new LinkedHashMap<>();
-        for (String step : List.of("fit_hopper", "fuse_brick", "line_slab")) {
-            added.put(stayingSafe(step), chapter);
+    /**
+     * A store saved before #1667, read as this build's: a crew that finished chapter 7 as it was has gone past where the
+     * lava loop's steps teach, and has done them, so the chapter does not reopen (ADR 0107).
+     */
+    static List<Identifier> beforeTheLavaLoop(List<Identifier> completed) {
+        Set<Identifier> carried = renamed(completed);
+        if (carried.containsAll(CHAPTER_SEVEN_BEFORE_THE_LAVA_LOOP)) {
+            carried.addAll(LAVA_LOOP);
         }
-        return Collections.unmodifiableMap(added);
+        return List.copyOf(carried);
     }
 
     private static Identifier stayingSafe(String directive) {
