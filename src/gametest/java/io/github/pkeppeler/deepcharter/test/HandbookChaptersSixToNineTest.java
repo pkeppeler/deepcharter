@@ -100,8 +100,8 @@ public class HandbookChaptersSixToNineTest {
     private static final String CRAFT_SCANNER = "deepcharter:handbook/welcome/craft_scanner";
 
     /**
-     * The permanent ids of chapters 6 to 9: a world's saved progress names these directives. Chapter 6's first step kept
-     * the id it had in chapter 1 when it moved here (#1431, ADR 0133).
+     * The permanent ids of chapters 6 to 9: a world's saved progress names these directives. Chapter 6's first step
+     * kept the id it had in chapter 1 when it moved here (#1431, ADR 0133).
      */
     private static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:seeing_below",
@@ -354,9 +354,10 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * #1431: the craft step moved from chapter 1 to chapter 6 under its old id, so saved progress needs no carry. A crew
-     * that crafted the scanner in chapter 1 finds it done in chapter 6 and is on the fitting; a crew that had done the
-     * rest of chapter 1 but not the scanner has finished chapter 1; and a crew past chapter 5 with no scanner is on it.
+     * #1431: the craft step moved from chapter 1 to chapter 6 under its old id, so saved progress needs no carry. A
+     * crew that crafted the scanner in chapter 1 finds it done in chapter 6 and is on the fitting; a crew that had done
+     * the rest of chapter 1 but not the scanner has finished chapter 1; and a crew past chapter 5 with no scanner is on
+     * it.
      */
     @GameTest
     public void savedProgressFromBeforeTheMoveReadsTheCraftStepInChapterSix(GameTestHelper helper) {

@@ -101,8 +101,8 @@ public class HandbookChaptersOneToFiveTest {
      * chapter 1's {@code mine_iron_ore}, now {@code gather_scrap} (#245, ADR 0047); {@link HandbookProgressData} reads
      * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
      * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
-     * charter has always done it, so a store needs no carry for it. Chapter 1's {@code craft_scanner} moved to chapter 6,
-     * before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}.
+     * charter has always done it, so a store needs no carry for it. Chapter 1's {@code craft_scanner} moved to
+     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
@@ -269,8 +269,8 @@ public class HandbookChaptersOneToFiveTest {
     }
 
     /**
-     * Chapter 1's item steps as stores saved before #1431 knew them, with the scanner step after the iron: older carries
-     * ({@code DirectiveCarry}) name the chapter as it was.
+     * Chapter 1's item steps as stores saved before #1431 knew them, with the scanner step after the iron: older
+     * carries ({@code DirectiveCarry}) name the chapter as it was.
      */
     static List<String> chapterOneItemStepsBeforeTheScannerMoved() {
         List<String> steps = new ArrayList<>(chapterOneItemSteps());
