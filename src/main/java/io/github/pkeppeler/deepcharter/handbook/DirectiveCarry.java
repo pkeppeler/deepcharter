@@ -33,8 +33,8 @@ final class DirectiveCarry {
                     welcome("make_light")));
 
     /**
-     * Version 2 stores predate chapter 7's lava loop (#1667): a crew that finished the old chapter, the hull repaired and
-     * the Deep Claim reached, has gone past where the steps teach and is not sent back for them.
+     * Version 2 stores predate chapter 7's lava loop (#1667): a crew that finished the old chapter, the hull repaired
+     * and the Deep Claim reached, has gone past where the steps teach and is not sent back for them.
      */
     private static final Map<Identifier, Set<Identifier>> ADDED_AFTER_VERSION_2 = lavaLoop();
 
@@ -56,8 +56,8 @@ final class DirectiveCarry {
     }
 
     /**
-     * {@code completed} as a store of {@code version} saved it, read as this build's: renamed, then given each step added
-     * since whose chapter, as it was before the step, it had finished.
+     * {@code completed} as a store of {@code version} saved it, read as this build's: renamed, then given each step
+     * added since whose chapter, as it was before the step, it had finished.
      */
     static List<Identifier> fromVersion(int version, List<Identifier> completed) {
         Set<Identifier> carried = renamed(completed);

@@ -33,7 +33,9 @@ public final class HandbookProgressData extends SavedData {
     private static final Codec<Versioned<List<Entry>>> VERSIONED_CODEC =
             Versioned.codec(VERSION, BODY, Map.of(1, olderBody(1), 2, olderBody(2)));
 
-    /** The body of a store of an older {@code version}: the same shape, read through {@link DirectiveCarry#fromVersion}. */
+    /**
+     * The body of a store of an older {@code version}: the same shape, read through {@link DirectiveCarry#fromVersion}.
+     */
     private static MapCodec<List<Entry>> olderBody(int version) {
         return BODY.xmap(
                 entries -> entries.stream()

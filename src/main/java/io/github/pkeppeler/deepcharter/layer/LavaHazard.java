@@ -80,8 +80,8 @@ public final class LavaHazard {
     }
 
     /**
-     * Tells a rider, once ever, why the hull burns and what holds lava off, in steps a player can take wherever they are
-     * in the handbook. Unreadable marks say nothing.
+     * Tells a rider, once ever, why the hull burns and what holds lava off, in steps a player can take wherever they
+     * are in the handbook. Unreadable marks say nothing.
      */
     private static void explainFirstBurn(ServerPlayer player) {
         if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_BURN_MARK)) {

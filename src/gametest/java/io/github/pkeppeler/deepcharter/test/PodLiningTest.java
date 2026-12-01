@@ -386,8 +386,8 @@ public class PodLiningTest {
     }
 
     /**
-     * #1673: lava in reach that no brick can go over (another pod stands in it) starts no lining, not even of the rest of
-     * the ring: the press says there is nothing to line, and the open cave cells stay open.
+     * #1673: lava in reach that no brick can go over (another pod stands in it) starts no lining, not even of the rest
+     * of the ring: the press says there is nothing to line, and the open cave cells stay open.
      */
     @GameTest
     public void lavaThatCannotBeCoveredStartsNoRingEither(GameTestHelper helper) {

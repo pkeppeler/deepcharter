@@ -71,8 +71,8 @@ public class LavaShieldTest {
     }
 
     /**
-     * #1667: the first time a rider's hull burns, one chat line says what holds lava off. Every rider gets it, the crew as
-     * well as the pilot, and once only: a pilot who leaves and comes back to a burning pod is not told again.
+     * #1667: the first time a rider's hull burns, one chat line says what holds lava off. Every rider gets it, the crew
+     * as well as the pilot, and once only: a pilot who leaves and comes back to a burning pod is not told again.
      */
     @GameTest(maxTicks = 3 * LAVA_TICKS)
     public void theFirstBurnExplainsItselfOnceToEachRiderAndNotAgainAfterARelog(GameTestHelper helper) {

@@ -276,8 +276,9 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the rescue tug's page gives
-     * the tug's price (#1627), so a retune cannot leave the page behind, and the lava loop's page the lining key as bound.
+     * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the rescue tug's page
+     * gives the tug's price (#1627), so a retune cannot leave the page behind, and the lava loop's page the lining key
+     * as bound.
      */
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);

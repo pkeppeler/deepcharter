@@ -47,7 +47,9 @@ import net.minecraft.world.phys.AABB;
 
 /** Hand lining (#313): a pilot places slag brick round the slab so lava cannot flood the bore; a pod's spoil and brick rack are one versioned attachment. */
 public final class PodLining {
-    /** 2 (#1673) added the mode and the part; a version 1 state reads as a whole-ring lining ({@link State#V1_BODY}). */
+    /**
+     * 2 (#1673) added the mode and the part; a version 1 state reads as a whole-ring lining ({@link State#V1_BODY}).
+     */
     public static final int VERSION = 2;
 
     /**
@@ -246,10 +248,11 @@ public final class PodLining {
     }
 
     /**
-     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens for a player
-     * who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so and starts nothing.
-     * With lava in reach (or over the pod) the lining covers it and stops ({@link #plan} not whole); with none, it lines
-     * the whole ring. So a second press after the lava is covered builds the rest of the ring (#1673).
+     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens
+     * for a player who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so
+     * and starts nothing. With lava in reach (or over the pod) the lining covers it and stops ({@link #plan} not
+     * whole); with none, it lines the whole ring. So a second press after the lava is covered builds the rest of the
+     * ring (#1673).
      */
     public static void toggle(ServerPlayer player) {
         if (!(player.getVehicle() instanceof PodEntity pod) || pod.getControllingPassenger() != player) {
@@ -375,13 +378,14 @@ public final class PodLining {
     }
 
     /**
-     * A hand lining's plan: the cells it lays a brick in, in the order it lays them, each with its part. The ring is the
-     * open cells (air or any fluid) beside the pod's footprint from the slab below the pod to the top of its box. The
-     * floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one under
-     * that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the pod, goes
-     * first, then lava, then open cells beside lava, then the rest, lowest first. Rock, ore, company rock and a cell in or
-     * beside an unloaded chunk are never in it. With {@code whole} it is every such cell; otherwise only the lid and the
-     * lava with the open cells beside it, which is empty once the lava is covered, where a covering lining stops (#1673).
+     * A hand lining's plan: the cells it lays a brick in, in the order it lays them, each with its part. The ring is
+     * the open cells (air or any fluid) beside the pod's footprint from the slab below the pod to the top of its box.
+     * The floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one
+     * under that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the pod,
+     * goes first, then lava, then open cells beside lava, then the rest, lowest first. Rock, ore, company rock and a
+     * cell in or beside an unloaded chunk are never in it. With {@code whole} it is every such cell; otherwise only the
+     * lid and the lava with the open cells beside it, which is empty once the lava is covered, where a covering lining
+     * stops (#1673).
      */
     public static List<Cell> plan(PodEntity pod, boolean whole) {
         List<Cell> cells = planned(pod, HAND_REACH, false).cells();
@@ -391,7 +395,9 @@ public final class PodLining {
     /** A cell of a lining's plan and the part of the slab it belongs to. */
     public record Cell(BlockPos pos, Part part) {}
 
-    /** A plan's cells, and whether lava is in its reach: over the pod, in a ring or floor cell, or beside an open one. */
+    /**
+     * A plan's cells, and whether lava is in its reach: over the pod, in a ring or floor cell, or beside an open one.
+     */
     private record Plan(List<Cell> cells, boolean lavaInReach) {}
 
     private static List<Cell> covering(List<Cell> cells) {
