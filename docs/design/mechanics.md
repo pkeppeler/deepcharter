@@ -3140,3 +3140,19 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **Open questions.**
 - Should the hangar console show where a wrecked Mole lies, with no part? The locator answers this for a pilot within 128 m; a charter with no locator still has only the chat line.
 - Tier 2 finds every wreck site's Prospector within 256 m, which makes them salvage targets. If that makes salvage too easy, tier 2 could find only wrecks whose chunks were ever entered.
+
+## Pod paint (#1601, user decision and A)
+
+**Problem.** Since every member can have a Mole (#1595), one paint per charter made a crew's pods look alike, at the bay and on a terminal's pod switch. A playtester asked for each pod to be its own colour; the user picked the rule (2026-11-28): the pilot picks from 6 to 8 palette swaps at the hangar console, the first pick free and a repaint for a small fee. [ADR 0130](../adr/0130-each-pod-wears-its-own-paint-picked-at-the-hangar-console.md).
+
+**How it plays.** A new pod wears a stock paint from its serial, so a crew's pods differ from the day they are made (consecutive serials of one chassis never share one). At the hangar console a pilot parks a pod, opens PAINT POD and picks one of six: sand, rust, cobalt, moss, ochre, plum. Every pod terminal's switch shows a swatch of the pod's paint beside its serial, so the pod named on the screen is the one in the bay.
+
+**Calls (A).**
+- Six paints, not eight. Every pair stays apart under a lamp in the dark and for a red-green colour-blind eye (`ThemeLooksTest`). To get there, the old violet became plum and four paints changed lightness.
+- The stock paint follows the serial, not a counter: no saved state until a pilot picks.
+- The repaint is $25, a quarter of a Mole restore: paint stays a choice of look, not money.
+- The switch names the paint as well as showing it (`MOLE-0001 PLUM`), so colour is never the only cue. The text stays phosphor because three paints are too dark for text on the glass.
+
+**Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
+
+**Open questions.** Chat and action-bar lines name pods in plain text, since the server does not know the theme's colours; a pack-independent tint would need the colours on the server.

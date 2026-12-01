@@ -36,7 +36,9 @@ public class PodGeoRenderState extends EntityRenderState {
     public boolean cabHidden;
     /** What the pod shows this frame, from its drill tier and whether it is a wreck ({@link PodGeoRenderer#appearanceOf}). */
     private PodGeoRenderer.@Nullable Appearance appearance;
-    /** The texture the pod is drawn with this frame: its variant's, or that painted in its charter's colour. */
+    /**
+     * The texture the pod is drawn with this frame: its variant's, or that painted in the colour of the paint it wears.
+     */
     private @Nullable Identifier texture;
 
     public void show(PodGeoRenderer.Appearance appearance, Identifier texture) {

@@ -50,7 +50,8 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
 
     /** A minute of armed write-off, so the terms stay on the screen through the check. */
     private static final List<HangarView> HANGAR_STATES = List.of(
-            new HangarView(HangarView.MoleState.NONE, 0, 0), new HangarView(HangarView.MoleState.WRECKED, 0, 1200));
+            new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD),
+            new HangarView(HangarView.MoleState.WRECKED, 0, 1200, HangarView.PaintOffer.NO_POD));
 
     @Override
     public void runTest(ClientGameTestContext context) {

@@ -4,9 +4,11 @@ import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -110,7 +112,9 @@ public final class PodPick {
                                 pod.getUUID(),
                                 PodComponents.registration(pod)
                                         .map(PodComponents.Registration::serial)
-                                        .orElse("")))
+                                        .orElse(""),
+                                // A wreck's weathered texture wears no paint, so its switch shows none.
+                                Wrecks.isWreck(pod) ? Optional.empty() : PodCoat.paintOf(pod)))
                         .toList(),
                 pick(player, pods).map(Entity::getUUID));
     }

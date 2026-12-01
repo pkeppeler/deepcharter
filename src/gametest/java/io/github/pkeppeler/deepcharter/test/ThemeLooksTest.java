@@ -4,7 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.theme.BeamLook;
 import io.github.pkeppeler.deepcharter.client.theme.BeamStyle;
@@ -25,6 +24,8 @@ import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.test.support.Colours;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
 import io.github.pkeppeler.deepcharter.theme.ThemeData.Layer;
 import java.awt.image.BufferedImage;
@@ -36,7 +37,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -49,6 +49,15 @@ import org.jspecify.annotations.Nullable;
  * {@code of} factories, which are plain Java, so no client is needed.
  */
 public class ThemeLooksTest {
+    /** The least CIE76 distance between two shipped paints in full light. */
+    private static final double PAINTS_APART = 25;
+    /** The least distance at {@link #DARK_LIGHT} of the light. */
+    private static final double PAINTS_APART_DARK = 15;
+    /** The share of light a pod in the dark layers is seen in, under another pod's lamp. */
+    private static final double DARK_LIGHT = 0.25;
+    /** WCAG's least contrast for a graphic that carries meaning. */
+    private static final double CHIP_CONTRAST = 3.0;
+
     private static final String AREA_DIR = "/assets/deepcharter/theme/";
 
     /** The default file of an area, then {@code override} on top of it as a pack would be. */
@@ -343,35 +352,82 @@ public class ThemeLooksTest {
         helper.succeed();
     }
 
-    /** The pods' paint palette (#383): six colours, written out; a pack adds one by raising the count; a charter's slot is a function of its id alone. */
+    /**
+     * The pods' paints (#383, #1601): one colour per {@link HullPaint}, written out, keyed by the paint's id; a pack
+     * recolours one by its key and keeps the rest.
+     */
     @GameTest
-    public void thePodPaintPaletteIsPinnedAndACharterKeepsItsSlot(GameTestHelper helper) {
+    public void thePodPaintPaletteIsPinnedAndKeyedByPaint(GameTestHelper helper) {
         PodPaintLook look = PodPaintLook.of(area("pod", null));
-        List<Integer> expected = List.of(0xFFBAAC8E, 0xFFB5503C, 0xFF4A6FA5, 0xFF6E8B4E, 0xFFD2A03A, 0xFF7A6A9A);
+        List<Integer> expected = List.of(0xFFBAAC8E, 0xFF9E4634, 0xFF4D74AC, 0xFF7E9F59, 0xFFD2A03A, 0xFF874F79);
         if (!look.paints().equals(expected)) {
             throw failure(helper, "the default paint palette should be %s, is %s", expected, look.paints());
         }
-        CharterId charter = new CharterId(new UUID(0L, 8L));
-        if (look.slotOf(charter) != 2 || look.paintOf(charter) != expected.get(2)) {
+        if (look.colorOf(HullPaint.COBALT) != 0xFF4D74AC || look.swatchBorderColor() != 0xFFB4B4B4) {
             throw failure(
                     helper,
-                    "a charter's slot is its id's hash modulo the palette: expected slot 2 for 8 mod 6, got %s",
-                    look.slotOf(charter));
+                    "cobalt and the swatch border are read from their own keys, got %s and %s",
+                    Integer.toHexString(look.colorOf(HullPaint.COBALT)),
+                    Integer.toHexString(look.swatchBorderColor()));
         }
-        if (look.slotOf(new CharterId(new UUID(0L, 1L << 31))) < 0) {
-            throw failure(helper, "a slot is never negative, even for an id whose hash is");
-        }
-        PodPaintLook seven = PodPaintLook.of(area("pod", "{ \"paintCount\": 7, \"paint6\": \"#102030\" }"));
-        if (seven.paints().size() != 7 || seven.paints().get(6) != 0xFF102030) {
+        PodPaintLook restyled = PodPaintLook.of(area("pod", "{ \"plum\": \"#102030\" }"));
+        if (restyled.colorOf(HullPaint.PLUM) != 0xFF102030 || restyled.colorOf(HullPaint.SAND) != 0xFFBAAC8E) {
             throw failure(
-                    helper, "a pack adds a colour by raising the count and naming the key, got %s", seven.paints());
+                    helper, "a pack recolours one paint by its key and keeps the rest, got %s", restyled.paints());
         }
-        rejected(helper, () -> PodPaintLook.of(area("pod", "{ \"paintCount\": 0 }")), "paintCount");
-        try {
-            PodPaintLook.of(area("pod", "{ \"paintCount\": 7 }"));
-            throw failure(helper, "a count of 7 with no key paint6 should be refused");
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            requireContains(helper, String.valueOf(e.getMessage()), "paint6");
+        rejected(helper, () -> PodPaintLook.of(area("pod", "{ \"plum\": \"#12\" }")), "plum");
+        helper.succeed();
+    }
+
+    /**
+     * The shipped paints read apart (#1601): every pair is at least {@value #PAINTS_APART} apart in CIE76 Lab, lit, and
+     * {@value #PAINTS_APART_DARK} apart at a quarter of the light, as a pod under another's lamp in the dark layers is;
+     * for a deuteranope and a protanope (Machado 2009, severity 1), at least {@value #PAINTS_APART_DARK} lit, the
+     * margin normal sight keeps in the dark; and each swatch stands off the terminal's glass by the 3:1 that WCAG asks
+     * of a graphic beside text.
+     */
+    @GameTest
+    public void theShippedPaintsReadApartAndAgainstTheGlass(GameTestHelper helper) {
+        PodPaintLook look = PodPaintLook.of(area("pod", null));
+        CrtTuning crt = CrtTuning.of(area("crt", null));
+        HullPaint[] paints = HullPaint.values();
+        for (int a = 0; a < paints.length; a++) {
+            double contrast = Colours.contrast(look.colorOf(paints[a]), crt.backgroundColor());
+            if (contrast < CHIP_CONTRAST) {
+                throw failure(
+                        helper, "%s stands %.2f:1 off the CRT glass, needs %s:1", paints[a], contrast, CHIP_CONTRAST);
+            }
+            for (int b = a + 1; b < paints.length; b++) {
+                double lit = Colours.deltaE(look.colorOf(paints[a]), look.colorOf(paints[b]), 1.0);
+                double dark = Colours.deltaE(look.colorOf(paints[a]), look.colorOf(paints[b]), DARK_LIGHT);
+                for (Colours.Deficiency deficiency : Colours.Deficiency.values()) {
+                    double seen = Colours.deltaE(
+                            deficiency.simulate(look.colorOf(paints[a])),
+                            deficiency.simulate(look.colorOf(paints[b])),
+                            1.0);
+                    if (seen < PAINTS_APART_DARK) {
+                        throw failure(
+                                helper,
+                                "%s and %s are %.1f apart for a %s eye, needs %s",
+                                paints[a],
+                                paints[b],
+                                seen,
+                                deficiency,
+                                PAINTS_APART_DARK);
+                    }
+                }
+                if (lit < PAINTS_APART || dark < PAINTS_APART_DARK) {
+                    throw failure(
+                            helper,
+                            "%s and %s are too alike: %.1f apart lit (needs %s), %.1f in the dark (needs %s)",
+                            paints[a],
+                            paints[b],
+                            lit,
+                            PAINTS_APART,
+                            dark,
+                            PAINTS_APART_DARK);
+                }
+            }
         }
         helper.succeed();
     }

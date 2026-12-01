@@ -103,6 +103,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         PodSwitch.add(
                 font,
                 view,
+                title.getString().toUpperCase(Locale.ROOT),
+                contentLeft(MARGIN),
                 contentRight(MARGIN),
                 contentTop(MARGIN),
                 this::addRenderableWidget,
@@ -219,7 +221,12 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtDraw.header(
                 graphics,
                 font,
-                title.getString().toUpperCase(Locale.ROOT),
+                PodSwitch.title(
+                        font,
+                        view,
+                        title.getString().toUpperCase(Locale.ROOT),
+                        contentLeft(MARGIN),
+                        contentRight(MARGIN)),
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));

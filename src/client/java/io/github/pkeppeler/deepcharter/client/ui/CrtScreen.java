@@ -176,10 +176,12 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
             // after them.
             CrtDraw.panelGlass(graphics, panel, width, height);
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            CrtDraw.drawSwatches(graphics);
             return;
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         CrtDraw.scanlines(graphics, width, height);
+        CrtDraw.drawSwatches(graphics);
     }
 
     @Override

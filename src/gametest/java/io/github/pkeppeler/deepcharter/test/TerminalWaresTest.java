@@ -59,7 +59,8 @@ public class TerminalWaresTest {
             Map.entry("ore_processor/work_order_deliver", "pays the player for ore delivered"),
             Map.entry("fuel_pump/select_pod", "picks which parked pod the terminal serves, no price"),
             Map.entry("repair_station/select_pod", "picks which parked pod the terminal serves, no price"),
-            Map.entry("upgrade_terminal/select_pod", "picks which parked pod the terminal serves, no price"));
+            Map.entry("upgrade_terminal/select_pod", "picks which parked pod the terminal serves, no price"),
+            Map.entry("hangar_console/select_pod", "picks which parked pod the console paints, no price"));
 
     /**
      * Actions that sell something and have no line yet, as {@code <terminal>/<action>} with the issue that gives

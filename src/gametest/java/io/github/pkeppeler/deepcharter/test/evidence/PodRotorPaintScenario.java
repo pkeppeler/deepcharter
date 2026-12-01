@@ -5,7 +5,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
-import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -17,7 +16,6 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -38,9 +36,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "pod-rotor-paint" (#383): two Moles of two charters stand side by side, each in its own paint colour, with their
- * rotors folded. A pilot lifts one off (the rotor folds out and turns), and lets it down (the rotor folds in). Last, a Prospector in
- * the first charter's colour stands behind them.
+ * Evidence scenario "pod-rotor-paint" (#383, #1601): two Moles of one charter stand side by side, each in its own paint
+ * (each pod wears its own), with their rotors folded. A pilot lifts one off (the rotor folds out and turns), and lets
+ * it down (the rotor folds in). Last, the charter's Prospector stands behind them in a third paint.
  *
  * <p>The stage is a stone pad where the world's player starts, under the brightest dusk. The frames are one segment, logged as
  * {@code [pod-rotor-paint-segment] fold <first>-<last>}, which is how the GIF is cut.
@@ -83,17 +81,13 @@ public class PodRotorPaintScenario extends EvidenceScenario {
             EvidenceWorld.pin(context, singleplayer);
             Stage stage = setUp(context, singleplayer);
             Run run = new Run(context, singleplayer, stage);
-            // The pilot's pod, and beside it a pod of a charter whose colour is the next one of the palette.
+            // The pilot's pod, and beside it a second Mole of the same charter: the next serial wears the next paint.
             PodEntity lifted = run.spawn(PodRegistry.POD, new Vec3(-1.5, 0, 4), stage.pilotCharter());
-            CharterId other = new CharterId(new UUID(
-                    0L,
-                    (PodPaintLook.current().slotOf(stage.pilotCharter()) + 1)
-                            % PodPaintLook.current().paints().size()));
-            run.spawn(PodRegistry.POD, new Vec3(1.5, 0, 4), other);
+            run.spawn(PodRegistry.POD, new Vec3(1.5, 0, 4), stage.pilotCharter());
             run.board(lifted);
             run.look(new Vec3(0, 4.2, -0.8), new Vec3(0, 3.0, 4));
             run.settle();
-            screenshot(context, "two-charters-folded");
+            screenshot(context, "two-moles-folded");
             int first = framesTaken + 1;
             for (int i = 0; i < PARKED_FRAMES; i++) {
                 context.waitTicks(TICKS_PER_FRAME); // tick-wait: the clip is cut at fixed frames
