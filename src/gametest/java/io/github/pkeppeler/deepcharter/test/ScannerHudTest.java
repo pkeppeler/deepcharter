@@ -26,6 +26,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Set;
+import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -49,8 +50,11 @@ public class ScannerHudTest implements FabricClientGameTest {
     /** How many brightness levels (of 255) an ore cell must be above a stone cell: the contrast the old flat colours gave was far above it. */
     private static final int MIN_ORE_LIFT = 20;
 
-    /** The ore sits this many blocks ahead of the pod and this many below its feet; the facing is the pod's. */
-    public static final int GOLD_AHEAD = 5;
+    /**
+     * The ore sits this many blocks ahead of the pod and this many below its feet; the facing is the pod's. The row
+     * round it reaches 2 past it, inside tier 1's 6 (#1507).
+     */
+    public static final int GOLD_AHEAD = 3;
 
     public static final int GOLD_UP = -4;
 
@@ -211,7 +215,10 @@ public class ScannerHudTest implements FabricClientGameTest {
                     * scale;
         }
 
-        /** The RGB of every screen pixel of the HUD cell {@code ahead} and {@code up} from the pod. */
+        /**
+         * The RGB of every screen pixel of the HUD cell {@code ahead} and {@code up} from the pod that shows: a cell
+         * the cockpit window cuts at its edge (#1507) is read inside the window only.
+         */
         public int[] cellPixels(int ahead, int up) {
             int size = cellSize();
             int left = (window == null
@@ -222,13 +229,17 @@ public class ScannerHudTest implements FabricClientGameTest {
                             ? ScannerHud.cellTop(guiWidth, guiHeight, area, up)
                             : ScannerHud.windowCellTop(guiHeight, window, area, up))
                     * scale;
-            int[] pixels = new int[size * size];
-            for (int y = 0; y < size; y++) {
-                for (int x = 0; x < size; x++) {
-                    pixels[y * size + x] = image.getRGB(left + x, top + y) & RGB;
+            int minX = window == null ? 0 : window.left(guiWidth) * scale;
+            int minY = window == null ? 0 : window.top(guiHeight) * scale;
+            int maxX = window == null ? image.getWidth() : (window.left(guiWidth) + window.width()) * scale;
+            int maxY = window == null ? image.getHeight() : (window.top(guiHeight) + window.height()) * scale;
+            IntStream.Builder pixels = IntStream.builder();
+            for (int y = Math.max(top, minY); y < Math.min(top + size, maxY); y++) {
+                for (int x = Math.max(left, minX); x < Math.min(left + size, maxX); x++) {
+                    pixels.add(image.getRGB(x, y) & RGB);
                 }
             }
-            return pixels;
+            return pixels.build().toArray();
         }
 
         /** Whether every pixel of the cell is the colour of open space. */

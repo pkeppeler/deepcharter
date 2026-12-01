@@ -27,14 +27,18 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Client GameTest for #1452: at every scanner tier, the cockpit's scanner window is full. The map's whole cells cover the window, or
- * what is left of it is the instrument's out-of-range raster, never the flat air colour of an empty cell. Run at GUI scales 2 and 4,
- * for the window sizes the cockpit supports.
+ * Client GameTest for #1452 and #1507: at every scanner tier, the map's whole cells cover the cockpit's scanner window,
+ * so no tier shows the out-of-range raster (#1492 keeps it only as a fallback). A map larger than the window is cropped
+ * evenly, at most a pixel more on one side than the other. Run at GUI scales 2 and 4, for the window sizes the cockpit
+ * supports.
  */
 public class ScannerWindowFillClientTest implements FabricClientGameTest {
     private static final ScannerTuning TUNING = ScannerTuning.DEFAULT;
     private static final int RGB = 0xFFFFFF;
-    /** The best scanner tier a shipped pod works: tier 4 parts exist, but no chassis takes one yet, so its area is checked by geometry alone. */
+    /**
+     * The best scanner tier a shipped pod works: tier 4 and 5 parts exist, but no chassis takes one yet, so their areas
+     * are checked by geometry alone.
+     */
     private static final int LIVE_TIERS = Chassis.PROSPECTOR.tierCap();
 
     private static final int TOP_TIER = ComponentTrack.SCANNER.maxTier();
@@ -108,27 +112,24 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
         }
         ScannerLook look = ScannerLook.current();
         Set<Integer> raster = Set.of(look.outOfRangeColor() & RGB, look.outOfRangeLineColor() & RGB);
-        if (margin.isEmpty()) {
-            // The map alone fills the window, so no pixel of it may be the raster showing through.
-            Set<Integer> showing = new TreeSet<>(covered);
-            showing.retainAll(raster);
-            return showing.isEmpty()
-                    ? null
-                    : "the map should cover the window, but raster colours %s show in it".formatted(hex(showing));
+        if (!margin.isEmpty()) {
+            return "the map leaves a band of colours %s round it in the window".formatted(hex(margin));
         }
-        if (!raster.containsAll(margin)) {
-            return "the margin holds colours %s, outside the out-of-range raster %s"
-                    .formatted(hex(margin), hex(raster));
-        }
-        if (margin.size() < raster.size()) {
-            return "the margin shows %s, not the whole raster %s".formatted(hex(margin), hex(raster));
+        Set<Integer> showing = new TreeSet<>(covered);
+        showing.retainAll(raster);
+        if (!showing.isEmpty()) {
+            return "the map should cover the window, but raster colours %s show in it".formatted(hex(showing));
         }
         return null;
     }
 
-    /** The area of the top tier is wider and taller than the window, so its whole cells reach every edge of it. */
-    private static void requireCovered(ClientGameTestContext context, int scale) {
-        ScanArea area = TUNING.area(TOP_TIER);
+    /**
+     * By geometry, for every tier: the whole cells reach every edge of the window, and what they overhang is cut
+     * evenly, at most a pixel more on one side than the other (a map of an odd number of columns at 1 px cannot be cut
+     * from an even window evenly).
+     */
+    private static void requireCovered(ClientGameTestContext context, int scale, int tier) {
+        ScanArea area = TUNING.area(tier);
         int[] gaps = context.computeOnClient(client -> {
             int guiWidth = client.getWindow().getGuiScaledWidth();
             int guiHeight = client.getWindow().getGuiScaledHeight();
@@ -148,8 +149,12 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
             require(
                     gaps[side] <= 0,
                     "tier %d at GUI %d: the map leaves a gap of %d px at the %s of the window"
-                            .formatted(TOP_TIER, scale, gaps[side], sides[side]));
+                            .formatted(tier, scale, gaps[side], sides[side]));
         }
+        require(
+                Math.abs(gaps[0] - gaps[2]) <= 1 && Math.abs(gaps[1] - gaps[3]) <= 1,
+                "tier %d at GUI %d: the map is cut unevenly, %d px left against %d right and %d top against %d bottom"
+                        .formatted(tier, scale, -gaps[0], -gaps[2], -gaps[1], -gaps[3]));
     }
 
     @Override
@@ -172,7 +177,9 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
                         require(gap == null, "tier %d at GUI %d: %s".formatted(tier, size[2], gap));
                         ScannerHudTest.leavePod(context, server);
                     }
-                    requireCovered(context, size[2]);
+                    for (int tier = 1; tier <= TOP_TIER; tier++) {
+                        requireCovered(context, size[2], tier);
+                    }
                 }
             } finally {
                 context.getInput().resizeWindow(WINDOW_AT_SCALE[0][0], WINDOW_AT_SCALE[0][1]);

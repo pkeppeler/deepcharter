@@ -32,22 +32,28 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * #537: ore stays easy to spot on the scanner map, measured at the size the cells have on screen and not on the unscaled tile. Each ore of a row
- * (Ironium, Bronzium, Silverium, Goldium) sits between rock and lava. The ore cell is compared with the rock and lava cells round it,
- * once with large cells (a tier 1 scanner in the cockpit window; lava reads as open space there, so only rock is the background) and once with the smallest
- * the game draws (a tier 2 scanner: 2 screen pixels a cell, lava in the background). The baseline is the flat ore colour that main drew, against the flat rock and lava
- * colours it drew: the theme keeps all three.
+ * #537: ore stays easy to spot on the scanner map, measured at the size the cells have on screen and not on the
+ * unscaled tile. Each ore of a row (Ironium, Bronzium, Silverium, Goldium) sits between rock and lava. The ore cell is
+ * compared with the rock and lava cells round it, once with large cells (a tier 1 scanner in the cockpit window; lava
+ * reads as open space there, so only rock is the background) and once with the smallest a Mole draws (a tier 2 scanner
+ * at GUI scale 1: 2 screen pixels a cell, lava in the background). The baseline is the flat ore colour that main drew,
+ * against the flat rock and lava colours it drew: the theme keeps all three.
  */
 public class ScannerLegibilityClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("ScannerLegibility");
     private static final ScannerTuning TUNING = ScannerTuning.DEFAULT;
     private static final int RGB = 0xFFFFFF;
     private static final int ROW = ScannerHudTest.GOLD_UP;
-    private static final int FIRST = 1;
+    /** The row's first cell, behind the pod: tier 1 reaches 6 each way (#1507), and the row is 10 cells long. */
+    private static final int FIRST = -4;
     /** How far (RGB distance, of 441) a pixel must be from a background cell's mean colour to stand out of it. */
     private static final double CONTRAST = 48;
     /** The ore's mean may be this share of the old flat colour's distance from the background: a mark tinted to tell its ore apart is a little nearer to the lava than white was. */
     private static final double SEPARATION_FLOOR = 0.8;
+    /** The screen pixels of a block texture's side: a cell this large draws the texture at full size. */
+    private static final int FULL_SIZE_PIXELS = 16;
+    /** The share of an ore cell's pixels that must stand out at full size, where the host rock shows between flecks. */
+    private static final double FULL_SIZE_SHARE = 0.95;
     /** How far (RGB distance) the marks of two ores must be apart for the eye to tell them apart at 2 pixels. */
     private static final double MIN_MARK_DISTANCE = 30;
 
@@ -179,8 +185,12 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                     old.share(),
                     now.separation(),
                     old.separation());
+            // A cell at a block texture's full size (tier 1 in the cockpit window since #1507) shows the host rock
+            // between
+            // the flecks pixel for pixel, so a few of its pixels are the rock's: it is held to FULL_SIZE_SHARE.
+            double wanted = size >= FULL_SIZE_PIXELS ? Math.min(old.share(), FULL_SIZE_SHARE) : old.share();
             require(
-                    now.share() >= old.share(),
+                    now.share() >= wanted,
                     "%s (%dpx cells) %s: %.0f%% of its pixels stand out of the rock and lava round it, the old flat colour's %.0f%%"
                             .formatted(label, size, BLOCKS.get(i), now.share() * 100, old.share() * 100));
             // A textured ore keeps its grain, so its mean is nearer the rock than a flat white was; only a flat mark is
@@ -227,11 +237,23 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                     "the large case should have cells of %d screen pixels or more, it has %d"
                             .formatted(markBelow, large));
             ScannerHudTest.leavePod(context, server);
-            buildRow(context, server, 2);
-            int small = measure(context, "scanner-legibility-small", TUNING.area(2), true);
-            require(
-                    small < markBelow,
-                    "the small case should have cells under %d screen pixels, it has %d".formatted(markBelow, small));
+            // Since #1507 a Mole's tiers draw 8 and 2 GUI pixels a cell in the cockpit window, so at GUI scale 2 no
+            // cell is
+            // small; at scale 1 a tier 2 cell is 2 screen pixels, the smallest the game draws for a Mole.
+            int scale =
+                    context.computeOnClient(client -> client.options.guiScale().get());
+            context.runOnClient(client -> client.options.guiScale().set(1));
+            try {
+                context.waitTicks(5);
+                buildRow(context, server, 2);
+                int small = measure(context, "scanner-legibility-small", TUNING.area(2), true);
+                require(
+                        small < markBelow,
+                        "the small case should have cells under %d screen pixels, it has %d"
+                                .formatted(markBelow, small));
+            } finally {
+                context.runOnClient(client -> client.options.guiScale().set(scale));
+            }
         }
     }
 }

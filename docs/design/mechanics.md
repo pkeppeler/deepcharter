@@ -1621,6 +1621,42 @@ The minutes use these (A) assumptions: the player sprints at 5.612 blocks a seco
 - Should a charter be able to take a unit back out of a pod (to move it to a spare)? Today a tier 2 purchase trades the replaced part in (#1661), and the hangar's Move Parts carries the parts to a bigger chassis ([below](#moving-parts-to-a-bigger-chassis-1681-a)), so a unit is not needed for that.
 - Should the unit be craftable by a second charter member who has no pod yet? Today it needs only the player's own charter's pod, so anyone can craft one.
 
+## Scanner ranges and the full view (#1507, A)
+
+**Problem.** The cockpit's scanner window is 98 by 82 GUI pixels and its cells come only in whole pixels. The old ranges grew smoothly (tier 1's 24, 8, 32 times 1, 1.5, 2 and 3), so tier 2's 73 by 61 cells were too many for 2 pixels and fell to 1, leaving a wide out-of-range band (#1492's raster) that nothing explained. And a crafted tier 1 already saw 49 blocks across, so the first purchase changed little about how a pilot digs.
+
+**The ranges (user decisions).** Tier 1 is about 12 blocks across; each tier above takes the range the tier below it had before, and a new tier 5 keeps the old tier 4, so no range drops off the ladder. The thermal tier (lava, tier 2) and the gas tier (3) do not move. Each area is then fitted (A) to the window's zoom step: the cockpit draws a tier at the smallest whole cell size that covers the window (`ScannerHud.windowCellSize`), and the area is picked so the cells fill it or overhang it evenly.
+
+| Tier | Before | Now (ahead, up, down) | Cells | Cell in the window | What the window shows |
+|---|---|---|---|---|---|
+| 1 | 24, 8, 32 | 6, 2, 8 | 13 x 11 | 8 px | all of it, the edge cells cut 3 px a side |
+| 2 | 36, 12, 48 | 24, 8, 32 | 49 x 41 | 2 px | all of it, exactly |
+| 3 | 48, 16, 64 | 36, 12, 48 | 73 x 61 | 2 px | its middle 49 x 41; the full view shows the rest |
+| 4 | 72, 24, 96 | 49, 16, 65 | 99 x 82 | 1 px | all but one column |
+| 5 | none | 72, 24, 96 | 145 x 121 | 1 px | its middle 98 x 82 |
+
+- **Tier 1's up and down scale with its width**, 2 up and 8 down (user decision). At 8 GUI pixels a cell it draws the block textures at 16 screen pixels on a GUI scale of 2, full size.
+- **Tier 4 is the old tier 3 one block wider and deeper.** 97 by 81 cells at 1 px left a 1 px band; 99 by 82 does not.
+- **Tier 3 is the one tier the window crops by more than a cell.** No whole step fits 73 columns in 98 pixels: at 1 px it leaves a 25 px band, at 2 px it overhangs 24 px a side. The user's rules (no band, an even crop allowed, tier 3 takes the old tier 2) pick 2 px. So in the cockpit a tier 3 map shows as much ground as tier 2's, plus gas; its extra reach is read in the full view. The other fit, tier 3 at the old tier 3's range, breaks the ladder the user set. Reopen if playtests read tier 3 as no wider.
+- **Prices.** Tier 5 is $25,000, the standard ladder above tier 4's $5,000. No chassis takes tier 4 or 5 (the Mole caps at 2, the Prospector at 3); the terminal says NO CHASSIS TAKES IT YET, as for any tier above every cap.
+- **Saved parts.** A part saves its tier number, which this does not change, so a saved tier 1 scanner is the new 13-block tier 1 on load, with no version bump (ADR 0107 is about a changed saved shape). The thermal and gas tiers keep their numbers, so no saved pod gains or loses a capability.
+
+**Pacing, measured.** `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, seed 0, a stock Mole with the tier 1 scanner, the bot that never reacts (100 bores of layer 1, 14,273 slabs read on the way down). At each slab the harness also reads main's tier 1 area (24, 8, 32, the new tier 2's) from the same spot, so both columns are the same bores. New lines: `[lava-bore] ore in view` and `ore blocks seen per bore`.
+
+| Row | Kind | Tier 1 now (6, 2, 8) | Main's tier 1 (24, 8, 32) |
+|---|---|---|---|
+| Slabs with an ore in view | measured | 12,027 of 14,273 (84%) | 14,273 (100%) |
+| Ore blocks seen in one bore of layer 1 | measured | mean 86 (p10 65, p90 103) | mean 493 (p10 394, p90 656) |
+| Lava body in view 8 or more slabs ahead (tier 1 draws it as open space) | measured | 16 of 106 encounters (15%) | 34 of 96 (35%), the #300 run above, an older build |
+| Thermal tier 2, lava body marked 8 or more slabs ahead | measured | 101 of 106 (95%), now at 32 down | 91 of 96 (95%) at 48 down, the #300 run |
+| Thermal tier 2, the lava blocks touched, 8 or more slabs ahead | measured | 38 of 106 (36%) | 26 of 96 (27%), the #300 run |
+
+In the player's units: a pod on the crafted scanner still has ore on its map on most slabs, but a sixth as much to choose from, all within 6 blocks of the drill, so the first runs steer to the nearest ore rather than pick the best of a wide field. The thermal tier's shorter reach costs nothing measurable on lava warning (95% of bodies 8 or more slabs ahead either way): the bodies that kill are near. The bot never reads the map, so survival and the run's haul are unchanged by construction (0 of 100 reach layer 2, as before); the haul a pilot gives up by seeing less is not modelled.
+
+**Does this make the default harder?** Yes, on purpose (user decision): a pod with only the crafted scanner sees a fifth of the columns and a quarter of the depth it did, so it finds less ore without steering, and the thermal tier, tier 2, now reads lava 32 rows down instead of 48. A pilot who buys tier 2 gets the old tier 1 view with lava on it.
+
+**Knobs.** `ScannerTuning.areas`; `UpgradeTuning` (scanner prices); `theme/cockpit.json` `ribbonScannerW` and `ribbonScannerH` (a new window size needs new areas: `ScannerWindowFillClientTest` fails a band or an uneven crop at every tier).
+
 ## Crafted first-tier parts (#536, A)
 
 **Problem.** The user decided on 2026-10-12 that every first-tier pod part is crafted, not bought, as the scanner's is ([above](#the-crafted-scanner-483-a)). A Mole's drill, hull, engine, tank, radiator and bay are tier 0 stock parts, and the lights, hopper, liner, sounder, brace and heat shield have none; tier 1 of each was a purchase ($100 to $750). Crafting must not make the opening noticeably cheaper or slower by accident.

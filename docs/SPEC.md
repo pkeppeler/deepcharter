@@ -267,6 +267,7 @@ The original's rules, in 3D.
 - An early component: a side-view minimap in the HUD, a vertical slice around the pod showing ore in range.
 - **Tier 1 is crafted, every later tier is bought.** The player crafts a scanner unit in the bootstrap and fits it by using it on their own charter's pod; it becomes a tier 1 part stamped for the charter, like a bought one. The upgrade terminal does not sell tier 1. Tiers 2 and up are purchases and need the tier 1 part fitted first: by then mining by hand is too slow, so the game pushes the player into the pod and its economy ([ADR 0048](adr/0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md), user decision of 2026-10-11).
 - Upgrades extend range and detail. Later tiers reveal hazards such as gas pockets, otherwise invisible.
+- **Ranges (#1507, user decisions).** Tier 1 sees about 12 blocks across; each tier above takes the range the tier below it had before, up to a tier 5 no shipped chassis takes. Every tier fits a whole-pixel zoom of the cockpit window, so none shows an out-of-range band ([mechanics.md](design/mechanics.md#scanner-ranges-and-the-full-view-1507-a)).
 
 ### Camera
 

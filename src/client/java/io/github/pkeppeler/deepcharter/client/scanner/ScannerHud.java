@@ -157,8 +157,10 @@ public final class ScannerHud {
     }
 
     /**
-     * Draws the map in the cockpit's scanner window instead of at top right: the cells as large as fit whole in {@code window}, centred in it,
-     * on the air colour, with the rest of the window the out-of-range raster. Draws nothing without a slice, that is without a working scanner.
+     * Draws the map in the cockpit's scanner window instead of at top right: the cells at the smallest whole size that
+     * covers {@code window}, centred in it and cut at its edge. Each tier's area is fitted to that size (#1507), so the
+     * out-of-range raster under it shows only for an area that does not cover the window, which no shipped tier is.
+     * Draws nothing without a slice, that is without a working scanner.
      */
     public static void drawInWindow(GuiGraphicsExtractor graphics, Minecraft client, Decal window) {
         ScanSlice scanned = slice;
@@ -169,15 +171,13 @@ public final class ScannerHud {
         ScanArea area = scanned.area();
         int windowLeft = window.left(graphics.guiWidth());
         int windowTop = window.top(graphics.guiHeight());
-        // Whole-pixel cells leave a margin at tiers 2 and 3; it is the instrument's raster, not air, and the area is
-        // drawn over it.
         int windowRight = windowLeft + window.width();
         int windowBottom = windowTop + window.height();
         graphics.fill(windowLeft, windowTop, windowRight, windowBottom, look.outOfRangeColor());
         for (int y = windowTop + 1; y < windowBottom; y += 2) {
             graphics.fill(windowLeft, y, windowRight, y + 1, look.outOfRangeLineColor());
         }
-        // A slice larger than the window (tier 4) is cut at the window's edge, never drawn over the gauges beside it.
+        // The cells overhang the window evenly; they are cut at its edge, never drawn over the gauges beside it.
         graphics.enableScissor(windowLeft, windowTop, windowRight, windowBottom);
         try {
             drawCells(
@@ -195,13 +195,14 @@ public final class ScannerHud {
         }
     }
 
-    /** GUI pixels per cell in the cockpit's window: the tuned size, or the largest that holds the area whole, down to 1. */
+    /**
+     * GUI pixels per cell in the cockpit's window: the smallest whole size at which the area covers the window, so the
+     * cells fill it and any overhang is cut evenly. A cell is never smaller than a pixel.
+     */
     public static int windowCellSize(Decal window, ScanArea area) {
-        return Math.max(
-                1,
-                Math.min(
-                        ScannerLook.current().cellPixels(),
-                        Math.min(window.width() / area.columns(), window.height() / area.rows())));
+        int across = Math.ceilDiv(window.width(), area.columns());
+        int down = Math.ceilDiv(window.height(), area.rows());
+        return Math.max(1, Math.max(across, down));
     }
 
     /** Left edge in GUI pixels of the cell {@code ahead} blocks along the facing, in the cockpit's window (the area is centred in it). */
