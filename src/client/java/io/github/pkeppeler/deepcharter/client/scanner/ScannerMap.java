@@ -113,7 +113,10 @@ final class ScannerMap {
         ScanArea area = slice.area();
         int pixels = cell * Minecraft.getInstance().getWindow().getGuiScale();
         BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
-        if (slice != builtFrom || pixels != builtPixels || !look.equals(builtLook) || models != builtModels) {
+        // A rescan of unchanged rock reads the same: the picture is not rebuilt for it (#1507).
+        ScanSlice shown = builtFrom;
+        boolean same = shown != null && shown.sameReading(slice);
+        if (!same || pixels != builtPixels || !look.equals(builtLook) || models != builtModels) {
             build(slice, look, pixels, models);
             builtFrom = slice;
             builtPixels = pixels;
@@ -136,9 +139,9 @@ final class ScannerMap {
     }
 
     /**
-     * Drops the picture and everything kept for it, when the player has left the world: the texture can be large and
-     * nothing draws it until the next scan. The tiles go with it, as both pictures are released together. Render thread
-     * only.
+     * Drops the picture and what it was drawn from: when the player has left the world, as the texture can be large and
+     * nothing draws it until the next scan, and the full view's when the view closes (#1507). The tiles both pictures
+     * share stay; {@link #releaseTiles} drops them. Render thread only.
      */
     void release() {
         if (texture != null) {
@@ -151,6 +154,10 @@ final class ScannerMap {
         builtFrom = null;
         builtLook = null;
         builtModels = null;
+    }
+
+    /** Drops the scaled tiles both pictures read, when the player has left the world. */
+    static void releaseTiles() {
         TILES.clear();
         tilesFrom = null;
     }

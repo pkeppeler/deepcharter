@@ -337,6 +337,13 @@ public final class ScannerViewScreen extends Screen {
         return super.keyPressed(event);
     }
 
+    /** The view's picture can be large and nothing draws it once the view is closed (#1507). Render thread. */
+    @Override
+    public void removed() {
+        ScannerMap.VIEW.release();
+        super.removed();
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;

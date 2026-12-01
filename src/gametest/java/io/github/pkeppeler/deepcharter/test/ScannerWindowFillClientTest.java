@@ -126,7 +126,7 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
     /**
      * By geometry, for every tier: the whole cells reach every edge of the window, and what they overhang is cut
      * evenly, at most a pixel more on one side than the other (a map of an odd number of columns at 1 px cannot be cut
-     * from an even window evenly).
+     * from an even window evenly), except that the row over the tallest pod is never cut (#1507).
      */
     private static void requireCovered(ClientGameTestContext context, int scale, int tier) {
         ScanArea area = TUNING.area(tier);
@@ -137,11 +137,21 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
             int cell = ScannerHud.windowCellSize(window, area);
             int left = ScannerHud.windowCellLeft(guiWidth, window, area, -area.halfWidth());
             int top = ScannerHud.windowCellTop(guiHeight, window, area, area.up());
+            // The top of the row over the tallest pod, as far below the window's top as it is drawn (#1507).
+            int headroomTop = ScannerHud.headroom(area).isPresent()
+                    ? ScannerHud.windowCellTop(
+                                    guiHeight,
+                                    window,
+                                    area,
+                                    ScannerHud.headroom(area).getAsInt())
+                            - window.top(guiHeight)
+                    : 0;
             return new int[] {
                 left - window.left(guiWidth),
                 top - window.top(guiHeight),
                 window.left(guiWidth) + window.width() - (left + area.columns() * cell),
-                window.top(guiHeight) + window.height() - (top + area.rows() * cell)
+                window.top(guiHeight) + window.height() - (top + area.rows() * cell),
+                headroomTop
             };
         });
         String[] sides = {"left", "top", "right", "bottom"};
@@ -152,7 +162,13 @@ public class ScannerWindowFillClientTest implements FabricClientGameTest {
                             .formatted(tier, scale, gaps[side], sides[side]));
         }
         require(
-                Math.abs(gaps[0] - gaps[2]) <= 1 && Math.abs(gaps[1] - gaps[3]) <= 1,
+                gaps[4] >= 0,
+                "tier %d at GUI %d: the row over the tallest pod is cut by %d px at the window's top"
+                        .formatted(tier, scale, -gaps[4]));
+        // The crop is even, except where centring would cut the row over the tallest pod: then that row is the top.
+        boolean shiftedForHeadroom = ScannerHud.headroom(area).isPresent() && gaps[4] == 0 && gaps[1] > gaps[3] + 1;
+        require(
+                Math.abs(gaps[0] - gaps[2]) <= 1 && (Math.abs(gaps[1] - gaps[3]) <= 1 || shiftedForHeadroom),
                 "tier %d at GUI %d: the map is cut unevenly, %d px left against %d right and %d top against %d bottom"
                         .formatted(tier, scale, -gaps[0], -gaps[2], -gaps[1], -gaps[3]));
     }

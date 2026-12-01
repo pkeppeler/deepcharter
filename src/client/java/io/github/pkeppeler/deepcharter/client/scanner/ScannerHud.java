@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
@@ -14,6 +15,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -217,10 +219,27 @@ public final class ScannerHud {
         return window.left(guiWidth) + (window.width() - area.columns() * cell) / 2 + (ahead + area.halfWidth()) * cell;
     }
 
-    /** Top edge in GUI pixels of the cell {@code up} blocks above the pod's feet, in the cockpit's window. */
+    /**
+     * Top edge in GUI pixels of the cell {@code up} blocks above the pod's feet, in the cockpit's window. An area
+     * taller than the window is centred in it, but never so far up that the row {@link #headroom} above the feet is cut
+     * (#1507).
+     */
     public static int windowCellTop(int guiHeight, Decal window, ScanArea area, int up) {
         int cell = windowCellSize(window, area);
-        return window.top(guiHeight) + (window.height() - area.rows() * cell) / 2 + (area.up() - up) * cell;
+        int centred = (window.height() - area.rows() * cell) / 2;
+        int keepsHeadroom =
+                headroom(area).isPresent() ? -(area.up() - headroom(area).getAsInt()) * cell : centred;
+        return window.top(guiHeight) + Math.max(centred, keepsHeadroom) + (area.up() - up) * cell;
+    }
+
+    /**
+     * The row above the pod's feet that the cockpit window always shows whole: the one over the tallest chassis's top
+     * cell. Empty for an area that does not reach it (tier 1, 2 up, which the tallest pod fills to the top).
+     */
+    public static OptionalInt headroom(ScanArea area) {
+        int tallest =
+                Chassis.drawn().stream().mapToInt(Chassis::boreHeight).max().orElse(1);
+        return area.up() >= tallest ? OptionalInt.of(tallest) : OptionalInt.empty();
     }
 
     /** The title of the cockpit's window, centred just under it. It is drawn after the bezel, which has a recess for it. */

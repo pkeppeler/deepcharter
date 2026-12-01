@@ -30,7 +30,8 @@ import net.minecraft.world.InteractionHand;
  * Evidence scenario "upgrade-tier-rules" for #1672, #1610 and #1661: a Mole's bare engine track (tier 2 locked until
  * its unit is fitted, tier 3 needing a Prospector, the rest no chassis yet); a Prospector holding tier 2 of each track,
  * whose engine row for tier 3 is the longest the screen draws (net price, the part traded in, the credit, the lift),
- * hovered for its tooltip; each at the default 427 wide GUI and the smallest, 320; and a Mole's pod screen with a tier
+ * hovered for its tooltip, and its scanner track (#1507: SCAN WIDTH, the tier 4 row's price before NO CHASSIS TAKES
+ * IT YET, the note); each at the default 427 wide GUI and the smallest, 320; and a Mole's pod screen with a tier
  * 3 engine swapped back to it, its tooltip naming the tier fitted, the tier it works at and what it lifts there.
  */
 public class UpgradeTierRulesScenario extends EvidenceScenario {
@@ -96,6 +97,26 @@ public class UpgradeTierRulesScenario extends EvidenceScenario {
                         tierThree.getY() + tierThree.getHeight() / 2.0);
                 hold(context);
                 screenshot(context, "prospector-engine-" + width);
+            }
+            // #1507: the scanner's tier 4 row names its price before the refusal, the gain names its reach, and the
+            // note says tiers 4 and 5 wait for a chassis.
+            for (int width : WIDTHS) {
+                UpgradeScreen screen = open(context, scene, width);
+                context.clickScreenButton("SCANNER  T2");
+                ClientWait.until(
+                        context,
+                        "the scanner track chosen",
+                        client -> UpgradeShown.isChosen(screen, ComponentTrack.SCANNER));
+                boolean priced = context.computeOnClient(client -> screen.children().stream()
+                        .filter(CrtButton.class::isInstance)
+                        .map(button -> ((CrtButton) button).getMessage().getString())
+                        .anyMatch(label -> label.matches(".*TIER 4  \\$[0-9]+  NO CHASSIS.*")));
+                if (!priced) {
+                    throw new AssertionError("the scanner's tier 4 row should give its price before NO CHASSIS");
+                }
+                context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+                hold(context);
+                screenshot(context, "prospector-scanner-" + width);
             }
             context.setScreen(() -> null);
 

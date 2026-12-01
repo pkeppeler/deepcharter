@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerClientInit;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -74,11 +75,14 @@ public class ScannerViewClientTest implements FabricClientGameTest {
             double[] at = pointer(client);
             return screen.hoverAt(at[0], at[1]).map(Component::getString).orElse("nothing");
         });
-        String where = "%d m ahead, %d m down".formatted(ScannerHudTest.GOLD_AHEAD, -ScannerHudTest.GOLD_UP);
+        String where = "%d M ahead, %d M down".formatted(ScannerHudTest.GOLD_AHEAD, -ScannerHudTest.GOLD_UP);
         require(
                 hover.contains("Gold Ore") && hover.contains(where),
                 "tier %d: the gold's cell should read Gold Ore, %s; it reads %s".formatted(tier, where, hover));
         context.takeScreenshot("scanner-view-%d-open".formatted(tier));
+        require(
+                context.computeOnClient(client -> ScannerClientInit.viewMapHeld()),
+                "tier %d: the open view should hold its picture".formatted(tier));
 
         int[] before = context.computeOnClient(client -> {
             double[] at = pointer(client);
@@ -149,6 +153,9 @@ public class ScannerViewClientTest implements FabricClientGameTest {
                 context.computeOnClient(
                         client -> client.player != null && client.player.getVehicle() instanceof PodEntity),
                 "tier %d: closing the view should leave the player in the pod".formatted(tier));
+        require(
+                !context.computeOnClient(client -> ScannerClientInit.viewMapHeld()),
+                "tier %d: closing the view should free its picture".formatted(tier));
         ScannerHudTest.leavePod(context, server);
     }
 

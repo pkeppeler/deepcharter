@@ -23,6 +23,7 @@ public final class ScannerClientInit {
                         map.release();
                     }
                 }
+                ScannerMap.releaseTiles();
             }
         });
     }
@@ -30,6 +31,11 @@ public final class ScannerClientInit {
     // test-seam: the client test reads that the map's picture is held after a scan and gone after the disconnect
     public static boolean mapHeld() {
         return ScannerMap.HUD.held();
+    }
+
+    // test-seam: the client test reads that the full view's picture is freed when the view closes
+    public static boolean viewMapHeld() {
+        return ScannerMap.VIEW.held();
     }
 
     // test-seam: the client test reads which thread freed the picture, which nothing in the game reads back

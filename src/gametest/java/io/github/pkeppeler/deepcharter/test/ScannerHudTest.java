@@ -239,7 +239,13 @@ public class ScannerHudTest implements FabricClientGameTest {
                     pixels.add(image.getRGB(x, y) & RGB);
                 }
             }
-            return pixels.build().toArray();
+            int[] shown = pixels.build().toArray();
+            if (shown.length == 0) {
+                // An empty cell would pass every allMatch, isOpenSpace included: a cut-away cell is a test's mistake.
+                throw new AssertionError(
+                        "cell (ahead %d, up %d) is cut away by the window: no pixel of it shows".formatted(ahead, up));
+            }
+            return shown;
         }
 
         /** Whether every pixel of the cell is the colour of open space. */
