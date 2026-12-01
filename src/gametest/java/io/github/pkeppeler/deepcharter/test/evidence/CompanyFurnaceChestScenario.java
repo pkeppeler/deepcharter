@@ -165,7 +165,7 @@ public class CompanyFurnaceChestScenario extends EvidenceScenario {
         context.waitTicks(SETTLE_TICKS);
     }
 
-    /** A barrel, an ender chest and a chest minecart west to east, each facing south: every one opens a chest screen. */
+    /** A barrel, an ender chest and a chest minecart, west to east: each opens a chest screen. */
     private static void buildOthers(ServerLevel level, BlockPos middle) {
         level.setBlock(
                 middle.west(),
