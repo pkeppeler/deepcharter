@@ -53,6 +53,9 @@ public enum UpgradeStat {
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.RADIATOR, tier)),
     SCAN_DEPTH(ComponentTrack.SCANNER, Shown.CHANGE, Unit.METRES, tier ->
             (float) ScannerTuning.DEFAULT.area(tier).down()),
+    /** Blocks each side the scanner reaches (#1507): a tier the cockpit window crops shows its gain here. */
+    SCAN_WIDTH(ComponentTrack.SCANNER, Shown.CHANGE, Unit.METRES, tier ->
+            (float) ScannerTuning.DEFAULT.area(tier).halfWidth()),
     LIGHT(ComponentTrack.LIGHTS, Shown.CHANGE, Unit.PLAIN, tier ->
             (float) Math.round(UpgradeTuning.DEFAULT.value(ComponentTrack.LIGHTS, tier))),
     SIGNAL_REACH(

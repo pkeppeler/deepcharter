@@ -85,7 +85,7 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 6. Seeing Below (the scanner)
 
-> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind.
+> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind.
 >
 > *Directives (draft):* Craft a scanner unit from iron, copper and redstone. · Install a scanner. · Find ore with the scanner.
 >

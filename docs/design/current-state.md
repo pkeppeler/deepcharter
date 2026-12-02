@@ -539,8 +539,8 @@ Vanilla: **no**. Swap **(c)** `PodStatusHud.java:23` (colour), `:54-56` (layout)
 ### Scanner HUD
 
 Top right, while riding a pod with a scanner part: a titled grid map ("SCANNER MK 1") of the cells around the pod, one flat colour per cell kind (air `#101820` near-black, rock `#5C5248` brown-grey, ore `#E8E8F0` white,
-gold ore `#FFD21E` yellow, gas `#E040E0` magenta from tier 3, the pod `#38F06E` green, frame black). Tier 1 covers 49 x 41 cells (24 each side along the facing, 8 up, 32 down), 3 pixels
-a cell; the area grows with the tier up to tier 4. Source `client/scanner/ScannerHud.java`,
+gold ore `#FFD21E` yellow, gas `#E040E0` magenta from tier 3, the pod `#38F06E` green, frame black). Tier 1 covers 13 x 11 cells (6 each side along the facing, 2 up, 8 down), 3 pixels
+a cell; the area grows with the tier up to tier 5 (#1507, [mechanics.md](mechanics.md#scanner-ranges-and-the-full-view-1507-a)). Source `client/scanner/ScannerHud.java`,
 `main/scanner/ScannerTuning.java:30-32`. Vanilla: **no**. Swap **(c)** `ScannerTuning.java:30-32` (colours, cell size), `ScannerHud.java:106-128` (draw).
 
 ![hud-scanner-tier-1-surface](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/hud-scanner-tier-1-surface.png?raw=true) ![hud-scanner-tier-4-layer-2](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/hud-scanner-tier-4-layer-2.png?raw=true)

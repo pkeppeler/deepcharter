@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.upgrade;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
@@ -267,6 +268,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 lines, rowsTop, rowsTop + rows * PITCH + note(offer.track()).size() * font.lineHeight);
     }
 
+    /**
+     * Why a tier past the pod's cap is not for sale: the chassis that takes it, or none yet; {@code wording} "_short".
+     */
+    private static Component refusal(Optional<Chassis> needs, String wording) {
+        return needs.<Component>map(chassis -> Component.translatable(
+                        "screen.deepcharter.upgrade.over_cap.needs" + wording,
+                        TierRefusal.chassisName(chassis).getString().toUpperCase(Locale.ROOT)))
+                .orElseGet(() -> Component.translatable("screen.deepcharter.upgrade.over_cap.none" + wording));
+    }
+
     /** A tier row's label, and what its tooltip adds when the row is too narrow for all of it. */
     private record Row(Component label, Optional<Component> tip) {}
 
@@ -308,17 +319,17 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                     wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
                 }
             }
-            case OVER_CAP ->
+            case OVER_CAP -> {
+                // The price comes before the refusal, so a tier past the pod's cap still says what it will cost
+                // (#1507); a row too narrow takes the short refusal, and at last the unpriced one.
+                Optional<Chassis> needs = Chassis.smallestTaking(tier);
+                for (String wording : List.of("", "_short")) {
+                    wordings.add(Component.translatable(
+                            "screen.deepcharter.upgrade.over_cap", tier, price, refusal(needs, wording)));
+                }
                 wordings.add(Component.translatable(
-                        "screen.deepcharter.upgrade.over_cap",
-                        tier,
-                        Chassis.smallestTaking(tier)
-                                .map(chassis -> Component.translatable(
-                                        "screen.deepcharter.upgrade.over_cap.needs",
-                                        TierRefusal.chassisName(chassis)
-                                                .getString()
-                                                .toUpperCase(Locale.ROOT)))
-                                .orElseGet(() -> Component.translatable("screen.deepcharter.upgrade.over_cap.none"))));
+                        "screen.deepcharter.upgrade.over_cap.unpriced", tier, refusal(needs, "")));
+            }
         }
         // An engine row says what it lifts and a tank row what it holds, in this pod: a rescue tug's tank holds its own
         // share (#1627). An over-cap row works nothing in this pod, so it says neither.
@@ -481,7 +492,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         if (!Language.getInstance().has(key)) {
             return List.of();
         }
-        return List.of(Component.translatable(key).getString().split("\n"));
+        // A note may name the scanner's full view key, as bound (#1507); the other notes take no argument.
+        String viewKey =
+                ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
+        return List.of(Component.translatable(key, viewKey).getString().split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */

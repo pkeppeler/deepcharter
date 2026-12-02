@@ -448,16 +448,14 @@ public class SpecSheetsTest {
                 keyOf(scanner.ratings().getFirst().label()).equals("deepcharter.spec.tier.crafted"),
                 "a scanner has no stock part, so its first row is the crafted tier, got %s",
                 scanner.ratings().getFirst());
-        // A tier 1 scanner is the stock area (32 down), and the tiers above scale it by 1.5, 2 and 3
-        // (ScannerTuning.area), not the
-        // tuning's raw 0.5, 0.75, 1, 1.5.
+        // Each tier reads its own area's depth (ScannerTuning.areas, #1507), not the tuning's raw value.
         expect(
                 helper,
-                scanner.ratings().subList(0, 4).stream()
+                scanner.ratings().subList(0, 5).stream()
                         .map(rating -> argsOf(rating.value()))
                         .toList()
-                        .equals(List.of(List.of("32"), List.of("48"), List.of("64"), List.of("96"))),
-                "the scanner reads 32, 48, 64 and 96 down, got %s",
+                        .equals(List.of(List.of("8"), List.of("32"), List.of("48"), List.of("65"), List.of("96"))),
+                "the scanner reads 8, 32, 48, 65 and 96 down, got %s",
                 scanner.ratings());
         SpecSheet hull = SpecSheets.of(ComponentItems.item(ComponentTrack.HULL));
         expect(

@@ -13,24 +13,33 @@ public final class ScannerClientInit {
     public static void init() {
         ScannerClientRegistry.register();
         ScannerHud.init();
+        ScannerViewKeys.register();
         // Release once the level is gone: a last frame would re-create the texture after a queued release.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level == null) {
                 ScannerRuler.release();
-                if (ScannerMap.held()) {
-                    ScannerMap.release();
+                for (ScannerMap map : new ScannerMap[] {ScannerMap.HUD, ScannerMap.VIEW}) {
+                    if (map.held()) {
+                        map.release();
+                    }
                 }
+                ScannerMap.releaseTiles();
             }
         });
     }
 
     // test-seam: the client test reads that the map's picture is held after a scan and gone after the disconnect
     public static boolean mapHeld() {
-        return ScannerMap.held();
+        return ScannerMap.HUD.held();
+    }
+
+    // test-seam: the client test reads that the full view's picture is freed when the view closes
+    public static boolean viewMapHeld() {
+        return ScannerMap.VIEW.held();
     }
 
     // test-seam: the client test reads which thread freed the picture, which nothing in the game reads back
     public static @Nullable Boolean mapReleasedOnRenderThread() {
-        return ScannerMap.releasedOnRenderThread();
+        return ScannerMap.HUD.releasedOnRenderThread();
     }
 }

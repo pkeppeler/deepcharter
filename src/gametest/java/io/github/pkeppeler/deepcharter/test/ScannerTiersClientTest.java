@@ -25,10 +25,10 @@ import net.minecraft.world.level.block.Blocks;
 public class ScannerTiersClientTest implements FabricClientGameTest {
     private static final ScannerTuning TUNING = ScannerTuning.DEFAULT;
     private static final int RGB = 0xFFFFFF;
-    /** Beyond tier 1's 24 blocks each side, inside tier 2's 36. */
-    public static final int FAR_AHEAD = 30;
+    /** Beyond tier 1's 6 blocks each side, inside tier 2's 24 (#1507). */
+    public static final int FAR_AHEAD = 14;
 
-    public static final int FAR_BEHIND = -30;
+    public static final int FAR_BEHIND = -14;
 
     /**
      * Stone beyond tier 1's reach on the right, the one the far gold is compared with: the depth ruler's labels lie
@@ -40,10 +40,11 @@ public class ScannerTiersClientTest implements FabricClientGameTest {
     /** Lava ahead and water behind, on a row of their own, so that water spreading in the wait cannot reach the lava. */
     private static final int FLUID_UP = -2;
 
-    private static final int LAVA_AHEAD = 3;
-    private static final int WATER_AHEAD = -6;
+    private static final int LAVA_AHEAD = 2;
+    /** Inside tier 1's 6 each way (#1507), clear of the ruler on the map's left edge, walled off from the lava. */
+    private static final int WATER_AHEAD = -4;
     /** Lava one block beside the plane, with air in the plane at that cell: the thermal tier draws it as near lava. */
-    private static final int NEAR_AHEAD = 8;
+    private static final int NEAR_AHEAD = 4;
 
     /**
      * Puts gold {@link #FAR_AHEAD} ahead of the ridden pod, and stone {@link #FAR_BEHIND} behind it and
@@ -60,6 +61,7 @@ public class ScannerTiersClientTest implements FabricClientGameTest {
     public static void placeFluids(ClientGameTestContext context, TestServerContext server) {
         ScannerHudTest.placeBesidePod(server, LAVA_AHEAD, FLUID_UP, Blocks.LAVA);
         ScannerHudTest.placeBesidePod(server, WATER_AHEAD, FLUID_UP, Blocks.WATER);
+        ScannerHudTest.placeBesidePod(server, WATER_AHEAD + 1, FLUID_UP, Blocks.STONE);
         ScannerHudTest.placeBesidePod(server, NEAR_AHEAD, FLUID_UP, Blocks.AIR);
         server.runOnServer(minecraftServer -> {
             PodEntity pod = TestEntities.vehicle(

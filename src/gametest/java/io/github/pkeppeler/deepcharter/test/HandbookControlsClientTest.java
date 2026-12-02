@@ -251,10 +251,12 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
 
     /**
      * Pairs of the mod's keys that share a default on purpose: the catalogue's R acts on a hovered item in a screen,
-     * where the lining key does nothing.
+     * where the lining key does nothing; its M acts on the recipe console, a screen, and the scanner's full view opens
+     * only with no screen open (#1507).
      */
-    private static final Set<Set<String>> SHARED_DEFAULTS =
-            Set.of(Set.of("key.deepcharter.catalogue.recipes", "key.deepcharter.line_slab"));
+    private static final Set<Set<String>> SHARED_DEFAULTS = Set.of(
+            Set.of("key.deepcharter.catalogue.recipes", "key.deepcharter.line_slab"),
+            Set.of("key.deepcharter.catalogue.materials", "key.deepcharter.scanner_view"));
 
     /**
      * #1712: no two keys of the mod default to the same key, unless the pair is in {@link #SHARED_DEFAULTS}: a clash

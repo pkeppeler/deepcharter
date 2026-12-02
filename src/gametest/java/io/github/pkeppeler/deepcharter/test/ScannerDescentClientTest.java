@@ -56,7 +56,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public class ScannerDescentClientTest implements FabricClientGameTest {
     private static final ScannerTuning TUNING = ScannerTuning.DEFAULT;
-    private static final int TIER = 1;
+    /** Tier 2: tier 1's 11 rows (#1507) hold one ruler label, and the ruler check needs two. */
+    private static final int TIER = 2;
+
     private static final ScanArea AREA = TUNING.area(TIER);
     /** Rows of stone above the pod's feet; past the scan's top, so no sky shows as the pod descends. */
     private static final int FILL_ABOVE = AREA.up() + 2;
