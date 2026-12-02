@@ -54,6 +54,7 @@ ColonyPhonographTest 1
 ColonyPlacementTest 2
 ColonyTest 7
 ColumnCostTest 1
+CompanyFurnaceTest 1
 CompanyRationsTest 2
 CompanyRecoveryTest 4
 CompanyRockBiteTest 17
