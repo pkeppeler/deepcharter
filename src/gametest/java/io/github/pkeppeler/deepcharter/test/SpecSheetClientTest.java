@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueFixtures;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -236,16 +237,18 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         require(
                 drill.contains("SPEED x2") && drill.contains("T2 $500") && drill.contains("SPEED x6"),
                 "the drill part reads tier 2 as SPEED x2 at $500 and tier 6 as SPEED x6, it draws " + drill);
-        // The scanner's figures are the area gameplay scans (ScannerTuning.area), 32 down at tier 1 and 1.5 times that
-        // at tier 2,
-        // not the tuning's raw 0.5 and 0.75.
+        // The scanner's figures are the area gameplay scans (ScannerTuning.area, #1507), not the tuning's raw value.
         List<String> scanner = textsOf(item("part_scanner"));
+        for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
+            String depth = ScannerTuning.DEFAULT.area(tier).down() + " DOWN";
+            require(
+                    scanner.contains(depth),
+                    "the scanner part reads tier %d as %s, it draws %s".formatted(tier, depth, scanner));
+        }
+        String tierOne = ScannerTuning.DEFAULT.area(1).down() + " DOWN";
         require(
-                scanner.contains("32 DOWN") && scanner.contains("48 DOWN") && scanner.contains("96 DOWN"),
-                "the scanner part reads 32, 48 and up to 96 DOWN, it draws " + scanner);
-        require(
-                textsOf(item("scanner_unit")).contains("32 DOWN"),
-                "the scanner unit fits as tier 1, 32 DOWN, it draws " + textsOf(item("scanner_unit")));
+                textsOf(item("scanner_unit")).contains(tierOne),
+                "the scanner unit fits as tier 1, " + tierOne + ", it draws " + textsOf(item("scanner_unit")));
         require(
                 textsOf(item("part_hull")).containsAll(List.of("100 HP", "300 HP")),
                 "a stock hull is 100 HP and tier 2 is 300, it draws " + textsOf(item("part_hull")));

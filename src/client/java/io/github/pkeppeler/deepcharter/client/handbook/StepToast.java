@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -33,9 +34,10 @@ import org.jspecify.annotations.Nullable;
  * it. Where the left column has no such place (a long step beside the navigator's sonar scope) it takes the right
  * column, where vanilla's toasts are, and slides in from the right edge there (#1075). On a GUI with no such place in
  * either column it draws nothing and its time does not run, until there is one or {@link
- * QuestMapTuning#toastWaitMillis} are up. While a transmission is on screen it waits too, without a limit, so the step
- * founding a charter completes shows after the Company's welcome, not under it (#1585). The toast manager still queues
- * it, times it and clears it.
+ * QuestMapTuning#toastWaitMillis} are up. While a transmission or the scanner's full view (#1507) is on screen it waits
+ * too, without a limit, so the step founding a charter completes shows after the Company's welcome, not under it
+ * (#1585), and a step done with the full view open shows once it closes. The toast manager still queues it, times it
+ * and clears it.
  */
 public final class StepToast implements Toast {
     private static final List<StepToast> PLACED = new ArrayList<>();
@@ -177,6 +179,14 @@ public final class StepToast implements Toast {
                 : Optional.empty();
     }
 
+    /**
+     * Whether the slip waits, without a limit: while a transmission is on screen, and while the scanner's full view
+     * covers the screen (#1507), so it shows once that closes.
+     */
+    private static boolean held() {
+        return TransmissionOverlay.active() || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen;
+    }
+
     @Override
     public Visibility getWantedVisibility() {
         return visibility;
@@ -186,7 +196,7 @@ public final class StepToast implements Toast {
     public void update(ToastManager manager, long fullyVisibleForMs) {
         QuestMapTuning q = QuestMapTuning.current();
         long now = Util.getMillis();
-        if (lastUpdateMillis >= 0 && TransmissionOverlay.active()) {
+        if (lastUpdateMillis >= 0 && held()) {
             heldMillis += now - lastUpdateMillis;
         } else if (lastUpdateMillis >= 0 && placement == null) {
             waitedMillis += now - lastUpdateMillis;
@@ -231,8 +241,7 @@ public final class StepToast implements Toast {
         List<HudKeepClear.Rect> avoid = HudKeepClear.rects(client, guiWidth, guiHeight);
         PLACED.removeIf(other -> other == this || other.placement().isEmpty());
         PLACED.forEach(other -> other.placement().ifPresent(avoid::add));
-        Optional<Placement> placed =
-                TransmissionOverlay.active() ? Optional.empty() : place(guiWidth, guiHeight, width(), height(), avoid);
+        Optional<Placement> placed = held() ? Optional.empty() : place(guiWidth, guiHeight, width(), height(), avoid);
         placement = placed.map(Placement::slip).orElse(null);
         inRightColumn = placed.map(Placement::right).orElse(false);
         placedAtMillis = Util.getMillis();

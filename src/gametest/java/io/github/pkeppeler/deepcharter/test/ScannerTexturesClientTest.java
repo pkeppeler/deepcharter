@@ -43,7 +43,8 @@ public class ScannerTexturesClientTest implements FabricClientGameTest {
             OreBlocks.of(OreType.SILVERIUM),
             OreBlocks.of(OreType.GOLDIUM));
 
-    private static final int FIRST = 1;
+    /** The row starts behind the pod: tier 1 reaches 6 each way (#1507), and the row and its stone are 8 cells. */
+    private static final int FIRST = -5;
     /** A plain vanilla stone cell after the row: the test packs restyle stone. */
     private static final int STONE_AHEAD = FIRST + BLOCKS.size();
 

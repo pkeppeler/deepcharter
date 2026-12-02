@@ -1,4 +1,21 @@
 {
   "deepcharter.scanner.title": "SCANNER MK %s",
-  "item.deepcharter.scanner_unit": "Scanner Unit"
+  "item.deepcharter.scanner_unit": "Scanner Unit",
+  "key.deepcharter.scanner_view": "Open or close the scanner's full view",
+  "screen.deepcharter.scanner_view.ahead": "%s M ahead",
+  "screen.deepcharter.scanner_view.at_pod": "at the pod",
+  "screen.deepcharter.scanner_view.behind": "%s M behind",
+  "screen.deepcharter.scanner_view.down": "%s M down",
+  "screen.deepcharter.scanner_view.gas": "Gas pocket",
+  "screen.deepcharter.scanner_view.heading": "%s · %s M each way, %s M up, %s M down",
+  "screen.deepcharter.scanner_view.hint": "Drag pans · Scroll zooms · %s centres · %s / Esc closes",
+  "screen.deepcharter.scanner_view.hover": "%s · %s",
+  "screen.deepcharter.scanner_view.lava": "Lava",
+  "screen.deepcharter.scanner_view.lava_near": "Lava beside the bore",
+  "screen.deepcharter.scanner_view.level": "level",
+  "screen.deepcharter.scanner_view.open": "Open space",
+  "screen.deepcharter.scanner_view.title": "Scanner full view",
+  "screen.deepcharter.scanner_view.up": "%s M up",
+  "screen.deepcharter.scanner_view.where": "%s, %s",
+  "screen.deepcharter.scanner_view.zoom": "Zoom: %s PX a block"
 }
