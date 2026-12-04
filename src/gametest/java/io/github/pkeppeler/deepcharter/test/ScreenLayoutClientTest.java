@@ -670,8 +670,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * {@code online} with the risk lines the outposts' two terminals draw under the header: the longest each can say, a whole shell short
-     * on every axis it is judged on, and, on the pump, an unattended hall with every risk (ADR 0135).
+     * {@code online} with the risk lines the outposts' two terminals draw under the header: the longest each can say, a
+     * whole shell short on every axis it is judged on, and, on the pump, an unattended hall with every risk (ADR 0135).
      */
     private static TerminalView riskyView(TerminalView online) {
         return new TerminalView(

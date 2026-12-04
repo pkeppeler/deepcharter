@@ -29,18 +29,18 @@ public final class Placements {
      * What the readout shows.
      *
      * @param verdict the one-word state
-     * @param reason  for a block that will not hold, why: the axes it falls short on, or that nothing is rated at this depth yet; for a
-     *                sheltered one, that a closed shell keeps it
+     * @param reason  for a block that will not hold, why: the axes it falls short on, or that nothing is rated at this
+     *                depth yet; for a sheltered one, that a closed shell keeps it
      */
     public record Readout(Verdict verdict, Optional<Component> reason) {}
 
     private Placements() {}
 
     /**
-     * The readout for {@code state} at a depth that asks {@code required} ({@link DepthRatings#requiredAt}): empty where the depth asks
-     * nothing. A block that would not hold on its own reads SHELTERED where {@code sheltered} says a closed shell that holds keeps every
-     * creature from it ({@link OutpostShell#sheltered}). {@code sheltered} is asked only for a block that would not hold, at a depth with
-     * rated material: it floods the cells round the spot.
+     * The readout for {@code state} at a depth that asks {@code required} ({@link DepthRatings#requiredAt}): empty
+     * where the depth asks nothing. A block that would not hold on its own reads SHELTERED where {@code sheltered} says
+     * a closed shell that holds keeps every creature from it ({@link OutpostShell#sheltered}). {@code sheltered} is
+     * asked only for a block that would not hold, at a depth with rated material: it floods the cells round the spot.
      */
     public static Optional<Readout> readout(Optional<Ratings> required, BlockState state, BooleanSupplier sheltered) {
         if (required.isPresent() && required.get().equals(Ratings.NONE)) {

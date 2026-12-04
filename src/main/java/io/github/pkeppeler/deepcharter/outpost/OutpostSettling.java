@@ -201,10 +201,10 @@ public final class OutpostSettling {
     }
 
     /**
-     * What the outpost has to lose, read from its loaded zone: what a creature can reach (ADR 0135), so storage a closed shell keeps out of
-     * reach is not counted. The flood that finds it is skipped while it cannot matter: the layer's Sleeper's rate is 0 and no container
-     * holds fuel or ore. A skipped survey's zeros mean "not surveyed", not "nothing exposed": with nothing stored and no Sleeper's visits,
-     * no family has anything to roll for.
+     * What the outpost has to lose, read from its loaded zone: what a creature can reach (ADR 0135), so storage a
+     * closed shell keeps out of reach is not counted. The flood that finds it is skipped while it cannot matter: the
+     * layer's Sleeper's rate is 0 and no container holds fuel or ore. A skipped survey's zeros mean "not surveyed", not
+     * "nothing exposed": with nothing stored and no Sleeper's visits, no family has anything to roll for.
      */
     private static Survey survey(
             ServerLevel level, Outpost outpost, BoundingBox zone, SettlingTuning tuning, Supplier<Shell> shells) {
@@ -224,23 +224,27 @@ public final class OutpostSettling {
                 shell.candidates().size());
     }
 
-    /** The shell of {@code outpost} in its loaded {@code zone}: what a creature outside reaches, and what of it a visit may break. */
+    /**
+     * The shell of {@code outpost} in its loaded {@code zone}: what a creature outside reaches, and what of it a visit
+     * may break.
+     */
     static Shell shell(ServerLevel level, Outpost outpost, BoundingBox zone) {
         return OutpostShell.survey(
                 Terrain.of(level), zone, ShellTuning.DEFAULT, breakable(DepthRatings.forLayer(outpost.layer())));
     }
 
     /**
-     * True when a depth that asks {@code required} (empty where nothing is rated) is held by {@code state}: it meets every axis. An empty
-     * {@code required} holds nothing.
+     * True when a depth that asks {@code required} (empty where nothing is rated) is held by {@code state}: it meets
+     * every axis. An empty {@code required} holds nothing.
      */
     public static boolean holds(BlockState state, Optional<Ratings> required) {
         return required.isPresent() && BlockRatings.of(state).meets(required.get());
     }
 
     /**
-     * What a visit may break at a depth that asks {@code required}: a block (not air or a fluid) that is not in {@link #NEVER_SETTLED} (the
-     * terminals, the heaps and the {@code #wild} blocks of the world) and that the depth does not hold.
+     * What a visit may break at a depth that asks {@code required}: a block (not air or a fluid) that is not in {@link
+     * #NEVER_SETTLED} (the terminals, the heaps and the {@code #wild} blocks of the world) and that the depth does not
+     * hold.
      */
     public static Predicate<BlockState> breakable(Optional<Ratings> required) {
         return state -> !state.isAir()

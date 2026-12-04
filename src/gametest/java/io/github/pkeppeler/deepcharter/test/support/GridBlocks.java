@@ -16,8 +16,9 @@ import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A block world in memory, for tests of a rule that reads blocks only (the shell's exposure, #1239): solid stone everywhere, with boxes and
- * single blocks cut into it. A later write wins, and a box costs one entry however large, so a cave of a million cells is cheap to state.
+ * A block world in memory, for tests of a rule that reads blocks only (the shell's exposure, #1239): solid stone
+ * everywhere, with boxes and single blocks cut into it. A later write wins, and a box costs one entry however large, so
+ * a cave of a million cells is cheap to state.
  */
 public final class GridBlocks implements BlockGetter {
     private record Fill(BoundingBox box, BlockState state) {}

@@ -40,9 +40,15 @@ public final class SettlingRooms {
 
     private static final int HALL_RADIUS = 4;
     private static final int HALL_HEIGHT = 5;
-    /** Rock is carved this high over the floor: the hall, its ceiling and a shaft of {@link #SHAFT_HEIGHT} over it, with a roof. */
+    /**
+     * Rock is carved this high over the floor: the hall, its ceiling and a shaft of {@link #SHAFT_HEIGHT} over it, with
+     * a roof.
+     */
     private static final int ROCK_HEIGHT = HALL_HEIGHT + 1 + ShellTuning.DEFAULT.openSpan() + 2;
-    /** The shaft of {@link #openToOutside}: one block more than a closed pocket may span, so that the hall's air is outside. */
+    /**
+     * The shaft of {@link #openToOutside}: one block more than a closed pocket may span, so that the hall's air is
+     * outside.
+     */
     private static final int SHAFT_HEIGHT = ShellTuning.DEFAULT.openSpan() + 1;
     /** How many columns apart two rooms are: more than a zone and its reach. */
     private static final int SPACING = 64;
@@ -106,8 +112,8 @@ public final class SettlingRooms {
     }
 
     /**
-     * As {@link #stageSealed}, with the hall open to the outside ({@link #openToOutside}): the room a visit can reach, which is what a
-     * test of what visits do needs.
+     * As {@link #stageSealed}, with the hall open to the outside ({@link #openToOutside}): the room a visit can reach,
+     * which is what a test of what visits do needs.
      */
     public static Room stage(GameTestHelper helper, int slot, CharterId charter) {
         Room room = stageSealed(helper, slot, charter);
@@ -116,9 +122,10 @@ public final class SettlingRooms {
     }
 
     /**
-     * Carves room number {@code slot} in layer 1 (its rock, a sealed dark hall, a barrel) for an outpost of {@code charter}. Nothing a visit
-     * can reach is in it: the hall's air is a room, so the Retained find no storage. Call from the test method; the room's chunks load as it
-     * is carved, and {@link #requireLoaded} waits until they are all there.
+     * Carves room number {@code slot} in layer 1 (its rock, a sealed dark hall, a barrel) for an outpost of {@code
+     * charter}. Nothing a visit can reach is in it: the hall's air is a room, so the Retained find no storage. Call
+     * from the test method; the room's chunks load as it is carved, and {@link #requireLoaded} waits until they are all
+     * there.
      */
     public static Room stageSealed(GameTestHelper helper, int slot, CharterId charter) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -144,8 +151,8 @@ public final class SettlingRooms {
     }
 
     /**
-     * Lines the room's walls and ceiling with {@code wall}, over the rock they were cut in, and puts the barrel back. Call from the test
-     * method, before {@link #openToOutside} and before the room's chunks are awaited.
+     * Lines the room's walls and ceiling with {@code wall}, over the rock they were cut in, and puts the barrel back.
+     * Call from the test method, before {@link #openToOutside} and before the room's chunks are awaited.
      */
     public static void lineShell(Room room, BlockState wall) {
         BlockPos floor = room.floor();
@@ -163,9 +170,9 @@ public final class SettlingRooms {
     }
 
     /**
-     * Cuts a 1 by 1 shaft up from the middle of the room's ceiling, one block taller than a closed pocket may span, so that the hall's air
-     * joins an outside (ADR 0135). The room's rock is carved to hold it, and {@link RoomCarver} seals its shell before it cuts. Call from
-     * the test method, as {@link #stageSealed} is.
+     * Cuts a 1 by 1 shaft up from the middle of the room's ceiling, one block taller than a closed pocket may span, so
+     * that the hall's air joins an outside (ADR 0135). The room's rock is carved to hold it, and {@link RoomCarver}
+     * seals its shell before it cuts. Call from the test method, as {@link #stageSealed} is.
      */
     public static void openToOutside(Room room) {
         BlockPos from = room.floor().offset(0, HALL_HEIGHT + 1, 0);
@@ -173,9 +180,10 @@ public final class SettlingRooms {
     }
 
     /**
-     * The clicked floor block of a shaft bottom in layer 1, in solid stone with a 2 by 2 shaft up from it, where the outpost kit
-     * works, at column {@code x}. The shaft is taller than a closed pocket may span, so the kit's hall is open to the outside through its
-     * hatch, as at the bottom of a real pod shaft (ADR 0135). Call from the test method.
+     * The clicked floor block of a shaft bottom in layer 1, in solid stone with a 2 by 2 shaft up from it, where the
+     * outpost kit works, at column {@code x}. The shaft is taller than a closed pocket may span, so the kit's hall is
+     * open to the outside through its hatch, as at the bottom of a real pod shaft (ADR 0135). Call from the test
+     * method.
      */
     public static BlockPos kitFloor(ServerLevel level, int x) {
         BlockPos floor =

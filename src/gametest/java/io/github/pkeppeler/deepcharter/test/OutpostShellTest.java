@@ -38,9 +38,9 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * Server GameTests for the shell's exposure rule (#1239, #926 slice A, ADR 0135): which blocks of an outpost a creature can reach. The rule
- * reads blocks only, so most cases run on {@link GridBlocks}, a block world in memory, and need no chunk; the survey of a real room in the
- * rock is {@code OutpostSettlingTest}'s.
+ * Server GameTests for the shell's exposure rule (#1239, #926 slice A, ADR 0135): which blocks of an outpost a creature
+ * can reach. The rule reads blocks only, so most cases run on {@link GridBlocks}, a block world in memory, and need no
+ * chunk; the survey of a real room in the rock is {@code OutpostSettlingTest}'s.
  */
 public class OutpostShellTest {
     private static final BlockPos CENTRE = BlockPos.ZERO;
@@ -54,7 +54,10 @@ public class OutpostShellTest {
     /** The hall's zone, as away settling surveys it. */
     private static final BoundingBox ZONE = OutpostSettling.zone(OUTPOST, SettlingTuning.DEFAULT);
 
-    /** Stalk planks, which layer 3 does not hold. A method, not a field: Fabric loads this class before the mod registers its blocks. */
+    /**
+     * Stalk planks, which layer 3 does not hold. A method, not a field: Fabric loads this class before the mod
+     * registers its blocks.
+     */
     private static BlockState planks() {
         return block("stalk_planks").defaultBlockState();
     }

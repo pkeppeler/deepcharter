@@ -33,11 +33,11 @@ import net.minecraft.world.level.block.state.BlockState;
  * Evidence scenario "outpost-shell" for #1239 (ADR 0135): the shell's exposure rule as a player reads it.
  *
  * <ol>
- *   <li>A kit hall in layer 1 at the bottom of a shaft taller than a room may be: the pump's unattended line counts the hatch's gaps.
- *   <li>The hatch closed with slag brick: the line reads SEALED AND QUIET.
- *   <li>A sealed pocket of layer 3's rock: slag brick in hand reads HOLDS HERE, and a plank, which layer 3 does not hold, SHELTERED.
- *   <li>The pocket opened to a shaft over the span: the plank reads WILL NOT HOLD UNATTENDED.
- *   <li>The same view with an empty hand, which draws no placement readout.
+ * <li>A kit hall in layer 1 at the bottom of a shaft taller than a room may be: the pump's unattended line counts the
+ * hatch's gaps. <li>The hatch closed with slag brick: the line reads SEALED AND QUIET. <li>A sealed pocket of layer 3's
+ * rock: slag brick in hand reads HOLDS HERE, and a plank, which layer 3 does not hold, SHELTERED. <li>The pocket opened
+ * to a shaft over the span: the plank reads WILL NOT HOLD UNATTENDED. <li>The same view with an empty hand, which draws
+ * no placement readout.
  * </ol>
  */
 public class OutpostShellScenario extends EvidenceScenario {
@@ -46,9 +46,15 @@ public class OutpostShellScenario extends EvidenceScenario {
     private static final int TYPING_FRAMES = 45;
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
-    /** The kit's shaft reaches this far over the floor: past a room's span with the hall under it, so the hall is open to the outside. */
+    /**
+     * The kit's shaft reaches this far over the floor: past a room's span with the hall under it, so the hall is open
+     * to the outside.
+     */
     private static final int SHAFT_TOP = 46;
-    /** The row of the kit hall's ceiling over its floor, and the hatch's reach from the middle: the kit leaves a 5 by 5 hole. */
+    /**
+     * The row of the kit hall's ceiling over its floor, and the hatch's reach from the middle: the kit leaves a 5 by 5
+     * hole.
+     */
     private static final int HATCH_ROW = 6;
 
     private static final int HATCH = 2;
@@ -171,7 +177,10 @@ public class OutpostShellScenario extends EvidenceScenario {
         hold(context);
     }
 
-    /** Clears the transmissions and toasts, and waits until the client holds the chunks round the player and has drawn what is in view. */
+    /**
+     * Clears the transmissions and toasts, and waits until the client holds the chunks round the player and has drawn
+     * what is in view.
+     */
     private static void settle(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();

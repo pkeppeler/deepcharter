@@ -19,9 +19,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * What a Sleeper's visit breaks (ADR 0072, 0079, 0135): a few blocks of the outpost's zone that the depth does not rate, that a creature can
- * reach, and that are not in {@code deepcharter:never_settled} ({@link OutpostShell} finds them). A storage block spills what it holds, and its own item, into a salvage heap
- * ({@link SalvageHeaps}); any other block is removed and drops nothing, so a visit never litters the hall with items.
+ * What a Sleeper's visit breaks (ADR 0072, 0079, 0135): a few blocks of the outpost's zone that the depth does not
+ * rate, that a creature can reach, and that are not in {@code deepcharter:never_settled} ({@link OutpostShell} finds
+ * them). A storage block spills what it holds, and its own item, into a salvage heap ({@link SalvageHeaps}); any other
+ * block is removed and drops nothing, so a visit never litters the hall with items.
  */
 public final class VisitBreaks {
     /** What a run of visits broke: what was lost by block, the heaps made, and the box round every cell changed. */
@@ -30,9 +31,10 @@ public final class VisitBreaks {
     private VisitBreaks() {}
 
     /**
-     * Meets {@code visits} Sleeper's visits: each breaks up to {@code maxBlocks} of the shell's candidates, picked at random. A storage
-     * block spills into a heap; any other becomes air and the shell learns of it ({@link Shell#opened}), so what the break lays bare is a
-     * candidate for the next pick. A cell a visit broke is not picked again. Returns what was lost and where.
+     * Meets {@code visits} Sleeper's visits: each breaks up to {@code maxBlocks} of the shell's candidates, picked at
+     * random. A storage block spills into a heap; any other becomes air and the shell learns of it ({@link
+     * Shell#opened}), so what the break lays bare is a candidate for the next pick. A cell a visit broke is not picked
+     * again. Returns what was lost and where.
      */
     public static Broken apply(ServerLevel level, Shell shell, int visits, int maxBlocks, RandomSource random) {
         Map<Identifier, Integer> lost = new LinkedHashMap<>();

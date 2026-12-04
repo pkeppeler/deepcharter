@@ -41,12 +41,12 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The placement readout (#989, ADR 0072): while the player holds a block and aims at a block, it says above the hotbar
- * whether that block would hold where it would be placed, HOLDS HERE, SHELTERED (inside a closed shell that holds, ADR 0135) or
- * WILL NOT HOLD UNATTENDED, and for the last two why.
- * What it says is {@link Placements}'; it stands above the block readout of the aimed block ({@code BlockReadoutHud}),
- * over the room of its two lines, in that readout's colours and scale ({@code theme/readout.json}), and fades in and
- * out as the block readout does ({@link ReadoutFade}). Nothing shows where the depth asks nothing (the surface, and for
- * now layers 1 and 2), and none shows while the HUD is hidden (F1), a screen is open or the player spectates.
+ * whether that block would hold where it would be placed, HOLDS HERE, SHELTERED (inside a closed shell that holds, ADR
+ * 0135) or WILL NOT HOLD UNATTENDED, and for the last two why. What it says is {@link Placements}'; it stands above the
+ * block readout of the aimed block ({@code BlockReadoutHud}), over the room of its two lines, in that readout's colours
+ * and scale ({@code theme/readout.json}), and fades in and out as the block readout does ({@link ReadoutFade}). Nothing
+ * shows where the depth asks nothing (the surface, and for now layers 1 and 2), and none shows while the HUD is hidden
+ * (F1), a screen is open or the player spectates.
  */
 public final class PlacementReadoutHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "placement_readout");
@@ -55,7 +55,10 @@ public final class PlacementReadoutHud {
     private static final int MIN_ALPHA = 4;
     /** How long one answer of {@link #sheltered} stands for its spot, in ticks. */
     private static final int SHELTER_TICKS = 20;
-    /** The fewest ticks between two floods, whatever the spot, so a crosshair swept across a wall floods a few spots, not one a tick. */
+    /**
+     * The fewest ticks between two floods, whatever the spot, so a crosshair swept across a wall floods a few spots,
+     * not one a tick.
+     */
     private static final int FLOOD_GAP_TICKS = 4;
     /** How many spots' answers are kept: the crosshair coming back to a spot it just left does not flood again. */
     private static final int SHELTER_SPOTS = 16;
@@ -143,10 +146,10 @@ public final class PlacementReadoutHud {
     }
 
     /**
-     * Whether a block put at {@code at} would be sheltered. A spot is flooded at most once a second, and no flood follows another within
-     * {@link #FLOOD_GAP_TICKS}: the answer changes only when a block nearby does, and a flood is up to 4,097 cells read on the client
-     * thread. A spot never asked about, met while floods are held back, reads not sheltered until its flood runs: the readout never
-     * promises a shelter it has not checked.
+     * Whether a block put at {@code at} would be sheltered. A spot is flooded at most once a second, and no flood
+     * follows another within {@link #FLOOD_GAP_TICKS}: the answer changes only when a block nearby does, and a flood is
+     * up to 4,097 cells read on the client thread. A spot never asked about, met while floods are held back, reads not
+     * sheltered until its flood runs: the readout never promises a shelter it has not checked.
      */
     private static boolean sheltered(Level level, BlockPos at, Optional<Ratings> required) {
         if (level != shelterLevel) {

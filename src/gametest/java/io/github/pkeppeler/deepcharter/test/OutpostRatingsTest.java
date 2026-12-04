@@ -218,8 +218,9 @@ public class OutpostRatingsTest {
     }
 
     /**
-     * A block that would not hold on its own reads SHELTERED when it would stand inside a closed shell that does hold: the rule of ADR 0135.
-     * What shelters is {@code OutpostShellTest}'s; here the words, and that a holding block never asks.
+     * A block that would not hold on its own reads SHELTERED when it would stand inside a closed shell that does hold:
+     * the rule of ADR 0135. What shelters is {@code OutpostShellTest}'s; here the words, and that a holding block never
+     * asks.
      */
     @GameTest
     public void aBlockThatWouldNotHoldReadsShelteredInsideAClosedShell(GameTestHelper helper) {

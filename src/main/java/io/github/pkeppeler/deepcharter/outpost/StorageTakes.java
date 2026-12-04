@@ -29,8 +29,8 @@ final class StorageTakes {
     private StorageTakes() {}
 
     /**
-     * The storage block entities in {@code zone} whose chunk is loaded and that {@code reaches} says a creature can reach (the Retained
-     * take only what a creature can walk up to, ADR 0135), in position order.
+     * The storage block entities in {@code zone} whose chunk is loaded and that {@code reaches} says a creature can
+     * reach (the Retained take only what a creature can walk up to, ADR 0135), in position order.
      */
     static List<Container> storage(ServerLevel level, BoundingBox zone, Predicate<BlockPos> reaches) {
         return OutpostSettling.blockEntities(level, zone).stream()
@@ -57,8 +57,9 @@ final class StorageTakes {
     }
 
     /**
-     * Takes up to {@code maxItems} items of {@code wanted} from the zone's reachable storage, those that sort first by {@code first} (ties in
-     * container order from a random first container). Shrinks the stacks and marks each container changed. Returns what was taken, by item.
+     * Takes up to {@code maxItems} items of {@code wanted} from the zone's reachable storage, those that sort first by
+     * {@code first} (ties in container order from a random first container). Shrinks the stacks and marks each
+     * container changed. Returns what was taken, by item.
      */
     static Map<Item, Integer> take(
             ServerLevel level,

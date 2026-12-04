@@ -20,11 +20,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The unattended risk line of an outpost's terminals (ADR 0135): what a creature would find if everyone left now. Green "SEALED AND
- * QUIET" when the shell exposes nothing, has no gap and the hall is lit; otherwise, in amber, how many blocks a visit could break or reach,
- * how many cells of the hall's shell are open onto the outside, and whether the hall is dark. It stands on the hall's fuel pump only: the
- * ore processor beside it has no room under its header for a second line. Any player who opens the pump sees it, as the suit's risk line
- * ({@code OutpostRisks}).
+ * The unattended risk line of an outpost's terminals (ADR 0135): what a creature would find if everyone left now. Green
+ * "SEALED AND QUIET" when the shell exposes nothing, has no gap and the hall is lit; otherwise, in amber, how many
+ * blocks a visit could break or reach, how many cells of the hall's shell are open onto the outside, and whether the
+ * hall is dark. It stands on the hall's fuel pump only: the ore processor beside it has no room under its header for a
+ * second line. Any player who opens the pump sees it, as the suit's risk line ({@code OutpostRisks}).
  */
 public final class OutpostRiskNotices {
     /** The highest count the line spells out: past it, "999+", so the line keeps its width on the pump's screen. */
@@ -65,7 +65,10 @@ public final class OutpostRiskNotices {
                 .orElse(List.of());
     }
 
-    /** What a creature would find at {@code outpost} now, surveyed as away settling surveys it; empty while its zone is not all loaded. */
+    /**
+     * What a creature would find at {@code outpost} now, surveyed as away settling surveys it; empty while its zone is
+     * not all loaded.
+     */
     public static Optional<Unattended> unattended(ServerLevel level, Outpost outpost) {
         BoundingBox zone = OutpostSettling.zone(outpost, SettlingTuning.DEFAULT);
         if (!OutpostSettling.isLoaded(level, zone)) {
@@ -80,9 +83,9 @@ public final class OutpostRiskNotices {
     }
 
     /**
-     * The line for {@code unattended}: sealed and quiet, marked good, or the risks in one amber line, each with what to do about it. Until
-     * #1005 sets the Sleeper's rate, only the Retained act on it (they take reached storage from a dark hall); the exposed count also
-     * warns of the visits that will break blocks.
+     * The line for {@code unattended}: sealed and quiet, marked good, or the risks in one amber line, each with what to
+     * do about it. Until #1005 sets the Sleeper's rate, only the Retained act on it (they take reached storage from a
+     * dark hall); the exposed count also warns of the visits that will break blocks.
      */
     public static List<Component> lines(Unattended unattended) {
         if (unattended.sealed()) {
@@ -106,7 +109,10 @@ public final class OutpostRiskNotices {
         return List.of(Component.translatable("notice.deepcharter.outpost.unattended.risk", joined));
     }
 
-    /** {@code key} with {@code count}: its {@code .one} form for one, and over {@link #MOST_COUNTED} as that number and a plus. */
+    /**
+     * {@code key} with {@code count}: its {@code .one} form for one, and over {@link #MOST_COUNTED} as that number and
+     * a plus.
+     */
     private static Component counted(String key, int count) {
         if (count == 1) {
             return Component.translatable(key + ".one");

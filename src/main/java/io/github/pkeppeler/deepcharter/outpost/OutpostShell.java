@@ -25,29 +25,31 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The shell's exposure rule (ADR 0135, which fills ADR 0072's "open space reachable from outside"): which blocks of an outpost a creature
- * can reach.
+ * The shell's exposure rule (ADR 0135, which fills ADR 0072's "open space reachable from outside"): which blocks of an
+ * outpost a creature can reach.
  *
  * <ul>
- *   <li>A cell is <em>open</em> when a creature can stand in it: air, a fluid, anything with no collision, or a door, trapdoor or gate
- *       whose {@code open} property is set.
- *   <li>A face-connected pocket of open cells is <em>outside</em> when it spans more than {@link ShellTuning#openSpan} blocks on any axis,
- *       holds more than {@link ShellTuning#pocketCap} cells, or reaches a chunk that is not loaded (nothing is known of it). Any other
- *       pocket is a room.
- *   <li>A block is <em>reached</em> when it is outside itself or has a face on an outside cell. A visit breaks only reached blocks, and the
- *       Retained take only from reached storage.
+ * <li>A cell is <em>open</em> when a creature can stand in it: air, a fluid, anything with no collision, or a door,
+ * trapdoor or gate whose {@code open} property is set. <li>A face-connected pocket of open cells is <em>outside</em>
+ * when it spans more than {@link ShellTuning#openSpan} blocks on any axis, holds more than {@link
+ * ShellTuning#pocketCap} cells, or reaches a chunk that is not loaded (nothing is known of it). Any other pocket is a
+ * room. <li>A block is <em>reached</em> when it is outside itself or has a face on an outside cell. A visit breaks only
+ * reached blocks, and the Retained take only from reached storage.
  * </ul>
  *
- * A closed door is a block like any other: rated, it is shell; unrated, it stops reach but is itself a candidate. The rule reads blocks
- * only ({@link Terrain}), never loads a chunk, and floods a pocket at most once per survey: a flood stops as soon as its pocket is known to
- * be outside, so a cave next to the zone costs one capped flood, not the cave.
+ * A closed door is a block like any other: rated, it is shell; unrated, it stops reach but is itself a candidate. The
+ * rule reads blocks only ({@link Terrain}), never loads a chunk, and floods a pocket at most once per survey: a flood
+ * stops as soon as its pocket is known to be outside, so a cave next to the zone costs one capped flood, not the cave.
  */
 public final class OutpostShell {
     private static final Direction[] FACES = Direction.values();
 
     private OutpostShell() {}
 
-    /** What the rule reads: the blocks, and which chunks are loaded (by {@link ChunkPos#pack}; an unloaded chunk is outside). */
+    /**
+     * What the rule reads: the blocks, and which chunks are loaded (by {@link ChunkPos#pack}; an unloaded chunk is
+     * outside).
+     */
     public record Terrain(BlockGetter blocks, LongPredicate chunkLoaded) {
         /** The blocks of {@code level}, with its loaded chunks. Never loads one. */
         public static Terrain of(Level level) {
@@ -63,8 +65,8 @@ public final class OutpostShell {
     }
 
     /**
-     * A survey of a zone: what is outside, and which of the zone's blocks a visit may break. Learns of a block a visit broke through
-     * {@link #opened}, so a visit that breaks several blocks reflows only what each break changed.
+     * A survey of a zone: what is outside, and which of the zone's blocks a visit may break. Learns of a block a visit
+     * broke through {@link #opened}, so a visit that breaks several blocks reflows only what each break changed.
      */
     public static final class Shell {
         private final Terrain terrain;
@@ -117,7 +119,10 @@ public final class OutpostShell {
             return list;
         }
 
-        /** How many cells of {@code outpost}'s hall shell (walls, floor and ceiling, the kit's hatch included) are open onto the outside. */
+        /**
+         * How many cells of {@code outpost}'s hall shell (walls, floor and ceiling, the kit's hatch included) are open
+         * onto the outside.
+         */
         public int gaps(Outpost outpost) {
             BlockPos centre = outpost.centre();
             int edge = OutpostBuilder.EDGE;
@@ -137,9 +142,10 @@ public final class OutpostShell {
         }
 
         /**
-         * Learns that the block at {@code pos} changed (a visit broke it, or spilled it into a heap): reads it again and, if it is open now,
-         * joins it to its neighbours' pockets. The rooms it touched are flooded again; what is outside stays outside, since opening a cell
-         * only ever grows a pocket. Afterwards the shell answers as a fresh survey of the world would.
+         * Learns that the block at {@code pos} changed (a visit broke it, or spilled it into a heap): reads it again
+         * and, if it is open now, joins it to its neighbours' pockets. The rooms it touched are flooded again; what is
+         * outside stays outside, since opening a cell only ever grows a pocket. Afterwards the shell answers as a fresh
+         * survey of the world would.
          */
         public void opened(BlockPos at) {
             long pos = at.asLong();
@@ -310,17 +316,18 @@ public final class OutpostShell {
     }
 
     /**
-     * Surveys {@code zone}: which of its blocks {@code breakable} lets a visit break and a creature reaches. Floods only the pockets next to
-     * a breakable block (and those {@link Shell#isOutside} is later asked about).
+     * Surveys {@code zone}: which of its blocks {@code breakable} lets a visit break and a creature reaches. Floods
+     * only the pockets next to a breakable block (and those {@link Shell#isOutside} is later asked about).
      */
     public static Shell survey(Terrain terrain, BoundingBox zone, ShellTuning tuning, Predicate<BlockState> breakable) {
         return new Shell(terrain, zone, tuning, breakable);
     }
 
     /**
-     * True when a block placed at {@code at} would be out of every creature's reach for good: the cells round it that a creature could
-     * stand in or break through ({@code breakable}) make a closed pocket, walled by blocks that hold (or the world's own rock). This is
-     * SHELTERED in the placement readout. A spot whose pocket reaches a chunk that is not loaded is not promised.
+     * True when a block placed at {@code at} would be out of every creature's reach for good: the cells round it that a
+     * creature could stand in or break through ({@code breakable}) make a closed pocket, walled by blocks that hold (or
+     * the world's own rock). This is SHELTERED in the placement readout. A spot whose pocket reaches a chunk that is
+     * not loaded is not promised.
      */
     public static boolean sheltered(Terrain terrain, BlockPos at, Predicate<BlockState> breakable, ShellTuning tuning) {
         long start = at.asLong();
@@ -359,15 +366,18 @@ public final class OutpostShell {
     }
 
     /**
-     * True for a door, trapdoor or fence gate, whose {@code open} property says whether a creature can pass. A barrel has the property too,
-     * while a player looks into it, and stays a block.
+     * True for a door, trapdoor or fence gate, whose {@code open} property says whether a creature can pass. A barrel
+     * has the property too, while a player looks into it, and stays a block.
      */
     private static boolean isPassage(BlockState state) {
         return state.hasProperty(BlockStateProperties.OPEN)
                 && (state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS) || state.is(BlockTags.FENCE_GATES));
     }
 
-    /** True when a creature can stand in {@code state} at {@code pos}: air, a fluid, no collision, or a door, trapdoor or gate left open. */
+    /**
+     * True when a creature can stand in {@code state} at {@code pos}: air, a fluid, no collision, or a door, trapdoor
+     * or gate left open.
+     */
     static boolean isOpen(BlockGetter blocks, BlockPos pos, BlockState state) {
         if (isPassage(state)) {
             return state.getValue(BlockStateProperties.OPEN);

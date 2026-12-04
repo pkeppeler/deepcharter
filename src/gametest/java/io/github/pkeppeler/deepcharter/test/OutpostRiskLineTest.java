@@ -264,8 +264,8 @@ public class OutpostRiskLineTest {
     }
 
     /**
-     * The unattended line (ADR 0135): sealed and quiet is good news, anything else names each risk and its fix in one amber line, in the
-     * order exposed, gaps, dark, with singular forms for one and the exposed count capped at 999+.
+     * The unattended line (ADR 0135): sealed and quiet is good news, anything else names each risk and its fix in one
+     * amber line, in the order exposed, gaps, dark, with singular forms for one and the exposed count capped at 999+.
      */
     @GameTest
     public void theUnattendedLineIsSealedAndQuietOrNamesEachRisk(GameTestHelper helper) {

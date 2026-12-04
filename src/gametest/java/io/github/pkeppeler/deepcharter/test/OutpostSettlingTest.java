@@ -298,7 +298,10 @@ public class OutpostSettlingTest {
                 .thenSucceed();
     }
 
-    /** The Retained come for what they can walk up to: fuel in a hall whose air is a room is out of reach, and the same hall opened loses it. */
+    /**
+     * The Retained come for what they can walk up to: fuel in a hall whose air is a room is out of reach, and the same
+     * hall opened loses it.
+     */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
     public void aClosedShellKeepsTheRetainedOutOfStorageAndAnOpenedOneDoesNot(GameTestHelper helper) {
         Room sealed = SettlingRooms.stageSealed(helper, 20, SettlingRooms.nobody());
@@ -332,8 +335,8 @@ public class OutpostSettlingTest {
     }
 
     /**
-     * The terminal's unattended risk line counts what a creature would find: a sealed dark hall exposes nothing and has no gap, and the same
-     * hall with a shaft over the span has one gap (the shaft) and its barrel exposed.
+     * The terminal's unattended risk line counts what a creature would find: a sealed dark hall exposes nothing and has
+     * no gap, and the same hall with a shaft over the span has one gap (the shaft) and its barrel exposed.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
     public void theUnattendedLineCountsWhatACreatureWouldFind(GameTestHelper helper) {
@@ -755,7 +758,10 @@ public class OutpostSettlingTest {
                 .thenSucceed();
     }
 
-    /** The shell of {@code zone}, whose candidates are the blocks {@code holds} does not hold, bar the ones no visit ever touches. */
+    /**
+     * The shell of {@code zone}, whose candidates are the blocks {@code holds} does not hold, bar the ones no visit
+     * ever touches.
+     */
     private static Shell shell(ServerLevel level, BoundingBox zone, Predicate<BlockState> holds) {
         return OutpostShell.survey(
                 Terrain.of(level),
