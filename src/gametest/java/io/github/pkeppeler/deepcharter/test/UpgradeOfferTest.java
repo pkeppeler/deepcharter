@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -360,6 +362,47 @@ public class UpgradeOfferTest {
                     line,
                     shown);
         }
+    }
+
+    /**
+     * #1028: the passive listener's one tier is a row for sale, not a crafted unit's lock, and its line reads how far
+     * it hears in metres. On a pod with no navigator seat (a Mole) the track offers nothing and says why.
+     */
+    @GameTest
+    public void thePassiveListenerIsSoldAtTierOneToAPodWithANavigatorSeat(GameTestHelper helper) {
+        List<UpgradeView.Slot> slots = Arrays.stream(ComponentTrack.values())
+                .map(each -> new UpgradeView.Slot(each, 0, 0))
+                .toList();
+        TrackOffer prospector = TrackOffer.of(
+                new UpgradeView.Pod("PROSPECTOR-0001", Chassis.PROSPECTOR.tierCap(), false, true, slots),
+                ComponentTrack.LISTENER);
+        if (prospector.lock() != TrackOffer.Lock.NONE
+                || prospector.rows().size() != 1
+                || prospector.rows().getFirst().tier() != 1
+                || !prospector.rows().getFirst().forSale()) {
+            throw failure(helper, "a Prospector is offered tier 1 of the listener for sale, got %s", prospector.rows());
+        }
+        String line = prospector.nextLine().orElseThrow().getString();
+        String expected = "TIER 1  HEARS MOVEMENT WITHIN " + ListeningTuning.DEFAULT.rangeBlocks() + " M";
+        if (!line.equals(expected)) {
+            throw failure(helper, "the listener's line should read '%s', got '%s'", expected, line);
+        }
+        TrackOffer mole = TrackOffer.of(
+                new UpgradeView.Pod("MOLE-0001", Chassis.MOLE.tierCap(), false, false, slots), ComponentTrack.LISTENER);
+        if (mole.takes() || !mole.rows().isEmpty() || mole.lockLine().isPresent()) {
+            throw failure(helper, "a Mole takes no listener, got rows %s", mole.rows());
+        }
+        String why = mole.nextLine().orElseThrow().getString();
+        if (!why.equals(Component.translatable("screen.deepcharter.upgrade.no_navigator_seat")
+                .getString())) {
+            throw failure(helper, "a Mole's listener should say it needs a navigator seat, got '%s'", why);
+        }
+        if (Chassis.MOLE.takes(ComponentTrack.LISTENER)
+                || !Chassis.PROSPECTOR.takes(ComponentTrack.LISTENER)
+                || Chassis.TUG.takes(ComponentTrack.LISTENER)) {
+            throw failure(helper, "only a chassis with a navigator seat takes the listener");
+        }
+        helper.succeed();
     }
 
     /**

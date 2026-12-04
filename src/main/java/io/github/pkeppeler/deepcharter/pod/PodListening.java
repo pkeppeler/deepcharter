@@ -82,14 +82,10 @@ public final class PodListening {
         if (!(pod.level() instanceof ServerLevel level)) {
             return;
         }
-        ListeningTuning tuning = ListeningTuning.DEFAULT;
+        Optional<State> read = Versioned.readable(pod, STATE);
         long now = level.getGameTime();
         // Pods listen on different ticks, by their id, so a colony of them does not all query on one.
-        if (Math.floorMod(now + pod.getId(), tuning.intervalTicks()) != 0) {
-            return;
-        }
-        Optional<State> read = Versioned.readable(pod, STATE);
-        if (read.isEmpty()) {
+        if (read.isEmpty() || Math.floorMod(now + pod.getId(), ListeningTuning.DEFAULT.intervalTicks()) != 0) {
             return;
         }
         List<HeardContact> before = read.get().heard();

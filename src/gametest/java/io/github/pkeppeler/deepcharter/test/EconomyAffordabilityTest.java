@@ -255,6 +255,44 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
+    /**
+     * The passive listener (#1028) is a layer 3 buy, and the navigator's, so it is priced against the run of the pod that
+     * has the seat: at least this many layer 2 runs of a Prospector with tier 3 parts, so it is a layer 3 price and not
+     * a layer 1 one, and at most the other, so the counterplay to Drifters, Listeners and the Hush is bought on reaching
+     * layer 3, not saved for.
+     */
+    private static final double LISTENER_RUNS_MIN = 1.0;
+
+    private static final double LISTENER_RUNS_MAX = 2.0;
+
+    @GameTest
+    public void thePassiveListenerCostsALayerThreePriceInProspectorRuns(GameTestHelper helper) {
+        Run prospector = EarlyRunModel.run(
+                Chassis.PROSPECTOR,
+                Zone.load("upper_levels"),
+                EarlyRunModel.mole(3, 3, 3),
+                EarlyRunModel.layerOneBlocks(),
+                0f);
+        long price = UpgradeTuning.DEFAULT.price(ComponentTrack.LISTENER, 1);
+        double runs = price / prospector.net();
+        LOGGER.info(
+                "[economy] passive listener ${}: {} Prospector layer 2 runs of ${}",
+                price,
+                String.format("%.2f", runs),
+                Math.round(prospector.net()));
+        if (runs < LISTENER_RUNS_MIN || runs > LISTENER_RUNS_MAX) {
+            throw failure(
+                    helper,
+                    "the passive listener costs $%d, %.2f Prospector layer 2 runs of $%.0f; the band is %.1f to %.1f",
+                    price,
+                    runs,
+                    prospector.net(),
+                    LISTENER_RUNS_MIN,
+                    LISTENER_RUNS_MAX);
+        }
+        helper.succeed();
+    }
+
     /** The suit tracks' tiers 1 and 2 are bought in at most this many layer 2 runs of a Mole with tier 2 parts, as the runs that fund them. */
     private static final int SUIT_TIER_ONE_RUNS = 2;
 
