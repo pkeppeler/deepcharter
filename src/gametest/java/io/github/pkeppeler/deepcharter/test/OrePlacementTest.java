@@ -148,7 +148,7 @@ public class OrePlacementTest {
     /** A zone holds at most this many sale ores (#1685, ADR 0143), Cicatrium counted. */
     private static final int WINDOW_MAX = 7;
 
-    /** From this zone down (Shift Change, the first with enough of the ladder above it), a zone holds at least this many. */
+    /** From this zone down (Shift Change, the first with enough of the ladder above it), a zone holds at least this. */
     private static final int WINDOW_MIN = 6;
 
     private static final int WINDOW_MIN_FROM_ZONE = 4;
@@ -1035,7 +1035,7 @@ public class OrePlacementTest {
         return below / 2;
     }
 
-    /** The original's chance for its ore of {@code tier} on one tile of the zone, as the comment on {@link #oreChance} says. */
+    /** The original's chance for its ore of {@code tier} on one tile of the zone, as {@link #oreChance} says. */
     private static double originalChance(int tier, int zone) {
         double sum = 0;
         int rows = 0;
