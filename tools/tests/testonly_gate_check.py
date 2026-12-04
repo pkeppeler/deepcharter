@@ -223,6 +223,10 @@ public class Kept implements Runnable {
         return 2;
     }
 
+    public int storedUnused() {
+        return 5;
+    }
+
     public int viaSupplier() {
         return 3;
     }
@@ -237,6 +241,8 @@ public class Kept implements Runnable {
         readOnce();
         int read = readOnce();
         bothDiscard();
+        // Stored and never used is still a read: the gate looks for a pop, not for a later use of the local.
+        int unused = storedUnused();
         java.util.function.IntSupplier supplier = this::viaSupplier;
         markedReturn();
     }
@@ -259,7 +265,7 @@ GREEN_USES = """
         fx.Kept kept = new fx.Kept();
         kept.run();
         kept.bothDiscard();
-        total += kept.readOnce() + kept.viaSupplier() + kept.markedReturn();
+        total += kept.readOnce() + kept.viaSupplier() + kept.markedReturn() + kept.storedUnused();
 """
 # Mod files that hold the members the gate must report.
 MOD_RED = {
@@ -334,10 +340,23 @@ public class Placer implements Runnable {
         return 7L;
     }
 
+    public int inLambda() {
+        return 8;
+    }
+
+    // test-seam:
+    public int bareSeam() {
+        return 9;
+    }
+
     @Override
     public void run() {
         placeBar();
         wideValue();
+        // A lambda's body is a method of this class: the call there discards the value as well.
+        Runnable later = () -> inLambda();
+        later.run();
+        bareSeam();
     }
 }
 """,
@@ -373,6 +392,7 @@ RED_USES = """
         fx.Placer placer = new fx.Placer();
         placer.run();
         total += placer.placeBar().map(String::length).orElse(0) + (int) placer.wideValue();
+        total += placer.inLambda() + placer.bareSeam();
 """
 
 # One class per apostrophe placement, so each case is red or green on its own: the old lexer lost its place at the first apostrophe
@@ -422,8 +442,10 @@ RED = [
 ]
 # (file, declaration text, how the gate names it): methods whose value only the test reads
 RETURNS = [
-    ("fx/Placer.java", "public java.util.Optional<String> placeBar()", "Placer.placeBar()"),
-    ("fx/Placer.java", "public long wideValue()", "Placer.wideValue()"),
+    ("fx/Placer.java", "public java.util.Optional<String> placeBar()", "Placer.placeBar()", ""),
+    ("fx/Placer.java", "public long wideValue()", "Placer.wideValue()", ""),
+    ("fx/Placer.java", "public int inLambda()", "Placer.inLambda()", ""),
+    ("fx/Placer.java", "public int bareSeam()", "Placer.bareSeam()", BARE),
 ]
 RED += [
     (f"fx/Q{name}.java", "public int m()" if member == "m()" else "public String f", f"Q{name}.{member}", f"fx.Q{name}#{member}", "")
@@ -483,8 +505,8 @@ class Tree:
     def expected(self) -> set[str]:
         return {f"mod/{file}:{self.line(file, text)} {label} is referenced only from src/gametest (first: ModTest){extra}"
                 for file, text, label, _, extra in RED} | {
-            f"mod/{file}:{self.line(file, text)} {label} returns a value only src/gametest reads; production discards it (first: ModTest)"
-            for file, text, label in RETURNS}
+            f"mod/{file}:{self.line(file, text)} {label} returns a value only src/gametest reads; production discards it (first: ModTest){extra}"
+            for file, text, label, extra in RETURNS}
 
 
 def findings(done: subprocess.CompletedProcess[str]) -> set[str]:

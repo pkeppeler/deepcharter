@@ -4,10 +4,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Puts ore in a pod's hold the way the drill does, through {@link PodCargo#tryAdd}, and says whether it went in, read
- * from the slots the hold holds: a test checks what the hold kept, not a value production never reads.
- */
+/** Puts ore in a pod's hold through {@link PodCargo#tryAdd}, and says whether it went in, read from the hold's slots. */
 public final class HoldLoads {
     private HoldLoads() {}
 

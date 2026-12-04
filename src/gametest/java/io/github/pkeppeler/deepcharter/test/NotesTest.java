@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.handbook.NotesData;
 import io.github.pkeppeler.deepcharter.handbook.NotesSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.OpenNotePayload;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -47,6 +48,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,6 +65,9 @@ public class NotesTest {
     private static final Identifier FIRST = Notes.id(1);
     private static final Identifier SECOND = Notes.id(2);
     private static final BlockPos BLOCK = new BlockPos(1, 1, 1);
+    private static final String NOTE_USE = "deepcharter.handbook.note.use.";
+    /** Ticks for a mock to read the overlay lines the server sent it. */
+    private static final int MESSAGE_TICKS = 3;
 
     private static String uniqueName() {
         return "Notes " + UUID.randomUUID().toString().substring(0, 8);
@@ -228,8 +233,10 @@ public class NotesTest {
     @GameTest
     public void theNoteBlockOpensTheNoteForEveryResultThatHasOne(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        ServerPlayer director = MockPlayers.join(helper, "Director").player();
-        ServerPlayer loner = MockPlayers.join(helper, "Loner").player();
+        MockPlayer directorMock = MockPlayers.join(helper, "Director");
+        MockPlayer lonerMock = MockPlayers.join(helper, "Loner");
+        ServerPlayer director = directorMock.player();
+        ServerPlayer loner = lonerMock.player();
         found(helper, server, director);
         List<Identifier> opened = new ArrayList<>();
 
@@ -254,7 +261,31 @@ public class NotesTest {
         if (opened.size() != 3 || !notesOf(server, director).equals(filed)) {
             throw failure(helper, "a blank page opens and files nothing: opened %s", opened);
         }
-        helper.succeed();
+        // The overlay lines travel as packets, which a mock records on its next tick.
+        helper.startSequence()
+                .thenIdle(MESSAGE_TICKS)
+                .thenExecute(() -> {
+                    expectTold(helper, directorMock, List.of("found", "already_found", "unknown"));
+                    expectTold(helper, lonerMock, List.of("no_charter"));
+                })
+                .thenSucceed();
+    }
+
+    /** The Note block's lines {@code mock} was told, in order: the result of each use. */
+    private static void expectTold(GameTestHelper helper, MockPlayer mock, List<String> results) {
+        List<String> told = mock.actionBarMessages().stream()
+                .map(line -> line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
+                .filter(key -> key.startsWith(NOTE_USE))
+                .map(key -> key.substring(NOTE_USE.length()))
+                .toList();
+        if (!told.equals(results)) {
+            throw failure(
+                    helper,
+                    "%s should be told %s, was told %s",
+                    mock.player().getName().getString(),
+                    results,
+                    told);
+        }
     }
 
     @GameTest

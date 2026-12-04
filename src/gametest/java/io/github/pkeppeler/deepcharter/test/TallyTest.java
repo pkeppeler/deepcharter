@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TallyTimings;
@@ -150,11 +151,9 @@ public class TallyTest {
                 // The dear ore goes in first: the sample is the cheapest, not the oldest.
                 pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
-                }
-                if (pod.cargo().count(OreType.IRONIUM) != ORES) {
-                    throw failure(
-                            helper, "the bay took %s of %s ironium", pod.cargo().count(OreType.IRONIUM), ORES);
+                    if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
+                        throw failure(helper, "the bay took no ore number %s", i);
+                    }
                 }
                 holder.teleportTo(level, pod.position(), 90f, 0f);
                 if (!holder.player().startRiding(pod)) {

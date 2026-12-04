@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -267,11 +268,13 @@ public class PodStatsTest {
     }
 
     private static int fill(PodEntity pod, ItemStack ore, int attempts) {
-        int before = pod.cargo().occupied();
+        int held = 0;
         for (int i = 0; i < attempts; i++) {
-            pod.cargo().tryAdd(pod, ore);
+            if (HoldLoads.add(pod, ore)) {
+                held++;
+            }
         }
-        return pod.cargo().occupied() - before;
+        return held;
     }
 
     @GameTest

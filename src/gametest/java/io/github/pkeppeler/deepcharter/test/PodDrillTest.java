@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
@@ -569,10 +570,9 @@ public class PodDrillTest {
         int slots = PodTuning.DEFAULT.cargo().slots();
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-full", SPRINT, pod -> {
             for (int i = 0; i < slots; i++) {
-                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.BRONZIUM));
-            }
-            if (pod.cargo().occupied() != slots) {
-                throw failure(helper, "filled %d of %d slots", pod.cargo().occupied(), slots);
+                if (!HoldLoads.add(pod, OreRegistry.stack(OreType.BRONZIUM))) {
+                    throw failure(helper, "could not fill slot %d of %d", i, slots);
+                }
             }
         });
         TestTicks.each(helper, () -> {

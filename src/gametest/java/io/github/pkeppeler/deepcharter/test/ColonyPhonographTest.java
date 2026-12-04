@@ -211,10 +211,15 @@ public class ColonyPhonographTest {
             });
             pinned(level, 32 * period + midnight, () -> {
                 expect(helper, autoPlays(level, phonograph, roll(true)), "the next night did not start it");
+                // A start over the playback would move the rack on to the next recording.
+                Optional<Recording> going = phonograph.playing();
+                ColonyPhonograph.autoPlay(level, phonograph, roll(true));
                 expect(
                         helper,
-                        !autoPlays(level, phonograph, roll(true)),
-                        "it started on top of a playback that was going");
+                        phonograph.playing().equals(going),
+                        "it started on top of a playback that was going: %s, then %s",
+                        going,
+                        phonograph.playing());
                 phonograph.stop();
             });
             pinned(level, 33 * period, () -> {

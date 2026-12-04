@@ -326,6 +326,18 @@ public class WreckTest {
                 .count();
     }
 
+    /** Fails unless {@code mock} was told once that salvage moved {@code stacks} stacks. */
+    private static void expectSalvaged(GameTestHelper helper, MockPlayer mock, int stacks) {
+        List<List<Object>> told = mock.chatMessages().stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.wreck.salvage.success"))
+                .map(message -> List.of(((TranslatableContents) message.getContents()).getArgs()))
+                .toList();
+        if (!told.equals(List.of(List.of(stacks)))) {
+            throw failure(helper, "salvage should tell the player it moved %d stacks, told %s", stacks, told);
+        }
+    }
+
     /** Runs {@code check} after the mocks have read the chat the wreck sent, then cleans up. */
     private static void afterReports(GameTestHelper helper, PodEntity pod, List<MockPlayer> mocks, Runnable check) {
         helper.runAfterDelay(3, () -> {
@@ -873,12 +885,13 @@ public class WreckTest {
             if (!pod.cargo().entries().isEmpty()) {
                 throw failure(helper, "the bay should be empty");
             }
-            helper.succeed();
-        } finally {
+        } catch (RuntimeException e) {
             mock.leave();
             pod.discard();
             clearFloor(helper);
+            throw e;
         }
+        afterReports(helper, pod, List.of(mock), () -> expectSalvaged(helper, mock, 2));
     }
 
     @GameTest
@@ -899,12 +912,13 @@ public class WreckTest {
                         torches,
                         pod.cargo().occupied());
             }
-            helper.succeed();
-        } finally {
+        } catch (RuntimeException e) {
             mock.leave();
             pod.discard();
             clearFloor(helper);
+            throw e;
         }
+        afterReports(helper, pod, List.of(mock), () -> expectSalvaged(helper, mock, 2));
     }
 
     @GameTest

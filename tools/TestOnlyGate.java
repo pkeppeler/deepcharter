@@ -58,7 +58,11 @@ import java.util.zip.ZipFile;
  *
  * <p>A method that returns a value fails the same way when production calls it only to discard the value (every production call is
  * followed by a {@code pop}) and a test reads it: the return value is the test-only member (#1795). A method handle (a lambda or method
- * reference) counts as a read, since the functional interface may use the value.
+ * reference) counts as a read, since the functional interface may use the value. A result stored in a local and never used
+ * ({@code int x = m();}) counts as a read too: the scan looks for the pop, not for later uses of the local. A call in a lambda's
+ * body is a call from the lambda's class, so a lambda that discards the value discards it in production. Labels and line
+ * numbers between the call and its pop are stepped over, though javac puts none there (multi-line calls, if, try and
+ * loops all pop straight after the call).
  *
  * <p>A deliberate, permanent seam ends its declaration line, or sits in the block of comment lines just above (palantir wraps a long comment onto more lines), with {@code // test-seam: <reason>};
  * the reason is required. The marker binds to the exact declaration: the same name in another class of the file, or another overload,
