@@ -4,11 +4,11 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
-import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -66,7 +66,7 @@ public class FindScannerScenario extends EvidenceScenario {
                             server,
                             FINDS[i][0],
                             FINDS[i][1],
-                            FindRegistry.block(kinds[i]).in(rock));
+                            FindBlocks.of(kinds[i]).in(rock));
                 }
                 context.waitTicks(SETTLE_TICKS);
                 fullView(context, tier);

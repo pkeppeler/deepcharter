@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
-import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -20,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
@@ -245,9 +245,9 @@ final class TextureTestWorld {
     void buildFindWalls() {
         serverDo(server -> {
             for (FindKind kind : FindKind.values()) {
-                ServerLevel level = TestLayers.level(server, kind.layer());
+                ServerLevel level = TestLayers.level(server, FindBlocks.layerOf(kind));
                 // Halfway down the kind's own layer, so the wall is that layer's rock.
-                LayerChain.Band band = TestLayers.band(server, kind.layer());
+                LayerChain.Band band = TestLayers.band(server, FindBlocks.layerOf(kind));
                 BlockPos room = new BlockPos(2600, band.minY() + band.height() / 2, 2690);
                 findRooms.put(kind, room);
                 List<OreType> near = Objects.requireNonNull(FIND_NEIGHBOURS.get(kind), "every kind has neighbours");
@@ -257,7 +257,7 @@ final class TextureTestWorld {
                         3,
                         Map.of(
                                 new BlockPos(1, 2, 0), OreBlocks.of(near.get(0)),
-                                new BlockPos(0, 2, 0), FindRegistry.block(kind),
+                                new BlockPos(0, 2, 0), FindBlocks.of(kind),
                                 new BlockPos(-1, 2, 0), OreBlocks.of(near.get(1))));
                 level.setBlock(room.offset(0, 2, WALL - 2), lamp(LAMP), Block.UPDATE_ALL);
             }
@@ -269,7 +269,7 @@ final class TextureTestWorld {
         for (FindKind kind : FindKind.values()) {
             Vec3 find = Vec3.atBottomCenterOf(Objects.requireNonNull(findRooms.get(kind), "built first"))
                     .add(0, 2.5, WALL);
-            view(kind.layer(), find.add(0, 0, -2.4), find, 40);
+            view(FindBlocks.layerOf(kind), find.add(0, 0, -2.4), find, 40);
             still(variant + "-find-" + kind.name().toLowerCase(Locale.ROOT));
         }
     }

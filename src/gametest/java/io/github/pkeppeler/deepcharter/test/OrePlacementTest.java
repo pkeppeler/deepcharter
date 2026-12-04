@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks.At;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
@@ -349,15 +350,15 @@ public class OrePlacementTest {
                 Census counted = sample[zone];
                 int finds = 0;
                 for (FindKind kind : FindKind.values()) {
-                    int count = counted.of(FindRegistry.block(kind));
-                    if (kind.layer() != layer && count > 0) {
+                    int count = counted.of(FindBlocks.of(kind));
+                    if (FindBlocks.layerOf(kind) != layer && count > 0) {
                         throw failure(
                                 helper,
                                 "%s holds %d %s finds, a kind of layer %d",
                                 ZONE_NAMES[zone],
                                 count,
                                 kind,
-                                kind.layer());
+                                FindBlocks.layerOf(kind));
                     }
                     finds += count;
                 }

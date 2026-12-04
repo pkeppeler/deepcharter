@@ -116,6 +116,24 @@ def write(path: Path, body) -> None:
     path.write_text(json.dumps(body))
 
 
+def ore_colours(layer: dict, palette: recipe.Palette, where: str) -> set:
+    """The colours an ore layer draws as ore, which alone may reach the block edge: a cluster's or seam's ramp, and a shape's ramp,
+    its rust and its dark rim (a vein's underside)."""
+    if layer["op"] in ("cluster", "seams"):
+        return set(palette.ramp(layer["ramp"], where))
+    if layer["op"] in ore_shapes.SHAPES:
+        extra = [palette.colour(layer["dark"], where)] + ([palette.colour(layer["rust"], where)] if "rust" in layer else [])
+        return set(palette.ramp(layer["ramp"], where)) | set(extra)
+    return set()
+
+
+def fleck_colours(layer: dict, palette: recipe.Palette, where: str) -> set:
+    """The colours of an ore layer a player sees as ore against the rock: its ramp but the darkest shade, which is the rim."""
+    if layer["op"] in ("cluster", "seams") or layer["op"] in ore_shapes.SHAPES:
+        return set(palette.ramp(layer["ramp"], where)[1:])
+    return set()
+
+
 class TexturePacksTest(unittest.TestCase):
     def test_every_variant_pack_is_complete_and_holds_nothing_unused(self):
         variants = texgen.variants()
@@ -210,7 +228,7 @@ class TexturePacksTest(unittest.TestCase):
             for block in body["blocks"]:
                 flecks = [p for index in range(body["textures"]) for p in pixels(f"{block}_overlay_{index}")
                           if p[3] == 255 and p in {colour for layer in shipped.book.recipes[f"block/{block}_overlay_{index}"].layers
-                                                   for colour in recipe.fleck_colours(layer, shipped.book.palette, block)}]
+                                                   for colour in fleck_colours(layer, shipped.book.palette, block)}]
                 with self.subTest(block=block, host=host):
                     self.assertTrue(flecks)
                     if (block, rock) in NEVER_HOSTED:
@@ -242,7 +260,7 @@ class TexturePacksTest(unittest.TestCase):
                 name = f"block/{block}_overlay_{index}"
                 image = pngio.decode((shipped.out / f"{name}.png").read_bytes())
                 colours = {colour for layer in shipped.book.recipes[name].layers
-                           for colour in recipe.fleck_colours(layer, shipped.book.palette, block)}
+                           for colour in fleck_colours(layer, shipped.book.palette, block)}
                 flecks += [p for p in (tuple(image.pixels[at:at + 4]) for at in range(0, len(image.pixels), 4))
                            if p[3] == 255 and p in colours]
             return tuple(sum(p[channel] for p in flecks) / len(flecks) for channel in range(3))
@@ -277,7 +295,7 @@ class TexturePacksTest(unittest.TestCase):
             for key in keys or target.keys:
                 with self.subTest(variant=name, texture=key):
                     ore = {colour for layer in target.book.recipes[key].layers
-                           for colour in recipe.ore_colours(layer, target.book.palette, key)}
+                           for colour in ore_colours(layer, target.book.palette, key)}
                     self.assertTrue(ore, "the overlay draws no ore")
                     image = pngio.decode((target.out / f"{key}.png").read_bytes())
                     size = image.width
