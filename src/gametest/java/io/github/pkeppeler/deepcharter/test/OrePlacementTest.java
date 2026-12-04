@@ -334,7 +334,7 @@ public class OrePlacementTest {
 
     private static final double FINDS_PER_REACH_MAX = 1.5;
 
-    /** The most of a run's finds its own straight bore may cross: a find is a detour, not on the way (mechanics.md). */
+    /** The most of a run's reach its 2 x 2 bore may take: the share of evenly spread finds crossed (mechanics.md). */
     private static final double BORE_SHARE_MAX = 0.10;
 
     /** The pod's bore: its 2 x 2 footprint, one slab a row. */
@@ -391,7 +391,7 @@ public class OrePlacementTest {
                         String.format("%.3f", perBore),
                         String.format("%.3f", boreShare));
                 if (boreShare > BORE_SHARE_MAX) {
-                    off.add("%s: a run's bore crosses %.3f of its reach's finds, over %.2f (mechanics.md says 2 to 4%%)"
+                    off.add("%s: a run's bore crosses %.3f of its reach's finds, over %.2f"
                             .formatted(ZONE_NAMES[zone], boreShare, BORE_SHARE_MAX));
                 }
                 if (perReach < FINDS_PER_REACH_MIN || perReach > FINDS_PER_REACH_MAX) {
