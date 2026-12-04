@@ -59,6 +59,7 @@ test_texture_sheet_untracked.py 8
 test_unused_check.py 5
 test_vorbis_guard.py 1
 build-audio-pack.test.sh 3
+branch-sweep.test.sh 3
 ci-client-needed.test.sh 1
 ci-evidence-comment.test.sh 1
 ci-gradle-resolve-gate.test.sh 1
@@ -74,7 +75,7 @@ gametest.test.sh 1
 gradle-worktree-isolation.test.sh 21
 handoff.test.sh 1
 install-ffmpeg.test.sh 1
-merge-batch.test.sh 18
+merge-batch.test.sh 20
 merge-pr.test.sh 50
 merge-queue.test.sh 6
 no-bedrock-literal.test.sh 1
@@ -91,5 +92,5 @@ py.test.sh 1
 readme-tour.test.sh 1
 record-evidence.test.sh 2
 server-test-lock.test.sh 31
-session-start.test.sh 19
+session-start.test.sh 40
 sound-evidence.test.sh 3

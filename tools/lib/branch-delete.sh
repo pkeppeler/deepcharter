@@ -15,7 +15,10 @@ branches_left=()
 _bd_say() { if declare -F say >/dev/null; then say "$*"; else echo "$*"; fi; }
 
 # _bd_why <git push output>: the line that says why, not git's closing "failed to push some refs".
-_bd_why() { grep -m1 -E 'remote: |rejected|fatal:|error: (unable|src refspec)' <<<"$1" || tail -n 1 <<<"$1"; }
+# The remote's own words first: a push.negotiate warning can print its own "fatal:" line ahead of them.
+_bd_why() {
+  grep -m1 '^remote: ' <<<"$1" || grep -m1 -E 'rejected|error: (unable|src refspec)|fatal:' <<<"$1" || tail -n 1 <<<"$1"
+}
 
 # delete_remote_branch <branch> [<expected tip sha>]: with a sha, the branch is deleted only while its tip is still
 # that sha (a lease), so a push since the caller read it is kept. Returns 0 always.
