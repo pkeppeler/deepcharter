@@ -67,6 +67,10 @@ case "$path" in
     [[ ${ISSUES_MODE:-} != fail ]] || exit 1
     [[ $path == *page=1 ]] || exit 0
     if [[ -n ${OPEN_ISSUES_JSON-} ]]; then printf '%s\n' "$OPEN_ISSUES_JSON" | jq -r "$jq"; else printf '%b\n' "${OPEN_ISSUES_OUT-}"; fi ;;
+  *commits\?sha=main*)
+    # The newest landed batch: BATCH_OUT canned ("<date> #<n>"), or BATCH_JSON through the hook's filter.
+    [[ ${BATCH_MODE:-} != fail ]] || exit 1
+    if [[ -n ${BATCH_JSON-} ]]; then printf '%s\n' "$BATCH_JSON" | jq -r "$jq"; else printf '%s\n' "${BATCH_OUT-}"; fi ;;
   */commits/*)
     # A draft's head commit date: COMMIT_DATE_<sha>; COMMIT_SLOW=<sha> hangs.
     sha=${path##*/}
@@ -328,14 +332,13 @@ out=$(export "${draft_env[@]}"; COMMIT_SLOW=d41 SESSION_START_DRAFT_BUDGET=2 LIM
 check "stale draft: a hung read stops at the shared deadline" yes "$([[ $((SECONDS - start)) -lt 10 ]] && echo yes || echo no)"
 check "stale draft: the hung one and those after it are noted" yes "$(has '(draft #42: its last push was not read)')"
 
-# Stale handoff: the Updated date against the newest merged batch (the merged read's "batch" line, never printed).
-batch_line='batch 2026-12-02T00:40:01Z #1847\n#1847 Batch: #1841'
-stale() { out=$(LIMITS_JSON='{}' MERGED_OUT="$(printf '%b' "$batch_line")" HANDOFF_OUT=$'#14\n'"$1" run_hook); }
+# Stale handoff: the Updated date against the newest landed batch, read from main's "Regenerate roadmap after batch
+# #N" commits (a batch lands by fast-forward push, so its PR's merged_at is null; #1862 cycle 1).
+stale() { out=$(LIMITS_JSON='{}' BATCH_OUT='2026-12-02T00:40:01Z #1847' HANDOFF_OUT=$'#14\n'"$1" run_hook); }
 stale '**Updated:** 2026-11-26 13:05 UTC by x'
 check "stale handoff: an older day is stale" yes "$(has 'STALE HANDOFF')"
-check "stale handoff: the line names the batch and the tool" yes "$(has 'is older than the newest merged batch, #1847 (2026-12-02 00:40 UTC); rewrite it with tools/handoff.sh')"
+check "stale handoff: the line names the batch and the tool" yes "$(has 'is older than the newest landed batch, #1847 (2026-12-02 00:40 UTC); rewrite it with tools/handoff.sh')"
 check "stale handoff: the line is one line" 1 "$(grep -c 'STALE HANDOFF' <<<"$out")"
-check "stale handoff: the batch line is not in the merged list" no "$(has 'batch 2026-12-02')"
 stale '**Updated:** 2026-12-02 00:39 UTC'
 check "stale handoff: a minute before the batch is stale" yes "$(has 'STALE HANDOFF')"
 stale '**Updated:** 2026-12-02 00:41 UTC'
@@ -344,16 +347,21 @@ stale '**Updated:** 2026-12-02'
 check "stale handoff: the batch's own day without a time is current" no "$(has 'STALE HANDOFF')"
 stale 'no date here'
 check "stale handoff: an unreadable date is noted" yes "$(has 'could not read the handoff')"
-out=$(LIMITS_JSON='{}' MERGED_OUT='#1 x' HANDOFF_OUT=$'#14\n**Updated:** 2020-01-01' run_hook)
-check "stale handoff: no merged batch, no line" no "$(has 'STALE HANDOFF')"
+out=$(LIMITS_JSON='{}' BATCH_OUT='' HANDOFF_OUT=$'#14\n**Updated:** 2020-01-01' run_hook)
+check "stale handoff: no landed batch, no line" no "$(has 'STALE HANDOFF')"
+out=$(LIMITS_JSON='{}' BATCH_MODE=fail HANDOFF_OUT=$'#14\n**Updated:** 2020-01-01' run_hook)
+check "stale handoff: a failed read prints no line" no "$(has 'STALE HANDOFF')"
 if only_with_jq "newest batch filter"; then
-  batches='[{"number":5,"title":"Batch: #3","head":{"ref":"batch/A"},"merged_at":"2026-12-01T00:00:00Z"},
-{"number":6,"title":"Newer, not a batch","head":{"ref":"6-x"},"merged_at":"2026-12-03T00:00:00Z"},
-{"number":4,"title":"Batch: #2","head":{"ref":"batch/B"},"merged_at":"2026-11-20T00:00:00Z"},
-{"number":7,"title":"Closed batch","head":{"ref":"batch/C"},"merged_at":null}]'
-  out=$(LIMITS_JSON='{}' CLOSED_JSON="$batches" HANDOFF_OUT=$'#14\n**Updated:** 2026-11-30 10:00 UTC' run_hook)
-  check "the filter takes the newest merged batch, not the newest PR" yes "$(has 'newest merged batch, #5 (2026-12-01')"
-  check "the filter still lists the merged PRs" yes "$(has '#6 Newer, not a batch')"
+  # Red fixture: the newest batch PR closed with merged_at null (a fast-forward landing). Its roadmap commit on main
+  # still makes the handoff stale; the merged-PR list plays no part.
+  closed_batch='[{"number":9,"title":"Batch: #8","head":{"ref":"batch/D"},"merged_at":null}]'
+  commits='[{"commit":{"message":"Some PR (#8)","committer":{"date":"2026-12-03T10:00:00Z"}}},
+{"commit":{"message":"Regenerate roadmap after batch #9\n\nbody","committer":{"date":"2026-12-03T09:00:00Z"}}},
+{"commit":{"message":"Regenerate roadmap after batch #5","committer":{"date":"2026-12-01T00:00:00Z"}}}]'
+  out=$(LIMITS_JSON='{}' CLOSED_JSON="$closed_batch" BATCH_JSON="$commits" HANDOFF_OUT=$'#14\n**Updated:** 2026-12-02 10:00 UTC' run_hook)
+  check "a batch whose PR has merged_at null still makes the handoff stale" yes "$(has 'newest landed batch, #9 (2026-12-03 09:00 UTC)')"
+  out=$(LIMITS_JSON='{}' BATCH_JSON='[{"commit":{"message":"Some PR (#8)","committer":{"date":"2026-12-03T10:00:00Z"}}}]' HANDOFF_OUT=$'#14\n**Updated:** 2020-01-01' run_hook)
+  check "no roadmap commit in main's last 100, no line" no "$(has 'STALE HANDOFF')"
 fi
 
 # The whole hook keeps inside its 60 s timeout with every slow read hung at once (the reads run in parallel).

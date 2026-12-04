@@ -87,12 +87,14 @@ on_main "Regenerate roadmap after batch #50"
 on_main "Landed seventeen's successor (#99)"
 git -C "$repo" push -q origin main 2>/dev/null
 s14=$(branch 14-on-main main) # its tip is main's head: on main
+git -C "$repo" push -q -f origin "$s14:refs/heads/batch/fresh" 2>/dev/null # cut from main, its PR not open yet
 git -C "$repo" push -q -f origin "$s14:refs/heads/main" 2>/dev/null
 git -C "$repo" checkout -q main
 git -C "$repo" fetch -q origin
 
-pr() { # pr <number> <ref> <sha> <state> [<merged_at>]
-  printf '{"number":%s,"state":"%s","head":{"ref":"%s","sha":"%s"},"merged_at":%s}' "$1" "$4" "$2" "$3" "${5:-null}"
+pr() { # pr <number> <ref> <sha> <state> [<merged_at>] [<head repo>]
+  printf '{"number":%s,"state":"%s","head":{"ref":"%s","sha":"%s","repo":{"full_name":"%s"}},"merged_at":%s}' \
+    "$1" "$4" "$2" "$3" "${6:-pkeppeler/deepcharter}" "${5:-null}"
 }
 # Page 1 is 100 filler PRs, so the fixtures sit on page 2: the tool must read past a full page.
 {
@@ -103,7 +105,8 @@ pr() { # pr <number> <ref> <sha> <state> [<merged_at>]
 cat >"$ST/pulls.2" <<EOF
 [$(pr 10 10-landed "$s10" closed), $(pr 11 11-moved "$s11a" closed), $(pr 12 12-open-pr "$s12" open),
  $(pr 13 13-open-issue "$s13" closed), $(pr 15 15-merged "$s15" closed '"2026-12-01T00:00:00Z"'),
- $(pr 17 17-superseded "$s17" closed), $(pr 50 batch/A "$sA" closed), $(pr 51 batch/B "$sB" closed)]
+ $(pr 17 17-superseded "$s17" closed), $(pr 50 batch/A "$sA" closed), $(pr 51 batch/B "$sB" closed),
+ $(pr 60 16-no-pr "$s16" closed '"2026-12-01T00:00:00Z"' someone/fork)]
 EOF
 echo '[{"number":13},{"number":98},{"number":16,"pull_request":{}}]' >"$ST/issues.1"
 
@@ -115,7 +118,7 @@ printed "dry: a branch with an open PR is kept" '`12-open-pr`: open PR #12'
 printed "dry: a branch whose issue is open is kept, though its PR landed" '`13-open-issue`: issue #13 is open'
 printed "dry: a tip on main is deleted" '`14-on-main`: the tip is on main'
 printed "dry: a PR GitHub merged is landed" '`15-merged`: PR #15 landed'
-printed "dry: no PR and off main is kept" '`16-no-pr`: no PR, and the tip is not on main'
+printed "dry: no PR and off main is kept (a fork's merged PR of the same name is not ours)" '`16-no-pr`: no PR, and the tip is not on main'
 printed "dry: a PR closed without landing keeps its branch" '`17-superseded`: PR #17 closed without landing'
 printed "dry: a landed batch is deleted" '`batch/A`: PR #50 landed'
 printed "dry: a retired batch at its PR's head is deleted" '`batch/B`: batch PR #51 closed without landing'
@@ -123,8 +126,9 @@ printed "dry: a batch branch with no PR is kept" '`batch/probe`: batch branch wi
 printed "dry: main is protected" '`main`: protected'
 printed "dry: pr-media is protected" '`pr-media`: protected'
 printed "dry: renovate/* is protected" '`renovate/x`: protected'
+printed "dry: a fresh branch on main with no PR is kept" '`batch/fresh`: no PR, tip on main, may be new'
 printed "dry: the delete list has its count" '### Delete (5)'
-printed "dry: the keep list has its count" '### Keep (9)'
+printed "dry: the keep list has its count" '### Keep (10)'
 printed "dry: it says nothing was deleted" 'Dry run: nothing deleted'
 kept "dry: 10-landed is still on the origin" 10-landed
 kept "dry: batch/A is still on the origin" batch/A
@@ -132,7 +136,7 @@ kept "dry: batch/A is still on the origin" batch/A
 # --- --delete: deletes exactly the planned branches, keeps the rest ---
 out=$(bash "$repo/tools/branch-sweep.sh" --delete 2>&1)
 for b in 10-landed 14-on-main 15-merged batch/A batch/B; do gone "delete: $b is deleted" "$b"; done
-for b in 11-moved 12-open-pr 13-open-issue 16-no-pr 17-superseded batch/probe main pr-media renovate/x; do
+for b in 11-moved 12-open-pr 13-open-issue 16-no-pr 17-superseded batch/probe batch/fresh main pr-media renovate/x; do
   kept "delete: $b is kept" "$b"
 done
 printed "delete: the summary counts" 'sweep: deleted 5, already gone 0, left 0'
@@ -148,6 +152,10 @@ kept "lib: the leased branch stays" 16-no-pr
 out=$(delete_remote_branch 10-landed 2>&1)
 # git may answer "remote ref does not exist" or succeed for an absent branch: either way no warning.
 printed "lib: an absent branch is fine" "branch 10-landed"
+not_printed "lib: and is not a warning" "warning"
+# A leased delete of an absent branch is refused as stale info by git: it is "already gone", not "tip moved".
+out=$(delete_remote_branch 10-landed "$s10" 2>&1)
+printed "lib: a leased delete of an absent branch is already gone" "branch 10-landed is already gone"
 not_printed "lib: and is not a warning" "warning"
 # A pre-receive hook refuses every delete: the REST fallback runs, behind a read of the tip.
 cat >"$work/origin.git/hooks/pre-receive" <<'HOOK'

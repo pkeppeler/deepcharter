@@ -12,7 +12,8 @@ A branch is deleted only when its work is on main and nothing still owns it:
 - never `main`, `pr-media` or `renovate/*`, a branch with an open PR, or an `<issue>-<slug>` branch whose issue is open;
 - a PR from it landed (its number is in a main subject as `(#N)`, a main subject says `Regenerate roadmap after batch
   #N`, or GitHub has it merged) and the tip is still that PR's head, which `refs/pull/<n>/head` keeps reachable;
-- or its tip is an ancestor of origin/main;
+- or its tip is an ancestor of origin/main and a PR from it landed or its `<issue>-` prefix names an issue that is not
+  open (a fresh branch cut from main, such as a batch before its PR opens, has nothing yet and is kept);
 - or it is a `batch/*` branch whose batch PR closed without landing (the batch tool retires those and meant to delete
   them, but the cloud proxy refused the REST delete) and its tip is still that PR's head.
 Everything else is kept, with the reason.
@@ -85,11 +86,13 @@ def decide(branch, tip, prs, landed, open_issues, tip_on_main):
     for p in done:
         if p["head"]["sha"] == tip:
             return "delete", f"PR #{p['number']} landed; the tip is its head"
-    if tip_on_main:
+    if tip_on_main and (done or m):
         return "delete", "the tip is on main"
     if done:
         p = done[0]
         return "keep", f"PR #{p['number']} landed, but the tip {tip[:9]} is past its head {p['head']['sha'][:9]}"
+    if tip_on_main:
+        return "keep", "no PR, tip on main, may be new"
     if branch.startswith("batch/"):
         for p in prs:
             if p["head"]["sha"] == tip:
@@ -105,7 +108,9 @@ def main():
     landed = landed_numbers()
     by_head = {}
     for p in gh_pages(f"repos/{REPO}/pulls?state=all"):
-        by_head.setdefault(p["head"]["ref"], []).append(p)
+        # A fork's PR can share a branch name with ours: only this repo's heads count (a deleted fork's repo is null).
+        if ((p["head"].get("repo") or {}).get("full_name")) == REPO:
+            by_head.setdefault(p["head"]["ref"], []).append(p)
     open_issues = {i["number"] for i in gh_pages(f"repos/{REPO}/issues?state=open") if "pull_request" not in i}
     for branch in sorted(branches):
         tip = branches[branch]

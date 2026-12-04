@@ -37,11 +37,13 @@ T=8 bg limits t gh api "repos/$R/interaction-limits"
 bg handoff t gh api "repos/$R/issues?labels=handoff&state=open&per_page=100" \
   --jq '[.[] | select(has("pull_request") | not)] | if length == 0 then empty else .[0] | "#\(.number)\n\(.body)" end'
 bg adrs t gh api "repos/$R/contents/docs/adr?ref=main" --jq '.[].path'
-# The first line is the newest merged batch PR ("batch <merged_at> #<n>", when there is one), the rest the last 15.
 bg merged t gh api "repos/$R/pulls?state=closed&sort=updated&direction=desc&per_page=100" \
-  --jq '[.[] | select(.merged_at != null)] | sort_by(.merged_at) | reverse
-    | (map(select((.head.ref // "") | startswith("batch/"))) | .[:1][] | "batch \(.merged_at) #\(.number)"),
-      (.[:15][] | "#\(.number) \(.title)")'
+  --jq '[.[] | select(.merged_at != null)] | sort_by(.merged_at) | reverse | .[:15][] | "#\(.number) \(.title)"'
+# The newest landed batch: "<commit date> #<batch pr>" of the newest "Regenerate roadmap after batch #N" commit among
+# main's last 100. A batch lands by fast-forward push, so its PR closes with merged_at null: main is the record.
+bg batch t gh api "repos/$R/commits?sha=main&per_page=100" \
+  --jq '[.[] | select(.commit.message | test("^Regenerate roadmap after batch #[0-9]+"))] | .[:1][]
+    | "\(.commit.committer.date) \(.commit.message | capture("^Regenerate roadmap after batch (?<n>#[0-9]+)").n)"'
 bg open_prs t gh api "repos/$R/pulls?state=open&per_page=100" \
   --jq '.[] | [.number, .head.ref, (.draft | tostring), .head.sha, "#\(.number) \(.title) [\(.head.ref)]\(if .draft then " draft" else "" end) stages: \([.labels[].name | select(startswith("stage:") or . == "review-passed")] | join(","))"] | @tsv'
 bg issues open_issue_numbers
@@ -106,8 +108,8 @@ else:
       echo
       echo "WARNING: the handoff breaks the handoff rules ($(printf %s "$rules" | paste -sd';' -)); rewrite it with tools/handoff.sh <file>"
     fi
-    # Stale handoff (#1852): its Updated date is older than the newest merged batch. Minutes when both have them.
-    newest=$(got merged | sed -n 's/^batch \([^ ]*\) \(#[0-9]*\)$/\1 \2/p' | head -1)
+    # Stale handoff (#1852): its Updated date is older than the newest landed batch. Minutes when both have them.
+    newest=$(got batch | head -1) || newest=
     if [ -n "$handoff" ] && [ -n "$newest" ]; then
       at=${newest%% *}
       if [[ $handoff =~ \*\*Updated:\*\*\ *([0-9]{4}-[0-9]{2}-[0-9]{2})(\ ([0-9]{2}:[0-9]{2}))? ]]; then
@@ -115,7 +117,7 @@ else:
         [ -z "${BASH_REMATCH[3]}" ] || { mine="${mine}T${BASH_REMATCH[3]}"; theirs=${at:0:16}; }
         if [[ $mine < $theirs ]]; then
           echo
-          echo "STALE HANDOFF: its Updated date (${mine/T/ }) is older than the newest merged batch, ${newest#* } (${at:0:10} ${at:11:5} UTC); rewrite it with tools/handoff.sh <file>"
+          echo "STALE HANDOFF: its Updated date (${mine/T/ }) is older than the newest landed batch, ${newest#* } (${at:0:10} ${at:11:5} UTC); rewrite it with tools/handoff.sh <file>"
         fi
       else
         echo
@@ -140,11 +142,7 @@ else:
   echo
   echo "## Last 15 merged PRs (derived; the handoff must not repeat them)"
   # No REST merged filter: closed PRs by update time, the merged ones, newest merge first.
-  if merged=$(got merged); then
-    grep -v '^batch ' <<<"$merged" || true
-  else
-    echo "(could not fetch merged PRs)"
-  fi
+  got merged || echo "(could not fetch merged PRs)"
   echo
   echo "## Open PRs and their pipeline stage"
   # The list endpoint omits mergeable: read it per PR (REST null = still computing, false = conflicting).

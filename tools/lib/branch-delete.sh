@@ -26,7 +26,8 @@ delete_remote_branch() {
   local b=$1 sha=${2:-} out lease=() tip
   [[ -n $b ]] || return 0
   [[ -z $sha ]] || lease=("--force-with-lease=refs/heads/$b:$sha")
-  if out=$(git push "${lease[@]}" origin ":refs/heads/$b" 2>&1); then
+  # ${lease[@]+...}: an empty array under set -u is an error on bash 3.2, the Mac's.
+  if out=$(git push ${lease[@]+"${lease[@]}"} origin ":refs/heads/$b" 2>&1); then
     branches_deleted+=("$b")
     _bd_say "deleted branch $b"
     return 0
@@ -37,11 +38,18 @@ delete_remote_branch() {
     return 0
   fi
   if [[ $out == *"stale info"* ]]; then
-    branches_left+=("$b")
-    _bd_say "warning: left branch $b: its tip moved past ${sha:0:9}"
+    # A leased delete of a branch that is already gone (delete_branch_on_merge) is refused as stale too: look.
+    if tip=$(git ls-remote --heads origin "refs/heads/$b" 2>/dev/null) && [[ -z $tip ]]; then
+      branches_gone+=("$b")
+      _bd_say "branch $b is already gone"
+    else
+      branches_left+=("$b")
+      _bd_say "warning: left branch $b: its tip moved past ${sha:0:9}"
+    fi
     return 0
   fi
   # git push was refused for another reason (no push access from this checkout): try REST, keeping the lease by hand.
+  # REST cannot lease, so a push that lands between the read and the delete is lost; the window is one round trip.
   if [[ -n $sha ]]; then
     tip=$(gh api "repos/${repo:-pkeppeler/deepcharter}/git/ref/heads/$b" --jq .object.sha 2>/dev/null || true)
     if [[ $tip != "$sha" ]]; then
