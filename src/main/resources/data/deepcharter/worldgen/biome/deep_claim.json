@@ -84,7 +84,8 @@
     [
       "deepcharter:claim_shafts",
       "deepcharter:claim_cave_ores",
-      "deepcharter:claim_salvage_caches"
+      "deepcharter:claim_salvage_caches",
+      "deepcharter:crate_caves_layer_1"
     ]
   ],
   "has_precipitation": false,

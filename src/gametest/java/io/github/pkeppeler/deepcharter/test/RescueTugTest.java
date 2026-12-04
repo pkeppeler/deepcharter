@@ -129,16 +129,16 @@ public class RescueTugTest {
             PodComponents.register(tug, charter);
             expect(
                     helper,
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL)
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL, 1)
                             .equals(Optional.of(PartFitting.Refusal.TUG_TANK_ONLY)),
                     "a drill unit is refused on a tug, got %s",
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL));
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL, 1));
             expect(
                     helper,
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK)
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK, 1)
                             .isEmpty(),
                     "a fuel tank unit fits a tug, got %s",
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK));
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK, 1));
             helper.succeed();
         } finally {
             pilot.leave();

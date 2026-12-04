@@ -239,7 +239,8 @@ public class ThemeLooksTest {
                                         FindKind.COLONY_RELICS,
                                         0xFFB0C8D8,
                                         FindKind.FOSSILS,
-                                        0xFFF0E6D0))),
+                                        0xFFF0E6D0),
+                                0xFF60E0B0)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,

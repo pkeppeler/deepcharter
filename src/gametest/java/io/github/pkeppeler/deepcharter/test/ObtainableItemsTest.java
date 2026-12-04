@@ -659,6 +659,9 @@ public class ObtainableItemsTest {
             List.of(),
             // Grows giants of our own blocks only (parasols, spires, great stalks).
             "deepcharter:giant_fungus",
+            List.of(),
+            // Carves a crate cave and sets our deep crates on its floor (#1653).
+            "deepcharter:crate_cave",
             List.of());
 
     /**

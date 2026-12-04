@@ -15,8 +15,10 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
@@ -162,6 +164,66 @@ public class PartFittingTest {
     private static InteractionResult useUnit(Scene scene, PodEntity pod, ComponentTrack track) {
         scene.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(unit(track)));
         return UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+    }
+
+    /**
+     * #1653: a deep crate's tier 2 or 3 unit fits over the tier below it, as the terminal sells it, and trades that part in;
+     * it is refused over nothing, over a part of its own tier or better, and above the chassis's cap, keeping the unit.
+     */
+    @GameTest
+    public void aTieredUnitFitsOverTheTierBelowWithinTheChassisCap(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        try {
+            CharterId charter = charterOf(helper, scene.player());
+            PodEntity pod = pod(helper, scene, Optional.of(charter));
+            ComponentTrack track = ComponentTrack.DRILL;
+            expectTieredRefusal(helper, scene, pod, track, 2, PartFitting.Refusal.NEEDS_TIER_BELOW);
+            if (!useUnit(scene, pod, track).consumesAction()) {
+                throw failure(helper, "the tier 1 drill unit should fit");
+            }
+            ItemStack two = new ItemStack(unit(track));
+            two.set(PartUnits.UNIT_TIER, new UnitTier(2));
+            scene.player().setItemInHand(InteractionHand.MAIN_HAND, two);
+            InteractionResult result = UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+            PartLabel part = PodComponents.partOf(pod, track)
+                    .orElseThrow(() -> failure(helper, "the pod should hold a drill part"));
+            if (!result.consumesAction() || part.tier() != 2 || !part.charter().equals(charter)) {
+                throw failure(
+                        helper,
+                        "the tier 2 unit should fit a tier 2 drill of the charter, got %s and %s",
+                        result,
+                        part);
+            }
+            if (!scene.player().getMainHandItem().isEmpty()) {
+                throw failure(helper, "the tier 2 unit should be used up");
+            }
+            expectTieredRefusal(helper, scene, pod, track, 2, PartFitting.Refusal.ALREADY_FITTED);
+            // The Mole caps its parts at tier 2.
+            expectTieredRefusal(helper, scene, pod, track, 3, PartFitting.Refusal.OVER_CHASSIS_CAP);
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    private static void expectTieredRefusal(
+            GameTestHelper helper,
+            Scene scene,
+            PodEntity pod,
+            ComponentTrack track,
+            int tier,
+            PartFitting.Refusal expected) {
+        Optional<PartFitting.Refusal> refusal = PartFitting.check(scene.player(), pod, track, tier);
+        if (!refusal.equals(Optional.of(expected))) {
+            throw failure(helper, "a tier %d %s unit should be refused %s, got %s", tier, track, expected, refusal);
+        }
+        ItemStack unit = new ItemStack(unit(track));
+        unit.set(PartUnits.UNIT_TIER, new UnitTier(tier));
+        scene.player().setItemInHand(InteractionHand.MAIN_HAND, unit);
+        UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+        if (scene.player().getMainHandItem().getCount() != 1) {
+            throw failure(helper, "a refused tier %d unit should be kept", tier);
+        }
     }
 
     /** A world's inventories, chests and recipes name these ids (ADR 0053), so a rename is a decision: each is pinned by its literal. */

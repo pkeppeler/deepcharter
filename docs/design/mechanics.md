@@ -130,6 +130,33 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Open.** The later layers' kinds come with their layers. Crate caves (#1653) and survey slips mark finds too.
 
+## Crate caves and survey slips (#1653)
+
+**Problem.** A playtester in a large cave near layer 1's floor asked for deep caves to hold different crates from the surface ones, so exploring a cave pays (user decision, 2026-11-27). Ores are the steady income and finds lump money; crates hold what money cannot buy (user decisions, 2026-12-04).
+
+**Crate caves (A).** A crate cave is a small cave, about 7 to 9 blocks across and 5 high, carved only where all its box and a block round it are the layer's natural rock. So it never opens onto a shaft, a cave or the Conduit (24 blocks clear of its line), and stays sealed until a pod bores to it. Two or three deep crates stand on its floor. One is tried in every chunk of every built layer, at a random row, and about half find the solid rock they need. `OrePlacementTest` measures crates in every zone. In layer 3 the cave is carved before the hollows' lining, so its walls are lined as the caverns are. The scanner glints at its crates from tier 2, as at a find, and names it "Crate cave" from tier 3; the cave itself reads as open space at every tier.
+
+**What a deep crate holds**, from its layer's table (`loot_table/crates/layer_<n>.json`), so value scales by layer:
+
+| | Layer 1 | Layer 2 | Layer 3 |
+|---|---|---|---|
+| Filler (2 to 3 rolls) | scrap, cloth, flares, blasting charges, a ration | scrap, redstone, flares, blasting and shaped charges, nanobots | scrap, air canisters, shaped charges, nanobots, decoys, bolts |
+| Survey slip | 35% | 40% | 45% |
+| A free part unit at the layer's tier | 6%, tier 1 | 8%, tier 2 | 10%, tier 3 |
+| A wax cylinder | 8% | 8% | 8% |
+
+A crate is worth opening before any scanner: a slip works at every tier.
+
+**Survey slips.** Read (a right click), a slip marks the nearest find within 64 blocks along each axis that its reader's slips have not marked. That find then shows on the reader's scanner as the find it is, at any tier, until it is dug. The slip names the kind, the distance and the way in chat ("Survey slip: Fossil, 30 m west and 12 m down"), not which find, and is used up. With no find in reach it says so on the action bar and is kept. The marks belong to the player who read the slip (`SurveyMarks`, kept on death, sent to that player alone), at most 16, and a dug find's mark is dropped the next time a slip is read. The search reads only loaded chunks, and skips a chunk section whose palette holds no find.
+
+**Tiered units (A).** "Free part units at the layer's tier": units were tier 1 only, so a unit now carries an optional `deepcharter:unit_tier`, which its tooltip shows ("Tier 2 unit: fits over a tier 1 part"). A tier 2 or 3 unit fits over a working part of the tier below it, within the chassis's cap, and trades that part in, as the terminal sells the tier. Fitted with nothing under it, it is refused as "Fit the tier below first"; above the cap, as "This pod's chassis takes no Drill that good". A crate's unit is one of the drill, hull, engine, fuel tank, cargo bay or scanner, the tracks whose ladders reach tier 3.
+
+**The same tables underground.** The wreck locker (#1678's barrel, in layer 2's wreck bays) holds its Einsteinium and a layer 2 deep crate's roll, in place of its old scrap and cylinder pools. A salvage crate below the surface (layer 1's caches) adds a layer 1 deep crate's roll to its own; one on the surface does not.
+
+**Out of this bundle.** Catalysts and crate-only consumables. Notes stay placed in the world.
+
+**Knobs.** The crate tables; `CrateCaveFeature` (size, crates, `CONDUIT_CLEARANCE`) and its placed features' `count` and rows; `SurveySlipItem.REACH`; `SurveyMarks.MAX`.
+
 ## Lava and the bore (#231, #232, #288)
 
 **Problem.** Lava floods a bore through layer rock. Deep Claim holds 1.25% lava per stone block (the data value now; the 1.67% in #231 is layer 2's Upper Levels), and a bore opens the cells beside it, so lava runs into the shaft. Pod damage is 10 hull per second (`lavaHullPerSecond`).

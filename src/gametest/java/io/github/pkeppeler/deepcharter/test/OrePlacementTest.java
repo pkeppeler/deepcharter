@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -267,6 +268,36 @@ public class OrePlacementTest {
             }
         }
         helper.succeed();
+    }
+
+    /** A zone holds at least this many deep crates (#1653) in the sampled chunks: a crate cave holds 2 or 3. */
+    private static final int MIN_CRATES_PER_ZONE = 4;
+
+    /**
+     * #1653: crate caves place in every zone of every built layer, measured in the world, and each crate rolls the table
+     * of the layer it stands in.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
+    public void crateCavesPlaceInEveryZoneWithTheirLayersCrates(GameTestHelper helper) {
+        sample(helper, sample -> {
+            for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
+                int crates = sample[zone].of(LayerBlocks.CAVE_CRATE);
+                LOGGER.info("{}: {} deep crates", ZONE_NAMES[zone], crates);
+                if (crates < MIN_CRATES_PER_ZONE) {
+                    throw failure(
+                            helper,
+                            "%s holds %d deep crates in %d chunks; crate caves place in every zone, at least %d",
+                            ZONE_NAMES[zone],
+                            crates,
+                            SIDE * SIDE,
+                            MIN_CRATES_PER_ZONE);
+                }
+            }
+            if (!MISLAYERED_CRATES.isEmpty()) {
+                throw failure(helper, "deep crates name another layer than their own at %s", MISLAYERED_CRATES);
+            }
+            helper.succeed();
+        });
     }
 
     /** A zone holds between these many finds (#1659) in what one run's tier 2 scanner sweeps: "about one a run". */
@@ -984,7 +1015,7 @@ public class OrePlacementTest {
                     .thenWaitUntil(() -> {
                         At at = chunks.get(next[0]);
                         int layer = next[0] / (SIDE * SIDE);
-                        countChunk(rows[layer], at, candidates[layer], found.get(layer));
+                        countChunk(rows[layer], layer + 1, at, candidates[layer], found.get(layer));
                         if (++next[0] < chunks.size()) {
                             throw helper.assertionException("counted %s of %s chunks", next[0], chunks.size());
                         }
@@ -1007,13 +1038,20 @@ public class OrePlacementTest {
         });
     }
 
-    private static void countChunk(Rows rows, FarChunks.At at, int[] candidates, Map<Block, Integer>[] found) {
+    /** Deep crates (#1653) whose state names another layer than the one they stand in: none should. */
+    private static final List<String> MISLAYERED_CRATES = new ArrayList<>();
+
+    private static void countChunk(
+            Rows rows, int layer, FarChunks.At at, int[] candidates, Map<Block, Integer>[] found) {
         ServerLevel level = rows.level();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = at.chunkX() << 4; x < (at.chunkX() << 4) + 16; x++) {
             for (int z = at.chunkZ() << 4; z < (at.chunkZ() << 4) + 16; z++) {
                 for (int y = rows.minY(); y < rows.minY() + rows.height(); y++) {
                     BlockState state = level.getBlockState(pos.set(x, y, z));
+                    if (state.is(LayerBlocks.CAVE_CRATE) && state.getValue(CaveCrateBlock.LAYER) != layer) {
+                        MISLAYERED_CRATES.add(pos.toShortString());
+                    }
                     if (isCandidate(state)) {
                         int zone = Zones.index(rows.minY(), rows.height(), y);
                         candidates[zone]++;
@@ -1043,6 +1081,7 @@ public class OrePlacementTest {
         }
         return state.is(LayerBlocks.GROUND)
                 || state.is(FindRegistry.FINDS)
+                || state.is(LayerBlocks.CAVE_CRATE)
                 || state.is(HazardBlocks.COMPANY_ROCK)
                 || state.is(HazardBlocks.GAS_POCKET)
                 || OreRegistry.typeOf(state.getBlock()).isPresent();

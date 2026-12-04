@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.scanner;
 
-import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -9,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -17,6 +17,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +34,13 @@ public final class ScanSlice {
     /** Ore blocks, by the common convention tag. */
     public static final TagKey<Block> ORES =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", "ores"));
+
+    /**
+     * What a scanner glints at from {@link ScannerTuning#findGlintTier()} and names from {@link ScannerTuning#findKindTier()}:
+     * the finds (#1659) and the deep crates of a crate cave (#1653).
+     */
+    public static final TagKey<Block> GLINTS =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("deepcharter", "scanner_glints"));
 
     private static final ScannerTuning TUNING = ScannerTuning.DEFAULT;
 
@@ -57,10 +65,18 @@ public final class ScanSlice {
      * whose parts are unreadable). Never throws on unreadable pod state.
      */
     public static Optional<ScanSlice> scan(BlockGetter level, PodEntity pod) {
+        return scan(level, pod, Set.of());
+    }
+
+    /**
+     * As {@link #scan(BlockGetter, PodEntity)}, showing each find at a position in {@code marked} (a survey slip's,
+     * #1653, as {@link BlockPos#asLong}) as the find it is, whatever the tier.
+     */
+    public static Optional<ScanSlice> scan(BlockGetter level, PodEntity pod, Set<Long> marked) {
         int tier = PodComponents.effectiveTier(pod, ComponentTrack.SCANNER);
         return tier == 0
                 ? Optional.empty()
-                : Optional.of(scan(level, pod.blockPosition(), pod.getDirection(), tier, pod.chassis()));
+                : Optional.of(scan(level, pod.blockPosition(), pod.getDirection(), tier, pod.chassis(), marked));
     }
 
     /**
@@ -92,6 +108,12 @@ public final class ScanSlice {
      * chassis}, whose bore sets how far beside the plane lava counts.
      */
     public static ScanSlice scan(BlockGetter level, BlockPos origin, Direction facing, int tier, Chassis chassis) {
+        return scan(level, origin, facing, tier, chassis, Set.of());
+    }
+
+    /** As the overload without {@code marked}, with a survey slip's marks (#1653) shown as their finds at any tier. */
+    public static ScanSlice scan(
+            BlockGetter level, BlockPos origin, Direction facing, int tier, Chassis chassis, Set<Long> marked) {
         if (facing.getAxis().isVertical()) {
             throw new IllegalArgumentException("a slice runs along a horizontal facing, not " + facing);
         }
@@ -108,10 +130,12 @@ public final class ScanSlice {
                 BlockPos pos = origin.relative(facing, ahead).above(up);
                 BlockState state = level.getBlockState(pos);
                 int index = index(area, ahead, up);
-                if (state.is(FindRegistry.FINDS) && !names) {
-                    // A find the tier does not name is drawn, and read out, as the rock it sits in (#1659).
-                    cells[index] = glints ? Cell.FIND_GLINT : Cell.ROCK;
-                    states[index] = OreBlock.hostRock(state);
+                if (state.is(GLINTS) && !names && !marked.contains(pos.asLong())) {
+                    // A find the tier does not name is drawn, and read out, as the rock it sits in (#1659); a deep
+                    // crate (#1653) as the cave it stands in.
+                    boolean inRock = state.getBlock() instanceof OreBlock;
+                    cells[index] = glints ? Cell.FIND_GLINT : inRock ? Cell.ROCK : Cell.AIR;
+                    states[index] = inRock ? OreBlock.hostRock(state) : Blocks.AIR.defaultBlockState();
                     continue;
                 }
                 cells[index] = classify(level, pos, state, facing, showsLava, showsGas, lavaSpread);
@@ -194,7 +218,7 @@ public final class ScanSlice {
         if (state.is(ORES)) {
             return new Cell.Ore(state.getBlock());
         }
-        if (state.is(FindRegistry.FINDS)) {
+        if (state.is(GLINTS)) {
             return new Cell.Find(state.getBlock());
         }
         if (showsGas && state.is(HazardBlocks.GAS_POCKET)) {

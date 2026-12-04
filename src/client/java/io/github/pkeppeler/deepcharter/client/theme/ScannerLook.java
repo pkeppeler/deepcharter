@@ -105,8 +105,9 @@ public record ScannerLook(
      * @param glintTintColor laid over the host rock of a find the tier does not name
      * @param glintColor the frame of a find cell, and the flat mark of a glint in a small cell
      * @param kindMarkColors the flat mark of each kind of find in a small cell
+     * @param crateMarkColor the flat mark of a deep crate (#1653) in a small cell, named "crate cave"
      */
-    public record Finds(int glintTintColor, int glintColor, Map<FindKind, Integer> kindMarkColors) {
+    public record Finds(int glintTintColor, int glintColor, Map<FindKind, Integer> kindMarkColors, int crateMarkColor) {
         public Finds {
             kindMarkColors = Map.copyOf(kindMarkColors);
         }
@@ -116,7 +117,8 @@ public record ScannerLook(
             for (FindKind kind : FindKind.values()) {
                 marks.put(kind, d.color(kind.blockId().getPath() + "MarkColor"));
             }
-            return new Finds(d.color("findGlintTintColor"), d.color("findGlintColor"), marks);
+            return new Finds(
+                    d.color("findGlintTintColor"), d.color("findGlintColor"), marks, d.color("caveCrateMarkColor"));
         }
     }
 

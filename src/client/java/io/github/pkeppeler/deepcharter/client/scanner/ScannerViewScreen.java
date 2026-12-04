@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
@@ -144,7 +145,9 @@ public final class ScannerViewScreen extends Screen {
             case Cell.Find find ->
                 FindRegistry.kindOf(find.block())
                         .map(kind -> Component.translatable(kind.nameKey()))
-                        .orElseGet(() -> find.block().getName());
+                        .orElseGet(() -> find.block() == LayerBlocks.CAVE_CRATE
+                                ? Component.translatable("screen.deepcharter.scanner_view.crate_cave")
+                                : find.block().getName());
             case Cell.Rock _, Cell.Ore _ -> {
                 Minecraft client = Minecraft.getInstance();
                 BlockState state = scanned.state(ahead, up);

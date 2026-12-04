@@ -1,0 +1,6 @@
+{
+  "type": "deepcharter:crate_cave",
+  "layer": 1,
+  "min_crates": 2,
+  "max_crates": 3
+}
