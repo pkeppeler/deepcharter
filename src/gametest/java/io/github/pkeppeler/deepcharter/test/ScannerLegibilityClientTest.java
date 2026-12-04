@@ -55,9 +55,9 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
     private static final double SEPARATION_FLOOR = 0.8;
 
     /**
-     * Ores held to less than {@link #SEPARATION_FLOOR} as a flat mark, each with its reason. The old marks were all near
-     * white; the approved marks (#1685) are each ore's own hue, so the cheap ones sit nearer the rock and the lava than
-     * white did. Each still stands out pixel for pixel (share 100%, over {@link #CONTRAST}).
+     * Ores held to less than {@link #SEPARATION_FLOOR} as a flat mark, each with its reason. The old marks were all
+     * near white; the approved marks (#1685) are each ore's own hue, so the cheap ones sit nearer the rock and the
+     * lava than white did. Each still stands out pixel for pixel (share 100%, over {@link #CONTRAST}).
      */
     private static final Map<OreType, Double> SEPARATION_FLOOR_BY_ORE = Map.of(
             // Steel grey, the quietest mark: measured 176 of the old 265 (0.66).
@@ -70,10 +70,10 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
     private static final double FULL_SIZE_SHARE = 0.95;
 
     /**
-     * Ores held to less than {@link #FULL_SIZE_SHARE} at full size, each with its reason. The #1685 looks give the cheap
-     * ores fewer ore pixels by design (value reads in the art), so more of their cell is the host rock. Measured: Ironium
-     * 91.4%, Bronzium 93.4%, Silverium 91.8%, Goldium 92.2%; each floor sits a point or two under. Small cells draw flat
-     * marks and keep the old bar.
+     * Ores held to less than {@link #FULL_SIZE_SHARE} at full size, each with its reason. The #1685 looks give the
+     * cheap ores fewer ore pixels by design (value reads in the art), so more of their cell is the host rock.
+     * Measured: Ironium 91.4%, Bronzium 93.4%, Silverium 91.8%, Goldium 92.2%; each floor sits a point or two under.
+     * Small cells draw flat marks and keep the old bar.
      */
     private static final Map<OreType, Double> FULL_SIZE_SHARE_BY_ORE = Map.of(
             // Six matte flecks and no glint: the quietest ore on the ladder.

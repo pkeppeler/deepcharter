@@ -1073,7 +1073,8 @@ public class OrePlacementTest {
     /**
      * Each block is an independent roll, so a count is binomial: it must be within five standard deviations of
      * {@code candidates x chance}, plus one block for a chance so small that the count is mostly 0 or 1. Five sigma is a
-     * failure about once in two million per check, and the zone tables have about a hundred of them. A chance of 0 must give a count of 0.
+     * failure about once in two million per check, and the zone tables have about a hundred of them. A chance of 0
+     * must give a count of 0.
      */
     private static void expectFrequency(GameTestHelper helper, int zone, Census counted, Block block, double chance) {
         int n = counted.candidates();
