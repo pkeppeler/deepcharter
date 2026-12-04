@@ -242,7 +242,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             row += PITCH;
         }
         int noteY = row;
-        for (String line : note(selected)) {
+        for (String line : note(offer)) {
             texts.add(new Text(line, tierX, noteY));
             noteY += font.lineHeight;
         }
@@ -265,8 +265,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
         int rows = offer.rows().size() + (offer.lockLine().isPresent() ? 1 : 0);
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
-        return new Column(
-                lines, rowsTop, rowsTop + rows * PITCH + note(offer.track()).size() * font.lineHeight);
+        return new Column(lines, rowsTop, rowsTop + rows * PITCH + note(offer).size() * font.lineHeight);
     }
 
     /**
@@ -487,10 +486,14 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
-    /** What the chosen track's top tier does that its price does not say, one string for each line; none for a track with no note (#712: the heat shield's pack-first order). */
-    private static List<String> note(ComponentTrack track) {
-        String key = "screen.deepcharter.upgrade.note." + track.id();
-        if (!Language.getInstance().has(key)) {
+    /**
+     * What the chosen track's top tier does that its price does not say, one string for each line; none for a track
+     * with no note (#712: the heat shield's pack-first order), and none for a pod that cannot take the track, since it
+     * speaks of a part this pod cannot have (#1028).
+     */
+    private static List<String> note(TrackOffer offer) {
+        String key = "screen.deepcharter.upgrade.note." + offer.track().id();
+        if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
         // A note may name the scanner's full view key, as bound (#1507); the other notes take no argument.

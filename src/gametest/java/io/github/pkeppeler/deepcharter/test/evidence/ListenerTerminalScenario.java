@@ -75,6 +75,9 @@ public class ListenerTerminalScenario extends EvidenceScenario {
             context.waitTicks(TICKS_PER_FRAME); // tick-wait: the clip is cut at fixed frames
             frame(context);
         }
+        // The step popups of the scene's setup (the charter, the repairs) would cover the track list.
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        frame(context);
         screenshot(context, still);
     }
 

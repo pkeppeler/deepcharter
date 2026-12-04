@@ -83,46 +83,11 @@ public class PodListeningClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
-            two.server().runOnServer(server -> {
-                ServerLevel level = server.overworld();
-                SonarHudClientTest.buildSite(level, two);
-                RoomCarver.carve(
-                        level,
-                        new BlockPos(SonarHudClientTest.X - ROOM, floorY(), SonarHudClientTest.Z - ROOM),
-                        new BlockPos(SonarHudClientTest.X + ROOM, floorY() + 3, SonarHudClientTest.Z + ROOM),
-                        Blocks.AIR.defaultBlockState());
-            });
-            ClientWait.chunksAround(
-                    context, SonarHudClientTest.X, SonarHudClientTest.Z, SonarHudClientTest.SITE_RADIUS);
-            ClientWait.lightSettled(
-                    context,
-                    two.server(),
-                    TestLayers.SURFACE,
-                    SonarHudClientTest.X,
-                    SonarHudClientTest.Z,
-                    SonarHudClientTest.SITE_RADIUS);
-            int podId = two.server().computeOnServer(server -> SonarHudClientTest.board(server.overworld(), two));
-            two.server().runOnServer(server -> {
-                ServerLevel level = server.overworld();
-                PodEntity pod = TestEntities.require(level, podId, PodEntity.class);
-                ScannerPods.fit(server, two.mock().player(), pod, ComponentTrack.LISTENER, 1);
-                Entity stand = TestEntities.create(EntityTypes.ARMOR_STAND, level);
-                stand.setNoGravity(true);
-                stand.setPos(moverFeet());
-                level.addFreshEntity(stand);
-                MOVER.set(stand);
-            });
+            stage(context, two);
             try {
-                ClientWait.until(
-                        context,
-                        "the listener's contact on the navigator's client",
-                        client -> client.player != null
-                                && client.player.getVehicle() instanceof PodEntity pod
-                                && PodListening.fitted(pod)
-                                && !PodListening.heard(pod).isEmpty());
-                requireNavigator(context);
-                context.runOnClient(client -> client.gui.toastManager().clear());
+                awaitHeard(context);
                 Path file = context.takeScreenshot("listening-navigator");
                 BufferedImage image;
                 try {
@@ -157,21 +122,83 @@ public class PodListeningClientTest implements FabricClientGameTest {
                             "the heard contact should be drawn in the heard colour %06X at pixel (%d, %d), it is %06X"
                                     .formatted(expected & 0xFFFFFF, at[0], at[1], drawn & 0xFFFFFF));
                 }
-                // Power cut: the listener hears nothing, and the scope says it is off rather than that nothing moves.
-                unpowered = true;
-                ClientWait.until(
-                        context,
-                        "the listener off, for want of power, on the navigator's client",
-                        client -> client.player != null
-                                && client.player.getVehicle() instanceof PodEntity pod
-                                && !PodListening.powered(pod)
-                                && PodListening.heard(pod).isEmpty());
-                context.runOnClient(client -> client.gui.toastManager().clear());
+                cutPower(context);
                 context.takeScreenshot("listening-off");
             } finally {
-                unpowered = false;
-                MOVER.set(null);
+                release();
             }
         }
+    }
+
+    /**
+     * Builds the room round the sonar test's site, seats the real client as the navigator of a Prospector with a
+     * passive listener, and puts a creature that the server keeps moving 6 blocks ahead of it. The listening evidence
+     * scenario stages the same scene. Call {@link #release} when done.
+     */
+    // seats-pod: SonarHudClientTest.board adds the Prospector and seats both players, after the room's light settles
+    public static void stage(ClientGameTestContext context, TwoPlayerServer two) {
+        two.server().runOnServer(server -> {
+            ServerLevel level = server.overworld();
+            SonarHudClientTest.buildSite(level, two);
+            RoomCarver.carve(
+                    level,
+                    new BlockPos(SonarHudClientTest.X - ROOM, floorY(), SonarHudClientTest.Z - ROOM),
+                    new BlockPos(SonarHudClientTest.X + ROOM, floorY() + 3, SonarHudClientTest.Z + ROOM),
+                    Blocks.AIR.defaultBlockState());
+        });
+        ClientWait.chunksAround(context, SonarHudClientTest.X, SonarHudClientTest.Z, SonarHudClientTest.SITE_RADIUS);
+        ClientWait.lightSettled(
+                context,
+                two.server(),
+                TestLayers.SURFACE,
+                SonarHudClientTest.X,
+                SonarHudClientTest.Z,
+                SonarHudClientTest.SITE_RADIUS);
+        int podId = two.server().computeOnServer(server -> SonarHudClientTest.board(server.overworld(), two));
+        two.server().runOnServer(server -> {
+            ServerLevel level = server.overworld();
+            PodEntity pod = TestEntities.require(level, podId, PodEntity.class);
+            ScannerPods.fit(server, two.mock().player(), pod, ComponentTrack.LISTENER, 1);
+            Entity stand = TestEntities.create(EntityTypes.ARMOR_STAND, level);
+            stand.setNoGravity(true);
+            stand.setPos(moverFeet());
+            level.addFreshEntity(stand);
+            MOVER.set(stand);
+        });
+    }
+
+    /** Waits until the navigator's client has the listener's contact, then clears the toasts for a still. */
+    public static void awaitHeard(ClientGameTestContext context) {
+        ClientWait.until(
+                context,
+                "the listener's contact on the navigator's client",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && PodListening.fitted(pod)
+                        && !PodListening.heard(pod).isEmpty());
+        requireNavigator(context);
+        context.runOnClient(client -> client.gui.toastManager().clear());
+    }
+
+    /**
+     * Cuts the pod's power: waits until the client knows the listener is off and hears nothing, rather than that
+     * nothing moves, then clears the toasts for a still.
+     */
+    public static void cutPower(ClientGameTestContext context) {
+        unpowered = true;
+        ClientWait.until(
+                context,
+                "the listener off, for want of power, on the navigator's client",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && !PodListening.powered(pod)
+                        && PodListening.heard(pod).isEmpty());
+        context.runOnClient(client -> client.gui.toastManager().clear());
+    }
+
+    /** Gives the pod its power back and stops moving the creature. */
+    public static void release() {
+        unpowered = false;
+        MOVER.set(null);
     }
 }
