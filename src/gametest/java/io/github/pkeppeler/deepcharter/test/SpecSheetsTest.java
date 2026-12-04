@@ -79,7 +79,6 @@ public class SpecSheetsTest {
     /** Ticks to let the tick that reads the crafted count, and the mock that records what the server sent, run. */
     private static final int SETTLE = 4;
 
-    /** Read when a test runs, never in a static field: the class can load before the mod has registered its items. */
     /**
      * Offers {@code player} the sheet of {@code item}; whether it was sent, read from the seen mark the offer sets as it sends.
      */
@@ -89,6 +88,7 @@ public class SpecSheetsTest {
         return !seen && ReadMarks.isRead(player, SpecSheetPopups.markOf(item));
     }
 
+    /** Read when a test runs, never in a static field: the class can load before the mod has registered its items. */
     private static Item item(String path) {
         Item item = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
         if (item == Items.AIR) {
@@ -206,10 +206,7 @@ public class SpecSheetsTest {
         helper.startSequence()
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
-                    expect(
-                            helper,
-                            !offered(hearing.player(), Items.OAK_PLANKS),
-                            "a stock item has no pop-up");
+                    expect(helper, !offered(hearing.player(), Items.OAK_PLANKS), "a stock item has no pop-up");
                     expect(
                             helper,
                             !offered(deaf.player(), item("stalk_planks")),
@@ -222,10 +219,7 @@ public class SpecSheetsTest {
                             helper,
                             offered(hearing.player(), item("stalk_planks")),
                             "a Company item is offered to a client that can receive it");
-                    expect(
-                            helper,
-                            !offered(hearing.player(), item("stalk_planks")),
-                            "and only the first time");
+                    expect(helper, !offered(hearing.player(), item("stalk_planks")), "and only the first time");
                     deaf.leave();
                     hearing.leave();
                 })

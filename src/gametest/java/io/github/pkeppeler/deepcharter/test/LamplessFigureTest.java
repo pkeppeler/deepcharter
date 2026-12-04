@@ -403,8 +403,7 @@ public class LamplessFigureTest {
         });
         FarChunks.awaitEntityTicking(helper, level, origin, () -> {
             buildCorridor(level, origin);
-            figure[0] = spawnAt(level, site)
-                    .orElseThrow(() -> failure(helper, "no figure was spawned on a rail site"));
+            figure[0] = spawnAt(level, site).orElseThrow(() -> failure(helper, "no figure was spawned on a rail site"));
             if (!level.getBlockState(figure[0].blockPosition()).is(BlockTags.RAILS)) {
                 throw failure(
                         helper,

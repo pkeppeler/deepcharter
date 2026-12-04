@@ -1400,11 +1400,7 @@ public class PodSonarTest {
                         "the mark holds after its echo is gone: %s",
                         marked(pod));
                 PodSonar.markBy(scene.navigator().player(), ore.above(30));
-                expect(
-                        helper,
-                        marked(pod).equals(List.of(ore)),
-                        "a faded echo cannot be marked: %s",
-                        marked(pod));
+                expect(helper, marked(pod).equals(List.of(ore)), "a faded echo cannot be marked: %s", marked(pod));
                 PodSonar.markBy(scene.navigator().player(), ore);
                 expect(
                         helper,

@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
@@ -70,7 +71,7 @@ public class PodBraceTest {
 
     private static void ore(GameTestHelper helper, PodEntity pod, OreType... ores) {
         for (OreType ore : ores) {
-            if (!pod.cargo().tryAdd(pod, OreRegistry.stack(ore))) {
+            if (!HoldLoads.add(pod, OreRegistry.stack(ore))) {
                 throw failure(helper, "the bay had no room for %s", ore);
             }
         }

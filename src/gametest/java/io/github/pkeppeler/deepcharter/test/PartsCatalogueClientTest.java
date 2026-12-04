@@ -502,7 +502,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                     again.items(alex).equals(List.of(DRILL, Items.IRON_INGOT)),
                     "a new reading of the file keeps them, in the order starred, got " + again.items(alex));
             require(again.items(alex).contains(DRILL) && !again.items(steve).contains(DRILL), "the file is per player");
-            require(!again.toggle(alex, DRILL), "the second toggle takes the star off");
+            again.toggle(alex, DRILL);
+            require(!again.items(alex).contains(DRILL), "the second toggle takes the star off");
             require(
                     CatalogueFavourites.in(file).items(alex).equals(List.of(Items.IRON_INGOT)),
                     "and that is saved too");

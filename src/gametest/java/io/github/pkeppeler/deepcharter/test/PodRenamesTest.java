@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodRenames;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +34,7 @@ public class PodRenamesTest {
         pod.setHull(11.5f);
         pod.setFuel(3.25f);
         pod.setStranded(true);
-        if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM))) {
+        if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
             throw new IllegalStateException("the fixture pod must take one ore");
         }
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());

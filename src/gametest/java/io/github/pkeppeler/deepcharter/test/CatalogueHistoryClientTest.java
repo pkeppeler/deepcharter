@@ -123,9 +123,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         alone.look(catalogue, DRILL, Mode.RECIPES);
         alone.clear();
         alone.look(catalogue, DRILL, Mode.RECIPES);
-        require(
-                !back(alone),
-                "the only page in the history is the one shown, so there is nothing to go back to");
+        require(!back(alone), "the only page in the history is the one shown, so there is nothing to go back to");
         requireAt(alone, DRILL, Mode.RECIPES, "a back with only the page shown changes nothing");
 
         CatalogueState state = new CatalogueState();

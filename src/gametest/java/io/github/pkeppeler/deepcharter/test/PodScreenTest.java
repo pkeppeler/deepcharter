@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
@@ -477,7 +478,7 @@ public class PodScreenTest {
             for (int i = 0; i < slots; i++) {
                 expect(
                         helper,
-                        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM)),
+                        HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM)),
                         "the bay should take ore number %s of %s",
                         i,
                         slots);

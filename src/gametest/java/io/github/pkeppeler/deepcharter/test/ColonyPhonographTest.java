@@ -201,25 +201,16 @@ public class ColonyPhonographTest {
             pinned(level, 31 * period + midnight, () -> {
                 expect(helper, !autoPlays(level, phonograph, roll(false)), "a failed roll started it");
                 expect(helper, !phonograph.isPlaying(), "a failed roll left it playing");
-                expect(
-                        helper,
-                        autoPlays(level, phonograph, roll(true)),
-                        "a won roll at night did not start it");
+                expect(helper, autoPlays(level, phonograph, roll(true)), "a won roll at night did not start it");
                 expect(
                         helper,
                         phonograph.isPlaying() && phonograph.listenerCount() == 1,
                         "it is not playing to the visitor");
                 phonograph.stop();
-                expect(
-                        helper,
-                        !autoPlays(level, phonograph, roll(true)),
-                        "it started a second time on the same night");
+                expect(helper, !autoPlays(level, phonograph, roll(true)), "it started a second time on the same night");
             });
             pinned(level, 32 * period + midnight, () -> {
-                expect(
-                        helper,
-                        autoPlays(level, phonograph, roll(true)),
-                        "the next night did not start it");
+                expect(helper, autoPlays(level, phonograph, roll(true)), "the next night did not start it");
                 expect(
                         helper,
                         !autoPlays(level, phonograph, roll(true)),
@@ -234,24 +225,15 @@ public class ColonyPhonographTest {
             pinned(
                     level,
                     34 * period + edge + 1,
-                    () -> expect(
-                            helper,
-                            !autoPlays(level, phonograph, roll(true)),
-                            "it started just past the night"));
+                    () -> expect(helper, !autoPlays(level, phonograph, roll(true)), "it started just past the night"));
             pinned(level, 35 * period + edge, () -> {
-                expect(
-                        helper,
-                        autoPlays(level, phonograph, roll(true)),
-                        "it did not start at the night's last tick");
+                expect(helper, autoPlays(level, phonograph, roll(true)), "it did not start at the night's last tick");
                 phonograph.stop();
             });
             // Someone in the room keeps it quiet.
             visitor.teleportTo(level, Vec3.atBottomCenterOf(pos), 0f, 0f);
             pinned(level, 36 * period + midnight, () -> {
-                expect(
-                        helper,
-                        !autoPlays(level, phonograph, roll(true)),
-                        "it started with a player in the room");
+                expect(helper, !autoPlays(level, phonograph, roll(true)), "it started with a player in the room");
                 expect(helper, !phonograph.isPlaying(), "it plays with a player in the room");
             });
             helper.succeed();

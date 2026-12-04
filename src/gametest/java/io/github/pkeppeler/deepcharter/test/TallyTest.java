@@ -153,7 +153,8 @@ public class TallyTest {
                     pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
                 }
                 if (pod.cargo().count(OreType.IRONIUM) != ORES) {
-                    throw failure(helper, "the bay took %s of %s ironium", pod.cargo().count(OreType.IRONIUM), ORES);
+                    throw failure(
+                            helper, "the bay took %s of %s ironium", pod.cargo().count(OreType.IRONIUM), ORES);
                 }
                 holder.teleportTo(level, pod.position(), 90f, 0f);
                 if (!holder.player().startRiding(pod)) {

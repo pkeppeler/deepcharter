@@ -125,7 +125,6 @@ public class DrifterSpawnTest {
         return new Drifters.Source(new Vec3(CX + 0.5, y, CZ + 0.5), true);
     }
 
-    /** Calls the spawner until it places one, or fails the test after {@link #ATTEMPTS} calls. */
     /** One spawn call; the drifter it placed, read from the level. */
     private static Optional<Drifter> spawnFor(
             ServerLevel level, Drifters.Source source, int sources, RandomSource random) {
@@ -145,6 +144,7 @@ public class DrifterSpawnTest {
                 .map(drifter -> drifter);
     }
 
+    /** Calls the spawner until it places one, or fails the test after {@link #ATTEMPTS} calls. */
     private static Drifter placed(
             GameTestHelper helper, ServerLevel level, Drifters.Source source, int sources, List<Drifter> made) {
         RandomSource random = level.getRandom();

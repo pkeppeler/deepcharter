@@ -39,6 +39,8 @@ public final class Terminals {
      * TerminalView}; an unrepaired one opens its {@link RepairMenu}, where the parts go in. The upper half of a
      * terminal opens its lower half.
      */
+    // test-seam: the refusal is the request's typed outcome, told to the player by refuse(); tests assert the reason
+    // as a value instead of parsing the line a tick later
     public static Optional<TerminalRefusal> open(ServerPlayer player, BlockPos clicked) {
         BlockPos pos = TerminalBlock.lowerHalf(player.level(), clicked);
         return switch (access(player, pos)) {
@@ -60,6 +62,8 @@ public final class Terminals {
      * Runs {@code action} at the terminal at {@code pos} for {@code player}: it needs a repaired terminal and a handler
      * from {@link TerminalActions#register}.
      */
+    // test-seam: the refusal is the request's typed outcome, told to the player by refuse(); tests assert the reason
+    // as a value instead of parsing the line a tick later
     public static Optional<TerminalRefusal> act(
             ServerPlayer player, BlockPos pos, Identifier action, CompoundTag args) {
         return switch (access(player, pos)) {

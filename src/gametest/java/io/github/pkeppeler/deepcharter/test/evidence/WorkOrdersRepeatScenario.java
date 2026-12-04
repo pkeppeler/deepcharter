@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
@@ -161,7 +162,7 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
         server.overworld().addFreshEntity(pod);
         PodComponents.register(pod, charter);
         for (int i = 0; i < silverium; i++) {
-            if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.SILVERIUM))) {
+            if (!HoldLoads.add(pod, OreRegistry.stack(OreType.SILVERIUM))) {
                 throw new AssertionError("the pod should have room for " + silverium + " Silverium");
             }
         }
