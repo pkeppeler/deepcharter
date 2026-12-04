@@ -105,8 +105,8 @@ public final class PodListening {
             return;
         }
         boolean powered = PodEvents.isPowered(pod);
-        List<HeardContact> before = read.get().heard();
-        State after = new State(powered, fitted(pod) && powered ? listen(pod, level, before, now) : List.of());
+        State after = new State(
+                powered, fitted(pod) && powered ? listen(pod, level, read.get().heard(), now) : List.of());
         if (!after.equals(read.get())) {
             pod.setAttached(STATE, Versioned.of(after));
         }
