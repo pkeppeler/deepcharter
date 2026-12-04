@@ -848,9 +848,9 @@ public class GiantFungusTest {
     }
 
     /**
-     * Discards the drops of a giant grown at {@code base}, up to {@code reach} blocks round it, but none lower than half
-     * way down to the test: the tests beside this one stand there, and a sweep down to them took a phonograph test's
-     * ejected cylinder in the tick it looked for it (#1889).
+     * Discards the drops of a giant grown at {@code base}, up to {@code reach} blocks round it, but none lower than
+     * half way down to the test: the tests beside this one stand there, and a sweep down to them took a phonograph
+     * test's ejected cylinder in the tick it looked for it (#1889).
      */
     private static void discardDrops(ServerLevel level, BlockPos base, int reach) {
         level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(reach).setMinY(base.getY() - SKY / 2.0))

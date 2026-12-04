@@ -2,8 +2,8 @@ package io.github.pkeppeler.deepcharter.test.mixin;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import net.minecraft.core.BlockPos;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
@@ -57,8 +57,7 @@ public abstract class GameTestHelperBoundsMixin {
     private GameTestInfo testInfo;
 
     @Inject(
-            method =
-                    "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
+            method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
             at = @At("HEAD"))
     private void deepcharter$refuseOutside(BlockPos relative, BlockState state, CallbackInfo ci) {
         deepcharter$requireInside(relative, state);
