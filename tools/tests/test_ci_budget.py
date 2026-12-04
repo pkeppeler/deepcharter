@@ -61,14 +61,18 @@ def violations(root: Path, limit: int) -> list[str]:
 APT_NET_OPTIONS = ("Acquire::http::Timeout", "Acquire::https::Timeout", "DPkg::Lock::Timeout")
 
 
-def unbounded_setup(action: str, deadline: int) -> list[str]:
+APT_GET = r"(?<![\w-])apt-get(?![\w-])"
+DPKG = r"(?<![\w-])dpkg(?![\w-])"
+
+
+def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     """What in the client action can hold a shard past its job deadline before the run step starts it (#1866): an apt-get call
     without its own `timeout -k` or the `$net` options, a dpkg call without its own `timeout -k` (#1873), a lock wait not inside
-    the apt-get timeouts, timeouts that add up past the deadline, or a GL wait whose loop does not end at the deadline counted
-    from JOB_START."""
+    the apt-get timeouts, timeouts that with their kill grace and the install's latest start (`start` seconds into the job) end
+    past the deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
     found = []
     code = [re.sub(r"(^|\s)#.*$", "", line) for line in action.splitlines()]
-    calls = [line for line in code if re.search(r"\b(apt-get|dpkg)\b", line)]
+    calls = [line for line in code if re.search(APT_GET, line) or re.search(DPKG, line)]
     if not calls:
         found.append("no apt-get call found: the scan is wrong")
     net = next((line for line in code if re.match(r'\s*net="', line)), "")
@@ -79,26 +83,29 @@ def unbounded_setup(action: str, deadline: int) -> list[str]:
     shortest = None
     for line in calls:
         for call in re.split(r"&&|\|\|", line):
-            if re.search(r"\bdpkg\b", call):
-                dpkg = re.search(r"\btimeout -k \d+ (\d+) dpkg\b", call)
+            if re.search(DPKG, call):
+                dpkg = re.search(rf"\btimeout -k (\d+) (\d+) {DPKG}", call)
                 if dpkg:
-                    seconds += int(dpkg[1])
+                    seconds += int(dpkg[1]) + int(dpkg[2])
                 else:
                     found.append(f"dpkg without its own `timeout -k <s> <s>`: {call.strip()}")
                 continue
-            if "apt-get" not in call:
+            if not re.search(APT_GET, call):
                 continue
-            bound = re.search(r"\btimeout -k \d+ (\d+) apt-get \$net\b", call)
+            bound = re.search(rf"\btimeout -k (\d+) (\d+) {APT_GET} \$net\b", call)
             if bound:
-                seconds += int(bound[1])
-                shortest = int(bound[1]) if shortest is None else min(shortest, int(bound[1]))
+                seconds += int(bound[1]) + int(bound[2])
+                shortest = int(bound[2]) if shortest is None else min(shortest, int(bound[2]))
             else:
                 found.append(f"apt-get without its own `timeout -k <s> <s>` and $net: {call.strip()}")
     lock = re.search(r"DPkg::Lock::Timeout=(\d+)", net)
     if lock and shortest is not None and int(lock[1]) >= shortest:
         found.append(f"the dpkg lock wait ({lock[1]} s) is not inside the {shortest} s apt-get timeout")
-    if seconds >= deadline:
-        found.append(f"the apt-get timeouts add up to {seconds} s, not under the {deadline} s job deadline")
+    if start + seconds >= deadline:
+        found.append(
+            f"the apt-get and dpkg timeouts with their kill grace end {start} + {seconds} = {start + seconds} s into the job, not under"
+            f" the {deadline} s job deadline"
+        )
     wait = re.search(r"- name: Wait for the GL libraries\n(?:(?!    - ).*\n)*", action)
     loop = re.compile(
         r'until \[ -f "\$RUNNER_TEMP/apt\.status" \] \|\| \[ \$\(\( \$\(date \+%s\) - JOB_START \)\) -ge "\$gl_deadline" \]; do'
@@ -201,13 +208,20 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         # Seven shards of batch PR #1863 waited 250 s for an apt install that never finished, and the job limit cancelled them with
         # no message (#1866): the setup steps, not only the tests, must end by the deadline.
         action = (REPO / ".github/actions/client-gametest/action.yml").read_text()
-        self.assertEqual([], unbounded_setup(action, int(self.budget["client-deadline-seconds"])))
+        budget = self.budget
+        self.assertEqual(
+            [], unbounded_setup(action, int(budget["client-deadline-seconds"]), int(budget["client-apt-start-seconds"]))
+        )
+        # A mirror that trickles the mesa upgrade hit the post-update bound on 6 of 273 shards (#1873): the install gets a retry, after
+        # a dpkg that finishes an unpack the bound cut. The fixtures below are copies, so this checks the action itself.
+        retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net install ", action)
+        self.assertTrue(retry, "the GL install has no retry after the post-update install")
 
     BOUNDED = (
-        '          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=30"\n'
+        '          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20"\n'
         "        sudo timeout -k 5 45 apt-get $net install -y \\\n"
-        "          || { sudo timeout -k 5 45 apt-get $net update && sudo timeout -k 5 45 apt-get $net install -y; }\n"
-        "          || { sudo timeout -k 5 30 dpkg --configure -a && sudo timeout -k 5 45 apt-get $net install -y; }\n"
+        "          || { sudo timeout -k 5 30 apt-get $net update && sudo timeout -k 5 45 apt-get $net install -y; }\n"
+        "          || { sudo timeout -k 5 20 dpkg --configure -a && sudo timeout -k 5 45 apt-get $net install -y; }\n"
         "    - name: Wait for the GL libraries\n"
         "      run: |\n"
         "        gl_deadline=270\n"
@@ -224,25 +238,28 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
             "        for _ in $(seq 1 150); do\n"
             "    - name: Next\n"
         )
-        found = unbounded_setup(old, 270)
+        found = unbounded_setup(old, 270, 44)
         self.assertEqual(7, len(found), found)
         self.assertIn("GL wait", found[-1])
-        self.assertEqual([], unbounded_setup(self.BOUNDED, 270))
-        self.assertIn("add up to 210 s", unbounded_setup(self.BOUNDED, 210)[0])
+        self.assertEqual([], unbounded_setup(self.BOUNDED, 270, 44))
+        # 185 s of bounds and 5 s of kill grace on each of the five calls, after a 44 s start.
+        self.assertIn("end 44 + 210 = 254 s into the job", unbounded_setup(self.BOUNDED, 254, 44)[0])
+        # A dpkg-query or apt-get-like name is not a call the scan bounds.
+        self.assertEqual([], unbounded_setup(self.BOUNDED + "        dpkg-query -W libegl1\n", 270, 44))
 
     def test_a_weakened_bound_fails(self):
         for label, old, new, message in (
-            ("no kill", "timeout -k 5 45 apt-get $net update", "timeout 45 apt-get $net update", "without its own"),
+            ("no kill", "timeout -k 5 30 apt-get $net update", "timeout 30 apt-get $net update", "without its own"),
             ("in a comment", "sudo timeout -k 5 45 apt-get $net install -y \\", "sudo apt-get install -y # timeout -k 5 45 apt-get $net", "without its own"),
-            ("dpkg unbounded", "sudo timeout -k 5 30 dpkg --configure -a", "sudo dpkg --configure -a", "dpkg without"),
-            ("no lock wait", " -o DPkg::Lock::Timeout=30", "", "no DPkg::Lock::Timeout"),
-            ("lock wait too long", "DPkg::Lock::Timeout=30", "DPkg::Lock::Timeout=45", "not inside"),
+            ("dpkg unbounded", "sudo timeout -k 5 20 dpkg --configure -a", "sudo dpkg --configure -a", "dpkg without"),
+            ("no lock wait", " -o DPkg::Lock::Timeout=20", "", "no DPkg::Lock::Timeout"),
+            ("lock wait too long", "DPkg::Lock::Timeout=20", "DPkg::Lock::Timeout=30", "not inside"),
             ("no network timeout", "-o Acquire::https::Timeout=15 ", "", "no Acquire::https::Timeout"),
             ("no deadline clause", ' || [ $(( $(date +%s) - JOB_START )) -ge "$gl_deadline" ]', "", "GL wait"),
         ):
             with self.subTest(label):
                 self.assertIn(old, self.BOUNDED)
-                found = unbounded_setup(self.BOUNDED.replace(old, new), 270)
+                found = unbounded_setup(self.BOUNDED.replace(old, new), 270, 44)
                 self.assertTrue(any(message in f for f in found), found)
 
     def test_the_client_overhead_is_the_measured_one(self):
