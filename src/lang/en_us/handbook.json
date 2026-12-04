@@ -356,7 +356,7 @@
   "deepcharter.spec.item.part_brace": "A breach brace part. Patches the hull from ore, once the pod rests.",
   "deepcharter.spec.item.part_cargo_bay": "A cargo bay part. More slots, more earnings.",
   "deepcharter.spec.item.part_console": "A console part. Keeps your instruments honest, deeper down.",
-  "deepcharter.spec.item.part_coolant": "A coolant system part. Quenches lava at the hull with canisters from the pump.",
+  "deepcharter.spec.item.part_coolant": "A coolant system part. Quenches lava at the hull from pump canisters.",
   "deepcharter.spec.item.part_drill": "A drill part. Faster bores, higher tiers.",
   "deepcharter.spec.item.part_engine": "An engine part. More power for the same polite noise.",
   "deepcharter.spec.item.part_fuel_tank": "A fuel tank part. Bigger tank, longer shift.",
