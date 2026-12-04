@@ -185,9 +185,6 @@ SeamAscentTest 1
 SeamDataAheadTest 3
 SeamStreamingTest 3
 SeamSwapTest 4
-# ServiceApronTest: not yet measured in CI (#1435). One test in a batch of its own, under 2 s locally (a short drive on the
-# pinned colony pad).
-ServiceApronTest 1
 ShapedChargeTest 11
 ShippedChassisTest 21
 SidewaysChargeTest 10
