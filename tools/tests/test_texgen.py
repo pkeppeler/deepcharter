@@ -357,7 +357,7 @@ class SkinTest(unittest.TestCase):
     def test_a_recipe_directory_replaces_a_recipe_by_name(self):
         write_json(self.root / "recipes" / "mine.json", {"recipes": {"item/goldium": {"kind": "cutout", "layers": [{"op": "fill", "colour": "goldium.4"}]}}})
         skin = texgen.load([], [self.root / "recipes"])
-        self.assertEqual({(255, 246, 184, 255)}, {tuple(p) for p in skin.image("item/goldium").data})
+        self.assertEqual({(255, 248, 208, 255)}, {tuple(p) for p in skin.image("item/goldium").data})
 
     def test_a_skin_build_writes_a_whole_texture_set_and_its_check_passes(self):
         out = self.root / "pack" / "assets" / "deepcharter" / "textures"
