@@ -68,8 +68,8 @@ public record ColonyLayout(
     }
 
     /**
-     * The layout file's codec. Its decode throws {@link IllegalArgumentException} for a layout that lacks an anchor or faces a
-     * terminal up or down.
+     * The layout file's codec. Its decode throws {@link IllegalArgumentException} for a layout that lacks an anchor or
+     * faces a terminal up or down.
      */
     public static final Codec<ColonyLayout> CODEC = RecordCodecBuilder.<ColonyLayout>create(instance -> instance.group(
                     Piece.CODEC.listOf().fieldOf("pieces").forGetter(ColonyLayout::pieces),
