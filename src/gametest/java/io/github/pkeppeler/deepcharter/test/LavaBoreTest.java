@@ -222,8 +222,9 @@ public class LavaBoreTest {
 
     private static final String REQUESTED_SHIELD = System.getenv(SHIELD_ENV);
     /**
-     * The tier of the real coolant system (#1666) the pod carries, 1 to 3, its rack full at the start and refilled with
-     * each tank, as the bot tops up its fuel; tier 3 rides a Mole-sized frame with a Prospector's cap.
+     * The tier of the real coolant system (#1666) the pod carries, 1 to 3, with one full rack for the bore: a trip
+     * from the pump, not refilled when the bot tops up its fuel. Tier 3 rides a Mole-sized frame with a Prospector's
+     * cap.
      */
     static final String COOLANT_ENV = "DEEPCHARTER_LAVA_BORES_COOLANT";
 
@@ -429,6 +430,7 @@ public class LavaBoreTest {
         int coolantSpent;
 
         int lastQuenches;
+        boolean coolantDry;
         /** The pilot runs from lava ({@value #PILOT_ENV}{@code =leave}). */
         final boolean leaves;
         /** Consecutive pod ticks touching lava, and the state of a climb out of it. */
@@ -912,6 +914,7 @@ public class LavaBoreTest {
             int quenches = PodCoolant.quenches(pod);
             bore.coolantSpent += Math.max(0, bore.lastQuenches - quenches);
             bore.lastQuenches = quenches;
+            bore.coolantDry |= quenches == 0;
         }
         if (bore.shieldTier > 0 && player.isAlive()) {
             int pack = packBricks(player);
@@ -1035,10 +1038,6 @@ public class LavaBoreTest {
             pod.setFuel(PodTuning.DEFAULT.shell().fullFuel());
             pod.setStranded(false);
             bore.tanks++;
-            if (bore.coolantTier > 0) {
-                PodCoolant.setQuenches(pod, PodCoolant.capacity(pod));
-                bore.lastQuenches = PodCoolant.quenches(pod);
-            }
         }
         if (bore.pilotTicks - bore.lastProgressTick > NO_PROGRESS_TICKS || bore.pilotTicks > BORE_TICK_BUDGET) {
             finish(
@@ -2144,18 +2143,20 @@ public class LavaBoreTest {
 
     /**
      * What the coolant system spent, when the pods carried one (#1666): quenches and canisters a bore, and their price
-     * at the pump. The rack is refilled with each tank, so this is coolant used, not a rack that ran dry.
+     * at the pump, and the bores whose one rack ran dry.
      */
     private static void reportCoolant(List<Bore> bores) {
         if (bores.stream().noneMatch(b -> b.coolantTier > 0)) {
             return;
         }
         LOGGER.info(
-                "[lava-bore] coolant tier {}: quenches per bore {}, canisters per bore {}, dollars per bore {}",
+                "[lava-bore] coolant tier {}: quenches per bore {}, canisters per bore {}, dollars per bore {}; rack ran dry"
+                        + " in {} bores",
                 bores.getFirst().coolantTier,
                 mean(bores, "%.1f", b -> b.coolantSpent),
                 mean(bores, "%.2f", b -> b.coolantSpent / (double) PodCoolantTuning.DEFAULT.quenchesPerCanister()),
-                mean(bores, "%.0f", b -> CoolantPump.price(b.coolantSpent)));
+                mean(bores, "%.0f", b -> CoolantPump.price(b.coolantSpent)),
+                bores.stream().filter(b -> b.coolantDry).count());
     }
 
     /** What the breach brace did and cost, when the pods carried one (#378): the bores that stopped to burn ore, the ore and its value, and the time. */

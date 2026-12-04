@@ -153,8 +153,8 @@ public final class PodCoolant {
                 Mth.ceil(box.maxY),
                 Mth.ceil(box.maxZ));
         around.removeAll(inside);
-        int spent = quench(pod, inside, Blocks.AIR, quenches(pod));
-        spent += quench(pod, around, LayerBlocks.BASALT_CORE, quenches(pod) - spent);
+        int spent = quench(pod, inside, Blocks.AIR, 1, quenches(pod));
+        spent += quench(pod, around, LayerBlocks.BASALT_CORE, 1, quenches(pod) - spent);
         spend(pod, spent);
         CONTACT.remove(pod);
         return spent > 0;
@@ -179,12 +179,13 @@ public final class PodCoolant {
                         pod,
                         ahead(PodFootprint.of(pod), pod.drillDirection(), slabs),
                         LayerBlocks.BASALT_CORE,
+                        PodCoolantTuning.DEFAULT.aheadCost(),
                         quenches(pod)));
     }
 
     /**
-     * The cells of the slab the drill bores from {@code foot} along {@code direction} and of the {@code slabs} slabs
-     * past it, nearest first, each slab with the ring of cells around it across the bore: the cells the drill will open
+     * The cells of the {@code slabs} slabs of the bore ahead of {@code foot} along {@code direction}, the one the drill
+     * bores first, nearest first, each slab with the ring of cells around it across the bore: the cells the drill will open
      * and those that would flood them.
      */
     public static List<BlockPos> ahead(PodFootprint foot, Direction direction, int slabs) {
@@ -193,7 +194,7 @@ public final class PodCoolant {
         int lowZ = foot.lowZ();
         int width = foot.width();
         int height = foot.height();
-        for (int slab = 1; slab <= slabs + 1; slab++) {
+        for (int slab = 1; slab <= slabs; slab++) {
             if (direction == Direction.DOWN) {
                 int y = foot.feetY() - slab;
                 cells.addAll(cells(lowX - 1, y, lowZ - 1, lowX + width, y, lowZ + width));
@@ -221,20 +222,20 @@ public final class PodCoolant {
     }
 
     /**
-     * Turns the lava among {@code cells} into {@code into}, at most {@code budget} of them, and returns how many. A
-     * cell whose chunk or neighbours are not loaded is left alone (a change there would load a chunk).
+     * Turns the lava among {@code cells} into {@code into}, {@code cost} quenches a cell, while {@code budget} lasts,
+     * and returns the quenches spent. A cell whose chunk or neighbours are not loaded is left alone (a change there would load a chunk).
      */
-    private static int quench(PodEntity pod, List<BlockPos> cells, Block into, int budget) {
+    private static int quench(PodEntity pod, List<BlockPos> cells, Block into, int cost, int budget) {
         Level level = pod.level();
         LoadedBlocks loaded = new LoadedBlocks(level);
         int spent = 0;
         for (BlockPos pos : cells) {
-            if (spent >= budget) {
+            if (spent + cost > budget) {
                 break;
             }
             if (loaded.canChange(pos) && level.getBlockState(pos).is(Blocks.LAVA)) {
                 level.setBlockAndUpdate(pos, into.defaultBlockState());
-                spent++;
+                spent += cost;
             }
         }
         if (spent > 0) {

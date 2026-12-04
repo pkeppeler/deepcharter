@@ -168,9 +168,9 @@ public class PodCoolantTest {
     }
 
     /**
-     * A tier 2 Mole drills down through stone with a lava cell in the second slab below it. The coolant quenches it to
-     * basalt before the drill opens it, and the drill bores the basalt: the hull never burns. A tier 1 has no reach
-     * ahead, so the same lava touches it and costs its prime.
+     * A tier 2 Mole drills down through stone with a lava cell beside the second slab below it. The coolant quenches
+     * it to basalt while the drill bores that slab, before the slab opens it to the bore: the hull never burns. A tier
+     * 1 has no reach ahead, so the same lava flows in, touches it and costs its prime.
      */
     @GameTest(maxTicks = 400)
     public void tierTwoQuenchesTheSlabItBoresBeforeItOpens(GameTestHelper helper) {
@@ -190,7 +190,7 @@ public class PodCoolantTest {
                 }
             }
         }
-        helper.setBlock(new BlockPos(3, 3, 4), Blocks.LAVA);
+        helper.setBlock(new BlockPos(5, 3, 4), Blocks.LAVA);
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(4.0, 5, 4.0));
         MockPlayer pilot = MockPlayers.join(helper, "Coolant driller " + OWNERS.incrementAndGet());
         pilot.player().setGameMode(GameType.SURVIVAL);
@@ -201,7 +201,7 @@ public class PodCoolantTest {
             throw failure(helper, "the pilot could not board the pod");
         }
         pilot.setInput(SPRINT);
-        BlockPos lava = helper.absolutePos(new BlockPos(3, 3, 4));
+        BlockPos lava = helper.absolutePos(new BlockPos(5, 3, 4));
         // A wrong reading keeps polling and fails at the limit with its message: the drill may still be on its way.
         helper.succeedWhen(() -> {
             int feet = PodFootprint.of(pod).feetY();
@@ -224,9 +224,9 @@ public class PodCoolantTest {
         PodFootprint foot = new PodFootprint(10, 20, 2, 2, 30);
         int down = PodCoolant.ahead(foot, Direction.DOWN, 2).size();
         int east = PodCoolant.ahead(foot, Direction.EAST, 1).size();
-        // The slab the drill bores and the slabs ahead of it, each 4 x 4 with the ring.
-        if (down != 3 * 16 || east != 2 * 16) {
-            throw failure(helper, "2 slabs down should be 48 cells and 1 slab east 32, got %d and %d", down, east);
+        // Each slab ahead, the one the drill bores first, is 4 x 4 with the ring.
+        if (down != 2 * 16 || east != 16) {
+            throw failure(helper, "2 slabs down should be 32 cells and 1 slab east 16, got %d and %d", down, east);
         }
         if (!PodCoolant.ahead(foot, Direction.DOWN, 1).contains(new BlockPos(9, 29, 19))
                 || !PodCoolant.ahead(foot, Direction.EAST, 1).contains(new BlockPos(12, 32, 22))) {

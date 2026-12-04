@@ -109,7 +109,7 @@
   "screen.deepcharter.upgrade.locked.order_short": "TIER %s  LOCKED",
   "screen.deepcharter.upgrade.next": "TIER %s  %s",
   "screen.deepcharter.upgrade.no_pod": "NO POD OF YOURS IS PARKED AT THE TERMINAL.",
-  "screen.deepcharter.upgrade.note.coolant": "CANISTERS ARE BOUGHT AT THE FUEL PUMP.\nTIERS 2-3 QUENCH LAVA AHEAD OF THE DRILL.",
+  "screen.deepcharter.upgrade.note.coolant": "CANISTERS ARE BOUGHT AT THE FUEL PUMP.\nTIERS 2-3 ALSO QUENCH THE SLABS AHEAD.",
   "screen.deepcharter.upgrade.note.heat_shield": "TIER 3 BURNS THE PACK'S BRICKS FIRST,\nSO THE RACK STAYS FOR LINING.",
   "screen.deepcharter.upgrade.note.locator": "TIER 2 ALSO FINDS OTHER CHARTERS' WRECKS.",
   "screen.deepcharter.upgrade.note.scanner": "FULL VIEW (%s) SHOWS ALL ITS REACH.\nTIERS 4-5 AWAIT A FUTURE CHASSIS.",
