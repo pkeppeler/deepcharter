@@ -2,252 +2,191 @@
   "templates": {
     "ironium_overlay": {
       "params": [
-        "seed"
+        "seed",
+        "variant"
       ],
       "recipe": {
         "kind": "cutout",
         "layers": [
           {
-            "op": "cluster",
+            "op": "flecks",
             "seed": "$seed",
-            "ramp": [
-              "ironium_fleck.0",
-              "ironium_fleck.2",
-              "ironium_fleck.3",
-              "ironium_fleck.3",
-              "ironium_fleck.4"
-            ],
+            "variant": "$variant",
+            "ramp": "ironium_look",
+            "dark": "ore_shadow.0",
             "shadow": "ore_shadow.1",
-            "count": 4,
-            "radius": [
-              1.6,
-              2.0
-            ],
-            "lumps": 3,
-            "veins": 1,
-            "vein": 3,
-            "glints": 1,
-            "margin": 2
+            "rust": "ironium_rust"
           }
         ]
       }
     },
     "bronzium_overlay": {
       "params": [
-        "seed"
+        "seed",
+        "variant"
       ],
       "recipe": {
         "kind": "cutout",
         "layers": [
           {
-            "op": "cluster",
+            "op": "beads",
             "seed": "$seed",
-            "ramp": "bronzium_fleck",
-            "shadow": "ore_shadow.1",
-            "count": 2,
-            "radius": [
-              2.5,
-              3.0
-            ],
-            "lumps": 2,
-            "veins": 0,
-            "vein": 0,
-            "glints": 2,
-            "margin": 2
+            "variant": "$variant",
+            "ramp": "bronzium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
           }
         ]
       }
     },
     "silverium_overlay": {
       "params": [
-        "seed"
+        "seed",
+        "variant"
       ],
       "recipe": {
         "kind": "cutout",
         "layers": [
           {
-            "op": "seams",
+            "op": "wire",
             "seed": "$seed",
-            "ramp": "silverium_fleck",
-            "shadow": "ore_shadow.1",
-            "count": 1,
-            "thickness": [
-              1,
-              2
-            ],
-            "swells": 1,
-            "wander": 0.25,
-            "swell": 2,
-            "glints": 0
-          },
-          {
-            "op": "cluster",
-            "seed": "$seed",
-            "ramp": "silverium_fleck",
-            "shadow": "ore_shadow.1",
-            "count": 2,
-            "radius": [
-              1.7,
-              2.1
-            ],
-            "lumps": 2,
-            "veins": 0,
-            "vein": 0,
-            "glints": 2,
-            "margin": 2,
-            "crystal": true
+            "variant": "$variant",
+            "ramp": "silverium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
           }
         ]
       }
     },
     "goldium_overlay": {
       "params": [
-        "seed"
+        "seed",
+        "variant"
       ],
       "recipe": {
         "kind": "cutout",
         "layers": [
           {
-            "op": "seams",
+            "op": "nugget",
             "seed": "$seed",
-            "ramp": "goldium_fleck",
-            "shadow": "ore_shadow.1",
-            "count": 1,
-            "thickness": [
-              1,
-              2
-            ],
-            "swells": 1,
-            "wander": 0.15,
-            "swell": 3,
-            "glints": 0
-          },
-          {
-            "op": "cluster",
-            "seed": "$seed",
-            "ramp": "goldium_fleck",
-            "shadow": "ore_shadow.1",
-            "count": 1,
-            "radius": [
-              2.7,
-              3.2
-            ],
-            "lumps": 3,
-            "veins": 0,
-            "vein": 0,
-            "glints": 3,
-            "margin": 2
+            "variant": "$variant",
+            "ramp": "goldium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
           }
         ]
       }
     },
     "platinium_overlay": {
       "params": [
-        "seed"
+        "seed",
+        "variant"
       ],
       "recipe": {
         "kind": "cutout",
         "layers": [
           {
-            "op": "seams",
+            "op": "bars",
             "seed": "$seed",
-            "ramp": "platinium_fleck",
-            "shadow": "ore_shadow.1",
-            "count": 2,
-            "thickness": [
-              2,
-              3
-            ],
-            "swells": 2,
-            "wander": 0.15,
-            "swell": 3,
-            "glints": 1
+            "variant": "$variant",
+            "ramp": "platinium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
+    },
+    "cobaltium_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "cubes",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "cobaltium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
           }
         ]
       }
     },
     "einsteinium_overlay": {
       "params": [
-        "seed"
+        "seed",
+        "variant"
       ],
       "recipe": {
         "kind": "cutout",
         "layers": [
           {
-            "op": "cluster",
+            "op": "prisms",
             "seed": "$seed",
-            "ramp": "einsteinium_fleck",
-            "shadow": "ore_shadow.0",
-            "count": 2,
-            "radius": [
-              1.7,
-              2.0
-            ],
-            "lumps": 3,
-            "veins": 0,
-            "vein": 0,
-            "glints": 1,
-            "crystal": true,
-            "socket": [
-              [
-                "ore_shadow.0",
-                0.9
-              ],
-              [
-                "ore_shadow.1",
-                0.55
-              ]
-            ]
+            "variant": "$variant",
+            "ramp": "einsteinium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
+    },
+    "fermium_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "bubbles",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "fermium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
+    },
+    "mendelevium_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "needles",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "mendelevium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
           }
         ]
       }
     },
     "cicatrium_overlay": {
       "params": [
-        "seed"
+        "seed",
+        "variant"
       ],
       "recipe": {
         "kind": "cutout",
         "layers": [
           {
-            "op": "seams",
+            "op": "scar",
             "seed": "$seed",
-            "ramp": "cicatrium_fleck",
-            "shadow": "ore_shadow.1",
-            "count": 1,
-            "thickness": [
-              1,
-              1
-            ],
-            "swells": 0,
-            "wander": 0.45,
-            "swell": 3,
-            "glints": 0
-          },
-          {
-            "op": "cluster",
-            "seed": "$seed",
-            "ramp": "cicatrium_fleck",
-            "shadow": "ore_shadow.0",
-            "count": 1,
-            "radius": [
-              1.9,
-              2.3
-            ],
-            "lumps": 2,
-            "veins": 0,
-            "vein": 0,
-            "glints": 1,
-            "socket": [
-              [
-                "ore_shadow.0",
-                0.9
-              ],
-              [
-                "ore_shadow.1",
-                0.55
-              ]
-            ]
+            "variant": "$variant",
+            "ramp": "cicatrium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
           }
         ]
       }
@@ -257,169 +196,281 @@
     "block/ironium_ore_overlay_0": {
       "template": "ironium_overlay",
       "args": {
-        "seed": 1
+        "seed": 23901,
+        "variant": 0
       }
     },
     "block/ironium_ore_overlay_1": {
       "template": "ironium_overlay",
       "args": {
-        "seed": 2
+        "seed": 31820,
+        "variant": 1
       }
     },
     "block/ironium_ore_overlay_2": {
       "template": "ironium_overlay",
       "args": {
-        "seed": 4
+        "seed": 39739,
+        "variant": 2
       }
     },
     "block/ironium_ore_overlay_3": {
       "template": "ironium_overlay",
       "args": {
-        "seed": 6
+        "seed": 47658,
+        "variant": 3
       }
     },
     "block/bronzium_ore_overlay_0": {
       "template": "bronzium_overlay",
       "args": {
-        "seed": 1
+        "seed": 27466,
+        "variant": 0
       }
     },
     "block/bronzium_ore_overlay_1": {
       "template": "bronzium_overlay",
       "args": {
-        "seed": 4
+        "seed": 35385,
+        "variant": 1
       }
     },
     "block/bronzium_ore_overlay_2": {
       "template": "bronzium_overlay",
       "args": {
-        "seed": 5
+        "seed": 43304,
+        "variant": 2
       }
     },
     "block/bronzium_ore_overlay_3": {
       "template": "bronzium_overlay",
       "args": {
-        "seed": 7
+        "seed": 51223,
+        "variant": 3
       }
     },
     "block/silverium_ore_overlay_0": {
       "template": "silverium_overlay",
       "args": {
-        "seed": 1
+        "seed": 30752,
+        "variant": 0
       }
     },
     "block/silverium_ore_overlay_1": {
       "template": "silverium_overlay",
       "args": {
-        "seed": 2
+        "seed": 38671,
+        "variant": 1
       }
     },
     "block/silverium_ore_overlay_2": {
       "template": "silverium_overlay",
       "args": {
-        "seed": 3
+        "seed": 46590,
+        "variant": 2
       }
     },
     "block/silverium_ore_overlay_3": {
       "template": "silverium_overlay",
       "args": {
-        "seed": 4
+        "seed": 54509,
+        "variant": 3
       }
     },
     "block/goldium_ore_overlay_0": {
       "template": "goldium_overlay",
       "args": {
-        "seed": 1
+        "seed": 23343,
+        "variant": 0
       }
     },
     "block/goldium_ore_overlay_1": {
       "template": "goldium_overlay",
       "args": {
-        "seed": 2
+        "seed": 31262,
+        "variant": 1
       }
     },
     "block/goldium_ore_overlay_2": {
       "template": "goldium_overlay",
       "args": {
-        "seed": 3
+        "seed": 39181,
+        "variant": 2
       }
     },
     "block/goldium_ore_overlay_3": {
       "template": "goldium_overlay",
       "args": {
-        "seed": 4
+        "seed": 47100,
+        "variant": 3
       }
     },
     "block/platinium_ore_overlay_0": {
       "template": "platinium_overlay",
       "args": {
-        "seed": 1
+        "seed": 30349,
+        "variant": 0
       }
     },
     "block/platinium_ore_overlay_1": {
       "template": "platinium_overlay",
       "args": {
-        "seed": 2
+        "seed": 38268,
+        "variant": 1
       }
     },
     "block/platinium_ore_overlay_2": {
       "template": "platinium_overlay",
       "args": {
-        "seed": 3
+        "seed": 46187,
+        "variant": 2
       }
     },
     "block/platinium_ore_overlay_3": {
       "template": "platinium_overlay",
       "args": {
-        "seed": 4
+        "seed": 54106,
+        "variant": 3
+      }
+    },
+    "block/cobaltium_ore_overlay_0": {
+      "template": "cobaltium_overlay",
+      "args": {
+        "seed": 29760,
+        "variant": 0
+      }
+    },
+    "block/cobaltium_ore_overlay_1": {
+      "template": "cobaltium_overlay",
+      "args": {
+        "seed": 37679,
+        "variant": 1
+      }
+    },
+    "block/cobaltium_ore_overlay_2": {
+      "template": "cobaltium_overlay",
+      "args": {
+        "seed": 45598,
+        "variant": 2
+      }
+    },
+    "block/cobaltium_ore_overlay_3": {
+      "template": "cobaltium_overlay",
+      "args": {
+        "seed": 53517,
+        "variant": 3
       }
     },
     "block/einsteinium_ore_overlay_0": {
       "template": "einsteinium_overlay",
       "args": {
-        "seed": 1
+        "seed": 37014,
+        "variant": 0
       }
     },
     "block/einsteinium_ore_overlay_1": {
       "template": "einsteinium_overlay",
       "args": {
-        "seed": 3
+        "seed": 44933,
+        "variant": 1
       }
     },
     "block/einsteinium_ore_overlay_2": {
       "template": "einsteinium_overlay",
       "args": {
-        "seed": 6
+        "seed": 52852,
+        "variant": 2
       }
     },
     "block/einsteinium_ore_overlay_3": {
       "template": "einsteinium_overlay",
       "args": {
-        "seed": 7
+        "seed": 60771,
+        "variant": 3
+      }
+    },
+    "block/fermium_ore_overlay_0": {
+      "template": "fermium_overlay",
+      "args": {
+        "seed": 23467,
+        "variant": 0
+      }
+    },
+    "block/fermium_ore_overlay_1": {
+      "template": "fermium_overlay",
+      "args": {
+        "seed": 31386,
+        "variant": 1
+      }
+    },
+    "block/fermium_ore_overlay_2": {
+      "template": "fermium_overlay",
+      "args": {
+        "seed": 39305,
+        "variant": 2
+      }
+    },
+    "block/fermium_ore_overlay_3": {
+      "template": "fermium_overlay",
+      "args": {
+        "seed": 47224,
+        "variant": 3
+      }
+    },
+    "block/mendelevium_ore_overlay_0": {
+      "template": "mendelevium_overlay",
+      "args": {
+        "seed": 36549,
+        "variant": 0
+      }
+    },
+    "block/mendelevium_ore_overlay_1": {
+      "template": "mendelevium_overlay",
+      "args": {
+        "seed": 44468,
+        "variant": 1
+      }
+    },
+    "block/mendelevium_ore_overlay_2": {
+      "template": "mendelevium_overlay",
+      "args": {
+        "seed": 52387,
+        "variant": 2
+      }
+    },
+    "block/mendelevium_ore_overlay_3": {
+      "template": "mendelevium_overlay",
+      "args": {
+        "seed": 60306,
+        "variant": 3
       }
     },
     "block/cicatrium_ore_overlay_0": {
       "template": "cicatrium_overlay",
       "args": {
-        "seed": 1
+        "seed": 29791,
+        "variant": 0
       }
     },
     "block/cicatrium_ore_overlay_1": {
       "template": "cicatrium_overlay",
       "args": {
-        "seed": 2
+        "seed": 37710,
+        "variant": 1
       }
     },
     "block/cicatrium_ore_overlay_2": {
       "template": "cicatrium_overlay",
       "args": {
-        "seed": 4
+        "seed": 45629,
+        "variant": 2
       }
     },
     "block/cicatrium_ore_overlay_3": {
       "template": "cicatrium_overlay",
       "args": {
-        "seed": 5
+        "seed": 53548,
+        "variant": 3
       }
     }
   }

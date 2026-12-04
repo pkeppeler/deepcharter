@@ -21,7 +21,9 @@ sys.path.insert(0, str(TOOLS / "textures"))
 sys.path.insert(0, str(TOOLS / "layer_concepts"))
 
 import make  # noqa: E402
+import ore_shapes  # noqa: E402
 import pngio  # noqa: E402
+import recipe  # noqa: E402
 import seams  # noqa: E402
 import texgen  # noqa: E402
 
@@ -41,6 +43,12 @@ DISTINCT = 20.0
 # The floors of the flecks' contrast against a host rock (test_every_ore_stands_out_of_every_rock_it_sits_in).
 MIN_FLECK_MEAN_DELTA_E = 38.0
 MIN_FLECK_CLEAR_SHARE = 0.9
+# Lower mean floors, each with its reason. Ironium's approved look (#1685) is matte steel flecks with no glint, the baseline a player
+# learns to ignore, so it is the quietest ore by design: measured 32.4 in black shale and 34.1 in green shale.
+QUIET_ORE_MEAN_DELTA_E = {"ironium_ore": 30.0}
+# Ore and host pairs never placed together, so not held to the floor, each with its reason. Cicatrium places from Shift Change down
+# (ADR 0015), never in layer 1's packed shale (measured 37.7 there).
+NEVER_HOSTED = {("cicatrium_ore", "packed_shale")}
 # The vanilla blocks a pack may redraw: the texture density packs redraw stone and deepslate. The layer concept packs (docs/design/layer-concepts-2.md)
 # stand in vanilla andesite and diorite for the rock and rubble of layer 3, which has no blocks of its own until M3 (#504).
 VANILLA_BLOCKSTATES = {f"minecraft/blockstates/{name}.json" for name in ("stone", "deepslate", "andesite", "diorite")}
@@ -175,7 +183,7 @@ class TexturePacksTest(unittest.TestCase):
         is CIE76 delta E (a distance in a space built so that equal steps look equal, and that counts hue as well as lightness: teal on green rock
         and red on brown rock are not told by lightness alone) between each fleck pixel and the mean colour of the host's side textures. A lamp
         dims every colour alike, so the order holds in the dark. The flecks are the ore's ramp but its darkest shade, which is the rim. A fleck
-        pixel is clear when its delta E is DISTINCT or more. Measured: the lowest means are silverium in green shale at 41.5 and platinium in green shale at 43.8, and the floors sit under them."""
+        pixel is clear when its delta E is DISTINCT or more. Measured (#1685): the lowest means past QUIET_ORE_MEAN_DELTA_E and NEVER_HOSTED are ironium in hardpan at 43.3 and in packed shale at 44.4, and the floors sit under them."""
         shipped = texgen.shipped()
         body = json.loads(texgen.OVERLAYS.read_text())
 
@@ -193,12 +201,13 @@ class TexturePacksTest(unittest.TestCase):
             for block in body["blocks"]:
                 flecks = [p for index in range(body["textures"]) for p in pixels(f"{block}_overlay_{index}")
                           if p[3] == 255 and p in {colour for layer in shipped.book.recipes[f"block/{block}_overlay_{index}"].layers
-                                                   if layer["op"] in ("cluster", "seams")
-                                                   for colour in shipped.book.palette.ramp(layer["ramp"], block)[1:]}]
+                                                   for colour in recipe.fleck_colours(layer, shipped.book.palette, block)}]
                 with self.subTest(block=block, host=host):
                     self.assertTrue(flecks)
+                    if (block, rock) in NEVER_HOSTED:
+                        continue
                     steps = [delta_e(p, mean) for p in flecks]
-                    self.assertGreaterEqual(sum(steps) / len(steps), MIN_FLECK_MEAN_DELTA_E)
+                    self.assertGreaterEqual(sum(steps) / len(steps), QUIET_ORE_MEAN_DELTA_E.get(block, MIN_FLECK_MEAN_DELTA_E))
                     self.assertGreaterEqual(sum(step >= DISTINCT for step in steps) / len(steps), MIN_FLECK_CLEAR_SHARE)
 
     def test_only_ore_reaches_the_edge_of_an_overlay(self):
@@ -213,8 +222,8 @@ class TexturePacksTest(unittest.TestCase):
         for name, target, keys in targets:
             for key in keys or target.keys:
                 with self.subTest(variant=name, texture=key):
-                    ore = {colour for layer in target.book.recipes[key].layers if layer["op"] in ("cluster", "seams")
-                           for colour in target.book.palette.ramp(layer["ramp"], key)}
+                    ore = {colour for layer in target.book.recipes[key].layers
+                           for colour in recipe.ore_colours(layer, target.book.palette, key)}
                     self.assertTrue(ore, "the overlay draws no ore")
                     image = pngio.decode((target.out / f"{key}.png").read_bytes())
                     size = image.width
@@ -250,27 +259,24 @@ class TexturePacksTest(unittest.TestCase):
             with self.subTest(file=path.name):
                 self.assertEqual([], lit(json.loads(path.read_text())))
 
-    def test_every_ore_has_a_look_from_b1_b3_and_b4_or_a_blend_and_the_page_says_which(self):
-        """B1 is a cluster, B3 a seams thread, B4 a cluster in a socket. Each ore's four textures are one look, the ores use all
-        three families and at least two blend, and docs/design/ores.md has a row for each, with the same families."""
+    def test_every_ore_has_one_shape_of_its_own_and_the_page_says_which(self):
+        """#1685: each ore's four textures are one shape op of ore_shapes (its look), no two ores share a shape, so the ores of a zone
+        tell apart at a glance, and docs/design/ores.md has a row for each ore naming that shape."""
         shipped = texgen.shipped()
-        looks: dict[str, frozenset[str]] = {}
+        looks: dict[str, str] = {}
         for key in shipped.keys:
             match = re.fullmatch(r"block/(\w+)_ore_overlay_\d", key)
             if not match:
                 continue
-            layers = shipped.book.recipes[key].layers
-            self.assertLessEqual({layer["op"] for layer in layers}, {"cluster", "seams"}, f"{key}: a layer that is no look")
-            families = frozenset("B3" if layer["op"] == "seams" else "B4" if "socket" in layer else "B1" for layer in layers)
-            self.assertEqual(looks.setdefault(match.group(1), families), families, f"{key}: the ore's textures are not one look")
-        self.assertEqual(7, len(looks))
-        self.assertEqual({"B1", "B3", "B4"}, set().union(*looks.values()))
-        for family in ("B1", "B3", "B4"):
-            self.assertTrue(any(have == {family} for have in looks.values()), f"no ore is plain {family}")
-        self.assertGreaterEqual(sum(len(have) > 1 for have in looks.values()), 2, "fewer than two blends")
-        table = re.finditer(r"^\| (\w+ium) \| ([B\d +]+?) \|", ORES_DOC.read_text(), re.M)
-        rows = {match.group(1): frozenset(re.findall(r"B\d", match.group(2))) for match in table}
-        self.assertEqual(looks, rows, f"the table in {ORES_DOC} differs from the recipes")
+            ops = [layer["op"] for layer in shipped.book.recipes[key].layers]
+            self.assertEqual(1, len(ops), f"{key}: an ore look is one shape layer")
+            self.assertIn(ops[0], ore_shapes.SHAPES, f"{key}: {ops[0]} is not an ore shape")
+            self.assertEqual(looks.setdefault(match.group(1), ops[0]), ops[0], f"{key}: the ore's textures are not one look")
+        blocks = {block.removesuffix("_ore") for block in json.loads(texgen.OVERLAYS.read_text())["blocks"]}
+        self.assertEqual(blocks, set(looks))
+        self.assertEqual(len(looks), len(set(looks.values())), f"two ores share a shape: {looks}")
+        table = re.finditer(r"^\| (\w+) \| `(\w+)` \|", ORES_DOC.read_text(), re.M)
+        self.assertEqual(looks, {match.group(1): match.group(2) for match in table}, f"the table in {ORES_DOC} differs from the recipes")
 
     def test_a_missing_texture_an_unused_model_and_a_block_the_mod_lacks_are_each_named(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -12,6 +12,7 @@ from math import ceil, isqrt, sqrt
 from pathlib import Path
 from typing import Callable
 
+import ore_shapes
 import pngio
 from canvas import BAYER, CLEAR, Canvas, Colour, Rng, value_noise
 
@@ -909,6 +910,46 @@ def op_frames(canvas: Canvas, layer: dict, ctx: Context) -> None:
         ctx.book.draw(canvas, layer["layers"], ctx)
 
 
+def _shape_op(shape: str) -> Callable[[Canvas, dict, Context], None]:
+    """An op that draws one ore look of ore_shapes (#1685). It fails on any pixel but a vein's on the block edge, the rule every
+    ore overlay keeps (docs/design/ores.md)."""
+
+    def op(canvas: Canvas, layer: dict, ctx: Context) -> None:
+        ctx.need(layer, "seed", "variant", "ramp", "dark", "shadow")
+        ramp = ctx.ramp(layer["ramp"])
+        if len(ramp) != 6:
+            raise RecipeError(f"{ctx.where}: a {shape} ramp has 6 shades, dark to light and the glint last, got {len(ramp)}")
+        rust = ctx.colour(layer["rust"]) if "rust" in layer else ramp[1]
+        look = ore_shapes.draw(shape, ramp, layer["seed"], layer["variant"], ctx.colour(layer["dark"]),
+                               ctx.colour(layer["shadow"]), rust)
+        bad = look.edge_violations()
+        if bad:
+            raise RecipeError(f"{ctx.where}: the {shape} look puts a pixel that is not a vein on the block edge at {sorted(bad)}")
+        for (x, y), colour in look.export().items():
+            canvas.put(x, y, colour)
+
+    op.__doc__ = f"The {shape} ore look (ore_shapes.{ore_shapes.SHAPES[shape].__name__})."
+    return op
+
+
+def ore_colours(layer: dict, palette: Palette, where: str) -> set[Colour]:
+    """The colours an ore layer draws as ore, which alone may reach the block edge: a cluster's or seam's ramp, and a shape's ramp,
+    its rust and its dark rim (a vein's underside)."""
+    if layer["op"] in ("cluster", "seams"):
+        return set(palette.ramp(layer["ramp"], where))
+    if layer["op"] in ore_shapes.SHAPES:
+        extra = [palette.colour(layer["dark"], where)] + ([palette.colour(layer["rust"], where)] if "rust" in layer else [])
+        return set(palette.ramp(layer["ramp"], where)) | set(extra)
+    return set()
+
+
+def fleck_colours(layer: dict, palette: Palette, where: str) -> set[Colour]:
+    """The colours of an ore layer a player sees as ore against the rock: its ramp but the darkest shade, which is the rim."""
+    if layer["op"] in ("cluster", "seams") or layer["op"] in ore_shapes.SHAPES:
+        return set(palette.ramp(layer["ramp"], where)[1:])
+    return set()
+
+
 OPS: dict[str, Callable[[Canvas, dict, Context], None]] = {
     "fill": op_fill,
     "noise": op_noise,
@@ -937,4 +978,5 @@ OPS: dict[str, Callable[[Canvas, dict, Context], None]] = {
     "frames": op_frames,
     "source": op_source,
     "trace": op_trace,
+    **{shape: _shape_op(shape) for shape in ore_shapes.SHAPES},
 }
