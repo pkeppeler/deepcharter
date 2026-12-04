@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -130,18 +131,13 @@ public class PodListeningTest {
 
     private static void fit(GameTestHelper helper, Arena arena) {
         // Every arena's pilot has one name, so ScannerPods' charter name would clash between tests: found one first.
-        if (Charters.charterOfOrThrow(
-                                helper.getLevel().getServer(),
-                                arena.pilot().player().getUUID())
-                        .isEmpty()
-                && Charters.found(
-                                helper.getLevel().getServer(),
-                                arena.pilot().player().getUUID(),
-                                "Listening " + CHARTERS.incrementAndGet())
-                        .isPresent()) {
+        MinecraftServer server = helper.getLevel().getServer();
+        UUID pilot = arena.pilot().player().getUUID();
+        if (Charters.charterOfOrThrow(server, pilot).isEmpty()
+                && Charters.found(server, pilot, "Listening " + CHARTERS.incrementAndGet()).isPresent()) {
             throw failure(helper, "the pilot could not found a charter");
         }
-        ScannerPods.fit(helper.getLevel().getServer(), arena.pilot().player(), arena.pod(), ComponentTrack.LISTENER, 1);
+        ScannerPods.fit(server, arena.pilot().player(), arena.pod(), ComponentTrack.LISTENER, 1);
     }
 
     private static List<UUID> heardIds(PodEntity pod) {

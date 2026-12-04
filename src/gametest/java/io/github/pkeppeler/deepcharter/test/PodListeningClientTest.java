@@ -67,8 +67,7 @@ public class PodListeningClientTest implements FabricClientGameTest {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             Entity mover = MOVER.get();
             if (mover != null && !mover.isRemoved()) {
-                mover.setPos(Vec3.atBottomCenterOf(
-                        new BlockPos(SonarHudClientTest.X, floorY(), SonarHudClientTest.Z + AHEAD)));
+                mover.setPos(moverFeet());
                 mover.setDeltaMovement(SonarTuning.DEFAULT.movingSpeed() * 4, 0, 0);
             }
         });
@@ -76,6 +75,10 @@ public class PodListeningClientTest implements FabricClientGameTest {
 
     private static int floorY() {
         return TestLayers.worldY(TestLayers.SURFACE, 200);
+    }
+
+    private static Vec3 moverFeet() {
+        return Vec3.atBottomCenterOf(new BlockPos(SonarHudClientTest.X, floorY(), SonarHudClientTest.Z + AHEAD));
     }
 
     @Override
@@ -106,8 +109,7 @@ public class PodListeningClientTest implements FabricClientGameTest {
                 ScannerPods.fit(server, two.mock().player(), pod, ComponentTrack.LISTENER, 1);
                 Entity stand = TestEntities.create(EntityTypes.ARMOR_STAND, level);
                 stand.setNoGravity(true);
-                stand.setPos(Vec3.atBottomCenterOf(
-                        new BlockPos(SonarHudClientTest.X, floorY(), SonarHudClientTest.Z + AHEAD)));
+                stand.setPos(moverFeet());
                 level.addFreshEntity(stand);
                 MOVER.set(stand);
             });
