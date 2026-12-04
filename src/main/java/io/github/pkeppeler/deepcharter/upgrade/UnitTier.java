@@ -13,8 +13,8 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipProvider;
 
 /**
- * The tier a part unit fits (#1653), 2 or more: a deep crate's free unit. Its tooltip says what it needs fitted under it,
- * so a player knows before the use, as the terminal says before a buy.
+ * The tier a part unit fits (#1653), 2 or more: a deep crate's free unit. Its tooltip says what it needs fitted under
+ * it, so a player knows before the use, as the terminal says before a buy.
  */
 public record UnitTier(int tier) implements TooltipProvider {
     public static final Codec<UnitTier> CODEC =

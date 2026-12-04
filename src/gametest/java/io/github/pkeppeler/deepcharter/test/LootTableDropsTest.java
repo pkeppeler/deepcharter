@@ -179,7 +179,10 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
-    /** {@code survives_explosion} keeps a drop with the chance of 1 over the blast radius: a radius of 1 keeps it always, a far blast loses it. */
+    /**
+     * {@code survives_explosion} keeps a drop with the chance of 1 over the blast radius: a radius of 1 keeps it
+     * always, a far blast loses it.
+     */
     @GameTest
     public void aBlastAtTheBlockKeepsTheDropAndAFarBlastLosesIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -281,7 +284,10 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
-    /** The two recordings that are the colony's alone (LORE guardrail 6: a child's rhyme is not for the deep): in no loot table. */
+    /**
+     * The two recordings that are the colony's alone (LORE guardrail 6: a child's rhyme is not for the deep): in no
+     * loot table.
+     */
     private static final Set<Recording> COLONY_ONLY = Set.of(Recording.EDISON_DOLL, Recording.VOLTA_NURSERY_RHYME);
 
     /** The recordings a wreck locker or a salvage crate can hold: every one but the colony's own. */
@@ -316,8 +322,8 @@ public class LootTableDropsTest {
     }
 
     /**
-     * The wreck's locker (#1678's barrel, #1653): its Einsteinium, and a layer 2 deep crate's roll, so a cylinder in about
-     * one bay in twelve.
+     * The wreck's locker (#1678's barrel, #1653): its Einsteinium, and a layer 2 deep crate's roll, so a cylinder in
+     * about one bay in twelve.
      */
     @GameTest(maxTicks = 400)
     public void aWreckLockerHoldsScrapAndNowAndThenOneWaxCylinder(GameTestHelper helper) {
@@ -409,7 +415,9 @@ public class LootTableDropsTest {
         }
     }
 
-    /** The cylinders among drops; any of them carries one recording of the cylinders' own set and nothing else on it. */
+    /**
+     * The cylinders among drops; any of them carries one recording of the cylinders' own set and nothing else on it.
+     */
     private static List<ItemStack> cylinders(List<ItemStack> drops) {
         return drops.stream()
                 .filter(stack -> stack.is(PhonographRegistry.WAX_CYLINDER))
@@ -481,8 +489,8 @@ public class LootTableDropsTest {
     }
 
     /**
-     * #1653: each layer's deep crate holds its layer's filler, a survey slip in about its share of crates, a part unit in
-     * a rarer share, and the unit is of the layer's tier.
+     * #1653: each layer's deep crate holds its layer's filler, a survey slip in about its share of crates, a part unit
+     * in a rarer share, and the unit is of the layer's tier.
      */
     @GameTest(maxTicks = 400)
     public void eachLayersCrateHoldsItsFillerSlipsAndUnitsOfItsTier(GameTestHelper helper) {
@@ -549,7 +557,10 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
-    /** #1653: a salvage crate underground (a layer 1 cache) also rolls a layer 1 deep crate; one on the surface does not. */
+    /**
+     * #1653: a salvage crate underground (a layer 1 cache) also rolls a layer 1 deep crate; one on the surface does
+     * not.
+     */
     @GameTest(maxTicks = 400)
     public void anUndergroundSalvageCrateAlsoRollsALayerOneCrate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

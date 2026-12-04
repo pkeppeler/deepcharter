@@ -118,7 +118,9 @@ public class CrateCaveScenario extends EvidenceScenario {
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
     }
 
-    /** The scanner's full view, zoomed in round {@code cell} with the pointer on it, so the line under the map names it. */
+    /**
+     * The scanner's full view, zoomed in round {@code cell} with the pointer on it, so the line under the map names it.
+     */
     private void fullView(ClientGameTestContext context, int[] cell, String still) {
         context.getInput().pressKey(ScannerViewKeys.OPEN);
         ClientWait.until(context, "the full view open", client -> client.gui.screen() instanceof ScannerViewScreen);

@@ -94,9 +94,9 @@ public final class PartFitting {
     }
 
     /**
-     * Why a unit of {@code track} and {@code tier} would not fit {@code pod} for {@code player}, if it would not. A tier 1
-     * unit fits where the pod has no working part of the track; a unit of tier 2 or more (#1653) fits over a working
-     * part of the tier below it, within the chassis's cap. Server only; changes nothing.
+     * Why a unit of {@code track} and {@code tier} would not fit {@code pod} for {@code player}, if it would not. A
+     * tier 1 unit fits where the pod has no working part of the track; a unit of tier 2 or more (#1653) fits over a
+     * working part of the tier below it, within the chassis's cap. Server only; changes nothing.
      */
     public static Optional<Refusal> check(ServerPlayer player, PodEntity pod, ComponentTrack track, int tier) {
         MinecraftServer server = player.level().getServer();
@@ -143,10 +143,10 @@ public final class PartFitting {
     }
 
     /**
-     * Fits a part of {@code track} and {@code tier}, for a unit the caller has already taken from the player; only after {@link
-     * #check}. The pod screen ({@code PodMenu}) and the right-click shortcut both fit through here. Fires {@link
-     * UpgradeEvents#FITTED} after the change. The only part {@link #check} lets it replace is a void one of another
-     * charter: that drops as an item, because it is that charter's property, not a trade-in (#1661).
+     * Fits a part of {@code track} and {@code tier}, for a unit the caller has already taken from the player; only
+     * after {@link #check}. The pod screen ({@code PodMenu}) and the right-click shortcut both fit through here. Fires
+     * {@link UpgradeEvents#FITTED} after the change. The only part {@link #check} lets it replace is a void one of
+     * another charter: that drops as an item, because it is that charter's property, not a trade-in (#1661).
      */
     public static void fit(ServerPlayer player, PodEntity pod, ComponentTrack track, int tier) {
         MinecraftServer server = player.level().getServer();

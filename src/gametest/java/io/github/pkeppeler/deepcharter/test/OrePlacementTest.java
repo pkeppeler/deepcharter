@@ -291,8 +291,8 @@ public class OrePlacementTest {
     private static final int MIN_CRATES_PER_ZONE = 4;
 
     /**
-     * #1653: crate caves place in every zone of every built layer, measured in the world, and each crate rolls the table
-     * of the layer it stands in.
+     * #1653: crate caves place in every zone of every built layer, measured in the world, and each crate rolls the
+     * table of the layer it stands in.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void crateCavesPlaceInEveryZoneWithTheirLayersCrates(GameTestHelper helper) {

@@ -9,9 +9,9 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 /**
- * A deep crate (#1653): the Company's steel crate, set on the floor of a crate cave. It breaks by hand into
- * {@code loot_table/blocks/cave_crate.json}, which rolls the table of its {@link #LAYER}, so a deeper crate holds better.
- * The crate cave feature sets the layer it places in; a placed one keeps layer 1.
+ * A deep crate (#1653): the Company's steel crate, set on the floor of a crate cave. It breaks by hand into {@code
+ * loot_table/blocks/cave_crate.json}, which rolls the table of its {@link #LAYER}, so a deeper crate holds better. The
+ * crate cave feature sets the layer it places in; a placed one keeps layer 1.
  */
 public final class CaveCrateBlock extends HorizontalDirectionalBlock {
     /** The layer whose crate table the crate rolls: the layers that have crate caves. */

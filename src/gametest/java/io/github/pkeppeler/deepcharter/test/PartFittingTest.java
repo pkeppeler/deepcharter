@@ -75,7 +75,9 @@ public class PartFittingTest {
             ComponentTrack.CONSOLE,
             ComponentTrack.LOCATOR);
 
-    /** What a fit moves, by track: the pod's number for the track, which a tier 1 part must improve on the stock part's. */
+    /**
+     * What a fit moves, by track: the pod's number for the track, which a tier 1 part must improve on the stock part's.
+     */
     private static final Map<ComponentTrack, Function<PodEntity, Float>> STATS = Map.of(
             ComponentTrack.DRILL, pod -> PodStats.of(pod).ticksPerHardness(),
             ComponentTrack.HULL, pod -> PodStats.of(pod).maxHull(),
@@ -89,7 +91,10 @@ public class PartFittingTest {
         return STATS.containsKey(track) ? STATS.get(track).apply(pod) : 0f;
     }
 
-    /** The pods a fit fired the event for, and the track and tier it named. The listener acts only on pods it was told about, as a Fabric event cannot be unregistered. */
+    /**
+     * The pods a fit fired the event for, and the track and tier it named. The listener acts only on pods it was told
+     * about, as a Fabric event cannot be unregistered.
+     */
     private static final Map<UUID, List<String>> FITTED = new HashMap<>();
 
     static {
@@ -160,15 +165,18 @@ public class PartFittingTest {
         return BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", track.id() + "_unit"));
     }
 
-    /** Holds one unit in the main hand and uses it on the pod through the game's own entity-use event, as a click does. */
+    /**
+     * Holds one unit in the main hand and uses it on the pod through the game's own entity-use event, as a click does.
+     */
     private static InteractionResult useUnit(Scene scene, PodEntity pod, ComponentTrack track) {
         scene.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(unit(track)));
         return UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
     }
 
     /**
-     * #1653: a deep crate's tier 2 or 3 unit fits over the tier below it, as the terminal sells it, and trades that part in;
-     * it is refused over nothing, over a part of its own tier or better, and above the chassis's cap, keeping the unit.
+     * #1653: a deep crate's tier 2 or 3 unit fits over the tier below it, as the terminal sells it, and trades that
+     * part in; it is refused over nothing, over a part of its own tier or better, and above the chassis's cap, keeping
+     * the unit.
      */
     @GameTest
     public void aTieredUnitFitsOverTheTierBelowWithinTheChassisCap(GameTestHelper helper) {
@@ -226,7 +234,10 @@ public class PartFittingTest {
         }
     }
 
-    /** A world's inventories, chests and recipes name these ids (ADR 0053), so a rename is a decision: each is pinned by its literal. */
+    /**
+     * A world's inventories, chests and recipes name these ids (ADR 0053), so a rename is a decision: each is pinned by
+     * its literal.
+     */
     @GameTest
     public void theUnitIdsThatPacksAndChestsNameArePinned(GameTestHelper helper) {
         List<String> expected = List.of(
@@ -253,7 +264,10 @@ public class PartFittingTest {
         helper.succeed();
     }
 
-    /** The recipe is the real one, in the real recipe manager: its shipped grid makes one unit, and a grid with an ingredient missing makes nothing. */
+    /**
+     * The recipe is the real one, in the real recipe manager: its shipped grid makes one unit, and a grid with an
+     * ingredient missing makes nothing.
+     */
     @GameTest
     public void everyUnitIsCraftedFromItsShippedGrid(GameTestHelper helper) {
         for (ComponentTrack track : TRACKS) {
@@ -514,7 +528,10 @@ public class PartFittingTest {
         }
     }
 
-    /** Anything else held on a pod is left to the other features (fuel, towing); only a unit fits a part, and a unit for one track fits no other. */
+    /**
+     * Anything else held on a pod is left to the other features (fuel, towing); only a unit fits a part, and a unit for
+     * one track fits no other.
+     */
     @GameTest
     public void aUnitFitsOnlyItsOwnTrackAndOnlyAUnitFits(GameTestHelper helper) {
         Scene scene = scene(helper, true);
@@ -575,7 +592,10 @@ public class PartFittingTest {
         }
     }
 
-    /** The tier 1 price is gone from the table of every track, and tier 2 keeps its price: the standard ladder's, or the one the track had. */
+    /**
+     * The tier 1 price is gone from the table of every track, and tier 2 keeps its price: the standard ladder's, or the
+     * one the track had.
+     */
     @GameTest
     public void theTierTwoPricesAreTheOnesTheTracksHad(GameTestHelper helper) {
         Map<ComponentTrack, Long> tierTwo = Map.ofEntries(

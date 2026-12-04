@@ -21,13 +21,16 @@ import net.minecraft.world.item.ItemStack;
  * turns into a tier 1 part when it is used on the player's pod (ADR 0048, ADR 0053). The scanner's unit is {@link ScannerRegistry#SCANNER_UNIT}
  * and the others are registered here as {@code <track>_unit}. A unit carries no label: its serial and charter are stamped when it is fitted.
  *
- * <p>A unit is tier 1 unless it carries {@link #UNIT_TIER}: a deep crate's free unit (#1653) is of its layer's tier, and fits
- * over the tier below it as the upgrade terminal sells it.
+ * <p>A unit is tier 1 unless it carries {@link #UNIT_TIER}: a deep crate's free unit (#1653) is of its layer's tier,
+ * and fits over the tier below it as the upgrade terminal sells it.
  */
 public final class PartUnits {
     private static final Map<ComponentTrack, Item> UNITS = new EnumMap<>(ComponentTrack.class);
 
-    /** The tier a unit fits, when it is not 1 (#1653): set on a deep crate's unit by its loot table, shown in its tooltip. */
+    /**
+     * The tier a unit fits, when it is not 1 (#1653): set on a deep crate's unit by its loot table, shown in its
+     * tooltip.
+     */
     public static final DataComponentType<UnitTier> UNIT_TIER = Registry.register(
             BuiltInRegistries.DATA_COMPONENT_TYPE,
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "unit_tier"),

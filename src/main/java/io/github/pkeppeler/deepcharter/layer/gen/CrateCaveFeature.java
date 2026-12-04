@@ -34,10 +34,10 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
  * Crate caves (#1653): in each chunk, one small cave in the solid rock of each built layer, away from every shaft, cave
- * and the Conduit, with deep crates ({@link CaveCrateBlock}) on its floor that roll the crate table of its layer. A cave
- * carves only where all of its box and a block round it are the layer's natural rock, so it never opens onto a shaft or
- * another cave, and stays hidden until a pod bores to it; the scanner glints at its crates from the tier that glints at
- * a find.
+ * and the Conduit, with deep crates ({@link CaveCrateBlock}) on its floor that roll the crate table of its layer. A
+ * cave carves only where all of its box and a block round it are the layer's natural rock, so it never opens onto a
+ * shaft or another cave, and stays hidden until a pod bores to it; the scanner glints at its crates from the tier that
+ * glints at a find.
  *
  * <p>One feature serves every layer, listed last in decoration step 10 by every layer's biomes: a placed feature runs
  * once a chunk, and one that follows the claim features sorts after them, so no feature already in that step moves to
@@ -130,8 +130,8 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
     }
 
     /**
-     * The band of {@code layer} in this level: a band of a campaign world, or the whole of a layer dimension that is that
-     * layer; empty where the level has no such layer.
+     * The band of {@code layer} in this level: a band of a campaign world, or the whole of a layer dimension that is
+     * that layer; empty where the level has no such layer.
      */
     private static Optional<Band> bandOf(WorldGenLevel level, ChunkGenerator generator, int layer) {
         if (generator.getBiomeSource() instanceof BandBiomeSource source) {
@@ -211,9 +211,9 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
     }
 
     /**
-     * What a crate cave may be cut into: the layer's rock and what the zone fill put in it (ore, a find, Densestone, gas,
-     * a lava source), but no air, no flowing fluid and nothing placed. So a cave never opens onto a cave, a shaft, a
-     * structure or a lava fall.
+     * What a crate cave may be cut into: the layer's rock and what the zone fill put in it (ore, a find, Densestone,
+     * gas, a lava source), but no air, no flowing fluid and nothing placed. So a cave never opens onto a cave, a shaft,
+     * a structure or a lava fall.
      */
     private static boolean isSolidGround(BlockState state) {
         if (state.is(Blocks.LAVA)) {
@@ -224,7 +224,9 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                 || state.is(FindRegistry.FINDS);
     }
 
-    /** Whether {@code (x, z)} is within {@link #CONDUIT_CLEARANCE} of the Conduit's line, when the colony has a site. */
+    /**
+     * Whether {@code (x, z)} is within {@link #CONDUIT_CLEARANCE} of the Conduit's line, when the colony has a site.
+     */
     private static boolean nearConduit(WorldGenLevel level, int x, int z) {
         MinecraftServer server = level.getServer();
         if (server == null) {

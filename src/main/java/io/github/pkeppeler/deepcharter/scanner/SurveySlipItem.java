@@ -85,8 +85,8 @@ public final class SurveySlipItem extends Item {
     }
 
     /**
-     * The nearest find block within {@link #REACH} of {@code from} in loaded chunks, that {@code marked} does not hold. A
-     * section whose palette holds no find is skipped unread, so the look costs little in rock with none.
+     * The nearest find block within {@link #REACH} of {@code from} in loaded chunks, that {@code marked} does not hold.
+     * A section whose palette holds no find is skipped unread, so the look costs little in rock with none.
      */
     static Optional<BlockPos> nearestUnmarked(ServerLevel level, BlockPos from, Set<Long> marked) {
         BlockPos best = null;

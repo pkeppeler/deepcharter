@@ -36,8 +36,8 @@ public final class ScanSlice {
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", "ores"));
 
     /**
-     * What a scanner glints at from {@link ScannerTuning#findGlintTier()} and names from {@link ScannerTuning#findKindTier()}:
-     * the finds (#1659) and the deep crates of a crate cave (#1653).
+     * What a scanner glints at from {@link ScannerTuning#findGlintTier()} and names from {@link
+     * ScannerTuning#findKindTier()}: the finds (#1659) and the deep crates of a crate cave (#1653).
      */
     public static final TagKey<Block> GLINTS =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("deepcharter", "scanner_glints"));
