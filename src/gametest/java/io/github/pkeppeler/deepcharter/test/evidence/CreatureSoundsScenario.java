@@ -183,6 +183,7 @@ public class CreatureSoundsScenario extends EvidenceScenario {
                     pod.cargo().tryAdd(pod, OreRegistry.stack(i == 0 ? OreType.GOLDIUM : OreType.IRONIUM));
                 }
                 podId = pod.getId();
+                // arrived-ok: onto the pod, two blocks under where enterLayer stood the player, in the chunk it holds
                 player.teleportTo(level, pod.getX(), pod.getY(), pod.getZ(), Set.of(), DOWN_THE_CHAMBER, 12f, true);
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");
