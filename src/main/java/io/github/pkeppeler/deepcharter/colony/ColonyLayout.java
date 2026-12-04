@@ -21,11 +21,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
- * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with the
- * structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is placed, which
- * pieces wait for a work order, where each {@link ColonyAnchor} is, and which way each terminal faces. Every offset is from the
- * pad's centre, which is at ground level; X is east and Z is south. It is read each time the colony is built or a piece is
- * placed, so a data pack replaces it.
+ * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with
+ * the structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is
+ * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, and which way each terminal faces.
+ * Every offset is from the pad's centre, which is at ground level; X is east and Z is south. It is read each time the
+ * colony is built or a piece is placed, so a data pack replaces it.
  */
 public record ColonyLayout(
         List<Piece> pieces,
@@ -97,7 +97,9 @@ public record ColonyLayout(
         facings = Map.copyOf(facings);
     }
 
-    /** Which way the terminal at {@code anchor} faces: the layout's, or south, toward the square, when it names none. */
+    /**
+     * Which way the terminal at {@code anchor} faces: the layout's, or south, toward the square, when it names none.
+     */
     Direction facing(ColonyAnchor anchor) {
         return facings.getOrDefault(anchor, Direction.SOUTH);
     }

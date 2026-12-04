@@ -134,8 +134,8 @@ public class M2SliceScenario extends EvidenceScenario {
     private static final int CHAT_FADE_TICKS = 220;
 
     /**
-     * Offsets from the pad's centre, in blocks: the service apron's parking spot (#1435), within the parking radius (8) of the
-     * pump, the processor, the repair station and the upgrade terminal.
+     * Offsets from the pad's centre, in blocks: the service apron's parking spot (#1435), within the parking radius (8)
+     * of the pump, the processor, the repair station and the upgrade terminal.
      */
     private static final double PARK_DX = -6;
 
