@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
@@ -153,16 +154,12 @@ public class ServiceApronScenario extends EvidenceScenario {
         }
     }
 
-    private interface Reached {
-        boolean test(PodEntity pod);
-    }
-
     /** Records frames until the Mole on the server has reached the leg's end. */
     private void drive(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             int podId,
-            Reached reached,
+            Predicate<PodEntity> reached,
             String leg) {
         for (int i = 0; i < LEG_FRAMES; i++) {
             context.waitTicks(TICKS_PER_FRAME);
