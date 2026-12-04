@@ -117,11 +117,10 @@ public final class PodCargo {
     private boolean discardLogged;
 
     /**
-     * Server only: puts one ore at its real mass in a free slot, if the hold has one, and returns whether it did.
-     * Anything but ore throws.
+     * Server only: puts one ore at its real mass in a free slot, if the hold has one. Anything but ore throws.
      */
-    public boolean tryAdd(PodEntity pod, ItemStack ore) {
-        return tryAdd(
+    public void tryAdd(PodEntity pod, ItemStack ore) {
+        tryAdd(
                 pod,
                 ore,
                 OreRegistry.typeOf(ore)
@@ -130,19 +129,18 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts one ore at the given mass (not negative) in a free slot, if the hold has one, and returns
-     * whether it did. A mass other than the ore's own goes on the stack ({@link DrilledMass}).
+     * Server only: puts one ore at the given mass (not negative) in a free slot, if the hold has one. A mass other
+     * than the ore's own goes on the stack ({@link DrilledMass}).
      */
-    public boolean tryAdd(PodEntity pod, ItemStack ore, float mass) {
+    public void tryAdd(PodEntity pod, ItemStack ore, float mass) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         Entry entry = new Entry(ore, mass);
         if (occupied() >= PodStats.of(pod).cargoSlots()) {
-            return false;
+            return;
         }
         put(firstFree(), DrilledMass.at(entry.stack(), mass));
         sync(pod);
-        return true;
     }
 
     /** How many of {@code ore} the hold has; 0 while the saved cargo is unreadable. */

@@ -155,11 +155,11 @@ public final class LamplessFigures {
     }
 
     /**
-     * Puts one figure on a rail of {@code site}, walking either way along it, when the site and its band have room for it and the
-     * last figure was killed long enough ago. It goes where the rail is loaded and ticking, unlit, and clear of every player; empty when
-     * there is no such place.
+     * Puts one figure on a rail of {@code site}, walking either way along it, when the site and its band have room for
+     * it and the last figure was killed long enough ago. It goes where the rail is loaded and ticking, unlit, and clear
+     * of every player, when there is such a place.
      */
-    public static Optional<LamplessFigure> spawnAt(ServerLevel level, StructureSite site) {
+    public static void spawnAt(ServerLevel level, StructureSite site) {
         CreatureTuning tuning = CreatureTuning.DEFAULT;
         BoundingBox bounds = site.bounds();
         // entity-query: a figure is not saved (CreatureRegistry noSave), so it lives exactly while its chunk is loaded
@@ -170,11 +170,11 @@ public final class LamplessFigures {
                                         figure -> bounds.isInside(figure.blockPosition()))
                                 .size()
                         >= tuning.maxPerSite()) {
-            return Optional.empty();
+            return;
         }
         List<BlockPos> places = places(level, site, tuning);
         if (places.isEmpty()) {
-            return Optional.empty();
+            return;
         }
         BlockPos place = places.get(level.getRandom().nextInt(places.size()));
         LamplessFigure figure = CreatureRegistry.LAMPLESS_FIGURE.create(level, EntitySpawnReason.EVENT);
@@ -186,7 +186,6 @@ public final class LamplessFigures {
         Direction along = site.alongZ() ? Direction.SOUTH : Direction.EAST;
         figure.setHeading(level.getRandom().nextBoolean() ? along : along.getOpposite());
         level.addFreshEntity(figure);
-        return Optional.of(figure);
     }
 
     /**

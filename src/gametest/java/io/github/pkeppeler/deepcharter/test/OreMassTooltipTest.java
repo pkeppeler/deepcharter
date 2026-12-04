@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.List;
@@ -91,7 +92,7 @@ public class OreMassTooltipTest {
         try {
             expect(
                     helper,
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
+                    HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
                     "the bay refused the drilled ironium");
             String shown = shownMass(helper, pod.cargo().stackAt(0));
             expect(helper, shown.equals("7.4"), "ironium drilled at 7.4 should show 7.4, shows %s", shown);
@@ -119,11 +120,11 @@ public class OreMassTooltipTest {
         try {
             List<OreType> held = List.of(OreType.GOLDIUM, OreType.PLATINIUM, OreType.EINSTEINIUM, OreType.CICATRIUM);
             for (OreType type : held) {
-                expect(helper, pod.cargo().tryAdd(pod, OreRegistry.stack(type)), "the bay refused %s", type);
+                expect(helper, HoldLoads.add(pod, OreRegistry.stack(type)), "the bay refused %s", type);
             }
             expect(
                     helper,
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
+                    HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
                     "the bay refused the drilled ironium");
             int summed = 0;
             for (int slot = 0; slot < held.size() + 1; slot++) {

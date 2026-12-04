@@ -43,6 +43,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -561,6 +562,14 @@ public class BoltDriverTest {
         });
     }
 
+    /** How many cave-in warnings {@code person} has been told: one for each cave-in started over them. */
+    private static long warnings(MockPlayer person) {
+        return person.actionBarMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.layer.cave_in_warn"))
+                .count();
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void unboltedRoofFallsAfterACreakAndTheBoltedStretchStands(GameTestHelper helper) {
         Corridor corridor = corridor(helper, LENGTH, 9);
@@ -575,14 +584,17 @@ public class BoltDriverTest {
             ServerLevel level = corridor.level();
             long now = level.getGameTime();
             if (startedAt[0] < 0) {
-                if (!CaveIns.shake(level, corridor.floor(7))) {
-                    throw failure(helper, "a roof of bare rock over a person is loose: the cave-in should start");
-                }
+                CaveIns.shake(level, corridor.floor(7));
                 startedAt[0] = now;
                 return;
             }
             long elapsed = now - startedAt[0];
             if (elapsed == CAVE_IN.warnTicks() - 2) {
+                expect(
+                        helper,
+                        warnings(under) == 1,
+                        "a roof of bare rock over a person is loose: the cave-in should start and warn them, got %s",
+                        under.actionBarMessages());
                 for (int along = 7 - radius; along <= 7 + radius; along++) {
                     if (!corridor.standing(along)) {
                         throw failure(
@@ -652,9 +664,7 @@ public class BoltDriverTest {
                     throw failure(helper, "the bolt should be set");
                 }
                 health[0] = under.player().getHealth();
-                if (!CaveIns.shake(level, corridor.floor(7))) {
-                    throw failure(helper, "the roof beyond the bolt's reach is still loose: the cave-in should start");
-                }
+                CaveIns.shake(level, corridor.floor(7));
                 startedAt[0] = now;
                 return;
             }
@@ -688,6 +698,11 @@ public class BoltDriverTest {
                 if (under.player().getHealth() < health[0]) {
                     throw failure(helper, "the person under the bolt was hurt by the fall");
                 }
+                expect(
+                        helper,
+                        warnings(under) == 1,
+                        "the roof beyond the bolt's reach is still loose: the cave-in should start and warn, got %s",
+                        under.actionBarMessages());
                 helper.succeed();
             }
         });
@@ -907,7 +922,7 @@ public class BoltDriverTest {
     @GameTest(environment = ALONE, maxTicks = MAX_TICKS)
     public void aStoppedServerForgetsACaveInThatWasCreaking(GameTestHelper helper) {
         Corridor corridor = corridor(helper, LENGTH, 24);
-        walker(helper, corridor, "bolt-stopped", 7, EAST);
+        MockPlayer under = walker(helper, corridor, "bolt-stopped", 7, EAST);
         long[] startedAt = {-1};
         TestTicks.each(helper, () -> {
             if (!corridor.ready().isPresent() || helper.getTick() < SPAWN_PROTECTION_TICKS) {
@@ -915,10 +930,7 @@ public class BoltDriverTest {
             }
             long now = corridor.level().getGameTime();
             if (startedAt[0] < 0) {
-                expect(
-                        helper,
-                        CaveIns.shake(corridor.level(), corridor.floor(7)),
-                        "the roof over a person is loose: the cave-in should start");
+                CaveIns.shake(corridor.level(), corridor.floor(7));
                 // The static map outlives a server in one JVM: a stop must empty it.
                 CaveInsProbe.stopped();
                 startedAt[0] = now;
@@ -928,8 +940,17 @@ public class BoltDriverTest {
                 expect(helper, corridor.standing(7), "a cave-in that was creaking when the server stopped fell later");
                 expect(
                         helper,
-                        CaveIns.shake(corridor.level(), corridor.floor(7)),
-                        "after a stop the same place can creak again: nothing stale blocks it");
+                        warnings(under) == 1,
+                        "the roof over a person is loose: the cave-in should have started and warned, got %s",
+                        under.actionBarMessages());
+                CaveIns.shake(corridor.level(), corridor.floor(7));
+            }
+            if (now - startedAt[0] == CAVE_IN.warnTicks() + 3 + MESSAGE_TICKS) {
+                expect(
+                        helper,
+                        warnings(under) == 2,
+                        "after a stop the same place can creak again: nothing stale blocks it, got %s",
+                        under.actionBarMessages());
                 helper.succeed();
             }
         });
@@ -951,10 +972,7 @@ public class BoltDriverTest {
             long now = level.getGameTime();
             if (startedAt[0] < 0) {
                 expect(helper, player.getHealth() == player.getMaxHealth(), "the person starts at full health");
-                expect(
-                        helper,
-                        CaveIns.shake(level, corridor.floor(7)),
-                        "the roof over a person is loose: the cave-in should start");
+                CaveIns.shake(level, corridor.floor(7));
                 startedAt[0] = now;
                 return;
             }
@@ -962,6 +980,11 @@ public class BoltDriverTest {
                 return;
             }
             float lost = player.getMaxHealth() - player.getHealth();
+            expect(
+                    helper,
+                    warnings(under) == 1,
+                    "the roof over a person is loose: the cave-in should start and warn, got %s",
+                    under.actionBarMessages());
             expect(helper, player.isAlive(), "a cave-in costs you, it does not kill a person at full health");
             expect(helper, lost > 0, "the rock that fell on a person who stood under it should hurt");
             expect(

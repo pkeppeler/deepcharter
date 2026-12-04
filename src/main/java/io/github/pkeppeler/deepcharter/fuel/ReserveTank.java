@@ -76,15 +76,15 @@ public final class ReserveTank {
     }
 
     /**
-     * Server only: fits a reserve tank. Returns false, and changes nothing, when the pod has one already. Throws on an unreadable
+     * Server only: fits a reserve tank. Changes nothing when the pod has one already. Throws on an unreadable
      * state, naming the attachment.
      */
-    public static boolean install(PodEntity pod) {
+    public static void install(PodEntity pod) {
         if (pod.level().isClientSide()) {
             throw new IllegalStateException("a reserve tank is fitted on the server only");
         }
         if (Versioned.orThrow(pod, STATE).installed()) {
-            return false;
+            return;
         }
         PodStats before = PodStats.of(pod);
         Versioned.modifyOrThrow(pod, STATE, state -> new State(true));
@@ -96,7 +96,6 @@ public final class ReserveTank {
             pod.setFuel(Math.min(full, pod.fuel() + FuelTuning.DEFAULT.reserveLitres() / after.tankLitres() * full));
             pod.setStranded(false);
         }
-        return true;
     }
 
     private static InteractionResult fit(Player player, InteractionHand hand, PodEntity pod) {

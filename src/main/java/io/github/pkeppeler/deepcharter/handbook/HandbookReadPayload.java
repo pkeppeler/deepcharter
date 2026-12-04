@@ -34,22 +34,17 @@ public record HandbookReadPayload(Identifier entry) implements CustomPacketPaylo
                 TYPE, (payload, context) -> handle(context.server(), context.player(), payload.entry()));
     }
 
-    /** Marks {@code entry} read for {@code player} if the request passes every check. Returns whether the entry is now marked. */
-    public static boolean handle(MinecraftServer server, ServerPlayer player, Identifier entry) {
-        if (!ReadMarks.isReadable(player)) {
-            return false;
-        }
-        if (ReadMarks.isRead(player, entry)) {
-            return true;
+    /** Marks {@code entry} read for {@code player} if the request passes every check. */
+    public static void handle(MinecraftServer server, ServerPlayer player, Identifier entry) {
+        if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, entry)) {
+            return;
         }
         boolean allowed = Notes.exists(entry)
                 ? Notes.foundFor(server, player.getUUID()).contains(entry)
                 : viewableFor(server, player.getUUID(), entry);
-        if (!allowed) {
-            return false;
+        if (allowed) {
+            ReadMarks.mark(player, entry);
         }
-        ReadMarks.mark(player, entry);
-        return true;
     }
 
     /** Whether {@code chapter} exists and the charter of {@code player} may read all of it. */

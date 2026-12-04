@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -64,7 +65,7 @@ public class WorkOrdersRepeatTest {
         pod.setPos(at);
         helper.getLevel().addFreshEntity(pod);
         for (OreType ore : ores) {
-            if (!pod.cargo().tryAdd(pod, OreRegistry.stack(ore))) {
+            if (!HoldLoads.add(pod, OreRegistry.stack(ore))) {
                 throw failure(helper, "the test pod should have a free slot for %s", ore);
             }
         }

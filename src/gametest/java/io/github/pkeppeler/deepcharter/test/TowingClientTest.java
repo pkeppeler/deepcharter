@@ -126,9 +126,9 @@ public class TowingClientTest implements FabricClientGameTest {
             });
 
             two.server().runOnServer(server -> {
-                require(
-                        PodTowing.detach(TestEntities.require(server.overworld(), rig.towed(), PodEntity.class)),
-                        "the towed pod should have a cable to take off");
+                PodEntity towed = TestEntities.require(server.overworld(), rig.towed(), PodEntity.class);
+                require(PodTowing.isTowed(towed), "the towed pod should have a cable to take off");
+                PodTowing.detach(towed);
             });
             ClientWait.until(
                     context,

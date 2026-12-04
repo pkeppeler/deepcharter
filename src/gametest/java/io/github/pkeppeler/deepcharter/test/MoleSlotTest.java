@@ -40,6 +40,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
@@ -309,7 +310,7 @@ public class MoleSlotTest {
                     PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.DRILL, 2, charter));
                     expect(
                             helper,
-                            mole.cargo().tryAdd(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3)),
+                            HoldLoads.add(mole, new ItemStack(OreRegistry.item(OreType.IRONIUM), 3)),
                             "the hold takes ore");
                     bringHome(helper, mole);
 

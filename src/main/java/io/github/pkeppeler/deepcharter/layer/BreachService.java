@@ -56,14 +56,13 @@ public final class BreachService {
 
     /**
      * The drill's way through the crust. No hand tool breaks it ({@link HandBreak});
-     * this removes the block directly, so it is not subject to that rule. Returns false when
+     * this removes the block directly, so it is not subject to that rule. Does nothing when
      * {@code pos} holds no crust.
      */
-    public static boolean breakCrust(ServerLevel level, BlockPos pos) {
-        if (!level.getBlockState(pos).is(LayerBlocks.BREACH_CRUST)) {
-            return false;
+    public static void breakCrust(ServerLevel level, BlockPos pos) {
+        if (level.getBlockState(pos).is(LayerBlocks.BREACH_CRUST)) {
+            level.destroyBlock(pos, false);
         }
-        return level.destroyBlock(pos, false);
     }
 
     private static void crossEntities(ServerLevel level) {
