@@ -67,7 +67,11 @@ public record ColonyLayout(
         }
     }
 
-    private static final Codec<ColonyLayout> CODEC = RecordCodecBuilder.<ColonyLayout>create(instance -> instance.group(
+    /**
+     * The layout file's codec. Its decode throws {@link IllegalArgumentException} for a layout that lacks an anchor or faces a
+     * terminal up or down.
+     */
+    public static final Codec<ColonyLayout> CODEC = RecordCodecBuilder.<ColonyLayout>create(instance -> instance.group(
                     Piece.CODEC.listOf().fieldOf("pieces").forGetter(ColonyLayout::pieces),
                     Piece.CODEC.listOf().fieldOf("later").forGetter(ColonyLayout::later),
                     Codec.unboundedMap(ColonyAnchor.CODEC, BlockPos.CODEC)
@@ -116,16 +120,6 @@ public record ColonyLayout(
         } catch (IOException e) {
             throw new UncheckedIOException("the colony's layout " + ID + " cannot be read", e);
         }
-    }
-
-    /**
-     * The layout a layout file's text holds.
-     *
-     * @throws IllegalStateException when it does not decode
-     * @throws IllegalArgumentException when it decodes to a layout that lacks an anchor or faces a terminal up or down
-     */
-    public static ColonyLayout parse(String json) {
-        return decode(JsonParser.parseString(json));
     }
 
     private static ColonyLayout decode(JsonElement json) {

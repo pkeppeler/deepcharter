@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -107,6 +108,13 @@ public class ColonyTest {
                 SPAWN_AT_START.compareAndSet(null, server.getRespawnData().globalPos()));
     }
 
+    /** The layout {@code json} decodes to, as {@link ColonyLayout#read} decodes the layout file. */
+    private static ColonyLayout layout(JsonObject json) {
+        return ColonyLayout.CODEC
+                .parse(JsonOps.INSTANCE, json)
+                .getOrThrow(message -> new IllegalStateException("the layout does not decode: " + message));
+    }
+
     /** A layout file's JSON with every anchor at the pad's centre and, when {@code facings} is not null, that map. */
     private static JsonObject layoutJson(@Nullable JsonObject facings) {
         JsonObject anchors = new JsonObject();
@@ -133,7 +141,7 @@ public class ColonyTest {
      */
     @GameTest
     public void aLayoutWithNoFacingsReadsWithEveryTerminalFacingSouth(GameTestHelper helper) {
-        ColonyLayout old = ColonyLayout.parse(layoutJson(null).toString());
+        ColonyLayout old = layout(layoutJson(null));
         for (ColonyAnchor anchor : ColonyAnchor.values()) {
             expect(
                     helper,
@@ -144,7 +152,7 @@ public class ColonyTest {
         }
         JsonObject facings = new JsonObject();
         facings.addProperty("ore_processor", "west");
-        ColonyLayout named = ColonyLayout.parse(layoutJson(facings).toString());
+        ColonyLayout named = layout(layoutJson(facings));
         expect(
                 helper,
                 named.facing(ColonyAnchor.ORE_PROCESSOR) == Direction.WEST
@@ -161,7 +169,7 @@ public class ColonyTest {
         JsonObject facings = new JsonObject();
         facings.addProperty("fuel_pump", "up");
         try {
-            ColonyLayout layout = ColonyLayout.parse(layoutJson(facings).toString());
+            ColonyLayout layout = layout(layoutJson(facings));
             throw failure(helper, "a layout facing the pump up should be refused, read %s", layout.facings());
         } catch (IllegalArgumentException | IllegalStateException refused) {
             expect(
