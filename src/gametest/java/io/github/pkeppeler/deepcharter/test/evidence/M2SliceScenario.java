@@ -147,9 +147,9 @@ public class M2SliceScenario extends EvidenceScenario {
 
     private static final double STATION_VIEW_DZ = -6.5;
     /**
-     * A player stands here to use the ore processor, which faces west onto the apron (#1435): on the apron in front of its
-     * face, north of the parked Mole's box (z -6.95 to -5.05) and south of the pump's row, so the processor's screen is in
-     * view.
+     * A player stands here to use the ore processor, which faces west onto the apron (#1435): on the apron in front of
+     * its face, north of the parked Mole's box (z -6.95 to -5.05) and south of the pump's row, so the processor's
+     * screen is in view.
      */
     private static final double PROCESSOR_VIEW_DX = -6.0;
 
