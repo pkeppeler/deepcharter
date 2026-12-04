@@ -476,7 +476,7 @@
   "key.deepcharter.catalogue.toggle": "Show or hide the parts catalogue",
   "key.deepcharter.catalogue.uses": "Show what the hovered item is used in",
   "key.deepcharter.handbook": "Open the Employee Handbook",
-  "deepcharter.spec.item.part_listener": "A passive listener part. The navigator hears what moves fast near the pod, with no ping.",
+  "deepcharter.spec.item.part_listener": "A passive listener part: the navigator hears fast movers. No ping.",
   "deepcharter.spec.value.listener": "HEARS %s M",
   "deepcharter.handbook.chapter.deepcharter.staying_safe.text.8": "Deeper down, some things hunt by sound. A ping shows the navigator what is near, but everything that listens hears it too. A passive listener, sold at the upgrade terminal for a pod with a navigator's seat, hears what moves fast near the pod and makes no sound of its own: the navigator's scope marks each one. A Drifter, which a ping takes for empty cave, is heard as it drifts in. Stop drilling, and it may drift past."
 }
