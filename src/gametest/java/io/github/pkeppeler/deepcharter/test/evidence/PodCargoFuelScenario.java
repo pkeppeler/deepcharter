@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -51,7 +52,7 @@ public class PodCargoFuelScenario extends EvidenceScenario {
                 pod.setPos(player.position());
                 player.level().addFreshEntity(pod);
                 for (OreType type : OVERLOAD) {
-                    if (!pod.cargo().tryAdd(pod, OreRegistry.stack(type))) {
+                    if (!HoldLoads.add(pod, OreRegistry.stack(type))) {
                         throw new AssertionError("the bay should take " + type);
                     }
                 }

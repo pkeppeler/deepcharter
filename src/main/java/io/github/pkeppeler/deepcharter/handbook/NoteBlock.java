@@ -70,7 +70,7 @@ public final class NoteBlock extends Block {
      * when there is one ({@link OpenNotePayload#after}), and tells the player in the action bar. The block passes the real send;
      * a test passes a recorder, because a mock player cannot receive packets.
      */
-    public static FindResult use(ServerPlayer player, Identifier note, Consumer<OpenNotePayload> opener) {
+    public static void use(ServerPlayer player, Identifier note, Consumer<OpenNotePayload> opener) {
         FindResult result = Notes.find(player, note);
         OpenNotePayload.after(result, note).ifPresent(opener);
         // action-bar: deepcharter.handbook.note.use.*
@@ -78,6 +78,5 @@ public final class NoteBlock extends Block {
                 Component.translatable(
                         "deepcharter.handbook.note.use." + result.name().toLowerCase(Locale.ROOT)),
                 true);
-        return result;
     }
 }

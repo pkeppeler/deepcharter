@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.SecondSeat;
@@ -109,9 +110,7 @@ public class PodCargoFuelTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
             for (int i = 0; i < CARGO.slots(); i++) {
-                if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 1f)) {
-                    throw failure(helper, "ore %s of %s should fit", i + 1, CARGO.slots());
-                }
+                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 1f);
             }
             if (CARGO.slots() != 7 || pod.cargoUsed() != 7) {
                 throw failure(
@@ -120,7 +119,8 @@ public class PodCargoFuelTest {
                         CARGO.slots(),
                         pod.cargoUsed());
             }
-            if (pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM), 1f)) {
+            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM), 1f);
+            if (pod.cargo().count(OreType.GOLDIUM) != 0) {
                 throw failure(helper, "a full bay must refuse another ore");
             }
             if (pod.cargoUsed() != 7
@@ -250,8 +250,7 @@ public class PodCargoFuelTest {
             list.add(extra);
             // The bay's size is a stat that other features change (PodStats), so a load does not judge it.
             pod.cargo().load(inputOf(level, tag), pod);
-            if (pod.cargoUsed() != CARGO.slots() + 1
-                    || pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 1f)) {
+            if (pod.cargoUsed() != CARGO.slots() + 1 || HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM), 1f)) {
                 throw failure(
                         helper,
                         "8 ore should load into a 7-slot bay, which then refuses more, got %s used",

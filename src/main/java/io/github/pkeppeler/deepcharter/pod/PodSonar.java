@@ -152,7 +152,7 @@ public final class PodSonar {
      * The navigator pressed the ping key: pings from the pod they sit in, and says why when it does not. A player who is not in a pod's navigator
      * seat is ignored with a word, never trusted: the pilot cannot ping.
      */
-    public static Result pingBy(ServerPlayer player) {
+    public static void pingBy(ServerPlayer player) {
         Result result = player.getVehicle() instanceof PodEntity pod && PodSeat.isNavigator(pod, player)
                 ? ping(pod)
                 : Result.NOT_NAVIGATOR;
@@ -160,7 +160,6 @@ public final class PodSonar {
         // action-bar: deepcharter.pod.sonar.low_power deepcharter.pod.sonar.cooling_down
         // action-bar: deepcharter.pod.sonar.unreadable
         result.message().ifPresent(player::sendOverlayMessage);
-        return result;
     }
 
     /**
@@ -272,14 +271,13 @@ public final class PodSonar {
      * picture still shows can be marked (the client names the echo it aims at; the server does not take its word for one that is not there). A pod
      * holds {@link SonarTuning#maxMarks()}; one more drops the oldest. A player who is not in the navigator seat is told so and nothing changes.
      */
-    public static MarkResult markBy(ServerPlayer player, BlockPos pos) {
+    public static void markBy(ServerPlayer player, BlockPos pos) {
         MarkResult result = player.getVehicle() instanceof PodEntity pod && PodSeat.isNavigator(pod, player)
                 ? mark(pod, pos)
                 : MarkResult.NOT_NAVIGATOR;
         // action-bar: deepcharter.pod.sonar.not_navigator deepcharter.pod.sonar.no_echo
         // action-bar: deepcharter.pod.sonar.unreadable
         result.message().ifPresent(player::sendOverlayMessage);
-        return result;
     }
 
     /** Server only. Marks the echo at {@code pos} on {@code pod}, or unmarks it; see {@link #markBy}. It asks nothing of a seat. */

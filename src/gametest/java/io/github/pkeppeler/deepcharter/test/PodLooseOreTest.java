@@ -5,12 +5,14 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.LooseOre;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
+import io.github.pkeppeler.deepcharter.pod.PodDump;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -20,11 +22,14 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -294,6 +299,81 @@ public class PodLooseOreTest {
                                         && contents.getKey().equals("deepcharter.pod.overloaded_loose")),
                         "the cue names loose ore and the hold, said %s",
                         rig.pilot.actionBarMessages());
+                helper.succeed();
+            } finally {
+                rig.finish();
+            }
+        });
+    }
+
+    /** Boarding with pack ore is not refused (#1468): ADR 0110 prices it, so the bay stays capped. */
+    @GameTest(maxTicks = 40)
+    public void orePickedUpOnFootAfterADumpBoardsAsLooseOre(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, "loose boarder");
+        float drillBefore = PodStats.of(rig.pod).ticksPerHardness();
+        int bay = PodStats.of(rig.pod).cargoSlots();
+        float bayMass = bay * OreType.IRONIUM.mass();
+        try {
+            for (int i = 0; i < bay; i++) {
+                rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
+            }
+            near(
+                    helper,
+                    "the load of a full bay of ironium",
+                    bayMass,
+                    PodLoad.of(rig.pod).load());
+            ServerPlayer player = rig.pilot.player();
+            List<ItemStack> dumped = rig.pod.cargo().takeAll(rig.pod);
+            player.stopRiding();
+            for (ItemStack stack : dumped) {
+                ItemEntity item =
+                        new ItemEntity(helper.getLevel(), rig.pod.getX(), rig.pod.getY(), rig.pod.getZ(), stack);
+                item.setAttached(PodDump.DUMPED, Versioned.of(new PodDump.Dumped(true)));
+                item.setNoPickUpDelay();
+                helper.getLevel().addFreshEntity(item);
+                item.playerTouch(player);
+                expect(helper, item.isRemoved(), "a pilot on foot picks up the dumped %s", stack);
+            }
+            expect(
+                    helper,
+                    LooseOre.inPack(player).ore() == bay,
+                    "the pack holds the dumped bay, %s ore, held %s",
+                    bay,
+                    LooseOre.inPack(player));
+            expect(helper, player.startRiding(rig.pod), "boarding with pack ore is not refused");
+            for (int i = 0; i < bay; i++) {
+                rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
+            }
+            rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
+            expect(
+                    helper,
+                    rig.pod.cargo().occupied() == bay,
+                    "the bay refills to its size, %s, and refuses one more, held %s",
+                    bay,
+                    rig.pod.cargo().occupied());
+        } catch (RuntimeException e) {
+            rig.finish();
+            throw e;
+        }
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            try {
+                LooseOre loose = PodLooseOre.of(rig.pod);
+                expect(helper, loose.ore() == bay, "the pod reads the pack's %s ore as loose, read %s", bay, loose);
+                near(
+                        helper,
+                        "the load: the bay once, the same ore loose in the pack at its weight factor",
+                        bayMass * (1f + LooseOreTuning.DEFAULT.weightFactor()),
+                        PodLoad.of(rig.pod).load());
+                near(
+                        helper,
+                        "the drill's ticks for a point of hardness, cramped by the loose ore",
+                        drillBefore / (1f - LooseOreTuning.DEFAULT.cramp(bayMass)),
+                        PodStats.of(rig.pod).ticksPerHardness());
+                expect(
+                        helper,
+                        firstLines(rig) == 1,
+                        "boarding with pack ore says why once, said %s times",
+                        firstLines(rig));
                 helper.succeed();
             } finally {
                 rig.finish();

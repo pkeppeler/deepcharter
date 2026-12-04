@@ -1160,13 +1160,11 @@ public class OutpostTest {
                         for (int dx = 0; dx <= 1; dx++) {
                             for (int dz = 0; dz <= 1; dz++) {
                                 for (int dy = 0; dy < LayerTuning.DEFAULT.crustThickness(); dy++) {
-                                    if (!BreachService.breakCrust(
-                                            stage.level(), stage.floor().offset(dx, -dy, dz))) {
-                                        throw failure(
-                                                helper,
-                                                "the hall's floor should hold crust at %s",
-                                                stage.floor().offset(dx, -dy, dz));
+                                    BlockPos crust = stage.floor().offset(dx, -dy, dz);
+                                    if (!stage.level().getBlockState(crust).is(LayerBlocks.BREACH_CRUST)) {
+                                        throw failure(helper, "the hall's floor should hold crust at %s", crust);
                                     }
+                                    BreachService.breakCrust(stage.level(), crust);
                                 }
                             }
                         }

@@ -235,7 +235,8 @@ public class UnreadableAccessTest {
                 }
             });
             paths.put("read request", () -> {
-                if (HandbookReadPayload.handle(server, player, ENTRY)) {
+                HandbookReadPayload.handle(server, player, ENTRY);
+                if (ReadMarks.isRead(player, ENTRY)) {
                     throw new IllegalStateException("a read request marks nothing when the marks are unreadable");
                 }
             });

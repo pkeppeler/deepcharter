@@ -4,7 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.gen.NarrowCaveFunction;
-import io.github.pkeppeler.deepcharter.test.support.ClientLight;
+import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.Registries;
@@ -145,9 +145,7 @@ public class NarrowCaveFunctionTest {
     }
 
     static ServerLevel campaign(GameTestHelper helper) {
-        return ClientLight.serverLevel(
-                helper.getLevel().getServer(),
-                ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", CAMPAIGN)));
+        return TestLevels.deepcharter(helper.getLevel().getServer(), CAMPAIGN);
     }
 
     static DensitySamplerSet samplers(ServerLevel level) {

@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
-import io.github.pkeppeler.deepcharter.handbook.SpecSheetPopups;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -86,7 +85,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
             Item dynamite = RepairRegistry.item(Consumable.DYNAMITE);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                require(SpecSheetPopups.offer(player, latest), "the server offers the fuel tank's sheet");
+                require(SpecSheetsTest.offered(player, latest), "the server offers the fuel tank's sheet");
                 player.getInventory().add(new ItemStack(dynamite));
             });
             ClientWait.until(

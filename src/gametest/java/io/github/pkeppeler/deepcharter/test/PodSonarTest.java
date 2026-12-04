@@ -306,19 +306,13 @@ public class PodSonarTest {
             if (!asked[0]) {
                 asked[0] = true;
                 before[0] = scene.pod().fuel();
-                expect(
-                        helper,
-                        PodSonar.pingBy(scene.pilot().player()) == PodSonar.Result.NOT_NAVIGATOR,
-                        "the pilot does not work the sonar");
+                PodSonar.pingBy(scene.pilot().player());
                 expect(
                         helper,
                         scene.pod().fuel() == before[0] && echoes(scene.pod()).isEmpty(),
-                        "a refused ping costs nothing and returns nothing");
-                expect(
-                        helper,
-                        PodSonar.pingBy(scene.navigator().player()) == PodSonar.Result.PINGED,
-                        "the navigator pings");
-                expect(helper, scene.pod().fuel() < before[0], "a ping draws power");
+                        "the pilot does not work the sonar: a refused ping costs nothing and returns nothing");
+                PodSonar.pingBy(scene.navigator().player());
+                expect(helper, scene.pod().fuel() < before[0], "the navigator pings, and a ping draws power");
                 return false;
             }
             // The overlay line travels as a packet, which a mock records a tick later.
@@ -346,11 +340,8 @@ public class PodSonarTest {
         int x = 7064;
         scene(helper, x, level -> {}, scene -> {
             MockPlayer walker = MockPlayers.join(helper, "Sonar walker " + PLAYERS.incrementAndGet());
-            expect(
-                    helper,
-                    PodSonar.pingBy(walker.player()) == PodSonar.Result.NOT_NAVIGATOR,
-                    "a player in no pod has no sonar");
-            expect(helper, echoes(scene.pod()).isEmpty(), "and the pod heard nothing");
+            PodSonar.pingBy(walker.player());
+            expect(helper, echoes(scene.pod()).isEmpty(), "a player in no pod has no sonar: the pod heard nothing");
         });
     }
 
@@ -1384,20 +1375,16 @@ public class PodSonarTest {
             if (pinged[0] < 0) {
                 PodSonar.ping(pod);
                 pinged[0] = now;
+                PodSonar.markBy(scene.pilot().player(), ore);
+                expect(helper, marked(pod).isEmpty(), "the pilot cannot mark: nothing is marked");
+                PodSonar.markBy(scene.navigator().player(), ore.above(30));
+                expect(helper, marked(pod).isEmpty(), "there is no echo where the navigator did not hear one");
+                PodSonar.markBy(scene.navigator().player(), ore);
                 expect(
                         helper,
-                        PodSonar.markBy(scene.pilot().player(), ore) == PodSonar.MarkResult.NOT_NAVIGATOR,
-                        "the pilot cannot mark");
-                expect(helper, marked(pod).isEmpty(), "and nothing is marked");
-                expect(
-                        helper,
-                        PodSonar.markBy(scene.navigator().player(), ore.above(30)) == PodSonar.MarkResult.NO_ECHO,
-                        "there is no echo where the navigator did not hear one");
-                expect(
-                        helper,
-                        PodSonar.markBy(scene.navigator().player(), ore) == PodSonar.MarkResult.MARKED,
-                        "the navigator marks the ore echo");
-                expect(helper, marked(pod).equals(List.of(ore)), "the pod holds the mark, got %s", marked(pod));
+                        marked(pod).equals(List.of(ore)),
+                        "the navigator marks the ore echo, and the pod holds the mark, got %s",
+                        marked(pod));
                 expect(
                         helper,
                         PodSonar.reading(pod).orElseThrow().marks().get(0).kind() == SonarKind.ORE,
@@ -1412,14 +1399,12 @@ public class PodSonarTest {
                         marked(pod).equals(List.of(ore)),
                         "the mark holds after its echo is gone: %s",
                         marked(pod));
+                PodSonar.markBy(scene.navigator().player(), ore.above(30));
+                expect(helper, marked(pod).equals(List.of(ore)), "a faded echo cannot be marked: %s", marked(pod));
+                PodSonar.markBy(scene.navigator().player(), ore);
                 expect(
                         helper,
-                        PodSonar.markBy(scene.navigator().player(), ore.above(30)) == PodSonar.MarkResult.NO_ECHO,
-                        "a faded echo cannot be marked");
-                expect(
-                        helper,
-                        PodSonar.markBy(scene.navigator().player(), ore) == PodSonar.MarkResult.UNMARKED
-                                && marked(pod).isEmpty(),
+                        marked(pod).isEmpty(),
                         "but a mark that outlived its echo can still be taken off by its place");
                 return true;
             }

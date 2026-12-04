@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
@@ -94,11 +95,11 @@ public class PodComponentsTest {
             pod.setHull(1000f);
             expectEqual(helper, "hull held at the new maximum", 300f, pod.hull());
             for (int i = 0; i < 15; i++) {
-                if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM))) {
+                if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
                     throw failure(helper, "a 15-slot bay refused ore number %d", i + 1);
                 }
             }
-            if (pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM))) {
+            if (HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
                 throw failure(helper, "a 15-slot bay took a 16th ore");
             }
             helper.succeed();

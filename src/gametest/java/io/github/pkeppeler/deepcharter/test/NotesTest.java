@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.handbook.NotesData;
 import io.github.pkeppeler.deepcharter.handbook.NotesSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.OpenNotePayload;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -47,6 +48,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,6 +65,9 @@ public class NotesTest {
     private static final Identifier FIRST = Notes.id(1);
     private static final Identifier SECOND = Notes.id(2);
     private static final BlockPos BLOCK = new BlockPos(1, 1, 1);
+    private static final String NOTE_USE = "deepcharter.handbook.note.use.";
+    /** Ticks for a mock to read the overlay lines the server sent it. */
+    private static final int MESSAGE_TICKS = 3;
 
     private static String uniqueName() {
         return "Notes " + UUID.randomUUID().toString().substring(0, 8);
@@ -93,6 +98,12 @@ public class NotesTest {
 
     private static List<Identifier> notesOf(MinecraftServer server, ServerPlayer player) {
         return Notes.foundFor(server, player.getUUID());
+    }
+
+    /** Sends a read request for {@code entry}; whether {@code player} has it marked read afterwards. */
+    private static boolean marks(MinecraftServer server, ServerPlayer player, Identifier entry) {
+        HandbookReadPayload.handle(server, player, entry);
+        return ReadMarks.isRead(player, entry);
     }
 
     /** Uses the Note block of {@code number} as {@code player} does: through the block, as the game calls it. */
@@ -155,9 +166,7 @@ public class NotesTest {
         found(helper, server, director, crew);
         use(helper, director, 1);
 
-        if (!HandbookReadPayload.handle(server, crew, FIRST)) {
-            throw failure(helper, "a member may read a Note their charter has found");
-        }
+        HandbookReadPayload.handle(server, crew, FIRST);
 
         expectRead(helper, crew, FIRST, true);
         expectRead(helper, director, FIRST, false);
@@ -224,25 +233,59 @@ public class NotesTest {
     @GameTest
     public void theNoteBlockOpensTheNoteForEveryResultThatHasOne(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        ServerPlayer director = MockPlayers.join(helper, "Director").player();
-        ServerPlayer loner = MockPlayers.join(helper, "Loner").player();
+        MockPlayer directorMock = MockPlayers.join(helper, "Director");
+        MockPlayer lonerMock = MockPlayers.join(helper, "Loner");
+        ServerPlayer director = directorMock.player();
+        ServerPlayer loner = lonerMock.player();
         found(helper, server, director);
         List<Identifier> opened = new ArrayList<>();
 
-        FindResult first = NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
-        FindResult again = NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
-        FindResult noCharter = NoteBlock.use(loner, SECOND, payload -> opened.add(payload.note()));
-        if (first != FindResult.FOUND || again != FindResult.ALREADY_FOUND || noCharter != FindResult.NO_CHARTER) {
-            throw failure(helper, "results were %s, %s, %s", first, again, noCharter);
+        NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
+        List<Identifier> filed = notesOf(server, director);
+        NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
+        NoteBlock.use(loner, SECOND, payload -> opened.add(payload.note()));
+        if (!filed.equals(List.of(FIRST))
+                || !notesOf(server, director).equals(filed)
+                || !notesOf(server, loner).contains(SECOND)) {
+            throw failure(
+                    helper,
+                    "the block files a found Note once, and a loner's in their own notes: %s, %s, %s",
+                    filed,
+                    notesOf(server, director),
+                    notesOf(server, loner));
         }
         if (!opened.equals(List.of(FIRST, FIRST, SECOND))) {
             throw failure(helper, "the block should open FOUND, ALREADY_FOUND and NO_CHARTER, opened %s", opened);
         }
-        FindResult blank = NoteBlock.use(director, Notes.id(Notes.MAX_NUMBER), payload -> opened.add(payload.note()));
-        if (blank != FindResult.UNKNOWN || opened.size() != 3) {
-            throw failure(helper, "a blank page opens nothing: %s, opened %s", blank, opened);
+        NoteBlock.use(director, Notes.id(Notes.MAX_NUMBER), payload -> opened.add(payload.note()));
+        if (opened.size() != 3 || !notesOf(server, director).equals(filed)) {
+            throw failure(helper, "a blank page opens and files nothing: opened %s", opened);
         }
-        helper.succeed();
+        // The overlay lines travel as packets, which a mock records on its next tick.
+        helper.startSequence()
+                .thenIdle(MESSAGE_TICKS)
+                .thenExecute(() -> {
+                    expectTold(helper, directorMock, List.of("found", "already_found", "unknown"));
+                    expectTold(helper, lonerMock, List.of("no_charter"));
+                })
+                .thenSucceed();
+    }
+
+    /** The Note block's lines {@code mock} was told, in order: the result of each use. */
+    private static void expectTold(GameTestHelper helper, MockPlayer mock, List<String> results) {
+        List<String> told = mock.actionBarMessages().stream()
+                .map(line -> line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
+                .filter(key -> key.startsWith(NOTE_USE))
+                .map(key -> key.substring(NOTE_USE.length()))
+                .toList();
+        if (!told.equals(results)) {
+            throw failure(
+                    helper,
+                    "%s should be told %s, was told %s",
+                    mock.player().getName().getString(),
+                    results,
+                    told);
+        }
     }
 
     @GameTest
@@ -305,9 +348,9 @@ public class NotesTest {
         found(helper, server, other);
         use(helper, other, 1);
 
-        boolean notFound = HandbookReadPayload.handle(server, director, FIRST);
-        boolean noSuchNote = HandbookReadPayload.handle(server, other, Notes.id(Notes.MAX_NUMBER));
-        boolean noCharter = HandbookReadPayload.handle(server, loner, FIRST);
+        boolean notFound = marks(server, director, FIRST);
+        boolean noSuchNote = marks(server, other, Notes.id(Notes.MAX_NUMBER));
+        boolean noCharter = marks(server, loner, FIRST);
 
         if (notFound || noSuchNote || noCharter) {
             throw failure(
@@ -423,7 +466,7 @@ public class NotesTest {
         });
         paths.put("sync", () -> NotesSyncPayload.send(server, player));
         paths.put("read request", () -> {
-            if (!notesOf(server, player).isEmpty() || HandbookReadPayload.handle(server, player, FIRST)) {
+            if (!notesOf(server, player).isEmpty() || marks(server, player, FIRST)) {
                 throw failure(helper, "unreadable notes read as empty and mark nothing");
             }
         });

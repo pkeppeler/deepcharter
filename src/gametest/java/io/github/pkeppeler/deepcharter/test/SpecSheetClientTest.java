@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
-import io.github.pkeppeler.deepcharter.handbook.SpecSheetPopups;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -526,7 +525,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             require(
-                    SpecSheetPopups.offer(player, item) == expected,
+                    SpecSheetsTest.offered(player, item) == expected,
                     "the server " + (expected ? "shows" : "does not show") + " the sheet of "
                             + BuiltInRegistries.ITEM.getKey(item));
         });

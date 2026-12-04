@@ -5,9 +5,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -31,8 +29,7 @@ public final class TestLayers {
     public static final int SURFACE = LayerChain.SURFACE;
 
     /** The campaign world's test dimension, which the data pack adds to every world. */
-    private static final ResourceKey<Level> SAMPLE =
-            ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", "campaign_sample"));
+    private static final ResourceKey<Level> SAMPLE = TestLevels.key("campaign_sample");
 
     private TestLayers() {}
 
