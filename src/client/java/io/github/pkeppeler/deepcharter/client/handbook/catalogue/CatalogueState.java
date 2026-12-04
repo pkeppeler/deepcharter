@@ -193,8 +193,8 @@ public final class CatalogueState {
     }
 
     /**
-     * Goes back to the lookup left last, at the recipe it showed, when {@link #canGoBack} has one. A page of the item
-     * and mode shown now (put away, then looked up again) is passed over and dropped: going back to it would be
+     * and mode shown now (put away, then looked up again) is passed over and dropped, since going back to it would
+     * change nothing.
      * no change.
      */
     public void back() {
