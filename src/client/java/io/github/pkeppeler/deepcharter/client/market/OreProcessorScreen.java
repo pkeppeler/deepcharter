@@ -252,6 +252,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
      * buttons (#1685). Every ore of the ladder is listed, so a ladder that grows past the room fails here, in
      * {@code OreProcessorClientTest}, before it reaches a player: see mechanics.md, The ore ladder, for the plan.
      */
+    // test-seam: OreProcessorClientTest asserts the layout, whose geometry is private to this screen
     public boolean priceListFits() {
         // The pager sits centred on the heading's line, as layoutOrderPage places it.
         int pagerBottom = headingTop() + (font.lineHeight - BUTTON_HEIGHT) / 2 + BUTTON_HEIGHT;
