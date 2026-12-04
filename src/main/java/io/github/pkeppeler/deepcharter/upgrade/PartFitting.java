@@ -130,7 +130,8 @@ public final class PartFitting {
         if (!registration.get().owner().equals(charter.get().id())) {
             return Optional.of(Refusal.NOT_YOUR_POD);
         }
-        Optional<PartLabel> fitted = PodComponents.partOf(pod, track, charter.get().id());
+        Optional<PartLabel> fitted =
+                PodComponents.partOf(pod, track, charter.get().id());
         if (tier == 1 && fitted.isPresent()) {
             return Optional.of(Refusal.ALREADY_FITTED);
         }
