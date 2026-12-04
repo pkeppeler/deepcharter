@@ -1,13 +1,10 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
-import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -40,21 +37,10 @@ public final class Placements {
     private Placements() {}
 
     /**
-     * The readout for {@code state} placed at {@code pos} in {@code level}: empty where the depth asks nothing. A block that would not hold
-     * on its own reads SHELTERED where a closed shell that holds keeps every creature from it ({@link OutpostShell#sheltered}).
-     */
-    public static Optional<Readout> readout(Level level, BlockPos pos, BlockState state) {
-        Optional<Ratings> required = DepthRatings.requiredAt(level, pos.getY());
-        return readout(
-                required,
-                state,
-                () -> OutpostShell.sheltered(
-                        Terrain.of(level), pos, OutpostSettling.breakable(required), ShellTuning.DEFAULT));
-    }
-
-    /**
-     * As {@link #readout(Level, BlockPos, BlockState)} for a depth that asks {@code required}, empty for a depth with no rated material.
-     * {@code sheltered} is asked only for a block that would not hold, at a depth with rated material: it floods the cells round the spot.
+     * The readout for {@code state} at a depth that asks {@code required} ({@link DepthRatings#requiredAt}): empty where the depth asks
+     * nothing. A block that would not hold on its own reads SHELTERED where {@code sheltered} says a closed shell that holds keeps every
+     * creature from it ({@link OutpostShell#sheltered}). {@code sheltered} is asked only for a block that would not hold, at a depth with
+     * rated material: it floods the cells round the spot.
      */
     public static Optional<Readout> readout(Optional<Ratings> required, BlockState state, BooleanSupplier sheltered) {
         if (required.isPresent() && required.get().equals(Ratings.NONE)) {

@@ -9,12 +9,16 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.BlockRatings;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
 import io.github.pkeppeler.deepcharter.outpost.Placements;
 import io.github.pkeppeler.deepcharter.outpost.Placements.Readout;
 import io.github.pkeppeler.deepcharter.outpost.Placements.Verdict;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
+import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import io.github.pkeppeler.deepcharter.outpost.SpecSheet;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
@@ -271,6 +275,16 @@ public class OutpostRatingsTest {
         helper.succeed();
     }
 
+    /** The readout at {@code pos} of {@code level}, as the HUD asks it, with the shell surveyed for real. */
+    private static Optional<Readout> readoutAt(ServerLevel level, BlockPos pos, BlockState state) {
+        Optional<Ratings> required = DepthRatings.requiredAt(level, pos.getY());
+        return Placements.readout(
+                required,
+                state,
+                () -> OutpostShell.sheltered(
+                        Terrain.of(level), pos, OutpostSettling.breakable(required), ShellTuning.DEFAULT));
+    }
+
     private static void expectReadout(
             GameTestHelper helper,
             Optional<Ratings> required,
@@ -301,15 +315,13 @@ public class OutpostRatingsTest {
             BlockPos at = TestLayers.pos(layer, X, LOCAL_HEIGHT, X);
             expect(
                     helper,
-                    Placements.readout(level, at, Blocks.OAK_PLANKS.defaultBlockState())
-                            .isEmpty(),
+                    readoutAt(level, at, Blocks.OAK_PLANKS.defaultBlockState()).isEmpty(),
                     "a plank in layer %s should read nothing",
                     layer);
         }
         expect(
                 helper,
-                Placements.readout(
-                                helper.getLevel(), helper.absolutePos(BlockPos.ZERO), Blocks.STONE.defaultBlockState())
+                readoutAt(helper.getLevel(), helper.absolutePos(BlockPos.ZERO), Blocks.STONE.defaultBlockState())
                         .isEmpty(),
                 "stone on the surface should read nothing");
         helper.succeed();
@@ -330,7 +342,7 @@ public class OutpostRatingsTest {
                     band.name());
             expect(
                     helper,
-                    Placements.readout(
+                    readoutAt(
                                     level,
                                     new BlockPos(X, band.minY() + LOCAL_HEIGHT, X),
                                     Blocks.OAK_PLANKS.defaultBlockState())
@@ -340,8 +352,7 @@ public class OutpostRatingsTest {
         }
         int unbuiltY = CampaignBands.UNBUILT.minY() + LOCAL_HEIGHT;
         expect(helper, DepthRatings.requiredAt(level, unbuiltY).isEmpty(), "unbuilt depth has no rating to ask");
-        Optional<Readout> slag =
-                Placements.readout(level, new BlockPos(X, unbuiltY, X), SlagBrick.BLOCK.defaultBlockState());
+        Optional<Readout> slag = readoutAt(level, new BlockPos(X, unbuiltY, X), SlagBrick.BLOCK.defaultBlockState());
         expect(
                 helper,
                 slag.map(Readout::verdict).equals(Optional.of(Verdict.WILL_NOT_HOLD))

@@ -47,8 +47,8 @@ public class OutpostShellScenario extends EvidenceScenario {
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
     /** The kit's shaft reaches this far over the floor: past a room's span with the hall under it, so the hall is open to the outside. */
     private static final int SHAFT_TOP = 46;
-    /** The ceiling's row over the kit hall's floor, and the hatch's reach from the middle: the kit leaves a 5 by 5 hole. */
-    private static final int CEILING = 6;
+    /** The row of the kit hall's ceiling over its floor, and the hatch's reach from the middle: the kit leaves a 5 by 5 hole. */
+    private static final int HATCH_ROW = 6;
 
     private static final int HATCH = 2;
 
@@ -73,8 +73,8 @@ public class OutpostShellScenario extends EvidenceScenario {
                 ServerLevel one = TestLayers.level(server, 1);
                 BlockPos floor = scene.floor();
                 // The shaft the pod came down goes on up, as a real one does to the surface.
-                RoomCarver.carve(one, floor.offset(-1, CEILING + 1, -1), floor.offset(2, SHAFT_TOP + 1, 2), stone());
-                RoomCarver.carve(one, floor.offset(0, CEILING, 0), floor.offset(1, SHAFT_TOP, 1), air());
+                RoomCarver.carve(one, floor.offset(-1, HATCH_ROW + 1, -1), floor.offset(2, SHAFT_TOP + 1, 2), stone());
+                RoomCarver.carve(one, floor.offset(0, HATCH_ROW, 0), floor.offset(1, SHAFT_TOP, 1), air());
                 OutpostScene.standIn(server, scene, 0.5, 0.5, FACE_NORTH, LOOK_SLIGHTLY_DOWN);
             });
             settle(context);
@@ -84,7 +84,7 @@ public class OutpostShellScenario extends EvidenceScenario {
 
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
-                BlockPos ceiling = scene.floor().above(CEILING);
+                BlockPos ceiling = scene.floor().above(HATCH_ROW);
                 for (BlockPos pos :
                         BlockPos.betweenClosed(ceiling.offset(-HATCH, 0, -HATCH), ceiling.offset(HATCH, 0, HATCH))) {
                     one.setBlock(pos, SlagBrick.BLOCK.defaultBlockState(), 3);

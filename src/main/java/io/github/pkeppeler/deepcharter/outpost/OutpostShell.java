@@ -122,15 +122,14 @@ public final class OutpostShell {
             int edge = OutpostBuilder.EDGE;
             int top = OutpostBuilder.HEIGHT + 1;
             int gaps = 0;
-            for (int dx = -edge; dx <= edge; dx++) {
-                for (int dy = 0; dy <= top; dy++) {
-                    for (int dz = -edge; dz <= edge; dz++) {
-                        boolean shell = Math.abs(dx) == edge || Math.abs(dz) == edge || dy == 0 || dy == top;
-                        long pos = BlockPos.asLong(centre.getX() + dx, centre.getY() + dy, centre.getZ() + dz);
-                        if (shell && terrain.loaded(pos) && outside(pos)) {
-                            gaps++;
-                        }
-                    }
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(centre.offset(-edge, 0, -edge), centre.offset(edge, top, edge))) {
+                int dx = pos.getX() - centre.getX();
+                int dy = pos.getY() - centre.getY();
+                int dz = pos.getZ() - centre.getZ();
+                boolean shell = Math.abs(dx) == edge || Math.abs(dz) == edge || dy == 0 || dy == top;
+                if (shell && terrain.loaded(pos.asLong()) && isOutside(pos)) {
+                    gaps++;
                 }
             }
             return gaps;
@@ -174,7 +173,7 @@ public final class OutpostShell {
         }
 
         /** How many blocks the survey has read from the terrain: its cost. */
-        public int reads() {
+        public int reads() { // test-seam: the rule's cost budget (ADR 0135), held by OutpostShellTest beside a cave
             return reads;
         }
 
