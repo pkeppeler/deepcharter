@@ -59,8 +59,6 @@ def violations(root: Path, limit: int) -> list[str]:
 # What every apt-get call in the client action passes through `$net`, beside its own `timeout -k`: network timeouts, and a dpkg lock
 # wait, since a held lock fails apt-get at once otherwise (#1866).
 APT_NET_OPTIONS = ("Acquire::http::Timeout", "Acquire::https::Timeout", "DPkg::Lock::Timeout")
-
-
 APT_GET = r"(?<![\w-])apt-get(?![\w-])"
 DPKG = r"(?<![\w-])dpkg(?![\w-])"
 
@@ -72,7 +70,7 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     past the deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
     found = []
     code = [re.sub(r"(^|\s)#.*$", "", line) for line in action.splitlines()]
-    calls = [line for line in code if re.search(APT_GET, line) or re.search(DPKG, line)]
+    calls = [line for line in code if re.search(f"{APT_GET}|{DPKG}", line)]
     if not calls:
         found.append("no apt-get call found: the scan is wrong")
     net = next((line for line in code if re.match(r'\s*net="', line)), "")
@@ -89,15 +87,13 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
                     seconds += int(dpkg[1]) + int(dpkg[2])
                 else:
                     found.append(f"dpkg without its own `timeout -k <s> <s>`: {call.strip()}")
-                continue
-            if not re.search(APT_GET, call):
-                continue
-            bound = re.search(rf"\btimeout -k (\d+) (\d+) {APT_GET} \$net\b", call)
-            if bound:
-                seconds += int(bound[1]) + int(bound[2])
-                shortest = int(bound[2]) if shortest is None else min(shortest, int(bound[2]))
-            else:
-                found.append(f"apt-get without its own `timeout -k <s> <s>` and $net: {call.strip()}")
+            elif re.search(APT_GET, call):
+                bound = re.search(rf"\btimeout -k (\d+) (\d+) {APT_GET} \$net\b", call)
+                if bound:
+                    seconds += int(bound[1]) + int(bound[2])
+                    shortest = int(bound[2]) if shortest is None else min(shortest, int(bound[2]))
+                else:
+                    found.append(f"apt-get without its own `timeout -k <s> <s>` and $net: {call.strip()}")
     lock = re.search(r"DPkg::Lock::Timeout=(\d+)", net)
     if lock and shortest is not None and int(lock[1]) >= shortest:
         found.append(f"the dpkg lock wait ({lock[1]} s) is not inside the {shortest} s apt-get timeout")
