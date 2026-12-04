@@ -592,7 +592,7 @@ def _tick(rng, length, band, tau):
 
 
 def _world(out, tail, wet):
-    """A creature's sound as the game plays it at a place: a small room, then the same signal in both channels (MONO below)."""
+    """A creature's sound at a place: a small room, the same signal in both channels (MONO below)."""
     roomed = dsp.fade(dsp.reverb(out, tail, wet), 0.0, tail / 2)
     return dsp.normalize(Clip(roomed, list(roomed)), 0.7)
 
@@ -602,7 +602,7 @@ DESK_BELL = ((1.0, 1.0, 0.3), (2.0, 0.45, 0.2), (2.42, 0.35, 0.15), (3.01, 0.2, 
 
 
 def tally_take():
-    """A Tally takes its sample (#1450): a counter ticks over, a receipt is stamped, a desk bell rings. Wry, not a threat."""
+    """A Tally takes its sample (#1450): a counter ticks over, a receipt is stamped, a desk bell rings."""
     rng = random.Random(1450)
     out = [0.0] * dsp.seconds(1.3)
     # The counter's wheels roll over, the units carrying into the tens and the hundreds: three ticks, each lower and duller.
@@ -649,8 +649,7 @@ def tally_clamp():
 
 
 def tally_break():
-    """A Tally breaks: a crack, its brass rings out flat and short (cracked: a slow beat runs through it), and its counting wheels and
-    springs fall out in a rattle."""
+    """A Tally breaks: a crack, flat cracked brass, and its wheels and springs fall out in a rattle."""
     rng = random.Random(1455)
     out = [0.0] * dsp.seconds(0.9)
     crack = dsp.seconds(0.1)
