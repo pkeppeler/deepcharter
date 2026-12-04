@@ -56,6 +56,50 @@ def violations(root: Path, limit: int) -> list[str]:
     return found
 
 
+# What every apt-get call in the client action passes through `$net`, beside its own `timeout -k`: network timeouts, and a dpkg lock
+# wait, since a held lock fails apt-get at once otherwise (#1866).
+APT_NET_OPTIONS = ("Acquire::http::Timeout", "Acquire::https::Timeout", "DPkg::Lock::Timeout")
+
+
+def unbounded_setup(action: str, deadline: int) -> list[str]:
+    """What in the client action can hold a shard past its job deadline before the run step starts it (#1866): an apt-get call
+    without its own `timeout -k` or the `$net` options, a lock wait not inside that timeout, timeouts that add up past the
+    deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
+    found = []
+    code = [re.sub(r"(^|\s)#.*$", "", line) for line in action.splitlines()]
+    calls = [line for line in code if re.search(r"\bapt-get\b", line)]
+    if not calls:
+        found.append("no apt-get call found: the scan is wrong")
+    net = next((line for line in code if re.match(r'\s*net="', line)), "")
+    for option in APT_NET_OPTIONS:
+        if not re.search(rf"-o {re.escape(option)}=\d+", net):
+            found.append(f"$net has no {option}")
+    seconds = 0
+    shortest = None
+    for line in calls:
+        for call in re.split(r"&&|\|\|", line):
+            if "apt-get" not in call:
+                continue
+            bound = re.search(r"\btimeout -k \d+ (\d+) apt-get \$net\b", call)
+            if bound:
+                seconds += int(bound[1])
+                shortest = int(bound[1]) if shortest is None else min(shortest, int(bound[1]))
+            else:
+                found.append(f"apt-get without its own `timeout -k <s> <s>` and $net: {call.strip()}")
+    lock = re.search(r"DPkg::Lock::Timeout=(\d+)", net)
+    if lock and shortest is not None and int(lock[1]) >= shortest:
+        found.append(f"the dpkg lock wait ({lock[1]} s) is not inside the {shortest} s apt-get timeout")
+    if seconds >= deadline:
+        found.append(f"the apt-get timeouts add up to {seconds} s, not under the {deadline} s job deadline")
+    wait = re.search(r"- name: Wait for the GL libraries\n(?:(?!    - ).*\n)*", action)
+    loop = re.compile(
+        r'until \[ -f "\$RUNNER_TEMP/apt\.status" \] \|\| \[ \$\(\( \$\(date \+%s\) - JOB_START \)\) -ge "\$gl_deadline" \]; do'
+    )
+    if not wait or f"gl_deadline={deadline}\n" not in wait[0] or not loop.search(wait[0]):
+        found.append(f"the GL wait does not end at the {deadline} s job deadline counted from JOB_START")
+    return found
+
+
 def env_count(workflow: str, name: str) -> int:
     match = re.search(rf"^\s+{name}: (\d+)\s*$", (REPO / ".github/workflows" / workflow).read_text(), re.M)
     assert match, f"{workflow} has no {name}"
@@ -144,6 +188,52 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         )
         # At the measured speed (1.0x) a full shard leaves at least 30 s of the limit.
         self.assertLessEqual(self.budget["client-overhead-seconds"] + self.budget["client-shard-seconds"] + 30, limit)
+
+    def test_nothing_before_the_run_step_outlasts_the_client_deadline(self):
+        # Seven shards of batch PR #1863 waited 250 s for an apt install that never finished, and the job limit cancelled them with
+        # no message (#1866): the setup steps, not only the tests, must end by the deadline.
+        action = (REPO / ".github/actions/client-gametest/action.yml").read_text()
+        self.assertEqual([], unbounded_setup(action, int(self.budget["client-deadline-seconds"])))
+
+    BOUNDED = (
+        '          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=30"\n'
+        "        sudo timeout -k 5 45 apt-get $net install -y \\\n"
+        "          || { sudo timeout -k 5 45 apt-get $net update && sudo timeout -k 5 45 apt-get $net install -y; }\n"
+        "    - name: Wait for the GL libraries\n"
+        "      run: |\n"
+        "        gl_deadline=270\n"
+        '        until [ -f "$RUNNER_TEMP/apt.status" ] || [ $(( $(date +%s) - JOB_START )) -ge "$gl_deadline" ]; do\n'
+    )
+
+    def test_an_unbounded_gl_install_or_wait_fails(self):
+        # The action's steps as they were on #1863's run.
+        old = (
+            "        sudo apt-get install -y $pkgs \\\n"
+            "          || { sudo apt-get update && sudo apt-get install -y $pkgs; } || status=$?\n"
+            "    - name: Wait for the GL libraries\n"
+            "      run: |\n"
+            "        for _ in $(seq 1 150); do\n"
+            "    - name: Next\n"
+        )
+        found = unbounded_setup(old, 270)
+        self.assertEqual(7, len(found), found)
+        self.assertIn("GL wait", found[-1])
+        self.assertEqual([], unbounded_setup(self.BOUNDED, 270))
+        self.assertIn("add up to 135 s", unbounded_setup(self.BOUNDED, 135)[0])
+
+    def test_a_weakened_bound_fails(self):
+        for label, old, new, message in (
+            ("no kill", "timeout -k 5 45 apt-get $net update", "timeout 45 apt-get $net update", "without its own"),
+            ("in a comment", "sudo timeout -k 5 45 apt-get $net install -y \\", "sudo apt-get install -y # timeout -k 5 45 apt-get $net", "without its own"),
+            ("no lock wait", " -o DPkg::Lock::Timeout=30", "", "no DPkg::Lock::Timeout"),
+            ("lock wait too long", "DPkg::Lock::Timeout=30", "DPkg::Lock::Timeout=45", "not inside"),
+            ("no network timeout", "-o Acquire::https::Timeout=15 ", "", "no Acquire::https::Timeout"),
+            ("no deadline clause", ' || [ $(( $(date +%s) - JOB_START )) -ge "$gl_deadline" ]', "", "GL wait"),
+        ):
+            with self.subTest(label):
+                self.assertIn(old, self.BOUNDED)
+                found = unbounded_setup(self.BOUNDED.replace(old, new), 270)
+                self.assertTrue(any(message in f for f in found), found)
 
     def test_the_client_overhead_is_the_measured_one(self):
         # gradle/client-overhead.txt is generated from job logs with the weights (tools/client_weights.py). The budget's overhead is at
