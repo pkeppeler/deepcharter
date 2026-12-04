@@ -73,8 +73,11 @@ public class OrePlacementTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1000;
     private static final int Z = 3000;
 
-    /** The layers the census counts: layers 1 and 2 against the original's rows, and layer 3 for its window (#1685). */
-    private static final int SAMPLED_LAYERS = 3;
+    /**
+     * The layers the census counts: every built layer of the campaign (#1881 review), layers 1 and 2 against the
+     * original's rows and the rest against their fill tables, so a new layer's fill is counted as soon as its band is.
+     */
+    private static final int SAMPLED_LAYERS = CampaignBands.lastLayer();
 
     /** Zone names top to bottom through the sampled layers: the zones in order. */
     private static final String[] ZONE_NAMES = zoneNames(SAMPLED_LAYERS).toArray(String[]::new);
@@ -152,6 +155,17 @@ public class OrePlacementTest {
                     helper, zone, counted, HazardBlocks.COMPANY_ROCK, bare * EarlyRunModel.companyRockChance(name));
             expectFrequency(helper, zone, counted, Blocks.LAVA, bare * lavaChance(helper, name, zone));
             expectFrequency(helper, zone, counted, HazardBlocks.GAS_POCKET, bare * gas);
+        }
+        // The layers past the original's rows (#1881 review): each ore at its fill's chance, in the world. Hazards are
+        // left out here: layer 3's lining turns rock beside the caverns into columns after the fill.
+        for (int zone = ROW_ZONES; zone < ZONE_NAMES.length; zone++) {
+            EarlyRunModel.Zone table = EarlyRunModel.Zone.load(ZONE_NAMES[zone]);
+            for (OreType type : OreType.values()) {
+                double chance = type == OreType.CICATRIUM
+                        ? table.cicatriumChance()
+                        : table.chances().getOrDefault(type, 0.0);
+                expectFrequency(helper, zone, sample[zone], OreBlocks.of(type), chance);
+            }
         }
     }
 
@@ -1041,8 +1055,10 @@ public class OrePlacementTest {
         if (state.is(Blocks.LAVA)) {
             return state.getFluidState().isSource();
         }
+        // Columnar basalt is layer 3's rock that its lining turned (#972) after the fill rolled it.
         return state.is(LayerBlocks.GROUND)
                 || state.is(FindRegistry.FINDS)
+                || state.is(LayerBlocks.COLUMNAR_BASALT)
                 || state.is(HazardBlocks.COMPANY_ROCK)
                 || state.is(HazardBlocks.GAS_POCKET)
                 || OreRegistry.typeOf(state.getBlock()).isPresent();
@@ -1136,7 +1152,8 @@ public class OrePlacementTest {
     /**
      * Each block is an independent roll, so a count is binomial: it must be within five standard deviations of
      * {@code candidates x chance}, plus one block for a chance so small that the count is mostly 0 or 1. Five sigma is a
-     * failure about once in two million per check, and the zone tables have 54 of them. A chance of 0 must give a count of 0.
+     * failure about once in two million per check, and the zone tables have about a hundred of them. A chance of 0
+     * must give a count of 0.
      */
     private static void expectFrequency(GameTestHelper helper, int zone, Census counted, Block block, double chance) {
         int n = counted.candidates();

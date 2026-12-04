@@ -43,12 +43,16 @@ DISTINCT = 20.0
 # The floors of the flecks' contrast against a host rock (test_every_ore_stands_out_of_every_rock_it_sits_in).
 MIN_FLECK_MEAN_DELTA_E = 38.0
 MIN_FLECK_CLEAR_SHARE = 0.9
-# Lower mean floors, each with its reason. Ironium's approved look (#1685) is matte steel flecks with no glint, the baseline a player
-# learns to ignore, so it is the quietest ore by design: measured 32.4 in black shale and 34.1 in green shale.
+# Ores held to a lower mean floor than MIN_FLECK_MEAN_DELTA_E, each with its reason. Ironium's approved look (#1685) is six
+# matte flecks with no glint, so it stands out of the rock less than any other ore by design (measured 32.4 in black shale
+# and 34.1 in green shale): its floor is 30.
 QUIET_ORE_MEAN_DELTA_E = {"ironium_ore": 30.0}
-# Ore and host pairs never placed together, so not held to the floor, each with its reason. Cicatrium places from Shift Change down
-# (ADR 0015), never in layer 1's packed shale (measured 37.7 there).
+# Ore and host pairs never placed together, so not held to the floor. Cicatrium places from Shift Change down, never in
+# layer 1, whose rocks include packed shale (measured 37.7 there); test_never_hosted_pairs_are_never_placed asserts that.
 NEVER_HOSTED = {("cicatrium_ore", "packed_shale")}
+# The layer whose fills would place each NEVER_HOSTED pair: packed shale is layer 1's rock.
+NEVER_HOSTED_LAYER = {"packed_shale": 1}
+FILLS = texgen.ROOT / "src/main/resources/data/deepcharter/worldgen/feature"
 # The vanilla blocks a pack may redraw: the texture density packs redraw stone and deepslate. The layer concept packs (docs/design/layer-concepts-2.md)
 # stand in vanilla andesite and diorite for the rock and rubble of layer 3, which has no blocks of its own until M3 (#504).
 VANILLA_BLOCKSTATES = {f"minecraft/blockstates/{name}.json" for name in ("stone", "deepslate", "andesite", "diorite")}
@@ -209,6 +213,17 @@ class TexturePacksTest(unittest.TestCase):
                     steps = [delta_e(p, mean) for p in flecks]
                     self.assertGreaterEqual(sum(steps) / len(steps), QUIET_ORE_MEAN_DELTA_E.get(block, MIN_FLECK_MEAN_DELTA_E))
                     self.assertGreaterEqual(sum(step >= DISTINCT for step in steps) / len(steps), MIN_FLECK_CLEAR_SHARE)
+
+    def test_never_hosted_pairs_are_never_placed(self):
+        """NEVER_HOSTED's premise (#1881 review): no zone fill of the host rock's layer places the ore."""
+        for block, rock in sorted(NEVER_HOSTED):
+            layer = NEVER_HOSTED_LAYER[rock]
+            fills = [path for path in sorted(FILLS.glob("fill_*.json")) if json.loads(path.read_text())["layer"] == layer]
+            self.assertTrue(fills, f"no fill of layer {layer}")
+            for path in fills:
+                with self.subTest(block=block, fill=path.name):
+                    placed = {entry["block"] for entry in json.loads(path.read_text())["ores"]}
+                    self.assertNotIn(f"deepcharter:{block}", placed)
 
     def test_only_ore_reaches_the_edge_of_an_overlay(self):
         """Over the host's texture, any pixel on a block's outer ring that is not the ore itself (a shadow, a socket, a tint) draws

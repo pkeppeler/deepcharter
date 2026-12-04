@@ -829,16 +829,18 @@ public class EconomyAffordabilityTest {
 
     /**
      * The layer 3 bound (#1685), the rule layer 2 keeps for its tier 3s: a tier 4 part ($5,000, the standard ladder's)
-     * takes {@value #LAYER_THREE_TIER_FOUR_RUNS_MIN} to {@value #LAYER_THREE_TIER_FOUR_RUNS_MAX} layer 3 runs of a
-     * Prospector with tier 3 parts, from the outpost, in each zone of layer 3. A run in the Garden, the top zone, buys
-     * it in about four; the deeper zones' dearer ores buy it sooner, never in under one run's worth of the bound.
+     * takes at most {@value #LAYER_THREE_TIER_FOUR_RUNS} layer 3 runs of a Prospector with tier 3 parts, from the
+     * outpost, in each zone of layer 3. Each zone is also pinned at the runs it measures, so a jump in layer 3's income
+     * (a chance or a price retuned) fails here rather than passing under the ceiling.
      */
-    private static final int LAYER_THREE_TIER_FOUR_RUNS_MIN = 2;
+    private static final int LAYER_THREE_TIER_FOUR_RUNS = 4;
 
-    private static final int LAYER_THREE_TIER_FOUR_RUNS_MAX = 4;
+    /** The runs each layer 3 zone measures for a tier 4 part: the floor a richer table would fall through. */
+    private static final Map<String, Integer> LAYER_THREE_MEASURED_RUNS =
+            Map.of("garden", 3, "spore_fields", 3, "quiet", 2);
 
     @GameTest
-    public void aTierFourPartTakesAboutFourLayerThreeRunsOfAProspector(GameTestHelper helper) {
+    public void aTierFourPartTakesAtMostFourLayerThreeRunsOfAProspector(GameTestHelper helper) {
         long tierFour = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 4);
         if (tierFour != 5000L) {
             throw failure(helper, "a tier 4 part of the standard ladder costs $5000, found $%d", tierFour);
@@ -848,16 +850,19 @@ public class EconomyAffordabilityTest {
             int runs = run.toAfford(tierFour);
             LOGGER.info(
                     "[economy] a tier 4 part ${}: {} Prospector layer 3 runs in {} of {}", tierFour, runs, name, run);
-            if (runs < LAYER_THREE_TIER_FOUR_RUNS_MIN || runs > LAYER_THREE_TIER_FOUR_RUNS_MAX) {
+            int measured = Objects.requireNonNull(
+                    LAYER_THREE_MEASURED_RUNS.get(name), () -> name + " has no measured runs; add it");
+            if (runs > LAYER_THREE_TIER_FOUR_RUNS || runs < measured) {
                 throw failure(
                         helper,
-                        "a tier 4 part costs $%d, which is %d Prospector layer 3 runs of $%.0f in %s; %d to %d are allowed",
+                        "a tier 4 part costs $%d, which is %d Prospector layer 3 runs of $%.0f in %s; at most %d are"
+                                + " allowed, and %d were measured (a richer zone falls under it: retune or re-measure)",
                         tierFour,
                         runs,
                         run.net(),
                         name,
-                        LAYER_THREE_TIER_FOUR_RUNS_MIN,
-                        LAYER_THREE_TIER_FOUR_RUNS_MAX);
+                        LAYER_THREE_TIER_FOUR_RUNS,
+                        measured);
             }
         }
         helper.succeed();

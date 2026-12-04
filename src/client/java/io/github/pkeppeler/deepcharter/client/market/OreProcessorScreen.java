@@ -247,6 +247,17 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 .toList();
     }
 
+    /**
+     * Whether the price list and the order heading's row under it (with its pager) fit above the bottom row of
+     * buttons (#1685). Every ore of the ladder is listed, so a ladder that grows past the room fails here, in
+     * {@code OreProcessorClientTest}, before it reaches a player: see mechanics.md, The ore ladder, for the plan.
+     */
+    public boolean priceListFits() {
+        // The pager sits centred on the heading's line, as layoutOrderPage places it.
+        int pagerBottom = headingTop() + (font.lineHeight - BUTTON_HEIGHT) / 2 + BUTTON_HEIGHT;
+        return pagerBottom <= contentBottom(MARGIN) - BUTTON_HEIGHT;
+    }
+
     /** The ore in the cargo of the pods parked here, as the server last sent it. */
     public List<ProcessorView.Hold> cargo() {
         return view.feature(ProcessorView.class).map(ProcessorView::cargo).orElse(List.of());
