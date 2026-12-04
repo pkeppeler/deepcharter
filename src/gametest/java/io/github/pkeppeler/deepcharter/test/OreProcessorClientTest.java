@@ -515,7 +515,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         .countItem(OreRegistry.item(OreType.BRONZIUM)));
     }
 
-    /** An entry of the crowded list: the Morale Initiative with {@code n} rounds done, so each row reads differently. */
+    /**
+     * An entry of the crowded list: the Morale Initiative with {@code n} rounds done, so each row reads differently.
+     */
     private static WorkOrdersView.Entry entry(int rounds) {
         return new WorkOrdersView.Entry(WorkOrder.MORALE_INITIATIVE, rounds, rounds);
     }
@@ -593,7 +595,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 .bottom();
     }
 
-    /** The player founds a charter, carries two ores, and has a repaired processor and a pod with two ores in its bay beside them. */
+    /**
+     * The player founds a charter, carries two ores, and has a repaired processor and a pod with two ores in its bay
+     * beside them.
+     */
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), CHARTER).isEmpty(), "founding should succeed");
@@ -617,7 +622,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         return processor;
     }
 
-    /** The pod {@link #setUp} parked beside the processor: the colony's wreck is another pod in the same level, so the first one found is not it. */
+    /**
+     * The pod {@link #setUp} parked beside the processor: the colony's wreck is another pod in the same level, so the
+     * first one found is not it.
+     */
     private static PodEntity parkedPod(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         return server.overworld()
@@ -635,9 +643,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1685, #1885: the sheet also fits at GUI scale 4 and at the smallest GUI the game supports (320 x 240, a 640 x 480
-     * window at scale 2): every label inside its button, the prices inside the right column or, where they do not fit,
-     * PRICES and a sheet of their own. A still of each for the PR; then the default window comes back.
+     * #1685, #1885: the sheet also fits at GUI scale 4 and at the smallest GUI the game supports (320 x 240, a 640 x
+     * 480 window at scale 2): every label inside its button, the prices inside the right column or, where they do not
+     * fit, PRICES and a sheet of their own. A still of each for the PR; then the default window comes back.
      */
     private static void fitsAtEveryWindow(ClientGameTestContext context, OreProcessorScreen screen) {
         int scale = context.computeOnClient(client -> client.options.guiScale().get());

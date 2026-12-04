@@ -57,7 +57,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 6;
     private static final int CLOSE_WIDTH = 90;
-    /** The width of each of the three amount buttons of an ore row, which sit at the right edge with the ore's name and count to their left. */
+    /**
+     * The width of each of the three amount buttons of an ore row, which sit at the right edge with the ore's name and
+     * count to their left.
+     */
     private static final int AMOUNT_WIDTH = 56;
     /** The amount buttons' width with their short wording, for a row whose ore and count need the room. */
     private static final int AMOUNT_SHORT_WIDTH = 36;
@@ -82,7 +85,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private int pages = 1;
     /** True while the sheet is the list of ores to withdraw. */
     private boolean withdrawing;
-    /** True while the sheet is the work orders alone, opened from the heading when no row fits under the account line. */
+    /**
+     * True while the sheet is the work orders alone, opened from the heading when no row fits under the account line.
+     */
     private boolean showingOrders;
     /** True when the last layout made the work order heading a button, so the heading is not drawn as text under it. */
     private boolean headingIsButton;
@@ -279,10 +284,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     /**
-     * Whether the main sheet fits its screen (#1685, #1885): every button's label inside its button, the price list (when
-     * it is drawn there) inside the right column's width, and the work order heading with its pager above the bottom row
-     * and inside the right edge. {@code OreProcessorClientTest} asserts it at each window size it opens, so a ladder or a
-     * label that outgrows the screen fails there, before it reaches a player.
+     * Whether the main sheet fits its screen (#1685, #1885): every button's label inside its button, the price list
+     * (when it is drawn there) inside the right column's width, and the work order heading with its pager above the
+     * bottom row and inside the right edge. {@code OreProcessorClientTest} asserts it at each window size it opens, so
+     * a ladder or a label that outgrows the screen fails there, before it reaches a player.
      */
     // test-seam: OreProcessorClientTest asserts the layout, whose geometry is private to this screen
     public boolean layoutFits() {
@@ -337,9 +342,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     /**
-     * Chooses the main sheet's columns (#1685, #1885). The left column takes the standard button width, narrowed only as
-     * far as the right column needs for the price list and the work order heading with its pager, and no narrower than
-     * its own widest label. The price list is drawn in the right column when it fits there, across and down to the
+     * Chooses the main sheet's columns (#1685, #1885). The left column takes the standard button width, narrowed only
+     * as far as the right column needs for the price list and the work order heading with its pager, and no narrower
+     * than its own widest label. The price list is drawn in the right column when it fits there, across and down to the
      * heading above the bottom row; otherwise PRICES stands in its place and opens the list as a sheet of its own.
      */
     private void chooseColumns() {
@@ -563,7 +568,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), OreProcessor.WITHDRAW_ORE, args));
     }
 
-    /** The text of the withdraw list: what it does, then the ore and its count in the cargo of each row shown, or the line that says there is none. */
+    /**
+     * The text of the withdraw list: what it does, then the ore and its count in the cargo of each row shown, or the
+     * line that says there is none.
+     */
     public List<String> withdrawLines() {
         List<String> lines = new ArrayList<>();
         lines.add(Component.translatable("screen.deepcharter.processor.withdraw_heading")
@@ -638,7 +646,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         layoutOrderPage(sheetRowsTop(), perPage);
     }
 
-    /** The y of the first line under the header: the intro (after the notice), the order sheet's heading, the withdraw list's text. */
+    /**
+     * The y of the first line under the header: the intro (after the notice), the order sheet's heading, the withdraw
+     * list's text.
+     */
     private int underHeader() {
         return contentTop(MARGIN) + font.lineHeight + 14;
     }
@@ -652,7 +663,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return Math.max(0, (room + ORDER_ROW_GAP) / ORDER_ROW_PITCH);
     }
 
-    /** The order rows of the page on screen, {@code perPage} to a page from {@code rowsTop} down, and the pager when there is more than one page. */
+    /**
+     * The order rows of the page on screen, {@code perPage} to a page from {@code rowsTop} down, and the pager when
+     * there is more than one page.
+     */
     private void layoutOrderPage(int rowsTop, int perPage) {
         List<WorkOrdersView.Entry> listed = listedOrders();
         pages = Math.max(1, (listed.size() + perPage - 1) / perPage);
@@ -706,7 +720,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         rebuildWidgets();
     }
 
-    /** The y of the account line, which is below the intro in full. Fixed, so that the rows do not move while the intro types. */
+    /**
+     * The y of the account line, which is below the intro in full. Fixed, so that the rows do not move while the intro
+     * types.
+     */
     private int accountTop() {
         int introLines =
                 CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size();
@@ -792,7 +809,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), WorkOrders.DELIVER, args));
     }
 
-    /** The lines of the work order block: its heading, then a title line and a progress line for each row on this page, or one line saying they are unavailable. */
+    /**
+     * The lines of the work order block: its heading, then a title line and a progress line for each row on this page,
+     * or one line saying they are unavailable.
+     */
     public List<String> orderLines() {
         Optional<WorkOrdersView> orders = orders();
         if (orders.isEmpty()) {
