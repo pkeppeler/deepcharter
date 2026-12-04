@@ -306,12 +306,7 @@ public class PodLooseOreTest {
         });
     }
 
-    /**
-     * The gap #1468 names: fill the bay, dump it, step out, pick the ore up on foot and board again. Boarding is not
-     * refused (ADR 0110 prices loose ore instead), and the price holds: the bay refills to its size and no further,
-     * the pack's share reads as loose, weighs double, cramps the drill and says why once, so the round trip carries
-     * more ore only by paying for it.
-     */
+    /** Boarding with pack ore is not refused (#1468): ADR 0110 prices it, so the bay stays capped. */
     @GameTest(maxTicks = 40)
     public void orePickedUpOnFootAfterADumpBoardsAsLooseOre(GameTestHelper helper) {
         Rig rig = Rig.build(helper, "loose boarder");
