@@ -129,8 +129,7 @@ public final class OutpostSettling {
         BoundingBox zone = zone(outpost, tuning);
         boolean loaded = isLoaded(level, zone);
         // The survey and the visits share one shell, built only if something asks. The survey after the visits floods
-        // afresh: a
-        // spilled heap can stand in a cell that was open air, which the shell is not told of.
+        // afresh: a spilled heap can stand in a cell that was open air, which the shell is not told of.
         Supplier<Shell> shell = Suppliers.memoize(() -> shell(level, outpost, zone));
         Ledger surveyed = loaded ? ledger.withSurvey(survey(level, outpost, zone, tuning, shell)) : ledger;
         Ledger settled = surveyed;
