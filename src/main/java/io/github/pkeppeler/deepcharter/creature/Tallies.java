@@ -122,7 +122,10 @@ public final class Tallies {
                 .size();
     }
 
-    /** Puts a Tally in dark open air round {@code mark}, {@code spawnMinBlocks} to {@code spawnMaxBlocks} off and clear of every player, when there is such a place. */
+    /**
+     * Puts a Tally in dark open air round {@code mark}, {@code spawnMinBlocks} to {@code spawnMaxBlocks} off and clear
+     * of every player, when there is such a place.
+     */
     private static void sendTo(ServerLevel level, Entity mark) {
         TallyTuning tuning = TallyTuning.DEFAULT;
         for (int attempt = 0; attempt < PLACE_TRIES; attempt++) {

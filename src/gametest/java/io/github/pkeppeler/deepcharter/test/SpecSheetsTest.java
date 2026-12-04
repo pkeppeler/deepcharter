@@ -80,7 +80,8 @@ public class SpecSheetsTest {
     private static final int SETTLE = 4;
 
     /**
-     * Offers {@code player} the sheet of {@code item}; whether it was sent, read from the seen mark the offer sets as it sends.
+     * Offers {@code player} the sheet of {@code item}; whether it was sent, read from the seen mark the offer sets as
+     * it sends.
      */
     static boolean offered(ServerPlayer player, Item item) {
         boolean seen = ReadMarks.isRead(player, SpecSheetPopups.markOf(item));

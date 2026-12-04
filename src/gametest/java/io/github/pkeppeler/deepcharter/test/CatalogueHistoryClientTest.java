@@ -79,7 +79,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
                 what + ": expected " + item + " " + mode + ", got " + now);
     }
 
-    /** Presses Back, as the console does when {@link CatalogueState#canGoBack} lights it; whether there was a page to go to. */
+    /** Presses Back, as the console does when {@link CatalogueState#canGoBack} lights it; whether it was lit. */
     private static boolean back(CatalogueState state) {
         boolean lit = state.canGoBack();
         state.back();

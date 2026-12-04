@@ -96,8 +96,9 @@ public final class CaveIns {
     }
 
     /**
-     * Starts a cave-in over {@code feet}, the stretch of roof round a person standing there, and warns the people under it. Does nothing
-     * when the roof is bolted, built, or not there, or when a cave-in is already coming over the same place.
+     * Starts a cave-in over {@code feet}, the stretch of roof round a person standing there, and warns the people under
+     * it. Does nothing when the roof is bolted, built, or not there, or when a cave-in is already coming over that
+     * place.
      */
     public static void shake(ServerLevel level, BlockPos feet) {
         List<Pending> pending = PENDING.computeIfAbsent(level.dimension(), key -> new ArrayList<>());

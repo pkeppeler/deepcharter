@@ -155,9 +155,9 @@ public final class LamplessFigures {
     }
 
     /**
-     * Puts one figure on a rail of {@code site}, walking either way along it, when the site and its band have room for it and the
-     * last figure was killed long enough ago. It goes where the rail is loaded and ticking, unlit, and clear of every player, when there is
-     * such a place.
+     * Puts one figure on a rail of {@code site}, walking either way along it, when the site and its band have room for
+     * it and the last figure was killed long enough ago. It goes where the rail is loaded and ticking, unlit, and clear
+     * of every player, when there is such a place.
      */
     public static void spawnAt(ServerLevel level, StructureSite site) {
         CreatureTuning tuning = CreatureTuning.DEFAULT;

@@ -58,9 +58,9 @@ public final class SpecSheetPopups {
     }
 
     /**
-     * Offers {@code player} the sheet of {@code item} if it is Company issue and they have not seen it, and marks it seen. Does
-     * nothing, and never throws, for another item, a sheet already shown, marks that cannot be read, or a client that cannot be sent
-     * it.
+     * Offers {@code player} the sheet of {@code item} if it is Company issue and they have not seen it, and marks it
+     * seen. Does nothing, and never throws, for another item, a sheet already shown, marks that cannot be read, or a
+     * client that cannot be sent it.
      */
     public static void offer(ServerPlayer player, Item item) {
         if (!SpecSheets.isCompany(item) || !ReadMarks.isReadable(player) || !SpecSheetPayload.canSend(player)) {
