@@ -40,11 +40,11 @@ import net.minecraft.world.phys.AABB;
  * are bought at the fuel pump (the user's decision of 2026-11-28: apart from fuel, so lava defence and fuel time do
  * not compete) and the rack holds as many as the tier says.
  *
- * <p>At the hull: lava must touch the pod for its tier's {@link PodCoolantTuning.Tier#primeTicks} first, which is
- * the burn a contact still costs. Then lava in the pod's own cells boils off to air, and lava in the cells around them
- * sets to the layer's own rock ({@link #rockAt}), which the drill bores like any. Ahead: while the pod drills, lava in the slabs ahead and
- * the ring around them sets to rock. A wreck quenches nothing. The coolant left is a synced attachment, so the HUD
- * and the pump screen read it.
+ * <p>At the hull: lava must touch the pod for its tier's {@link PodCoolantTuning.Tier#primeTicks} first, which is the
+ * burn a contact still costs. Then lava in the pod's own cells boils off to air, and lava in the cells around them sets
+ * to the layer's own rock ({@link #rockAt}), which the drill bores like any. Ahead: while the pod drills, lava in the
+ * slabs ahead and the ring around them sets to rock. A wreck quenches nothing. The coolant left is a synced attachment,
+ * so the HUD and the pump screen read it.
  */
 public final class PodCoolant {
     public static final int VERSION = 1;

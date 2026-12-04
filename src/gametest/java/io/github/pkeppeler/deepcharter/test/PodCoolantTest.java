@@ -47,9 +47,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for the coolant system (#1666): lava that touches a pod with the part is quenched once it has
- * touched for the tier's prime, the pod's own cells to air and the cells around them to the layer's rock, a quench to a lava
- * cell; with the rack dry the lava burns the hull as before. A drilling pod of tier 2 quenches the lava of the slab it
- * bores before it opens it. The fuel pump loads canisters, apart from fuel, and refuses a pod with no coolant system.
+ * touched for the tier's prime, the pod's own cells to air and the cells around them to the layer's rock, a quench to a
+ * lava cell; with the rack dry the lava burns the hull as before. A drilling pod of tier 2 quenches the lava of the
+ * slab it bores before it opens it. The fuel pump loads canisters, apart from fuel, and refuses a pod with no coolant
+ * system.
  */
 public class PodCoolantTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(PodCoolantTest.class);
