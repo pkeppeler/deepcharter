@@ -1005,6 +1005,10 @@ public class OrePlacementTest {
      */
     private static final int[] CHEAPEST = {0, 0, 0, 0, 0, 1};
 
+    /** The zone, in {@link #ZONE_NAMES}, where each new ore first places: its home zone (ADR 0143). */
+    private static final Map<OreType, Integer> FIRST_ZONE =
+            Map.of(OreType.COBALTIUM, 4, OreType.FERMIUM, 7, OreType.MENDELEVIUM, 8);
+
     /**
      * The chance of the ore at {@code index} of {@link #LADDER} in a zone of layers 1 and 2. Below the zone's window it
      * is none. An ore of the original takes the original's chance over the zone's rows; a new ore takes the geometric
@@ -1012,10 +1016,10 @@ public class OrePlacementTest {
      * there.
      */
     private static double ladderChance(int index, int zone) {
-        if (index < CHEAPEST[zone]) {
+        OreType type = LADDER.get(index);
+        if (index < CHEAPEST[zone] || zone < FIRST_ZONE.getOrDefault(type, 0)) {
             return 0;
         }
-        OreType type = LADDER.get(index);
         Integer tier = ORIGINAL_TIER.get(type);
         if (tier != null) {
             return originalChance(tier, zone);

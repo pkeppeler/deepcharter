@@ -208,7 +208,7 @@ public final class EarlyRunModel {
         return CampaignBands.layer(2).height();
     }
 
-    /** The zone names of {@code layer}, top to bottom: the names of their fill JSON files ({@code fill_<name>.json}). */
+    /** The zone names of {@code layer}, top to bottom: the names of their fill files ({@code fill_<name>.json}). */
     public static List<String> zoneNames(int layer) {
         List<String> names = new ArrayList<>();
         for (int index = 0; index < Zones.COUNT; index++) {
