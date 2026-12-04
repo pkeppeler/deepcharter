@@ -16,7 +16,6 @@ import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -293,8 +292,8 @@ public final class PodCoolant {
 
     private static void spend(PodEntity pod, int spent) {
         if (spent > 0) {
-            Optional<State> state = Versioned.readable(pod, STATE);
-            state.ifPresent(found -> setQuenches(pod, Math.min(found.quenches(), capacity(pod)) - spent));
+            Versioned.readable(pod, STATE)
+                    .ifPresent(found -> setQuenches(pod, Math.min(found.quenches(), capacity(pod)) - spent));
         }
     }
 }

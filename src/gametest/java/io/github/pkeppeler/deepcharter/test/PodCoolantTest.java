@@ -72,26 +72,36 @@ public class PodCoolantTest {
 
     private record Scene(PodEntity pod, MockPlayer owner) {}
 
+    /** Fits a coolant system of {@code tier}; tier 0 fits a scanner instead, a part that is not coolant. */
+    private static void fitCoolant(MinecraftServer server, MockPlayer owner, PodEntity pod, int tier) {
+        ScannerPods.fit(
+                server,
+                owner.player(),
+                pod,
+                tier > 0 ? ComponentTrack.COOLANT : ComponentTrack.SCANNER,
+                Math.max(tier, 1));
+    }
+
+    /** A stone floor at Y 1 from X 0 to 8 and Z 0 to {@code lastZ}. */
+    private static void stoneFloor(GameTestHelper helper, int lastZ) {
+        for (int x = 0; x <= 8; x++) {
+            for (int z = 0; z <= lastZ; z++) {
+                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+            }
+        }
+    }
+
     /**
      * A Mole on a stone floor with lava in one of its cells and in one cell beside its box, fitted with a coolant
      * system of {@code tier} (0 for none) and a rack of {@code quenches}.
      */
     private static Scene lavaScene(GameTestHelper helper, int tier, int quenches) {
-        for (int x = 0; x <= 8; x++) {
-            for (int z = 0; z <= 6; z++) {
-                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
-            }
-        }
+        stoneFloor(helper, 6);
         helper.setBlock(new BlockPos(3, 2, 3), Blocks.LAVA);
         helper.setBlock(new BlockPos(5, 2, 3), Blocks.LAVA);
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(4.0, 2, 4.0));
         MockPlayer owner = MockPlayers.join(helper, "Coolant owner " + OWNERS.incrementAndGet());
-        ScannerPods.fit(
-                helper.getLevel().getServer(),
-                owner.player(),
-                pod,
-                tier > 0 ? ComponentTrack.COOLANT : ComponentTrack.SCANNER,
-                Math.max(tier, 1));
+        fitCoolant(helper.getLevel().getServer(), owner, pod, tier);
         PodCoolant.setQuenches(pod, quenches);
         return new Scene(pod, owner);
     }
@@ -378,22 +388,13 @@ public class PodCoolantTest {
 
     private static PumpScene pumpScene(GameTestHelper helper, long balance, int tier) {
         MinecraftServer server = helper.getLevel().getServer();
-        for (int x = 0; x <= 8; x++) {
-            for (int z = 0; z <= 8; z++) {
-                helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
-            }
-        }
+        stoneFloor(helper, 8);
         BlockPos pump = helper.absolutePos(new BlockPos(1, 2, 1));
         helper.getLevel().setBlock(pump, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
         MockPlayer mock = MockPlayers.join(helper, "coolant-buyer-" + OWNERS.incrementAndGet());
         mock.player().setGameMode(GameType.SURVIVAL);
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(4.5, 2, 1.5));
-        ScannerPods.fit(
-                server,
-                mock.player(),
-                pod,
-                tier > 0 ? ComponentTrack.COOLANT : ComponentTrack.SCANNER,
-                Math.max(tier, 1));
+        fitCoolant(server, mock, pod, tier);
         CharterId charter = Charters.charterOfOrThrow(server, mock.player().getUUID())
                 .orElseThrow()
                 .id();

@@ -87,10 +87,7 @@ public class PodCoolantScenario extends EvidenceScenario {
             });
             context.waitTicks(30);
             // Founding the charter queued the employer's transmission; it would cover the HUD lines shown here.
-            context.runOnClient(client -> {
-                TransmissionOverlay.reset();
-                client.gui.toastManager().clear();
-            });
+            clearOverlays(context);
             for (int i = 0; i < 6; i++) {
                 frame(context);
                 context.waitTicks(TICKS_PER_FRAME);
@@ -103,10 +100,7 @@ public class PodCoolantScenario extends EvidenceScenario {
                     "the nozzles to fire and the rack to read empty",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                             && PodCoolant.quenches(pod) < PodCoolant.capacity(pod));
-            context.runOnClient(client -> {
-                TransmissionOverlay.reset();
-                client.gui.toastManager().clear();
-            });
+            clearOverlays(context);
             for (int i = 0; i < 8; i++) {
                 frame(context);
                 context.waitTicks(TICKS_PER_FRAME);
@@ -177,6 +171,13 @@ public class PodCoolantScenario extends EvidenceScenario {
             context.setScreen(() -> null);
             context.runOnClient(client -> client.options.guiScale().set(2));
         }
+    }
+
+    private static void clearOverlays(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+        });
     }
 
     private static void flood(TestSingleplayerContext singleplayer, int y) {
