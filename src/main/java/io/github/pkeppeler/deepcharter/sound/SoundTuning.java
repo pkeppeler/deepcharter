@@ -56,8 +56,8 @@ public record SoundTuning(
         int dreadSettleTicks,
         float dreadSettleLevel,
         float droneDuck) {
-    public static final SoundTuning DEFAULT =
-            new SoundTuning(2, 0.02, 10, 10, List.of(218, 322, 468), 86, 44, 24, 20, 16, 14, 435, 6_000, 40, 60, 600, 0.5f, 0.35f);
+    public static final SoundTuning DEFAULT = new SoundTuning(
+            2, 0.02, 10, 10, List.of(218, 322, 468), 86, 44, 24, 20, 16, 14, 435, 6_000, 40, 60, 600, 0.5f, 0.35f);
 
     public SoundTuning {
         if (dreadFadeInTicks < 1 || dreadFadeOutTicks < 1) {

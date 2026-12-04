@@ -155,9 +155,7 @@ public class DreadBedClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the bed at full and the drone ducked, held on foot",
-                    client -> watch(client, heard, most)
-                            && bedLevel(client, heard) >= FULL
-                            && ducked(client, heard),
+                    client -> watch(client, heard, most) && bedLevel(client, heard) >= FULL && ducked(client, heard),
                     client -> state(client, heard));
             require(
                     heard.beds().size() == 1,
@@ -178,7 +176,9 @@ public class DreadBedClientTest implements FabricClientGameTest {
                         require(
                                 bedLevel(client, heard) >= FULL,
                                 "a torch in hand turned the bed down: " + state(client, heard));
-                        require(ducked(client, heard), "the ducked drone drifted under a full bed: " + state(client, heard));
+                        require(
+                                ducked(client, heard),
+                                "the ducked drone drifted under a full bed: " + state(client, heard));
                         return Objects.requireNonNull(client.level).getGameTime() >= torchAt[0] + TORCH_TICKS;
                     },
                     client -> state(client, heard));

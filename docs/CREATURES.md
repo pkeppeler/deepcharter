@@ -85,7 +85,7 @@ Moloch's, drawn to the dark. Built ([ADR 0046](adr/0046-the-retained-are-a-monst
 - **Pod:** clings to a dark pod and drains fuel down to 5 per cent until it is killed.
 - **On foot** (built, [#916](https://github.com/pkeppeler/deepcharter/issues/916), [mechanics.md](design/mechanics.md#the-retained-on-foot-916-a)): comes to a person in the dark (no light in either hand and block light under 3 where they stand; later, a suit lamp that is off). It clings, slows them to a crawl as if they carried ore, and drains hunger down to a floor until struck off. It never deals damage.
 - **Counters:** lights (pod) and a light in hand (on foot) keep one away, but never free a pod or person already held. The cutter or any blow ends a grip.
-- **Heard while it holds** (built, [#1450](https://github.com/pkeppeler/deepcharter/issues/1450), [ADR 0109](adr/0109-a-retaineds-grip-plays-a-dread-bed-to-those-held-and-ducks-the-drone-through-one-mixin.md)): a low dread bed rises and the layer's drone sinks under it, for everyone aboard the held pod or the person held, one bed however many hold on. It fades when the grip ends; a light does not end it, since a light frees no one.
+- **Heard while it holds** (built, [#1450](https://github.com/pkeppeler/deepcharter/issues/1450), [ADR 0109](adr/0109-a-retaineds-grip-plays-a-dread-bed-to-those-held-and-ducks-the-drone-through-one-mixin.md)): a low dread bed rises and the layer's drone sinks under it, for everyone aboard the held pod or the person held, one bed however many hold on. It settles to half after 30 seconds of one grip, and fades when the grip ends; a light does not end it, since a light frees no one.
 
 #### Tallies
 
