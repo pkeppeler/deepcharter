@@ -50,11 +50,19 @@ public class OutpostShellTest {
     private static final Optional<Ratings> LAYER_3 = DepthRatings.forLayer(3);
 
     private static final Predicate<BlockState> BREAKABLE = OutpostSettling.breakable(LAYER_3);
-    private static final BlockState PLANKS = block("stalk_planks").defaultBlockState();
-    private static final BlockState SLAG = SlagBrick.BLOCK.defaultBlockState();
     private static final Outpost OUTPOST = new Outpost(new CharterId(new UUID(1, 2)), 3, Level.OVERWORLD, CENTRE);
     /** The hall's zone, as away settling surveys it. */
     private static final BoundingBox ZONE = OutpostSettling.zone(OUTPOST, SettlingTuning.DEFAULT);
+
+    /** Stalk planks, which layer 3 does not hold. A method, not a field: Fabric loads this class before the mod registers its blocks. */
+    private static BlockState planks() {
+        return block("stalk_planks").defaultBlockState();
+    }
+
+    /** Slag brick, which layer 3 holds. */
+    private static BlockState slag() {
+        return SlagBrick.BLOCK.defaultBlockState();
+    }
 
     private static Block block(String path) {
         return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
@@ -79,7 +87,7 @@ public class OutpostShellTest {
 
     @GameTest
     public void aClosedHallIsNotExposed(GameTestHelper helper) {
-        Shell shell = survey(hall(PLANKS));
+        Shell shell = survey(hall(planks()));
         expect(helper, !shell.isOutside(inside()), "the hall's air is a room");
         expect(helper, shell.candidates().isEmpty(), "a closed hall exposes nothing: %s", shell.candidates());
         expect(helper, shell.gaps(OUTPOST) == 0, "a closed hall has no gaps: %s", shell.gaps(OUTPOST));
@@ -88,7 +96,7 @@ public class OutpostShellTest {
 
     @GameTest
     public void aHallWithA33TallShaftIsExposed(GameTestHelper helper) {
-        GridBlocks grid = hall(PLANKS).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 6 + 32, 0), AIR);
+        GridBlocks grid = hall(planks()).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 6 + 32, 0), AIR);
         Shell shell = survey(grid);
         expect(helper, shell.isOutside(inside()), "the hall's air joins a shaft over the span");
         BlockPos wall = CENTRE.offset(5, 3, 0);
@@ -106,7 +114,7 @@ public class OutpostShellTest {
         // is its cell.
         expect(helper, shell.gaps(OUTPOST) == 1, "the shaft leaves one gap in the ceiling: %s", shell.gaps(OUTPOST));
 
-        GridBlocks shorter = hall(PLANKS).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 6 + 25, 0), AIR);
+        GridBlocks shorter = hall(planks()).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 6 + 25, 0), AIR);
         expect(
                 helper,
                 !survey(shorter).isOutside(inside()),
@@ -163,7 +171,7 @@ public class OutpostShellTest {
 
     /** The hall with a doorway in its east wall that opens on a corridor of 35 cells, which is outside. */
     private static GridBlocks hallWithDoor(Block door, boolean open) {
-        return hall(SLAG)
+        return hall(slag())
                 .fill(CENTRE.offset(6, 1, 0), CENTRE.offset(40, 2, 0), AIR)
                 .set(CENTRE.offset(5, 1, 0), door(door, DoubleBlockHalf.LOWER, open))
                 .set(CENTRE.offset(5, 2, 0), door(door, DoubleBlockHalf.UPPER, open));
@@ -212,7 +220,7 @@ public class OutpostShellTest {
         // The hall's east wall stands in chunk 1, whose interior air reaches the chunk's edge at x = 15.
         BlockPos east = new BlockPos(11, 64, 0);
         GridBlocks grid = new GridBlocks()
-                .fill(east.offset(-5, 0, -5), east.offset(5, 6, 5), PLANKS)
+                .fill(east.offset(-5, 0, -5), east.offset(5, 6, 5), planks())
                 .fill(east.offset(-4, 1, -4), east.offset(4, 5, 4), AIR);
         Outpost outpost = new Outpost(OUTPOST.charter(), 3, Level.OVERWORLD, east);
         BoundingBox zone = OutpostSettling.zone(outpost, SettlingTuning.DEFAULT);
@@ -230,7 +238,7 @@ public class OutpostShellTest {
 
     @GameTest
     public void aZoneNextToACaveStaysUnderTheReadBudget(GameTestHelper helper) {
-        GridBlocks grid = hall(PLANKS)
+        GridBlocks grid = hall(planks())
                 .fill(new BlockPos(ZONE.maxX() + 1, -100, -100), new BlockPos(ZONE.maxX() + 200, 100, 100), AIR);
         Shell shell = survey(grid);
         expect(helper, shell.isOutside(new BlockPos(ZONE.maxX() + 1, 0, 0)), "the cave next to the zone is outside");
@@ -245,7 +253,7 @@ public class OutpostShellTest {
     @GameTest
     public void openedGivesWhatAFreshSurveyGives(GameTestHelper helper) {
         // A closed hall with a long corridor beyond its east wall; a visit breaks the wall's middle plank.
-        GridBlocks before = hall(PLANKS).fill(CENTRE.offset(6, 3, 0), CENTRE.offset(45, 3, 0), AIR);
+        GridBlocks before = hall(planks()).fill(CENTRE.offset(6, 3, 0), CENTRE.offset(45, 3, 0), AIR);
         Shell incremental = survey(before);
         BlockPos wall = CENTRE.offset(5, 3, 0);
         expect(helper, incremental.candidates().contains(wall), "the wall plank by the corridor is a candidate");
@@ -286,9 +294,9 @@ public class OutpostShellTest {
         BlockPos spot = inside();
         expect(
                 helper,
-                OutpostShell.sheltered(hall(SLAG).terrain(), spot, breakable, TUNING),
+                OutpostShell.sheltered(hall(slag()).terrain(), spot, breakable, TUNING),
                 "a closed slag hall shelters a block put inside");
-        GridBlocks hatch = hall(SLAG).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 6 + 32, 0), AIR);
+        GridBlocks hatch = hall(slag()).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 6 + 32, 0), AIR);
         expect(
                 helper,
                 !OutpostShell.sheltered(hatch.terrain(), spot, breakable, TUNING),
@@ -297,14 +305,14 @@ public class OutpostShellTest {
                 helper,
                 !OutpostShell.sheltered(hatch.terrain(), CENTRE.offset(0, 6, 0), breakable, TUNING),
                 "a block at the hatch itself has the shaft behind it");
-        GridBlocks smallHatch = hall(SLAG).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 9, 0), AIR);
+        GridBlocks smallHatch = hall(slag()).fill(CENTRE.offset(0, 6, 0), CENTRE.offset(0, 9, 0), AIR);
         expect(
                 helper,
                 OutpostShell.sheltered(smallHatch.terrain(), spot, breakable, TUNING),
                 "a hatch onto a short pocket is still a room");
         expect(
                 helper,
-                !OutpostShell.sheltered(hall(SLAG).terrainWithout(chunk -> true), spot, breakable, TUNING),
+                !OutpostShell.sheltered(hall(slag()).terrainWithout(chunk -> true), spot, breakable, TUNING),
                 "a spot whose chunks are not loaded is not promised");
         helper.succeed();
     }
@@ -332,7 +340,7 @@ public class OutpostShellTest {
                     BuiltInRegistries.BLOCK.getKey(block));
         }
         for (Block block : List.of(
-                LayerBlocks.PACKED_SHALE, PLANKS.getBlock(), Blocks.COBBLESTONE, Blocks.OAK_DOOR, Blocks.TORCH)) {
+                LayerBlocks.PACKED_SHALE, planks().getBlock(), Blocks.COBBLESTONE, Blocks.OAK_DOOR, Blocks.TORCH)) {
             expect(
                     helper,
                     BREAKABLE.test(block.defaultBlockState()),
@@ -341,29 +349,29 @@ public class OutpostShellTest {
         }
         expect(helper, !BREAKABLE.test(AIR), "air is not a block");
         expect(helper, !BREAKABLE.test(Blocks.WATER.defaultBlockState()), "a fluid is not a block");
-        expect(helper, !BREAKABLE.test(SLAG), "slag holds at layer 3");
+        expect(helper, !BREAKABLE.test(slag()), "slag holds at layer 3");
         helper.succeed();
     }
 
     @GameTest
     public void realHoldsSlagHoldsAtLayer3StalkPlanksDoNotAndEverythingHoldsAtLayer1(GameTestHelper helper) {
-        expect(helper, OutpostSettling.holds(SLAG, LAYER_3), "slag brick holds at layer 3");
+        expect(helper, OutpostSettling.holds(slag(), LAYER_3), "slag brick holds at layer 3");
         expect(
                 helper,
                 OutpostSettling.holds(LayerBlocks.GREEN_SHALE.defaultBlockState(), LAYER_3),
                 "green shale holds");
-        expect(helper, !OutpostSettling.holds(PLANKS, LAYER_3), "stalk planks do not hold at layer 3");
+        expect(helper, !OutpostSettling.holds(planks(), LAYER_3), "stalk planks do not hold at layer 3");
         expect(
                 helper,
                 !OutpostSettling.holds(LayerBlocks.PACKED_SHALE.defaultBlockState(), LAYER_3),
                 "layer 1's packed shale does not hold at layer 3");
         Optional<Ratings> layer1 = DepthRatings.forLayer(1);
-        for (BlockState state : List.of(PLANKS, Blocks.COBBLESTONE.defaultBlockState(), SLAG, AIR)) {
+        for (BlockState state : List.of(planks(), Blocks.COBBLESTONE.defaultBlockState(), slag(), AIR)) {
             expect(helper, OutpostSettling.holds(state, layer1), "%s holds at layer 1, which asks nothing", state);
         }
         expect(
                 helper,
-                !OutpostSettling.holds(SLAG, Optional.empty()),
+                !OutpostSettling.holds(slag(), Optional.empty()),
                 "a depth with no rated material holds nothing, slag brick included");
         helper.succeed();
     }
