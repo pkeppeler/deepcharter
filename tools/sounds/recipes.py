@@ -602,8 +602,7 @@ DESK_BELL = ((1.0, 1.0, 0.3), (2.0, 0.45, 0.2), (2.42, 0.35, 0.15), (3.01, 0.2, 
 
 
 def tally_take():
-    """A Tally takes its quality sample (#1450): the Company's counter ticks over, a receipt is stamped, and a small desk bell rings once,
-    dulled by the dark. Wry, not a threat: it took one ore and it is done."""
+    """A Tally takes its sample (#1450): a counter ticks over, a receipt is stamped, a desk bell rings. Wry, not a threat."""
     rng = random.Random(1450)
     out = [0.0] * dsp.seconds(1.3)
     # The counter's wheels roll over, the units carrying into the tens and the hundreds: three ticks, each lower and duller.
@@ -672,10 +671,7 @@ def tally_break():
 
 
 def retained_dread_loop():
-    """While a Retained holds the pod or the person (#1450): a low bed of dread, never a scare. Two low tones a tritone apart (41 and
-    58 Hz), driven so their overtones carry on small speakers; the hull under a weight, a slow double beat 45 times a minute; something
-    dragging on metal, swelling and fading; and high above, two thin tones a semitone apart, barely there. It loops for as long as the
-    grip lasts, and the game fades it in and out (client/sound/DreadBed)."""
+    """While a Retained holds the pod or the person (#1450): a low, looping bed of dread, never a scare."""
     length = 16.0
     beat = length / 12
 

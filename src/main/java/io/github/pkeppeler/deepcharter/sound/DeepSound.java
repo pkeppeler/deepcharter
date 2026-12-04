@@ -5,11 +5,22 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * Every Deep Charter sound event. The path is also the key in {@code sounds.json} and the id
- * in {@code tools/audio-pack-map.txt}; add a constant, a map line and a sound together
- * ({@code SoundEventsTest} fails if they drift apart). A sound the original game has no counterpart of (the drone beds {@code ambient.*} and the Lamp
- * Hymn {@code hymn.*}, #249, the cave-in {@code cave_in.*}, #1293, the chord of a machine coming online {@code terminal.online}, #1267, the wax cylinders' recordings {@code phonograph.*}, #864, and the two variants of "Au clair de la lune" {@code song.*}, #861, and the Continuity Event's {@code continuity.*}, #1337, and the Tally's take and the Retained's dread bed, #1450) has no map line: the private audio pack leaves
- * it alone ({@code SoundEventsTest} names those prefixes).
+ * Every Deep Charter sound event. The path is also the key in {@code sounds.json} and the id in
+ * {@code tools/audio-pack-map.txt}; add a constant, a map line and a sound together ({@code SoundEventsTest} fails if
+ * they drift apart). A sound the original game has no counterpart of has no map line, and the private audio pack
+ * leaves it alone ({@code SoundEventsTest} names them):
+ *
+ * <ul>
+ *   <li>the drone beds, {@code ambient.*}
+ *   <li>the Lamp Hymn, {@code hymn.*} (#249)
+ *   <li>the cave-in, {@code cave_in.*} (#1293)
+ *   <li>the chord of a machine coming online, {@code terminal.online} (#1267)
+ *   <li>the wax cylinders' recordings, {@code phonograph.*} (#864)
+ *   <li>the two variants of "Au clair de la lune", {@code song.*} (#861)
+ *   <li>the Continuity Event's sounds, {@code continuity.*} (#1337)
+ *   <li>the Tally's take and the Retained's dread bed, {@code creature.tally_take} and
+ *       {@code creature.retained_dread} (#1450)
+ * </ul>
  */
 public enum DeepSound {
     POD_ENGINE_IDLE("pod.engine_idle"),

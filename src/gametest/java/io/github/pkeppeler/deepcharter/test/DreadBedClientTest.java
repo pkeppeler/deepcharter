@@ -58,6 +58,11 @@ public class DreadBedClientTest implements FabricClientGameTest {
     private static final float FULL = 0.99f;
 
     private static final float GONE = 0.01f;
+    /**
+     * How far the ducked drone may sit from {@link SoundTuning#droneDuck} under a full bed: a duck that compounded
+     * (multiplied in again each tick) would sink the drone to 0 and fail it.
+     */
+    private static final float DUCK_TOLERANCE = 0.02f;
     /** Ticks the player holds a torch while held, past the bed's rise: long enough for a light to end the bed if it did. */
     private static final int TORCH_TICKS = 60;
 
@@ -143,7 +148,7 @@ public class DreadBedClientTest implements FabricClientGameTest {
                     "the bed at full and the drone ducked, held on foot",
                     client -> watch(client, heard, most)
                             && bedLevel(client, heard) >= FULL
-                            && heard.drone(client) <= SoundTuning.DEFAULT.droneDuck() + GONE,
+                            && ducked(client, heard),
                     client -> state(client, heard));
             require(
                     heard.beds().size() == 1,
@@ -164,6 +169,7 @@ public class DreadBedClientTest implements FabricClientGameTest {
                         require(
                                 bedLevel(client, heard) >= FULL,
                                 "a torch in hand turned the bed down: " + state(client, heard));
+                        require(ducked(client, heard), "the ducked drone drifted under a full bed: " + state(client, heard));
                         return Objects.requireNonNull(client.level).getGameTime() >= torchAt[0] + TORCH_TICKS;
                     },
                     client -> state(client, heard));
@@ -282,6 +288,11 @@ public class DreadBedClientTest implements FabricClientGameTest {
                 .mapToDouble(DreadBedClientTest::level)
                 .max()
                 .orElse(0);
+    }
+
+    /** Whether the drone sits at its duck: a full bed, heard at full (the test's default sliders). */
+    private static boolean ducked(Minecraft client, Heard heard) {
+        return Math.abs(heard.drone(client) - SoundTuning.DEFAULT.droneDuck()) <= DUCK_TOLERANCE;
     }
 
     /** Records how many beds the engine plays at once; always true, so it can lead a wait's condition. */

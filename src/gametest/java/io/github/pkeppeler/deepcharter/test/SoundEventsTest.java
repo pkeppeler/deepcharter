@@ -80,9 +80,6 @@ public class SoundEventsTest {
             "music.layer_1",
             "music.layer_2");
 
-    /** Sounds of ours with no original that share a prefix with sounds that have one. */
-    private static final Set<String> NO_ORIGINAL = Set.of("creature.tally_take", "creature.retained_dread");
-
     @GameTest
     public void everyMappedIdIsRegistered(GameTestHelper helper) throws IOException {
         Set<String> ids = mappedIds(helper);
@@ -198,18 +195,20 @@ public class SoundEventsTest {
      * The drone beds, the Lamp Hymn (#249), the cave-in (#1293), the wax cylinders' recordings (#864, made by tools/sounds/first_sounds.py) and the ambience's
      * fragments (#866, tools/sounds/ambience.py) and the two variants of "Au clair de la lune" (#861, {@code song.*}, made by first_sounds.py) and the Continuity Event's laugh, needle and lamp (#1337, {@code continuity.*}) are ours alone: the original game has nothing to map them to.
      * So is the chord of a machine coming online (#1267), the one terminal sound with no original.
-     * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a grip.
+     * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a
+     * grip.
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
-        return NO_ORIGINAL.contains(path)
-                || path.startsWith("ambient.")
+        return path.startsWith("ambient.")
                 || path.startsWith("hymn.")
                 || path.startsWith("cave_in.")
                 || path.startsWith("phonograph.")
                 || path.startsWith("song.")
                 || path.startsWith("ambience.")
                 || path.equals("terminal.online")
+                || path.equals("creature.tally_take")
+                || path.equals("creature.retained_dread")
                 || path.startsWith("continuity.");
     }
 
