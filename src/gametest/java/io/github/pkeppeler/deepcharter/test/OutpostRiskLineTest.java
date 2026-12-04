@@ -80,6 +80,29 @@ public class OutpostRiskLineTest {
         Hall hall = SuitScenes.stageHall(helper, 6700 + 64, "risk-words");
         SuitScenes.whenHallReady(helper, hall, () -> {
             Outpost outpost = hall.build();
+            List<String> atPump = TerminalNotices.collect(
+                            hall.level().getServer(),
+                            hall.player(),
+                            Optional.empty(),
+                            hall.floor().offset(-2, 1, -4))
+                    .stream()
+                    .map(OutpostRiskLineTest::key)
+                    .toList();
+            List<String> atProcessor = TerminalNotices.collect(
+                            hall.level().getServer(),
+                            hall.player(),
+                            Optional.empty(),
+                            hall.floor().offset(2, 1, -4))
+                    .stream()
+                    .map(OutpostRiskLineTest::key)
+                    .toList();
+            expect(
+                    helper,
+                    atPump.stream().anyMatch(key -> key.startsWith(UNATTENDED))
+                            && atProcessor.stream().noneMatch(key -> key.startsWith(UNATTENDED)),
+                    "the unattended line stands on the hall's pump and not on its ore processor: %s and %s",
+                    atPump,
+                    atProcessor);
             Status leaking = OutpostHabitability.of(hall.level(), outpost, Optional.of(EXAMPLE_LAYER));
             List<Component> leaks = OutpostRisks.lines(Optional.of(EXAMPLE_LAYER), leaking);
             expect(helper, keys(leaks).equals(List.of(LEAKS)), "a hall short on the row says it leaks, said %s", leaks);

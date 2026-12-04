@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,8 +22,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 /**
  * The unattended risk line of an outpost's terminals (ADR 0135): what a creature would find if everyone left now. Green "SEALED AND
  * QUIET" when the shell exposes nothing, has no gap and the hall is lit; otherwise, in amber, how many blocks a visit could break or reach,
- * how many cells of the hall's shell are open onto the outside, and whether the hall is dark. Any player who opens the terminal sees it,
- * as the suit's risk line ({@code OutpostRisks}).
+ * how many cells of the hall's shell are open onto the outside, and whether the hall is dark. It stands on the hall's fuel pump only: the
+ * ore processor beside it has no room under its header for a second line. Any player who opens the pump sees it, as the suit's risk line
+ * ({@code OutpostRisks}).
  */
 public final class OutpostRiskNotices {
     private OutpostRiskNotices() {}
@@ -51,6 +53,9 @@ public final class OutpostRiskNotices {
             return List.of();
         }
         ServerLevel level = player.level();
+        if (!level.getBlockState(pos).is(TerminalTypes.FUEL_PUMP.block())) {
+            return List.of();
+        }
         return data.enclosing(level.dimension(), pos)
                 .flatMap(outpost -> unattended(level, outpost))
                 .map(OutpostRiskNotices::lines)
