@@ -133,15 +133,22 @@ public class M2SliceScenario extends EvidenceScenario {
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
 
-    /** Offsets from the pad's centre, in blocks: a Mole parked here is within the pump's, the processor's and the upgrade terminal's parking radius (8). */
+    /**
+     * Offsets from the pad's centre, in blocks: the service apron's parking spot (#1435), within the parking radius (8) of the
+     * pump, the processor, the repair station and the upgrade terminal.
+     */
     private static final double PARK_DX = -6;
 
-    private static final double PARK_DZ = -4;
-    /** A player stands here, 2.5 blocks south of the terminals' row, to use one. */
+    private static final double PARK_DZ = -6;
+    /** A player stands here, 2.5 blocks south of the upgrade terminal, to use a terminal. */
     private static final double VIEW_DZ = -5.5;
+    /** A player stands here, in the apron's mouth beside the parked Mole, to use the repair station. */
+    private static final double STATION_VIEW_DX = -9.5;
+
+    private static final double STATION_VIEW_DZ = -6.5;
     /**
      * The Mole bores under the park and crosses back up through it, and the breach carves a pocket round the crossing that reaches 2
-     * blocks each way: x -8 to -3 and z -6 to -1. The processor is used from beside that pocket, not from inside it.
+     * blocks each way: x -8 to -3 and z -8 to -3. The processor is used from beside that pocket, not from inside it.
      */
     private static final double PROCESSOR_VIEW_DX = -2.5;
 
@@ -1140,11 +1147,11 @@ public class M2SliceScenario extends EvidenceScenario {
                 if (tower.hull() >= tower.maxHull()) {
                     throw new AssertionError("the Mole should have lost hull on the crust, it has " + tower.hull());
                 }
-                Vec3 beside = pad(6.5, -3.5);
+                Vec3 beside = pad(PARK_DX, PARK_DZ);
                 tower.teleportTo(server.overworld(), beside.x, beside.y, beside.z, Set.of(), 0f, 0f, true);
                 return null;
             });
-            openTerminal(pad(4, VIEW_DZ), station, RepairStationScreen.class);
+            openTerminal(pad(STATION_VIEW_DX, STATION_VIEW_DZ), station, RepairStationScreen.class);
             snap(HOLD_FRAMES);
             still("42-repair-station");
             click("REPAIR ALL");

@@ -28,7 +28,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -61,8 +60,8 @@ public class ServiceApronTest {
     private static final float EAST = -90f;
     private static final int EMPTY_SLOT = 8;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
-    private static final List<TerminalType> SERVICE =
-            List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR, TerminalTypes.REPAIR_STATION);
+    /** A service terminal of the apron and where the colony stands it. */
+    private record Service(TerminalType type, BlockPos pos) {}
 
     /** A terminal opened for a player, as plain values: an event listener stays registered for the whole run. */
     private record Opened(UUID player, Identifier type, BlockPos pos) {}
@@ -84,8 +83,8 @@ public class ServiceApronTest {
     public void aMoleParksOnTheApronUsesAllThreeServiceTerminalsAndBacksOut(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
-        ColonySite.Placed colony =
-                Colony.placed(server).orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        ColonySite.Placed colony = Colony.placed(server)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
         BlockPos centre = colony.center();
         BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
         BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
@@ -98,8 +97,7 @@ public class ServiceApronTest {
         pilot.player().setGameMode(GameType.SURVIVAL);
         pilot.announceChannel(TerminalViewPayload.TYPE);
         pilot.player().getInventory().setSelectedSlot(EMPTY_SLOT);
-        if (Charters.found(server, pilot.player().getUUID(), "Apron " + UUID.randomUUID())
-                .isPresent()) {
+        if (Charters.found(server, pilot.player().getUUID(), "Apron pilot").isPresent()) {
             throw failure(helper, "founding the pilot's charter should succeed");
         }
         Arrival<PodEntity> arrival = new Arrival<>("the Mole", "the west street's chunk ticks");
@@ -124,7 +122,11 @@ public class ServiceApronTest {
                 return;
             }
             PodEntity pod = arrival.get();
-            expect(helper, pod.chassis() == Chassis.MOLE, "the pod should be a Mole, is %s", pod.chassis().id());
+            expect(
+                    helper,
+                    pod.chassis() == Chassis.MOLE,
+                    "the pod should be a Mole, is %s",
+                    pod.chassis().id());
             Vec3 now = pod.position();
             if (pod.horizontalCollision) {
                 throw failure(helper, "the Mole bumped a block at %s in %s", now, phase[0]);
@@ -141,10 +143,15 @@ public class ServiceApronTest {
                 case SETTLE -> {
                     still[0] = now.distanceTo(last[0]) < STILL ? still[0] + 1 : 0;
                     if (still[0] >= STILL_TICKS) {
-                        parked(helper, pilot, pod, processor, Map.of(
-                                TerminalTypes.FUEL_PUMP, pump,
-                                TerminalTypes.ORE_PROCESSOR, processor,
-                                TerminalTypes.REPAIR_STATION, station));
+                        parked(
+                                helper,
+                                pilot,
+                                pod,
+                                processor,
+                                List.of(
+                                        new Service(TerminalTypes.FUEL_PUMP, pump),
+                                        new Service(TerminalTypes.ORE_PROCESSOR, processor),
+                                        new Service(TerminalTypes.REPAIR_STATION, station)));
                         pilot.setInput(BACK);
                         phase[0] = Phase.BACK_OUT;
                     }
@@ -168,11 +175,7 @@ public class ServiceApronTest {
      * terminals repaired for that tick only.
      */
     private static void parked(
-            GameTestHelper helper,
-            MockPlayer pilot,
-            PodEntity pod,
-            BlockPos processor,
-            Map<TerminalType, BlockPos> terminals) {
+            GameTestHelper helper, MockPlayer pilot, PodEntity pod, BlockPos processor, List<Service> services) {
         AABB box = pod.getBoundingBox();
         expect(
                 helper,
@@ -180,9 +183,14 @@ public class ServiceApronTest {
                 "the parked Mole's nose at %s should stop short of the processor at %s",
                 box.maxX,
                 processor.getX());
-        for (TerminalType type : SERVICE) {
-            BlockPos pos = terminals.get(type);
-            expect(helper, Terminals.isParkedAt(pod, pos), "the Mole on the apron should count as parked at the %s", type.id());
+        for (Service service : services) {
+            TerminalType type = service.type();
+            BlockPos pos = service.pos();
+            expect(
+                    helper,
+                    Terminals.isParkedAt(pod, pos),
+                    "the Mole on the apron should count as parked at the %s",
+                    type.id());
             expect(
                     helper,
                     Terminals.inReach(pilot.player(), pos),
@@ -200,8 +208,9 @@ public class ServiceApronTest {
             type.parts().forEach(part -> repaired.insert(type, part));
         }
         WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repaired, () -> {
-            for (TerminalType type : SERVICE) {
-                BlockPos pos = terminals.get(type);
+            for (Service service : services) {
+                TerminalType type = service.type();
+                BlockPos pos = service.pos();
                 pilot.player().lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(pos));
                 int before = openedBy(pilot).size();
                 pilot.send(SeatedTerminalPayload.INSTANCE);
@@ -209,7 +218,8 @@ public class ServiceApronTest {
                 expect(
                         helper,
                         opened.size() == before + 1
-                                && opened.getLast().equals(new Opened(pilot.player().getUUID(), type.id(), pos)),
+                                && opened.getLast()
+                                        .equals(new Opened(pilot.player().getUUID(), type.id(), pos)),
                         "facing the %s from the parked Mole should open it, opened %s",
                         type.id(),
                         opened.subList(before, opened.size()));

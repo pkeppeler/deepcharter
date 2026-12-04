@@ -236,7 +236,7 @@ public final class ColonyBuilder {
         forEachPadChunk(level, centre, chunk -> Conduit.place(level, chunk, started, LayerChain.SURFACE));
     }
 
-    /** Every registered terminal type that has an anchor stands on the ground there, both halves, facing the way the layout says. */
+    /** Every registered terminal type that has an anchor stands on the ground there, both halves, facing as the layout says. */
     private void terminals(ColonyLayout layout, Map<ColonyAnchor, BlockPos> anchors) {
         for (TerminalType type : TerminalTypes.all()) {
             ColonyAnchor.forTerminal(type)
