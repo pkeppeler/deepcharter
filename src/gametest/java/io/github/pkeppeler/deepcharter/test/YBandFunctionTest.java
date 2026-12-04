@@ -43,8 +43,9 @@ public class YBandFunctionTest {
     private static final List<Integer> EDGES = List.of(-248, -240, -96, 24);
 
     /**
-     * Test bands with their edges, each beside its {@code range_choice} as {@code <name>_vanilla}: one off the cell grid
-     * over an input that is never constant, and one over an interpolation, whose stepped volumes cross its bottom edge.
+     * Test bands with their edges, each beside its {@code range_choice} as {@code <name>_vanilla}: one off the cell
+     * grid over an input that is never constant, and one over an interpolation, whose stepped volumes cross its bottom
+     * edge.
      */
     private static final List<TestBand> TEST_BANDS =
             List.of(new TestBand("test/y_band_odd", -37, 29), new TestBand("test/y_band_interpolated", -40, 29));
