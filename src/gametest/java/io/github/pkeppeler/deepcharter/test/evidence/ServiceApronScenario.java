@@ -6,8 +6,10 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -96,8 +98,16 @@ public class ServiceApronScenario extends EvidenceScenario {
             Vec3 eye = middle.add(OVERHEAD);
             teleportLooking(singleplayer, eye.subtract(0, EYE, 0), eye, middle.add(0, -1, 0));
             ClientWait.arrived(context, singleplayer.getServer());
-            hold(context);
-            screenshot(context, "apron-from-above");
+            // The bare view, with no hand and no HUD over the apron.
+            EvidencePins.handsHidden = true;
+            try {
+                ClientChecks.withHudHidden(context, () -> {
+                    hold(context);
+                    screenshot(context, "apron-from-above");
+                });
+            } finally {
+                EvidencePins.reset();
+            }
             singleplayer.getServer().runOnServer(server -> {
                 podOnServer(server, still).discard();
                 ServerPlayer player = player(server);
