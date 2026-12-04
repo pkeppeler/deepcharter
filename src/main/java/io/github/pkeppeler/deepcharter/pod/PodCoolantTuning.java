@@ -17,7 +17,7 @@ public record PodCoolantTuning(int quenchesPerCanister, long canisterPrice, int 
      * What one tier of the coolant system does.
      *
      * @param canisters  how many canisters its rack holds, above 0
-     * @param primeTicks ticks lava must touch the hull before the nozzles fire, 0 or more: the burn a contact still costs
+     * @param primeTicks ticks lava must touch the hull before the nozzles fire, 0 or more: the burn a contact costs
      * @param slabsAhead slabs past the one the drill bores whose lava it quenches, with that one's, before the drill
      *                   opens them; 0 for none, and then it does not look ahead at all
      */
@@ -32,8 +32,8 @@ public record PodCoolantTuning(int quenchesPerCanister, long canisterPrice, int 
     }
 
     /**
-     * (A) A canister quenches 8 cells, about one lava contact of a Mole (the measured contacts are in mechanics.md), at
-     * $30, a quarter of a stock layer 1 run (EconomyAffordabilityTest). Tier 1 holds 2 and fires after half a second of
+     * (A) A canister quenches 8 cells, about one lava contact of a Mole (the measured contacts are in mechanics.md),
+     * at $30, a quarter of a stock layer 1 run (EconomyAffordabilityTest). Tier 1 holds 2 and fires after half a second of
      * contact (5 hull at 10 a second); tier 2, the best a Mole takes, holds 3, fires after a quarter second and quenches
      * the next slab ahead of the drill; tier 3, a Prospector's, holds 4, fires at once and quenches 3 slabs ahead.
      */

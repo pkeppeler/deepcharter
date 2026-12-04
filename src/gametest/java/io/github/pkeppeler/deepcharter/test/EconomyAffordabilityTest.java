@@ -518,19 +518,19 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
-    /** A coolant canister (#1666) costs this share of a stock layer 1 run, at least and at most: a round, not a tool. */
+    /** A coolant canister (#1666) costs this share of a stock layer 1 run, at least and at most: a round. */
     private static final double CANISTER_RUNS_MIN = 0.15;
 
     private static final double CANISTER_RUNS_MAX = 0.35;
-    /** A full tier 2 rack, the best a Mole takes, costs at most this share of a Mole layer 2 run: refilled every run. */
+    /** A full tier 2 rack, the best a Mole takes, costs at most this share of a Mole layer 2 run, refilled each run. */
     private static final double MOLE_RACK_RUNS_MAX = 0.35;
     /** Coolant tier 3, a Prospector's, is paid for in at most this many Prospector layer 2 runs with tier 3 parts. */
     private static final int COOLANT_TIER_THREE_RUNS = 1;
 
     /**
-     * The coolant system (#1666) answers the lava of Deep Claim and layer 2. Tier 2, the best a Mole takes, is a tier 2
-     * part on the standard ladder, paid in at most {@value #EARLY_BUY_RUNS} Mole layer 2 runs; tier 3 in at most {@value
-     * #COOLANT_TIER_THREE_RUNS} Prospector run. A canister is a round bought each run at the pump: a share of a stock
+     * The coolant system (#1666) answers the lava of Deep Claim and layer 2. Tier 2, the best a Mole takes, is a
+     * tier 2 part on the standard ladder, paid in at most {@value #EARLY_BUY_RUNS} Mole layer 2 runs; tier 3 in at
+     * most {@value #COOLANT_TIER_THREE_RUNS} Prospector run. A canister is a round bought each run at the pump: a share of a stock
      * layer 1 run, and a full Mole rack a share of a layer 2 run, so lava defence never eats the run it protects.
      */
     @GameTest

@@ -24,8 +24,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Evidence scenario "pod-coolant" (#1666): a pod with a tier 1 coolant system and a full rack of 2 canisters sits in
  * the sealed stone room of the heat shield scenarios, and lava floods its floor. The HUD reads "COOLANT 2.0 CANISTERS"
- * and, for the half second of the prime, "HULL BURNING"; then the nozzles fire with a hiss, the floor round the pod sets
- * to basalt and the rack reads empty, with the hull near full. A second flood, poured from above, finds the rack dry:
+ * and, for the half second of the prime, "HULL BURNING"; then the nozzles fire with a hiss, the floor round the pod
+ * sets to basalt and the rack reads empty, with the hull near full. A second flood, poured from above, finds the rack dry:
  * "COOLANT DRY" and "HULL BURNING", and the hull falls.
  */
 public class PodCoolantScenario extends EvidenceScenario {

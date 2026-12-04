@@ -183,8 +183,8 @@ public final class PodCoolant {
     }
 
     /**
-     * The cells of the slab the drill bores from {@code foot} along {@code direction} and of the {@code slabs} slabs past
-     * it, nearest first, each slab with the ring of cells around it across the bore: the cells the drill will open and
+     * The cells of the slab the drill bores from {@code foot} along {@code direction} and of the {@code slabs} slabs
+     * past it, nearest first, each slab with the ring of cells around it across the bore: the cells the drill will open and
      * those that would flood them.
      */
     public static List<BlockPos> ahead(PodFootprint foot, Direction direction, int slabs) {
@@ -221,8 +221,8 @@ public final class PodCoolant {
     }
 
     /**
-     * Turns the lava among {@code cells} into {@code into}, at most {@code budget} of them, and returns how many. A cell
-     * whose chunk or neighbours are not loaded is left alone (a change there would load a chunk).
+     * Turns the lava among {@code cells} into {@code into}, at most {@code budget} of them, and returns how many. A
+     * cell whose chunk or neighbours are not loaded is left alone (a change there would load a chunk).
      */
     private static int quench(PodEntity pod, List<BlockPos> cells, Block into, int budget) {
         Level level = pod.level();
