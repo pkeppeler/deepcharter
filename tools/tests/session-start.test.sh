@@ -3,7 +3,8 @@
 # a warning (with the renew command) for a missing limit, a wrong limit and one expiring in
 # 3 days; none for a limit expiring in 150 days; a one-line note when gh fails. Also the derived
 # sections (next free ADR, last merged PRs), the collapsed
-# worktree-agent-* branch line, the one-line warning for a handoff that breaks the rules and the new-playtest-issues line.
+# worktree-agent-* branch line, the one-line warning for a handoff that breaks the rules, the new-playtest-issues line,
+# and the stalled-work lines (orphaned branches, stale drafts, a stale handoff; #1852) inside the hook's time budget.
 # Usage: tools/tests/session-start.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -61,6 +62,22 @@ case "$path" in
   *issues\?labels=playtest-feedback*)
     [[ ${PLAYTEST_MODE:-} != fail ]] || exit 1
     if [[ -n ${PLAYTEST_JSON-} ]]; then printf '%s\n' "$PLAYTEST_JSON" | jq -r "$jq"; else printf '%s\n' "${PLAYTEST_OUT-0}"; fi ;;
+  *issues\?state=open*)
+    # OPEN_ISSUES_OUT: "<number> <is a PR>" lines, as the hook's filter prints them; page 2 and on are empty.
+    [[ ${ISSUES_MODE:-} != fail ]] || exit 1
+    [[ $path == *page=1 ]] || exit 0
+    if [[ -n ${OPEN_ISSUES_JSON-} ]]; then printf '%s\n' "$OPEN_ISSUES_JSON" | jq -r "$jq"; else printf '%b\n' "${OPEN_ISSUES_OUT-}"; fi ;;
+  *commits\?sha=main*)
+    # The newest landed batch: BATCH_OUT canned ("<date> #<n>"), or BATCH_JSON through the hook's filter.
+    [[ ${BATCH_MODE:-} != fail ]] || exit 1
+    if [[ -n ${BATCH_JSON-} ]]; then printf '%s\n' "$BATCH_JSON" | jq -r "$jq"; else printf '%s\n' "${BATCH_OUT-}"; fi ;;
+  */commits/*)
+    # A draft's head commit date: COMMIT_DATE_<sha>; COMMIT_SLOW=<sha> hangs.
+    sha=${path##*/}
+    [[ ${COMMIT_SLOW:-} != "$sha" ]] || exec sleep 30
+    var=COMMIT_DATE_$sha
+    [[ -n ${!var-} ]] || exit 1
+    printf '%s\n' "${!var}" ;;
   *issues\?labels=handoff*)
     if [[ -n ${ISSUES_JSON-} ]]; then printf '%s\n' "$ISSUES_JSON" | jq -r "$jq"; else printf '%s\n' "${HANDOFF_OUT-}"; fi ;;
   *pulls\?state=closed*)
@@ -210,7 +227,7 @@ check "an over-long handoff warns" yes "$(has 'breaks the handoff rules')"
 check "the warning is one line" 1 "$(grep -c 'breaks the handoff rules' <<<"$out")"
 
 # Open PRs: a conflicting one (REST mergeable false) is marked; null (still computing) is flagged as not known; true is unmarked.
-open_lines='11\t#11 Clean [11-clean] stages: stage:reviewed\n12\t#12 Broken [12-broken] draft stages: \n13\t#13 Fresh [13-fresh] stages: '
+open_lines='11\t11-clean\tfalse\ts11\t#11 Clean [11-clean] stages: stage:reviewed\n12\t12-broken\ttrue\ts12\t#12 Broken [12-broken] draft stages: \n13\t13-fresh\tfalse\ts13\t#13 Fresh [13-fresh] stages: '
 open_checks() {
   line() { grep -F "$1" <<<"$out" || true; }
   check "open PRs keep their stage" yes "$([[ $(line '#11 Clean') == *'stages: stage:reviewed'* ]] && echo yes || echo no)"
@@ -223,9 +240,9 @@ open_checks() {
 out=$(LIMITS_JSON='{}' OPEN_OUT="$open_lines" MERGEABLE_12=false MERGEABLE_13=null run_hook)
 open_checks
 if only_with_jq "open PR filter"; then
-  prs='[{"number":11,"title":"Clean","head":{"ref":"11-clean"},"draft":false,"mergeable":true,"labels":[{"name":"stage:reviewed"}]},
-{"number":12,"title":"Broken","head":{"ref":"12-broken"},"draft":true,"mergeable":false,"labels":[]},
-{"number":13,"title":"Fresh","head":{"ref":"13-fresh"},"draft":false,"mergeable":null,"labels":[]}]'
+  prs='[{"number":11,"title":"Clean","head":{"ref":"11-clean","sha":"s11"},"draft":false,"mergeable":true,"labels":[{"name":"stage:reviewed"}]},
+{"number":12,"title":"Broken","head":{"ref":"12-broken","sha":"s12"},"draft":true,"mergeable":false,"labels":[]},
+{"number":13,"title":"Fresh","head":{"ref":"13-fresh","sha":"s13"},"draft":false,"mergeable":null,"labels":[]}]'
   out=$(LIMITS_JSON='{}' OPEN_JSON="$prs" run_hook)
   open_checks
 fi
@@ -272,6 +289,86 @@ out=$(LIMITS_JSON='{}' PLAYTEST_OUT=3 run_hook)
 mv "$work/repo/.claude/skills/player-experience/SKILL.md.bak" "$work/repo/.claude/skills/player-experience/SKILL.md"
 check "a missing marker is noted" yes "$(has '(could not read the playtest marker')"
 check "a missing marker prints no count" no "$(has 'new playtest issues: run')"
+
+# Stalled work (#1852). Origin holds 20-orphan (issue open, no PR), 21-has-pr (issue open, open PR), 22-done (issue
+# closed) and 23 (not <issue>-<slug>); the open-issue read lists 20, 21 and 23, and 24 is a PR the filter must drop.
+for b in 20-orphan 21-has-pr 22-done 23; do git -C "$work/repo" push -q origin "HEAD:refs/heads/$b" 2>/dev/null; done
+stall_prs='31\t21-has-pr\tfalse\ts31\t#31 Has PR [21-has-pr] stages: '
+issues_out='20 false\n21 false\n23 false\n24 true'
+out=$(LIMITS_JSON='{}' OPEN_OUT="$stall_prs" OPEN_ISSUES_OUT="$issues_out" run_hook)
+check "orphaned work: an open issue's branch with no open PR is listed" yes "$(has 'orphaned work: 20-orphan (issue #20 is open, no open PR)')"
+check "orphaned work: a branch with an open PR is not" no "$(has 'orphaned work: 21-has-pr')"
+check "orphaned work: a closed issue's branch is not" no "$(has 'orphaned work: 22-done')"
+check "orphaned work: a branch without a slug is not" no "$(has 'orphaned work: 23')"
+check "orphaned work: the section has its heading" yes "$(has '## Stalled work (derived)')"
+out=$(LIMITS_JSON='{}' OPEN_OUT="$stall_prs" OPEN_ISSUES_OUT='24 true' run_hook)
+check "orphaned work: a PR in the issue list is not an open issue" no "$(has 'orphaned work: 24')"
+out=$(LIMITS_JSON='{}' OPEN_OUT="$stall_prs" ISSUES_MODE=fail run_hook)
+check "orphaned work: a failed issue read is noted" yes "$(has '(could not check for orphaned branches: the open issues were not read)')"
+out=$(LIMITS_JSON='{}' OPEN_MODE=fail OPEN_ISSUES_OUT="$issues_out" run_hook)
+check "orphaned work: a failed PR read is noted, not guessed" yes "$(has '(could not check for orphaned branches: the open PRs were not read)')"
+check "orphaned work: and lists nothing" no "$(has 'orphaned work:')"
+if only_with_jq "open issue filter"; then
+  out=$(LIMITS_JSON='{}' OPEN_OUT="$stall_prs" OPEN_ISSUES_JSON='[{"number":20},{"number":22,"pull_request":{"url":"x"}}]' run_hook)
+  check "the issue filter keeps an issue" yes "$(has 'orphaned work: 20-orphan')"
+  check "the issue filter drops a PR" no "$(has 'orphaned work: 22-done')"
+fi
+for b in 20-orphan 21-has-pr 22-done 23; do git -C "$work/repo" push -q origin ":refs/heads/$b" 2>/dev/null; done
+
+# Stale drafts: 3 days or more since the head commit. Now is fixed; #41 is 5 days old, #42 exactly 3, #43 1 day,
+# #44 is not a draft though 9 days old, and #45's read fails.
+now=$("$py" -c 'from datetime import datetime, timezone; print(int(datetime(2026, 12, 4, 12, tzinfo=timezone.utc).timestamp()))')
+draft_prs='41\t41-a\ttrue\td41\t#41 A\n42\t42-b\ttrue\td42\t#42 B\n43\t43-c\ttrue\td43\t#43 C\n44\t44-d\tfalse\td44\t#44 D\n45\t45-e\ttrue\td45\t#45 E'
+draft_env=(COMMIT_DATE_d41=2026-11-29T12:00:00Z COMMIT_DATE_d42=2026-12-01T12:00:00Z COMMIT_DATE_d43=2026-12-03T12:00:00Z
+  COMMIT_DATE_d44=2026-11-25T12:00:00Z SESSION_START_NOW="$now")
+out=$(export "${draft_env[@]}"; LIMITS_JSON='{}' OPEN_OUT="$draft_prs" run_hook)
+check "stale draft: 5 days is listed" yes "$(has 'stale draft: #41 [41-a] has had no push for 5 days (last 2026-11-29)')"
+check "stale draft: exactly 3 days is listed" yes "$(has 'stale draft: #42 [42-b] has had no push for 3 days')"
+check "stale draft: 1 day is not" no "$(has 'stale draft: #43')"
+check "stale draft: a ready PR is never a stale draft" no "$(has 'stale draft: #44')"
+check "stale draft: an unread head is noted" yes "$(has '(draft #45: its last push was not read)')"
+start=$SECONDS
+out=$(export "${draft_env[@]}"; COMMIT_SLOW=d41 SESSION_START_DRAFT_BUDGET=2 LIMITS_JSON='{}' OPEN_OUT="$draft_prs" run_hook)
+check "stale draft: a hung read stops at the shared deadline" yes "$([[ $((SECONDS - start)) -lt 10 ]] && echo yes || echo no)"
+check "stale draft: the hung one and those after it are noted" yes "$(has '(draft #42: its last push was not read)')"
+
+# Stale handoff: the Updated date against the newest landed batch, read from main's "Regenerate roadmap after batch
+# #N" commits (a batch lands by fast-forward push, so its PR's merged_at is null; #1862 cycle 1).
+stale() { out=$(LIMITS_JSON='{}' BATCH_OUT='2026-12-02T00:40:01Z #1847' HANDOFF_OUT=$'#14\n'"$1" run_hook); }
+stale '**Updated:** 2026-11-26 13:05 UTC by x'
+check "stale handoff: an older day is stale" yes "$(has 'STALE HANDOFF')"
+check "stale handoff: the line names the batch and the tool" yes "$(has 'is older than the newest landed batch, #1847 (2026-12-02 00:40 UTC); rewrite it with tools/handoff.sh')"
+check "stale handoff: the line is one line" 1 "$(grep -c 'STALE HANDOFF' <<<"$out")"
+stale '**Updated:** 2026-12-02 00:39 UTC'
+check "stale handoff: a minute before the batch is stale" yes "$(has 'STALE HANDOFF')"
+stale '**Updated:** 2026-12-02 00:41 UTC'
+check "stale handoff: a minute after it is current" no "$(has 'STALE HANDOFF')"
+stale '**Updated:** 2026-12-02'
+check "stale handoff: the batch's own day without a time is current" no "$(has 'STALE HANDOFF')"
+stale 'no date here'
+check "stale handoff: an unreadable date is noted" yes "$(has 'could not read the handoff')"
+out=$(LIMITS_JSON='{}' BATCH_OUT='' HANDOFF_OUT=$'#14\n**Updated:** 2020-01-01' run_hook)
+check "stale handoff: no landed batch, no line" no "$(has 'STALE HANDOFF')"
+out=$(LIMITS_JSON='{}' BATCH_MODE=fail HANDOFF_OUT=$'#14\n**Updated:** 2020-01-01' run_hook)
+check "stale handoff: a failed read prints no line" no "$(has 'STALE HANDOFF')"
+if only_with_jq "newest batch filter"; then
+  # Red fixture: the newest batch PR closed with merged_at null (a fast-forward landing). Its roadmap commit on main
+  # still makes the handoff stale; the merged-PR list plays no part.
+  closed_batch='[{"number":9,"title":"Batch: #8","head":{"ref":"batch/D"},"merged_at":null}]'
+  commits='[{"commit":{"message":"Some PR (#8)","committer":{"date":"2026-12-03T10:00:00Z"}}},
+{"commit":{"message":"Regenerate roadmap after batch #9\n\nbody","committer":{"date":"2026-12-03T09:00:00Z"}}},
+{"commit":{"message":"Regenerate roadmap after batch #5","committer":{"date":"2026-12-01T00:00:00Z"}}}]'
+  out=$(LIMITS_JSON='{}' CLOSED_JSON="$closed_batch" BATCH_JSON="$commits" HANDOFF_OUT=$'#14\n**Updated:** 2026-12-02 10:00 UTC' run_hook)
+  check "a batch whose PR has merged_at null still makes the handoff stale" yes "$(has 'newest landed batch, #9 (2026-12-03 09:00 UTC)')"
+  out=$(LIMITS_JSON='{}' BATCH_JSON='[{"commit":{"message":"Some PR (#8)","committer":{"date":"2026-12-03T10:00:00Z"}}}]' HANDOFF_OUT=$'#14\n**Updated:** 2020-01-01' run_hook)
+  check "no roadmap commit in main's last 100, no line" no "$(has 'STALE HANDOFF')"
+fi
+
+# The whole hook keeps inside its 60 s timeout with every slow read hung at once (the reads run in parallel).
+start=$SECONDS
+out=$(LIMITS_JSON='{}' ADR_MODE=slow OPEN_OUT="$draft_prs" MERGEABLE_SLOW=41 COMMIT_SLOW=d41 run_hook)
+check "every read hung at once still ends inside 30 s" yes "$([[ $((SECONDS - start)) -lt 30 ]] && echo yes || echo no)"
+check "and still prints the context" yes "$(has 'Local-only state')"
 
 # core.hooksPath: an unset value becomes .githooks (the fake clone shares it with its worktrees); a set one, even a different one, stays.
 hp() { git -C "$work/repo" config --get core.hooksPath || echo unset; }

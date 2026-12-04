@@ -93,6 +93,8 @@ source "$root/tools/lib/stacked.sh"
 source "$root/tools/lib/adr.sh"
 # shellcheck source=lib/generated-paths.sh
 source "$root/tools/lib/generated-paths.sh"
+# shellcheck source=lib/branch-delete.sh
+source "$root/tools/lib/branch-delete.sh"
 
 merged=()
 dropped=()
@@ -113,11 +115,6 @@ comment() { gh api -X POST "repos/$repo/issues/$1/comments" -f body="$2" >/dev/n
 # close_pr <n>: close a PR; the one place a tool closes one (never to kick CI: tools/tests/no-pr-reopen.test.sh).
 close_pr() {
   gh api -X PATCH "repos/$repo/pulls/$1" -f state=closed >/dev/null # close-ok: a batch PR superseded, or an original PR merged in its batch
-}
-
-# delete_remote_branch <branch>: a branch already gone is fine.
-delete_remote_branch() {
-  gh api -X DELETE "repos/$repo/git/refs/heads/$1" >/dev/null 2>&1 || true
 }
 
 # drop <pr> <reason>
@@ -350,7 +347,8 @@ close_original() {
   close_pr "$n" || say "could not close PR #$n"
   [[ -n $branch ]] || return 0
   if retarget_stacked "$branch" main; then
-    delete_remote_branch "$branch"
+    # The lease is the head the batch squashed: a branch pushed to since keeps those commits, which did not land.
+    delete_remote_branch "$branch" "${pf_head[$n]:-$sha}"
     cleanup_pr "$branch" "$sha"
   else
     say "left: branch $branch ($retarget_err)"
@@ -572,6 +570,8 @@ echo "batch: summary"
 echo "  merged:  ${merged[*]:-none}"
 echo "  dropped: ${dropped[*]:-none}"
 echo "  refused: ${refused[*]:-none}"
+echo "  branches deleted: ${branches_deleted[*]:-none}"
+((${#branches_left[@]} == 0)) || echo "  branches left (warning): ${branches_left[*]}"
 if [[ -n $stopped ]]; then
   echo "  stopped: $stopped"
   echo "  not attempted: ${not_attempted[*]:-none}"
