@@ -1283,6 +1283,45 @@ A full rack of 24 buys about 10 s of lava at tier 1, 14 s at tier 2 and 19 s at 
 
 **The pick (A).** 6 and 8 hull a brick and $1,250 for tier 2, as the issue proposed. (A) Tier 3 costs $2,500, not the issue's $5,000: $5,000 was 3.6 Prospector restores for one death fewer in 100. (A) The terminal says what tier 3 does that the price does not: under its tiers a note reads "tier 3 burns the pack's bricks first, so the rack stays for lining". The HUD panel is unchanged. The default build is no harder than main: the tiers are new buys and change nothing for a pod without them.
 
+## Coolant (#1666, A)
+
+**Problem.** The user asked (2026-11-27, at the friends playtest) for an upgrade with a tier ladder that clears lava round the pod so it does not burn. Every lava counter before it is a brick route (hand lining, the liner, the heat shield's glaze) that needs the spoil hopper and the processor loop first, or a flat cut (the radiator). None clears lava that already touches the pod. The user then decided (2026-11-28) that coolant comes in canisters bought at the pump, apart from fuel, so lava defence and fuel time do not compete.
+
+**The part.** A track of its own, `coolant`, three tiers. Tier 1 is crafted (`CSC` `IRI`: copper, Silverium, iron, redstone) and fitted by use; tiers 2 and 3 are on the standard ladder. A track of its own and not a radiator extension (A): the radiator is a flat cut that spends nothing, and gas reads it too, so folding a consumable into it would make every radiator tier a coolant tier and tie the gas counter to the pump.
+
+| Tier | Rack | Prime (burn a contact still costs) | Quenches ahead of the drill | Price | Who takes it |
+|---|---|---|---|---|---|
+| 1 | 2 canisters | 10 ticks, 5 hull | none | crafted | any chassis |
+| 2 | 3 canisters | 5 ticks, 2.5 hull | the slab it bores and 1 past it | $500 | the best a Mole takes |
+| 3 | 4 canisters | none | the slab it bores and 3 past it | $1,250 | Prospector |
+
+**The mechanic.**
+- **At the hull.** Once lava has touched the pod for the tier's prime, the nozzles fire: lava in the pod's own cells boils off to air, and lava in the cells round its box (one block out on every side, above and below too, so a flood from the shaft above is capped) sets to layer 3's basalt (`basalt_core`), which the drill bores like rock. Each lava cell quenched spends one quench; a canister holds 8 (`quenchesPerCanister`). The nozzles fire as far as the rack goes; with the rack dry the lava burns as before. The prime is the tier's cost in hull: a contact costs 5 hull at tier 1 against the 100 of a stock Mole that keeps boring.
+- **Ahead of the drill (tiers 2 and 3).** While the pod drills, every 10 ticks (`aheadEveryTicks`) it looks at the slab it bores and the tier's slabs past it, each with the ring of cells round it across the bore, and sets their lava to basalt before the drill opens it. It reads only loaded cells, nearest slab first.
+- **Canisters at the pump.** The fuel pump has a LOAD COOLANT button beside CLOSE and a COOLANT line under the tank. It fills the rack of the pod parked there, at $30 a canister; a part-used canister is topped up for its share (the quenches loaded times $30 / 8, rounded up to the dollar), and an account that cannot pay for a full rack loads what it pays for. A pod with no coolant system is refused. The price is flat at every pump (A): the depth rates are fuel's, and a second price ladder would be one more number to explain for little.
+- **Readout.** The status HUD shows `COOLANT 1.5 CANISTERS` while the part is fitted, and `COOLANT DRY: REFILL AT THE PUMP` in the burning colour while lava touches a pod whose rack is empty. Each firing hisses (`pod.coolant_quench`). The rack is a synced pod attachment (`pod_coolant`, version 1), so the HUD and the pump screen read it.
+- A wreck quenches nothing. A part traded down keeps no more quenches than its rack holds.
+
+**Trade-offs.** Coolant costs money every run; bricks cost spoil the drill made anyway. It is reactive: it quenches what is there now, and lava that flows in later from beyond the ring meets it again and spends again, where a lined ring holds for good and for the whole charter. Tiers 2 and 3 quench lava ahead that might never have reached the shaft, so they spend more for the hull they save. And the basalt it leaves is a patch, not a lined shaft: the next bore through it opens whatever lies behind.
+
+**The lava ladder now.**
+
+| Rung | What it does | Pays in | What it cannot do |
+|---|---|---|---|
+| Thermal scanner (tier 2) | Shows lava in the rock ahead | $500 once | Stop anything |
+| Hand lining | Bricks over lava beside and below the slab, a lid first if from above | Spoil bricks, time standing still | Keep up with a drilling pod |
+| Liner | Lines a ring every few slabs as the pod drills | Spoil bricks, a little drill speed | Line lava beyond its view, or a dry rack |
+| Coolant system | Quenches lava at the hull, and by tier ahead of the drill | $30 a canister at the pump, every run | Hold a shaft for good; outlast a flood bigger than its rack |
+| Heat shield | Burns brick in place of hull while lava touches | Spoil bricks (the liner's) | Keep lava out |
+| Radiator | Cuts lava (and gas) damage by a share | Money once | Keep lava out |
+| Lava watch | Caps a shaft from above when hand lining | 4 bricks | Warn (it draws no line since #1663) |
+
+Each keeps a job: lining is the free and lasting answer, the shield turns spare bricks into seconds, the radiator also answers gas, and coolant is the one that needs no brick loop and acts at once, for money.
+
+**Tuning knobs.** `PodCoolantTuning`: `quenchesPerCanister` (8), `canisterPrice` ($30), `aheadEveryTicks` (10), and per tier `canisters`, `primeTicks` and `slabsAhead`. `UpgradeTuning` `COOLANT` (prices). The sound `pod.coolant_quench` (vanilla `block.fire.extinguish` as the placeholder). Skins: the part's and the unit's item icons, the lang keys, the two HUD lines.
+
+**Pins.** `PodCoolantTest`: a tier 1 pod in lava loses its prime's hull and no more, the lava in its cell boils to air and the lava beside it sets to basalt, 2 quenches for 2 cells; a dry rack lets the lava burn; tier 2 primes faster; a part traded down keeps its rack's worth; a tier 2 pod drilling down quenches the lava of the slab past the one it bores and never burns, where a tier 1 meets it at the hull; the cells ahead are each slab and its ring; the pump loads a full rack at $30 a canister without touching the fuel, refuses a full rack, tops up half a canister for half its price, and refuses a pod with no coolant system and an empty account; an unreadable rack never throws and quenches nothing. `EconomyAffordabilityTest` bands the prices.
+
 ## The tow line (#425, A)
 
 **Problem.** A towed pod trailed its tower with 0.6 blocks between the hulls, and the cable was a straight, stiff stick. The user found it claustrophobic and asked for a line "somewhere between a helicopter carrying something else, and tow rope".
