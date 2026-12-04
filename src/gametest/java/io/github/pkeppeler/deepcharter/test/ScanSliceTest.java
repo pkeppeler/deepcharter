@@ -18,8 +18,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Server GameTests for the scanner slice grid. */
 public class ScanSliceTest {
-    private static final ScanArea AREA = ScannerTuning.DEFAULT.tierOneArea();
-    /** Well above the flat test world, so a 32-block dive stays inside the build limits. */
+    private static final ScanArea AREA = ScannerTuning.DEFAULT.area(1);
+    /** Well above the flat test world, so a tier 1 dive stays inside the build limits. */
     private static final int ORIGIN_Y = TestLayers.worldY(TestLayers.SURFACE, 100);
 
     private static BlockPos origin(GameTestHelper helper) {
@@ -74,7 +74,7 @@ public class ScanSliceTest {
             place(level, origin.offset(3, -2, 0), Blocks.GOLD_ORE.defaultBlockState());
             place(level, origin.offset(-1, -1, 0), Blocks.STONE.defaultBlockState());
             place(level, origin.offset(0, -1, 0), Blocks.STONE.defaultBlockState());
-            place(level, origin.offset(0, 4, 0), Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState());
+            place(level, origin.offset(0, -6, 0), Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState());
             // Off the slice plane for an east or west facing: must not show.
             place(level, origin.offset(3, -2, 1), Blocks.GOLD_ORE.defaultBlockState());
 
@@ -82,7 +82,7 @@ public class ScanSliceTest {
             expect(helper, slice, 3, -2, new Cell.Ore(Blocks.GOLD_ORE));
             expect(helper, slice, -1, -1, Cell.ROCK);
             expect(helper, slice, 0, -1, Cell.ROCK);
-            expect(helper, slice, 0, 4, new Cell.Ore(Blocks.DEEPSLATE_DIAMOND_ORE));
+            expect(helper, slice, 0, -6, new Cell.Ore(Blocks.DEEPSLATE_DIAMOND_ORE));
             expect(helper, slice, 0, 0, Cell.AIR);
             expect(helper, slice, 1, -1, Cell.AIR);
             expect(helper, slice, 3, -1, Cell.AIR);
@@ -99,36 +99,46 @@ public class ScanSliceTest {
         }
     }
 
+    /**
+     * Tier 1 is 13 blocks across, 2 up and 8 down (#1507): its corners are in the slice and a block past each edge is
+     * not.
+     */
     @GameTest
-    public void sliceBoundsAreTwentyFourAcrossAndEightUpThirtyTwoDown(GameTestHelper helper) {
+    public void sliceBoundsAreThirteenAcrossAndTwoUpEightDown(GameTestHelper helper) {
+        if (!AREA.equals(new ScanArea(6, 2, 8))) {
+            throw failure(helper, "tier 1 should cover 6 each side, 2 up and 8 down, covers %s", AREA);
+        }
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         clearBox(level, origin);
+        int side = AREA.halfWidth();
+        int up = AREA.up();
+        int down = AREA.down();
         try {
             BlockState stone = Blocks.STONE.defaultBlockState();
             // The four extreme corners are inside the slice...
-            place(level, origin.offset(24, 8, 0), stone);
-            place(level, origin.offset(-24, 8, 0), stone);
-            place(level, origin.offset(24, -32, 0), stone);
-            place(level, origin.offset(-24, -32, 0), stone);
+            place(level, origin.offset(side, up, 0), stone);
+            place(level, origin.offset(-side, up, 0), stone);
+            place(level, origin.offset(side, -down, 0), stone);
+            place(level, origin.offset(-side, -down, 0), stone);
             // ...and one block past each edge is outside it.
-            place(level, origin.offset(25, 0, 0), stone);
-            place(level, origin.offset(-25, 0, 0), stone);
-            place(level, origin.offset(0, 9, 0), stone);
-            place(level, origin.offset(0, -33, 0), stone);
+            place(level, origin.offset(side + 1, 0, 0), stone);
+            place(level, origin.offset(-side - 1, 0, 0), stone);
+            place(level, origin.offset(0, up + 1, 0), stone);
+            place(level, origin.offset(0, -down - 1, 0), stone);
 
             ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE);
-            expect(helper, slice, 24, 8, Cell.ROCK);
-            expect(helper, slice, -24, 8, Cell.ROCK);
-            expect(helper, slice, 24, -32, Cell.ROCK);
-            expect(helper, slice, -24, -32, Cell.ROCK);
+            expect(helper, slice, side, up, Cell.ROCK);
+            expect(helper, slice, -side, up, Cell.ROCK);
+            expect(helper, slice, side, -down, Cell.ROCK);
+            expect(helper, slice, -side, -down, Cell.ROCK);
             if (count(slice, Cell.Rock.class) != 4) {
                 throw failure(
                         helper,
                         "only the 4 corner blocks are inside the slice, got %d rock cells",
                         count(slice, Cell.Rock.class));
             }
-            for (int[] outside : new int[][] {{25, 0}, {-25, 0}, {0, 9}, {0, -33}}) {
+            for (int[] outside : new int[][] {{side + 1, 0}, {-side - 1, 0}, {0, up + 1}, {0, -down - 1}}) {
                 try {
                     slice.cell(outside[0], outside[1]);
                 } catch (IllegalArgumentException expected) {
@@ -153,16 +163,16 @@ public class ScanSliceTest {
         clearBox(level, origin);
         try {
             place(level, origin.offset(5, 0, 0), Blocks.GOLD_ORE.defaultBlockState());
-            place(level, origin.offset(0, 0, 7), Blocks.STONE.defaultBlockState());
+            place(level, origin.offset(0, 0, 6), Blocks.STONE.defaultBlockState());
 
             Cell gold = new Cell.Ore(Blocks.GOLD_ORE);
             expect(helper, ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE), 5, 0, gold);
             expect(helper, ScanSlice.scan(level, origin, Direction.WEST, 1, Chassis.MOLE), -5, 0, gold);
-            expect(helper, ScanSlice.scan(level, origin, Direction.SOUTH, 1, Chassis.MOLE), 7, 0, Cell.ROCK);
-            expect(helper, ScanSlice.scan(level, origin, Direction.NORTH, 1, Chassis.MOLE), -7, 0, Cell.ROCK);
+            expect(helper, ScanSlice.scan(level, origin, Direction.SOUTH, 1, Chassis.MOLE), 6, 0, Cell.ROCK);
+            expect(helper, ScanSlice.scan(level, origin, Direction.NORTH, 1, Chassis.MOLE), -6, 0, Cell.ROCK);
             // The other axis is not in the plane.
             expect(helper, ScanSlice.scan(level, origin, Direction.SOUTH, 1, Chassis.MOLE), 5, 0, Cell.AIR);
-            expect(helper, ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE), 7, 0, Cell.AIR);
+            expect(helper, ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE), 6, 0, Cell.AIR);
             helper.succeed();
         } finally {
             clearBox(level, origin);

@@ -54,6 +54,7 @@ ColonyPhonographTest 1
 ColonyPlacementTest 2
 ColonyTest 7
 ColumnCostTest 1
+CompanyFurnaceTest 1
 CompanyRationsTest 2
 CompanyRecoveryTest 4
 CompanyRockBiteTest 17
@@ -88,6 +89,7 @@ FungalHollowsTest 21
 GrainedCrustDecoyTest 15
 GrainedCrustTest 19
 HandBreakTest 73
+HandDepthTest 3
 HandbookChaptersOneToFiveTest 3
 HandbookChaptersSixToNineTest 2
 HandbookCoreTest 5

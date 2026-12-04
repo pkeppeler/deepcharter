@@ -242,6 +242,7 @@ public final class PodTowing {
         TOWER_IS_TOWED,
         TOWED_TOWS,
         ALREADY_TOWING,
+        TUG_TOWS_WRECKS_ONLY,
         UNREADABLE;
 
         public Component message() {
@@ -375,6 +376,10 @@ public final class PodTowing {
         if (tower == towed) {
             return Optional.of(Refusal.SAME_POD);
         }
+        // Every way a cable is fitted asks this, the tow cable and the tether alike (#1627).
+        if (tower.chassis().isTug() && !PodTether.isWrecked(towed)) {
+            return Optional.of(Refusal.TUG_TOWS_WRECKS_ONLY);
+        }
         // Both are read before the test, so each unreadable pod is logged.
         boolean towerReadable = Versioned.readable(tower, STATE).isPresent();
         boolean towedReadable = Versioned.readable(towed, STATE).isPresent();
@@ -429,6 +434,25 @@ public final class PodTowing {
         LINES.remove(towed);
         leaveRock(towed, toward);
         return true;
+    }
+
+    /** The pods on a cable from {@code tower} within its reach: what a tug docking brings home. Never throws. */
+    public static List<PodEntity> towed(PodEntity tower) {
+        return towedBy(tower, TowTuning.DEFAULT);
+    }
+
+    /**
+     * Server only: takes the cable off every pod {@code tower} tows, before the tower leaves the world for good (a tug
+     * that docks or is lost), so no wreck is left on a cable to a pod that is gone. Never throws: an unreadable cable
+     * is left as it is (logged once).
+     */
+    public static void releaseTowed(PodEntity tower) {
+        requireServer(tower);
+        for (PodEntity towed : towedBy(tower, TowTuning.DEFAULT)) {
+            if (Versioned.readable(towed, STATE).isPresent()) {
+                detach(towed);
+            }
+        }
     }
 
     /** The tower of a towed pod, when it is in the same level and still there. */
@@ -486,7 +510,10 @@ public final class PodTowing {
         }
         float mass = 0f;
         for (PodEntity towed : towedBy(tower, TowTuning.DEFAULT)) {
-            mass += TowTuning.DEFAULT.baseMass() + towed.cargoMass() + PodEvents.extraMass(towed);
+            // A tug's winch takes any wreck at one load, whatever its hold (#1627): no hold pins a tug to the floor.
+            mass += tower.chassis().isTug()
+                    ? TugTuning.DEFAULT.towLoad()
+                    : TowTuning.DEFAULT.baseMass() + towed.cargoMass() + PodEvents.extraMass(towed);
         }
         return mass;
     }

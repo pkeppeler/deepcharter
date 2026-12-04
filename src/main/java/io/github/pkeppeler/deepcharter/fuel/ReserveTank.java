@@ -111,7 +111,7 @@ public final class ReserveTank {
         Optional<Component> refusal = refusal(serverPlayer, pod);
         if (refusal.isPresent()) {
             // action-bar: message.deepcharter.fuel.reserve_unreadable message.deepcharter.fuel.reserve_fitted
-            // action-bar: message.deepcharter.fuel.reserve_not_yours
+            // action-bar: message.deepcharter.fuel.reserve_not_yours message.deepcharter.fuel.reserve_tug
             serverPlayer.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }
@@ -128,6 +128,10 @@ public final class ReserveTank {
         }
         if (isInstalled(pod)) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_fitted"));
+        }
+        if (pod.chassis().isTug()) {
+            // The tug's tank grows with the fuel tank part at the upgrade terminal, its one kind of part (#1627).
+            return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_tug"));
         }
         if (!Charters.isReadable(server)) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_unreadable"));

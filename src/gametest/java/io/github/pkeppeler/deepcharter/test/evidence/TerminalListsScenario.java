@@ -118,7 +118,7 @@ public class TerminalListsScenario extends EvidenceScenario {
         TerminalView upgrade = new TerminalView(
                 at,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
-                Optional.of(new UpgradeView(Optional.of(new UpgradeView.Pod("MOLE-0001", 3, slots)), false)),
+                Optional.of(new UpgradeView(Optional.of(new UpgradeView.Pod("MOLE-0001", 3, false, slots)), false)),
                 List.of(),
                 PodChoice.NONE);
         TerminalView processor = new TerminalView(
@@ -126,7 +126,7 @@ public class TerminalListsScenario extends EvidenceScenario {
                 TerminalTypes.ORE_PROCESSOR.id(),
                 Optional.of(new ProcessorView(
                         new WorkOrdersView(true, List.of()),
-                        Arrays.stream(OreType.values())
+                        OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 12))
                                 .toList(),
                         new ProcessorView.Bricks(0, 0, 0))),

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import com.google.gson.JsonObject;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -12,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.handbook.Directives;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
@@ -22,9 +24,11 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -57,6 +61,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -64,6 +69,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -76,6 +82,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -89,15 +96,25 @@ public class HandbookChaptersSixToNineTest {
 
     private static final BlockPos TERMINAL = new BlockPos(0, 1, 0);
 
-    /** The permanent ids of chapters 6 to 9: a world's saved progress names these directives. */
+    /** Chapter 6's craft step, under the id it had in chapter 1 (#1431). */
+    private static final String CRAFT_SCANNER = "deepcharter:handbook/welcome/craft_scanner";
+
+    /**
+     * The permanent ids of chapters 6 to 9: a world's saved progress names these directives. Chapter 6's first step
+     * kept the id it had in chapter 1 when it moved here (#1431, ADR 0133).
+     */
     private static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:seeing_below",
                     List.of(
+                            CRAFT_SCANNER,
                             "deepcharter:handbook/seeing_below/install_scanner",
                             "deepcharter:handbook/seeing_below/find_ore"),
             "deepcharter:staying_safe",
                     List.of(
                             "deepcharter:handbook/staying_safe/repair_hull",
+                            "deepcharter:handbook/staying_safe/fit_hopper",
+                            "deepcharter:handbook/staying_safe/fuse_brick",
+                            "deepcharter:handbook/staying_safe/line_slab",
                             "deepcharter:handbook/staying_safe/reach_deep_claim"),
             "deepcharter:first_breach", List.of("deepcharter:handbook/first_breach/breach_workings"),
             "deepcharter:company_property",
@@ -121,8 +138,11 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "seeing_below.title", "Seeing Below");
         CANON.put(
                 base + "seeing_below.text.1",
-                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners.");
+                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
+        CANON.put(
+                "deepcharter.handbook.directive.welcome.craft_scanner",
+                "Craft a scanner unit from iron, copper and redstone.");
         CANON.put("deepcharter.handbook.directive.seeing_below.install_scanner", "Install a scanner.");
         CANON.put("deepcharter.handbook.directive.seeing_below.find_ore", "Find ore with the scanner.");
         CANON.put(base + "staying_safe.title", "Staying Safe on the Claim");
@@ -132,6 +152,12 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "staying_safe.margin", "Not listed: what's in the Workings. —R.");
         CANON.put("deepcharter.handbook.directive.staying_safe.repair_hull", "Repair your hull at the colony.");
         CANON.put("deepcharter.handbook.directive.staying_safe.reach_deep_claim", "Reach the Deep Claim.");
+        // #1667: the lava loop, a step at a time, before the Deep Claim where lava starts.
+        CANON.put("deepcharter.handbook.directive.staying_safe.fit_hopper", "Fit a spoil hopper to your pod.");
+        CANON.put(
+                "deepcharter.handbook.directive.staying_safe.fuse_brick",
+                "Fuse spoil into slag brick at the ore processor.");
+        CANON.put("deepcharter.handbook.directive.staying_safe.line_slab", "Line a slab with slag brick.");
         CANON.put(base + "first_breach.title", "Your First Breach");
         CANON.put(
                 base + "first_breach.text.1",
@@ -269,6 +295,26 @@ public class HandbookChaptersSixToNineTest {
         return directives;
     }
 
+    /**
+     * Takes away the gold ore a test set over its pod. The scripted run's scanner reads blocks well past its own
+     * structure, so ore left in a neighbour's would be ore it finds.
+     */
+    private static void clearGoldOre(GameTestHelper helper) {
+        AABB bounds = helper.getBounds();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                (int) Math.floor(bounds.minX),
+                (int) Math.floor(bounds.minY),
+                (int) Math.floor(bounds.minZ),
+                (int) Math.ceil(bounds.maxX) - 1,
+                (int) Math.ceil(bounds.maxY) - 1,
+                (int) Math.ceil(bounds.maxZ) - 1)) {
+            if (helper.getLevel().getBlockState(pos).is(Blocks.GOLD_ORE)) {
+                // room-carver: removes a block this test placed itself in the overworld test structure, not layer rock
+                helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+    }
+
     private static MockPlayer charterMember(GameTestHelper helper, String name) {
         MockPlayer mock = MockPlayers.join(helper, name);
         HandbookChaptersOneToFiveTest.foundCharter(helper, helper.getLevel().getServer(), mock);
@@ -305,6 +351,44 @@ public class HandbookChaptersSixToNineTest {
             order++;
         }
         helper.succeed();
+    }
+
+    /**
+     * #1431: the craft step moved from chapter 1 to chapter 6 under its old id, so saved progress needs no carry. A
+     * crew that crafted the scanner in chapter 1 finds it done in chapter 6 and is on the fitting; a crew that had done
+     * the rest of chapter 1 but not the scanner has finished chapter 1; and a crew past chapter 5 with no scanner is on
+     * it.
+     */
+    @GameTest
+    public void savedProgressFromBeforeTheMoveReadsTheCraftStepInChapterSix(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        String chapterTwo = "deepcharter:handbook/back_online/repair_fuel_pump";
+        Set<String> oldChapterOne = new LinkedHashSet<>(through(1));
+        oldChapterOne.add(CRAFT_SCANNER);
+        expectCurrentStep(helper, server, oldChapterOne, chapterTwo, "chapter 1 done with the scanner");
+        expectCurrentStep(helper, server, through(1), chapterTwo, "chapter 1 without the scanner");
+        expectCurrentStep(
+                helper,
+                server,
+                through(5, CRAFT_SCANNER),
+                "deepcharter:handbook/seeing_below/install_scanner",
+                "a scanner crafted before chapter 6");
+        expectCurrentStep(helper, server, through(5), CRAFT_SCANNER, "chapter 5 done with no scanner");
+        helper.succeed();
+    }
+
+    private static void expectCurrentStep(
+            GameTestHelper helper, MinecraftServer server, Set<String> completed, String expected, String what) {
+        Set<Identifier> done = new LinkedHashSet<>();
+        completed.forEach(directive -> done.add(id(directive)));
+        // the test pack's sample chapter counts as done
+        HandbookChapters.directivesOrEmpty(server).stream()
+                .filter(directive -> directive.getPath().startsWith("handbook/sample/"))
+                .forEach(done::add);
+        String current = HandbookChapters.current(server, done)
+                .map(entry -> entry.id().toString())
+                .orElse("none");
+        expect(helper, current.equals(expected), "%s should leave the crew on %s, got %s", what, expected, current);
     }
 
     /**
@@ -451,7 +535,6 @@ public class HandbookChaptersSixToNineTest {
                                 HandbookChaptersOneToFiveTest.ours("scrap_iron"),
                                 Items.CHARCOAL,
                                 Items.IRON_INGOT,
-                                HandbookChaptersOneToFiveTest.ours("scanner_unit"),
                                 Items.TORCH)) {
                             HandbookChaptersOneToFiveTest.give(first, item);
                         }
@@ -466,7 +549,7 @@ public class HandbookChaptersSixToNineTest {
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
                         HandbookChaptersOneToFiveTest.stand(helper, crew, terminal);
 
-                        // Chapter 6: the scanner crafted in chapter 1 is fitted to the Mole, then finds ore.
+                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then finds ore.
                         PodEntity mole = helper.spawn(PodRegistry.POD, 2, 1, 2);
                         pods.add(mole);
                         PodComponents.register(mole, charter);
@@ -485,6 +568,10 @@ public class HandbookChaptersSixToNineTest {
                                 helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
                         HandbookChaptersOneToFiveTest.expectCompleted(
                                 helper, server, "buying a part that is not a scanner", both, through(5));
+                        // The scanner is crafted here, beside the fitting, not in chapter 1 (#1431).
+                        HandbookChaptersOneToFiveTest.give(first, ScannerRegistry.SCANNER_UNIT);
+                        HandbookChaptersOneToFiveTest.expectCompleted(
+                                helper, server, "crafting a scanner unit", both, through(5, CRAFT_SCANNER));
                         first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
                         expect(
                                 helper,
@@ -496,7 +583,7 @@ public class HandbookChaptersSixToNineTest {
                                 server,
                                 "fitting a scanner",
                                 both,
-                                through(5, directive("seeing_below", "install_scanner")));
+                                through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
                         BlockPos ore = mole.blockPosition().above(2);
                         helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
                         poll(mole);
@@ -505,7 +592,7 @@ public class HandbookChaptersSixToNineTest {
                                 server,
                                 "a scanner nobody is flying",
                                 both,
-                                through(5, directive("seeing_below", "install_scanner")));
+                                through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
                         expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
                         // room-carver: removes a block this test placed itself in the overworld test structure, not
                         // layer rock
@@ -516,7 +603,7 @@ public class HandbookChaptersSixToNineTest {
                                 server,
                                 "flying a scanner with no ore in view",
                                 both,
-                                through(5, directive("seeing_below", "install_scanner")));
+                                through(5, CRAFT_SCANNER, directive("seeing_below", "install_scanner")));
                         helper.getLevel().setBlock(ore, Blocks.GOLD_ORE.defaultBlockState(), 3);
                         poll(mole);
                         HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 6", both, through(6));
@@ -544,21 +631,52 @@ public class HandbookChaptersSixToNineTest {
                                 "the hull repair",
                                 both,
                                 through(6, directive("staying_safe", "repair_hull")));
-                        HandbookTriggers.pollPlayer(server, first);
+
+                        // The lava loop (#1667): fit the hopper, fuse a brick, line a slab. Each deed's neighbour does
+                        // nothing: a hull bought, ore sold, and a pod with brick that has laid none.
+                        UpgradeEvents.FITTED.invoker().onFitted(server, first, mole, ComponentTrack.HULL, 1);
+                        TerminalEvents.ACTED
+                                .invoker()
+                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.SELL_CARGO);
+                        PodLining.modify(mole, state -> new PodLining.State(0, 4, 0, false, false));
+                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                        poll(mole);
                         HandbookChaptersOneToFiveTest.expectCompleted(
                                 helper,
                                 server,
-                                "standing on the surface",
+                                "the lava loop's neighbours",
                                 both,
                                 through(6, directive("staying_safe", "repair_hull")));
+                        first.stopRiding();
+                        first.setItemInHand(
+                                InteractionHand.MAIN_HAND,
+                                new ItemStack(HandbookChaptersOneToFiveTest.ours("spoil_hopper_unit")));
+                        expect(
+                                helper,
+                                UseEntity.on(first, mole.level(), InteractionHand.MAIN_HAND, mole)
+                                        .consumesAction(),
+                                "the spoil hopper unit should fit the Mole");
+                        TerminalEvents.ACTED
+                                .invoker()
+                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
+                        PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
+                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                        poll(mole);
+                        first.stopRiding();
+                        Set<String> lavaLoop = through(
+                                6,
+                                directive("staying_safe", "repair_hull"),
+                                directive("staying_safe", "fit_hopper"),
+                                directive("staying_safe", "fuse_brick"),
+                                directive("staying_safe", "line_slab"));
+                        HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "the lava loop", both, lavaLoop);
+                        HandbookTriggers.pollPlayer(server, first);
+                        HandbookChaptersOneToFiveTest.expectCompleted(
+                                helper, server, "standing on the surface", both, lavaLoop);
                         director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 0), SITE + 0.5), 0, 0);
                         HandbookTriggers.pollPlayer(server, first);
                         HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper,
-                                server,
-                                "the top of the Claim",
-                                both,
-                                through(6, directive("staying_safe", "repair_hull")));
+                                helper, server, "the top of the Claim", both, lavaLoop);
                         director.teleportTo(one, new Vec3(SITE + 0.5, zoneY(one, 1, 2), SITE + 0.5), 0, 0);
                         HandbookTriggers.pollPlayer(server, first);
                         HandbookChaptersOneToFiveTest.expectCompleted(helper, server, "chapter 7", both, through(7));
@@ -702,11 +820,8 @@ public class HandbookChaptersSixToNineTest {
                                 helper, server, "restoring the Prospector", both, restored);
                         expect(
                                 helper,
-                                completed(server, drifter)
-                                        .equals(Set.of(
-                                                id(directive("company_property", "restore_prospector")),
-                                                id(directive("first_breach", "breach_workings")))),
-                                "a player on no charter earns only their own credit, got %s",
+                                completed(server, drifter).isEmpty(),
+                                "a player on no charter completes nothing (#1585), got %s",
                                 completed(server, drifter));
 
                         // The floor of the Workings counts only from a Prospector's seat.
@@ -796,8 +911,9 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * A player who is on no charter, and one on another charter, complete nothing for the charter whose pod, terminal or crossing it
-     * was not: each event credits the charter of the player who did the deed, and the player alone if there is none (#843).
+     * A player who is on no charter, and one on another charter, complete nothing for the charter whose pod, terminal
+     * or crossing it was not: each event credits the charter of the player who did the deed (#843), and nothing if
+     * there is none (#1585).
      */
     @GameTest
     public void eachTriggerCreditsOnlyTheCharterOfThePlayerWhoDidTheDeed(GameTestHelper helper) {
@@ -829,14 +945,8 @@ public class HandbookChaptersSixToNineTest {
             expectNothingNew(helper, server, "a drifter on no charter", member, memberBefore);
             expect(
                     helper,
-                    completed(server, drifter)
-                            .equals(Set.of(
-                                    id(directive("seeing_below", "install_scanner")),
-                                    id(directive("seeing_below", "find_ore")),
-                                    id(directive("first_breach", "breach_workings")),
-                                    id(directive("meet_the_mole", "board_mole")),
-                                    id(directive("staying_safe", "repair_hull")))),
-                    "a player on no charter earns only their own credit, got %s",
+                    completed(server, drifter).isEmpty(),
+                    "a player on no charter completes nothing (#1585), got %s",
                     completed(server, drifter));
             drifter.player().stopRiding();
 
@@ -900,6 +1010,7 @@ public class HandbookChaptersSixToNineTest {
                     rivals);
             helper.succeed();
         } finally {
+            clearGoldOre(helper);
             if (pod != null) {
                 pod.discard();
             }
@@ -995,6 +1106,100 @@ public class HandbookChaptersSixToNineTest {
         }
     }
 
+    /**
+     * #1667: a store saved before the lava loop (version 2, or version 1) holds a charter that finished chapter 7 as it
+     * was, the hull repaired and the Deep Claim reached: it has done the three new steps, so chapter 7 does not reopen
+     * and the chapters after it stay open. A charter that had not reached the Deep Claim still has the steps to do.
+     */
+    @GameTest
+    public void aStoreSavedBeforeTheLavaLoopCreditsItToACharterThatFinishedChapterSeven(GameTestHelper helper) {
+        List<Identifier> lavaLoop = List.of(
+                id(directive("staying_safe", "fit_hopper")),
+                id(directive("staying_safe", "fuse_brick")),
+                id(directive("staying_safe", "line_slab")));
+        for (int version : new int[] {1, 2}) {
+            CharterId finished = new CharterId(UUID.randomUUID());
+            CharterId shortOfTheClaim = new CharterId(UUID.randomUUID());
+            HandbookProgressData saved = new HandbookProgressData();
+            for (String done : through(6, directive("staying_safe", "repair_hull"))) {
+                saved.complete(finished, id(done));
+                saved.complete(shortOfTheClaim, id(done));
+            }
+            saved.complete(finished, id(directive("staying_safe", "reach_deep_claim")));
+            CompoundTag tag = (CompoundTag) HandbookProgressData.CODEC
+                    .encodeStart(NbtOps.INSTANCE, saved)
+                    .getOrThrow();
+            tag.putInt(Versioned.VERSION_KEY, version);
+            HandbookProgressData loaded =
+                    HandbookProgressData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+            expect(
+                    helper,
+                    loaded.completed(finished).containsAll(lavaLoop),
+                    "a version %s charter that finished chapter 7 has done the lava loop, got %s",
+                    version,
+                    loaded.completed(finished));
+            expect(
+                    helper,
+                    lavaLoop.stream().noneMatch(loaded.completed(shortOfTheClaim)::contains),
+                    "a version %s charter short of the Deep Claim still has the lava loop to do, got %s",
+                    version,
+                    loaded.completed(shortOfTheClaim));
+        }
+        // The carry runs once: a current store that lacks the steps still lacks them after a reload.
+        CharterId current = new CharterId(UUID.randomUUID());
+        HandbookProgressData saved = new HandbookProgressData();
+        saved.complete(current, id(directive("staying_safe", "repair_hull")));
+        saved.complete(current, id(directive("staying_safe", "reach_deep_claim")));
+        Tag tag = HandbookProgressData.CODEC.encodeStart(NbtOps.INSTANCE, saved).getOrThrow();
+        HandbookProgressData reloaded =
+                HandbookProgressData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+        expect(
+                helper,
+                lavaLoop.stream().noneMatch(reloaded.completed(current)::contains),
+                "a store of this version gets no step free on a reload, got %s",
+                reloaded.completed(current));
+        helper.succeed();
+    }
+
+    /**
+     * #1667: the pilot poll catches up a pod that already has its hopper (fitted before the step existed, so no fit
+     * event will come again), and a pod whose liner has laid a ring has lined a slab.
+     */
+    @GameTest
+    public void aPodWithAHopperAndALinedRingCompletesTheLavaLoopStepsOnAPoll(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer pilot = charterMember(helper, "Lava pilot");
+        PodEntity pod = null;
+        try {
+            pod = helper.spawn(PodRegistry.POD, 2, 1, 2);
+            expect(helper, pilot.player().startRiding(pod, true, false), "the player should board the pod");
+            poll(pod);
+            Set<Identifier> before = Set.copyOf(completed(server, pilot));
+            expect(
+                    helper,
+                    !before.contains(id(directive("staying_safe", "fit_hopper")))
+                            && !before.contains(id(directive("staying_safe", "line_slab"))),
+                    "a pod with no hopper and no lining completes neither step, got %s",
+                    before);
+            // Installed as a pod an earlier build fitted would have it: no fit event fires.
+            ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.SPOIL_HOPPER, 1);
+            PodLining.modify(pod, state -> new PodLining.State(0, 6, 4, false, false));
+            poll(pod);
+            expect(
+                    helper,
+                    completed(server, pilot).contains(id(directive("staying_safe", "fit_hopper")))
+                            && completed(server, pilot).contains(id(directive("staying_safe", "line_slab"))),
+                    "a poll of a pod with a hopper and a laid lining completes both steps, got %s",
+                    completed(server, pilot));
+            helper.succeed();
+        } finally {
+            if (pod != null) {
+                pod.discard();
+            }
+            pilot.leave();
+        }
+    }
+
     /** The pod poll that watches a scanner runs on every {@code triggerPollTicks}th tick of the pod: a tick between two of them completes nothing. */
     @GameTest
     public void theScannerPollSkipsATickThatIsNotAMultipleOfThePollInterval(GameTestHelper helper) {
@@ -1020,6 +1225,7 @@ public class HandbookChaptersSixToNineTest {
                     completed(server, pilot));
             helper.succeed();
         } finally {
+            clearGoldOre(helper);
             if (pod != null) {
                 pod.discard();
             }
@@ -1129,6 +1335,7 @@ public class HandbookChaptersSixToNineTest {
                         CharterData.CODEC.parse(NbtOps.INSTANCE, FUTURE).getOrThrow(),
                         callbacks);
             } finally {
+                clearGoldOre(helper);
                 chartersReadable[0] = true;
             }
             WorldData.with(

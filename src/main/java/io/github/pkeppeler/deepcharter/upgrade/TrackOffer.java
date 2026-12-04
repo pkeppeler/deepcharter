@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
+import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -15,8 +16,9 @@ import net.minecraft.network.chat.MutableComponent;
  * @param track the track
  * @param slot  the pod's part on it, as the view carries it
  * @param cap   the best tier the pod's chassis works a part at
+ * @param tug   true on a rescue tug (#1627): only its fuel tank track offers anything, in the tug's own litres
  */
-public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
+public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug) {
     /** Why the track offers nothing to buy yet: the charter has no part of it fitted, so tier 2 waits for the unit. */
     public enum Lock {
         /** A part of the charter's is fitted: the rows follow from it. */
@@ -66,7 +68,17 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
                 .filter(held -> held.track() == track)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("the view has no slot for " + track));
-        return new TrackOffer(track, slot, pod.cap());
+        return new TrackOffer(track, slot, pod.cap(), pod.tug());
+    }
+
+    /** False for a track the pod cannot take: on a rescue tug, every track but the fuel tank (Chassis#takes). */
+    public boolean takes() {
+        return !tug || track == ComponentTrack.FUEL_TANK;
+    }
+
+    /** What the pod's tank holds against a Mole's with the same part: the tug's share (TugTuning), else 1. */
+    public float tankScale() {
+        return tug ? TugTuning.DEFAULT.tankShare() : 1f;
     }
 
     /** True when the pod has a part of the track that counts: a void part does nothing, so it unlocks nothing. */
@@ -81,6 +93,9 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
 
     /** {@link Lock#FIT_FIRST} exactly when {@link TierRefusal#of} refuses tier 2 for want of the unit. */
     public Lock lock() {
+        if (!takes()) {
+            return Lock.NONE;
+        }
         if (track.maxTier() == 1) {
             return fitted() ? Lock.NONE : Lock.CRAFT_ONLY;
         }
@@ -95,6 +110,9 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
      * that takes it, and the tiers past it would say no more.
      */
     public List<Row> rows() {
+        if (!takes()) {
+            return List.of();
+        }
         int last = Math.min(track.maxTier(), cap + 1);
         return IntStream.rangeClosed(Math.max(2, held() + 1), last)
                 .mapToObj(tier -> new Row(tier, TierRefusal.of(track, tier, held(), cap)))
@@ -125,6 +143,9 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
      * holds the best tier its chassis works (#1672); or that the top tier is fitted. Empty while the track is locked.
      */
     public Optional<Component> nextLine() {
+        if (!takes()) {
+            return Optional.of(Component.translatable("screen.deepcharter.upgrade.tug_tank_only"));
+        }
         if (lock() != Lock.NONE) {
             return Optional.empty();
         }
@@ -137,7 +158,9 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap) {
             return Optional.of(Component.translatable("screen.deepcharter.upgrade.top_here", cap));
         }
         return Optional.of(Component.translatable(
-                "screen.deepcharter.upgrade.next", tier, UpgradeStat.gains(track, slot.effective(), tier)));
+                "screen.deepcharter.upgrade.next",
+                tier,
+                UpgradeStat.gains(track, slot.effective(), tier, tankScale())));
     }
 
     /** What unlocks the track, naming its crafted unit; empty when it is not locked. */

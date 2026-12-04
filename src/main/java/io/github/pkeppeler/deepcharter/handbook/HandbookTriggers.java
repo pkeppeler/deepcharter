@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
@@ -52,9 +53,12 @@ import net.minecraft.world.level.Level;
  *       {@link #creditRepairs} completes the repair directives of every online player whose charter has not done them.</li>
  *   <li>A Mole with a pilot is polled every {@link HandbookTuning#triggerPollTicks()} ticks: boarding, flying, drilling down
  *       {@link HandbookTuning#drillDownBlocks()} blocks below the colony's ground, and returning to the colony after that.</li>
- *   <li>A scanner fitted from the crafted unit ({@link UpgradeEvents#FITTED}) or bought ({@link UpgradeEvents#BOUGHT}), a hull repaired at the repair station, the first breach crossed
- *       ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED}) complete the directive of the
- *       player who did it.</li>
+ *   <li>A scanner or spoil hopper fitted from the crafted unit ({@link UpgradeEvents#FITTED}) or bought ({@link
+ *   UpgradeEvents#BOUGHT}), spoil fused into slag brick at the processor, a hull repaired at the repair station, the
+ *   first breach crossed ({@link BreachEvents#CROSSED}) and a Prospector restored ({@link HangarEvents#RESTORED})
+ *   complete the directive of the player who did it.</li>
+ *   <li>A pod with a rider is polled on the same ticks for the lava loop ({@link PodLining}): it has a spoil hopper,
+ *       and it has laid a slag brick, by hand or by its liner.</li>
  *   <li>A pod with a pilot whose bay holds ore (drilled in, as the player's pack is too heavy to haul it) is polled on the same ticks,
  *       until the pilot's charter has hauled ore (#853).</li>
  *   <li>A pod with a pilot who has a working scanner is polled on the same ticks, until its charter has found ore: the scanner's own
@@ -85,6 +89,9 @@ public final class HandbookTriggers {
     private static final Identifier INSTALL_SCANNER = directive("seeing_below/install_scanner");
     private static final Identifier FIND_ORE = directive("seeing_below/find_ore");
     private static final Identifier REPAIR_HULL = directive("staying_safe/repair_hull");
+    private static final Identifier FIT_HOPPER = directive("staying_safe/fit_hopper");
+    private static final Identifier FUSE_BRICK = directive("staying_safe/fuse_brick");
+    private static final Identifier LINE_SLAB = directive("staying_safe/line_slab");
     private static final Identifier REACH_DEEP_CLAIM = directive("staying_safe/reach_deep_claim");
     private static final Identifier BREACH_WORKINGS = directive("first_breach/breach_workings");
     private static final Identifier FIND_PROSPECTOR = directive("company_property/find_prospector");
@@ -108,16 +115,8 @@ public final class HandbookTriggers {
         TerminalEvents.REPAIRED.register((server, type, charter, player) -> onRepaired(type, player));
         TerminalEvents.ACTED.register((server, type, player, action) -> onActed(type, player, action));
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, HandbookTriggers::onPodTick);
-        UpgradeEvents.BOUGHT.register((server, player, pod, track, tier) -> {
-            if (track == ComponentTrack.SCANNER) {
-                Directives.fire(player, INSTALL_SCANNER);
-            }
-        });
-        UpgradeEvents.FITTED.register((server, player, pod, track, tier) -> {
-            if (track == ComponentTrack.SCANNER) {
-                Directives.fire(player, INSTALL_SCANNER);
-            }
-        });
+        UpgradeEvents.BOUGHT.register((server, player, pod, track, tier) -> onFitted(player, track));
+        UpgradeEvents.FITTED.register((server, player, pod, track, tier) -> onFitted(player, track));
         BreachEvents.CROSSED.register(HandbookTriggers::onCrossed);
         HangarEvents.RESTORED.register((server, player, pod) -> {
             if (pod.chassis().equals(Chassis.PROSPECTOR)) {
@@ -132,6 +131,18 @@ public final class HandbookTriggers {
                 }
             }
         });
+    }
+
+    /**
+     * A part fitted from its crafted unit or bought at the upgrade terminal: the scanner and the spoil hopper are
+     * steps.
+     */
+    private static void onFitted(ServerPlayer player, ComponentTrack track) {
+        if (track == ComponentTrack.SCANNER) {
+            Directives.fire(player, INSTALL_SCANNER);
+        } else if (track == ComponentTrack.SPOIL_HOPPER) {
+            Directives.fire(player, FIT_HOPPER);
+        }
     }
 
     private static void onRepaired(TerminalType type, ServerPlayer player) {
@@ -152,6 +163,9 @@ public final class HandbookTriggers {
         } else if (type == TerminalTypes.ORE_PROCESSOR
                 && (action.equals(OreProcessor.SELL_CARGO) || action.equals(OreProcessor.SELL_INVENTORY))) {
             Directives.fire(player, SELL_ORE);
+        } else if (type == TerminalTypes.ORE_PROCESSOR && action.equals(OreProcessor.FUSE_SPOIL)) {
+            // The processor refuses a fuse that makes no brick, so an action that went through made one.
+            Directives.fire(player, FUSE_BRICK);
         } else if (type == TerminalTypes.UPGRADE_TERMINAL && action.equals(UpgradeTerminal.BUY)) {
             // The terminal installs what it sells, in the same action.
             Directives.fire(player, BUY_COMPONENT);
@@ -259,6 +273,10 @@ public final class HandbookTriggers {
         if (!done.contains(HAUL_ORE) && !pod.cargo().entries().isEmpty()) {
             Directives.fire(player, HAUL_ORE);
         }
+        // A pod that has the hopper, however it came by it: a pilot who fitted one before the step existed has done it.
+        fireOnce(player, done, FIT_HOPPER, PodLining.hasHopper(pod));
+        // A lining that has laid a brick, by hand or by the liner, running or ended.
+        fireOnce(player, done, LINE_SLAB, PodLining.of(pod).used() > 0);
         if (pod.chassis().equals(Chassis.MOLE)) {
             pilotedMole(pod, player, done);
         }

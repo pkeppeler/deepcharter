@@ -2,23 +2,37 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.List;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Loose regolith falls like sand (#836); the packed layer and the rock under it hold, so shafts and the colony pad stay put. */
+/**
+ * Loose regolith of every colour falls like sand (#836, #1588); the packed layer and the rock under it hold, so shafts
+ * and the colony pad stay put.
+ */
 public class RegolithFallTest {
     /** Ticks a falling block needs to drop a few blocks and land. */
     private static final int SETTLE_TICKS = 20;
+
+    /**
+     * The blocks named for regolith that hold and never fall: the layers under the loose topsoil (the user, #1588).
+     * Shaft walls and shoring a cut rely on them standing; {@code packedRegolithAndRockDoNotFall} pins it.
+     */
+    private static final Set<String> HOLDING = Set.of("regolith_packed", "regolith_rock");
 
     private static final BlockPos HIGH = new BlockPos(1, 4, 1);
 
@@ -143,14 +157,95 @@ public class RegolithFallTest {
         });
     }
 
-    /** The mesa's ochre topsoil is not regolith's loose grain: it keeps its place. */
+    /**
+     * Every colour of loose regolith falls (#1588): each drops from {@code HIGH} and lands, one column apart. A colour
+     * registered as a plain block, so that it hangs, fails here.
+     */
     @GameTest
-    public void ochreRegolithDoesNotFall(GameTestHelper helper) {
-        Block ochre = SurfaceBlocks.OCHRE_REGOLITH;
-        helper.setBlock(HIGH, ochre);
-        helper.runAfterDelay(SETTLE_TICKS, () -> {
-            helper.assertBlockPresent(ochre, HIGH);
-            helper.succeed();
+    public void everyRegolithColourFalls(GameTestHelper helper) {
+        List<Block> colours = looseRegolith(helper);
+        BlockPos last = helper.absolutePos(column(colours.size() - 1));
+        if (!helper.getBounds().contains(Vec3.atCenterOf(last))) {
+            throw failure(
+                    helper, "%d colours do not fit the test structure, the last drops at %s", colours.size(), last);
+        }
+        for (int i = 0; i < colours.size(); i++) {
+            helper.setBlock(column(i), colours.get(i));
+        }
+        helper.succeedWhen(() -> {
+            for (int i = 0; i < colours.size(); i++) {
+                Block colour = colours.get(i);
+                BlockPos from = column(i);
+                if (helper.getBlockState(from).is(colour)) {
+                    throw failure(helper, "%s hangs at %s with air under it", name(colour), from.toShortString());
+                }
+                boolean landed = false;
+                for (int y = from.getY() - 1; y >= 0 && !landed; y--) {
+                    landed = helper.getBlockState(from.atY(y)).is(colour);
+                }
+                if (!landed) {
+                    throw failure(
+                            helper, "%s vanished instead of landing under %s", name(colour), from.toShortString());
+                }
+            }
         });
+    }
+
+    /**
+     * Every block of ours named for regolith is loose regolith, the plains' own block, unless it is one of the
+     * {@link #HOLDING} layers. A new regolith block, whatever its name or however it is registered, so forces a
+     * choice: it falls with the plains' counterplay (a pod refuses it, a placed packed layer under it holds it), or it
+     * is added to the layers that hold, with why.
+     */
+    @GameTest
+    public void everyRegolithBlockFallsOrIsANamedHoldingLayer(GameTestHelper helper) {
+        for (Block colour : looseRegolith(helper)) {
+            if (colour.getClass() != SurfaceBlocks.REGOLITH.getClass()) {
+                throw failure(
+                        helper,
+                        "%s is a %s, not the plains' %s: register it as loose regolith or add it to HOLDING",
+                        name(colour),
+                        colour.getClass().getSimpleName(),
+                        SurfaceBlocks.REGOLITH.getClass().getSimpleName());
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Every registered block of ours whose name holds {@code regolith}, bar the {@link #HOLDING} layers. The plains'
+     * and the mesa's must be among them, and every holding layer must still be registered, so neither list goes
+     * stale.
+     */
+    private static List<Block> looseRegolith(GameTestHelper helper) {
+        List<Identifier> named = BuiltInRegistries.BLOCK.keySet().stream()
+                .filter(id -> id.getNamespace().equals(DeepCharter.MOD_ID)
+                        && id.getPath().contains("regolith"))
+                .sorted()
+                .toList();
+        for (String layer : HOLDING) {
+            if (named.stream().noneMatch(id -> id.getPath().equals(layer))) {
+                throw failure(helper, "HOLDING names %s, which is no longer registered", layer);
+            }
+        }
+        List<Block> loose = named.stream()
+                .filter(id -> !HOLDING.contains(id.getPath()))
+                .map(BuiltInRegistries.BLOCK::getValue)
+                .toList();
+        for (Block known : List.of(SurfaceBlocks.REGOLITH, SurfaceBlocks.OCHRE_REGOLITH)) {
+            if (!loose.contains(known)) {
+                throw failure(helper, "the registry walk missed %s, so it checks nothing", name(known));
+            }
+        }
+        return loose;
+    }
+
+    /** The cell a colour drops from: {@code HIGH}, two blocks further along z for each colour. */
+    private static BlockPos column(int index) {
+        return HIGH.south(2 * index);
+    }
+
+    private static String name(Block block) {
+        return BuiltInRegistries.BLOCK.getKey(block).toString();
     }
 }

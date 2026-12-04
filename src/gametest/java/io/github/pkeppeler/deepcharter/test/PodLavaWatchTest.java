@@ -111,7 +111,7 @@ public class PodLavaWatchTest {
     }
 
     private static Optional<Integer> reading(PodEntity pod) {
-        return PodLavaWatch.warning(pod).map(PodLavaWatch.State::blocksOff);
+        return PodLavaWatch.reading(pod).map(PodLavaWatch.State::blocksOff);
     }
 
     private static PodLavaWatch.State state(PodEntity pod) {
@@ -479,6 +479,13 @@ public class PodLavaWatchTest {
                         if (reading(pod).isPresent() && state(pod).above()) {
                             PodLining.toggle(staged.pilot().player());
                             lining[0] = true;
+                            // #1673: the LINING readout says the lid is being laid, and the lining covers the lava
+                            // rather than build the whole ring.
+                            PodLining.State begun = PodLining.of(pod);
+                            if (!begun.working() || begun.part() != PodLining.Part.LID || begun.whole()) {
+                                throw failure(
+                                        helper, "lava over the pod should start a lining of the lid, got %s", begun);
+                            }
                         }
                         return false;
                     }

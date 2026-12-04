@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
-import io.github.pkeppeler.deepcharter.pod.PodLavaWatch;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -138,17 +137,6 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown, in the burning colour, while flowing lava comes toward the pod through open cells ({@link PodLavaWatch}): how many blocks off it is, and
-     * whether it comes down the shaft from above, where a cap of slag brick stops it.
-     */
-    public static Optional<Component> lavaNearLine(PodEntity pod) {
-        return PodLavaWatch.warning(pod)
-                .map(state -> Component.translatable(
-                        state.above() ? "hud.deepcharter.pod.lava_above" : "hud.deepcharter.pod.lava_near",
-                        state.blocksOff()));
-    }
-
-    /**
      * The warning line shown, steady, while the load is at or over the climb limit ({@link PodLoad#cannotClimb}, #1449): the held rotor cannot climb, though the pod
      * still drives. It labels the cockpit's overloaded lamp, and is the plain HUD's only overload cue.
      */
@@ -219,12 +207,21 @@ public final class PodStatusHud {
         return pod.onGround() && PodBrace.idle(player.input.keyPresses);
     }
 
-    /** The line shown, in its own colour, while the pilot lines the slab: the bricks placed so far. */
+    /**
+     * The line shown, in its own colour, while the pilot lines the slab: the part being laid (lid, lava or ring) and
+     * the bricks placed so far.
+     */
     public static Optional<Component> liningLine(PodEntity pod) {
         PodLining.State lining = PodLining.of(pod);
-        return lining.working()
-                ? Optional.of(Component.translatable("hud.deepcharter.pod.lining", lining.used()))
-                : Optional.empty();
+        if (!lining.working()) {
+            return Optional.empty();
+        }
+        String key = switch (lining.part()) {
+            case LID -> "hud.deepcharter.pod.lining_lid";
+            case LAVA -> "hud.deepcharter.pod.lining_lava";
+            case RING -> "hud.deepcharter.pod.lining_ring";
+        };
+        return Optional.of(Component.translatable(key, lining.used()));
     }
 
     /** The line shown, in its own colour, for a pod with a liner: the slabs it can sink before the next ring. The rack count is in the stock line. */
@@ -301,7 +298,9 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.slag", Kind.INFO),
             Map.entry("hud.deepcharter.pod.slag_only", Kind.INFO),
             Map.entry("hud.deepcharter.pod.liner", Kind.INFO),
-            Map.entry("hud.deepcharter.pod.lining", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot_limp", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),
@@ -324,8 +323,6 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.seepage_bleeding", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.lining_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.hard_landing", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.lava_near", Kind.ALERT),
-            Map.entry("hud.deepcharter.pod.lava_above", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.drifter_alarm", Kind.ALERT));
 
     /** A line of the readout and the colour it is drawn in. */
@@ -357,7 +354,6 @@ public final class PodStatusHud {
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
-        lavaNearLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         drifterAlarmLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         linerLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLinerColor())));
         sounderLines(pod).forEach(line -> readout.add(new Line(line, look.podSounderColor())));

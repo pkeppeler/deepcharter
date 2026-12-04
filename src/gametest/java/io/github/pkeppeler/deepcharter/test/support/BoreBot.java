@@ -102,7 +102,7 @@ public final class BoreBot {
 
     /** Whether the lining has a lava cell to take: the pilot sees it glowing in the wall. */
     public static boolean lavaToLine(PodEntity pod) {
-        return PodLining.cellsToLine(pod).stream()
-                .anyMatch(cell -> pod.level().getFluidState(cell).is(FluidTags.LAVA));
+        return PodLining.plan(pod, true).stream()
+                .anyMatch(cell -> pod.level().getFluidState(cell.pos()).is(FluidTags.LAVA));
     }
 }

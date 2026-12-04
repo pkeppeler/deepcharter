@@ -6,7 +6,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Tells GeckoLib which model and texture a pod frame uses: the model its {@link PodLook} names and the texture the
- * frame shows: its variant's (intact or wreck), painted in the charter's colour. There is no animation file: the bones move by role, in {@link PodGeoRenderer}.
+ * frame shows: its variant's (intact or wreck), painted in the colour of the paint it wears. There is no animation
+ * file: the bones move by role, in {@link PodGeoRenderer}.
  */
 final class PodGeckoModel extends GeoModel<PodGeoAnimatable> {
     private final PodLook look;

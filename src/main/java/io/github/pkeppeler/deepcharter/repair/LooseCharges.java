@@ -50,7 +50,9 @@ public final class LooseCharges {
                     TETHER,
                     BOLT_DRIVER,
                     BOLT,
-                    AIR_CANISTER -> false;
+                    AIR_CANISTER,
+                    HAND_DRILL,
+                    ROCK_DRILL -> false;
         };
     }
 

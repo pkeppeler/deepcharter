@@ -22,7 +22,7 @@ public enum ComponentTrack implements StringRepresentable {
     FUEL_TANK("fuel_tank", 6),
     RADIATOR("radiator", 5),
     CARGO_BAY("cargo_bay", 5),
-    SCANNER("scanner", 4),
+    SCANNER("scanner", 5),
     LIGHTS("lights", 4),
     SPOIL_HOPPER("spoil_hopper", 1),
     LINER("liner", 2),

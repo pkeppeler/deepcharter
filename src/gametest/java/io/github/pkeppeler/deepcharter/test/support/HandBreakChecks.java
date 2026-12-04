@@ -4,8 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import java.lang.reflect.Field;
-import java.util.function.IntSupplier;
-import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.minecraft.client.Minecraft;
@@ -20,38 +18,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * What a player must see while a pick brute-forces a block (#858): the pick worn on the client and the crack well
- * along.
+ * What a player must see while a hand mines under the depth rule (#1647, ADR 0131): the client's crack moving, and
+ * the server's view of the mining for a failure message.
  */
 public final class HandBreakChecks {
     private HandBreakChecks() {}
-
-    /**
-     * Fails unless, after {@code ticks} of unbroken mining with a tool, the client's held pick shows wear and the
-     * client's own destroy progress, which draws the crack, is about {@code ticks / 1200}. A swing the client
-     * restarted would show neither. {@code serverWear} reads the damage of the server's held pick, to tell a pick
-     * never worn from wear never shown.
-     */
-    public static void requireWorkShows(
-            ClientGameTestContext context, int ticks, IntSupplier serverWear, Supplier<String> serverFacts) {
-        int serverWorn = serverWear.getAsInt();
-        require(
-                serverWorn > 0,
-                "the server has not worn the pick after " + ticks + " ticks of mining; the server says: "
-                        + serverFacts.get() + "; the client says: " + clientFacts(context));
-        int worn = context.computeOnClient(
-                client -> ClientSession.player(client).getMainHandItem().getDamageValue());
-        require(
-                worn > 0,
-                "the server wore the pick by " + serverWorn + " but the client's pick shows no wear after " + ticks
-                        + " ticks of mining");
-        float progress = context.computeOnClient(HandBreakChecks::destroyProgress);
-        float expected = ticks / 1200.0F;
-        require(
-                Math.abs(progress - expected) < 0.1F,
-                "the client's destroy progress is " + progress + " after " + ticks + " ticks of mining, expected about "
-                        + expected);
-    }
 
     /** The client's destroy progress now, for {@link #requireProgressedFrom}. */
     public static float clientProgress(ClientGameTestContext context) {
@@ -87,8 +58,8 @@ public final class HandBreakChecks {
                 + ", block " + state.getBlock()
                 + ", dimension " + level.dimension().identifier()
                 + ", layerOf " + HandBreak.layerOf(level, target)
-                + ", governs " + HandBreak.governs(player, level, target, state)
-                + ", tool " + HandBreak.isTool(player.getMainHandItem());
+                + ", pod-only " + HandBreak.isPodOnly(level, target, state)
+                + ", refuses " + HandBreak.refuses(player, level, target, state);
     }
 
     /**
@@ -120,9 +91,9 @@ public final class HandBreakChecks {
         BlockState state = client.level.getBlockState(pos);
         int layer = HandBreak.layerOf(client.level, pos);
         return "crosshair block " + state.getBlock() + " at " + pos.toShortString()
-                + ", governs " + HandBreak.governs(client.player, client.level, pos, state)
+                + ", pod-only " + HandBreak.isPodOnly(client.level, pos, state)
                 + ", layerOf " + layer
-                + ", tool " + HandBreak.isTool(client.player.getMainHandItem())
+                + ", refuses " + HandBreak.refuses(client.player, client.level, pos, state)
                 + ", swing answer "
                 + AttackBlockCallback.EVENT
                         .invoker()

@@ -27,9 +27,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * Client GameTest for #222, #1595 and #1681: the hangar console shows the price of every action, the state of the
- * player's Mole and the Move Parts row inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240)
- * and at 320 by 240, the smallest GUI.
+ * Client GameTest for #222, #1595, #1681 and #1627: the hangar console shows the price of every action, the state of
+ * the player's Mole, and the Move Parts and rescue tug rows, no two buttons overlapping, inside the screen, at the GUI
+ * size of an 854 by 480 window (about 427 by 240) and at 320 by 240, the smallest GUI.
  */
 public class HangarClientTest implements FabricClientGameTest {
     @Override
@@ -52,8 +52,11 @@ public class HangarClientTest implements FabricClientGameTest {
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
                         HangarTerminal.TYPE.id(),
-                        Optional.<TerminalFeature>of(
-                                new HangarView(shown.mole(), shown.writeOffTicksLeft(), shown.armedTicksLeft())),
+                        Optional.<TerminalFeature>of(new HangarView(
+                                shown.mole(),
+                                shown.writeOffTicksLeft(),
+                                shown.armedTicksLeft(),
+                                HangarView.PaintOffer.NO_POD)),
                         List.of(),
                         PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -86,6 +89,24 @@ public class HangarClientTest implements FabricClientGameTest {
                 Component.translatable("screen.deepcharter.hangar.move_parts").getString();
         if (buttons.stream().noneMatch(button -> button.getMessage().getString().equals(moveLabel))) {
             return Optional.of("the screen has no " + moveLabel + " button (#1681)");
+        }
+        String tugLabel = Component.translatable(
+                        "screen.deepcharter.hangar.buy_tug", HangarTerminal.money(HangarTuning.DEFAULT.tugPrice()))
+                .getString();
+        if (buttons.stream().noneMatch(button -> button.getMessage().getString().equals(tugLabel))) {
+            return Optional.of("the screen has no " + tugLabel + " button with the tug's price (#1627)");
+        }
+        for (int i = 0; i < buttons.size(); i++) {
+            for (int j = i + 1; j < buttons.size(); j++) {
+                Button a = buttons.get(i);
+                Button b = buttons.get(j);
+                if (a.getX() < b.getX() + b.getWidth()
+                        && b.getX() < a.getX() + a.getWidth()
+                        && a.getY() < b.getY() + b.getHeight()
+                        && b.getY() < a.getY() + a.getHeight()) {
+                    return Optional.of(ClientChecks.labelOf(a) + " overlaps " + ClientChecks.labelOf(b));
+                }
+            }
         }
         for (Button button : buttons) {
             Optional<String> problem = ClientChecks.buttonLeavesScreen(screen, button)

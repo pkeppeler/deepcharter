@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
@@ -33,6 +34,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
+import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -249,7 +251,6 @@ public class M2SliceTest {
                                 HandbookChaptersOneToFiveTest.ours("scrap_iron"),
                                 Items.CHARCOAL,
                                 Items.IRON_INGOT,
-                                HandbookChaptersOneToFiveTest.ours("scanner_unit"),
                                 Items.TORCH)) {
                             HandbookChaptersOneToFiveTest.give(first, item);
                         }
@@ -327,8 +328,9 @@ public class M2SliceTest {
                         PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying lights");
 
-                        // Chapter 6: the scanner crafted in chapter 1 is fitted to the Mole, then ore in view from the
-                        // pilot's seat.
+                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then ore is in view from
+                        // the pilot's seat.
+                        HandbookChaptersOneToFiveTest.give(first, ScannerRegistry.SCANNER_UNIT);
                         first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
                         expect(
                                 helper,
@@ -359,6 +361,17 @@ public class M2SliceTest {
                                 helper,
                                 Terminals.act(first, terminal, RepairStation.REPAIR_TOTAL, new CompoundTag()),
                                 "repairing the hull");
+                        // The lava loop (#1667): the hopper fitted from its unit, a brick fused at the processor, and a
+                        // slab lined from the seat.
+                        PodComponents.install(
+                                mole, ComponentItems.mint(server, ComponentTrack.SPOIL_HOPPER, 1, charter));
+                        TerminalEvents.ACTED
+                                .invoker()
+                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
+                        PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
+                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                        poll(mole);
+                        first.stopRiding();
                         // The descent starts in the surface band of the campaign level and passes into layer 1
                         // in place.
                         director.teleportTo(

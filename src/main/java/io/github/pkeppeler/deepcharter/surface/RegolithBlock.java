@@ -10,7 +10,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-/** Loose regolith (#836): falls like sand, but a pod in the landing cell refuses the block, which spills as an item. */
+/**
+ * Loose regolith of any colour (#836, #1588), registered by {@code SurfaceBlocks}. It falls like sand, but a pod in the
+ * landing cell refuses the block, which spills as an item.
+ */
 final class RegolithBlock extends ColoredFallingBlock {
     RegolithBlock(ColorRGBA dustColor, BlockBehaviour.Properties properties) {
         super(dustColor, properties);

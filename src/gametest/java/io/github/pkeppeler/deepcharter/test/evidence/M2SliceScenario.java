@@ -314,9 +314,8 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void starterItems() {
-            say(
-                    "2. Handbook chapter 1. SHORTCUT: a stalk, a crafting table, stone tools, scrap, charcoal, iron, a torch"
-                            + " and a scanner unit are handed over, not gathered.");
+            say("2. Handbook chapter 1. SHORTCUT: a stalk, a crafting table, stone tools, scrap, charcoal, iron and a"
+                    + " torch are handed over, not gathered.");
             onServer(server -> {
                 ServerPlayer real = real(server);
                 stash(real, new ItemStack(HandbookChaptersOneToFiveTest.ours("fungal_stalk"), 4));
@@ -326,7 +325,6 @@ public class M2SliceScenario extends EvidenceScenario {
                 stash(real, new ItemStack(Items.CHARCOAL));
                 stash(real, new ItemStack(Items.IRON_INGOT, 3));
                 stash(real, new ItemStack(Items.TORCH));
-                stash(real, new ItemStack(ScannerRegistry.SCANNER_UNIT));
                 return null;
             });
             awaitServer(server -> chapterDone(server, "welcome"));
@@ -678,12 +676,14 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void fitScannerBuyLights() {
-            say("8. Handbook chapters 5 and 6. SHORTCUT: $400 is granted. The scanner unit is used on the Mole,"
-                    + " and the lights are bought on the real upgrade screen.");
+            say("8. Handbook chapters 5 and 6. SHORTCUT: $400 and a scanner unit are handed over. The unit is used on"
+                    + " the Mole, and the lights are bought on the real upgrade screen.");
             onServer(server -> {
                 Charters.deposit(server, charter.get(), 400);
+                stash(real(server), new ItemStack(ScannerRegistry.SCANNER_UNIT));
                 return null;
             });
+            awaitServer(server -> directiveDone(server, "welcome/craft_scanner"));
             BlockPos terminal = TestColony.anchor(site.colony(), ColonyAnchor.UPGRADE_TERMINAL);
             openTerminal(pad(0, VIEW_DZ), terminal, UpgradeScreen.class);
             UpgradeScreen screen = ctx.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));

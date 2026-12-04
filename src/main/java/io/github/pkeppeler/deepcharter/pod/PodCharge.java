@@ -372,7 +372,7 @@ public final class PodCharge {
             }
             double share = reachShare(volume, pod.getBoundingBox(), fuse.reach());
             if (share > 0) {
-                pod.damageHull((float) (fuse.damage() * share));
+                HullLosses.take(pod, HullCause.CHARGE, (float) (fuse.damage() * share));
             }
         }
         List<BlockPos> cells = clearRock ? cleared(level, new LoadedBlocks(level), fuse) : List.of();

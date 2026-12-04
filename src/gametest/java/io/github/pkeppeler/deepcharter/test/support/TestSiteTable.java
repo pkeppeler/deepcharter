@@ -157,6 +157,11 @@ final class TestSiteTable {
         claim("HandBreakTest", 2, 7816, 10633, 7695, 7705);
         claim("HandBreakTest", 3, 7836, 10416, 7695, 7705);
 
+        claim("HandDepthTest", 1, 41296, 41307, 41295, 41305);
+        claim("HandDepthTest", 1, 41396, 41407, 41295, 41305);
+        claim("HandDepthTest", 1, 41496, 41507, 41295, 41305);
+        claim("HandDepthTest", 1, 41596, 41607, 41295, 41305);
+
         row("HandChargeTest", 1, 8519, 8569, 64, 10, 5375, 5425);
 
         claim("HandbookChaptersSixToNineTest", 0, 7200, 7215, 7200, 7215);
@@ -176,7 +181,8 @@ final class TestSiteTable {
         claim("LamplessFigureTest", 0, 6000, 6015, 6576, 6591);
         claim("LamplessFigureTest", 1, 3760, 3775, 3616, 3695);
 
-        row("LavaBoreTest", 1, 40006, 40009, 32, 3, 41606, 41609);
+        // 100 bores: the measurement run (DEEPCHARTER_LAVA_BORES=100) as mechanics.md records it, not only the smoke 3.
+        row("LavaBoreTest", 1, 40006, 40009, 32, 100, 41606, 41609);
 
         claim("LayerConceptsTest", 1, 3007, 3112, 3007, 3029);
         claim("LayerConceptsTest", 2, 3135, 3240, 3007, 3029);
@@ -370,6 +376,9 @@ final class TestSiteTable {
         claim("PodAttachmentTest", 1, 1998, 2002, 1998, 2002);
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);
 
+        claim("PodCoatTest", 1, 1898, 1902, 1898, 1902);
+        claim("PodCoatTest", 2, 1898, 1902, 1898, 1902);
+
         claim("PodBraceTest", 1, 4095, 4105, 3795, 3805);
 
         // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
@@ -507,6 +516,8 @@ final class TestSiteTable {
         claim("RetainedTest", 0, 6336, 6399, 6592, 6607);
         claim("RetainedTest", 0, 6336, 6399, 6784, 6799);
 
+        claim("RescueTugTest", 1, 26999, 27013, 26999, 27013);
+
         claim("RoomCarverSendTest", 1, 26403, 26411, 26403, 26411);
         claim("RoomCarverSendTest", 1, 26803, 26811, 26803, 26811);
         claim("RoomCarverSendTest", 2, 26601, 26615, 26601, 26615);
@@ -587,6 +598,7 @@ final class TestSiteTable {
         row("TowingTest", 1, 15299, 15341, 100, 5, 15007, 15019);
         claim("TowingTest", 1, 15149, 15269, 15007, 15019);
         row("TowingTest", 1, 15294, 15328, 128, 3, 15102, 15120);
+        claim("TowingTest", 1, 15358, 15392, 15102, 15120);
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowRescueHintTest", 2, 120000, 120335, 120000, 120015);
@@ -631,6 +643,7 @@ final class TestSiteTable {
         exempt("HandbookChaptersOneToFiveTest", spawn);
         exempt("LayerAtmosphereTest", spawn);
         exempt("PencilPathsTest", spawn);
+        exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
         String structure =
                 "stages at its own GameTest structure, which the runner places at a different spot of the world per run";

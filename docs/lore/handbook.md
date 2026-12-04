@@ -41,9 +41,9 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 1. Welcome to Prosperity (bootstrap crafting)
 
-> Prosperity has been a little quiet lately, so you'll start the way our founders did: with your own two hands. Gather wood and stone, make yourself some tools, and dig up the iron and copper you'll need for repairs. Everything you craft is yours to keep. Nothing builds character like a fresh start!
+> Prosperity has been a little quiet lately, so you'll start the way our founders did: by signing on. Found a charter at the contract terminal, or apply to join one, and your crew's progress is filed together. Then make do with your own two hands. Gather wood and stone, make yourself some tools, and dig up the iron and copper you'll need for repairs. Everything you craft is yours to keep. Nothing builds character like a fresh start!
 >
-> *Directives (draft):* Gather wood. · Craft a crafting table. · Craft stone tools. · Mine iron ore. · Smelt iron.
+> *Directives (draft):* Sign on with a charter. · Gather wood. · Craft a crafting table. · Craft stone tools. · Mine iron ore. · Smelt iron.
 >
 > *Margin:* Every terminal in town went dark tonight except the contract terminal. Think about that. —R.
 
@@ -85,9 +85,9 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 6. Seeing Below (the scanner)
 
-> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners.
+> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind.
 >
-> *Directives (draft):* Install a scanner. · Find ore with the scanner.
+> *Directives (draft):* Craft a scanner unit from iron, copper and redstone. · Install a scanner. · Find ore with the scanner.
 >
 > *Margin:* If a shape on the scanner moves, it isn't ore. —R.
 

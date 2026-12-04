@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -109,6 +110,20 @@ public final class ScanSlice {
 
     public int tier() {
         return tier;
+    }
+
+    /**
+     * Whether {@code other} reads the same as this slice: the same tier, place, facing, cells and block states. A
+     * rescan of rock that has not changed is such a slice, so a picture drawn from this one still shows it (#1507).
+     */
+    public boolean sameReading(ScanSlice other) {
+        return other == this
+                || (tier == other.tier
+                        && area.equals(other.area)
+                        && origin.equals(other.origin)
+                        && facing == other.facing
+                        && Arrays.equals(cells, other.cells)
+                        && Arrays.equals(states, other.states));
     }
 
     public ScanArea area() {

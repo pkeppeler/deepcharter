@@ -52,6 +52,10 @@ The hangar holds the founding pod, dark until your charter repairs it.
 
 A pod is a vehicle with seats. It drives on treads, lifts on a rotor and drills down and sideways, never up. A cockpit ribbon runs along the top of your view: a bar each for fuel, hull, cargo, depth and heat, the altimeter in the middle and four warning lamps at the end, with the scanner hung from its right end. Any warning, such as a burning hull, is written under the scanner. The ribbon follows your GUI Scale setting. The rotor folds flat when the pod is parked, the pilot sits in the canopy, and the paint comes from your charter, so a crew's pods match. The founding pod is the Mole, a machine 2 blocks wide and 3 tall, and wrecks you find deeper down include the Prospector, a second body with its own look.
 
+![Two Moles and a Prospector of one charter parked side by side, each in its own paint](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/pod-paint.png?raw=true)
+
+Each pod wears its own paint, so a crew tells its pods apart. A new pod gets one of six; repaint it at the hangar console (the first coat is free, then $25). Every pod terminal names the paint beside the pod's serial, with a swatch of it.
+
 ### 3. Drilling and fuel
 
 ![A pod drills down through three slabs of stone](https://github.com/pkeppeler/deepcharter/blob/pr-media/readme/drilling.gif?raw=true)

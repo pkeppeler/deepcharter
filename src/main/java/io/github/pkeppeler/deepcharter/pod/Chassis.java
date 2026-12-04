@@ -19,11 +19,29 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     // 2.9 x 2.9 so that a 3 x 3 bore clears it. The pilot's seat, then the navigator's.
     public static final Chassis PROSPECTOR = new Chassis("prospector", 2, 3, 2.9f, 2.9f);
 
-    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR);
+    /**
+     * The rescue tug (#1627, ADR 0129): one seat and no drill, sold at the hangar console to tow a wreck home. Of all
+     * the parts it takes only a fuel tank, up to tier 3 ({@link #takes}). Its model is one block wide and two long; its
+     * hitbox is square, as every entity's is (an entity's box does not turn with it), 0.95 a side so it fits every
+     * bore, and 1.9 tall for one seated pilot.
+     */
+    public static final Chassis TUG = new Chassis("tug", 1, 3, 0.95f, 1.9f);
 
-    /** Every chassis the game ships: the ones with a look, a hangar price and a place in the handbook. A test mod may register more in {@link PodRegistry}. */
+    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR);
+    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, TUG);
+
+    /**
+     * Every working chassis the game ships: the ones with a hangar price and a place in the handbook. The rescue tug
+     * is not one; {@link #drawn()} adds it. A test mod may register more in {@link PodRegistry}.
+     */
+    // test-seam: the working chassis every per-chassis test walks; the game itself draws drawn(), which adds the tug
     public static List<Chassis> all() {
         return SHIPPED;
+    }
+
+    /** Every chassis the game draws: {@link #all()} and the rescue tug. Each has a look file and a model. */
+    public static List<Chassis> drawn() {
+        return DRAWN;
     }
 
     /** The shipped chassis with the smallest cap that works a part of {@code tier} in full, if any does. */
@@ -50,6 +68,18 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
             throw new IllegalArgumentException(
                     "a chassis needs a width and a height above 0: " + id + " " + width + " x " + height);
         }
+    }
+
+    /** True for the rescue tug, which tows a wreck home and does nothing else. */
+    public boolean isTug() {
+        return equals(TUG);
+    }
+
+    /**
+     * Whether a part of {@code track} can be fitted: any track, except on the rescue tug, which takes a fuel tank only.
+     */
+    public boolean takes(ComponentTrack track) {
+        return !isTug() || track == ComponentTrack.FUEL_TANK;
     }
 
     /** Blocks across the bore, on both horizontal axes: the smallest square of whole blocks that clears the hitbox. */

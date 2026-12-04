@@ -81,13 +81,14 @@ public class PodSeatsClientTest implements FabricClientGameTest {
      */
     private static final Map<Chassis, List<Vec3>> SEATS = Map.of(
             Chassis.MOLE, List.of(new Vec3(0, 0.75625, -0.5625)),
-            Chassis.PROSPECTOR, List.of(new Vec3(0.46875, 0.75625, -0.625), new Vec3(-0.46875, 0.75625, -0.625)));
+            Chassis.PROSPECTOR, List.of(new Vec3(0.46875, 0.75625, -0.625), new Vec3(-0.46875, 0.75625, -0.625)),
+            Chassis.TUG, List.of(new Vec3(0, 0.75625, -0.375)));
 
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-            for (Chassis chassis : Chassis.all()) {
+            for (Chassis chassis : Chassis.drawn()) {
                 seatAndCheck(context, singleplayer, chassis);
             }
         }
@@ -230,9 +231,10 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                     model(pod, rider.position().add(0, HEAD_BOTTOM, 0)),
                     model(pod, rider.position().add(0, HEAD_TOP, 0)),
                     HEAD_HALF_WIDTH);
-            // The head is in the window band, so the pilot shows through the windows and not over the roof.
+            // The head is in the window band, so the pilot shows through the windows and not over the roof. The tug's
+            // tub is open (#1627): its pilot's head rises over the windscreen, as a rider's does in a boat.
             require(
-                    head[1] >= windows[1] && head[4] <= windows[4],
+                    chassis.isTug() || (head[1] >= windows[1] && head[4] <= windows[4]),
                     who + "'s head spans y " + head[1] + " to " + head[4] + ", not inside the window band " + windows[1]
                             + " to " + windows[4]);
             Vec3 hips = model(pod, rider.position().add(0, BODY_BOTTOM, 0));
@@ -262,7 +264,11 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                         who + "'s eye " + eye + " is within " + NEAR_CLEARANCE + " blocks of a cube of the bone "
                                 + cube.bone().name() + ": " + show(cube.box()));
             }
-            // Each rider looking ahead, and at the cutter, has a pane first in the way.
+            // Each rider looking ahead, and at the cutter, has a pane first in the way. The tug has no cutter, and its
+            // pilot looks over the windscreen.
+            if (chassis.isTug()) {
+                continue;
+            }
             Vec3 cutter = centre(geo.restBounds(bone -> GeoMeasure.inCutter(geo, bone, "tricone")));
             for (Vec3 target : List.of(eye.add(0, 0, -1), cutter)) {
                 GeoModel.RestCube first = firstHit(cab, eye, target.subtract(eye));

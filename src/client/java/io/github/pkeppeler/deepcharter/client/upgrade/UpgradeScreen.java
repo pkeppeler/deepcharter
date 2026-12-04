@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.upgrade;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import io.github.pkeppeler.deepcharter.upgrade.TrackOffer;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
@@ -30,6 +32,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -133,6 +136,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         PodSwitch.add(
                 font,
                 view,
+                title.getString().toUpperCase(Locale.ROOT),
+                contentLeft(MARGIN),
                 contentRight(MARGIN),
                 contentTop(MARGIN),
                 this::addRenderableWidget,
@@ -145,12 +150,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         texts = new ArrayList<>();
         int trackWidth = Math.max(TRACK_WIDTH, widestTrackLabel() + LABEL_ROOM);
         // A list that scrolls takes its bar between the tracks and the tiers (#1616), BAR_GAP from each, so the tiers
-        // give up only what the bar needs past the column gap.
+        // give up only what the bar needs past the column gap. The column's lines glow past their x, so the column
+        // starts that much further on and its drawn text, not only its buttons, clears the bar by BAR_GAP (#1791).
         int barX = left + trackWidth + BAR_GAP;
         int tierX = scroll.scrolls()
                 ? Math.max(
                         left + trackWidth + COLUMN_GAP,
-                        barX + CrtTuning.current().scrollBarWidth() + BAR_GAP)
+                        barX + CrtTuning.current().scrollBarWidth() + BAR_GAP + CrtDraw.GLOW_REACH)
                 : left + trackWidth + COLUMN_GAP;
         int tierWidth = Math.min(contentRight(MARGIN) - tierX, TIER_MAX_WIDTH);
         Optional<UpgradeView.Pod> shownPod = upgrade().flatMap(UpgradeView::pod);
@@ -176,16 +182,22 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             return;
         }
         UpgradeView.Pod pod = shownPod.get();
+        if (!TrackOffer.of(pod, selected).takes()) {
+            // A rescue tug takes a fuel tank only (#1627): its screen opens on the tank.
+            selected = ComponentTrack.FUEL_TANK;
+        }
         int shownTracks = Math.min(visible, ComponentTrack.values().length - scroll.first());
         scroll.placeBar(barX, listTop(), listTop() + shownTracks * PITCH - rowGap);
         for (UpgradeView.Slot slot : pod.slots()) {
             ComponentTrack track = slot.track();
-            Component label =
-                    Component.translatable("screen.deepcharter.upgrade.track", trackName(track), slot.installed());
+            // A track the pod cannot take (every part but the tank on a rescue tug, #1627) shows no tier: "DRILL  --".
+            Component label = TrackOffer.of(pod, track).takes()
+                    ? Component.translatable("screen.deepcharter.upgrade.track", trackName(track), slot.installed())
+                    : Component.translatable("screen.deepcharter.upgrade.track.not_taken", trackName(track));
             if (track.ordinal() < scroll.first() || track.ordinal() >= scroll.first() + visible) {
                 continue;
             }
-            addRenderableWidget(scroll.shown(new CrtButton(
+            CrtButton trackButton = addRenderableWidget(scroll.shown(new CrtButton(
                             left,
                             listTop() + (track.ordinal() - scroll.first()) * PITCH,
                             trackWidth,
@@ -193,6 +205,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             label,
                             pressed -> select(track))
                     .marked(track == selected)));
+            // It is dimmed too: it can never be chosen.
+            trackButton.active = TrackOffer.of(pod, track).takes();
         }
         TrackOffer offer = TrackOffer.of(pod, selected);
         Column column = column(offer, tierWidth);
@@ -254,6 +268,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 lines, rowsTop, rowsTop + rows * PITCH + note(offer.track()).size() * font.lineHeight);
     }
 
+    /**
+     * Why a tier past the pod's cap is not for sale: the chassis that takes it, or none yet; {@code wording} "_short".
+     */
+    private static Component refusal(Optional<Chassis> needs, String wording) {
+        return needs.<Component>map(chassis -> Component.translatable(
+                        "screen.deepcharter.upgrade.over_cap.needs" + wording,
+                        TierRefusal.chassisName(chassis).getString().toUpperCase(Locale.ROOT)))
+                .orElseGet(() -> Component.translatable("screen.deepcharter.upgrade.over_cap.none" + wording));
+    }
+
     /** A tier row's label, and what its tooltip adds when the row is too narrow for all of it. */
     private record Row(Component label, Optional<Component> tip) {}
 
@@ -295,34 +319,40 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                     wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
                 }
             }
-            case OVER_CAP ->
+            case OVER_CAP -> {
+                // The price comes before the refusal, so a tier past the pod's cap still says what it will cost
+                // (#1507); a row too narrow takes the short refusal, and at last the unpriced one.
+                Optional<Chassis> needs = Chassis.smallestTaking(tier);
+                for (String wording : List.of("", "_short")) {
+                    wordings.add(Component.translatable(
+                            "screen.deepcharter.upgrade.over_cap", tier, price, refusal(needs, wording)));
+                }
                 wordings.add(Component.translatable(
-                        "screen.deepcharter.upgrade.over_cap",
-                        tier,
-                        Chassis.smallestTaking(tier)
-                                .map(chassis -> Component.translatable(
-                                        "screen.deepcharter.upgrade.over_cap.needs",
-                                        TierRefusal.chassisName(chassis)
-                                                .getString()
-                                                .toUpperCase(Locale.ROOT)))
-                                .orElseGet(() -> Component.translatable("screen.deepcharter.upgrade.over_cap.none"))));
+                        "screen.deepcharter.upgrade.over_cap.unpriced", tier, refusal(needs, "")));
+            }
         }
-        // An over-cap row lifts nothing in this pod, so it says no lift.
-        if (offer.track() != ComponentTrack.ENGINE || shown.state() == TrackOffer.Row.State.OVER_CAP) {
+        // An engine row says what it lifts and a tank row what it holds, in this pod: a rescue tug's tank holds its own
+        // share (#1627). An over-cap row works nothing in this pod, so it says neither.
+        boolean engine = offer.track() == ComponentTrack.ENGINE;
+        boolean tank = offer.track() == ComponentTrack.FUEL_TANK;
+        if (!(engine || tank) || shown.state() == TrackOffer.Row.State.OVER_CAP) {
             return new Row(fitting(wordings, tierWidth), joined(tips));
         }
-        String lift = PodLoad.shownEngineLift(Math.min(tier, offer.cap()));
-        List<Component> withLift = new ArrayList<>();
+        String amount = engine
+                ? PodLoad.shownEngineLift(Math.min(tier, offer.cap()))
+                : UpgradeStat.TANK.written(tier, offer.tankScale()).getString();
+        String extra = engine ? "screen.deepcharter.upgrade.lifts" : "screen.deepcharter.upgrade.holds";
+        List<Component> withAmount = new ArrayList<>();
         for (Component wording : wordings) {
-            withLift.add(wording.copy().append(Component.translatable("screen.deepcharter.upgrade.lifts", lift)));
+            withAmount.add(wording.copy().append(Component.translatable(extra, amount)));
         }
-        Optional<Component> roomy = withLift.stream()
+        Optional<Component> roomy = withAmount.stream()
                 .filter(wording -> CrtText.width(font, wording.getString()) <= tierWidth - LABEL_ROOM)
                 .findFirst();
         if (roomy.isPresent()) {
             return new Row(roomy.get(), joined(tips));
         }
-        tips.add(Component.translatable("screen.deepcharter.upgrade.lifts.tip", lift));
+        tips.add(Component.translatable(extra + ".tip", amount));
         return new Row(fitting(wordings, tierWidth), joined(tips));
     }
 
@@ -371,6 +401,16 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return scroll.mouseScrolled(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /**
+     * The left edge of the right column's drawn lines, halo included, as the last layout placed them; empty when it
+     * placed none. The halo is {@link CrtDraw#GLOW_REACH}, the reach {@link CrtDraw#glowText} draws it with.
+     */
+    // test-seam: the layout test holds the column's text clear of the track list's scroll bar (#1791), and the lines
+    // are drawn, not widgets a test can find
+    public OptionalInt columnTextLeft() {
+        return texts.stream().mapToInt(text -> text.x() - CrtDraw.GLOW_REACH).min();
     }
 
     @Override
@@ -423,7 +463,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         CrtDraw.header(
                 graphics,
                 font,
-                title.getString().toUpperCase(Locale.ROOT),
+                PodSwitch.title(
+                        font,
+                        view,
+                        title.getString().toUpperCase(Locale.ROOT),
+                        contentLeft(MARGIN),
+                        contentRight(MARGIN)),
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
@@ -447,7 +492,10 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         if (!Language.getInstance().has(key)) {
             return List.of();
         }
-        return List.of(Component.translatable(key).getString().split("\n"));
+        // A note may name the scanner's full view key, as bound (#1507); the other notes take no argument.
+        String viewKey =
+                ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
+        return List.of(Component.translatable(key, viewKey).getString().split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */

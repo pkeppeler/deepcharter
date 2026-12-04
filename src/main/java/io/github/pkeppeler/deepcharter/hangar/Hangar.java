@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
@@ -13,6 +14,8 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -31,6 +34,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -59,6 +63,13 @@ public final class Hangar {
     private static final BlockPos CONSOLE_OFFSET = new BlockPos(5, 0, -3);
     /** The write-offs are checked this often, in ticks: a second. */
     private static final int WRITE_OFF_CHECK_TICKS = 20;
+    /**
+     * Blocks past the bay's places that still count as the bay, for a tug coming home: the places are that far from the
+     * anchor at most.
+     */
+    private static final double BAY_EDGE = 1.5;
+    /** Blocks above or below the bay's floor a tug may stand and count as in the bay. */
+    private static final double BAY_HEIGHT = 2.0;
 
     private static final Identifier AFTER_UNLOADS =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_after_unloads");
@@ -70,6 +81,7 @@ public final class Hangar {
         TerminalEvents.REPAIRED.register(Hangar::onRepaired);
         ServerEntityEvents.ENTITY_LOAD.register(Hangar::onLoad);
         PodEvents.REGISTERED.register(Hangar::onRegistered);
+        PodEvents.AFTER_TICK.register(Hangar::watchTug);
         WreckEvents.WRECKED.register(pod -> markWrecked(pod, true));
         WreckEvents.RESTORED.register(Hangar::onRestored);
         // Last: a removal listener that throws then leaves the place held.
@@ -122,7 +134,10 @@ public final class Hangar {
         if (reason != Entity.RemovalReason.KILLED && reason != Entity.RemovalReason.DISCARDED) {
             return;
         }
-        HangarData.readable(level.getServer()).ifPresent(data -> data.release(pod.getUUID()));
+        HangarData.readable(level.getServer()).ifPresent(data -> {
+            data.release(pod.getUUID());
+            data.releaseTug(pod.getUUID());
+        });
     }
 
     /** Records on the pod's Mole place, if it holds one, whether the pod is a wreck. Never throws. */
@@ -230,6 +245,72 @@ public final class Hangar {
     }
 
     /**
+     * After each tick of a rescue tug (#1627, ADR 0129): a tug out of the bay is marked launched, and a launched tug
+     * back on the bay's floor docks. Docking uses it up: its pilot steps out, what it carries drops in the bay, the
+     * wreck it tows comes off the cable in reach of the console, to restore or scrap, and the tug is gone at the end of
+     * the tick. A tug the player has not yet taken out of the bay stays. Never throws.
+     */
+    private static void watchTug(PodEntity pod) {
+        if (!pod.chassis().isTug()
+                || pod.isRemoved()
+                || !(pod.level() instanceof ServerLevel level)
+                || PodTowing.isTowed(pod)) {
+            return;
+        }
+        MinecraftServer server = level.getServer();
+        Optional<BlockPos> anchor = Colony.anchor(server, ColonyAnchor.HANGAR);
+        if (anchor.isEmpty()) {
+            return;
+        }
+        if (!inBay(level, server, anchor.get(), pod)) {
+            PodTug.markLaunched(pod);
+            return;
+        }
+        if (!PodTug.launched(pod) || !pod.onGround()) {
+            return;
+        }
+        // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
+        boolean towing = !PodTowing.towed(pod).isEmpty();
+        List<Entity> crew = List.copyOf(pod.getPassengers());
+        pod.ejectPassengers();
+        PodTug.retire(pod);
+        for (Entity member : crew) {
+            if (member instanceof ServerPlayer player) {
+                // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty
+                player.sendOverlayMessage(Component.translatable(
+                        towing ? "deepcharter.hangar.tug_docked" : "deepcharter.hangar.tug_docked_empty"));
+            }
+        }
+    }
+
+    /**
+     * The farthest, in blocks, that a wreck on the cable of a docking tug can be from the console: the bay's edge, the
+     * console's place beside the anchor and the cable's reach. {@code RescueTugHangarTest} holds it within {@link
+     * HangarTuning#wreckRadius}, so a docked tug always leaves its wreck where the console restores it.
+     */
+    // test-seam: the docking bound RescueTugHangarTest holds within the console's restore radius
+    public static double farthestDockedWreck() {
+        return HangarTuning.DEFAULT.bayRadius()
+                + BAY_EDGE
+                + Math.hypot(CONSOLE_OFFSET.getX(), CONSOLE_OFFSET.getZ())
+                + PodTowing.reachBlocks()
+                + 1;
+    }
+
+    /**
+     * True when the pod stands in the bay: in the overworld, within the bay's radius of the anchor and near its floor.
+     */
+    private static boolean inBay(ServerLevel level, MinecraftServer server, BlockPos anchor, PodEntity pod) {
+        Vec3 floor = Vec3.atBottomCenterOf(anchor);
+        double dx = pod.getX() - floor.x;
+        double dz = pod.getZ() - floor.z;
+        double reach = HangarTuning.DEFAULT.bayRadius() + BAY_EDGE;
+        return level == server.overworld()
+                && dx * dx + dz * dz <= reach * reach
+                && Math.abs(pod.getY() - floor.y) <= BAY_HEIGHT;
+    }
+
+    /**
      * A free place in the bay for a new pod of {@code chassis}, the nearest to the anchor first; empty when the bay is full. The
      * places are a bore width and {@link HangarTuning#slotGap()} apart, as many as fit within {@link HangarTuning#bayRadius()} of the anchor, and
      * a place is free when a pod's box fits there clear of blocks and of other pods.
@@ -286,6 +367,10 @@ public final class Hangar {
      * that is never added (a refused purchase) is never counted.
      */
     private static void onRegistered(PodEntity pod, CharterId owner) {
+        // A tug is used up when it docks: it is no pod of the charter's to count (#1627).
+        if (pod.chassis().isTug()) {
+            return;
+        }
         // entity-query: asks only whether the pod in hand is in its level yet: a miss means "not added", and onLoad
         // records it when it is
         if (pod.level() instanceof ServerLevel level && level.getEntity(pod.getUUID()) == pod) {
@@ -294,7 +379,7 @@ public final class Hangar {
     }
 
     private static void onLoad(Entity entity, ServerLevel level) {
-        if (!(entity instanceof PodEntity pod)) {
+        if (!(entity instanceof PodEntity pod) || pod.chassis().isTug()) {
             return;
         }
         Optional<HangarData> data = HangarData.readable(level.getServer());

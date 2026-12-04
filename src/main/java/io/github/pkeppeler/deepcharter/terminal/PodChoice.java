@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.terminal;
 
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.netty.buffer.ByteBuf;
 import java.util.List;
 import java.util.Optional;
@@ -23,10 +25,25 @@ public record PodChoice(List<Option> pods, Optional<UUID> selected) {
      * One pod on offer.
      *
      * @param serial its registration serial, or empty for an unowned pod, which has none
+     * @param paint  the paint it wears ({@link PodCoat#paintOf}), so the switch shows it beside the serial (#1601);
+     *               empty for an unowned pod, which wears none
      */
-    public record Option(UUID id, String serial) {
-        static final StreamCodec<ByteBuf, Option> STREAM_CODEC = StreamCodec.composite(
-                UUIDUtil.STREAM_CODEC, Option::id, ByteBufCodecs.STRING_UTF8, Option::serial, Option::new);
+    public record Option(UUID id, String serial, Optional<HullPaint> paint) {
+        public static final StreamCodec<ByteBuf, Option> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC,
+                Option::id,
+                ByteBufCodecs.STRING_UTF8,
+                Option::serial,
+                ByteBufCodecs.optional(HullPaint.STREAM_CODEC),
+                Option::paint,
+                Option::new);
+
+        /** Refuses, on the wire too, a paint on a pod with no serial: an unowned pod wears none. */
+        public Option {
+            if (serial.isEmpty() && paint.isPresent()) {
+                throw new IllegalArgumentException("an unowned pod wears no paint, got " + paint.get());
+            }
+        }
     }
 
     public static final StreamCodec<ByteBuf, PodChoice> STREAM_CODEC = StreamCodec.composite(

@@ -13,8 +13,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "m2-scanner-tiers": in layer 2, the same pod with no scanner (no map), then a tier 1 scanner (M1's
- * range), then a tier 2 scanner (a wider and deeper map that reaches the ore a tier 1 scanner misses).
+ * Evidence scenario "m2-scanner-tiers": in layer 2, the same pod with no scanner (no map), then a tier 1 scanner (13
+ * blocks across), then a tier 2 scanner (a wider and deeper map that reaches the ore a tier 1 scanner misses).
  */
 public class ScannerTiersScenario extends EvidenceScenario {
     private static final int FRAMES_PER_TIER = 12;
@@ -23,9 +23,9 @@ public class ScannerTiersScenario extends EvidenceScenario {
     private static final int TRANSMISSION_TICKS = 600;
 
     /** Ore at (ahead, up), near the pod and so inside every tier. */
-    private static final int[][] NEAR_ORE = {{6, -6}, {-10, -12}, {14, -20}};
-    /** Ore beyond a tier 1 scanner's 24 blocks sideways or 32 down, inside tier 2's 36 and 48 (the shot crops a few cells off the right edge). */
-    private static final int[][] FAR_ORE = {{26, -8}, {-31, -22}, {20, -42}, {-28, -45}};
+    private static final int[][] NEAR_ORE = {{3, -3}, {-4, -6}, {5, -7}};
+    /** Ore beyond a tier 1 scanner's 6 blocks sideways or 8 down, inside tier 2's 24 and 32 (#1507). */
+    private static final int[][] FAR_ORE = {{12, -5}, {-18, -14}, {10, -25}, {-20, -28}};
 
     @Override
     protected String name() {

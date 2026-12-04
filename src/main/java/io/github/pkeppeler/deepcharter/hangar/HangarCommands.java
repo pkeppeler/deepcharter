@@ -11,9 +11,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * {@code /deepcharter hangar release <player>}: the operator's way out for a Mole place that nothing frees, such as a
- * pod lost in a way the hangar never saw. It frees the player's place and drops a filed write-off without a refund; the
- * pod, if it exists, stays as it is. A world's operator is trusted with it, as with every command at gamemaster level.
+ * {@code /deepcharter hangar release <player>}: the operator's way out for a Mole place or a rescue tug that nothing
+ * frees, such as a pod lost in a way the hangar never saw. It frees the player's place and drops a filed write-off
+ * without a refund; the pod, if it exists, stays as it is. A world's operator is trusted with it, as with every command
+ * at gamemaster level.
  */
 final class HangarCommands {
     private HangarCommands() {}
@@ -36,12 +37,15 @@ final class HangarCommands {
             return 0;
         }
         Optional<HangarData.Slot> held = data.get().slotOf(player.getUUID());
-        if (held.isEmpty()) {
+        Optional<HangarData.Tug> tug = data.get().tugOf(player.getUUID());
+        if (held.isEmpty() && tug.isEmpty()) {
             source.sendFailure(Component.translatable(
                     "commands.deepcharter.hangar.release.none", player.getName().getString()));
             return 0;
         }
-        data.get().release(held.get().pod());
+        held.ifPresent(slot -> data.get().release(slot.pod()));
+        // A rescue tug the hangar never saw leave (#1627) frees the player's one tug too.
+        tug.ifPresent(out -> data.get().releaseTug(out.pod()));
         source.sendSuccess(
                 () -> Component.translatable(
                         "commands.deepcharter.hangar.release.success",

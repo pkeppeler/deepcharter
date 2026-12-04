@@ -111,8 +111,11 @@ public class UpgradeOfferTest {
                 .nextLine()
                 .orElseThrow()
                 .getString();
+        // And its reach each way (#1507), which the cockpit window crops from tier 3.
         String depth = "TIER 2  SCAN DEPTH " + ScannerTuning.DEFAULT.area(1).down() + " -> "
-                + ScannerTuning.DEFAULT.area(2).down() + " M";
+                + ScannerTuning.DEFAULT.area(2).down() + " M, SCAN\u00a0WIDTH "
+                + ScannerTuning.DEFAULT.area(1).halfWidth()
+                + " -> " + ScannerTuning.DEFAULT.area(2).halfWidth() + " M";
         if (!scanner.equals(depth)) {
             throw failure(helper, "the scanner's gain should read '%s', got '%s'", depth, scanner);
         }
@@ -373,6 +376,6 @@ public class UpgradeOfferTest {
                         ? new UpgradeView.Slot(each, installed, effective)
                         : new UpgradeView.Slot(each, 0, 0))
                 .toList();
-        return new UpgradeView.Pod("MOLE-0001", cap, slots);
+        return new UpgradeView.Pod("MOLE-0001", cap, false, slots);
     }
 }

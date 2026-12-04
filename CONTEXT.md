@@ -99,6 +99,10 @@ _Avoid_: sub-layer
 The soft crust at a layer boundary, also called the breach crust. Any drill can pass, at a heavy cost. Crossing is a story event. A seam is not a breach.
 _Avoid_: barrier, wall, gate
 
+**Densestone**:
+The block in the layers that a plain drill refuses and no hand tool breaks; a charge or the best drill clears it. Its block id stays `deepcharter:company_rock` and the code keeps the `CompanyRock` names (#1607): renaming the id would need a data fixer for existing worlds (ADR 0059). ADRs before #1607 call it Company Rock.
+_Avoid_: Company Rock, hard rock
+
 **Ramp**:
 The stretch at the top of the first uncharted world, below the finale's seam, where drilling gets exponentially harder.
 _Avoid_: floor, bedrock

@@ -296,8 +296,6 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "seepage_bleeding",
                         "lining_dry",
                         "hard_landing",
-                        "lava_near",
-                        "lava_above",
                         "glaze_holding",
                         "glaze_spent",
                         "drifter_alarm",
@@ -309,7 +307,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             throw new AssertionError(
                     "The warnings that light the fourth lamp are the burning hull, overloaded, the glaze that holds or"
                             + " is spent, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, lava in or above the shaft, the hollows' alarm and loose ore in a pack: got "
+                            + " landing, the hollows' alarm and loose ore in a pack: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.slag", 0, 0), 0);
@@ -1606,8 +1604,6 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("seepage_bleeding"),
                 line("lining_dry"),
                 line("hard_landing"),
-                line("lava_near", 6),
-                line("lava_above", 6),
                 line("glaze_holding", 12),
                 line("glaze_spent"),
                 line("drifter_alarm", 30),
@@ -1618,7 +1614,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("slag", 12, 8),
                 line("slag_only", 12),
                 line("liner", 3),
-                line("lining", 5),
+                line("lining_lava", 24),
                 line("brace_working"),
                 line("soot", 11, 44, 44),
                 line("sprint", 100));
@@ -1632,6 +1628,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         for (PodStatusHud.Line note : notes) {
             cases.add(rowsOf(head, List.of(note)));
         }
+        // The lining shows one part at a time (#1673): the lava line stands for it among the notes, and the lid and the
+        // ring are fitted alone.
+        cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
+        cases.add(rowsOf(head, List.of(line("lining_ring", 24))));
         cases.add(rowsOf(
                 head,
                 Stream.concat(

@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -132,7 +134,7 @@ public final class SporeClouds {
                     || pod.getBoundingBox().distanceToSqr(cloud.center()) > radius * radius) {
                 continue;
             }
-            pod.damageHull(DrifterTuning.DEFAULT.hullPerTick());
+            HullLosses.take(pod, HullCause.SPORES, DrifterTuning.DEFAULT.hullPerTick());
             if (cloud.warned().add(pod.getUUID()) && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
                 pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.spores"));
             }

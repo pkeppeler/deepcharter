@@ -43,8 +43,11 @@ deepcharter.layer.cave_in_warn
 deepcharter.layer.grain_skates
 deepcharter.layer.grain_squeeze_foot
 deepcharter.layer.grain_squeeze_pod
-deepcharter.layer.pod_only.burning
-deepcharter.layer.pod_only.destroying
+deepcharter.layer.hand.slowed  1.9
+hint.deepcharter.beyond_every_drill
+hint.deepcharter.beyond_drill
+hint.deepcharter.too_hard_by_hand
+hint.deepcharter.pod_drill_only
 deepcharter.ore.company_rock_cutter_hot
 deepcharter.ore.company_rock_refused
 deepcharter.ore.gas_blast  180
@@ -52,6 +55,7 @@ deepcharter.pod.hard_landing  180
 
 # Pod
 deepcharter.fuel.launch_refused
+deepcharter.pod.lining.covered  2300 | 2300
 deepcharter.pod.lining.done  2300 | 2300
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing
@@ -63,6 +67,7 @@ deepcharter.pod.overloaded_load
 deepcharter.pod.overloaded_loose  @key.keyboard.right.control
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.not_yours
+deepcharter.pod.tug.no_drill
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
 deepcharter.pod.sonar.no_aim
@@ -143,6 +148,7 @@ message.deepcharter.repair.thrown_flare_drowned
 message.deepcharter.repair.wreck
 message.deepcharter.fuel.reserve_fitted
 message.deepcharter.fuel.reserve_not_yours
+message.deepcharter.fuel.reserve_tug
 message.deepcharter.fuel.reserve_unreadable
 
 # The suit
@@ -187,6 +193,12 @@ deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard
 deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
 deepcharter.hangar.refusal.move_too_many  15 | 24
 deepcharter.hangar.refusal.not_your_wreck  PROSPECTOR-0042
+deepcharter.hangar.refusal.paint_same  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt
+deepcharter.hangar.painted  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt | 2,500
+deepcharter.hangar.painted_free  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt
+deepcharter.hangar.tug_bought  TUG-0042 | 2,500
+deepcharter.hangar.tug_docked
+deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.assembled  MOLE | MOLE-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30

@@ -98,6 +98,9 @@ public final class UpgradeTerminal {
             }
             case Parked.Ours ours -> pod = ours.pod();
         }
+        if (!pod.chassis().takes(track)) {
+            return Optional.of(UpgradeRefusal.TUG_TANK_ONLY.message());
+        }
         if (PodComponents.registration(pod).isEmpty()) {
             // A part there would be void, and the refill would make the purchase a repair.
             return Optional.of(UpgradeRefusal.NOT_REGISTERED.message());
@@ -189,7 +192,9 @@ public final class UpgradeTerminal {
                         .map(PodComponents.Registration::serial)
                         .orElse("");
                 yield new UpgradeView(
-                        Optional.of(new UpgradeView.Pod(serial, pod.chassis().tierCap(), slots)), false);
+                        Optional.of(new UpgradeView.Pod(
+                                serial, pod.chassis().tierCap(), pod.chassis().isTug(), slots)),
+                        false);
             }
         };
     }

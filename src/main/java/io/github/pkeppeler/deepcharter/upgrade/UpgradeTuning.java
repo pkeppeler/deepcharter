@@ -180,10 +180,11 @@ public record UpgradeTuning(
         // the thermal tier that marks lava
         // (#300): priced with the other tier 2 parts, it takes two runs in layer 2 at most (EconomyAffordabilityTest),
         // and a Mole can fit it. Lights are the
-        // cheaper part, a quarter of the first guess.
+        // cheaper part, a quarter of the first guess. The scanner's value is its tier number: what each tier sees is
+        // ScannerTuning's areas (#1507). Tier 5 takes the standard ladder's next price.
         tracks.put(
                 ComponentTrack.SCANNER,
-                new Tiers(List.of(0f, 0.5f, 0.75f, 1f, 1.5f), List.of(0L, 0L, 500L, 1250L, 5000L)));
+                new Tiers(List.of(0f, 1f, 2f, 3f, 4f, 5f), List.of(0L, 0L, 500L, 1250L, 5000L, 25000L)));
         tracks.put(
                 ComponentTrack.LIGHTS, new Tiers(List.of(0f, 6f, 9f, 12f, 15f), List.of(0L, 0L, 375L, 1250L, 3750L)));
         // Invented (#313): the original keeps no stone. The hopper is SPEC section 7's "keep stone" upgrade, as a bay

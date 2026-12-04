@@ -5,6 +5,15 @@
   },
   "directives": [
     {
+      "id": "deepcharter:handbook/welcome/craft_scanner",
+      "text": {
+        "translate": "deepcharter.handbook.directive.welcome.craft_scanner"
+      },
+      "targets": [
+        { "item": "deepcharter:scanner_unit", "count": 1 }
+      ]
+    },
+    {
       "id": "deepcharter:handbook/seeing_below/install_scanner",
       "text": {
         "translate": "deepcharter.handbook.directive.seeing_below.install_scanner"

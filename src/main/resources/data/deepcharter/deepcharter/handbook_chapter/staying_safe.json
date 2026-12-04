@@ -11,6 +11,36 @@
       }
     },
     {
+      "id": "deepcharter:handbook/staying_safe/fit_hopper",
+      "text": {
+        "translate": "deepcharter.handbook.directive.staying_safe.fit_hopper"
+      },
+      "targets": [
+        {
+          "item": "deepcharter:spoil_hopper_unit",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "deepcharter:handbook/staying_safe/fuse_brick",
+      "text": {
+        "translate": "deepcharter.handbook.directive.staying_safe.fuse_brick"
+      },
+      "targets": [
+        {
+          "item": "deepcharter:slag_brick",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "deepcharter:handbook/staying_safe/line_slab",
+      "text": {
+        "translate": "deepcharter.handbook.directive.staying_safe.line_slab"
+      }
+    },
+    {
       "id": "deepcharter:handbook/staying_safe/reach_deep_claim",
       "text": {
         "translate": "deepcharter.handbook.directive.staying_safe.reach_deep_claim"

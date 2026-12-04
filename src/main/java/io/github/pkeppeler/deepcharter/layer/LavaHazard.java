@@ -1,5 +1,9 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -8,6 +12,9 @@ import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -25,6 +32,13 @@ public final class LavaHazard {
     private static final int TICKS_PER_SECOND = 20;
     /** How far past the pod's box a lava block still counts as touching it. */
     public static final double TOUCH_REACH = 0.01;
+
+    /**
+     * The read mark of the one-time line that points a rider at the handbook's lava pages the first time their hull
+     * burns (#1667).
+     */
+    public static final Identifier FIRST_BURN_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_lava_burn");
 
     private LavaHazard() {}
 
@@ -45,9 +59,14 @@ public final class LavaHazard {
         if (!touching) {
             return;
         }
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player) {
+                explainFirstBurn(player);
+            }
+        }
         float radiator = PodComponents.radiatorRatio(pod);
         float damage = PodHeatShield.absorb(pod, LayerTuning.DEFAULT.lavaHullPerSecond() / TICKS_PER_SECOND * radiator);
-        pod.damageHull(damage);
+        HullLosses.take(pod, HullCause.LAVA, damage);
         if (damage > 0f && pod.tickCount % LayerTuning.DEFAULT.lavaCueTicks() == 0) {
             pod.level()
                     .playSound(
@@ -58,6 +77,19 @@ public final class LavaHazard {
                             DeepSound.POD_HULL_BURNING.event(),
                             SoundSource.NEUTRAL);
         }
+    }
+
+    /**
+     * Tells a rider, once ever, why the hull burns and what holds lava off, in steps a player can take wherever they
+     * are in the handbook. Unreadable marks say nothing.
+     */
+    private static void explainFirstBurn(ServerPlayer player) {
+        if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_BURN_MARK)) {
+            return;
+        }
+        ReadMarks.mark(player, FIRST_BURN_MARK);
+        player.sendSystemMessage(Component.translatable(
+                "deepcharter.layer.first_lava_burn", Component.keybind("key.deepcharter.line_slab")));
     }
 
     /** A pilot seated in a working pod takes no damage from lava and none from {@code on_fire}, whatever lit it; everything else is vanilla's. */

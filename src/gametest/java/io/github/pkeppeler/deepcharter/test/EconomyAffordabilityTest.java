@@ -71,10 +71,12 @@ public class EconomyAffordabilityTest {
 
     private static final int RESTORE_RUNS_MAX = 6;
     /**
-     * Cicatrium sells for $1,500. What a run finds of it in the deepest zone is at most this share of the run's other income (it is
-     * about a fifth today). Half is room for a retune of the ore and still a stop for one that makes selling it the main income.
+     * Cicatrium is the dearest ore (#1445, user decision). What a layer 2 run finds of it in the deepest zone, sold, is
+     * at most this share of the run's other income (38% at $2,500, so a seller reaches that zone's bands up to a
+     * quarter sooner, accepted as the windfall's intent). Half is room for a retune and still a stop for a price that
+     * makes the rare find the reason to dig (mechanics.md, Ore prices and their order).
      */
-    private static final double CATALYST_SALE_SHARE = 0.5;
+    private static final double CICATRIUM_SALE_SHARE = 0.5;
     /**
      * A straight layer 1 shaft, paid in blasting charges, costs this many stock layer 1 runs at most: two at #509, three since the explosives became a
      * deliberate spend (#1458).
@@ -107,7 +109,11 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.BOLT, new Target(true, 0.02, 0.25)),
             // A layer 3 item (#1194), about a third of a Mole layer 2 run: a minute of suit that a trip below layer
             // 2 buys.
-            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.25, 0.5)));
+            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.25, 0.5)),
+            // The hand tool ladder below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down. The hand
+            // drill is about 5.5 Mole layer 2 runs, the rock drill about 28.
+            Map.entry(Consumable.HAND_DRILL, new Target(true, 4.5, 7)),
+            Map.entry(Consumable.ROCK_DRILL, new Target(true, 22, 34)));
 
     private static Run stockRunInLayerOne() {
         return EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0);
@@ -772,24 +778,49 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
+    /**
+     * #1445: Cicatrium sells for more than any other ore, and one find is worth at least the Prospector restore's
+     * money, so a crew that digs one up has a windfall to spend; but it is rare enough that its expected sale stays a
+     * minor share of a run's income.
+     */
     @GameTest
-    public void cicatriumFoundInTheOreIsNotAnIncomeStream(GameTestHelper helper) {
+    public void cicatriumIsTheDearestOreAndStillNotAnIncomeStream(GameTestHelper helper) {
         Zone deepest = Zone.load("prospectors_run");
         Run run = EarlyRunModel.layerTwoRun(deepest, EarlyRunModel.mole(2, 2, 2));
-        double sold = run.catalysts() * OreType.CICATRIUM.value();
+        double sold = run.cicatrium() * OreType.CICATRIUM.value();
         LOGGER.info(
-                "[economy] a layer 2 run in prospectors_run: {} Cicatrium, ${} if sold, against ${} of other ore",
-                run.catalysts(),
+                "[economy] a layer 2 run in prospectors_run: {} Cicatrium, ${} if sold, against ${} of other ore;"
+                        + " one find is worth {} such runs",
+                run.cicatrium(),
                 Math.round(sold),
-                Math.round(run.net()));
-        if (sold > CATALYST_SALE_SHARE * run.net()) {
+                Math.round(run.net()),
+                OreType.CICATRIUM.value() / run.net());
+        for (OreType ore : OreType.values()) {
+            if (ore != OreType.CICATRIUM && ore.value() >= OreType.CICATRIUM.value()) {
+                throw failure(
+                        helper,
+                        "%s sells for $%d, at or above Cicatrium's $%d: the user made Cicatrium the dearest ore",
+                        ore.itemId(),
+                        ore.value(),
+                        OreType.CICATRIUM.value());
+            }
+        }
+        long restore = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR).money();
+        if (OreType.CICATRIUM.value() < restore) {
+            throw failure(
+                    helper,
+                    "Cicatrium sells for $%d, under the Prospector restore's $%d: one find should pay for it",
+                    OreType.CICATRIUM.value(),
+                    restore);
+        }
+        if (sold > CICATRIUM_SALE_SHARE * run.net()) {
             throw failure(
                     helper,
                     "Cicatrium sells for $%d, so a run's %.3f of it is $%.0f, over %.0f%% of the $%.0f that its other ore nets",
                     OreType.CICATRIUM.value(),
-                    run.catalysts(),
+                    run.cicatrium(),
                     sold,
-                    CATALYST_SALE_SHARE * 100,
+                    CICATRIUM_SALE_SHARE * 100,
                     run.net());
         }
         helper.succeed();
@@ -849,6 +880,26 @@ public class EconomyAffordabilityTest {
                         target.minRuns(),
                         target.maxRuns());
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * (A) A hand drill costs at least twice the Mole's tier 3 pod drill, and the rock drill more than its tier 4: a
+     * hand going deeper is never the cheap way down (#1647).
+     */
+    @GameTest
+    public void theHandDrillsCostMoreThanThePodDrillsThatDoTheSameJob(GameTestHelper helper) {
+        long tierThree = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 3);
+        long tierFour = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 4);
+        if (Consumable.HAND_DRILL.price() < 2 * tierThree || Consumable.ROCK_DRILL.price() <= tierFour) {
+            throw failure(
+                    helper,
+                    "the hand drill costs $%d (tier 3 pod drill $%d) and the rock drill $%d (tier 4 $%d)",
+                    Consumable.HAND_DRILL.price(),
+                    tierThree,
+                    Consumable.ROCK_DRILL.price(),
+                    tierFour);
         }
         helper.succeed();
     }

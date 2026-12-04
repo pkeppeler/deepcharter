@@ -73,7 +73,6 @@ PodDumpClientTest 17
 PodEngineSoundClientTest 30
 PodGeckoLibClientTest 12
 PodHeatShieldClientTest 22
-PodLavaWatchClientTest 17
 PodLinerClientTest 11
 PodLiningClientTest 21
 PodLoadClientTest 23

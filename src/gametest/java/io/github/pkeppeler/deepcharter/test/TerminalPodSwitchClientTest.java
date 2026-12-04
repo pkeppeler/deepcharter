@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -39,6 +41,8 @@ import org.jspecify.annotations.Nullable;
  * one, which the pump fills, and a press moves the pump to the other: the switch and the tank line follow the server.
  */
 public class TerminalPodSwitchClientTest implements FabricClientGameTest {
+    /** The pod switch's label: a pod's name, then its place in the list ({@code MOLE-0001 PLUM  1/2 >}). */
+    private static final Pattern SWITCH = Pattern.compile(".+  \\d+/\\d+ >");
     /** Marks the test's pods, which burn no fuel while it waits, so the tank lines stay put. */
     private static final String FROZEN = "pod-switch-test-frozen";
 
@@ -48,12 +52,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
 
     /** The four terminals beside the two pods, and the pods' serials, the nearer first. */
     public record Scene(
-            BlockPos pump,
-            BlockPos station,
-            BlockPos upgrade,
-            BlockPos processor,
-            String nearSerial,
-            String farSerial) {}
+            BlockPos pump, BlockPos station, BlockPos upgrade, BlockPos processor, String nearName, String farName) {}
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -62,7 +61,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
             Scene scene = singleplayer.getServer().computeOnServer(TerminalPodSwitchClientTest::setUp);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
             ClientWait.screen(context, FuelPumpScreen.class);
-            String first = "POD " + scene.nearSerial() + "  1/2 >";
+            String first = scene.nearName() + "  1/2 >";
             awaitSwitch(context, first);
             ClientWait.until(
                     context,
@@ -72,7 +71,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
                     client -> tank(ClientSession.screen(client, FuelPumpScreen.class)));
 
             context.clickScreenButton(first);
-            awaitSwitch(context, "POD " + scene.farSerial() + "  2/2 >");
+            awaitSwitch(context, scene.farName() + "  2/2 >");
             ClientWait.until(
                     context,
                     "the tank line of the farther pod",
@@ -100,7 +99,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.station())));
             ClientWait.screen(context, RepairStationScreen.class);
-            awaitSwitch(context, "POD " + scene.farSerial() + "  2/2 >");
+            awaitSwitch(context, scene.farName() + "  2/2 >");
             context.setScreen(() -> null);
         }
     }
@@ -120,7 +119,8 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         return screen == null
                 ? Optional.empty()
                 : ClientChecks.buttons(screen).stream()
-                        .filter(button -> button.getMessage().getString().startsWith("POD "))
+                        .filter(button ->
+                                SWITCH.matcher(button.getMessage().getString()).matches())
                         .findFirst();
     }
 
@@ -160,7 +160,7 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         BlockPos station = terminal(server, TerminalTypes.REPAIR_STATION, at.relative(Direction.NORTH, 2));
         PodEntity near = pod(player, charter, 2, 20f);
         PodEntity far = pod(player, charter, 5, 80f);
-        return new Scene(pump, station, upgrade, processor, serial(near), serial(far));
+        return new Scene(pump, station, upgrade, processor, name(near), name(far));
     }
 
     /** Places a repaired terminal of {@code type} at {@code pos}. */
@@ -181,7 +181,9 @@ public class TerminalPodSwitchClientTest implements FabricClientGameTest {
         return pod;
     }
 
-    private static String serial(PodEntity pod) {
-        return PodComponents.registration(pod).orElseThrow().serial().toUpperCase(Locale.ROOT);
+    /** What the switch calls {@code pod}: its serial and its paint's name, which matches the paint's id. */
+    private static String name(PodEntity pod) {
+        return PodComponents.registration(pod).orElseThrow().serial().toUpperCase(Locale.ROOT) + " "
+                + PodCoat.paintOf(pod).orElseThrow().id().toUpperCase(Locale.ROOT);
     }
 }

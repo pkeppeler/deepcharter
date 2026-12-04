@@ -53,6 +53,9 @@ public enum UpgradeStat {
             tier -> UpgradeTuning.DEFAULT.ratio(ComponentTrack.RADIATOR, tier)),
     SCAN_DEPTH(ComponentTrack.SCANNER, Shown.CHANGE, Unit.METRES, tier ->
             (float) ScannerTuning.DEFAULT.area(tier).down()),
+    /** Blocks each side the scanner reaches (#1507): a tier the cockpit window crops shows its gain here. */
+    SCAN_WIDTH(ComponentTrack.SCANNER, Shown.CHANGE, Unit.METRES, tier ->
+            (float) ScannerTuning.DEFAULT.area(tier).halfWidth()),
     LIGHT(ComponentTrack.LIGHTS, Shown.CHANGE, Unit.PLAIN, tier ->
             (float) Math.round(UpgradeTuning.DEFAULT.value(ComponentTrack.LIGHTS, tier))),
     SIGNAL_REACH(
@@ -168,18 +171,30 @@ public enum UpgradeStat {
      * percent, to two places at most and with no trailing ".0".
      */
     public String figure(int tier) {
-        float number = value(tier).orElseThrow(() -> new IllegalArgumentException(name() + " has no part at tier 0"));
+        return figure(tier, 1f);
+    }
+
+    /**
+     * {@link #figure(int)} times {@code scale}: a rescue tug's tank holds a share of what the same part gives a Mole
+     * (#1627), and only the tank figure is ever scaled.
+     */
+    public String figure(int tier, float scale) {
+        float number =
+                scale * value(tier).orElseThrow(() -> new IllegalArgumentException(name() + " has no part at tier 0"));
         float scaled = unit == Unit.SHARE ? number * 100f : number;
         float rounded = Math.round(scaled * 100f) / 100f;
         return rounded == Math.rint(rounded) ? Long.toString((long) rounded) : Float.toString(rounded);
     }
 
-    /** What going from a part of {@code from} to one of {@code to} does to this figure, such as "TANK 13 -> 17 L". */
-    public Component gain(int from, int to) {
+    /**
+     * What going from a part of {@code from} to one of {@code to} does to this figure, such as "TANK 13 -> 17 L", with
+     * the figures times {@code scale}.
+     */
+    private Component gain(int from, int to, float scale) {
         Component phrase = Component.translatable(phraseKey());
         Optional<Float> before = value(from);
         if (before.isEmpty()) {
-            return Component.translatable("screen.deepcharter.upgrade.gain.new", phrase, written(to));
+            return Component.translatable("screen.deepcharter.upgrade.gain.new", phrase, written(to, scale));
         }
         if (shown == Shown.RISE) {
             float after = value(to).orElseThrow();
@@ -189,21 +204,26 @@ public enum UpgradeStat {
                     phrase,
                     Component.translatable(Unit.SHARE.key(), "+" + Math.round(rise * 100f)));
         }
-        Object start = unit.word ? figure(from) : written(from);
-        return Component.translatable("screen.deepcharter.upgrade.gain.change", phrase, start, written(to));
+        Object start = unit.word ? figure(from, scale) : written(from, scale);
+        return Component.translatable("screen.deepcharter.upgrade.gain.change", phrase, start, written(to, scale));
     }
 
-    /** The gains of every figure of {@code track} from a part of {@code from} to one of {@code to}, in one line. */
-    public static Component gains(ComponentTrack track, int from, int to) {
+    /**
+     * The gains of every figure of {@code track} from a part of {@code from} to one of {@code to}, in one line, the
+     * tank figure times {@code tankScale} (a rescue tug's share, else 1).
+     */
+    public static Component gains(ComponentTrack track, int from, int to, float tankScale) {
         MutableComponent line = Component.empty();
         List<UpgradeStat> stats = of(track);
         for (int i = 0; i < stats.size(); i++) {
-            line.append(i == 0 ? "" : ", ").append(stats.get(i).gain(from, to));
+            UpgradeStat stat = stats.get(i);
+            line.append(i == 0 ? "" : ", ").append(stat.gain(from, to, stat == TANK ? tankScale : 1f));
         }
         return line;
     }
 
-    private Component written(int tier) {
-        return Component.translatable(unitKey(), figure(tier));
+    /** The figure at {@code tier}, times {@code scale}, with its unit, such as "9.1 L". */
+    public Component written(int tier, float scale) {
+        return Component.translatable(unitKey(), figure(tier, scale));
     }
 }

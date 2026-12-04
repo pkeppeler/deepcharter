@@ -34,7 +34,9 @@
   "screen.deepcharter.terminal.offline": "TERMINAL OFFLINE. INSERT EVERY PART INTO ITS SLOT TO BRING IT BACK ONLINE.",
   "screen.deepcharter.terminal.offline_locked": "TERMINAL OFFLINE. REPAIR THE %s FIRST.",
   "screen.deepcharter.terminal.online": "TERMINAL ONLINE. WELCOME, CHARTER.",
-  "screen.deepcharter.terminal.pod": "POD %s",
-  "screen.deepcharter.terminal.pod_switch": "POD %s  %s/%s >",
-  "screen.deepcharter.terminal.pod_unregistered": "UNREGISTERED"
+  "screen.deepcharter.terminal.pod": "%s",
+  "screen.deepcharter.terminal.pod_switch": "%s  %s/%s >",
+  "screen.deepcharter.terminal.pod_switch_short": "%s >",
+  "screen.deepcharter.terminal.pod_unregistered": "POD UNREGISTERED",
+  "screen.deepcharter.terminal.pod_unpainted": "POD %s"
 }

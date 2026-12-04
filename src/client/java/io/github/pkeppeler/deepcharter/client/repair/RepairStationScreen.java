@@ -259,8 +259,13 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
             String name = new ItemStack(item).getHoverName().getString().toUpperCase(Locale.ROOT);
             Component label = consumable.perPurchase() > 1
                     ? Component.translatable(
-                            "screen.deepcharter.repair.buy_pack", name, consumable.perPurchase(), consumable.price())
-                    : Component.translatable("screen.deepcharter.repair.buy", name, consumable.price());
+                            "screen.deepcharter.repair.buy_pack",
+                            name,
+                            consumable.perPurchase(),
+                            HangarTerminal.money(consumable.price()))
+                    // Thousands separators, as the catalyst rows below and the spec sheets write dollars.
+                    : Component.translatable(
+                            "screen.deepcharter.repair.buy", name, HangarTerminal.money(consumable.price()));
             rows.add(Row.sells(label, RepairStation.BUY, args, about(consumable), item));
         }
         // The catalysts a restore takes (#1679): the free one is in a wreck bay's locker, the rest are bought here.
@@ -447,6 +452,8 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         PodSwitch.add(
                 font,
                 view,
+                title.getString().toUpperCase(Locale.ROOT),
+                contentLeft(MARGIN),
                 contentRight(MARGIN),
                 contentTop(MARGIN),
                 this::addRenderableWidget,
@@ -600,7 +607,12 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         CrtDraw.header(
                 graphics,
                 font,
-                title.getString().toUpperCase(Locale.ROOT),
+                PodSwitch.title(
+                        font,
+                        view,
+                        title.getString().toUpperCase(Locale.ROOT),
+                        contentLeft(MARGIN),
+                        contentRight(MARGIN)),
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));

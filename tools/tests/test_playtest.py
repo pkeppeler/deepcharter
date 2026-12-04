@@ -699,13 +699,18 @@ class Runtime(PlaytestTestCase):
         [component] = self.reply("\u00a7cred \u00a7kfoo")
         self.assertEqual(component[2], {"text": "cred kfoo"})
 
-    def test_say_claude_splits_long_replies_into_at_most_three_capped_lines(self):
-        lines = self.reply(" ".join(["word"] * 200))
-        self.assertEqual(len(lines), p.REPLY_LINES)
-        for component in lines:
-            self.assertLessEqual(len(component[2]["text"]), p.REPLY_LINE)
-        self.assertEqual(len(self.reply("x" * 1000)), p.REPLY_LINES)
-        self.assertEqual(len(self.reply("two words")), 1)
+    def test_say_claude_sends_a_long_reply_as_one_capped_message(self):
+        words = " ".join(["word"] * 50)
+        [component] = self.reply(words)
+        self.assertEqual(component, ["", {"text": "[Claude] ", "color": "aqua"}, {"text": words}])
+        self.assertEqual(len(self.sys.sent), 1)
+        [cut] = self.reply(" ".join(["word"] * 200))
+        self.assertEqual(len(cut[2]["text"]), p.CHAT_CAP)
+        self.assertTrue(cut[2]["text"].endswith("\u2026"))
+        [exact] = self.reply("x" * p.CHAT_CAP)
+        self.assertEqual(exact[2]["text"], "x" * p.CHAT_CAP)
+        [over] = self.reply("x" * 1000)
+        self.assertEqual(over[2]["text"], "x" * (p.CHAT_CAP - 1) + "\u2026")
 
     def test_say_claude_rejects_an_empty_reply_and_a_stopped_server(self):
         self.sys.alive = True

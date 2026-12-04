@@ -545,7 +545,17 @@ public class FoundingMoleHangarTest {
                             !Wrecks.isWreck(wreck),
                             "a restored pod takes damage like any other and is not a wreck again");
 
-                    // Nothing left to restore: the hangar refuses and charges nothing.
+                    // Nothing left to restore: the hangar refuses and charges nothing. The account is emptied
+                    // first: the console reaches 24 blocks, into neighbouring tests' structures, and an unowned wreck
+                    // one leaves there is anyone's (PodComponents.mayAccess), so with money it would be restored.
+                    expect(
+                            helper,
+                            Charters.spend(
+                                            server(helper),
+                                            charterOf(helper, owner).id(),
+                                            balance(helper, owner))
+                                    .isEmpty(),
+                            "emptying the account should work");
                     long held = balance(helper, owner);
                     expectRefused(
                             helper,
