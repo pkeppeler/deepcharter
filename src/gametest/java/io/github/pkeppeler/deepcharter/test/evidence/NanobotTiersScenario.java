@@ -106,7 +106,7 @@ public class NanobotTiersScenario extends EvidenceScenario {
             for (int first = 0; first < RepairRows.rowCount(screen) && !allShown(screen); first++) {
                 ScreenScroll.scrollTo(screen, first);
             }
-            for (String label : List.of("BUY HULL NANOBOTS MK 1", "BUY HULL NANOBOTS MK 2", "BUY HULL NANOBOTS MK 3")) {
+            for (String label : LABELS) {
                 if (shown(screen, label).isEmpty()) {
                     throw new AssertionError("at " + width + " wide the SUPPLIES rows do not show '" + label + "'");
                 }
@@ -149,11 +149,12 @@ public class NanobotTiersScenario extends EvidenceScenario {
                 .findFirst();
     }
 
-    /** Frames with the toasts cleared: the set-up's directive toasts would cover the rows. */
+    /**
+     * Frames with the transmission and toasts cleared: the founding's employer transmission and the set-up's toasts
+     * would cover the stills.
+     */
     private void hold(ClientGameTestContext context) {
         for (int i = 0; i < HOLD_FRAMES; i++) {
-            // The founding queued the employer's transmission, and the set-up's directive toasts; both would cover
-            // the stills.
             context.runOnClient(client -> {
                 TransmissionOverlay.reset();
                 client.gui.toastManager().clear();
