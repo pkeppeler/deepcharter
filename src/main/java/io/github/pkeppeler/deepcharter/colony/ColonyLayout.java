@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -100,7 +101,7 @@ public record ColonyLayout(
     /**
      * Which way the terminal at {@code anchor} faces: the layout's, or south, toward the square, when it names none.
      */
-    Direction facing(ColonyAnchor anchor) {
+    public Direction facing(ColonyAnchor anchor) {
         return facings.getOrDefault(anchor, Direction.SOUTH);
     }
 
@@ -111,11 +112,21 @@ public record ColonyLayout(
      */
     public static ColonyLayout read(MinecraftServer server) {
         try (Reader reader = server.getResourceManager().getResourceOrThrow(ID).openAsReader()) {
-            return CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
-                    .getOrThrow(message -> new IllegalStateException("the colony's layout " + ID + ": " + message));
+            return parse(JsonParser.parseReader(reader));
         } catch (IOException e) {
             throw new UncheckedIOException("the colony's layout " + ID + " cannot be read", e);
         }
+    }
+
+    /**
+     * The layout a layout file's JSON holds.
+     *
+     * @throws IllegalStateException when it does not decode
+     * @throws IllegalArgumentException when it decodes to a layout that lacks an anchor or faces a terminal up or down
+     */
+    public static ColonyLayout parse(JsonElement json) {
+        return CODEC.parse(JsonOps.INSTANCE, json)
+                .getOrThrow(message -> new IllegalStateException("the colony's layout " + ID + ": " + message));
     }
 
     /** Every anchor's position when the pad's centre is at {@code centre}. */

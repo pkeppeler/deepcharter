@@ -11,7 +11,9 @@ import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.HangarConsole;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -29,17 +31,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * Evidence scenario "crt-terminals" for #857: every colony terminal, the two-block Company cabinet with its CRT monitor, close up from
- * the square it faces and then from three quarters, and the row of them standing on the ground. Positions come from the colony's anchors and the
- * placed hangar console.
+ * the side it faces and then from three quarters, and the pump, the ore processor and the repair station standing round the
+ * service apron (#1435). Positions come from the colony's anchors and the placed hangar console.
  */
 public class CrtTerminalsScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;
     private static final double EYE = 1.62;
     private static final double FRONT_DISTANCE = 2.6;
     private static final double QUARTER_DISTANCE = 3.0;
-    private static final double ROW_END_DISTANCE = 14;
-    private static final double ROW_OUT = 10;
-    private static final int[] ROW_LIFTS = {3, 6, 9, 12};
+    private static final double APRON_OUT = 9;
+    private static final int[] APRON_LIFTS = {3, 5, 7, 9, 12};
     private static final double QUARTER_DEGREES = 40;
     private static final int SWING_FRAMES = 8;
     private static final int TICKS_PER_FRAME = 2;
@@ -120,56 +121,55 @@ public class CrtTerminalsScenario extends EvidenceScenario {
             context.waitTicks(SETTLE_TICKS);
             screenshot(context, terminal.getKey() + "-three-quarter");
         }
-        // The row from along its end, raised until nothing (the Host's plinth, a building) stands between the camera
-        // and any terminal.
-        Vec3 rowEye = singleplayer.getServer().computeOnServer(server -> clearViewOfTheRow(server, terminals));
-        Vec3 rowMiddle = rowMiddle(terminals);
-        look(singleplayer, rowEye, rowMiddle);
+        // The three terminals round the service apron from past its open side, raised until nothing (the street lamps, a
+        // building) stands between the camera and any of them.
+        Vec3 apronEye = singleplayer.getServer().computeOnServer(server -> clearViewOfTheApron(server, terminals));
+        look(singleplayer, apronEye, apronMiddle(terminals));
         context.waitTicks(SETTLE_TICKS);
-        screenshot(context, "terminal-row");
+        screenshot(context, "terminals-round-the-apron");
         frame(context);
     }
 
-    /** The terminals of the row on the square: every one but the hangar console. */
-    private static Map<String, Spot> row(Map<String, Spot> terminals) {
-        Map<String, Spot> row = new LinkedHashMap<>(terminals);
-        row.remove("hangar_console");
-        return row;
+    /** The service terminals round the apron (#1435): the pump, the ore processor and the repair station. */
+    private static final List<String> APRON = List.of("fuel_pump", "ore_processor", "repair_station");
+
+    private static List<Spot> apron(Map<String, Spot> terminals) {
+        return APRON.stream()
+                .map(name -> Objects.requireNonNull(terminals.get(name), () -> "no " + name + " in the colony"))
+                .toList();
     }
 
-    /** The middle of the row's monitors. */
-    private static Vec3 rowMiddle(Map<String, Spot> terminals) {
+    /** The middle of the apron terminals' monitors. */
+    private static Vec3 apronMiddle(Map<String, Spot> terminals) {
         Vec3 sum = Vec3.ZERO;
-        for (Spot spot : row(terminals).values()) {
+        for (Spot spot : apron(terminals)) {
             sum = sum.add(Vec3.atCenterOf(spot.pos()));
         }
-        return sum.scale(1.0 / row(terminals).size()).add(0, 0.9, 0);
+        return sum.scale(1.0 / APRON.size()).add(0, 0.9, 0);
     }
 
     /**
-     * An eye position along the row's axis, a few blocks out in front of it, from either end and at growing heights: the first from
-     * which a ray reaches the monitor of every terminal in the row without hitting another block first. Fails when none does.
+     * An eye position out past the apron's open side, at growing heights: the first from which a ray reaches the monitor
+     * of each apron terminal without hitting another block first. The open side is the way the terminals' facings add up
+     * to: they face the apron from every side but its mouth. Fails when no height sees all three.
      */
-    private static Vec3 clearViewOfTheRow(MinecraftServer server, Map<String, Spot> terminals) {
-        Spot any = row(terminals).values().iterator().next();
-        Vec3 out = new Vec3(any.facing().getStepX(), 0, any.facing().getStepZ());
-        Vec3 along = new Vec3(
-                any.facing().getClockWise().getStepX(),
-                0,
-                any.facing().getClockWise().getStepZ());
-        Vec3 middle = rowMiddle(terminals);
-        for (int lift : ROW_LIFTS) {
-            for (int end : new int[] {1, -1}) {
-                Vec3 eye = middle.add(along.scale(end * ROW_END_DISTANCE))
-                        .add(out.scale(ROW_OUT))
-                        .add(0, lift, 0);
-                if (row(terminals).values().stream().allMatch(spot -> sees(server, eye, spot))) {
-                    return eye;
-                }
+    private static Vec3 clearViewOfTheApron(MinecraftServer server, Map<String, Spot> terminals) {
+        Vec3 out = Vec3.ZERO;
+        for (Spot spot : apron(terminals)) {
+            out = out.add(spot.facing().getStepX(), 0, spot.facing().getStepZ());
+        }
+        if (out.lengthSqr() == 0) {
+            throw new AssertionError("the apron terminals' facings cancel out: the apron has no open side");
+        }
+        Vec3 middle = apronMiddle(terminals);
+        for (int lift : APRON_LIFTS) {
+            Vec3 eye = middle.add(out.normalize().scale(APRON_OUT)).add(0, lift, 0);
+            if (apron(terminals).stream().allMatch(spot -> sees(server, eye, spot))) {
+                return eye;
             }
         }
         throw new AssertionError(
-                "no clear view of the terminal row from either end, up to " + ROW_LIFTS[ROW_LIFTS.length - 1]);
+                "no clear view of the service apron's terminals, up to " + APRON_LIFTS[APRON_LIFTS.length - 1]);
     }
 
     private static boolean sees(MinecraftServer server, Vec3 eye, Spot spot) {

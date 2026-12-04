@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -18,11 +19,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "service-apron" for #1435: a Mole drives east off the west street into the service apron, stops
- * with its nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there,
+ * Evidence scenario "service-apron" for #1435: first a still from above of the apron with a Mole parked on its stop
+ * line, to set beside mock-up A; then a Mole drives east off the west street into the service apron, stops with its nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there,
  * and backs out to the street. Driven with the pilot's keys and the chase camera, in the design tour's world.
  * ServiceApronTest asserts the same drive.
  */
@@ -31,6 +33,14 @@ public class ServiceApronScenario extends EvidenceScenario {
     private static final double STREET_X = -13.0;
 
     private static final float EAST = -90f;
+    /** Half a Mole's width, and the gap a pilot leaves between its nose and the stop line. */
+    private static final double MOLE_HALF_WIDTH = Chassis.MOLE.width() / 2.0;
+
+    private static final double PARK_GAP = 0.05;
+    /** The overhead still's eye, from the middle of the three apron terminals: south-west of them and above. */
+    private static final Vec3 OVERHEAD = new Vec3(-7, 10, 7);
+
+    private static final double EYE = 1.62;
     private static final int TICKS_PER_FRAME = 2;
     private static final int HOLD_FRAMES = 20;
     /** Frames a leg of the drive may take before the scenario gives up on it. */
@@ -61,6 +71,39 @@ public class ServiceApronScenario extends EvidenceScenario {
             double laneZ = (pump.getZ() + station.getZ() + 1) / 2.0;
             double stopLineX = processor.getX() - 1;
             Vec3 street = new Vec3(centre.getX() + STREET_X, centre.getY() + 1, laneZ);
+            // Where a Mole parked on the stop line stands: its nose, half its width ahead of its middle, on the line.
+            Vec3 parked = new Vec3(stopLineX - MOLE_HALF_WIDTH - PARK_GAP, street.y, laneZ);
+            Vec3 middle = Vec3.atCenterOf(pump)
+                    .add(Vec3.atCenterOf(processor))
+                    .add(Vec3.atCenterOf(station))
+                    .scale(1.0 / 3);
+
+            // From above the square, south-west of the apron, as mock-up A looks at it: the three terminals round the
+            // bay, its hazard bands and stop line, its bollards, and a Mole parked on the line with nobody aboard.
+            int still = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = player(server);
+                player.setGameMode(GameType.CREATIVE);
+                player.getAbilities().flying = true;
+                player.onUpdateAbilities();
+                ServerLevel level = server.overworld();
+                PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+                pod.setPos(parked);
+                pod.setYRot(EAST);
+                level.addFreshEntity(pod);
+                return pod.getId();
+            });
+            Vec3 eye = middle.add(OVERHEAD);
+            teleportLooking(singleplayer, eye.subtract(0, EYE, 0), eye, middle.add(0, -1, 0));
+            ClientWait.arrived(context, singleplayer.getServer());
+            hold(context);
+            screenshot(context, "apron-from-above");
+            singleplayer.getServer().runOnServer(server -> {
+                podOnServer(server, still).discard();
+                ServerPlayer player = player(server);
+                player.getAbilities().flying = false;
+                player.onUpdateAbilities();
+                player.setGameMode(GameType.SURVIVAL);
+            });
 
             singleplayer
                     .getServer()

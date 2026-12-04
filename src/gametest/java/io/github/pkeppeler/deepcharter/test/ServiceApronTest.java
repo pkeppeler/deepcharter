@@ -60,6 +60,7 @@ public class ServiceApronTest {
     private static final float EAST = -90f;
     private static final int EMPTY_SLOT = 8;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
+
     /** A service terminal of the apron and where the colony stands it. */
     private record Service(TerminalType type, BlockPos pos) {}
 
