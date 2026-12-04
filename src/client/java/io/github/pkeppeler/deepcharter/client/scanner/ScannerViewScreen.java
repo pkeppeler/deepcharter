@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
@@ -139,6 +140,11 @@ public final class ScannerViewScreen extends Screen {
             case Cell.Lava lava -> Component.translatable("screen.deepcharter.scanner_view.lava");
             case Cell.LavaNear near -> Component.translatable("screen.deepcharter.scanner_view.lava_near");
             case Cell.Gas gas -> Component.translatable("screen.deepcharter.scanner_view.gas");
+            case Cell.FindGlint glint -> Component.translatable("screen.deepcharter.scanner_view.find_glint");
+            case Cell.Find find ->
+                FindRegistry.kindOf(find.block())
+                        .map(kind -> Component.translatable(kind.nameKey()))
+                        .orElseGet(() -> find.block().getName());
             case Cell.Rock _, Cell.Ore _ -> {
                 Minecraft client = Minecraft.getInstance();
                 BlockState state = scanned.state(ahead, up);

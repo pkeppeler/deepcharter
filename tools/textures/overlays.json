@@ -20,6 +20,9 @@
     "einsteinium_ore",
     "fermium_ore",
     "mendelevium_ore",
-    "cicatrium_ore"
+    "cicatrium_ore",
+    "claim_tools_find",
+    "colony_relics_find",
+    "fossils_find"
   ]
 }

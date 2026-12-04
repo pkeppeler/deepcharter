@@ -6,6 +6,7 @@
   "screen.deepcharter.scanner_view.at_pod": "at the pod",
   "screen.deepcharter.scanner_view.behind": "%s M behind",
   "screen.deepcharter.scanner_view.down": "%s M down",
+  "screen.deepcharter.scanner_view.find_glint": "Something's here",
   "screen.deepcharter.scanner_view.gas": "Gas pocket",
   "screen.deepcharter.scanner_view.heading": "%s · %s M each way, %s M up, %s M down",
   "screen.deepcharter.scanner_view.hint": "Drag pans · Scroll zooms · %s centres · %s / Esc closes",

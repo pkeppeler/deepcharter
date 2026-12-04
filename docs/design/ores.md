@@ -31,6 +31,10 @@ How the table keeps the rules:
 
 Each ore has 4 textures, and the world picks one for each block at random, as vanilla does with its stone.
 
+## Find blocks
+
+The find blocks (#1659) are overlays on their host rock too, with the same edge, seam and stand-out rules: Buried Tools (`tools`, a drill rod across a crank wheel, steel and rust), Buried Relic (`relic`, a riveted brass plate) and Fossil Bed (`bones`, a curve of vertebrae with a rib or two). A lamp shows a find in a wall; the scanner shows one behind it.
+
 ## The rules from round 2 hold
 
 - **Overlays on the layer's rock.** Each ore block draws the rock of its `host` state (`packed_shale` in layer 1, `green_shale` in layer 2; [ADR 0055](../adr/0055-an-ore-block-has-a-host-state-that-says-which-layer-rock-it-sits-in.md)) by name, and the ore art over it as a cutout layer. The rock shows through everywhere else, and its top and bottom use the rock's end textures, as the rock block does. Until #549 the host was vanilla stone, which showed as grey patches in the brown and green rock.

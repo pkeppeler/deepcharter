@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.layer.OvergrowthTuning;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -284,6 +285,14 @@ public final class PodDrill {
                     OreRegistry.typeOf(state.getBlock()).ifPresent(ore -> {
                         if (pod.cargo().isReadable()) {
                             pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
+                        } else {
+                            pod.cargo().logDiscardedOre(pod);
+                        }
+                    });
+                    // A find (#1659) rides home in the hold as an ore does: one of its kind's at random.
+                    FindRegistry.kindOf(state.getBlock()).ifPresent(kind -> {
+                        if (pod.cargo().isReadable()) {
+                            pod.cargo().tryAddFind(pod, FindRegistry.roll(kind, level.getRandom()));
                         } else {
                             pod.cargo().logDiscardedOre(pod);
                         }

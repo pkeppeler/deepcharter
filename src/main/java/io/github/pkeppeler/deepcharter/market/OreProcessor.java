@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -93,16 +94,25 @@ public final class OreProcessor {
         }
         long total = 0;
         int count = 0;
+        int finds = 0;
         for (PodEntity pod : readable) {
             for (PodCargo.Entry entry : pod.cargo().entries()) {
                 total += value(level, context.pos().getY(), entry.stack())
                         * entry.stack().getCount();
                 count += entry.stack().getCount();
             }
+            // A find in the hold (#1659) sells with the ore.
+            for (ItemStack find : pod.cargo().finds()) {
+                total += value(level, context.pos().getY(), find) * find.getCount();
+                finds += find.getCount();
+            }
         }
-        Optional<Component> refusal = credit(context, charter, total, count, skipped);
+        Optional<Component> refusal = credit(context, charter, total, count, finds, skipped);
         if (refusal.isEmpty()) {
-            readable.forEach(pod -> pod.cargo().dump(pod));
+            readable.forEach(pod -> {
+                pod.cargo().dump(pod);
+                pod.cargo().dumpFinds(pod);
+            });
         }
         return refusal;
     }
@@ -113,17 +123,23 @@ public final class OreProcessor {
         Inventory inventory = context.player().getInventory();
         long total = 0;
         int count = 0;
+        int finds = 0;
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (OreRegistry.typeOf(stack).isPresent()) {
                 total += value(level, context.pos().getY(), stack) * stack.getCount();
                 count += stack.getCount();
+            } else if (FindRegistry.findOf(stack).isPresent()) {
+                total += value(level, context.pos().getY(), stack) * stack.getCount();
+                finds += stack.getCount();
             }
         }
-        Optional<Component> refusal = credit(context, charter, total, count, 0);
+        Optional<Component> refusal = credit(context, charter, total, count, finds, 0);
         if (refusal.isEmpty()) {
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-                if (OreRegistry.typeOf(inventory.getItem(slot)).isPresent()) {
+                ItemStack stack = inventory.getItem(slot);
+                if (OreRegistry.typeOf(stack).isPresent()
+                        || FindRegistry.findOf(stack).isPresent()) {
                     inventory.setItem(slot, ItemStack.EMPTY);
                 }
             }
@@ -352,10 +368,10 @@ public final class OreProcessor {
         return room;
     }
 
-    /** Credits {@code total} dollars for {@code count} ore and tells the player, or returns why not. */
+    /** Credits {@code total} dollars for {@code count} ore and {@code finds} finds and tells the player, or returns why not. */
     private static Optional<Component> credit(
-            TerminalAction.Context context, Charter charter, long total, int count, int skipped) {
-        if (count == 0) {
+            TerminalAction.Context context, Charter charter, long total, int count, int finds, int skipped) {
+        if (count + finds == 0) {
             return Optional.of(Component.translatable("deepcharter.market.refusal.nothing_to_sell"));
         }
         Optional<Component> refusal =
@@ -364,15 +380,22 @@ public final class OreProcessor {
             return refusal;
         }
         ServerPlayer player = context.player();
+        // action-bar: deepcharter.market.sold deepcharter.market.sold_finds deepcharter.market.sold_skipped
         player.sendOverlayMessage(
-                skipped == 0
-                        ? Component.translatable("deepcharter.market.sold", count, total)
-                        : Component.translatable("deepcharter.market.sold_skipped", count, total, skipped));
+                skipped > 0
+                        ? Component.translatable("deepcharter.market.sold_skipped", count + finds, total, skipped)
+                        : finds > 0
+                                ? Component.translatable("deepcharter.market.sold_finds", count, finds, total)
+                                : Component.translatable("deepcharter.market.sold", count, total));
         return Optional.empty();
     }
 
+    /** What one of {@code stack} sells for here: an ore's price, or a find's (#1659). */
     private static long value(Level level, int y, ItemStack stack) {
-        return OutpostRates.orePrice(level, y, OreRegistry.typeOf(stack).orElseThrow());
+        return OreRegistry.typeOf(stack)
+                .map(ore -> OutpostRates.orePrice(level, y, ore))
+                .orElseGet(() -> OutpostRates.findPrice(
+                        level, y, FindRegistry.findOf(stack).orElseThrow().kind()));
     }
 
     /**

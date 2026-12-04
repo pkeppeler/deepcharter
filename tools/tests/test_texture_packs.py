@@ -215,7 +215,8 @@ class TexturePacksTest(unittest.TestCase):
         the block's edge. So an edge pixel is clear, or one of the shades of the ore ramps its recipe draws with: a vein or a seam
         running out to the edge."""
         shipped = texgen.shipped()
-        targets = [("the mod", shipped, [key for key in shipped.keys if "_ore_overlay_" in key])]
+        # The find blocks (#1659) are overlays too, and keep the same edge.
+        targets = [("the mod", shipped, [key for key in shipped.keys if re.search(r"_(ore|find)_overlay_", key)])]
         for name, entry in sorted(texgen.variants().items()):
             if "overlays" in entry:
                 targets.append((name, texgen.variant(name), None))
@@ -235,7 +236,7 @@ class TexturePacksTest(unittest.TestCase):
         """No glow recipe, no emissive or light property in an ore's models or blockstates, and only clear or opaque pixels: 26.3 puts
         a face in the cutout layer from its sprite's transparency, so a half-clear pixel would make the overlay translucent."""
         shipped = texgen.shipped()
-        keys = [key for key in shipped.keys if "_ore_overlay_" in key]
+        keys = [key for key in shipped.keys if re.search(r"_(ore|find)_overlay_", key)]
         self.assertTrue(keys)
         for key in keys:
             with self.subTest(texture=key):
@@ -252,7 +253,8 @@ class TexturePacksTest(unittest.TestCase):
             return []
 
         assets = MOD_ASSETS / "deepcharter"
-        files = [assets / "models/block/ore_overlay.json", *ore_models(MOD_ASSETS), *sorted(assets.glob("blockstates/*ium_ore.json"))]
+        files = [assets / "models/block/ore_overlay.json", *ore_models(MOD_ASSETS), *sorted(assets.glob("blockstates/*ium_ore.json")),
+                 *sorted(assets.glob("blockstates/*_find.json"))]
         body = json.loads(texgen.OVERLAYS.read_text())
         self.assertEqual(1 + len(body["blocks"]) * len(body["hosts"]) * body["variants"] + len(body["blocks"]), len(files))
         for path in files:
@@ -272,7 +274,7 @@ class TexturePacksTest(unittest.TestCase):
             self.assertEqual(1, len(ops), f"{key}: an ore look is one shape layer")
             self.assertIn(ops[0], ore_shapes.SHAPES, f"{key}: {ops[0]} is not an ore shape")
             self.assertEqual(looks.setdefault(match.group(1), ops[0]), ops[0], f"{key}: the ore's textures are not one look")
-        blocks = {block.removesuffix("_ore") for block in json.loads(texgen.OVERLAYS.read_text())["blocks"]}
+        blocks = {block.removesuffix("_ore") for block in json.loads(texgen.OVERLAYS.read_text())["blocks"] if block.endswith("_ore")}
         self.assertEqual(blocks, set(looks))
         self.assertEqual(len(looks), len(set(looks.values())), f"two ores share a shape: {looks}")
         table = re.finditer(r"^\| (\w+) \| `(\w+)` \|", ORES_DOC.read_text(), re.M)

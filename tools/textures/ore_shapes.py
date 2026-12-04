@@ -380,6 +380,67 @@ def scar(t, v):  # Cicatrium and the catalyst family: a stitched scar across the
         t.rim(p[0], p[1] + 1, t.dark)
 
 
+def tools(t, v):  # Claim-era tools (#1659): a drill rod crossing a crank wheel, rust at the joints
+    rng = t.rng
+    cx, cy = [(6, 9), (9, 9), (7, 10), (9, 8)][v % 4]
+    wheel = {p for p in disc(cx, cy, 3.1) if Tex.inside(p, 2)} - disc(cx, cy, 1.4)
+    t.shade(wheel, glints=0, lo=2, hi=4)
+    for a in range(0, 360, 60):
+        x = round(cx + 2.2 * math.cos(math.radians(a + 15 * v)))
+        y = round(cy + 2.2 * math.sin(math.radians(a + 15 * v)))
+        t.body(x, y, t.ramp[2])
+    t.body(cx, cy, t.rust)
+    t.outline(wheel)
+    x0, y0, x1, y1 = [(3, 3, 12, 12), (12, 3, 3, 12), (3, 4, 12, 13), (12, 4, 3, 13)][v % 4]
+    rod = [p for p in line(x0, y0, x1, y1) if Tex.inside(p, 2)]
+    for i, (x, y) in enumerate(rod):
+        t.body(x, y, t.ramp[4] if i % 4 else t.ramp[3])
+        t.rim(x + 1, y + 1, t.dark)
+    t.body(*rod[0], t.ramp[5])
+    t.body(*rod[-1], t.rust)
+    if rng.random() < 0.5:
+        t.body(rod[len(rod) // 2][0], rod[len(rod) // 2][1], t.rust)
+
+
+def relic(t, v):  # First-colony relics (#1659): a riveted brass plate, bent, with a bolt hole
+    x0, y0, w, h = [(3, 4, 9, 7), (4, 5, 8, 7), (3, 5, 10, 6), (4, 4, 8, 8)][v % 4]
+    plate = {(x0 + i, y0 + j) for i in range(w) for j in range(h)}
+    plate -= {(x0, y0), (x0 + w - 1, y0 + h - 1)}
+    for (x, y) in plate:
+        i, j = x - x0, y - y0
+        c = t.ramp[4] if (i == 0 or j == 0) else t.ramp[2] if (i == w - 1 or j == h - 1) else t.ramp[3 if (i + j) % 5 else 2]
+        t.body(x, y, c)
+    for (i, j) in [(1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)]:
+        t.body(x0 + i, y0 + j, t.ramp[5])
+    t.body(x0 + w // 2, y0 + h // 2, t.dark)
+    for dy in range(h):
+        if dy % 2 == v % 2:
+            t.body(x0 + w // 2 - 1, y0 + dy, t.rust)
+    t.outline(plate)
+
+
+def bones(t, v):  # Fossils (#1659): a curve of vertebrae with a rib or two, bone in the stone
+    rng = t.rng
+    start, bend = [((3, 11), 0.35), ((3, 5), -0.35), ((4, 12), 0.25), ((3, 7), -0.2)][v % 4]
+    x, y = start
+    spine = []
+    for k in range(5):
+        spine.append((round(x), round(y)))
+        x += 2.0
+        y -= 2.0 * bend * (2 - k) * 0.8
+    union = set()
+    for (bx, by) in spine:
+        m = {p for p in disc(bx + 0.5, by + 0.5, 1.2) if Tex.inside(p, 2)}
+        t.shade(m, glints=0, lo=2, hi=4)
+        union |= m
+    for (bx, by) in spine[1:4]:
+        for dy in (2, 3) if bend > 0 else (-2, -3):
+            p = (bx + rng.choice((0, 1)), by + dy)
+            if Tex.inside(p, 2):
+                t.body(*p, t.ramp[3])
+                union.add(p)
+    t.outline(union)
+
 
 SHAPES = {
     "flecks": flecks,
@@ -392,6 +453,9 @@ SHAPES = {
     "bubbles": botryoid,
     "needles": star,
     "scar": scar,
+    "tools": tools,
+    "relic": relic,
+    "bones": bones,
 }
 
 

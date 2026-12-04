@@ -11,8 +11,11 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -48,6 +51,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -519,6 +523,43 @@ public class PodDrillTest {
             throw failure(helper, "crust must drill slower than stone");
         }
         helper.succeed();
+    }
+
+    /** #1659: a drilled find rides home in the hold, one of its kind's six, weighing what its kind does. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDrilledFindGoesToTheHold(GameTestHelper helper) {
+        int x = 3424;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x, floor, 4);
+        level.setBlock(
+                new BlockPos(x, floor - 1, Z),
+                FindRegistry.block(FindKind.CLAIM_TOOLS).defaultBlockState(),
+                3);
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-find", SPRINT);
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
+                return;
+            }
+            rig.pilot.releaseInput();
+            List<ItemStack> finds = pod.cargo().finds();
+            if (finds.size() != 1
+                    || FindRegistry.findOf(finds.getFirst())
+                            .map(find -> find.kind() != FindKind.CLAIM_TOOLS)
+                            .orElse(true)) {
+                throw failure(helper, "the hold should hold one find of claim-era tools, it holds %s", finds);
+            }
+            float mass = OreEncumbrance.massOf(finds.getFirst());
+            if (Math.abs(mass - FindKind.CLAIM_TOOLS.mass()) > 1e-4f) {
+                throw failure(helper, "the find weighs %s, its kind %s", mass, FindKind.CLAIM_TOOLS.mass());
+            }
+            pod.discard();
+            helper.succeed();
+        });
     }
 
     @GameTest(maxTicks = MAX_TICKS)

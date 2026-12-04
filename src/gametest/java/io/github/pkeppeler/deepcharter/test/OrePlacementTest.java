@@ -11,6 +11,8 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -19,6 +21,8 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.ScanArea;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
@@ -257,6 +261,62 @@ public class OrePlacementTest {
             }
         }
         helper.succeed();
+    }
+
+    /** A zone holds between these many finds (#1659) in what one run's tier 2 scanner sweeps: "about one a run". */
+    private static final double FINDS_PER_REACH_MIN = 0.5;
+
+    private static final double FINDS_PER_REACH_MAX = 2;
+
+    /**
+     * #1659: about one find within scanner reach per run, in every zone, measured in the world. A run's reach is the plane
+     * a tier 2 scanner (the one that first glints at a find) sweeps as the pod bores the run's slabs: its columns times its
+     * rows plus the slabs. The run is the one that prices the layer's find ({@code FindsTest}). Each zone places finds of its
+     * layer's kind and no other.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
+    public void eachZoneHoldsAboutOneFindPerRunsScannerReach(GameTestHelper helper) {
+        sample(helper, sample -> {
+            ScanArea area = ScannerTuning.DEFAULT.area(ScannerTuning.DEFAULT.findGlintTier());
+            for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
+                int layer = zone / Zones.COUNT + 1;
+                Census counted = sample[zone];
+                int finds = 0;
+                for (FindKind kind : FindKind.values()) {
+                    int count = counted.of(FindRegistry.block(kind));
+                    if (kind.layer() != layer && count > 0) {
+                        throw failure(
+                                helper,
+                                "%s holds %d %s finds, a kind of layer %d",
+                                ZONE_NAMES[zone],
+                                count,
+                                kind,
+                                kind.layer());
+                    }
+                    finds += count;
+                }
+                int slabs = FindsTest.runAt(layer).slabs();
+                double reach = (double) area.columns() * (area.rows() + slabs);
+                double perReach = reach * finds / counted.candidates();
+                LOGGER.info(
+                        "{}: {} finds in {} blocks, {} in a run's reach of {} cells",
+                        ZONE_NAMES[zone],
+                        finds,
+                        counted.candidates(),
+                        String.format("%.2f", perReach),
+                        Math.round(reach));
+                if (perReach < FINDS_PER_REACH_MIN || perReach > FINDS_PER_REACH_MAX) {
+                    throw failure(
+                            helper,
+                            "%s holds %.2f finds in a run's scanner reach (%d finds in %d blocks); about one is wanted",
+                            ZONE_NAMES[zone],
+                            perReach,
+                            finds,
+                            counted.candidates());
+                }
+            }
+            helper.succeed();
+        });
     }
 
     /** Zones whose lava may be less than the zone above it, by zone name, each with its reason. A name that is no longer an exception fails too. */
@@ -964,6 +1024,7 @@ public class OrePlacementTest {
             return state.getFluidState().isSource();
         }
         return state.is(LayerBlocks.GROUND)
+                || state.is(FindRegistry.FINDS)
                 || state.is(HazardBlocks.COMPANY_ROCK)
                 || state.is(HazardBlocks.GAS_POCKET)
                 || OreRegistry.typeOf(state.getBlock()).isPresent();

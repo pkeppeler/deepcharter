@@ -106,6 +106,30 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Open.** The layers 4 to 7 ores ship with their layers, each with the same rule. Catalysts are out of this bundle.
 
+## Finds (#1659)
+
+**Problem.** Playtesters asked for good things in the rock that stand out on the scanner, so that boring sideways pays (user decision, 2026-11-27; examples: fossil bones, relics, caves of crates). A straight bore never leaves its 2-block column, and ore alone gives no reason to. Ores are the steady income; a find is lump money and a piece of a collection (#1878); crates (#1653) hold what money cannot buy.
+
+**The finds (user decisions, 2026-12-04).** One kind per layer: claim-era tools in layer 1, first-colony relics in layer 2, fossils in layer 3; each later layer brings its own. Each kind has six finds, the parts of what its set builds at the colony (#1878):
+
+| Layer | Kind | Finds | Colony price | Mass |
+|---|---|---|---|---|
+| 1 | Claim-era tools | Rig Tripod Legs, Rig Crank Wheel, Rig Drill Rod, Star Drill Bit, Claim Lantern, Claim Stake | $125 | 3 (Platinium's) |
+| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $450 | 4 (Einsteinium's) |
+| 3 | Fossils | Fossil Skull, Neck, Ribcage, Forelimbs, Hind Limbs, Tail | $1,800 | 5 (Mendelevium's) |
+
+**A find is cargo with mass.** It sells at a terminal (the ore processor or an outpost's sell terminal, at the outpost's share) for about one run's net income at its layer, measured on the runs the economy bands use (`FindsTest`, 0.8 to 1.25 of a run): a stock Mole in layer 1 ($123), a Mole with tier 2 parts in layer 2 from the outpost, a Prospector with tier 3 parts in layer 3 ($1,829). A detour to one pays like an extra run. It weighs what its layer's dearest ore does, so it costs that much hold space and lift. The processor's SELL ALL POD CARGO and SELL ALL CARRIED CARGO sell finds with the ore, and say how many. A Tally takes ore only, so it leaves finds alone. Its tooltip shows its price and mass, as an ore's does.
+
+**Placement (A).** A find block (Buried Tools, Buried Relic, Fossil Bed) is an ore block that sits in its host rock, placed by the zone fill from its ore list, in every zone of its layer: 0.035% of a block in layer 1, 0.03% in layer 2, 0.025% in layer 3. That is about one in what a run's tier 2 scanner sweeps (its 49 columns by its 41 rows plus the run's slabs), measured in the world in every zone (`OrePlacementTest`, 0.5 to 2). A find lands in the rock or a cave wall, never in a shaft or a cave's air, and a run's own 2-block bore crosses one about one run in 25. Drilled, a find goes to the hold as an ore does, one of its kind's six at random; broken by hand, it drops one. Finds are not one of a kind: another shaft turns up another, and duplicates happen. A duplicate sells like any find.
+
+**The scanner.** Tier 1 shows a find as the rock it sits in. Tier 2, the first one bought, glints at it: the host rock under a pale gold tint and a pale frame, "Something's here" in the full view. Tier 3 names the kind: the find block drawn as an ore is, framed, with its kind's name in the full view. Under 6 px a glint is a flat pale mark and a named find a flat mark in its kind's colour. This gives the first scanner purchase a reason, and the next a choice of which detour pays. `ScannerTuning.findGlintTier` (2) and `findKindTier` (3).
+
+**Trade-offs.** A detour costs the fuel and minutes of a sideways bore, and a find takes the hold slot and lift of a dear ore. Selling now pays a run's worth; keeping it fills a set (#1878).
+
+**Knobs.** `FindKind` prices and masses; the find chances in the fill JSONs; `ScannerTuning.findGlintTier` and `findKindTier`; the theme's `findGlintTintColor`, `findGlintColor` and the kind marks.
+
+**Open.** The later layers' kinds come with their layers. Crate caves (#1653) and survey slips mark finds too.
+
 ## Lava and the bore (#231, #232, #288)
 
 **Problem.** Lava floods a bore through layer rock. Deep Claim holds 1.25% lava per stone block (the data value now; the 1.67% in #231 is layer 2's Upper Levels), and a bore opens the cells beside it, so lava runs into the shaft. Pod damage is 10 hull per second (`lavaHullPerSecond`).

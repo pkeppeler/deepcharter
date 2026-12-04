@@ -240,5 +240,6 @@ deepcharter.market.order_completed  @deepcharter.market.work_order.founders_hand
 deepcharter.market.order_delivered  64 | @item.deepcharter.einsteinium | 64
 deepcharter.market.pressed  64 | 999
 deepcharter.market.sold  9999 | 999999
+deepcharter.market.sold_finds  9999 | 99 | 999999
 deepcharter.market.sold_skipped  9999 | 999999 | 3
 deepcharter.market.withdrawn  64 | @item.deepcharter.einsteinium

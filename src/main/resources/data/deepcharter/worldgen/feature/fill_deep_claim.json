@@ -22,6 +22,10 @@
     {
       "block": "deepcharter:platinium_ore",
       "chance": 3.3e-05
+    },
+    {
+      "block": "deepcharter:claim_tools_find",
+      "chance": 0.00035
     }
   ],
   "hazards": [

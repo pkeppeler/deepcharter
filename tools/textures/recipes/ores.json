@@ -190,6 +190,66 @@
           }
         ]
       }
+    },
+    "claim_tools_find_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "tools",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "claim_tools_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1",
+            "rust": "ironium_rust"
+          }
+        ]
+      }
+    },
+    "colony_relics_find_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "relic",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "colony_relics_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1",
+            "rust": "ironium_rust"
+          }
+        ]
+      }
+    },
+    "fossils_find_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "bones",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "fossils_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1",
+            "rust": "ironium_rust"
+          }
+        ]
+      }
     }
   },
   "recipes": {
@@ -470,6 +530,90 @@
       "template": "cicatrium_overlay",
       "args": {
         "seed": 53548,
+        "variant": 3
+      }
+    },
+    "block/claim_tools_find_overlay_0": {
+      "template": "claim_tools_find_overlay",
+      "args": {
+        "seed": 36394,
+        "variant": 0
+      }
+    },
+    "block/claim_tools_find_overlay_1": {
+      "template": "claim_tools_find_overlay",
+      "args": {
+        "seed": 44313,
+        "variant": 1
+      }
+    },
+    "block/claim_tools_find_overlay_2": {
+      "template": "claim_tools_find_overlay",
+      "args": {
+        "seed": 52232,
+        "variant": 2
+      }
+    },
+    "block/claim_tools_find_overlay_3": {
+      "template": "claim_tools_find_overlay",
+      "args": {
+        "seed": 60151,
+        "variant": 3
+      }
+    },
+    "block/colony_relics_find_overlay_0": {
+      "template": "colony_relics_find_overlay",
+      "args": {
+        "seed": 43307,
+        "variant": 0
+      }
+    },
+    "block/colony_relics_find_overlay_1": {
+      "template": "colony_relics_find_overlay",
+      "args": {
+        "seed": 51226,
+        "variant": 1
+      }
+    },
+    "block/colony_relics_find_overlay_2": {
+      "template": "colony_relics_find_overlay",
+      "args": {
+        "seed": 59145,
+        "variant": 2
+      }
+    },
+    "block/colony_relics_find_overlay_3": {
+      "template": "colony_relics_find_overlay",
+      "args": {
+        "seed": 67064,
+        "variant": 3
+      }
+    },
+    "block/fossils_find_overlay_0": {
+      "template": "fossils_find_overlay",
+      "args": {
+        "seed": 23901,
+        "variant": 0
+      }
+    },
+    "block/fossils_find_overlay_1": {
+      "template": "fossils_find_overlay",
+      "args": {
+        "seed": 31820,
+        "variant": 1
+      }
+    },
+    "block/fossils_find_overlay_2": {
+      "template": "fossils_find_overlay",
+      "args": {
+        "seed": 39739,
+        "variant": 2
+      }
+    },
+    "block/fossils_find_overlay_3": {
+      "template": "fossils_find_overlay",
+      "args": {
+        "seed": 47658,
         "variant": 3
       }
     }

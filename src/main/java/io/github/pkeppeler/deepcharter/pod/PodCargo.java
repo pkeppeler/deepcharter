@@ -8,6 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.command.FeatureCommands;
 import io.github.pkeppeler.deepcharter.ore.DrilledMass;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -141,6 +142,46 @@ public final class PodCargo {
         }
         put(firstFree(), DrilledMass.at(entry.stack(), mass));
         sync(pod);
+    }
+
+    /**
+     * Server only: puts one drilled find (#1659) in a free slot, if the hold has one, as {@link #tryAdd} does an ore. It
+     * weighs its {@link io.github.pkeppeler.deepcharter.ore.CargoWeight}. Anything but a find throws.
+     */
+    public void tryAddFind(PodEntity pod, ItemStack find) {
+        if (FindRegistry.findOf(find).isEmpty()) {
+            throw new IllegalArgumentException("only a find goes in by this way, not " + find);
+        }
+        requireOwnServerPod(pod);
+        requireReadable(pod);
+        if (occupied() >= PodStats.of(pod).cargoSlots()) {
+            return;
+        }
+        put(firstFree(), find.copy());
+        sync(pod);
+    }
+
+    /** The finds in the hold (#1659), in slot order, each slot's stack a copy; empty while the cargo is unreadable. */
+    public List<ItemStack> finds() {
+        return held().filter(stack -> FindRegistry.findOf(stack).isPresent())
+                .map(ItemStack::copy)
+                .toList();
+    }
+
+    /** Server only: takes every find out of the hold, leaving what else it holds, and returns how many slots it emptied. */
+    public int dumpFinds(PodEntity pod) {
+        requireOwnServerPod(pod);
+        requireReadable(pod);
+        int dumped = 0;
+        for (int i = 0; i < slots.size(); i++) {
+            if (FindRegistry.findOf(slots.get(i)).isPresent()) {
+                slots.set(i, ItemStack.EMPTY);
+                dumped++;
+            }
+        }
+        trim();
+        sync(pod);
+        return dumped;
     }
 
     /** How many of {@code ore} the hold has; 0 while the saved cargo is unreadable. */

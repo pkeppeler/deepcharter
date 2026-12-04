@@ -67,6 +67,11 @@ public final class OreBlock extends Block {
         builder.add(HOST);
     }
 
+    /** The rock an ore block's {@code state} sits in, as that rock's own block: what a scanner that cannot read it shows. */
+    public static BlockState hostRock(BlockState state) {
+        return state.getValue(HOST).rock().defaultBlockState();
+    }
+
     /** This ore as it sits in {@code rock}, the block it replaces. */
     public BlockState in(BlockState rock) {
         return defaultBlockState().setValue(HOST, Host.of(rock));

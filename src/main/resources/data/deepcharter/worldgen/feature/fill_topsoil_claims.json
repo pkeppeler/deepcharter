@@ -18,6 +18,10 @@
     {
       "block": "deepcharter:goldium_ore",
       "chance": 0.001
+    },
+    {
+      "block": "deepcharter:claim_tools_find",
+      "chance": 0.00035
     }
   ],
   "hazards": []

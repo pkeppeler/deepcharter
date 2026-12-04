@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.test.support.Colours;
@@ -228,7 +229,17 @@ public class ThemeLooksTest {
                                 0xFF9FB0AB,
                                 0x60FFFFFF,
                                 0xFF38F06E,
-                                0xFFFF6A4A)),
+                                0xFFFF6A4A),
+                        new ScannerLook.Finds(
+                                0x66FFF0B0,
+                                0xFFFFF6C8,
+                                Map.of(
+                                        FindKind.CLAIM_TOOLS,
+                                        0xFFD8A060,
+                                        FindKind.COLONY_RELICS,
+                                        0xFFB0C8D8,
+                                        FindKind.FOSSILS,
+                                        0xFFF0E6D0))),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,

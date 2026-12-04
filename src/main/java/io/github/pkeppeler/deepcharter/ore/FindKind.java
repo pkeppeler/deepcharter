@@ -1,0 +1,53 @@
+package io.github.pkeppeler.deepcharter.ore;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import net.minecraft.resources.Identifier;
+
+/**
+ * The kind of find each layer holds (#1659): rare cargo set in the rock away from the shaft. A find sells for about one
+ * run's net income at its layer ({@code FindsTest} holds it to the economy model), and weighs about what the layer's
+ * dearest ore does, so a detour to one pays like an extra run and costs hold space. Each kind has six finds
+ * ({@link Find}); a find block of the kind gives one of them at random, so duplicates happen.
+ */
+public enum FindKind {
+    CLAIM_TOOLS("claim_tools", 1, 125, 3),
+    COLONY_RELICS("colony_relics", 2, 450, 4),
+    FOSSILS("fossils", 3, 1800, 5);
+
+    private final String name;
+    private final int layer;
+    private final int value;
+    private final int referenceMass;
+
+    FindKind(String name, int layer, int value, int referenceMass) {
+        this.name = name;
+        this.layer = layer;
+        this.value = value;
+        this.referenceMass = referenceMass;
+    }
+
+    /** The layer, counted from 1, whose rock holds this kind. */
+    public int layer() {
+        return layer;
+    }
+
+    /** What a terminal at the colony pays for one find of this kind, in dollars. */
+    public int value() {
+        return value;
+    }
+
+    /** Mass of one find in pod units, in the unit of {@link OreType#mass()}. */
+    public float mass() {
+        return referenceMass * OreTuning.DEFAULT.massScale();
+    }
+
+    /** The id of the block in the rock that holds a find of this kind. */
+    public Identifier blockId() {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name + "_find");
+    }
+
+    /** The lang key of the kind's name, as a tier 3 scanner names it. */
+    public String nameKey() {
+        return "deepcharter.find.kind." + name;
+    }
+}

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.market;
 
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import java.util.Locale;
@@ -17,14 +18,20 @@ import net.minecraft.world.item.ItemStack;
 public final class OrePriceTooltip {
     private OrePriceTooltip() {}
 
-    /** The line for {@code stack}, or empty when it is not ore. */
+    /** The line for {@code stack}, or empty when it is neither ore nor a find (#1659), which sells the same way. */
     public static Optional<Component> line(ItemStack stack) {
-        return OreRegistry.typeOf(stack)
-                .map(ore -> Component.translatable(
-                                "deepcharter.market.tooltip.price",
-                                dollars(OutpostRates.colonyOrePrice(ore)),
-                                dollars(OutpostRates.outpostOrePrice(ore)))
-                        .withStyle(ChatFormatting.GRAY));
+        Optional<Component> ore = OreRegistry.typeOf(stack)
+                .map(type -> priceLine(OutpostRates.colonyOrePrice(type), OutpostRates.outpostOrePrice(type)));
+        return ore.isPresent()
+                ? ore
+                : FindRegistry.findOf(stack)
+                        .map(find -> priceLine(
+                                OutpostRates.colonyFindPrice(find.kind()), OutpostRates.outpostFindPrice(find.kind())));
+    }
+
+    private static Component priceLine(long colony, long outpost) {
+        return Component.translatable("deepcharter.market.tooltip.price", dollars(colony), dollars(outpost))
+                .withStyle(ChatFormatting.GRAY);
     }
 
     /** A dollar figure as the tooltip writes it, with a thousands separator: 2,500. The processor's price list too. */
