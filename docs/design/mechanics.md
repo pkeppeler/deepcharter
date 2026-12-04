@@ -370,7 +370,7 @@ Read from the code, not invented. The pilot's whole counterplay to seeing a pock
 | Scanner, tier 3 and up | `ScannerTuning.java:23` (`gasTier` 3), `ScanSlice.java:85,120`, `ScannerHud.java:140` | Shows a pocket as a magenta cell in the slice (one block thick, in the pod's facing plane). Below tier 3 a pocket reads as rock. Price $1,250. **A Mole cannot fit it:** the Mole takes parts to tier 2 (`UpgradeTuning.java:14`), so the Mole sees no gas in layers 1 and 2. A Prospector (cap 3) can. |
 | Radiator | `PodComponents.java:177`, `UpgradeTuning.java:91` | Gas and lava both read it. A Mole's best is tier 2: gas costs 0.75 of the hull ($500 for 0.9, $1,250 for 0.75). |
 | Hull part | `PodComponents.java:133`, `UpgradeTuning.java:88` | More hull to spend; a soak, not an answer. |
-| Hull nanobots | `Consumable.java:22`, `RepairTuning.java:18` | +30 hull for $345, from the seat, once per use. A soak. |
+| Hull nanobots | `Consumable.java:22`, `RepairTuning.java:18` | +30 hull for $345, from the seat, once per use. A soak. MK 2 (+80, $690) and MK 3 (half the max hull, $1,250) since #1671. |
 | Dynamite, plastic explosives | `Consumables.pilot`, `Consumables.blast` | Clear natural rock, gas pockets included, within 1 (dynamite, $120 since #1458) or 2 (plastic, $400) of the row the pod's feet are in, with no blast, because they remove the block instead of mining it. So dynamite clears the slab under the pod and plastic the two slabs under it, for every chassis, and both leave the roof over a 3-row cab standing. Before [#1478](https://github.com/pkeppeler/deepcharter/issues/1478) the cube sat round the middle of the pod's box, which is a row above the feet of a 2.9-tall pod, so dynamite cleared no row under it. It works blind without a sounder: a Mole sees no pocket to aim at. |
 | Handbook | `handbook.json:133,138` | "Hazards that can't be seen with the eye will show on higher-tier scanners"; "gas pockets you can't [see]". It names the danger and points at the scanner; it names no other counterplay. |
 
@@ -1282,6 +1282,96 @@ A full rack of 24 buys about 10 s of lava at tier 1, 14 s at tier 2 and 19 s at 
 **Reading.** Tier 2 beats tier 1 on both bars of the issue: 10 lava deaths against 11, and 10.2 glaze bricks a bore against 10.7. Tier 3 (measured on a Mole bore, not a Prospector's 3 x 3) adds one more death saved and 9.7 bricks. The gains are small because 23 bores touch lava with the shield or without, and the trapped ones need more bricks than any rack holds (see tier 1). What the tiers buy is time: the median hull lost in a contact falls from 66.4 to 25.4 and 22.0. Tier 3's pack-first order does not show in the bore figures (the bot's pack mostly outlasts the contact); it shows in `PodHeatShieldTest`.
 
 **The pick (A).** 6 and 8 hull a brick and $1,250 for tier 2, as the issue proposed. (A) Tier 3 costs $2,500, not the issue's $5,000: $5,000 was 3.6 Prospector restores for one death fewer in 100. (A) The terminal says what tier 3 does that the price does not: under its tiers a note reads "tier 3 burns the pack's bricks first, so the rack stays for lining". The HUD panel is unchanged. The default build is no harder than main: the tiers are new buys and change nothing for a pod without them.
+
+## Coolant (#1666, A)
+
+**Problem.** The user asked (2026-11-27, at the friends playtest) for an upgrade with a tier ladder that clears lava round the pod so it does not burn. Every lava counter before it is a brick route (hand lining, the liner, the heat shield's glaze) that needs the spoil hopper and the processor loop first, or a flat cut (the radiator). None clears lava that already touches the pod. The user then decided (2026-11-28) that coolant comes in canisters bought at the pump, apart from fuel, so lava defence and fuel time do not compete.
+
+**The part.** A track of its own, `coolant`, three tiers. Tier 1 is crafted (`CSC` `IRI`: copper, Silverium, iron, redstone) and fitted by use; tiers 2 and 3 are on the standard ladder. A track of its own and not a radiator extension (A): the radiator is a flat cut that spends nothing, and gas reads it too, so folding a consumable into it would make every radiator tier a coolant tier and tie the gas counter to the pump.
+
+| Tier | Rack | Prime (burn a contact still costs) | Quenches ahead of the drill | Price | Who takes it |
+|---|---|---|---|---|---|
+| 1 | 1 canister | 10 ticks, 5 hull | none | crafted | any chassis |
+| 2 | 2 canisters | 5 ticks, 2.5 hull | the slab it bores | $500 | the best a Mole takes |
+| 3 | 3 canisters | none | the slab it bores and the 2 past it | $1,250 | Prospector |
+
+**The mechanic.**
+- **At the hull.** Once lava has touched the pod for the tier's prime, the nozzles fire: lava in the pod's own cells boils off to air, and lava in the cells round its box (one block out on every side, above and below too, so a flood from the shaft above is capped) sets to the layer's own rock (`PodCoolant.rockAt`: packed shale in layer 1, green shale in layer 2, basalt in layer 3 and below), which the drill bores like any. Never a deeper layer's rock: basalt is rated for layer 3 outpost shells, so quenching layer 1 lava must not mint it. A quenched cell is waste rock like the rest, so a pod with a hopper keeps a spoil from it. Each lava cell quenched spends one quench; a canister holds 8 (`quenchesPerCanister`). The nozzles fire as far as the rack goes; with the rack dry the lava burns as before. The prime is the tier's cost in hull: a contact costs 5 hull at tier 1 against the 100 of a stock Mole that keeps boring. It is shown, not hidden: the upgrade terminal lists it (`PRIME 0.5 -> 0.25 S`), the pump's tip and the handbook name it, and while the hull burns with coolant in the rack the HUD says `COOLANT PRIMING: NOZZLES FIRE SOON`.
+- **Ahead of the drill (tiers 2 and 3).** While the pod drills, every 10 ticks (`aheadEveryTicks`) it looks at the tier's slabs of the bore ahead, the one it bores first, each with the ring of cells round it across the bore, and sets their lava to the layer's rock before the drill opens it. A cell ahead costs `aheadCost` quenches (1). It reads only loaded cells, nearest slab first.
+- **Canisters at the pump.** The fuel pump has a LOAD COOLANT button beside CLOSE and a COOLANT line under the tank. It fills the rack of the pod parked there, at $30 a canister; a part-used canister is topped up for its share (the quenches loaded times $30 / 8, rounded up to the dollar), and an account that cannot pay for a full rack loads what it pays for. A pod with no coolant system is refused. A greyed LOAD COOLANT says why in its tip: no coolant system, a full rack, or an account that cannot pay for a quench. The $30 is tuned, not derived: a canister is held to a quarter of a stock layer 1 run, within the band of 0.15 to 0.35 runs that `EconomyAffordabilityTest` pins. The price is flat at every pump (A): the depth rates are fuel's, and a second price ladder would be one more number to explain for little.
+- **Readout.** The status HUD shows `COOLANT 1.5 / 2 CANISTERS` while the part is fitted; under one canister left it reads `COOLANT LOW 0.5 / 2 CANISTERS`, an alert in the burning colour that lights the fourth lamp, before lava touches. While lava touches it shows `COOLANT PRIMING` (coolant in the rack, the nozzles waiting out the prime) or `COOLANT DRY: REFILL AT THE PUMP` (an empty rack). The upgrade terminal's note says a canister quenches 8 lava cells, and the pump's tip says the same. Each firing plays a sound of its own (`pod.coolant_quench`, the recipe `pod/coolant_quench` in `tools/sounds`: a valve, a cold spray dying and the new rock ticking, higher and shorter than the lava's roar it counters). The rack is a synced pod attachment (`pod_coolant`, version 1), whose disk and wire codecs refuse a count outside 0 to the biggest rack, so a bad save is unreadable, not a rack bigger than any part.
+- **An unreadable rack** (a save from another version) quenches nothing, and the pump refuses to load it ("This pod has data from another version of the mod"); the HUD then shows no coolant line at all, so it never says DRY over a rack the pump will not fill. The pilot gets a pod with no coolant until the rack reads again.
+- **Exposure (accepted).** A pod quenches any lava within its footprint plus one cell, and ahead of the drill by tier, as the liner and hand lining change blocks, with no check of who owns the ground: it only turns lava to the layer's rock or to air in the pod's own cells, never removes a block that is not lava.
+- A wreck quenches nothing. A part traded down keeps no more quenches than its rack holds.
+
+### Coolant vs. the ladder: measured
+
+`LavaBoreTest`, 100 bores, seed 0, a Mole with the tier 2 seep sounder, the `leave` pilot (it climbs out after half a second of contact; see [the heat shield](#the-heat-shield-vs-the-ladder-measured)) unless the row says it never reacts. New switch: `DEEPCHARTER_LAVA_BORES_COOLANT=<tier>`, with one full rack for the whole bore (a trip from the pump; the bot's free fuel top-ups do not refill it). Tier 3 rides `OddPods.DEEP_MOLE`, the Mole's frame with a Prospector's cap, so it bores a Mole's 2 x 2. The liner rows have the default rack of 24 bricks and no pack. All rows measured on this branch, by hand: the table is a manual run of `DEEPCHARTER_LAVA_BORES=100 DEEPCHARTER_LAVA_BORES_SOUNDER=2 DEEPCHARTER_LAVA_BORES_PILOT=<leave|ignore> [DEEPCHARTER_LAVA_BORES_COOLANT=<t>] [DEEPCHARTER_LAVA_BORES_LINER=2] tools/gametest.sh 'lava_bore_test*'` at the PR's head, and `LavaBoreTest` only logs it. The key claim is pinned on a staged bore instead (Pins, below).
+
+| 100 bores, tier 2 sounder | Reach | Touched lava | Contacts a bore | Ticks in lava a bore | Hull lost to lava a bore | Lava deaths | Turned back | Quenches a bore (canisters, $) | Rack ran dry |
+|---|---|---|---|---|---|---|---|---|---|
+| No part | 0 | 99 | 1.09 | 58.4 | 29.2 | 25 | 74 | none | none |
+| Coolant 1 | 0 | 99 | 1.78 | 38.0 | 19.4 | 21 | 74 | 3.0 (0.38, $12) | 23 |
+| **Coolant 2** | 39 | 89 | 2.96 | 23.2 | 11.6 | 13 | 21 | 13.0 (1.63, $49) | 45 |
+| Coolant 2, never reacts | 39 | 89 | 2.96 | 45.2 | 22.5 | 34 | 0 | 13.0 (1.63, $49) | 45 |
+| Coolant 3 (Mole bore) | 62 | 9 | 0.11 | 3.9 | 2.0 | 5 | 4 | 17.1 (2.13, $64) | 18 |
+| Liner 2 | 37 | 37 | 0.39 | 36.7 | 18.3 | 23 | 14 | none | none |
+| **Liner 2 + coolant 2** | 63 | 14 | 0.34 | 1.9 | 0.9 | 1 | 0 | 4.7 (0.59, $18) | 2 |
+
+**Reading.**
+- **Tier 1 buys hull, not reach.** It stops no contact (the bot still turns back from 74 bores, since its prime is as long as the bot's half second of reaction), but it cuts the hull lost to lava a bore from 29.2 to 19.4 and lava deaths from 25 to 21, for $12 of coolant a bore. It is the cheap rung for a pilot who has not built the brick loop.
+- **Tier 2 is the liner's peer, not its replacement.** It reaches layer 2 in 39 bores to the liner's 37 and loses fewer to lava (13 to 23), but it spends $49 of canisters a bore and its rack runs dry in 45 of them; the liner spends bricks the drill made. Together they reach 63 and lose 1 bore to lava, and the liner cuts the coolant to $18 a bore: lining is what keeps the coolant cheap, and the coolant is what catches the lava the liner's view missed.
+- **Reacting still matters.** The same tier 2 with a pilot that never leaves lava reaches as far (39) but loses 34 bores to lava, as many as no part: with the rack dry, lava burns as before.
+- **Tier 3 is mastery, on a Prospector.** Looking 3 slabs ahead it keeps lava off in all but 9 bores, for $64 a bore; it is the rung where lining becomes optional for a pilot who pays for it every trip.
+- **Gas and the crust now end most bores** that coolant saves from lava (15 and 5 at tier 2): reach past this point is the sounder's and the brace's job.
+
+**Tuning: what was tried (A).** The first cut (racks of 2, 3 and 4 canisters, tier 2 quenching the slab it bores and the one past it) gave tier 2 a reach of 65 and 1 lava death for $57 a bore: lava solved for a sixth of a layer 2 run, and the liner left with no job. Charging 2 quenches a cell ahead swung it the other way: the rack ran dry in 79 bores, reach fell to 14 and lava deaths rose to 32, more than no part, because the pod went deeper on coolant it no longer had. The pick narrows tier 2 to the slab it bores, charges 1 a cell, and halves the racks to 1, 2 and 3, so a tier 2 rack runs dry in about half the bores: the canisters are a resource to manage, as the issue asked. The default build is no harder than main: the part is a new buy and changes nothing for a pod without it.
+
+**Trade-offs.** Coolant costs money every run; bricks cost spoil the drill made anyway. It is reactive: it quenches what is there now, and lava that flows in later from beyond the ring meets it again and spends again, where a lined ring holds for good and for the whole charter. Tiers 2 and 3 quench lava ahead that might never have reached the shaft, so they spend more for the hull they save (3.0 quenches a bore at tier 1, 13.0 at tier 2). And the rock it leaves is a patch, not a lined shaft: the next bore through it opens whatever lies behind.
+
+**The lava ladder now.**
+
+| Rung | What it does | Pays in | What it cannot do |
+|---|---|---|---|
+| Thermal scanner (tier 2) | Shows lava in the rock ahead | $500 once | Stop anything |
+| Hand lining | Bricks over lava beside and below the slab, a lid first if from above | Spoil bricks, time standing still | Keep up with a drilling pod |
+| Liner | Lines a ring every few slabs as the pod drills | Spoil bricks, a little drill speed | Line lava beyond its view, or a dry rack |
+| Coolant system | Quenches lava at the hull, and by tier ahead of the drill | $30 a canister at the pump, every run | Hold a shaft for good; outlast a flood bigger than its rack |
+| Heat shield | Burns brick in place of hull while lava touches | Spoil bricks (the liner's) | Keep lava out |
+| Radiator | Cuts lava (and gas) damage by a share | Money once | Keep lava out |
+| Lava watch | Caps a shaft from above when hand lining | 4 bricks | Warn (it draws no line since #1663) |
+
+Each keeps a job: lining is the free and lasting answer, the shield turns spare bricks into seconds, the radiator also answers gas, and coolant is the one that needs no brick loop and acts at once, for money.
+
+**Tuning knobs.** `PodCoolantTuning`: `quenchesPerCanister` (8), `canisterPrice` ($30), `aheadEveryTicks` (10), `aheadCost` (1), and per tier `canisters`, `primeTicks` and `slabsAhead`. `UpgradeTuning` `COOLANT` (prices). The sound `pod.coolant_quench` (our recipe; the private pack maps it to the original's refuel sound, not the lava's). Skins: the part's and the unit's item icons, the lang keys, the two HUD lines.
+
+**Pins.** `PodCoolantTest`: a tier 1 pod in lava loses its prime's hull and no more, the lava in its cell boils to air and the lava beside it sets to the layer's rock, 2 quenches for 2 cells; on the liner's staged shaft (lava poured into an open column beside the bore at 5, 9 and 12 slabs down, 12 slabs drilled), a tier 2 rack spends 3 quenches and loses no hull, and with a liner 2 beside it 0 quenches; a dry rack lets the lava burn; tier 2 primes faster; a part traded down keeps its rack's worth; a tier 2 pod drilling down quenches the lava beside the slab it bores before the slab opens and never burns, where a tier 1 meets the same lava at the hull; the cells ahead are each slab and its ring; the pump loads a full rack of $30 canisters without touching the fuel, refuses a full rack, tops up half a canister for half its price, and refuses a pod with no coolant system and an empty account; an unreadable rack never throws and quenches nothing. `EconomyAffordabilityTest` bands the prices.
+
+## Stronger hull nanobots (#1671, A)
+
+**Problem.** Hull Nanobots (now MK 1, renamed from "Hull Repair Nanobots" so the three read as one family) add 30 hull for $345, from the seat. That was the original's number for a 100 point hull. A Mole in layer 2 runs a tier 2 hull of 300, and the hull parts climb to 500, 800 and beyond, so +30 barely dents a big hull: the operator, deep in layer 2 with low hull, asked for "ones that are stronger" (2026-11-27). The user decided (2026-11-28): stronger nanobot tiers only, for example +30, +80, then +50% of max hull, each priced for the layer it serves, and no slow-repair part, because losing hull stays the real risk of a dive.
+
+**The decision recorded.** No regen part, beside the consumable or in its place. The hull ladder stays: the repair station at the colony ($1 a hull point, the cheap way, between dives), the breach brace (ore into hull at the crust, never dearer a point than MK 1), and the nanobots as the dear mid-dive answer, now in three tiers.
+
+| Item | Adds | Price | Runs | A hull point, on the hull it serves | Who it is for |
+|---|---|---|---|---|---|
+| Hull Nanobots MK 1 | 30 | $345 | 0.76 Mole layer 2 runs | $11.50 | layer 2 on a stock or tier 1 hull |
+| Hull Nanobots MK 2 | 80 | $690 | 1.53 Mole layer 2 runs | $8.63 | deep layer 2 and layer 3, a tier 2 or 3 hull |
+| Hull Nanobots MK 3 | half the max hull | $1,250 | 2.76 Mole layer 2 runs, 0.72 Prospector runs | $5.00 on a tier 3 hull (250), $3.13 on a tier 4 (400) | the Prospector era's big hulls |
+
+The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run, a Prospector with tier 3 parts $1,725. They are prices in runs, not dollars, so new ore in layers 2 and 3 that raises the income keeps them in proportion when the bands are re-read.
+
+**Why these numbers (A).**
+- MK 2 at 80 is 27% of a tier 2 hull's 300, about the share MK 1's 30 is of a stock 100: it does for a layer 2 hull what MK 1 did for the first one.
+- MK 3 is a share of the max hull, not a number, so it grows with the hull part and never needs another tier for the next hull. Half a hull, not a full repair: a full repair from the seat would make the colony's station a convenience and the dive's hull loss a bill, not a risk.
+- Each tier costs less a hull point on the hull it serves, so buying up is the better deal for a pilot who has the hull for it. On a stock hull MK 3 adds 50 for $1,250, a poor buy, and the spec sheet says "Worth it on a big hull".
+- All three refuse a full hull and keep the item, cap at the max, and do nothing for a wreck, as MK 1 did.
+
+**Trade-offs.** Every tier is money spent on the dive, not on the pod: $690 is one and a half Mole runs, and the station does the same 80 for $80 at home. The dearer tiers carry weight in the pack like any item. The brace's cap stays MK 1's price a point, so the brace is still a discount on the cheapest nanobots and never a dearer way to the same hull.
+
+**Tuning knobs.** `RepairTuning.nanobotHp` (30), `nanobotMk2Hp` (80), `nanobotMk3Share` (0.5); the prices in `Consumable`. `EconomyAffordabilityTest` bands each against the runs above and checks the price a hull point falls with the tier. Skins: two item sprites (`tools/textures/recipes/items.json`), the lang names and spec lines.
+
+**Pins.** `RepairStationTest.theStrongerNanobotsRepairEightyAndHalfTheMaxHull`: on a Mole with a tier 2 hull (300), MK 2 adds 80 and MK 3 half the max (150); MK 3 caps at the max; both are kept on a full hull. `EconomyAffordabilityTest` (the bands and the falling price a point), `SpecSheetsTest` (the sheets read 80 HP and 50% of max hull), `RepairStationTest` (the shop prices).
 
 ## The tow line (#425, A)
 

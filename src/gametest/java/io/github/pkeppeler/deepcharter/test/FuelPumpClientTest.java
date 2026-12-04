@@ -6,8 +6,11 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
+import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
+import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -20,16 +23,21 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -149,14 +157,86 @@ public class FuelPumpClientTest implements FabricClientGameTest {
             require(
                     afterRefusal == 0f,
                     "a purchase with an empty account must not fuel the pod, fuel is " + afterRefusal);
+            coolantRow(context, singleplayer, screen, scene);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * The LOAD COOLANT row (#1666): greyed with its reason while the pod has no coolant system, live once it has one
+     * and the account pays, greyed again on a full rack; inside the content and clear of CLOSE at the window's GUI and
+     * the narrowest; the coolant line fits there, and the tip's readout rect is where the line is drawn. The tip
+     * names the cells a canister quenches.
+     */
+    private static void coolantRow(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, FuelPumpScreen screen, Scene scene) {
+        context.waitTicks(2);
+        require(
+                context.computeOnClient(client -> !screen.coolantButton().active
+                        && screen.coolantGreyed(clientPod(client, scene))
+                                .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.no_part"))),
+                "with no coolant system LOAD COOLANT is greyed and says why");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ScannerPods.fit(server, player, pod(server), ComponentTrack.COOLANT, 2);
+            CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                    .orElseThrow()
+                    .id();
+            Charters.deposit(server, charter, 1_000);
+        });
+        ClientWait.until(
+                context,
+                "a coolant system on the pod and money to load it",
+                client -> screen.coolantButton().active,
+                client -> "greyed " + screen.coolantGreyed(clientPod(client, scene)));
+        String about = context.computeOnClient(client ->
+                screen.coolantButton().about().map(Component::getString).orElse(""));
+        require(
+                about.contains(Integer.toString(PodCoolantTuning.DEFAULT.quenchesPerCanister())),
+                "the coolant tip names the cells a canister quenches, got '" + about + "'");
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            context.runOnClient(client -> screen.resize(size[0], size[1]));
+            context.waitTicks(2);
+            context.runOnClient(client -> {
+                CrtButton load = screen.coolantButton();
+                Button close = ClientChecks.button(screen, "CLOSE");
+                AboutTip.Bounds content = screen.tipBounds();
+                require(
+                        load.getX() >= close.getX() + close.getWidth()
+                                && load.getX() >= content.left()
+                                && load.getX() + load.getWidth() <= content.right(),
+                        "at " + size[0] + " wide LOAD COOLANT sits right of CLOSE and inside the content: load "
+                                + AboutTip.Rect.of(load) + ", close at " + close.getX() + "+" + close.getWidth()
+                                + ", content "
+                                + content);
+                String line = FuelPumpScreen.coolantLine(clientPod(client, scene));
+                require(
+                        client.font.width(line) <= content.right() - content.left(),
+                        "at " + size[0] + " wide the coolant line '" + line + "' fits the content");
+                AboutTip.Rect readout = screen.tipReadouts().get(2);
+                require(
+                        readout.y() == screen.coolantLineY(),
+                        "the coolant tip rect is at y " + readout.y() + ", the line is drawn at "
+                                + screen.coolantLineY());
+            });
+        }
+        context.clickScreenButton("LOAD COOLANT");
+        ClientWait.until(
+                context,
+                "a full coolant rack",
+                client -> !screen.coolantButton().active,
+                client -> "greyed " + screen.coolantGreyed(clientPod(client, scene)));
+        require(
+                context.computeOnClient(client -> screen.coolantGreyed(clientPod(client, scene))
+                        .equals(Optional.of("screen.deepcharter.fuel_pump.coolant_greyed.full"))),
+                "a full rack greys LOAD COOLANT and says so");
     }
 
     /**
      * The player founds a charter with {@link #START_BALANCE} dollars, with a repaired pump two blocks east and its own pod three
      * blocks west, which has {@link #START_FUEL_PERCENT} of its tank. Public for the evidence scenario.
      */
+    // seats-pod: parks the pump's pod beside the player on the world's own ground, which no carve has touched
     public static Scene setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(
@@ -179,8 +259,8 @@ public class FuelPumpClientTest implements FabricClientGameTest {
         return new Scene(pump, charter);
     }
 
-    /** The test's own pod: the colony's hangar holds a derelict Mole too. */
-    private static PodEntity pod(MinecraftServer server) {
+    /** The test's own pod: the colony's hangar holds a derelict Mole too. Public for the evidence scenarios. */
+    public static PodEntity pod(MinecraftServer server) {
         return server.overworld()
                 .getEntities(PodRegistry.POD, entity -> entity.entityTags().contains(FROZEN))
                 .getFirst();
@@ -189,6 +269,12 @@ public class FuelPumpClientTest implements FabricClientGameTest {
     private static float litres(Minecraft client, Scene scene) {
         List<PodEntity> pods = Terminals.parkedPods(ClientLight.clientLevel(client), scene.pump());
         return pods.isEmpty() ? -1f : FuelPump.litres(pods.getFirst());
+    }
+
+    /** The pod parked at the pump as this client sees it. */
+    private static Optional<PodEntity> clientPod(Minecraft client, Scene scene) {
+        return Terminals.parkedPods(ClientLight.clientLevel(client), scene.pump()).stream()
+                .findFirst();
     }
 
     private static boolean live(ClientGameTestContext context, FuelPumpScreen screen, String label) {

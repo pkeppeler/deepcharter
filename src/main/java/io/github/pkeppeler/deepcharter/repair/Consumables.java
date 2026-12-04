@@ -51,7 +51,9 @@ final class Consumables {
         RepairTuning tuning = RepairTuning.DEFAULT;
         return switch (consumable) {
             case RESERVE_FUEL_TANK -> refuel(pod, tuning);
-            case HULL_NANOBOTS -> nanobots(pod, tuning);
+            case HULL_NANOBOTS -> nanobots(pod, tuning.nanobotHp());
+            case HULL_NANOBOTS_MK2 -> nanobots(pod, tuning.nanobotMk2Hp());
+            case HULL_NANOBOTS_MK3 -> nanobots(pod, tuning.nanobotMk3Share() * pod.maxHull());
             // In flight each explosive drops and goes off where it lands (#1644); at rest it works on the pod's slab.
             case DYNAMITE, PLASTIC_EXPLOSIVES, BLASTING_CHARGE, SHAPED_CHARGE ->
                 pod.onGround() ? atRest(pod, tuning, consumable) : LooseCharges.drop(pod, player, consumable);
@@ -96,11 +98,12 @@ final class Consumables {
         return Optional.empty();
     }
 
-    private static Optional<Component> nanobots(PodEntity pod, RepairTuning tuning) {
+    /** Adds {@code hull} points, up to the max: every tier of nanobots works this way and only the amount differs. */
+    private static Optional<Component> nanobots(PodEntity pod, float hull) {
         if (pod.hull() >= pod.maxHull()) {
             return refusal("hull_full");
         }
-        pod.setHull(pod.hull() + tuning.nanobotHp());
+        pod.setHull(pod.hull() + hull);
         play(pod, DeepSound.REPAIR_NANOBOTS);
         return Optional.empty();
     }

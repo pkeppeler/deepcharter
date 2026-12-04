@@ -18,6 +18,12 @@ public enum Consumable {
     RESERVE_FUEL_TANK("reserve_fuel_tank", 100, Kind.CONSUMED, Use.PILOT_SEAT),
     // Layer 2 tool: under one layer-2 run, and above the station's price for the same 30 HP.
     HULL_NANOBOTS("hull_nanobots", 345, Kind.CONSUMED, Use.PILOT_SEAT),
+    // The stronger nanobots (#1671, the user's call of 2026-11-28): as hull parts grow, +30 barely dents a big hull.
+    // MK 2 (+80) is the deep layer 2 and layer 3 tool, about one and a half Mole layer 2 runs; MK 3 (half the max
+    // hull) is for the big hulls of the Prospector era, about three Mole layer 2 runs, under one Prospector run. Each
+    // costs less a hull point than the tier below on the hull it serves (EconomyAffordabilityTest).
+    HULL_NANOBOTS_MK2("hull_nanobots_mk2", 690, Kind.CONSUMED, Use.PILOT_SEAT),
+    HULL_NANOBOTS_MK3("hull_nanobots_mk3", 1_250, Kind.CONSUMED, Use.PILOT_SEAT),
     // The explosives rise in steps, blast and price together (#1458, mechanics.md "Explosive tiers"): each is a
     // deliberate spend, not a routine one.
     // Layer 1 tool: just under one stock layer-1 run, so the first run still pays for a first stick.

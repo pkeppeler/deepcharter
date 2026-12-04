@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -492,10 +493,13 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         if (!Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507); the other notes take no argument.
+        // A note may name the scanner's full view key, as bound (#1507), and the coolant's the cells a canister
+        // quenches (#1666); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
-        return List.of(Component.translatable(key, viewKey).getString().split("\n"));
+        return List.of(Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister())
+                .getString()
+                .split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */
