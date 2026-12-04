@@ -370,7 +370,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
                 * PodComponents.axisAt(ComponentTrack.HULL, PartAxis.MAX_HULL, Chassis.MOLE.tierCap()));
         require(
                 mk2.contains("+" + Math.round(tuning.nanobotMk2Hp()) + " ")
-                        && mk3.contains(stock + " HP on a stock hull")
+                        && mk3.contains(stock + " HP stock")
                         && mk3.contains(best + " on a Mole's best"),
                 "the nanobot lines quote MK 2's " + tuning.nanobotMk2Hp() + " and MK 3's " + stock + " and " + best
                         + ": '" + mk2 + "', '" + mk3 + "'");

@@ -334,7 +334,7 @@
   "deepcharter.spec.item.heat_shield_unit": "Crafted unit. Use it on your pod to fit a tier 1 heat shield.",
   "deepcharter.spec.item.hull_nanobots": "Repairs your pod's hull while you pilot it. Nobody asks where they go.",
   "deepcharter.spec.item.hull_nanobots_mk2": "+80 hull from the seat: about a quarter of a tier 2 hull.",
-  "deepcharter.spec.item.hull_nanobots_mk3": "Half your max hull from the seat: 50 HP on a stock hull, 150 on a Mole's best.",
+  "deepcharter.spec.item.hull_nanobots_mk3": "Half your max hull from the seat: 50 HP stock, 150 on a Mole's best.",
   "deepcharter.spec.item.hull_unit": "Crafted unit. Use it on your pod to fit a tier 1 hull.",
   "deepcharter.spec.item.ironium": "Refined ironium. The Company's everyday ore.",
   "deepcharter.spec.item.ironium_ore": "Ironium, as found. Plentiful, honest work.",
