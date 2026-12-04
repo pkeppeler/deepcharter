@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -356,13 +357,13 @@ public class LamplessFigureTest {
                 return;
             }
             if (phase[0] == 0 && figure[0].isRemoved()) {
-                if (LamplessFigures.spawnAt(level, site).isPresent()) {
+                if (spawnAt(level, site).isPresent()) {
                     throw failure(helper, "a figure was spawned the tick after one was killed");
                 }
                 level.setBlock(origin.above(), light(TUNING.litBlockLight() + 3), 3);
                 phase[0] = 1;
             } else if (phase[0] == 1 && level.getGameTime() - killedAt[0] > TUNING.respawnDelayTicks() + 5) {
-                figure[0] = LamplessFigures.spawnAt(level, site)
+                figure[0] = spawnAt(level, site)
                         .orElseThrow(() -> failure(
                                 helper,
                                 "no figure came back %d ticks after the first was killed",
@@ -390,11 +391,11 @@ public class LamplessFigureTest {
                 phase[0] = 3;
             } else if (phase[0] == 3) {
                 // Only the delay of the second kill can hold the next figure back.
-                if (LamplessFigures.spawnAt(level, site).isPresent()) {
+                if (spawnAt(level, site).isPresent()) {
                     throw failure(helper, "a figure was spawned in the delay after the second kill");
                 }
                 LamplessFigures.clearRespawnDelays();
-                LamplessFigures.spawnAt(level, site)
+                spawnAt(level, site)
                         .orElseThrow(() -> failure(helper, "no figure was spawned after the delays were cleared"))
                         .discard();
                 helper.succeed();
@@ -402,7 +403,7 @@ public class LamplessFigureTest {
         });
         FarChunks.awaitEntityTicking(helper, level, origin, () -> {
             buildCorridor(level, origin);
-            figure[0] = LamplessFigures.spawnAt(level, site)
+            figure[0] = spawnAt(level, site)
                     .orElseThrow(() -> failure(helper, "no figure was spawned on a rail site"));
             if (!level.getBlockState(figure[0].blockPosition()).is(BlockTags.RAILS)) {
                 throw failure(
@@ -410,7 +411,7 @@ public class LamplessFigureTest {
                         "the figure stands at %s, which is not a rail",
                         figure[0].blockPosition().toShortString());
             }
-            if (LamplessFigures.spawnAt(level, site).isPresent()) {
+            if (spawnAt(level, site).isPresent()) {
                 throw failure(helper, "a second figure was spawned on a site that holds one");
             }
             killedAt[0] = level.getGameTime();
@@ -436,7 +437,7 @@ public class LamplessFigureTest {
                 }
                 List<LamplessFigure> spawned = new ArrayList<>();
                 for (StructureSite each : sites) {
-                    LamplessFigures.spawnAt(level, each).ifPresent(spawned::add);
+                    spawnAt(level, each).ifPresent(spawned::add);
                 }
                 int inLevel = level.getEntities(CreatureRegistry.LAMPLESS_FIGURE, figure -> true)
                         .size();
@@ -608,6 +609,16 @@ public class LamplessFigureTest {
                     gameTime,
                     expected);
         }
+    }
+
+    /** One rail spawn at {@code site}; the figure it put there, read from the level. */
+    private static Optional<LamplessFigure> spawnAt(ServerLevel level, StructureSite site) {
+        List<LamplessFigure> before = new ArrayList<>(figuresIn(level, site));
+        LamplessFigures.spawnAt(level, site);
+        return figuresIn(level, site).stream()
+                .filter(figure -> !before.contains(figure))
+                .findFirst()
+                .map(figure -> figure);
     }
 
     private static List<? extends LamplessFigure> figuresIn(ServerLevel level, StructureSite site) {

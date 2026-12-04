@@ -72,17 +72,17 @@ public final class ColonyPhonograph {
     }
 
     /**
-     * One check: starts {@code phonograph} if it may and {@code random} says so. Returns whether it did. The random source is the only
+     * One check: starts {@code phonograph} if it may and {@code random} says so. The random source is the only
      * chance in it, so a test forces the roll with one that answers 0.
      */
-    public static boolean autoPlay(ServerLevel level, PhonographBlockEntity phonograph, RandomSource random) {
+    public static void autoPlay(ServerLevel level, PhonographBlockEntity phonograph, RandomSource random) {
         // A world with no sky timeline (a data pack removed it) has no night: skip, never throw on a tick.
         Optional<Timeline> found = level.registryAccess()
                 .lookupOrThrow(Registries.TIMELINE)
                 .get(SKY)
                 .map(Holder.Reference::value);
         if (found.isEmpty() || found.get().periodTicks().isEmpty()) {
-            return false;
+            return;
         }
         Timeline sky = found.get();
         long night = sky.getPeriodCount(level.clockManager());
@@ -94,14 +94,13 @@ public final class ColonyPhonograph {
                 || !phonograph.hasAudience()
                 || random.nextDouble() >= ColonyTuning.DEFAULT.phonographChance()
                 || !phonograph.play()) {
-            return false;
+            return;
         }
         if (phonograph.listenerCount() == 0) {
             phonograph.stop();
-            return false;
+            return;
         }
         phonograph.markAutoNight(night);
-        return true;
     }
 
     private static boolean isNight(Timeline sky, ServerLevel level) {

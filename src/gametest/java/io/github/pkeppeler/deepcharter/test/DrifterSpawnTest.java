@@ -24,8 +24,10 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -124,11 +126,30 @@ public class DrifterSpawnTest {
     }
 
     /** Calls the spawner until it places one, or fails the test after {@link #ATTEMPTS} calls. */
+    /** One spawn call; the drifter it placed, read from the level. */
+    private static Optional<Drifter> spawnFor(
+            ServerLevel level, Drifters.Source source, int sources, RandomSource random) {
+        return newDrifter(level, () -> Drifters.spawnFor(level, source, sources, random));
+    }
+
+    private static Optional<Drifter> spawnFor(
+            ServerLevel level, Drifters.Source source, int sources, RandomSource random, DrifterTuning.Spawn tuning) {
+        return newDrifter(level, () -> Drifters.spawnFor(level, source, sources, random, tuning));
+    }
+
+    private static Optional<Drifter> newDrifter(ServerLevel level, Runnable spawn) {
+        Set<Drifter> before = new HashSet<>(level.getEntities(CreatureRegistry.DRIFTER, drifter -> true));
+        spawn.run();
+        return level.getEntities(CreatureRegistry.DRIFTER, drifter -> !before.contains(drifter)).stream()
+                .findFirst()
+                .map(drifter -> drifter);
+    }
+
     private static Drifter placed(
             GameTestHelper helper, ServerLevel level, Drifters.Source source, int sources, List<Drifter> made) {
         RandomSource random = level.getRandom();
         for (int i = 0; i < ATTEMPTS; i++) {
-            var spawned = Drifters.spawnFor(level, source, sources, random);
+            var spawned = spawnFor(level, source, sources, random);
             if (spawned.isPresent()) {
                 made.add(spawned.get());
                 return spawned.get();
@@ -141,7 +162,7 @@ public class DrifterSpawnTest {
     private static void refused(
             GameTestHelper helper, ServerLevel level, Drifters.Source source, int sources, String why) {
         for (int i = 0; i < REFUSALS; i++) {
-            var spawned = Drifters.spawnFor(level, source, sources, level.getRandom());
+            var spawned = spawnFor(level, source, sources, level.getRandom());
             if (spawned.isPresent()) {
                 spawned.get().discard();
                 throw helper.assertionException(Component.literal("a drifter was placed: " + why));
@@ -441,7 +462,7 @@ public class DrifterSpawnTest {
                 expect(helper, zone.isPresent(), "y %d is in no zone", y);
                 int found = 0;
                 for (int i = 0; i < 4 * ATTEMPTS && found < 12; i++) {
-                    var spawned = Drifters.spawnFor(level, source, 12, level.getRandom());
+                    var spawned = spawnFor(level, source, 12, level.getRandom());
                     if (spawned.isPresent()) {
                         Drifter drifter = spawned.get();
                         found++;
@@ -603,7 +624,7 @@ public class DrifterSpawnTest {
     private static Drifter placed(
             ServerLevel level, Drifters.Source source, RandomSource random, DrifterTuning.Spawn tuning) {
         for (int i = 0; i < ATTEMPTS; i++) {
-            Optional<Drifter> spawned = Drifters.spawnFor(level, source, 1, random, tuning);
+            Optional<Drifter> spawned = spawnFor(level, source, 1, random, tuning);
             if (spawned.isPresent()) {
                 return spawned.get();
             }
@@ -620,7 +641,7 @@ public class DrifterSpawnTest {
         RandomSource random = RandomSource.create(seed);
         List<DrifterVariant> forms = new ArrayList<>();
         for (int i = 0; i < VARIANT_DRAWS * ATTEMPTS && forms.size() < VARIANT_DRAWS; i++) {
-            Drifters.spawnFor(level, source, 1, random).ifPresent(drifter -> {
+            spawnFor(level, source, 1, random).ifPresent(drifter -> {
                 forms.add(drifter.variant());
                 drifter.discard();
             });

@@ -79,7 +79,9 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         state.look(catalogue, HUB, Mode.RECIPES);
         require(!state.materials(), "another item shows its recipe");
         state.toggleMaterials(catalogue);
-        require(state.back() && !state.materials(), "back shows the recipe gone back to");
+        require(state.canGoBack(), "there is a recipe to go back to");
+        state.back();
+        require(!state.materials(), "back shows the recipe gone back to");
         state.toggleMaterials(catalogue);
         state.clear();
         require(!state.materials(), "putting the console away shows the recipe next time");

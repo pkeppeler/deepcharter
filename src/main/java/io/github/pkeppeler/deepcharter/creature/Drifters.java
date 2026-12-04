@@ -245,22 +245,22 @@ public final class Drifters {
     /**
      * Places one drifter for {@code source}, one of {@code sourcesInZone} sources in its zone, if the source is in a hollows biome, the zone has
      * room for one (what the zone's sources allow, up to the zone's cap), and a free place in the hollows is loaded and ticking at the right
-     * distance. It comes already drawn to the source. Empty when it did not.
+     * distance. It comes already drawn to the source.
      */
-    public static Optional<Drifter> spawnFor(ServerLevel level, Source source, int sourcesInZone, RandomSource random) {
-        return spawnFor(level, source, sourcesInZone, random, DrifterTuning.DEFAULT.spawn());
+    public static void spawnFor(ServerLevel level, Source source, int sourcesInZone, RandomSource random) {
+        spawnFor(level, source, sourcesInZone, random, DrifterTuning.DEFAULT.spawn());
     }
 
     /**
      * {@link #spawnFor(ServerLevel, Source, int, RandomSource)} with the spawn tuning given, so a test can skew the
      * form weights.
      */
-    public static Optional<Drifter> spawnFor(
+    public static void spawnFor(
             ServerLevel level, Source source, int sourcesInZone, RandomSource random, DrifterTuning.Spawn tuning) {
         BlockPos from = BlockPos.containing(source.pos());
         Optional<DrifterAlarm.Zone> zone = zoneOf(level, source);
         if (zone.isEmpty() || !level.getBiome(from).is(FUNGAL_HOLLOWS)) {
-            return Optional.empty();
+            return;
         }
         boolean alarm = DrifterAlarm.isRinging(level, from.getY());
         int perSource =
@@ -272,11 +272,11 @@ public final class Drifters {
                 CreatureRegistry.DRIFTER,
                 drifter -> DrifterAlarm.Zone.at(level, drifter.getBlockY()).equals(zone));
         if (alive.size() >= room) {
-            return Optional.empty();
+            return;
         }
         Optional<Vec3> place = place(level, from, zone.get(), random, tuning);
         if (place.isEmpty()) {
-            return Optional.empty();
+            return;
         }
         Drifter drifter = CreatureRegistry.DRIFTER.create(level, EntitySpawnReason.EVENT);
         if (drifter == null) {
@@ -289,7 +289,6 @@ public final class Drifters {
         drifter.setVariant(DrifterVariant.pick(random, tuning.variantWeights()));
         drifter.hunt(source.pos());
         level.addFreshEntity(drifter);
-        return Optional.of(drifter);
     }
 
     /**

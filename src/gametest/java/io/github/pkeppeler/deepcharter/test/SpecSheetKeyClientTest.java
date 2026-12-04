@@ -86,7 +86,7 @@ public class SpecSheetKeyClientTest implements FabricClientGameTest {
             Item dynamite = RepairRegistry.item(Consumable.DYNAMITE);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                require(SpecSheetPopups.offer(player, latest), "the server offers the fuel tank's sheet");
+                require(SpecSheetsTest.offered(player, latest), "the server offers the fuel tank's sheet");
                 player.getInventory().add(new ItemStack(dynamite));
             });
             ClientWait.until(

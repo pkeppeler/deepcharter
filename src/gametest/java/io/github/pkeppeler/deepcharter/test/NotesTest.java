@@ -95,6 +95,12 @@ public class NotesTest {
         return Notes.foundFor(server, player.getUUID());
     }
 
+    /** Sends a read request for {@code entry}; whether {@code player} has it marked read afterwards. */
+    private static boolean marks(MinecraftServer server, ServerPlayer player, Identifier entry) {
+        HandbookReadPayload.handle(server, player, entry);
+        return ReadMarks.isRead(player, entry);
+    }
+
     /** Uses the Note block of {@code number} as {@code player} does: through the block, as the game calls it. */
     private static void use(GameTestHelper helper, ServerPlayer player, int number) {
         BlockPos pos = helper.absolutePos(BLOCK);
@@ -155,9 +161,7 @@ public class NotesTest {
         found(helper, server, director, crew);
         use(helper, director, 1);
 
-        if (!HandbookReadPayload.handle(server, crew, FIRST)) {
-            throw failure(helper, "a member may read a Note their charter has found");
-        }
+        HandbookReadPayload.handle(server, crew, FIRST);
 
         expectRead(helper, crew, FIRST, true);
         expectRead(helper, director, FIRST, false);
@@ -229,18 +233,26 @@ public class NotesTest {
         found(helper, server, director);
         List<Identifier> opened = new ArrayList<>();
 
-        FindResult first = NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
-        FindResult again = NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
-        FindResult noCharter = NoteBlock.use(loner, SECOND, payload -> opened.add(payload.note()));
-        if (first != FindResult.FOUND || again != FindResult.ALREADY_FOUND || noCharter != FindResult.NO_CHARTER) {
-            throw failure(helper, "results were %s, %s, %s", first, again, noCharter);
+        NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
+        List<Identifier> filed = notesOf(server, director);
+        NoteBlock.use(director, FIRST, payload -> opened.add(payload.note()));
+        NoteBlock.use(loner, SECOND, payload -> opened.add(payload.note()));
+        if (!filed.equals(List.of(FIRST))
+                || !notesOf(server, director).equals(filed)
+                || !notesOf(server, loner).contains(SECOND)) {
+            throw failure(
+                    helper,
+                    "the block files a found Note once, and a loner's in their own notes: %s, %s, %s",
+                    filed,
+                    notesOf(server, director),
+                    notesOf(server, loner));
         }
         if (!opened.equals(List.of(FIRST, FIRST, SECOND))) {
             throw failure(helper, "the block should open FOUND, ALREADY_FOUND and NO_CHARTER, opened %s", opened);
         }
-        FindResult blank = NoteBlock.use(director, Notes.id(Notes.MAX_NUMBER), payload -> opened.add(payload.note()));
-        if (blank != FindResult.UNKNOWN || opened.size() != 3) {
-            throw failure(helper, "a blank page opens nothing: %s, opened %s", blank, opened);
+        NoteBlock.use(director, Notes.id(Notes.MAX_NUMBER), payload -> opened.add(payload.note()));
+        if (opened.size() != 3 || !notesOf(server, director).equals(filed)) {
+            throw failure(helper, "a blank page opens and files nothing: opened %s", opened);
         }
         helper.succeed();
     }
@@ -305,9 +317,9 @@ public class NotesTest {
         found(helper, server, other);
         use(helper, other, 1);
 
-        boolean notFound = HandbookReadPayload.handle(server, director, FIRST);
-        boolean noSuchNote = HandbookReadPayload.handle(server, other, Notes.id(Notes.MAX_NUMBER));
-        boolean noCharter = HandbookReadPayload.handle(server, loner, FIRST);
+        boolean notFound = marks(server, director, FIRST);
+        boolean noSuchNote = marks(server, other, Notes.id(Notes.MAX_NUMBER));
+        boolean noCharter = marks(server, loner, FIRST);
 
         if (notFound || noSuchNote || noCharter) {
             throw failure(
@@ -423,7 +435,7 @@ public class NotesTest {
         });
         paths.put("sync", () -> NotesSyncPayload.send(server, player));
         paths.put("read request", () -> {
-            if (!notesOf(server, player).isEmpty() || HandbookReadPayload.handle(server, player, FIRST)) {
+            if (!notesOf(server, player).isEmpty() || marks(server, player, FIRST)) {
                 throw failure(helper, "unreadable notes read as empty and mark nothing");
             }
         });

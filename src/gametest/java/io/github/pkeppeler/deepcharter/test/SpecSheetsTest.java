@@ -80,6 +80,15 @@ public class SpecSheetsTest {
     private static final int SETTLE = 4;
 
     /** Read when a test runs, never in a static field: the class can load before the mod has registered its items. */
+    /**
+     * Offers {@code player} the sheet of {@code item}; whether it was sent, read from the seen mark the offer sets as it sends.
+     */
+    static boolean offered(ServerPlayer player, Item item) {
+        boolean seen = ReadMarks.isRead(player, SpecSheetPopups.markOf(item));
+        SpecSheetPopups.offer(player, item);
+        return !seen && ReadMarks.isRead(player, SpecSheetPopups.markOf(item));
+    }
+
     private static Item item(String path) {
         Item item = BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
         if (item == Items.AIR) {
@@ -199,11 +208,11 @@ public class SpecSheetsTest {
                 .thenExecute(() -> {
                     expect(
                             helper,
-                            !SpecSheetPopups.offer(hearing.player(), Items.OAK_PLANKS),
+                            !offered(hearing.player(), Items.OAK_PLANKS),
                             "a stock item has no pop-up");
                     expect(
                             helper,
-                            !SpecSheetPopups.offer(deaf.player(), item("stalk_planks")),
+                            !offered(deaf.player(), item("stalk_planks")),
                             "a client that cannot receive the payload is not sent one");
                     expect(
                             helper,
@@ -211,11 +220,11 @@ public class SpecSheetsTest {
                             "and the sheet is not marked as seen, so it shows when it can");
                     expect(
                             helper,
-                            SpecSheetPopups.offer(hearing.player(), item("stalk_planks")),
+                            offered(hearing.player(), item("stalk_planks")),
                             "a Company item is offered to a client that can receive it");
                     expect(
                             helper,
-                            !SpecSheetPopups.offer(hearing.player(), item("stalk_planks")),
+                            !offered(hearing.player(), item("stalk_planks")),
                             "and only the first time");
                     deaf.leave();
                     hearing.leave();

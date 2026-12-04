@@ -105,12 +105,12 @@ public final class Tallies {
                 && Math.abs(mark.getZ() - (casing.getZ() + 0.5)) <= range;
     }
 
-    /** One check of a mark: rolls {@code chance}, and sends a Tally if it passes and the mark has none near it. Returns the Tally sent. */
-    public static Optional<Tally> checkMark(ServerLevel level, Entity mark, double chance, RandomSource random) {
+    /** One check of a mark: rolls {@code chance}, and sends a Tally if it passes and the mark has none near it. */
+    public static void checkMark(ServerLevel level, Entity mark, double chance, RandomSource random) {
         if (random.nextDouble() >= chance || talliesNear(level, mark) >= TallyTuning.DEFAULT.maxNear()) {
-            return Optional.empty();
+            return;
         }
-        return sendTo(level, mark);
+        sendTo(level, mark);
     }
 
     private static int talliesNear(ServerLevel level, Entity mark) {
@@ -122,8 +122,8 @@ public final class Tallies {
                 .size();
     }
 
-    /** Puts a Tally in dark open air round {@code mark}, {@code spawnMinBlocks} to {@code spawnMaxBlocks} off and clear of every player; empty when there is no such place. */
-    public static Optional<Tally> sendTo(ServerLevel level, Entity mark) {
+    /** Puts a Tally in dark open air round {@code mark}, {@code spawnMinBlocks} to {@code spawnMaxBlocks} off and clear of every player, when there is such a place. */
+    private static void sendTo(ServerLevel level, Entity mark) {
         TallyTuning tuning = TallyTuning.DEFAULT;
         for (int attempt = 0; attempt < PLACE_TRIES; attempt++) {
             double angle = level.getRandom().nextDouble() * Math.PI * 2;
@@ -141,10 +141,9 @@ public final class Tallies {
                 }
                 tally.setPos(place.getX() + 0.5, place.getY() + 0.5, place.getZ() + 0.5);
                 level.addFreshEntity(tally);
-                return Optional.of(tally);
+                return;
             }
         }
-        return Optional.empty();
     }
 
     /** Whether a Tally may appear at {@code pos}: loaded and ticking, dark, two cells of free air, and clear of every player. */

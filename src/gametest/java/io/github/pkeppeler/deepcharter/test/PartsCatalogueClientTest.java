@@ -492,8 +492,10 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
             UUID steve = UUID.randomUUID();
             CatalogueFavourites favourites = CatalogueFavourites.in(file);
             require(favourites.items(alex).isEmpty(), "no favourites at first");
-            require(favourites.toggle(alex, DRILL), "the first toggle stars the item");
-            require(favourites.toggle(alex, Items.IRON_INGOT), "a second item is starred");
+            favourites.toggle(alex, DRILL);
+            require(favourites.items(alex).equals(List.of(DRILL)), "the first toggle stars the item");
+            favourites.toggle(alex, Items.IRON_INGOT);
+            require(favourites.items(alex).contains(Items.IRON_INGOT), "a second item is starred");
             require(favourites.items(steve).isEmpty(), "another player does not share them");
             CatalogueFavourites again = CatalogueFavourites.in(file);
             require(
@@ -539,8 +541,8 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
                 Files.writeString(file, content);
                 CatalogueFavourites favourites = CatalogueFavourites.in(file);
                 UUID alex = UUID.randomUUID();
-                require(favourites.toggle(alex, DRILL), "a favourite still works in memory over: " + content);
-                require(favourites.items(alex).contains(DRILL), "and is held in memory over: " + content);
+                favourites.toggle(alex, DRILL);
+                require(favourites.items(alex).contains(DRILL), "a favourite still works in memory over: " + content);
                 require(
                         Files.readString(file).equals(content),
                         "the file is left as another build wrote it: " + content);

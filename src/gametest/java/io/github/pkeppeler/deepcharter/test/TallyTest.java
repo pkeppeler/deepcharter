@@ -48,7 +48,9 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -585,6 +587,15 @@ public class TallyTest {
         FarChunks.awaitEntityTicking(helper, level, origin, () -> made[0] = Arena.build(helper, level, origin, true));
     }
 
+    /** One check of {@code mark}; the Tally it sent, read from the level. */
+    private static Optional<Tally> checkMark(ServerLevel level, Entity mark, double chance, RandomSource random) {
+        List<Tally> before = new ArrayList<>(level.getEntities(CreatureRegistry.TALLY, tally -> true));
+        Tallies.checkMark(level, mark, chance, random);
+        return level.getEntities(CreatureRegistry.TALLY, tally -> !before.contains(tally)).stream()
+                .findFirst()
+                .map(tally -> tally);
+    }
+
     private static void lightFlare(ServerLevel level, BlockPos pos, long burnsOutAt) {
         // room-carver: a flare block in this test's own arena
         level.setBlock(pos, RepairRegistry.FLARE_LIGHT.defaultBlockState(), 3);
@@ -691,7 +702,7 @@ public class TallyTest {
             }
             // Only the chunk the test forces ticks, and a place may fall in a neighbour: the check looks again, as the
             // next one would.
-            Optional<Tally> sent = Tallies.checkMark(level, pod[0], 1.0, level.getRandom());
+            Optional<Tally> sent = checkMark(level, pod[0], 1.0, level.getRandom());
             if (sent.isEmpty()) {
                 if (++attempts[0] > SEND_ATTEMPT_TICKS) {
                     throw failure(helper, "%s checks that passed in open dark air sent no Tally", SEND_ATTEMPT_TICKS);
@@ -707,7 +718,7 @@ public class TallyTest {
                         TUNING.spawnMinBlocks(),
                         TUNING.spawnMaxBlocks());
             }
-            if (Tallies.checkMark(level, pod[0], 1.0, level.getRandom()).isPresent()) {
+            if (checkMark(level, pod[0], 1.0, level.getRandom()).isPresent()) {
                 throw failure(helper, "a second Tally was sent to a mark that has one near");
             }
             sent.get().discard();
@@ -718,7 +729,7 @@ public class TallyTest {
             PodEntity made = TestEntities.create(PodRegistry.POD, level);
             made.setPos(Vec3.atBottomCenterOf(origin.above(40)));
             level.addFreshEntity(made);
-            if (Tallies.checkMark(level, made, 0.0, level.getRandom()).isPresent()) {
+            if (checkMark(level, made, 0.0, level.getRandom()).isPresent()) {
                 throw failure(helper, "a check with no chance sent a Tally");
             }
             pod[0] = made;

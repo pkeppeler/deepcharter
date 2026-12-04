@@ -526,7 +526,7 @@ public class SpecSheetClientTest implements FabricClientGameTest {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             require(
-                    SpecSheetPopups.offer(player, item) == expected,
+                    SpecSheetsTest.offered(player, item) == expected,
                     "the server " + (expected ? "shows" : "does not show") + " the sheet of "
                             + BuiltInRegistries.ITEM.getKey(item));
         });

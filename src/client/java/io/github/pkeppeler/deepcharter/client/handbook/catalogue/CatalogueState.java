@@ -193,20 +193,18 @@ public final class CatalogueState {
     }
 
     /**
-     * Goes back to the lookup left last, at the recipe it showed; returns whether there was one. A page of the item and mode shown now
+     * Goes back to the lookup left last, at the recipe it showed, when {@link #canGoBack} has one. A page of the item and mode shown now
      * (put away, then looked up again) is passed over and dropped: going back to it would change nothing.
      */
-    public boolean back() {
+    public void back() {
         Lookup previous = history.pollFirst();
         while (previous != null && shownNow(previous)) {
             previous = history.pollFirst();
         }
-        if (previous == null) {
-            return false;
+        if (previous != null) {
+            lookup = previous;
+            showRecipe();
         }
-        lookup = previous;
-        showRecipe();
-        return true;
     }
 
     /** Whether {@link #back} has a lookup to go back to. */

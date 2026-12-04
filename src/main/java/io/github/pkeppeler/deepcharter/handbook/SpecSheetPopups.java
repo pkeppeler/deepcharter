@@ -58,22 +58,20 @@ public final class SpecSheetPopups {
     }
 
     /**
-     * Offers {@code player} the sheet of {@code item} if it is Company issue and they have not seen it. Does nothing,
-     * and never
-     * throws, for another item, a sheet already shown, marks that cannot be read, or a client that cannot be sent it. Returns whether
-     * the sheet was sent.
+     * Offers {@code player} the sheet of {@code item} if it is Company issue and they have not seen it, and marks it seen. Does
+     * nothing, and never throws, for another item, a sheet already shown, marks that cannot be read, or a client that cannot be sent
+     * it.
      */
-    public static boolean offer(ServerPlayer player, Item item) {
+    public static void offer(ServerPlayer player, Item item) {
         if (!SpecSheets.isCompany(item) || !ReadMarks.isReadable(player) || !SpecSheetPayload.canSend(player)) {
-            return false;
+            return;
         }
         Identifier mark = markOf(item);
         if (ReadMarks.isRead(player, mark)) {
-            return false;
+            return;
         }
         ReadMarks.mark(player, mark);
         SpecSheetPayload.send(player, new SpecSheetPayload(BuiltInRegistries.ITEM.getKey(item)));
-        return true;
     }
 
     private static List<Item> companyItems() {
