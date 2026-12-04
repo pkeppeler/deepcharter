@@ -35,6 +35,7 @@ public final class PodInit {
         PodLavaWatch.init();
         PodBrace.init();
         PodHeatShield.init();
+        PodCoolant.init();
         PodTowing.init();
         PodRescueHint.init();
         PodTether.init();

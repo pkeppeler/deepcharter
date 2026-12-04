@@ -11,7 +11,12 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PartAxis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -20,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -78,6 +84,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            context.runOnClient(client -> expectNanobotLinesNameTheirFigures());
             RepairStationClientTest.Scene scene =
                     singleplayer.getServer().computeOnServer(RepairStationClientTest::setUp);
             singleplayer.getServer().runOnServer(server -> {
@@ -346,5 +353,26 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The nanobot tiers' spec lines (#1671) quote figures, MK 2 its hull and MK 3 its gain on a stock and on a Mole's
+     * best hull, so a retune of the tuning or the hull ladder must change them: they read the figures it gives.
+     */
+    private static void expectNanobotLinesNameTheirFigures() {
+        RepairTuning tuning = RepairTuning.DEFAULT;
+        String mk2 = Component.translatable("deepcharter.spec.item.hull_nanobots_mk2")
+                .getString();
+        String mk3 = Component.translatable("deepcharter.spec.item.hull_nanobots_mk3")
+                .getString();
+        int stock = Math.round(tuning.nanobotMk3Share() * PodStats.base().maxHull());
+        int best = Math.round(tuning.nanobotMk3Share()
+                * PodComponents.axisAt(ComponentTrack.HULL, PartAxis.MAX_HULL, Chassis.MOLE.tierCap()));
+        require(
+                mk2.contains("+" + Math.round(tuning.nanobotMk2Hp()) + " ")
+                        && mk3.contains(stock + " HP stock")
+                        && mk3.contains(best + " on a Mole's best"),
+                "the nanobot lines quote MK 2's " + tuning.nanobotMk2Hp() + " and MK 3's " + stock + " and " + best
+                        + ": '" + mk2 + "', '" + mk3 + "'");
     }
 }

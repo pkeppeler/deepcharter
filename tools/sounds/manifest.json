@@ -119,6 +119,10 @@
     "ogg_sha256": "aeea2bea583744c49e952da6e6658417b7eb2bc903abd7cc622f1e6766b288cb",
     "pcm_sha256": "a8df041925e5c1bb9388fc80d5664827c8ca7ee6a7feff2deb78210b103d95af"
   },
+  "pod/coolant_quench": {
+    "ogg_sha256": "5f850230c75d234e8f5b2f48d3d548095d8ae3459677151c9b0778d5255ae492",
+    "pcm_sha256": "8bb1aa43060ae1ce0e30fe4361d83276839c195a3b7d2a95bf083f368f3ae86f"
+  },
   "pod/engine_drill_down_loop": {
     "ogg_sha256": "fb1d22bf180906c66f5a693674529e20a20c170823f1aaae62fd93e48455d79e",
     "pcm_sha256": "8ae538df8f7cdac5d04343ffab972f9c8cbf9e9c431f07aa21507a950fec1d1a"
