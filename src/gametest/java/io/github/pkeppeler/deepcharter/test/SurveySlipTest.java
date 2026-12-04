@@ -4,7 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
-import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -13,6 +12,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
 import io.github.pkeppeler.deepcharter.scanner.SurveySlipItem;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -42,8 +42,7 @@ public class SurveySlipTest {
             BlockPos stand = helper.absolutePos(new BlockPos(1, 2, 1));
             reader.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
             BlockPos at = stand.relative(Direction.EAST, 3).below(2);
-            BlockState find =
-                    FindRegistry.block(FindKind.COLONY_RELICS).in(LayerBlocks.GREEN_SHALE.defaultBlockState());
+            BlockState find = FindBlocks.of(FindKind.COLONY_RELICS).in(LayerBlocks.GREEN_SHALE.defaultBlockState());
             helper.getLevel().setBlock(at, find, 3);
 
             InteractionResult result = read(reader, 2);
@@ -105,7 +104,7 @@ public class SurveySlipTest {
         }
         BlockPos at = pod.blockPosition().relative(Direction.SOUTH, 4).below(2);
         helper.getLevel()
-                .setBlock(at, FindRegistry.block(FindKind.FOSSILS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()), 3);
+                .setBlock(at, FindBlocks.of(FindKind.FOSSILS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()), 3);
         read(reader, 1);
         helper.runAfterDelay(5, () -> {
             try {
