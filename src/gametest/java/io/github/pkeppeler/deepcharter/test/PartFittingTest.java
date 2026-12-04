@@ -72,6 +72,7 @@ public class PartFittingTest {
             ComponentTrack.SOUNDER,
             ComponentTrack.BRACE,
             ComponentTrack.HEAT_SHIELD,
+            ComponentTrack.COOLANT,
             ComponentTrack.CONSOLE,
             ComponentTrack.LOCATOR);
 
@@ -253,6 +254,7 @@ public class PartFittingTest {
                 "deepcharter:sounder_unit",
                 "deepcharter:brace_unit",
                 "deepcharter:heat_shield_unit",
+                "deepcharter:coolant_unit",
                 "deepcharter:console_unit",
                 "deepcharter:locator_unit");
         List<String> actual = TRACKS.stream()
@@ -609,6 +611,7 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.LINER, 1000L),
                 Map.entry(ComponentTrack.SOUNDER, 1000L),
                 Map.entry(ComponentTrack.HEAT_SHIELD, 1250L),
+                Map.entry(ComponentTrack.COOLANT, 500L),
                 Map.entry(ComponentTrack.SCANNER, 500L),
                 Map.entry(ComponentTrack.CONSOLE, 500L),
                 Map.entry(ComponentTrack.LOCATOR, 750L));

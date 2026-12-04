@@ -659,11 +659,17 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 String window = size[0] + "x" + size[1] + " GUI scale " + size[2];
                 require(context.computeOnClient(client -> screen.layoutFits()), "the sheet does not fit at " + window);
                 context.takeScreenshot("processor-%dx%d-gui%d".formatted(size[0], size[1], size[2]));
-                if (!context.computeOnClient(client -> screen.pricesInline())) {
+                boolean inline = context.computeOnClient(client -> screen.pricesInline());
+                // The smallest GUI cannot hold the list beside the work orders, so the sheet path is always run there.
+                require(size[2] != 2 || !inline, "the price list should go to its own sheet at " + window);
+                if (!inline) {
                     context.clickScreenButton("PRICES");
                     require(
                             context.computeOnClient(client -> screen.showingPrices()),
                             "PRICES opens the price sheet at " + window);
+                    require(
+                            context.computeOnClient(client -> screen.priceSheetFits()),
+                            "every price row on the sheet should lie inside the width and above BACK at " + window);
                     context.takeScreenshot("processor-%dx%d-gui%d-prices".formatted(size[0], size[1], size[2]));
                     context.clickScreenButton("BACK");
                 }

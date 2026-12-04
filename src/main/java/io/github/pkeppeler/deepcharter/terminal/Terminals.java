@@ -284,7 +284,8 @@ public final class Terminals {
             // action-bar: message.deepcharter.suit.top_tier message.deepcharter.suit.not_next
             // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod
             // action-bar: message.deepcharter.fuel.tank_full message.deepcharter.fuel.no_room
-            // action-bar: message.deepcharter.fuel.cannot_pay
+            // action-bar: message.deepcharter.fuel.cannot_pay message.deepcharter.fuel.no_coolant_system
+            // action-bar: message.deepcharter.fuel.coolant_full
             player.sendOverlayMessage(refusal.get());
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }

@@ -425,18 +425,34 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 underHeader(),
                 tuning.phosphorColor());
         List<String> lines = priceLines();
+        for (int i = 0; i < lines.size(); i++) {
+            int[] at = sheetRowAt(i, lines.size());
+            // The bright phosphor, as the heading: the dim green reads weakly over the scanlines at 320 x 240.
+            CrtDraw.glowText(graphics, font, lines.get(i), at[0], at[1], tuning.phosphorColor());
+        }
+    }
+
+    /** Where the price sheet draws row {@code i} of {@code rows}: column by column, as many as the width holds. */
+    private int[] sheetRowAt(int i, int rows) {
         int column = widestPrice() + 3 * GAP;
         int columns = Math.max(1, contentWidth(MARGIN) / column);
-        int perColumn = (lines.size() + columns - 1) / columns;
+        int perColumn = (rows + columns - 1) / columns;
+        return new int[] {contentLeft(MARGIN) + (i / perColumn) * column, sheetRowsTop() + (i % perColumn) * priceStep()
+        };
+    }
+
+    // test-seam: OreProcessorClientTest asserts the price sheet's geometry, which is private to this screen
+    public boolean priceSheetFits() {
+        List<String> lines = priceLines();
+        int right = contentLeft(MARGIN) + contentWidth(MARGIN);
+        int backTop = contentBottom(MARGIN) - BUTTON_HEIGHT;
         for (int i = 0; i < lines.size(); i++) {
-            CrtDraw.glowText(
-                    graphics,
-                    font,
-                    lines.get(i),
-                    contentLeft(MARGIN) + (i / perColumn) * column,
-                    sheetRowsTop() + (i % perColumn) * priceStep(),
-                    PanelLook.dimText(tuning.dimColor()));
+            int[] at = sheetRowAt(i, lines.size());
+            if (at[0] + font.width(lines.get(i)) > right || at[1] + font.lineHeight > backTop) {
+                return false;
+            }
         }
+        return true;
     }
 
     /** How many ore rows fit between the heading and the back button. */

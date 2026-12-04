@@ -10,6 +10,7 @@ public final class FuelInit {
     public static void init() {
         FuelRegistry.register();
         FuelPump.init();
+        CoolantPump.init();
         ReserveTank.init();
         EngineSoot.init();
     }

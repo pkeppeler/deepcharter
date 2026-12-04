@@ -226,6 +226,8 @@ message.deepcharter.suit.tracks_unreadable
 message.deepcharter.suit.unknown_track
 message.deepcharter.fuel.bad_amount
 message.deepcharter.fuel.cannot_pay  180
+message.deepcharter.fuel.coolant_full
+message.deepcharter.fuel.no_coolant_system
 message.deepcharter.fuel.no_pod
 message.deepcharter.fuel.no_room  90
 message.deepcharter.fuel.tank_full

@@ -44,5 +44,6 @@
   "hint.deepcharter.too_hard_by_hand": "Too hard by hand: hand drill or pod",
   "tooltip.deepcharter.hand_drill.not_crust": "Not crust or Densestone",
   "tooltip.deepcharter.hand_drill.reach": "Cuts rock down to layer %s",
-  "deepcharter.layer.first_lava_burn": "Your hull is burning in lava. Slag brick holds it off: fit a spoil hopper, fuse the stone it keeps at the ore processor (MAKE SLAG BRICK), then stop beside the lava and press %s."
+  "deepcharter.layer.first_lava_burn": "Your hull is burning in lava. Slag brick holds it off: fit a spoil hopper, fuse the stone it keeps at the ore processor (MAKE SLAG BRICK), then stop beside the lava and press %s.",
+  "deepcharter.layer.first_lava_burn_coolant": "Your hull is burning in lava. The coolant system fires after its prime, while the rack holds canisters (load them at the fuel pump). Slag brick holds lava off for good: fit a spoil hopper, fuse its stone at the ore processor (MAKE SLAG BRICK), then press %s beside the lava."
 }

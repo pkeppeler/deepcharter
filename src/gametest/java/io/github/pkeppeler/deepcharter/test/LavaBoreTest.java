@@ -9,6 +9,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.layer.LavaHazard;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -19,6 +20,8 @@ import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
@@ -218,6 +221,14 @@ public class LavaBoreTest {
     static final String SHIELD_ENV = "DEEPCHARTER_LAVA_BORES_SHIELD";
 
     private static final String REQUESTED_SHIELD = System.getenv(SHIELD_ENV);
+    /**
+     * The tier of the real coolant system (#1666) the pod carries, 1 to 3, with one full rack for the bore: a trip
+     * from the pump, not refilled when the bot tops up its fuel. Tier 3 rides a Mole-sized frame with a Prospector's
+     * cap.
+     */
+    static final String COOLANT_ENV = "DEEPCHARTER_LAVA_BORES_COOLANT";
+
+    private static final String REQUESTED_COOLANT = System.getenv(COOLANT_ENV);
     /** {@code leave} makes the pilot run from lava (the class comment says how); {@code ignore}, the default, is the bot that never reacts. */
     static final String PILOT_ENV = "DEEPCHARTER_LAVA_BORES_PILOT";
 
@@ -413,6 +424,13 @@ public class LavaBoreTest {
         final int braceTier;
         /** The tier of heat shield part the pod carries (#482); 0 for none. */
         final int shieldTier;
+        /** The tier of coolant system the pod carries (#1666); 0 for none. */
+        final int coolantTier;
+        /** Quenches the coolant spent, and its rack at the last tick. */
+        int coolantSpent;
+
+        int lastQuenches;
+        boolean coolantDry;
         /** The pilot runs from lava ({@value #PILOT_ENV}{@code =leave}). */
         final boolean leaves;
         /** Consecutive pod ticks touching lava, and the state of a climb out of it. */
@@ -582,6 +600,7 @@ public class LavaBoreTest {
                 int sounderTier,
                 int braceTier,
                 int shieldTier,
+                int coolantTier,
                 boolean leaves) {
             this.index = index;
             this.pilot = pilot;
@@ -594,6 +613,7 @@ public class LavaBoreTest {
             this.sounderTier = sounderTier;
             this.braceTier = braceTier;
             this.shieldTier = shieldTier;
+            this.coolantTier = coolantTier;
             this.leaves = leaves;
         }
 
@@ -638,6 +658,11 @@ public class LavaBoreTest {
             throw helper.assertionException(Component.literal(
                     SHIELD_ENV + " is a heat shield tier from 1 to " + ComponentTrack.HEAT_SHIELD.maxTier()));
         }
+        int measuredCoolant = positiveEnv(helper, COOLANT_ENV, REQUESTED_COOLANT, 0);
+        if (measuredCoolant > ComponentTrack.COOLANT.maxTier()) {
+            throw helper.assertionException(Component.literal(
+                    COOLANT_ENV + " is a coolant system tier from 1 to " + ComponentTrack.COOLANT.maxTier()));
+        }
         if (DECAY
                 && (CONSOLE_TIER < 0
                         || CONSOLE_TIER > Chassis.MOLE.tierCap()
@@ -680,6 +705,7 @@ public class LavaBoreTest {
                     smoke ? 0 : measuredSounder,
                     smoke ? 0 : measuredBrace,
                     smoke ? 0 : measuredShield,
+                    smoke ? 0 : measuredCoolant,
                     !smoke && leaves));
         }
         long wallStart = System.nanoTime();
@@ -794,7 +820,10 @@ public class LavaBoreTest {
         }
         // A tier 3 shield needs the Prospector's cap (#712); OddPods.DEEP_MOLE is the Mole's frame with that cap.
         PodEntity pod = TestEntities.create(
-                bore.shieldTier > CHASSIS.tierCap() ? OddPods.DEEP_MOLE_TYPE : PodRegistry.typeOf(CHASSIS), level);
+                Math.max(bore.shieldTier, bore.coolantTier) > CHASSIS.tierCap()
+                        ? OddPods.DEEP_MOLE_TYPE
+                        : PodRegistry.typeOf(CHASSIS),
+                level);
         pod.setPos(bore.centreX, feetY, bore.centreZ);
         level.addFreshEntity(pod);
         ScannerPods.fit(server, bore.pilot.player(), pod, SCANNER_TIER);
@@ -819,6 +848,11 @@ public class LavaBoreTest {
         }
         if (DECAY && CONSOLE_TIER > 0) {
             ScannerPods.fit(server, bore.pilot.player(), pod, ComponentTrack.CONSOLE, CONSOLE_TIER);
+        }
+        if (bore.coolantTier > 0) {
+            ScannerPods.fit(server, bore.pilot.player(), pod, ComponentTrack.COOLANT, bore.coolantTier);
+            PodCoolant.setQuenches(pod, PodCoolant.capacity(pod));
+            bore.lastQuenches = PodCoolant.quenches(pod);
         }
         if (bore.lookahead > 0
                 || bore.linerTier > 0
@@ -876,6 +910,12 @@ public class LavaBoreTest {
         boolean touching = LavaHazard.touchesLava(pod);
         boolean burning = player.isOnFire() || player.isInLava();
         bore.touchStreak = touching ? bore.touchStreak + 1 : 0;
+        if (bore.coolantTier > 0) {
+            int quenches = PodCoolant.quenches(pod);
+            bore.coolantSpent += Math.max(0, bore.lastQuenches - quenches);
+            bore.lastQuenches = quenches;
+            bore.coolantDry |= quenches == 0;
+        }
         if (bore.shieldTier > 0 && player.isAlive()) {
             int pack = packBricks(player);
             int bricks = PodLining.of(pod).bricks() + pack;
@@ -1762,6 +1802,7 @@ public class LavaBoreTest {
         reportBrace(bores);
         reportDecay(bores);
         reportSummary(bores);
+        reportCoolant(bores);
         LOGGER.info("[lava-bore] hull lost to lava, per bore:   {}", distribution(bores, b -> b.lavaHull));
         LOGGER.info("[lava-bore] pilot health lost to lava:     {}", distribution(bores, b -> b.lavaPilot));
         List<Bore> through =
@@ -2103,6 +2144,24 @@ public class LavaBoreTest {
                 bores.stream().filter(b -> b.outcome == Outcome.TURNED_BACK).count(),
                 bores.stream().filter(b -> b.liningOuts > 0).count(),
                 bores.stream().filter(b -> b.glazeDry).count());
+    }
+
+    /**
+     * What the coolant system spent, when the pods carried one (#1666): quenches and canisters a bore, and their price
+     * at the pump, and the bores whose one rack ran dry.
+     */
+    private static void reportCoolant(List<Bore> bores) {
+        if (bores.stream().noneMatch(b -> b.coolantTier > 0)) {
+            return;
+        }
+        LOGGER.info(
+                "[lava-bore] coolant tier {}: quenches per bore {}, canisters per bore {}, dollars per bore {}; rack ran dry"
+                        + " in {} bores",
+                bores.getFirst().coolantTier,
+                mean(bores, "%.1f", b -> b.coolantSpent),
+                mean(bores, "%.2f", b -> b.coolantSpent / (double) PodCoolantTuning.DEFAULT.quenchesPerCanister()),
+                mean(bores, "%.0f", b -> CoolantPump.price(b.coolantSpent)),
+                bores.stream().filter(b -> b.coolantDry).count());
     }
 
     /** What the breach brace did and cost, when the pods carried one (#378): the bores that stopped to burn ore, the ore and its value, and the time. */
