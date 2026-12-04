@@ -527,17 +527,22 @@ public class PodDrillTest {
         helper.succeed();
     }
 
+    /** A drilling room with a find of claim-era tools under the pod's footprint. */
+    private static void roomWithClaimToolsFind(ServerLevel level, int x, int floor) {
+        room(level, x, floor, 4);
+        level.setBlock(
+                new BlockPos(x, floor - 1, Z),
+                FindRegistry.block(FindKind.CLAIM_TOOLS).defaultBlockState(),
+                3);
+    }
+
     /** #1659: a drilled find rides home in the hold, one of its kind's six, weighing what its kind does. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aDrilledFindGoesToTheHold(GameTestHelper helper) {
         int x = 3424;
         int floor = FLOOR;
         ServerLevel level = TestLayers.level(helper, 1);
-        room(level, x, floor, 4);
-        level.setBlock(
-                new BlockPos(x, floor - 1, Z),
-                FindRegistry.block(FindKind.CLAIM_TOOLS).defaultBlockState(),
-                3);
+        roomWithClaimToolsFind(level, x, floor);
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-find", SPRINT);
         TestTicks.each(helper, () -> {
             if (!rig.pod.isPresent()) {
@@ -573,11 +578,7 @@ public class PodDrillTest {
         int x = 3464;
         int floor = FLOOR;
         ServerLevel level = TestLayers.level(helper, 1);
-        room(level, x, floor, 4);
-        level.setBlock(
-                new BlockPos(x, floor - 1, Z),
-                FindRegistry.block(FindKind.CLAIM_TOOLS).defaultBlockState(),
-                3);
+        roomWithClaimToolsFind(level, x, floor);
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-find-full", SPRINT, pod -> {
             // Weightless gear fills every slot, so the pod still drills.
             for (int slot = 0; slot < PodStats.of(pod).cargoSlots(); slot++) {

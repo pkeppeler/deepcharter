@@ -399,7 +399,7 @@ def tools(t, v):  # Claim-era tools (#1659): a drill rod crossing a crank wheel,
     t.body(*rod[0], t.ramp[5])
     t.body(*rod[-1], t.rust)
     if rng.random() < 0.5:
-        t.body(rod[len(rod) // 2][0], rod[len(rod) // 2][1], t.rust)
+        t.body(*rod[len(rod) // 2], t.rust)
 
 
 def relic(t, v):  # First-colony relics (#1659): a riveted brass plate, bent, with a bolt hole

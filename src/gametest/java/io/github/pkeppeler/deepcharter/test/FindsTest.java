@@ -66,7 +66,7 @@ public class FindsTest {
     }
 
     /** What the terminal at the end of {@link #runAt}'s run pays: the colony's for layer 1, an outpost's below. */
-    static long priceWhereItsRunEnds(FindKind kind) {
+    private static long priceWhereItsRunEnds(FindKind kind) {
         return kind.layer() == 1 ? OutpostRates.colonyFindPrice(kind) : OutpostRates.outpostFindPrice(kind);
     }
 
@@ -74,12 +74,9 @@ public class FindsTest {
     public void eachKindHasSixFindsAndItsBlockGivesOneOfThem(GameTestHelper helper) {
         RandomSource random = RandomSource.create(1659);
         for (FindKind kind : FindKind.values()) {
-            if (Find.of(kind).size() != 6) {
-                throw failure(
-                        helper,
-                        "%s has %d finds, the set is six",
-                        kind,
-                        Find.of(kind).size());
+            int size = Find.of(kind).size();
+            if (size != 6) {
+                throw failure(helper, "%s has %d finds, the set is six", kind, size);
             }
             Set<Find> rolled = EnumSet.noneOf(Find.class);
             for (int i = 0; i < 600; i++) {
