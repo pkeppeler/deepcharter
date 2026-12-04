@@ -562,12 +562,7 @@ public class LootTableDropsTest {
         if (shallow != 0) {
             throw helper.assertionException("a surface salvage crate held %d survey slips", shallow);
         }
-        expectShare(
-                helper,
-                "survey slips in underground salvage crates",
-                deep,
-                sharesOf(1)[0],
-                0.04);
+        expectShare(helper, "survey slips in underground salvage crates", deep, sharesOf(1)[0], 0.04);
         helper.succeed();
     }
 

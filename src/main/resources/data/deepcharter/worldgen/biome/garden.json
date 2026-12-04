@@ -63,8 +63,7 @@
     [],
     [],
     [
-      "deepcharter:fill_garden",
-      "deepcharter:crate_caves_layer_3"
+      "deepcharter:fill_garden"
     ],
     [],
     [
@@ -78,7 +77,9 @@
       "deepcharter:giant_fungi_garden"
     ],
     [],
-    []
+    [
+      "deepcharter:crate_caves"
+    ]
   ],
   "has_precipitation": false,
   "temperature": 0.5

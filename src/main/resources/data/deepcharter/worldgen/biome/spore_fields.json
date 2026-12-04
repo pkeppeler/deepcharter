@@ -69,8 +69,7 @@
     [],
     [],
     [
-      "deepcharter:fill_spore_fields",
-      "deepcharter:crate_caves_layer_3"
+      "deepcharter:fill_spore_fields"
     ],
     [],
     [
@@ -83,7 +82,9 @@
       "deepcharter:giant_fungi_garden"
     ],
     [],
-    []
+    [
+      "deepcharter:crate_caves"
+    ]
   ],
   "has_precipitation": false,
   "temperature": 0.5

@@ -297,18 +297,21 @@ public class OrePlacementTest {
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void crateCavesPlaceInEveryZoneWithTheirLayersCrates(GameTestHelper helper) {
         sample(helper, sample -> {
+            List<String> few = new ArrayList<>();
             for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
                 int crates = sample[zone].of(LayerBlocks.CAVE_CRATE);
-                LOGGER.info("{}: {} deep crates", ZONE_NAMES[zone], crates);
+                LOGGER.info("[crates] {}: {} deep crates in {} chunks", ZONE_NAMES[zone], crates, SIDE * SIDE);
                 if (crates < MIN_CRATES_PER_ZONE) {
-                    throw failure(
-                            helper,
-                            "%s holds %d deep crates in %d chunks; crate caves place in every zone, at least %d",
-                            ZONE_NAMES[zone],
-                            crates,
-                            SIDE * SIDE,
-                            MIN_CRATES_PER_ZONE);
+                    few.add(ZONE_NAMES[zone] + " " + crates);
                 }
+            }
+            if (!few.isEmpty()) {
+                throw failure(
+                        helper,
+                        "crate caves place in every zone, at least %d deep crates in %d chunks: %s",
+                        MIN_CRATES_PER_ZONE,
+                        SIDE * SIDE,
+                        String.join(", ", few));
             }
             if (!MISLAYERED_CRATES.isEmpty()) {
                 throw failure(helper, "deep crates name another layer than their own at %s", MISLAYERED_CRATES);

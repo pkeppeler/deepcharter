@@ -458,6 +458,7 @@ public class ObtainableItemsTest {
         why.put("great_stalk_cap", "a giant fungus cap: it breaks to fungal stalk");
         why.put("note", "a Note is read where it lies (N01 to N10) and has no loot table");
         why.put("salvage_heap", "a broken store's leftovers: breaking it drops its contents, never the heap");
+        why.put("cave_crate", "a deep crate (#1653): breaking it rolls its layer's crate table, never the crate");
         return Map.copyOf(why);
     }
 

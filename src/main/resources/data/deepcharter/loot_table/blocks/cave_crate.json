@@ -11,9 +11,9 @@
             "type": "minecraft:survives_explosion"
           },
           {
-            "type": "minecraft:block_state_property",
-            "block": "deepcharter:cave_crate",
-            "properties": {
+            "type": "minecraft:match_block",
+            "blocks": "deepcharter:cave_crate",
+            "state": {
               "layer": "1"
             }
           }
@@ -35,9 +35,9 @@
             "type": "minecraft:survives_explosion"
           },
           {
-            "type": "minecraft:block_state_property",
-            "block": "deepcharter:cave_crate",
-            "properties": {
+            "type": "minecraft:match_block",
+            "blocks": "deepcharter:cave_crate",
+            "state": {
               "layer": "2"
             }
           }
@@ -59,9 +59,9 @@
             "type": "minecraft:survives_explosion"
           },
           {
-            "type": "minecraft:block_state_property",
-            "block": "deepcharter:cave_crate",
-            "properties": {
+            "type": "minecraft:match_block",
+            "blocks": "deepcharter:cave_crate",
+            "state": {
               "layer": "3"
             }
           }

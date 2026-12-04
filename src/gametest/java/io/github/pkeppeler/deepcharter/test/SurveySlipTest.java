@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
@@ -13,6 +15,7 @@ import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
 import io.github.pkeppeler.deepcharter.scanner.SurveySlipItem;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -78,6 +81,48 @@ public class SurveySlipTest {
             mock.leave();
         }
         helper.succeed();
+    }
+
+    /**
+     * A seated reader's slip measures from the pod, as the scanner's ruler does, not from the seat above it: a find 4
+     * south of the pod and 2 below it reads "4 m south and 2 m down".
+     */
+    @GameTest
+    public void aSeatedReadersSlipMeasuresFromThePod(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "SeatedSurveyor");
+        ServerPlayer reader = mock.player();
+        reader.setGameMode(GameType.SURVIVAL);
+        BlockPos stand = helper.absolutePos(new BlockPos(1, 2, 1));
+        PodEntity pod = TestEntities.create(PodRegistry.POD, helper.getLevel());
+        // On a block corner, as a pod that drove there stands: the seat is then in a block beside the pod's own.
+        pod.setPos(stand.getX(), stand.getY(), stand.getZ());
+        helper.getLevel().addFreshEntity(pod);
+        reader.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+        if (!reader.startRiding(pod)) {
+            mock.leave();
+            pod.discard();
+            throw failure(helper, "the reader could not take the seat");
+        }
+        BlockPos at = pod.blockPosition().relative(Direction.SOUTH, 4).below(2);
+        helper.getLevel()
+                .setBlock(at, FindRegistry.block(FindKind.FOSSILS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()), 3);
+        read(reader, 1);
+        helper.runAfterDelay(5, () -> {
+            try {
+                boolean right = mock.chatMessages().stream()
+                        .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("deepcharter.scanner.survey_slip.marked")
+                                && contents.getArgs()[1].equals(4)
+                                && contents.getArgs()[3].equals(2));
+                if (!right) {
+                    throw failure(helper, "the slip should read 4 m south and 2 m down, said %s", mock.chatMessages());
+                }
+                helper.succeed();
+            } finally {
+                mock.leave();
+                pod.discard();
+            }
+        });
     }
 
     /** The line names the kind, the distance and the way, not which find. */

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.scanner;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -46,7 +47,9 @@ public final class SurveySlipItem extends Item {
             reader.sendOverlayMessage(Component.translatable("deepcharter.scanner.survey_slip.unreadable"));
             return InteractionResult.FAIL;
         }
-        Optional<BlockPos> found = nearestUnmarked(server, reader.blockPosition(), SurveyMarks.of(reader));
+        // From the pod a seated reader rides, as the scanner measures, so the slip's metres are the ruler's.
+        BlockPos from = reader.getVehicle() instanceof PodEntity pod ? pod.blockPosition() : reader.blockPosition();
+        Optional<BlockPos> found = nearestUnmarked(server, from, SurveyMarks.of(reader));
         if (found.isEmpty()) {
             // action-bar: deepcharter.scanner.survey_slip.none
             reader.sendOverlayMessage(Component.translatable("deepcharter.scanner.survey_slip.none", REACH));
@@ -60,7 +63,7 @@ public final class SurveySlipItem extends Item {
                 marks -> pruned(server, marks).with(GlobalPos.of(server.dimension(), at)));
         ItemStack stack = reader.getItemInHand(hand);
         stack.consume(1, reader);
-        reader.sendSystemMessage(line(reader.blockPosition(), at, kind));
+        reader.sendSystemMessage(line(from, at, kind));
         return InteractionResult.SUCCESS;
     }
 
