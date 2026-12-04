@@ -517,6 +517,18 @@ public class SpecSheetsTest {
                 "nanobots show the hull they repair");
         expect(
                 helper,
+                argsOf(row(helper, SpecSheets.of(RepairRegistry.item(Consumable.HULL_NANOBOTS_MK2)), "rating.repairs")
+                                        .value())
+                                .equals(List.of(figure(tuning.nanobotMk2Hp())))
+                        && argsOf(row(
+                                                helper,
+                                                SpecSheets.of(RepairRegistry.item(Consumable.HULL_NANOBOTS_MK3)),
+                                                "rating.repairs")
+                                        .value())
+                                .equals(List.of(figure(tuning.nanobotMk3Share() * 100f))),
+                "MK 2 nanobots show their hull and MK 3 their share of the max hull");
+        expect(
+                helper,
                 argsOf(row(helper, SpecSheets.of(RepairRegistry.item(Consumable.DYNAMITE)), "rating.clears")
                                 .value())
                         .equals(List.of("3 x 3 x 3")),
