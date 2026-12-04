@@ -932,24 +932,6 @@ def _shape_op(shape: str) -> Callable[[Canvas, dict, Context], None]:
     return op
 
 
-def ore_colours(layer: dict, palette: Palette, where: str) -> set[Colour]:
-    """The colours an ore layer draws as ore, which alone may reach the block edge: a cluster's or seam's ramp, and a shape's ramp,
-    its rust and its dark rim (a vein's underside)."""
-    if layer["op"] in ("cluster", "seams"):
-        return set(palette.ramp(layer["ramp"], where))
-    if layer["op"] in ore_shapes.SHAPES:
-        extra = [palette.colour(layer["dark"], where)] + ([palette.colour(layer["rust"], where)] if "rust" in layer else [])
-        return set(palette.ramp(layer["ramp"], where)) | set(extra)
-    return set()
-
-
-def fleck_colours(layer: dict, palette: Palette, where: str) -> set[Colour]:
-    """The colours of an ore layer a player sees as ore against the rock: its ramp but the darkest shade, which is the rim."""
-    if layer["op"] in ("cluster", "seams") or layer["op"] in ore_shapes.SHAPES:
-        return set(palette.ramp(layer["ramp"], where)[1:])
-    return set()
-
-
 OPS: dict[str, Callable[[Canvas, dict, Context], None]] = {
     "fill": op_fill,
     "noise": op_noise,

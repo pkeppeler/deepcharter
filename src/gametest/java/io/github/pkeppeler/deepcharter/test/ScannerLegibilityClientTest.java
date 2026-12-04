@@ -101,6 +101,13 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
             OreBlocks.of(OreType.GOLDIUM),
             SHALE);
 
+    /** The floor a block is held to: its own entry in {@code byOre}, else {@code standard}. */
+    private static double floorOf(Map<OreType, Double> byOre, double standard, Block block) {
+        return OreRegistry.typeOf(Objects.requireNonNull(block))
+                .map(ore -> byOre.getOrDefault(ore, standard))
+                .orElse(standard);
+    }
+
     private static Block block(String path) {
         return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
     }
@@ -217,9 +224,7 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                     old.separation());
             // A cell at a block texture's full size (tier 1 in the cockpit window since #1507) shows the host rock
             // between the flecks pixel for pixel, so a few of its pixels are the rock's: it is held to FULL_SIZE_SHARE.
-            double fullSize = OreRegistry.typeOf(Objects.requireNonNull(BLOCKS.get(i)))
-                    .map(ore -> FULL_SIZE_SHARE_BY_ORE.getOrDefault(ore, FULL_SIZE_SHARE))
-                    .orElse(FULL_SIZE_SHARE);
+            double fullSize = floorOf(FULL_SIZE_SHARE_BY_ORE, FULL_SIZE_SHARE, BLOCKS.get(i));
             double wanted = size >= FULL_SIZE_PIXELS ? Math.min(old.share(), fullSize) : old.share();
             require(
                     now.share() >= wanted,
@@ -230,10 +235,7 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
             require(
                     size >= look.oreMarkBelowPixels()
                             || now.separation()
-                                    >= OreRegistry.typeOf(Objects.requireNonNull(BLOCKS.get(i)))
-                                                    .map(ore ->
-                                                            SEPARATION_FLOOR_BY_ORE.getOrDefault(ore, SEPARATION_FLOOR))
-                                                    .orElse(SEPARATION_FLOOR)
+                                    >= floorOf(SEPARATION_FLOOR_BY_ORE, SEPARATION_FLOOR, BLOCKS.get(i))
                                             * old.separation(),
                     "%s (%dpx cells) %s: its mean is %.0f from the nearest rock or lava cell, the old flat colour's %.0f"
                             .formatted(label, size, BLOCKS.get(i), now.separation(), old.separation()));
