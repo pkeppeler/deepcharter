@@ -394,11 +394,20 @@ public final class PodMenu extends SlottedMenu {
     // ---- rules ----
 
     private SlotRule partRule(ComponentTrack track) {
-        ItemStack unit = new ItemStack(PartUnits.unit(track));
         Component name = Component.translatable("item.deepcharter.part_" + track.id());
         Component ghost = UpgradeTuning.DEFAULT.value(track, 0) > 0f
                 ? Component.translatable("screen.deepcharter.pod.stock", name)
                 : Component.translatable("screen.deepcharter.pod.none", name);
+        if (!track.crafted()) {
+            // A sold part (the passive listener, #1028) has no unit to drop here: the terminal fits it.
+            return SlotRule.of(
+                            stack -> false,
+                            stack -> Component.translatable("deepcharter.pod.screen.refusal.sold_part", name))
+                    .ghost(new ItemStack(ComponentItems.item(track)), ghost)
+                    .locking()
+                    .holdingOne();
+        }
+        ItemStack unit = new ItemStack(PartUnits.unit(track));
         return SlotRule.of(
                         stack -> PartUnits.trackOf(stack).equals(Optional.of(track)), stack -> wrongPart(stack, track))
                 .checked(stack -> partRefusal(track))

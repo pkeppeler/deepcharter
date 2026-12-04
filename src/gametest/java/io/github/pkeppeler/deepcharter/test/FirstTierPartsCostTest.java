@@ -424,7 +424,8 @@ public class FirstTierPartsCostTest {
                             BRACE,
                             HEAT_SHIELD,
                             CONSOLE,
-                            LOCATOR -> {}
+                            LOCATOR,
+                            LISTENER -> {}
                 }
                 bought++;
             }

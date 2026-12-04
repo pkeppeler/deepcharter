@@ -280,6 +280,7 @@ public class ThemeLooksTest {
                         0xFFE040E0,
                         0xFF7A8896,
                         0xFFFF7A2A,
+                        0xFF66F0D0,
                         0xFF7CE0FF,
                         0x80000000,
                         0xFFB0B0B0,

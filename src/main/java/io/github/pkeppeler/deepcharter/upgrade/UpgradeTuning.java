@@ -11,8 +11,8 @@ import java.util.Objects;
  * @param tracks       for each {@link ComponentTrack}, what each tier is worth and costs
  * @param tradeInShare the share of the old part's worth a purchase takes off the new part's price, for the part it
  *                     trades in (#1661: a quarter, the user's call of 2026-11-28, so trading in is not pure loss)
- * @param craftedWorth for each {@link ComponentTrack}, what its crafted tier 1 is worth in a trade-in, in dollars: it
- *                     has no price, since it is not sold, so this stands in for one
+ * @param craftedWorth for each {@link ComponentTrack#crafted} track, what its crafted tier 1 is worth in a trade-in, in
+ *                     dollars: it has no price, since it is not sold, so this stands in for one
  */
 public record UpgradeTuning(
         Map<ComponentTrack, Tiers> tracks, double tradeInShare, Map<ComponentTrack, Long> craftedWorth) {
@@ -40,8 +40,12 @@ public record UpgradeTuning(
         craftedWorth = Map.copyOf(craftedWorth);
         for (ComponentTrack track : ComponentTrack.values()) {
             Long worth = craftedWorth.get(track);
-            if (worth == null || worth < 0) {
+            if (track.crafted() && (worth == null || worth < 0)) {
                 throw new IllegalArgumentException("track " + track.id() + " needs a crafted worth of 0 or more");
+            }
+            if (!track.crafted() && worth != null) {
+                throw new IllegalArgumentException(
+                        "track " + track.id() + " is sold, so its tier 1 has a price, not a crafted worth");
             }
         }
         if (!(tradeInShare >= 0 && tradeInShare < 1)) {
@@ -77,7 +81,7 @@ public record UpgradeTuning(
      * {@link #craftedWorth}. Tier 0 (the stock part or none) is worth nothing.
      */
     public long worth(ComponentTrack track, int tier) {
-        if (tier == 1) {
+        if (tier == 1 && track.crafted()) {
             return Objects.requireNonNull(
                     craftedWorth.get(track), () -> "track " + track.id() + " has no crafted worth");
         }
@@ -222,6 +226,11 @@ public record UpgradeTuning(
         // what it finds are in WreckTuning. Tier 1 is crafted; tier 2, which finds any charter's wreck, is $750,
         // between the tier 2 scanner ($500) and the sounder's tier 2 ($1,000): one salvaged hold pays it back.
         tracks.put(ComponentTrack.LOCATOR, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 0L, 750L)));
+        // Invented (#1028): the passive listener has no stock part, one tier, 1 for "fitted"; what it hears is in
+        // ListeningTuning. It is the one track whose tier 1 is sold (the user's decision of 2026-12-04), and it is a
+        // layer 3 buy for a Prospector crew, so its price is held by EconomyAffordabilityTest to a band of the run of a
+        // Prospector with tier 3 parts, the pod that has the navigator seat it needs.
+        tracks.put(ComponentTrack.LISTENER, new Tiers(List.of(0f, 1f), List.of(0L, 2000L)));
         return tracks;
     }
 }

@@ -75,11 +75,17 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
         return equals(TUG);
     }
 
+    /** True when the chassis has a navigator's seat, its second ({@link PodSeat#NAVIGATOR}): a Prospector, not a Mole. */
+    public boolean hasNavigatorSeat() {
+        return seats >= 2;
+    }
+
     /**
-     * Whether a part of {@code track} can be fitted: any track, except on the rescue tug, which takes a fuel tank only.
+     * Whether a part of {@code track} can be fitted: any track, except on the rescue tug, which takes a fuel tank only,
+     * and the passive listener (#1028), which is the navigator's and so needs a navigator seat.
      */
     public boolean takes(ComponentTrack track) {
-        return !isTug() || track == ComponentTrack.FUEL_TANK;
+        return isTug() ? track == ComponentTrack.FUEL_TANK : track != ComponentTrack.LISTENER || hasNavigatorSeat();
     }
 
     /** Blocks across the bore, on both horizontal axes: the smallest square of whole blocks that clears the hitbox. */

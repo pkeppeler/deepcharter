@@ -4,7 +4,10 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.pod.HeardContact;
+import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.SonarEcho;
@@ -33,6 +36,9 @@ import net.minecraft.resources.Identifier;
  * filled square, gas a hollow one, an empty cave a dot, a contact that moved a cross), so that it reads without the colour, and a tick over or under a shape says it
  * is above or below the pod. The echoes dim as they fade, and a bar under the scope fills while the sonar clears for the next ping. The pilot's scanner and Ribbon are
  * not touched: the scope is the one thing only the navigator sees past the headlights.
+ *
+ * <p>With a passive listener fitted (#1028) the title says so with its range, a faint ring marks that range, and each creature it hears is a
+ * hollow diamond in its own colour, live between pings, fading over the {@link ListeningTuning#holdTicks()} after its last sound.
  */
 public final class SonarHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "sonar");
@@ -47,8 +53,11 @@ public final class SonarHud {
         HudKeepClear.register(SonarHud::keepClear);
     }
 
-    private static Component title() {
-        return Component.translatable("deepcharter.pod.sonar.title");
+    /** The title: "SONAR", or with a listener fitted what it hears and how far. */
+    private static Component title(boolean listening) {
+        return listening
+                ? Component.translatable("deepcharter.pod.sonar.title_listening", ListeningTuning.DEFAULT.rangeBlocks())
+                : Component.translatable("deepcharter.pod.sonar.title");
     }
 
     private static Component hint() {
@@ -74,21 +83,25 @@ public final class SonarHud {
      * The box of everything the scope draws: its frame, the title over it, the charge bar and the hint under it, as wide as the widest of
      * them. What is drawn and what is kept clear are this one box.
      */
-    private static HudKeepClear.Rect box(Font font, SonarLook look, int guiHeight) {
+    private static HudKeepClear.Rect box(Font font, SonarLook look, int guiHeight, boolean listening) {
         Scope scope = Scope.of(look, guiHeight);
         int left = scope.left() - 1;
         int top = scope.top() - TITLE_GAP;
         int right = Math.max(
-                scope.left() + scope.side() + 1, scope.left() + Math.max(font.width(title()), font.width(hint())));
+                scope.left() + scope.side() + 1,
+                scope.left() + Math.max(font.width(title(listening)), font.width(hint())));
         int bottom = scope.hintTop() + font.lineHeight;
         return new HudKeepClear.Rect("sonar scope", left, top, right - left, bottom - top);
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        if (client.gui.screen() == null
-                && !client.gui.hud.isHidden()
-                && frame(client).isPresent()) {
-            into.add(box(client.font, SonarLook.current(), guiHeight));
+        Optional<Frame> frame = frame(client);
+        if (client.gui.screen() == null && !client.gui.hud.isHidden() && frame.isPresent()) {
+            into.add(box(
+                    client.font,
+                    SonarLook.current(),
+                    guiHeight,
+                    PodListening.fitted(frame.get().pod())));
         }
     }
 
@@ -143,12 +156,33 @@ public final class SonarHud {
         graphics.fill(left - 1, top - 1, left + side + 1, top + side + 1, look.frameColor());
         graphics.fill(left, top, left + side, top + side, look.backgroundColor());
         rings(graphics, look, cx, cy, radius);
-        graphics.text(client.font, title(), left, top - TITLE_GAP, look.titleColor());
+        boolean listening = PodListening.fitted(pod);
+        if (listening) {
+            ring(
+                    graphics,
+                    Colors.withAlpha(look.heardColor(), look.minAlpha()),
+                    cx,
+                    cy,
+                    radius * ListeningTuning.DEFAULT.rangeBlocks() / SonarTuning.DEFAULT.rangeBlocks());
+        }
+        graphics.text(client.font, title(listening), left, top - TITLE_GAP, look.titleColor());
 
         int alpha = look.minAlpha() + Math.round((255 - look.minAlpha()) * state.strength(now));
         for (SonarEcho echo : state.shown(now)) {
             project(pod, echo.pos(), radius)
                     .ifPresent(dot -> echo(graphics, look, echo.kind(), cx + dot.x(), cy + dot.y(), dot.rise(), alpha));
+        }
+        int hold = ListeningTuning.DEFAULT.holdTicks();
+        for (HeardContact contact : PodListening.heard(pod)) {
+            float fresh = Math.clamp(1f - (float) (now - contact.heardAt()) / hold, 0f, 1f);
+            int heardAlpha = look.minAlpha() + Math.round((255 - look.minAlpha()) * fresh);
+            project(pod, contact.pos(), radius)
+                    .ifPresent(dot -> heard(
+                            graphics,
+                            Colors.withAlpha(look.heardColor(), heardAlpha),
+                            cx + dot.x(),
+                            cy + dot.y(),
+                            dot.rise()));
         }
         for (SonarMark mark : state.activeMarks(now)) {
             project(pod, mark.pos(), radius)
@@ -210,11 +244,31 @@ public final class SonarHud {
         graphics.fill(cx - radius, cy, cx + radius + 1, cy + 1, look.ringColor());
         graphics.fill(cx, cy - radius, cx + 1, cy + radius + 1, look.ringColor());
         for (int ring : new int[] {radius / 2, radius}) {
-            for (int point : ringPoints(ring)) {
-                int x = cx + (point >> 16);
-                int y = cy + (short) point;
-                graphics.fill(x, y, x + 1, y + 1, look.ringColor());
-            }
+            ring(graphics, look.ringColor(), cx, cy, ring);
+        }
+    }
+
+    private static void ring(GuiGraphicsExtractor graphics, int colour, int cx, int cy, int radius) {
+        for (int point : ringPoints(radius)) {
+            int x = cx + (point >> 16);
+            int y = cy + (short) point;
+            graphics.fill(x, y, x + 1, y + 1, colour);
+        }
+    }
+
+    /**
+     * A creature the listener hears, at ({@code x}, {@code y}): a hollow diamond 5 pixels across, unlike every echo's shape, with a tick over
+     * it when it is above and under it when below.
+     */
+    private static void heard(GuiGraphicsExtractor graphics, int colour, int x, int y, int rise) {
+        int[][] edge = {{0, -2}, {-1, -1}, {1, -1}, {-2, 0}, {2, 0}, {-1, 1}, {1, 1}, {0, 2}};
+        for (int[] point : edge) {
+            graphics.fill(x + point[0], y + point[1], x + point[0] + 1, y + point[1] + 1, colour);
+        }
+        if (rise > 0) {
+            graphics.fill(x, y - 4, x + 1, y - 3, colour);
+        } else if (rise < 0) {
+            graphics.fill(x, y + 4, x + 1, y + 5, colour);
         }
     }
 

@@ -14,5 +14,6 @@
   "deepcharter.pod.sonar.kind.ore": "ORE",
   "deepcharter.pod.sonar.kind.gas": "GAS",
   "deepcharter.pod.sonar.kind.cave": "CAVE",
-  "deepcharter.pod.sonar.kind.moved": "MOVED"
+  "deepcharter.pod.sonar.kind.moved": "MOVED",
+  "deepcharter.pod.sonar.title_listening": "SONAR  LISTENING %s m"
 }

@@ -1081,6 +1081,7 @@ public class UpgradeTerminalTest {
                         "MOLE-0001",
                         2,
                         true,
+                        false,
                         List.of(
                                 new UpgradeView.Slot(ComponentTrack.HULL, 4, 2),
                                 new UpgradeView.Slot(ComponentTrack.LIGHTS, 0, 0)))),

@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -650,6 +651,7 @@ public class SpecSheetsTest {
                     case HEAT_SHIELD ->
                         List.of(figure(PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick()));
                     case LOCATOR -> List.of(Integer.toString(WreckLocator.reach(pod)));
+                    case LISTENER -> List.of(Integer.toString(ListeningTuning.DEFAULT.rangeBlocks()));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(

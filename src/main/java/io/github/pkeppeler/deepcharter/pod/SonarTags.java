@@ -52,6 +52,14 @@ public final class SonarTags {
         return TABLE.stream().filter(signature -> creature.is(signature.tag())).findFirst();
     }
 
+    /**
+     * Whether the passive listener hears {@code creature} when it moves (#1028): a creature with any signature but the hollow's. A Drifter
+     * that pings as an empty cave hisses; Moloch's hollow things are as silent to it as they are to a ping.
+     */
+    static boolean isHeard(Entity creature) {
+        return of(creature).filter(signature -> signature.tag() != HOLLOW).isPresent();
+    }
+
     private static TagKey<EntityType<?>> tag(String path) {
         return TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
     }

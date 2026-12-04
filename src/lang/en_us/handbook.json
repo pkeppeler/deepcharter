@@ -475,5 +475,7 @@
   "key.deepcharter.catalogue.spec_sheet": "Open the hovered item's spec sheet",
   "key.deepcharter.catalogue.toggle": "Show or hide the parts catalogue",
   "key.deepcharter.catalogue.uses": "Show what the hovered item is used in",
-  "key.deepcharter.handbook": "Open the Employee Handbook"
+  "key.deepcharter.handbook": "Open the Employee Handbook",
+  "deepcharter.spec.item.part_listener": "A passive listener part. The navigator hears what moves near the pod, silently.",
+  "deepcharter.spec.value.listener": "HEARS %s M"
 }

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
+import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -74,7 +75,10 @@ public enum UpgradeStat {
             Unit.HP,
             tier -> PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()),
     LOCATOR_RANGE(
-            ComponentTrack.LOCATOR, Shown.CHANGE, Unit.METRES, tier -> (float) WreckTuning.DEFAULT.locatorRange(tier));
+            ComponentTrack.LOCATOR, Shown.CHANGE, Unit.METRES, tier -> (float) WreckTuning.DEFAULT.locatorRange(tier)),
+    /** How far the passive listener hears a moving creature (#1028): one tier, so the terminal reads it as new. */
+    LISTEN_RANGE(
+            ComponentTrack.LISTENER, Shown.CHANGE, Unit.METRES, tier -> (float) ListeningTuning.DEFAULT.rangeBlocks());
 
     /**
      * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as
