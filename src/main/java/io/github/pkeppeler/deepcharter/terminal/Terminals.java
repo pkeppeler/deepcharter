@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The server-side API of terminals, and the one place a player's request reaches one. Every request is checked first, in this
- * order: the player is within {@link TerminalTuning#maxDistance()} blocks, the block is a terminal, the charter data
+ * order: the player is within reach ({@link #inReach}), the block is a terminal, the charter data
  * and (for a terminal that needs repair) the repair data are readable, the player is on a charter (for a charter-only
  * terminal), and then what the request needs of the repair state. Unreadable saved data is refused as
  * {@code STATE_UNREADABLE}, never thrown.
@@ -97,7 +97,8 @@ public final class Terminals {
     /**
      * The pods parked at the terminal at {@code pos}, nearest first: within {@link TerminalTuning#parkedRadius()} blocks of its
      * middle, and neither flying nor drilling. Safe on both sides, but it knows no owners: the server serves from
-     * {@link #parkedPods(ServerLevel, BlockPos, Optional)}, and a pod terminal's screen shows the pod that names ({@link ParkedPodView}).
+     * {@link #parkedPods(ServerLevel, BlockPos, Optional)}, and a pod terminal serves and shows the pod {@link PodPick}
+     * picks from it.
      */
     public static List<PodEntity> parkedPods(Level level, BlockPos pos) {
         double radius = TerminalTuning.DEFAULT.parkedRadius();
@@ -122,10 +123,20 @@ public final class Terminals {
                 && pod.position().distanceToSqr(Vec3.atCenterOf(pos)) <= radius * radius;
     }
 
-    /** Whether {@code player} is within reach of the terminal at {@code pos}: the distance a request is served from. */
+    /**
+     * Whether {@code player} is within reach of the terminal at {@code pos}: the distance a request is served from. A
+     * player on foot reaches from their eyes. A player seated in a pod, in any seat (#1447), reaches from the pod's
+     * box, and only while the pod stands within {@link TerminalTuning#parkedRadius()} of the terminal, as a parked pod
+     * does: a wide pod's corner alone does not reach a terminal that would not serve it.
+     */
     public static boolean inReach(ServerPlayer player, BlockPos pos) {
         double range = TerminalTuning.DEFAULT.maxDistance();
-        return player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= range * range;
+        double parked = TerminalTuning.DEFAULT.parkedRadius();
+        Vec3 centre = Vec3.atCenterOf(pos);
+        return SeatedTerminals.seat(player)
+                .map(pod -> pod.getBoundingBox().distanceToSqr(centre) <= range * range
+                        && pod.position().distanceToSqr(centre) <= parked * parked)
+                .orElseGet(() -> player.getEyePosition().distanceToSqr(centre) <= range * range);
     }
 
     /**
@@ -258,15 +269,30 @@ public final class Terminals {
                 .run(new TerminalAction.Context(
                         server, player, access.charter(), access.type(), pos.immutable(), args));
         if (refusal.isPresent()) {
+            // action-bar: deepcharter.charter.refusal.* deepcharter.hangar.refusal.* deepcharter.upgrade.refusal.*
+            // action-bar: deepcharter.market.refusal.* message.deepcharter.outpost.unreadable
+            // action-bar: message.deepcharter.outpost.not_yours message.deepcharter.outpost.closed
+            // action-bar: message.deepcharter.repair.bad_amount message.deepcharter.repair.no_pod
+            // action-bar: message.deepcharter.repair.wreck message.deepcharter.repair.hull_full
+            // action-bar: message.deepcharter.repair.engine_clean message.deepcharter.repair.engine_unreadable
+            // action-bar: message.deepcharter.repair.service_cannot_pay message.deepcharter.repair.scrape_not_limp
+            // action-bar: message.deepcharter.repair.scrape_running message.deepcharter.repair.unknown_item
+            // action-bar: message.deepcharter.repair.no_room message.deepcharter.suit.unknown_track
+            // action-bar: message.deepcharter.suit.tracks_unreadable message.deepcharter.suit.already_fitted
+            // action-bar: message.deepcharter.suit.top_tier message.deepcharter.suit.not_next
+            // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod
+            // action-bar: message.deepcharter.fuel.tank_full message.deepcharter.fuel.no_room
+            // action-bar: message.deepcharter.fuel.cannot_pay
             player.sendOverlayMessage(refusal.get());
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }
         return Optional.empty();
     }
 
-    private static Optional<TerminalRefusal> refuse(ServerPlayer player, TerminalRefusal refusal) {
+    static Optional<TerminalRefusal> refuse(ServerPlayer player, TerminalRefusal refusal) {
         // An action refused by its own handler has told the player already.
         if (refusal != TerminalRefusal.ACTION_REFUSED) {
+            // action-bar: deepcharter.terminal.refusal.*
             player.sendOverlayMessage(refusal.message());
         }
         TerminalEvents.REFUSED.invoker().onRefused(player, refusal);
@@ -279,10 +305,12 @@ public final class Terminals {
             Optional<TerminalFeature> feature =
                     TerminalFeatures.supply(access.type(), server, player, access.charter(), pos);
             List<Component> notices = TerminalNotices.collect(server, player, access.charter(), pos);
+            PodChoice pods =
+                    PodPick.serves(access.type()) ? PodPick.choice(player, pos, access.charter()) : PodChoice.NONE;
             ServerPlayNetworking.send(
                     player,
                     new TerminalViewPayload(
-                            new TerminalView(pos.immutable(), access.type().id(), feature, notices)));
+                            new TerminalView(pos.immutable(), access.type().id(), feature, notices, pods)));
         }
     }
 }

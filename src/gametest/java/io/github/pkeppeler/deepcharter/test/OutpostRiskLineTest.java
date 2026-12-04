@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -213,7 +214,8 @@ public class OutpostRiskLineTest {
                                     new Status(true, 40, 0, Set.of()))
                             .flatMap(status -> OutpostRisks.lines(Optional.of(EXAMPLE_LAYER), status).stream())
                             .toList();
-                    TerminalView withLines = new TerminalView(view.pos(), view.type(), view.feature(), real);
+                    TerminalView withLines =
+                            new TerminalView(view.pos(), view.type(), view.feature(), real, PodChoice.NONE);
                     ByteBuf wire = Unpooled.buffer();
                     TerminalView.STREAM_CODEC.encode(wire, withLines);
                     TerminalView decoded = TerminalView.STREAM_CODEC.decode(wire);

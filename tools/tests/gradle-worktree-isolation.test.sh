@@ -29,6 +29,24 @@ check() { # check <description> <condition-result: 0 = ok>
   if [[ $2 -eq 0 ]]; then echo "ok   $1"; else echo "FAIL $1"; failures=$((failures + 1)); fi
 }
 
+# Static checks first, so a regenerated gradlew fails in a second with the fix, before any Gradle run.
+fix="run tools/gradlew-registry-block.sh to put the #1120 block back in gradlew (a 'gradle wrapper' run, Renovate's wrapper
+update included, regenerates gradlew and drops it)"
+grep -qF -- 'org.gradle.daemon.registry.base' "$root/gradlew"; check "gradlew has the #1120 block" $?
+# The restore tool's copy of the block must be the one gradlew carries: strip it and restore it, byte for byte.
+mkdir -p "$work/restore"
+# Drops the block and the blank line above it, which is what Gradle's template has there.
+awk '/^$/ { if (held) print ""; held = 1; next }
+  /^# Deep Charter \(#1120\)/ { skip = 1; held = 0 }
+  skip { if (/^esac$/) skip = 0; next }
+  { if (held) print ""; held = 0; print }' "$root/gradlew" >"$work/restore/gradlew"
+bash "$root/tools/gradlew-registry-block.sh" "$work/restore/gradlew" >/dev/null 2>&1
+cmp -s "$work/restore/gradlew" "$root/gradlew"; check "tools/gradlew-registry-block.sh restores gradlew's block exactly" $?
+if [[ $failures -ne 0 ]]; then
+  echo "$failures check(s) failed: $fix"
+  exit 1
+fi
+
 real_home=${GRADLE_USER_HOME:-$HOME/.gradle}
 export GRADLE_USER_HOME=$work/gradle-home
 mkdir -p "$GRADLE_USER_HOME"
@@ -71,8 +89,8 @@ has "$out_b2" "Reusing configuration cache"; check "B still reuses its own entry
 
 if [[ $failures -ne 0 ]]; then
   echo "$failures check(s) failed. A daemon shared between checkouts leaks script scopes into the configuration cache."
-  echo "gradlew must set -Dorg.gradle.daemon.registry.base per checkout (the #1120 block); a 'gradle wrapper' run or a Gradle"
-  echo "upgrade that renames that undocumented property drops it."
+  echo "gradlew must set -Dorg.gradle.daemon.registry.base per checkout (the #1120 block). If the block is there, a Gradle"
+  echo "upgrade renamed or dropped that undocumented property. If it is not: $fix."
   exit 1
 fi
 echo "all checks passed"

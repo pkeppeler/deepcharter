@@ -8,12 +8,17 @@
     "EntitySeamAccess",
     "EnvironmentAttributeSystemBuilderMixin",
     "EnvironmentAttributeSystemInvoker",
+    "NoiseBasedChunkGeneratorMixin",
     "BlockStateBaseMixin",
     "PlayerChunkSenderMixin",
     "ServerChunkCacheMixin",
     "ServerPlayerGameModeMixin",
     "ServerPlayerSeamAccess",
-    "TrackedEntityMixin"
+    "TrackedEntityMixin",
+    "RepairItemRecipeMixin",
+    "AnvilMenuMixin",
+    "ItemCombinerMenuAccess",
+    "GrindstoneMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1

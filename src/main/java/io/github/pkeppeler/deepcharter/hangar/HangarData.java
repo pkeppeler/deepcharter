@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -30,7 +31,11 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * every use of it throws, as for {@code ColonySite}. Callbacks go through {@link #readable}, which never throws.
  */
 public final class HangarData extends SavedData {
-    public static final int VERSION = 1;
+    public static final int VERSION = 3;
+    private static final int FIRST_VERSION = 1;
+    /** The version before the rescue tugs were recorded (#1627): it reads as no tug out. */
+    private static final int SECOND_VERSION = 2;
+
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar");
 
     /** The pods of one charter that the hangar knows. */
@@ -45,12 +50,73 @@ public final class HangarData extends SavedData {
         }
     }
 
-    /** The catalysts of the Company's advance that one charter has used. */
-    public record Advanced(CharterId charter, int spent) {
-        private static final Codec<Advanced> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        CharterId.CODEC.fieldOf("charter").forGetter(Advanced::charter),
-                        Codec.INT.fieldOf("spent").forGetter(Advanced::spent))
-                .apply(instance, Advanced::new));
+    /**
+     * A filed write-off.
+     *
+     * @param due   the game time at which it takes effect
+     * @param payer the charter that paid for it, to be refunded if the wreck is restored first; empty for a filing read
+     *              from the earlier shape (a bare due time), which has nobody to refund
+     * @param paid  what it cost, in dollars
+     */
+    public record WriteOff(long due, Optional<CharterId> payer, long paid) {
+        private static final Codec<WriteOff> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        Codec.LONG.fieldOf("due").forGetter(WriteOff::due),
+                        CharterId.CODEC.optionalFieldOf("payer").forGetter(WriteOff::payer),
+                        Codec.LONG.fieldOf("paid").forGetter(WriteOff::paid))
+                .apply(instance, WriteOff::new));
+    }
+
+    /**
+     * One player's crafted Mole: the one place a charter member has (ADR 0117). It stays until the pod is scrapped or
+     * written off, wrecked or working.
+     *
+     * @param player   the member who holds the place
+     * @param pod      the Mole that holds it
+     * @param wrecked  the Mole is a wreck now, recorded from the wreck events, so a write-off can be checked without
+     * loading the pod
+     * @param writeOff the filed write-off, if there is one
+     */
+    public record Slot(UUID player, UUID pod, boolean wrecked, Optional<WriteOff> writeOff) {
+        private static final Codec<Slot> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("player").forGetter(Slot::player),
+                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Slot::pod),
+                        Codec.BOOL.fieldOf("wrecked").forGetter(Slot::wrecked),
+                        WriteOff.CODEC.optionalFieldOf("write_off").forGetter(Slot::writeOff),
+                        // The shape of the first build of this rule: a bare due time. Read, never written.
+                        Codec.LONG.optionalFieldOf("write_off_due").forGetter(slot -> Optional.empty()))
+                .apply(
+                        instance,
+                        (player, pod, wrecked, writeOff, legacyDue) -> new Slot(
+                                player,
+                                pod,
+                                wrecked,
+                                writeOff.or(() -> legacyDue.map(due -> new WriteOff(due, Optional.empty(), 0))))));
+
+        /** The game time at which the filed write-off takes effect, if one is filed. */
+        public Optional<Long> writeOffDue() {
+            return writeOff.map(WriteOff::due);
+        }
+
+        Slot withWrecked(boolean now) {
+            return new Slot(player, pod, now, writeOff);
+        }
+
+        Slot withWriteOff(Optional<WriteOff> now) {
+            return new Slot(player, pod, wrecked, now);
+        }
+    }
+
+    /**
+     * A rescue tug a member bought that has not docked or been lost yet (#1627): one each, so tugs cannot fill the bay.
+     *
+     * @param player the member who bought it
+     * @param pod    the tug
+     */
+    public record Tug(UUID player, UUID pod) {
+        private static final Codec<Tug> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("player").forGetter(Tug::player),
+                        UUIDUtil.CODEC.fieldOf("pod").forGetter(Tug::pod))
+                .apply(instance, Tug::new));
     }
 
     /**
@@ -60,34 +126,90 @@ public final class HangarData extends SavedData {
      * @param founder  the charter whose last part repaired the founding Mole
      * @param founded  the founding Mole belongs to {@code founder}: it is registered and restored
      * @param held     every pod registered to each charter, recorded when it is registered ({@code PodEvents.REGISTERED}) or, for a pod registered earlier, when it first loads
-     * @param advanced the catalysts of the Company's advance that each charter has used. Absent from data saved before the advance
-     *                 (it reads as nothing used), so the version stays 1.
+     * @param moles    the crafted Mole of each player who has one. Absent from data saved before the one-Mole rule (it
+     * reads as
+     *                 none): a Mole of an older world holds no place, except the founding Mole ({@code
+     * legacyFoundingPlace}).
+     * @param legacyFoundingPlace true for data saved before version 2, whose founding Mole has no place on record yet:
+     * it is given to
+     *                 the founding charter's Director when it loads, once (see {@code Hangar})
+     * @param condemned the pods of written-off wrecks that were not loaded when the write-off took effect: each is
+     * destroyed when it
+     *                 loads. Absent from older data (none).
+     * @param tugs     the rescue tugs out, one at most for each member. Absent before version 3 (none).
      */
     public record State(
             Optional<UUID> derelict,
             Optional<CharterId> founder,
             boolean founded,
             List<Held> held,
-            List<Advanced> advanced) {
+            List<Slot> moles,
+            List<UUID> condemned,
+            boolean legacyFoundingPlace,
+            List<Tug> tugs) {
         private static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         UUIDUtil.CODEC.optionalFieldOf("derelict").forGetter(State::derelict),
                         CharterId.CODEC.optionalFieldOf("founder").forGetter(State::founder),
                         Codec.BOOL.fieldOf("founded").forGetter(State::founded),
                         Held.CODEC.listOf().fieldOf("held").forGetter(State::held),
-                        Advanced.CODEC
+                        // Older data's "advanced" list (the retired Company advance, #1679) is not read.
+                        Slot.CODEC.listOf().optionalFieldOf("moles", List.of()).forGetter(State::moles),
+                        UUIDUtil.CODEC
                                 .listOf()
-                                .optionalFieldOf("advanced", List.of())
-                                .forGetter(State::advanced))
+                                .optionalFieldOf("condemned", List.of())
+                                .forGetter(State::condemned),
+                        // Absent in version 1, which gave the founding Mole no place: true there.
+                        Codec.BOOL
+                                .optionalFieldOf("legacy_founding_place", true)
+                                .forGetter(State::legacyFoundingPlace),
+                        Tug.CODEC.listOf().optionalFieldOf("tugs", List.of()).forGetter(State::tugs))
                 .apply(instance, State::new));
-        static final State EMPTY = new State(Optional.empty(), Optional.empty(), false, List.of(), List.of());
+        static final State EMPTY =
+                new State(Optional.empty(), Optional.empty(), false, List.of(), List.of(), List.of(), false, List.of());
 
         public State {
             held = List.copyOf(held);
-            advanced = List.copyOf(advanced);
+            moles = List.copyOf(moles);
+            condemned = List.copyOf(condemned);
+            tugs = List.copyOf(tugs);
+        }
+
+        private State withDerelict(UUID pod) {
+            return new State(Optional.of(pod), founder, founded, held, moles, condemned, legacyFoundingPlace, tugs);
+        }
+
+        private State withFounder(CharterId charter) {
+            return new State(
+                    derelict, Optional.of(charter), founded, held, moles, condemned, legacyFoundingPlace, tugs);
+        }
+
+        private State withFounded() {
+            return new State(derelict, founder, true, held, moles, condemned, legacyFoundingPlace, tugs);
+        }
+
+        private State withHeld(List<Held> now) {
+            return new State(derelict, founder, founded, now, moles, condemned, legacyFoundingPlace, tugs);
+        }
+
+        private State withMoles(List<Slot> now) {
+            return new State(derelict, founder, founded, held, now, condemned, legacyFoundingPlace, tugs);
+        }
+
+        private State withFoundingPlaceSettled() {
+            return new State(derelict, founder, founded, held, moles, condemned, false, tugs);
+        }
+
+        private State withCondemned(List<UUID> now) {
+            return new State(derelict, founder, founded, held, moles, now, legacyFoundingPlace, tugs);
+        }
+
+        private State withTugs(List<Tug> now) {
+            return new State(derelict, founder, founded, held, moles, condemned, legacyFoundingPlace, now);
         }
     }
 
-    private static final Codec<Versioned<State>> VERSIONED_CODEC = Versioned.codec(VERSION, State.BODY);
+    private static final Codec<Versioned<State>> VERSIONED_CODEC =
+            Versioned.codec(VERSION, State.BODY, Map.of(FIRST_VERSION, State.BODY, SECOND_VERSION, State.BODY));
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<HangarData> CODEC = VERSIONED_CODEC.xmap(HangarData::new, HangarData::versioned);
     // Datafixer type: as for CharterData (ADR 0007), vanilla's fixers find nothing of theirs in a file that carries our
@@ -138,7 +260,7 @@ public final class HangarData extends SavedData {
         if (state().derelict().isPresent()) {
             throw new IllegalStateException("the founding Mole is placed already");
         }
-        change(old -> new State(Optional.of(pod), old.founder(), old.founded(), old.held(), old.advanced()));
+        change(old -> old.withDerelict(pod));
     }
 
     /** Records the charter that repaired the founding Mole. It is the first one: a second call throws. */
@@ -146,12 +268,12 @@ public final class HangarData extends SavedData {
         if (state().founder().isPresent()) {
             throw new IllegalStateException("the founding Mole has a founder already");
         }
-        change(old -> new State(old.derelict(), Optional.of(charter), old.founded(), old.held(), old.advanced()));
+        change(old -> old.withFounder(charter));
     }
 
     /** Records that the founding Mole is registered to its founder and works. */
     void markFounded() {
-        change(old -> new State(old.derelict(), old.founder(), true, old.held(), old.advanced()));
+        change(old -> old.withFounded());
     }
 
     /** Records a pod as the charter's. Recording it twice changes nothing. */
@@ -165,40 +287,138 @@ public final class HangarData extends SavedData {
             pods.add(pod);
             held.removeIf(entry -> entry.charter().equals(charter));
             held.add(new Held(charter, List.copyOf(pods)));
-            return new State(old.derelict(), old.founder(), old.founded(), held, old.advanced());
+            return old.withHeld(held);
         });
     }
 
-    /** The catalysts of the Company's advance that the charter has used so far. */
-    public int advanceSpent(CharterId charter) {
-        return state().advanced().stream()
-                .filter(entry -> entry.charter().equals(charter))
-                .mapToInt(Advanced::spent)
-                .sum();
+    /** The crafted Mole of {@code player}, if they have one. */
+    public Optional<Slot> slotOf(UUID player) {
+        return state().moles().stream()
+                .filter(slot -> slot.player().equals(player))
+                .findFirst();
     }
 
-    /** The catalysts of an advance of {@code advance} that the charter has not used: never below 0. */
-    public int advanceLeft(CharterId charter, int advance) {
-        return Math.max(0, advance - advanceSpent(charter));
+    /** The place that {@code pod} holds, if it holds one. */
+    public Optional<Slot> slotHolding(UUID pod) {
+        return state().moles().stream().filter(slot -> slot.pod().equals(pod)).findFirst();
     }
 
-    /** Records that the charter used {@code catalysts} more of the Company's advance. */
-    public void spendAdvance(CharterId charter, int catalysts) {
-        if (catalysts < 0) {
-            throw new IllegalArgumentException("cannot spend " + catalysts + " catalysts of an advance");
+    /** Every place with a filed write-off, so the tick can settle the ones that are due. */
+    List<Slot> writeOffs() {
+        return state().moles().stream()
+                .filter(slot -> slot.writeOff().isPresent())
+                .toList();
+    }
+
+    /**
+     * Gives {@code player} their one place, held by {@code pod}. A player with a place already, or a pod that holds
+     * one, throws.
+     */
+    void claim(UUID player, UUID pod, boolean wrecked) {
+        if (slotOf(player).isPresent() || slotHolding(pod).isPresent()) {
+            throw new IllegalStateException("player " + player + " or pod " + pod + " holds a Mole place already");
         }
         change(old -> {
-            List<Advanced> advanced = new ArrayList<>(old.advanced());
-            int spent = advanceSpent(charter) + catalysts;
-            advanced.removeIf(entry -> entry.charter().equals(charter));
-            advanced.add(new Advanced(charter, spent));
-            return new State(old.derelict(), old.founder(), old.founded(), old.held(), advanced);
+            List<Slot> moles = new ArrayList<>(old.moles());
+            moles.add(new Slot(player, pod, wrecked, Optional.empty()));
+            return old.withMoles(moles);
         });
     }
 
-    /** How many pods the charter has: every pod registered to it, recorded when it was registered or first loaded. */
-    public int podCount(CharterId charter) {
-        return held(charter).size();
+    /**
+     * Records that the pod holding a place is a wreck, or is not any more. A pod that holds no place changes nothing.
+     */
+    void markWrecked(UUID pod, boolean wrecked) {
+        changeSlot(pod, slot -> slot.withWrecked(wrecked));
+    }
+
+    /** Files a write-off. A pod that holds no place throws. */
+    void fileWriteOff(UUID pod, WriteOff writeOff) {
+        if (slotHolding(pod).isEmpty()) {
+            throw new IllegalStateException("pod " + pod + " holds no Mole place to write off");
+        }
+        changeSlot(pod, slot -> slot.withWriteOff(Optional.of(writeOff)));
+    }
+
+    /** Takes back a filed write-off: it never takes effect. A pod with none changes nothing. */
+    void cancelWriteOff(UUID pod) {
+        changeSlot(pod, slot -> slot.withWriteOff(Optional.empty()));
+    }
+
+    /** Records that the founding Mole's place is settled, so the migration of an older world runs once. */
+    void settleFoundingPlace() {
+        if (state().legacyFoundingPlace()) {
+            change(State::withFoundingPlaceSettled);
+        }
+    }
+
+    /** Frees the place that {@code pod} holds. A pod that holds none changes nothing. */
+    void release(UUID pod) {
+        if (slotHolding(pod).isEmpty()) {
+            return;
+        }
+        change(old -> old.withMoles(
+                old.moles().stream().filter(slot -> !slot.pod().equals(pod)).toList()));
+    }
+
+    private void changeSlot(UUID pod, UnaryOperator<Slot> change) {
+        if (slotHolding(pod).isEmpty()) {
+            return;
+        }
+        change(old -> old.withMoles(old.moles().stream()
+                .map(slot -> slot.pod().equals(pod) ? change.apply(slot) : slot)
+                .toList()));
+    }
+
+    /** Marks a written-off pod that was not loaded: it is destroyed when it loads. */
+    void condemn(UUID pod) {
+        if (isCondemned(pod)) {
+            return;
+        }
+        change(old -> {
+            List<UUID> condemned = new ArrayList<>(old.condemned());
+            condemned.add(pod);
+            return old.withCondemned(condemned);
+        });
+    }
+
+    boolean isCondemned(UUID pod) {
+        return state().condemned().contains(pod);
+    }
+
+    /** Forgets a condemned pod once it is destroyed. */
+    void forgetCondemned(UUID pod) {
+        if (isCondemned(pod)) {
+            change(old -> old.withCondemned(
+                    old.condemned().stream().filter(id -> !id.equals(pod)).toList()));
+        }
+    }
+
+    /** The rescue tug {@code player} has out, if they have one. */
+    public Optional<Tug> tugOf(UUID player) {
+        return state().tugs().stream()
+                .filter(tug -> tug.player().equals(player))
+                .findFirst();
+    }
+
+    /** Records that {@code player} has the tug {@code pod} out. A player with one out already throws. */
+    void holdTug(UUID player, UUID pod) {
+        if (tugOf(player).isPresent()) {
+            throw new IllegalStateException("player " + player + " has a tug out already");
+        }
+        change(old -> {
+            List<Tug> tugs = new ArrayList<>(old.tugs());
+            tugs.add(new Tug(player, pod));
+            return old.withTugs(tugs);
+        });
+    }
+
+    /** Forgets the tug {@code pod}: it docked, was lost or was removed. One not on record changes nothing. */
+    void releaseTug(UUID pod) {
+        if (state().tugs().stream().anyMatch(tug -> tug.pod().equals(pod))) {
+            change(old -> old.withTugs(
+                    old.tugs().stream().filter(tug -> !tug.pod().equals(pod)).toList()));
+        }
     }
 
     /** The pods recorded as the charter's. */

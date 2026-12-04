@@ -5,33 +5,28 @@ import java.util.Optional;
 import net.minecraft.network.chat.Component;
 
 /**
- * The block readout's hints for what the layer feature owns (#859): the breach crust, and the rock that only a pod
- * drill breaks. Every pod-only block ({@link HandBreak#isPodOnly}: the crust, Company rock, and rock below layer 1)
- * reads "pod drill only", and says the pick would burn out when the viewer holds a diamond or better tool, or be
- * destroyed when they hold a lesser one (#858, ADR 0069). A creative player is exempt from the rule, so they read
- * no hint. Company rock reads its own hint ("Charges, or the best drill", from the ore feature, which registers after
- * this one) to a viewer who holds no tool, since that says what does break it.
+ * The block readout's hints for what the layer feature owns (#859): the breach crust, and rock a hand cannot break or
+ * breaks slowly ({@link HandBreak}, ADR 0131). A crust reads "Pod drill only"; rock below layer 1 says a hand drill or
+ * a pod cuts it, or that it lies below the held drill's reach; layer 1 rock below its first zone says how much slower
+ * a pick is there, so the cause shows for as long as it holds. Company rock reads its own hint ("Charges, or the best
+ * drill", from the ore feature, which registers after this one), since that says what does break it. A creative
+ * player is exempt from the rule, so they read no hint.
  */
 final class LayerReadouts {
-    private static final Component POD_DRILL_ONLY = Component.translatable("hint.deepcharter.pod_drill_only");
-    private static final Component PICK_WOULD_BURN_OUT =
-            Component.translatable("hint.deepcharter.pod_drill_only_burns");
-    private static final Component PICK_WOULD_BE_DESTROYED =
-            Component.translatable("hint.deepcharter.pod_drill_only_destroys");
-
     private LayerReadouts() {}
 
     static void init() {
         BlockReadouts.SHARED.addHint((state, level, pos, viewer) -> {
-            if (!HandBreak.governs(viewer, level, pos, state)) {
-                return Optional.empty();
+            Optional<HandRefusal> refusal = HandBreak.refusal(viewer, level, pos, state);
+            if (refusal.isPresent()) {
+                return state.is(HazardBlocks.COMPANY_ROCK)
+                        ? Optional.empty()
+                        : Optional.of(Component.translatable(refusal.get().hint()));
             }
-            return switch (HandBreak.wearOf(viewer.getMainHandItem())) {
-                case SHARE -> Optional.of(PICK_WOULD_BURN_OUT);
-                case DESTROYED -> Optional.of(PICK_WOULD_BE_DESTROYED);
-                case FREE -> Optional.of(POD_DRILL_ONLY);
-                case NONE -> state.is(HazardBlocks.COMPANY_ROCK) ? Optional.empty() : Optional.of(POD_DRILL_ONLY);
-            };
+            if (HandBreak.slowed(viewer, level, pos, state)) {
+                return Optional.of(HandBreak.slowedLine(HandDepth.slowdown(level, pos, state)));
+            }
+            return Optional.empty();
         });
     }
 }

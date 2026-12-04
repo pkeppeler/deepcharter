@@ -1,0 +1,168 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import com.google.common.base.Splitter;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+
+/**
+ * #1769: every line the mod sends to the action bar fits it at the narrowest GUI. The vanilla action bar draws one
+ * centred, unwrapped line, so a longer one loses both ends, and with them the cause or the fix. The lines are those
+ * listed in {@code action-bar-lines.txt}, which {@code tools/tests/test_action_bar_lines.py} keeps equal to the sends
+ * in the code, each with arguments as wide as the game passes. The test measures each with the game's font and fails
+ * listing every line that does not fit.
+ */
+public class ActionBarFitClientTest implements FabricClientGameTest {
+    /**
+     * The narrowest GUI is 320 wide: the automatic scale is the largest that leaves the GUI at least 320 by 240, and
+     * the option offers no larger one. The action bar's backdrop reaches 2 pixels past the text on each side.
+     */
+    private static final int FITS = 320 - 2 * 2;
+
+    private static final String LIST = "/action-bar-lines.txt";
+    private static final Splitter PARTS = Splitter.on('+');
+    private static final Splitter ARGUMENTS = Splitter.on('|').trimResults();
+    private static final Pattern ARGUMENT = Pattern.compile("%(?:(\\d+)\\$)?[sd]");
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        List<String> problems = context.computeOnClient(ActionBarFitClientTest::problems);
+        if (!problems.isEmpty()) {
+            throw new AssertionError(problems.size() + " action-bar lines do not fit " + FITS + " GUI pixels:\n  "
+                    + String.join("\n  ", problems));
+        }
+    }
+
+    private static List<String> problems(Minecraft client) {
+        JsonObject lang = lang(client);
+        List<String[]> lines =
+                listLines().stream().map(line -> line.split("\\s+", 2)).toList();
+        // A key with a line of its own, alone or in a composite, takes that line's arguments, not its glob's.
+        Set<String> ownLine = lines.stream()
+                .flatMap(fields -> PARTS.splitToStream(fields[0]))
+                .filter(part -> !part.endsWith("*"))
+                .collect(Collectors.toSet());
+        List<String> problems = new ArrayList<>();
+        for (String[] fields : lines) {
+            List<Component> arguments = fields.length < 2
+                    ? List.of()
+                    : ARGUMENTS
+                            .splitToStream(fields[1])
+                            .map(ActionBarFitClientTest::argument)
+                            .toList();
+            if (fields[0].contains("+")) {
+                composite(lang, fields[0], arguments).ifPresent(problems::add);
+                continue;
+            }
+            String entry = fields[0];
+            List<String> matched = lang.keySet().stream()
+                    .filter(key -> entry.endsWith("*")
+                            ? key.startsWith(entry.substring(0, entry.length() - 1))
+                            : key.equals(entry))
+                    .sorted()
+                    .toList();
+            if (matched.isEmpty()) {
+                problems.add(entry + ": no lang key");
+            }
+            List<String> keys = entry.endsWith("*")
+                    ? matched.stream().filter(key -> !ownLine.contains(key)).toList()
+                    : matched;
+            for (String key : keys) {
+                int needed = argumentsNeeded(lang.get(key).getAsString());
+                if (needed > arguments.size()) {
+                    problems.add(key + ": takes " + needed + " arguments, the list gives " + arguments.size());
+                    continue;
+                }
+                tooWide(key, Component.translatable(key, arguments.toArray())).ifPresent(problems::add);
+            }
+        }
+        return problems;
+    }
+
+    /** {@code a+b+c}: {@code b} and {@code c} appended to {@code a}, each taking the next arguments it needs. */
+    private static Optional<String> composite(JsonObject lang, String entry, List<Component> arguments) {
+        MutableComponent text = Component.empty();
+        int next = 0;
+        for (String key : PARTS.split(entry)) {
+            if (!lang.has(key)) {
+                return Optional.of(entry + ": no lang key " + key);
+            }
+            int needed = argumentsNeeded(lang.get(key).getAsString());
+            if (next + needed > arguments.size()) {
+                return Optional.of(entry + ": its keys take more arguments than the list gives");
+            }
+            text.append(Component.translatable(
+                    key, arguments.subList(next, next + needed).toArray()));
+            next += needed;
+        }
+        return tooWide(entry, text);
+    }
+
+    private static Optional<String> tooWide(String name, Component text) {
+        int width = Minecraft.getInstance().font.width(text);
+        return width > FITS
+                ? Optional.of(name + ": " + width + " px, " + (width - FITS) + " over: \"" + text.getString() + "\"")
+                : Optional.empty();
+    }
+
+    /** {@code @<key>} is that line translated, as the code passes a name; anything else is literal text. */
+    private static Component argument(String field) {
+        return field.startsWith("@") ? Component.translatable(field.substring(1)) : Component.literal(field);
+    }
+
+    private static int argumentsNeeded(String value) {
+        int needed = 0;
+        int next = 0;
+        Matcher matcher = ARGUMENT.matcher(value);
+        while (matcher.find()) {
+            next++;
+            needed = Math.max(needed, matcher.group(1) == null ? next : Integer.parseInt(matcher.group(1)));
+        }
+        return needed;
+    }
+
+    private static List<String> listLines() {
+        try (InputStream in = Objects.requireNonNull(
+                ActionBarFitClientTest.class.getResourceAsStream(LIST), LIST + " on the gametest classpath")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .map(String::strip)
+                    .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+                    .toList();
+        } catch (IOException e) {
+            throw new AssertionError("cannot read " + LIST, e);
+        }
+    }
+
+    private static JsonObject lang(Minecraft client) {
+        Resource resource = client.getResourceManager()
+                .getResource(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lang/en_us.json"))
+                .orElseThrow(() -> new AssertionError("the mod's en_us lang file is not loaded"));
+        try (Reader reader = new InputStreamReader(resource.open(), StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        } catch (IOException e) {
+            throw new AssertionError("cannot read the mod's en_us lang file", e);
+        }
+    }
+}

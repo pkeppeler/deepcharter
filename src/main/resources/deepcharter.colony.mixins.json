@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "io.github.pkeppeler.deepcharter.colony.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FurnaceBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

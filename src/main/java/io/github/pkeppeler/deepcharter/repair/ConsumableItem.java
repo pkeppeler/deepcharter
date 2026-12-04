@@ -8,9 +8,14 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 
-/** One of the items of the repair station. A right click uses it, and only the server decides what that does. */
+/**
+ * One of the items of the repair station. A right click uses it, and only the server decides what that does. A person
+ * on foot sets an explosive by hand with a right click on a floor or a wall (#1656, {@link LooseCharges#setByHand}).
+ */
 public final class ConsumableItem extends Item {
     private final Consumable consumable;
 
@@ -24,9 +29,44 @@ public final class ConsumableItem extends Item {
         if (!(player instanceof ServerPlayer server)) {
             return InteractionResult.PASS;
         }
-        ItemStack stack = server.getItemInHand(hand);
-        Optional<Component> refusal = Consumables.use(server, consumable);
+        return settle(server, server.getItemInHand(hand), Consumables.use(server, consumable));
+    }
+
+    /**
+     * On foot, an explosive aimed at a block face is set there by hand. The client takes the click too, so that it does
+     * not go on to send a plain use that the server would refuse as aimed at nothing.
+     */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || player.isPassenger() || !LooseCharges.isLoose(consumable)) {
+            return InteractionResult.PASS;
+        }
+        if (!(player instanceof ServerPlayer server)) {
+            return InteractionResult.SUCCESS;
+        }
+        BlockHitResult hit = new BlockHitResult(
+                context.getClickLocation(), context.getClickedFace(), context.getClickedPos(), context.isInside());
+        return settle(server, context.getItemInHand(), LooseCharges.setByHand(server, consumable, hit));
+    }
+
+    /** Uses up one of {@code stack} after a use that worked, or shows the refusal and keeps it. */
+    private static InteractionResult settle(ServerPlayer server, ItemStack stack, Optional<Component> refusal) {
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.repair.not_piloting message.deepcharter.repair.charge_hand_aim
+            // action-bar: message.deepcharter.repair.wreck message.deepcharter.repair.tank_full
+            // action-bar: message.deepcharter.repair.hull_full message.deepcharter.repair.teleport_blocked
+            // action-bar: message.deepcharter.repair.cargo_unreadable message.deepcharter.repair.charge_burning
+            // action-bar: message.deepcharter.repair.charge_not_square
+            // action-bar: message.deepcharter.repair.charge_no_company_rock
+            // action-bar: message.deepcharter.repair.charge_opens_lava message.deepcharter.repair.charge_hull_low
+            // action-bar: message.deepcharter.repair.charge_hull_low_sideways
+            // action-bar: message.deepcharter.repair.charge_hull_low_dropped message.deepcharter.repair.throw_from_seat
+            // action-bar: message.deepcharter.repair.charge_hand_ceiling
+            // action-bar: message.deepcharter.repair.charge_no_company_rock_hand
+            // action-bar: message.deepcharter.repair.charge_opens_lava_hand
+            // action-bar: message.deepcharter.repair.charge_no_rock_hand message.deepcharter.suit.reserve_unreadable
+            // action-bar: message.deepcharter.suit.full message.deepcharter.suit.refilling
             server.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }

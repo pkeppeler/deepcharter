@@ -5,6 +5,12 @@
   },
   "directives": [
     {
+      "id": "deepcharter:handbook/welcome/join_charter",
+      "text": {
+        "translate": "deepcharter.handbook.directive.welcome.join_charter"
+      }
+    },
+    {
       "id": "deepcharter:handbook/welcome/gather_wood",
       "text": {
         "translate": "deepcharter.handbook.directive.welcome.gather_wood"
@@ -41,21 +47,21 @@
       ]
     },
     {
+      "id": "deepcharter:handbook/welcome/smelt_charcoal",
+      "text": {
+        "translate": "deepcharter.handbook.directive.welcome.smelt_charcoal"
+      },
+      "targets": [
+        { "item": "minecraft:charcoal", "count": 1 }
+      ]
+    },
+    {
       "id": "deepcharter:handbook/welcome/smelt_iron",
       "text": {
         "translate": "deepcharter.handbook.directive.welcome.smelt_iron"
       },
       "targets": [
         { "item": "minecraft:iron_ingot", "count": 1 }
-      ]
-    },
-    {
-      "id": "deepcharter:handbook/welcome/craft_scanner",
-      "text": {
-        "translate": "deepcharter.handbook.directive.welcome.craft_scanner"
-      },
-      "targets": [
-        { "item": "deepcharter:scanner_unit", "count": 1 }
       ]
     },
     {

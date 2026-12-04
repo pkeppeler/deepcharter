@@ -99,6 +99,10 @@ _Avoid_: sub-layer
 The soft crust at a layer boundary, also called the breach crust. Any drill can pass, at a heavy cost. Crossing is a story event. A seam is not a breach.
 _Avoid_: barrier, wall, gate
 
+**Densestone**:
+The block in the layers that a plain drill refuses and no hand tool breaks; a charge or the best drill clears it. Its block id stays `deepcharter:company_rock` and the code keeps the `CompanyRock` names (#1607): renaming the id would need a data fixer for existing worlds (ADR 0059). ADRs before #1607 call it Company Rock.
+_Avoid_: Company Rock, hard rock
+
 **Ramp**:
 The stretch at the top of the first uncharted world, below the finale's seam, where drilling gets exponentially harder.
 _Avoid_: floor, bedrock
@@ -158,7 +162,7 @@ The Behemoth parked and unfolded into a small walkable temporary outpost.
 _Avoid_: deploy, camp
 
 **Stranded**:
-A pod that has run out of fuel: powered off and dark until rescued or given a reserve tank.
+A pod that has run out of fuel: powered off and dark until refuelled (a fuel item or a reserve tank) or towed home by a crewmate. Nobody else comes for it.
 _Avoid_: dead, out of fuel
 
 **Wreck**:
@@ -338,11 +342,11 @@ A transmission repeated once a day by a wreck's beacon, carrying a dead crew's l
 _Avoid_: echo, recording
 
 **Controlling Interest**:
-The deed the final boss offers the charter. Signing it or burning it ends the charter's story.
+The deed the final boss offers the charter. The Director alone can sign it; the whole online crew together can burn it. Either ends the charter's story.
 _Avoid_: contract (means the Employment Contract)
 
 **Renunciation**:
-Throwing the Controlling Interest into the Furnace. The true ending: it kills the final boss and costs the charter its whole account.
+Burning the Controlling Interest in the Furnace, which takes it only when every online charter member lets go together. The true ending: it kills the final boss and costs the charter its whole account.
 _Avoid_: good ending, sacrifice
 
 **Unnumbered Lamp**:

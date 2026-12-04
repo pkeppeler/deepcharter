@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.FootGrips;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.layer.CaveInTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -59,6 +60,8 @@ import org.jspecify.annotations.Nullable;
 public class ThrownKitTest {
     private static final ThrownKitTuning DEFAULT = ThrownKitTuning.DEFAULT;
     private static final RepairTuning REPAIR = RepairTuning.DEFAULT;
+    /** The lowest row a thrown charge clears, under the cell it lies in. */
+    private static final int BOTTOM = -DEFAULT.charge().depth();
     /** Ticks a throw may take to land: a flat throw is in the air about 12 ticks; the rest is a margin for a loaded runner. */
     private static final int LAND_BUDGET_TICKS = 80;
     /** Ticks either side of a scheduled end at which the end is checked: a scheduled block tick is not exact to the tick. */
@@ -93,6 +96,7 @@ public class ThrownKitTest {
     private static final int ROOF_CREW_X = 8224;
     private static final int ROOF_STRANGER_X = 8288;
     private static final int BURNS_OUT_X = 8352;
+    private static final int STICKS_X = 8480;
     /** A batch of its own with the PvP rule off: the rule is the server's, so a test that turns it off cannot share a batch with one that needs it on. */
     private static final String PVP_OFF = "deepcharter-test:pvp_off";
 
@@ -612,17 +616,17 @@ public class ThrownKitTest {
                 CLEARS_X,
                 room -> {
                     set(room, 0, -1, 0, HazardBlocks.COMPANY_ROCK);
-                    set(room, -1, -2, -1, HazardBlocks.COMPANY_ROCK); // a corner of the volume
-                    set(room, 2, -2, 0, HazardBlocks.COMPANY_ROCK); // just outside it
+                    set(room, -1, BOTTOM, -1, HazardBlocks.COMPANY_ROCK); // a corner of the volume
+                    set(room, -2, BOTTOM, 0, HazardBlocks.COMPANY_ROCK); // just outside it
                     set(room, 1, -1, 1, Blocks.STONE); // natural rock inside it
                     set(room, 2, -1, 0, Blocks.STONE); // stone just outside it
-                    set(room, 0, -3, 0, Blocks.STONE); // one row under it
+                    set(room, 0, BOTTOM - 1, 0, Blocks.STONE); // one row under it
                 },
                 room -> room.cell(0, -1, 0),
                 (helper2, room) -> {
                     for (int dx = -1; dx <= 1; dx++) {
                         for (int dz = -1; dz <= 1; dz++) {
-                            for (int dy = -REPAIR.chargeDepth(); dy <= -1; dy++) {
+                            for (int dy = BOTTOM; dy <= -1; dy++) {
                                 expectAir(helper2, room, room.cell(dx, dy, dz), "inside the volume");
                             }
                         }
@@ -630,43 +634,125 @@ public class ThrownKitTest {
                     ChargeUse.expectBlock(
                             helper2,
                             room.level(),
-                            room.cell(2, -2, 0),
+                            room.cell(-2, BOTTOM, 0),
                             HazardBlocks.COMPANY_ROCK,
                             "Company rock beside the volume");
                     ChargeUse.expectBlock(
                             helper2, room.level(), room.cell(2, -1, 0), Blocks.STONE, "stone beside the volume");
                     ChargeUse.expectBlock(
-                            helper2, room.level(), room.cell(0, -3, 0), Blocks.STONE, "stone under the volume");
+                            helper2, room.level(), room.cell(0, BOTTOM - 1, 0), Blocks.STONE, "stone under the volume");
                 });
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aThrownChargeSparesWhatIsBuiltFluidsBedrockAndVentsNoGas(GameTestHelper helper) {
+    public void aThrownChargeSparesWhatIsBuiltFluidsBedrockCrustAndVentsNoGas(GameTestHelper helper) {
         blast(
                 helper,
                 SPARES_X,
                 room -> {
                     set(room, 0, 0 - 1, 0, HazardBlocks.COMPANY_ROCK);
-                    set(room, -1, -2, -1, Blocks.OAK_PLANKS);
+                    set(room, -1, BOTTOM, -1, Blocks.OAK_PLANKS);
                     set(room, -1, -1, 0, SlagBrick.BLOCK);
                     set(room, 0, -1, -1, Blocks.BEDROCK);
-                    set(room, 0, -2, -1, Blocks.LAVA);
-                    set(room, 0, -2, 0, HazardBlocks.GAS_POCKET);
-                    set(room, 2, -2, 0, Blocks.STONE);
+                    set(room, 1, BOTTOM, -1, Blocks.LAVA);
+                    set(room, 1, BOTTOM, 1, HazardBlocks.GAS_POCKET);
+                    set(room, 2, BOTTOM, 1, Blocks.STONE);
+                    // Not beside the lava: the grained crust absorbs a fluid that touches it.
+                    set(room, -1, BOTTOM, 1, LayerBlocks.BREACH_CRUST);
+                    set(room, 0, BOTTOM, 1, LayerBlocks.GRAINED_CRUST);
                 },
                 room -> room.cell(0, -1, 0),
                 (helper2, room) -> {
-                    ChargeUse.expectBlock(helper2, room.level(), room.cell(-1, -2, -1), Blocks.OAK_PLANKS, "planks");
+                    ChargeUse.expectBlock(
+                            helper2, room.level(), room.cell(-1, BOTTOM, -1), Blocks.OAK_PLANKS, "planks");
                     ChargeUse.expectBlock(helper2, room.level(), room.cell(-1, -1, 0), SlagBrick.BLOCK, "a slag brick");
                     ChargeUse.expectBlock(helper2, room.level(), room.cell(0, -1, -1), Blocks.BEDROCK, "bedrock");
-                    ChargeUse.expectBlock(helper2, room.level(), room.cell(0, -2, -1), Blocks.LAVA, "lava");
-                    expectAir(helper2, room, room.cell(0, -2, 0), "the gas pocket goes with the blast");
+                    ChargeUse.expectBlock(helper2, room.level(), room.cell(1, BOTTOM, -1), Blocks.LAVA, "lava");
+                    expectAir(helper2, room, room.cell(1, BOTTOM, 1), "the gas pocket goes with the blast");
+                    ChargeUse.expectBlock(
+                            helper2, room.level(), room.cell(-1, BOTTOM, 1), LayerBlocks.BREACH_CRUST, "breach crust");
                     ChargeUse.expectBlock(
                             helper2,
                             room.level(),
-                            room.cell(2, -2, 0),
+                            room.cell(0, BOTTOM, 1),
+                            LayerBlocks.GRAINED_CRUST,
+                            "grained crust (#1022)");
+                    ChargeUse.expectBlock(
+                            helper2,
+                            room.level(),
+                            room.cell(2, BOTTOM, 1),
                             Blocks.STONE,
                             "a pocket in the blast vents no more");
+                });
+    }
+
+    /**
+     * A thrown charge sticks to the wall it hits (#1656) instead of turning back and dropping, and blasts into the
+     * wall: the 3 x 3 face round the struck block, {@code depth} deep along the throw, as on a floor it clears the 3 x
+     * 3 under it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aThrownChargeSticksToTheWallItHitsAndBlastsIntoIt(GameTestHelper helper) {
+        int wall = 3;
+        int[] landedAt = {-1};
+        int[] row = {0};
+        int fuse = DEFAULT.charge().fuseTicks();
+        ThrowRoom.start(
+                helper,
+                STICKS_X,
+                room -> {
+                    for (int dz = wall; dz <= wall + 2; dz++) {
+                        for (int dx = -3; dx <= 3; dx++) {
+                            for (int dy = 0; dy <= 5; dy++) {
+                                set(room, dx, dy, dz, HazardBlocks.COMPANY_ROCK);
+                            }
+                        }
+                    }
+                    room.thrower().teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, -2)), 0f, 0f);
+                    throwIt(helper, room, Consumable.THROWN_CHARGE, DEFAULT);
+                    room.thrower().teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, -16)), 0f, 0f);
+                },
+                room -> {
+                    if (landedAt[0] < 0) {
+                        if (room.kitLanded()) {
+                            ThrownKitEntity kit = room.kits().getFirst();
+                            expect(
+                                    helper,
+                                    kit.getZ() > room.cell(0, 0, wall).getZ() - 0.5
+                                            && kit.getY() > room.cell(0, 0, 0).getY() + 0.5,
+                                    "the charge should stick to the wall's face, it came to rest at %s",
+                                    kit.position());
+                            row[0] = (int) Math.floor(kit.getY())
+                                    - room.cell(0, 0, 0).getY();
+                            landedAt[0] = room.ticks();
+                        } else {
+                            expect(helper, room.ticks() <= LAND_BUDGET_TICKS, "the charge never landed");
+                        }
+                        return;
+                    }
+                    if (room.ticks() - landedAt[0] > fuse + SLACK_TICKS) {
+                        int depth = DEFAULT.charge().depth();
+                        for (int dx = -1; dx <= 1; dx++) {
+                            for (int dy = row[0] - 1; dy <= row[0] + 1; dy++) {
+                                for (int dz = wall; dz < wall + depth; dz++) {
+                                    expectAir(helper, room, room.cell(dx, dy, dz), "the face round the struck block");
+                                }
+                            }
+                        }
+                        ChargeUse.expectBlock(
+                                helper,
+                                room.level(),
+                                room.cell(0, row[0], wall + depth),
+                                HazardBlocks.COMPANY_ROCK,
+                                "behind the face");
+                        ChargeUse.expectBlock(
+                                helper,
+                                room.level(),
+                                room.cell(2, row[0], wall),
+                                HazardBlocks.COMPANY_ROCK,
+                                "beside the face");
+                        helper.succeed();
+                    }
                 });
     }
 

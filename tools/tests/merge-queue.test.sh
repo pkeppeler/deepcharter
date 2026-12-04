@@ -58,6 +58,17 @@ case "$1 $method" in
       cat "$ST/jobs.$id" 2>/dev/null || true
       exit 0
     fi
+    # actions/runs/<id>: one "attempt<TAB>status" line popped per read from $ST/run.<id> (the last line repeats);
+    # $ST/run_fail.<id> makes the read fail. No file: nothing printed.
+    if [[ $path =~ /actions/runs/([0-9]+)$ ]]; then
+      id=${BASH_REMATCH[1]}
+      [[ ! -e $ST/run_fail.$id ]] || exit 1
+      if [[ -s $ST/run.$id ]]; then
+        head -n 1 "$ST/run.$id" | tr '|' '\t'
+        [[ $(wc -l <"$ST/run.$id") -le 1 ]] || sed -i.bak 1d "$ST/run.$id"
+      fi
+      exit 0
+    fi
     n=${path##*/}
     if [[ -e $ST/fixture.$n ]]; then
       # shellcheck source=lib/gh-fixture.sh
@@ -73,7 +84,14 @@ case "$1 $method" in
           *) echo "false open" ;;
         esac ;;
       .head.ref) cat "$ST/branch.$n" 2>/dev/null || echo "$n-slug" ;;
-      .head.sha) echo "sha$n" ;;
+      .head.sha)
+        # $ST/heads.N: one head per read, popped (a push mid-run); then sha<N>.
+        if [[ -s $ST/heads.$n ]]; then
+          head -n 1 "$ST/heads.$n"
+          sed -i.bak 1d "$ST/heads.$n"
+        else
+          echo "sha$n"
+        fi ;;
     esac ;;
   "api PATCH") exit 0 ;;
   # a run rerun POST fails (the API refuses) when $ST/rerun_fail.<run id> exists. A single-job rerun always fails:
@@ -128,6 +146,9 @@ STUB
 # by someone else. A missing file is a refusal that would fail the test by its text.
 cat >"$work/gate" <<'STUB'
 #!/usr/bin/env bash
+# The queue merges through GitHub's endpoint (--direct), so each PR shows as merged (#1567).
+[[ $1 == --direct ]] || { echo "REFUSED: the queue must call the gate with --direct (got: $*)"; exit 1; }
+shift
 n=$1
 echo "merge-pr $n" >>"$LOG"
 k=$(($(cat "$ST/calls.$n" 2>/dev/null || echo 0) + 1))
@@ -152,6 +173,9 @@ chmod +x "$work/bin/"* "$work/gate"
 
 # The refusal as merge-pr.sh prints it: the queue keys on the "[stale-base]" marker, not on a command hint.
 stale_msg() { echo "REFUSED: PR #$1 build run 1 merged main aaaa but origin/main is bbbb: x changed since: re-run CI on the current main by re-running CI [stale-base] (the head sha is unchanged)"; }
+
+# A failed client check with build and tool-tests passing, as merge-pr.sh prints it: the queue keys on "[client-only]".
+client_msg() { echo "REFUSED: PR #$1 has a check that is not passing: client-gametest (newest non-skipped run: failure); only client-suite checks failed: re-run the whole Client tests run [client-only] (never --failed)"; }
 
 # gate N K "<rc> [flag]" [output]
 gate() { { echo "$3"; [[ -z ${4-} ]] || echo "$4"; } >"$ST/gate.$1.$2"; }
@@ -360,7 +384,7 @@ gate 7 1 "1" "$(stale_msg 7)"
 gate 7 2 "0 merged"
 run_q 7
 exited "stale retry: exit 0" 0
-logged "stale retry: lists the runs of the head sha" "gh api repos/pkeppeler/deepcharter/actions/runs?head_sha=sha7&per_page=100 --paginate --jq .workflow_runs[] | [.id, .name, .status, .conclusion] | @tsv"
+logged "stale retry: lists the runs of the head sha" "gh api repos/pkeppeler/deepcharter/actions/runs?head_sha=sha7&per_page=100 --paginate --jq .workflow_runs[] | [.id, .name, .status, .conclusion, .run_attempt] | @tsv"
 logged "stale retry: lists the jobs of the CI run" "gh api repos/pkeppeler/deepcharter/actions/runs/301/jobs?per_page=100 --paginate --jq .jobs[] | [.id, .name, .status, .conclusion] | @tsv"
 logged "stale retry: build and tool-tests share a run, so one run re-run" "$(run_url 301)"
 logged "stale retry: re-runs the Client tests run whole" "$(run_url 302)"
@@ -403,6 +427,34 @@ logged "stale sharded: re-runs the run holding the shards and the aggregate" "$(
 not_logged "stale sharded: never re-runs the skipped run" "$(run_url 320)"
 no_job_rerun "stale sharded"
 count "stale sharded: two reruns only (the shards share the aggregate's run)" "/rerun" 2
+
+# --- #1327: a sharded CI run (build shards, build-checks and the `build` aggregate beside tool-tests): re-run it whole, once ---
+# The aggregate is matched by its exact name, so a newer run whose aggregate was skipped is passed over even though its
+# name prefix matches, and no shard or build-checks job is ever re-run alone.
+reset
+wfruns "331|CI|completed|skipped" "330|CI|completed|success"
+jobs 331 "611|build-shard \${{ matrix.shard }}|completed|skipped" "612|build-checks|completed|skipped" "613|build|completed|skipped" "614|tool-tests|completed|skipped"
+jobs 330 "601|build-shard 1|completed|success" "602|build-shard 2|completed|success" "603|build-checks|completed|success" "604|build|completed|success" "605|tool-tests|completed|success"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "stale build shards: exit 0" 0
+logged "stale build shards: re-runs the run holding the shards and the aggregate" "$(run_url 330)"
+not_logged "stale build shards: never re-runs the skipped run" "$(run_url 331)"
+count "stale build shards: one rerun only (shards, aggregate and tool-tests share the run)" "/rerun" 1
+no_job_rerun "stale build shards"
+
+# --- #1327: shards passed but the aggregate was cancelled before it ran: still the run is re-run whole ---
+reset
+wfruns "330|CI|completed|cancelled"
+jobs 330 "601|build-shard 1|completed|success" "603|build-checks|completed|success" "604|build|completed|cancelled" "605|tool-tests|completed|success"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "stale cancelled aggregate: exit 0" 0
+logged "stale cancelled aggregate: re-runs the run" "$(run_url 330)"
+count "stale cancelled aggregate: one rerun only" "/rerun" 1
+no_job_rerun "stale cancelled aggregate"
 
 # --- build and tool-tests in different runs (a skipped job on top): each run is re-run whole ---
 reset
@@ -471,6 +523,23 @@ logged "stale in progress: re-runs the Client tests run" "$(run_url 302)"
 no_job_rerun "stale in progress"
 not_logged "stale in progress: never cancels" "cancel"
 printed "stale in progress: says it skipped" "run 301 (CI) is still in progress"
+
+# --- #1723: the head moved after the gate read it: never re-run the old head's runs ---
+# A re-run joins the PR's concurrency group, so it would cancel the new head's run and test a head nobody merges.
+reset
+wfruns "301|CI|completed|success" "302|Client tests|completed|success"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+jobs 302 "502|client-gametest|completed|success"
+printf 'sha7\nsha8\nsha8\n' >"$ST/heads.7"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "stale moved head: exit 0" 0
+count "stale moved head: no rerun of the old head" "/rerun" 0
+not_logged "stale moved head: does not list the old head's runs" "runs?head_sha=sha7"
+printed "stale moved head: says why" "PR #7 moved to sha8: not re-running the runs of sha7"
+count "stale moved head: waits for the new head's CI" 'select(.headSha == "sha8"' 1
+count "stale moved head: gate ran twice" "merge-pr 7" 2
 
 # --- every run still in progress: nothing to re-run, wait and retry ---
 reset
@@ -546,6 +615,71 @@ printed "stale refused: summary names the run" "GitHub refused to re-run Client 
 count "stale refused: gate ran once" "merge-pr 7" 1
 not_logged "stale refused: never PATCHes" "PATCH"
 
+# --- #1746: the re-run call errors (a 502, a 403 "already running") but the run starts: keep going ---
+# After an error the run is read again; a higher run_attempt or an unfinished status means the re-run started.
+reset
+wfruns "301|CI|completed|success|1" "302|Client tests|completed|success|1"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+jobs 302 "501|client-changes|completed|success" "502|client-gametest|completed|success"
+: >"$ST/rerun_fail.302"
+printf '1|completed\n2|queued\n' >"$ST/run.302"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "rerun error but started: exit 0" 0
+printed "rerun error but started: says the re-run started" "the re-run of Client tests run 302 started anyway (attempt 2, queued)"
+count "rerun error but started: read the run until it moved" "gh api repos/pkeppeler/deepcharter/actions/runs/302 --jq" 2
+count "rerun error but started: gate ran twice" "merge-pr 7" 2
+printed "rerun error but started: merged" "merged:  #7"
+
+# The same attempt but in progress (the listing had no attempt to compare) also counts as started.
+reset
+wfruns "301|CI|completed|success"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+printf '1|in_progress\n' >"$ST/run.301"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "rerun error, run in progress: exit 0" 0
+count "rerun error, run in progress: one read" "gh api repos/pkeppeler/deepcharter/actions/runs/301 --jq" 1
+
+# A higher attempt that already finished counts as started too.
+reset
+wfruns "301|CI|completed|success|3"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+printf '4|completed\n' >"$ST/run.301"
+gate 7 1 "1" "$(stale_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "rerun error, new attempt done: exit 0" 0
+
+# The run stays unchanged for every bounded read (or cannot be read): the refusal stands, after the bound.
+reset
+wfruns "301|CI|completed|success|1"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+printf '1|completed\n' >"$ST/run.301"
+gate 7 1 "1" "$(stale_msg 7)"
+QENV="MERGE_RERUN_CONFIRM_POLLS=3 MERGE_RERUN_CONFIRM_SLEEP=4" run_q 7
+exited "rerun error, run unchanged: exit 1" 1
+printed "rerun error, run unchanged: summary names the run" "GitHub refused to re-run CI run 301"
+printed "rerun error, run unchanged: says it checked" "attempt 1 still completed after 3 reads"
+count "rerun error, run unchanged: read the run the bounded number of times" "gh api repos/pkeppeler/deepcharter/actions/runs/301 --jq" 3
+count "rerun error, run unchanged: slept between reads" "sleep 4" 3
+
+reset
+wfruns "301|CI|completed|success|1"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+: >"$ST/rerun_fail.301"
+: >"$ST/run_fail.301"
+gate 7 1 "1" "$(stale_msg 7)"
+QENV="MERGE_RERUN_CONFIRM_POLLS=2 MERGE_RERUN_CONFIRM_SLEEP=4" run_q 7
+exited "rerun error, run unreadable: exit 1" 1
+printed "rerun error, run unreadable: summary names the run" "GitHub refused to re-run CI run 301"
+count "rerun error, run unreadable: read the run the bounded number of times" "gh api repos/pkeppeler/deepcharter/actions/runs/301 --jq" 2
+
 # --- the API refuses the CI run re-run: stop ---
 reset
 wfruns "301|CI|completed|success"
@@ -577,6 +711,104 @@ QENV="MERGE_QUEUE_STALE_RETRIES=0" run_q 7
 exited "stale retries 0: exit 1" 1
 count "stale retries 0: no rerun" "/rerun" 0
 printed "stale retries 0: summary says why" "still stale after 0 reruns"
+
+# --- [client-only] (#1451): re-run the whole Client tests run once, never --failed or a job, wait, merge ---
+client_runs() {
+  wfruns "320|Client tests|completed|skipped" "301|CI|completed|success" "302|Client tests|completed|failure"
+  jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+  jobs 320 "511|client-changes|completed|success" "512|client-gametest|completed|skipped"
+  jobs 302 "501|client-changes|completed|success" "502|client-gametest-shard 1|completed|failure" "503|client-gametest|completed|failure"
+}
+reset
+client_runs
+gate 7 1 "1" "$(client_msg 7)"
+gate 7 2 "0 merged"
+run_q 7
+exited "client-only: exit 0" 0
+logged "client-only: re-runs the Client tests run holding the newest real client-gametest job" "$(run_url 302)"
+count "client-only: exactly one rerun (never the CI run, never the skipped run)" "/rerun" 1
+no_job_rerun "client-only"
+not_logged "client-only: never a --failed rerun" "rerun-failed-jobs"
+not_logged "client-only: never lists the CI run's jobs" "runs/301/jobs"
+logged "client-only: sleeps for the rerun" "sleep 9"
+count "client-only: gate ran twice" "merge-pr 7" 2
+printed "client-only: says what it does" "failed only client checks; re-running the whole Client tests run (1 of 1)"
+printed "client-only: merged" "merged:  #7"
+
+# --- a second client-only failure stops the PR with the reason ---
+reset
+client_runs
+gate 7 1 "1" "$(client_msg 7)"
+gate 7 2 "1" "$(client_msg 7)"
+gate 8 1 "0 merged"
+run_q 7 8
+exited "client-only twice: exit 1" 1
+count "client-only twice: one rerun only" "/rerun" 1
+count "client-only twice: gate ran twice" "merge-pr 7" 2
+printed "client-only twice: summary says why" "client checks still failing after 1 whole-run reruns"
+printed "client-only twice: the gate's reason is kept" "stopped: #7: REFUSED: PR #7 has a check that is not passing: client-gametest"
+printed "client-only twice: later PRs not attempted" "not attempted: #8"
+
+# --- MERGE_QUEUE_CLIENT_RETRIES=2: two whole-run reruns, then a merge ---
+reset
+client_runs
+gate 7 1 "1" "$(client_msg 7)"
+gate 7 2 "1" "$(client_msg 7)"
+gate 7 3 "0 merged"
+QENV="MERGE_QUEUE_CLIENT_RETRIES=2" run_q 7
+exited "client retries 2: exit 0" 0
+count "client retries 2: two reruns" "$(run_url 302)" 2
+
+# --- a client-only failure, then a stale base: each has its own budget ---
+reset
+client_runs
+gate 7 1 "1" "$(client_msg 7)"
+gate 7 2 "1" "$(stale_msg 7)"
+gate 7 3 "0 merged"
+run_q 7
+exited "client then stale: exit 0" 0
+logged "client then stale: the stale rerun covers CI" "$(run_url 301)"
+count "client then stale: the Client tests run is re-run twice (client, then stale)" "$(run_url 302)" 2
+
+# --- a failed build or tool-tests (no marker, even beside a failed shard) never re-runs ---
+for check in build tool-tests; do
+  reset
+  client_runs
+  gate 7 1 "1" "REFUSED: PR #7 has a check that is not passing: $check (newest non-skipped run: failure)"
+  run_q 7
+  exited "$check failure: exit 1" 1
+  count "$check failure: no rerun" "/rerun" 0
+  not_logged "$check failure: never lists runs" "actions/runs"
+  count "$check failure: gate ran once" "merge-pr 7" 1
+done
+
+# --- the head has no real client-gametest job: stop, say so ---
+reset
+wfruns "301|CI|completed|success" "320|Client tests|completed|success"
+jobs 301 "401|build|completed|success" "402|tool-tests|completed|success"
+jobs 320 "511|client-changes|completed|success" "512|client-gametest|completed|skipped"
+gate 7 1 "1" "$(client_msg 7)"
+run_q 7
+exited "client-only no job: exit 1" 1
+count "client-only no job: no rerun" "/rerun" 0
+printed "client-only no job: summary says why" "no non-skipped client-gametest job of Client tests exists for sha7"
+
+# --- the API refuses the Client tests rerun: stop ---
+reset
+client_runs
+: >"$ST/rerun_fail.302"
+gate 7 1 "1" "$(client_msg 7)"
+run_q 7
+exited "client-only refused: exit 1" 1
+printed "client-only refused: summary names the run" "GitHub refused to re-run Client tests run 302"
+
+# --- MERGE_QUEUE_CLIENT_RETRIES=0: never re-runs ---
+reset
+client_runs
+gate 7 1 "1" "$(client_msg 7)"
+QENV="MERGE_QUEUE_CLIENT_RETRIES=0" run_q 7
+exited "client retries 0: exit 1" 1
+count "client retries 0: no rerun" "/rerun" 0
 
 # --- mergeable UNKNOWN: wait, retry, merge ---
 reset
@@ -656,14 +888,15 @@ exited "rest unreadable: exit 1" 1
 printed "rest unreadable: says why" "is not open (state: unknown)"
 not_logged "rest unreadable: never ran the gate" "merge-pr"
 
-# --- the stale-base marker is one string in both scripts: the gate prints it, the queue matches it ---
-# shellcheck disable=SC2016 # the sed program is a literal pattern
-marker=$(sed -n 's/.*\$out == \*"\(\[stale-base\]\)"\*.*/\1/p' "$script")
-if [[ $marker == "[stale-base]" ]] && grep -qF -- "$marker" "$tools/merge-pr.sh"; then
-  pass "stale marker: the queue matches what merge-pr.sh prints"
-else
-  fail "stale marker: queue matches [$marker], merge-pr.sh must print it"
-fi
+# --- each marker is one string in both scripts: the gate prints it, the queue matches it ---
+for want in "[stale-base]" "[client-only]"; do
+  marker=$(grep -oF -- "\$out == *\"$want\"*" "$script" | sed 's/.*"\(.*\)".*/\1/' || true)
+  if [[ $marker == "$want" ]] && grep -qF -- "$marker" "$tools/merge-pr.sh"; then
+    pass "marker $want: the queue matches what merge-pr.sh prints"
+  else
+    fail "marker $want: queue matches [$marker], merge-pr.sh must print it"
+  fi
+done
 
 # --- single instance ---
 reset

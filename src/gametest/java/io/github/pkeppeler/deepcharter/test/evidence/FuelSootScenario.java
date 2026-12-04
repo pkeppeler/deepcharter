@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -44,7 +45,7 @@ public class FuelSootScenario extends EvidenceScenario {
     private static void soot(TestSingleplayerContext singleplayer, float litres) {
         singleplayer.getServer().runOnServer(server -> {
             PodEntity pod = podOf(server.getPlayerList().getPlayers().getFirst());
-            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(litres, 0f, 0f)));
+            pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(litres, 0f, 0f, Optional.empty())));
         });
     }
 
@@ -153,8 +154,11 @@ public class FuelSootScenario extends EvidenceScenario {
             ClientWait.screen(context, RepairStationScreen.class);
             RepairStationScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, RepairStationScreen.class));
-            // Rows: three hull repairs and REPAIR ALL, then the service and the scrape.
-            context.runOnClient(client -> ScreenScroll.scrollTo(screen, 2));
+            // The REPAIRS tab's rows: three hull repairs and REPAIR ALL, then the service and the scrape.
+            context.runOnClient(client -> {
+                screen.showTab(RepairStationScreen.Tab.REPAIRS);
+                ScreenScroll.scrollTo(screen, 2);
+            });
             ClientWait.until(
                     context,
                     "the broke station's soot rows",

@@ -43,7 +43,7 @@ import net.minecraft.world.level.gamerules.GameRules;
  * Server GameTests for #845: a charter knows the recipes its quest step asks for and the ones its members' items touch,
  * the server sends each player only their charter's, a player on no charter has their own, and they carry into a
  * charter and back out of it. Recipes used: the bucket and the chest, which share no item (the world has no diamond, so
- * the diamond pickaxe is not loaded, ADR 0093); the scanner unit recipe, which the scanner step of chapter 1 asks for
+ * the diamond pickaxe is not loaded, ADR 0093); the scanner unit recipe, which the scanner step of chapter 6 asks for
  * (it names the scanner unit, not its ingredients).
  */
 public class KnownRecipesTest {
@@ -405,8 +405,8 @@ public class KnownRecipesTest {
         player.awardRecipes(List.of(stonePickaxe));
 
         expectInBook(helper, player, STONE_PICKAXE, false);
-        // A recipe saved in the player's own data is not sent either: the book matches what is known when it is first
-        // sent.
+        // A recipe saved in the player's own data is not sent either: the book matches what is known when it is
+        // first sent.
         player.getRecipeBook().add(key(STONE_PICKAXE));
         player.getRecipeBook().sendInitialRecipeBook(player);
         expectInBook(helper, player, STONE_PICKAXE, false);

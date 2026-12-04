@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
@@ -27,11 +29,15 @@ import org.jspecify.annotations.Nullable;
  * on screen; nothing stays pinned. The slip of a new spec sheet ({@link #specSlip}) is the same paper under another
  * head, so it is placed and kept clear of the HUD, the vanilla toasts and the other slips the same way.
  *
- * <p>It never covers the HUD (#1030). It sits in the left column, at the highest place where it is clear of every rectangle that
- * {@link HudKeepClear} lists and of the slips above it; it moves down when a part of the HUD grows under it. Where the left column has
- * no such place (a long step beside the navigator's sonar scope) it takes the right column, where vanilla's toasts are, and slides in
- * from the right edge there (#1075). On a GUI with no such place in either column it draws nothing and its time does not run, until
- * there is one or {@link QuestMapTuning#toastWaitMillis} are up. The toast manager still queues it, times it and clears it.
+ * <p>It never covers the HUD (#1030). It sits in the left column, at the highest place where it is clear of every
+ * rectangle that {@link HudKeepClear} lists and of the slips above it; it moves down when a part of the HUD grows under
+ * it. Where the left column has no such place (a long step beside the navigator's sonar scope) it takes the right
+ * column, where vanilla's toasts are, and slides in from the right edge there (#1075). On a GUI with no such place in
+ * either column it draws nothing and its time does not run, until there is one or {@link
+ * QuestMapTuning#toastWaitMillis} are up. While a transmission or the scanner's full view (#1507) is on screen it waits
+ * too, without a limit, so the step founding a charter completes shows after the Company's welcome, not under it
+ * (#1585), and a step done with the full view open shows once it closes. The toast manager still queues it, times it
+ * and clears it.
  */
 public final class StepToast implements Toast {
     private static final List<StepToast> PLACED = new ArrayList<>();
@@ -50,6 +56,9 @@ public final class StepToast implements Toast {
     private long placedAtMillis = Long.MIN_VALUE;
     private long lastUpdateMillis = -1;
     private long waitedMillis;
+    /** How long it has waited behind a transmission, which never counts toward giving up. */
+    private long heldMillis;
+
     private boolean gaveUp;
 
     private StepToast(List<String> lines, Component head, int width, int minHeight, int millis) {
@@ -170,6 +179,14 @@ public final class StepToast implements Toast {
                 : Optional.empty();
     }
 
+    /**
+     * Whether the slip waits, without a limit: while a transmission is on screen, and while the scanner's full view
+     * covers the screen (#1507), so it shows once that closes.
+     */
+    private static boolean held() {
+        return TransmissionOverlay.active() || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen;
+    }
+
     @Override
     public Visibility getWantedVisibility() {
         return visibility;
@@ -179,7 +196,9 @@ public final class StepToast implements Toast {
     public void update(ToastManager manager, long fullyVisibleForMs) {
         QuestMapTuning q = QuestMapTuning.current();
         long now = Util.getMillis();
-        if (lastUpdateMillis >= 0 && placement == null) {
+        if (lastUpdateMillis >= 0 && held()) {
+            heldMillis += now - lastUpdateMillis;
+        } else if (lastUpdateMillis >= 0 && placement == null) {
             waitedMillis += now - lastUpdateMillis;
         }
         lastUpdateMillis = now;
@@ -190,10 +209,11 @@ public final class StepToast implements Toast {
                     waitedMillis,
                     String.join(" ", lines));
         }
-        visibility = fullyVisibleForMs - waitedMillis < millis * manager.getNotificationDisplayTimeMultiplier()
-                        && waitedMillis < q.toastWaitMillis()
-                ? Visibility.SHOW
-                : Visibility.HIDE;
+        visibility =
+                fullyVisibleForMs - waitedMillis - heldMillis < millis * manager.getNotificationDisplayTimeMultiplier()
+                                && waitedMillis < q.toastWaitMillis()
+                        ? Visibility.SHOW
+                        : Visibility.HIDE;
     }
 
     /** Slides in from the left edge in the left column, from the right edge in the right. Settles first: the manager asks for x before y. */
@@ -221,7 +241,7 @@ public final class StepToast implements Toast {
         List<HudKeepClear.Rect> avoid = HudKeepClear.rects(client, guiWidth, guiHeight);
         PLACED.removeIf(other -> other == this || other.placement().isEmpty());
         PLACED.forEach(other -> other.placement().ifPresent(avoid::add));
-        Optional<Placement> placed = place(guiWidth, guiHeight, width(), height(), avoid);
+        Optional<Placement> placed = held() ? Optional.empty() : place(guiWidth, guiHeight, width(), height(), avoid);
         placement = placed.map(Placement::slip).orElse(null);
         inRightColumn = placed.map(Placement::right).orElse(false);
         placedAtMillis = Util.getMillis();

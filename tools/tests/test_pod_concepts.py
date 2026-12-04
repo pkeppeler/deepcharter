@@ -62,11 +62,37 @@ class HotMask(unittest.TestCase):
         self.assertEqual(pc.hot_color(5.0), bright, "a texel brighter than the reference clamps to the top of the ramp")
 
 
+# The pods that drill and have a glazed cab: every pod but the rescue tug (#1627), an open tub with no drill.
+DRILLING = {name: make for name, make in pc.PODS.items() if name != "tug"}
+
+
 class Pods(unittest.TestCase):
     def test_a_pod_holds_the_cutter_of_every_drill_tier(self):
-        for name, make in pc.PODS.items():
+        for name, make in DRILLING.items():
             with self.subTest(pod=name):
                 self.assertEqual(list(pc.CUTTERS), make().cutters())
+
+    def test_the_tug_is_one_block_wide_two_long_and_has_no_drill(self):
+        model = pc.tug()
+        self.assertEqual([], model.cutters())
+        names = [bone.name for bone in model.bones]
+        # The renderer poses every pod's one mount, so the tug has one, and neither it nor its head holds a cube.
+        self.assertEqual([], [cube for bone in model.bones if pc.is_cutter(model, bone) or bone.name == "drill_mount" for cube in bone.cubes])
+        self.assertIn("drill_mount", names)
+        self.assertIn("seat_pilot", names)
+        self.assertIn("winch", names)
+        lo, hi = pc.rest_bounds(model)
+        self.assertGreaterEqual(lo[0], -8)
+        self.assertLessEqual(hi[0], 8)
+        self.assertGreaterEqual(lo[2], -16)
+        self.assertLessEqual(hi[2], 16)
+        self.assertLessEqual(hi[1], model.height)
+
+    def test_a_cube_past_the_tugs_length_fails(self):
+        model = pc.tug()
+        model.bones[0].box(-1, 8, 15, 1, 10, 17, "paint")
+        with self.assertRaisesRegex(ValueError, r"wider than its bore: .* z -16\.00\.\.17\.00"):
+            pc.check_bounds(model)
 
     def test_every_cutter_of_every_pod_keeps_the_bore_swing_and_cone_rules(self):
         for name, make in pc.PODS.items():
@@ -144,7 +170,8 @@ class Cabs(unittest.TestCase):
             pc.pack(model)
             base, glow = pc.paint_model(model)
             panes = [cube for _, cube in model.cubes() if cube.material == "pane"]
-            self.assertGreaterEqual(len(panes), 3, f"{name} has a windscreen and a window on each side")
+            # The tug's tub is open: a windscreen only.
+            self.assertGreaterEqual(len(panes), 1 if name == "tug" else 3, f"{name} has a windscreen and a window on each side")
             for cube in panes:
                 for face in pc.faces_of(cube):
                     if min(face.w, face.h) <= 1:
@@ -170,7 +197,7 @@ class Cabs(unittest.TestCase):
         """#400: the rider's head spans 22.5 to 30 pixels above the pod's floor, so the glazing covers it and the roof is above it; the
         Mole is 2.9 blocks tall to hold that; both pods keep their stacks and their rotor, whose blades turn above the stacks."""
         self.assertEqual(46.4, pc.mole().height)
-        for name, make in pc.PODS.items():
+        for name, make in DRILLING.items():
             with self.subTest(pod=name):
                 model = make()
                 bones = {bone.name: bone for bone in model.bones}

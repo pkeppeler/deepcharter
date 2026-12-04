@@ -3,12 +3,15 @@ package io.github.pkeppeler.deepcharter.client.fuel;
 import io.github.pkeppeler.deepcharter.charter.CharterView;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.ShownPod;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalNoticeLine;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
+import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
@@ -20,6 +23,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -75,7 +79,12 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
 
     @Override
     public void update(TerminalView newer) {
+        boolean podsChanged = !view.pods().equals(newer.pods());
         view = newer;
+        // Only the pod switch is built from the view: a buy keeps the buttons, and the focus on the one pressed.
+        if (podsChanged) {
+            rebuildWidgets();
+        }
     }
 
     @Override
@@ -91,6 +100,15 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     @Override
     protected void layout() {
         buyButtons.clear();
+        PodSwitch.add(
+                font,
+                view,
+                title.getString().toUpperCase(Locale.ROOT),
+                contentLeft(MARGIN),
+                contentRight(MARGIN),
+                contentTop(MARGIN),
+                this::addRenderableWidget,
+                this::addRenderableOnly);
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
         // The row of purchases and FILL UP takes the room there is, down to narrower buttons: at the smallest GUI (320
         // wide) it would leave the screen.
@@ -104,24 +122,27 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
         int rowY = closeY - GAP - BUTTON_HEIGHT;
+        Component buyAbout = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.BUY));
         int x = contentLeft(MARGIN);
         for (int litres : FuelTuning.DEFAULT.purchaseSteps()) {
             buyButtons.add(addRenderableWidget(new CrtButton(
-                    x,
-                    rowY,
-                    buttonWidth,
-                    BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.fuel_pump.buy", litres),
-                    button -> buy(litres))));
+                            x,
+                            rowY,
+                            buttonWidth,
+                            BUTTON_HEIGHT,
+                            Component.translatable("screen.deepcharter.fuel_pump.buy", litres),
+                            button -> buy(litres))
+                    .about(buyAbout)));
             x += buttonWidth + GAP;
         }
         fillButton = addRenderableWidget(new CrtButton(
-                x,
-                rowY,
-                buttonWidth,
-                BUTTON_HEIGHT,
-                Component.translatable("screen.deepcharter.fuel_pump.fill"),
-                button -> fill()));
+                        x,
+                        rowY,
+                        buttonWidth,
+                        BUTTON_HEIGHT,
+                        Component.translatable("screen.deepcharter.fuel_pump.fill"),
+                        button -> fill())
+                .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.FILL))));
     }
 
     private void buy(int litres) {
@@ -160,13 +181,52 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         fill.active = room > 0.001f && balance() >= price;
     }
 
+    /** The content area, which a row's tip stays inside. */
+    public AboutTip.Bounds tipBounds() {
+        return new AboutTip.Bounds(
+                contentLeft(MARGIN),
+                contentTop(MARGIN),
+                contentRight(MARGIN),
+                contentBottom(MARGIN),
+                contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight(),
+                contentTop(MARGIN)
+                        + font.lineHeight
+                        + 14
+                        + noticeHeight()
+                        + Math.max(
+                                        CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN))
+                                                .size(),
+                                        1)
+                                * (font.lineHeight + CrtTuning.current().lineSpacing()));
+    }
+
+    /**
+     * The readouts the tip must not cover: the account line and the tank line, as they stand once the intro has
+     * typed out.
+     */
+    public List<AboutTip.Rect> tipReadouts() {
+        int step = font.lineHeight + CrtTuning.current().lineSpacing();
+        int introLines = Math.max(
+                CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size(), 1);
+        int account = contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight() + introLines * step + GAP;
+        int tank = account + font.lineHeight + GAP;
+        return List.of(
+                new AboutTip.Rect(contentLeft(MARGIN), account, contentWidth(MARGIN), font.lineHeight),
+                new AboutTip.Rect(contentLeft(MARGIN), tank, contentWidth(MARGIN), font.lineHeight));
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         CrtTuning tuning = CrtTuning.current();
         CrtDraw.header(
                 graphics,
                 font,
-                title.getString().toUpperCase(Locale.ROOT),
+                PodSwitch.title(
+                        font,
+                        view,
+                        title.getString().toUpperCase(Locale.ROOT),
+                        contentLeft(MARGIN),
+                        contentRight(MARGIN)),
                 contentLeft(MARGIN),
                 contentTop(MARGIN),
                 contentRight(MARGIN));
@@ -199,5 +259,6 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtDraw.glowText(graphics, font, tank, contentLeft(MARGIN), y, tuning.phosphorColor());
         refreshButtons(pod);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);
     }
 }

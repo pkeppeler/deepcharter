@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
@@ -38,8 +39,10 @@ import org.slf4j.LoggerFactory;
  * costs the same); one blit costs the same at any scan size, and the picture is rebuilt only when the scanner rescans, every few ticks, or
  * when the resources reload.
  *
- * <p>A cell drawn in fewer screen pixels than {@link ScannerLook#oreMarkBelowPixels()} cannot show a texture. There an ore cell is one flat mark of its
- * ore's colour (see {@link #oreMark}), which stays easy to spot, and rock takes the darker small-cell shade; every other cell keeps its texture.
+ * <p>A cell drawn in fewer screen pixels than {@link ScannerLook#oreMarkBelowPixels()} cannot show a texture. There an
+ * ore cell is one flat mark of its ore's colour (see {@link #oreMark}), which stays easy to spot, and rock takes the
+ * darker small-cell shade; every other cell keeps its texture. Two quadrants of a textured rock cell are lightened and
+ * two darkened by a pattern its block's place picks ({@link ScannerGrain}), so uniform rock is not one repeated tile.
  *
  * <p>A cell's pixels are read from the active resource pack's texture file for the sprite that {@link ScannerSprites} names, because the block
  * atlas lives on the graphics card and cannot be read back. The first frame of an animated texture is the cell's. Each texture is
@@ -49,28 +52,36 @@ final class ScannerMap {
     private static final Logger LOGGER = LoggerFactory.getLogger("ScannerMap");
     private static final TagKey<Block> GOLD_ORES =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("c", "ores/gold"));
-    private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scanner_map");
 
     /** The alpha byte of an opaque ARGB colour: a mask, not a colour. */
     private static final int OPAQUE = 255 << 24;
 
     private static final int SUPERSAMPLE = 2;
 
+    /**
+     * The cockpit's and plain panel's picture, and the full view's (#1507): each keeps its own size, so neither
+     * rebuilds the other's.
+     */
+    static final ScannerMap HUD = new ScannerMap("scanner_map");
+
+    static final ScannerMap VIEW = new ScannerMap("scanner_view_map");
+
+    private final Identifier id;
     /** The picture; null before the first scan is drawn and after {@link #release}. */
-    private static @Nullable DynamicTexture texture;
+    private @Nullable DynamicTexture texture;
 
     /** Whether the last release of a picture ran on the render thread; null until one has. */
-    private static volatile @Nullable Boolean releasedOnRenderThread;
+    private volatile @Nullable Boolean releasedOnRenderThread;
 
-    private static int textureWidth;
-    private static int textureHeight;
+    private int textureWidth;
+    private int textureHeight;
     /** What the texture shows, so that a frame with the same slice at the same size and look draws without a rebuild. */
-    private static @Nullable ScanSlice builtFrom;
+    private @Nullable ScanSlice builtFrom;
 
-    private static int builtPixels;
-    private static @Nullable ScannerLook builtLook;
+    private int builtPixels;
+    private @Nullable ScannerLook builtLook;
     /** The model set the picture was read from: a resource reload bakes a new one, and a held slice must then be drawn again from the new pack. */
-    private static @Nullable BlockStateModelSet builtModels;
+    private @Nullable BlockStateModelSet builtModels;
 
     /** Scaled tiles by sprite and size, for the model set they were read from; a resource reload bakes a new set, which drops them. A sprite with no readable file is an empty entry. */
     private static final Map<TileKey, Optional<int[]>> TILES = new HashMap<>();
@@ -78,24 +89,34 @@ final class ScannerMap {
     /** The model set {@code TILES} was read from; null when no tile has been read. */
     private static @Nullable BlockStateModelSet tilesFrom;
 
-    private record TileKey(List<Identifier> sprites, int pixels, int backdrop) {}
+    /**
+     * {@code tint} is the colour the first layer is multiplied by ({@link RockTint}), {@link RockTint#NEUTRAL} for
+     * none.
+     */
+    private record TileKey(List<Identifier> sprites, int pixels, int backdrop, int tint) {}
 
-    private ScannerMap() {}
+    private ScannerMap(String path) {
+        this.id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
+    }
 
-    static boolean held() {
+    boolean held() {
         return texture != null;
     }
 
-    static @Nullable Boolean releasedOnRenderThread() {
+    @Nullable
+    Boolean releasedOnRenderThread() {
         return releasedOnRenderThread;
     }
 
     /** Draws the known cells of {@code slice}, {@code cell} GUI pixels each, the top left of the area at ({@code left}, {@code top}). Air is left as it is. */
-    static void draw(GuiGraphicsExtractor graphics, ScanSlice slice, ScannerLook look, int cell, int left, int top) {
+    void draw(GuiGraphicsExtractor graphics, ScanSlice slice, ScannerLook look, int cell, int left, int top) {
         ScanArea area = slice.area();
         int pixels = cell * Minecraft.getInstance().getWindow().getGuiScale();
         BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
-        if (slice != builtFrom || pixels != builtPixels || !look.equals(builtLook) || models != builtModels) {
+        // A rescan of unchanged rock reads the same: the picture is not rebuilt for it (#1507).
+        ScanSlice shown = builtFrom;
+        boolean same = shown != null && shown.sameReading(slice);
+        if (!same || pixels != builtPixels || !look.equals(builtLook) || models != builtModels) {
             build(slice, look, pixels, models);
             builtFrom = slice;
             builtPixels = pixels;
@@ -104,7 +125,7 @@ final class ScannerMap {
         }
         graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
-                ID,
+                id,
                 left,
                 top,
                 0f,
@@ -118,13 +139,14 @@ final class ScannerMap {
     }
 
     /**
-     * Drops the picture and everything kept for it, when the player has left the world: the texture can be large and
-     * nothing draws it until the next scan. Render thread only.
+     * Drops the picture and what it was drawn from: when the player has left the world, as the texture can be large and
+     * nothing draws it until the next scan, and the full view's when the view closes (#1507). The tiles both pictures
+     * share stay; {@link #releaseTiles} drops them. Render thread only.
      */
-    static void release() {
+    void release() {
         if (texture != null) {
             releasedOnRenderThread = RenderSystem.isOnRenderThread();
-            Minecraft.getInstance().getTextureManager().release(ID);
+            Minecraft.getInstance().getTextureManager().release(id);
             texture = null;
         }
         textureWidth = 0;
@@ -132,11 +154,15 @@ final class ScannerMap {
         builtFrom = null;
         builtLook = null;
         builtModels = null;
+    }
+
+    /** Drops the scaled tiles both pictures read, when the player has left the world. */
+    static void releaseTiles() {
         TILES.clear();
         tilesFrom = null;
     }
 
-    private static void build(ScanSlice slice, ScannerLook look, int pixels, BlockStateModelSet models) {
+    private void build(ScanSlice slice, ScannerLook look, int pixels, BlockStateModelSet models) {
         ScanArea area = slice.area();
         int width = area.columns() * pixels;
         int height = area.rows() * pixels;
@@ -147,10 +173,10 @@ final class ScannerMap {
         }
         if (texture == null || width != textureWidth || height != textureHeight) {
             if (texture != null) {
-                client.getTextureManager().release(ID);
+                client.getTextureManager().release(id);
             }
-            texture = new DynamicTexture(() -> "deepcharter scanner map", width, height, true);
-            client.getTextureManager().register(ID, texture);
+            texture = new DynamicTexture(() -> "deepcharter " + id.getPath(), width, height, true);
+            client.getTextureManager().register(id, texture);
             textureWidth = width;
             textureHeight = height;
         }
@@ -166,7 +192,11 @@ final class ScannerMap {
                 } else if (small && found instanceof Cell.Ore ore) {
                     fillTile(image, x, y, pixels, oreMark(look, ore));
                 } else {
-                    Optional<int[]> tile = tile(ScannerSprites.of(slice, found, ahead, up), pixels, look.airColor());
+                    // The scanner draws a rock as the world does: the neutral texture times the colour of its depth.
+                    int tint = ScannerTint.quantise(
+                            RockTint.of(slice.state(ahead, up), slice.origin().getY() + up));
+                    Optional<int[]> tile =
+                            tile(ScannerSprites.of(slice, found, ahead, up), pixels, look.airColor(), tint);
                     if (tile.isEmpty()) {
                         fillTile(image, x, y, pixels, flatColour(look, found));
                     } else {
@@ -177,7 +207,9 @@ final class ScannerMap {
                                 pixels,
                                 tile.get(),
                                 overlay(look, found, small),
-                                pixels >= look.oreOutlineMinPixels() ? outline(look, found) : 0);
+                                pixels >= look.oreOutlineMinPixels() ? outline(look, found) : 0,
+                                found instanceof Cell.Rock ? ScannerGrain.pattern(slice.posLong(ahead, up)) : 0,
+                                look.rockGrainLevels());
                     }
                 }
             }
@@ -193,15 +225,47 @@ final class ScannerMap {
         }
     }
 
-    /** The tile with {@code overlay} laid over it, and a one-pixel frame of {@code outline} round its edge ({@code 0}: none). */
-    private static void copyTile(NativeImage image, int x, int y, int pixels, int[] tile, int overlay, int outline) {
+    /**
+     * The tile with {@code overlay} laid over it, a one-pixel frame of {@code outline} round its edge ({@code 0}:
+     * none), and the grain {@code pattern} at up to {@code levels} ({@link ScannerGrain}).
+     */
+    private static void copyTile(
+            NativeImage image,
+            int x,
+            int y,
+            int pixels,
+            int[] tile,
+            int overlay,
+            int outline,
+            int pattern,
+            int levels) {
+        int[] shaded = new int[tile.length];
+        for (int i = 0; i < tile.length; i++) {
+            shaded[i] = over(overlay, tile[i]);
+        }
+        int amplitude = pattern == 0 ? 0 : ScannerGrain.amplitude(levels, shaded);
         for (int dy = 0; dy < pixels; dy++) {
             for (int dx = 0; dx < pixels; dx++) {
-                int argb = over(overlay, tile[dy * pixels + dx]);
+                int argb = shift(shaded[dy * pixels + dx], ScannerGrain.levels(pattern, amplitude, dx, dy, pixels));
                 boolean edge = dx == 0 || dy == 0 || dx == pixels - 1 || dy == pixels - 1;
                 image.setPixel(x + dx, y + dy, edge ? over(outline, argb) : argb);
             }
         }
+    }
+
+    /**
+     * {@code argb} with each colour channel moved by {@code levels}, which {@link ScannerGrain#amplitude} keeps in 0 to
+     * 255.
+     */
+    private static int shift(int argb, int levels) {
+        if (levels == 0) {
+            return argb;
+        }
+        int result = argb & OPAQUE;
+        for (int bits = 0; bits <= 16; bits += 8) {
+            result |= (((argb >> bits) & 0xFF) + levels) << bits;
+        }
+        return result;
     }
 
     /** The colour laid over a cell's texture, {@code small} when cells are too small to read a texture ({@link ScannerLook#oreMarkBelowPixels()}); transparent for a cell that has none. */
@@ -266,26 +330,31 @@ final class ScannerMap {
     }
 
     /** The layers laid over each other, bottom first, over {@code backdrop}, each scaled to {@code pixels} square; empty when there are none or one cannot be read. */
-    private static Optional<int[]> tile(List<TextureAtlasSprite> layers, int pixels, int backdrop) {
+    private static Optional<int[]> tile(List<TextureAtlasSprite> layers, int pixels, int backdrop, int tint) {
         if (layers.isEmpty()) {
             return Optional.empty();
         }
         return TILES.computeIfAbsent(
                 new TileKey(
-                        layers.stream().map(sprite -> sprite.contents().name()).toList(), pixels, backdrop),
-                key -> compose(layers, pixels, backdrop));
+                        layers.stream().map(sprite -> sprite.contents().name()).toList(), pixels, backdrop, tint),
+                key -> compose(layers, pixels, backdrop, tint));
     }
 
-    private static Optional<int[]> compose(List<TextureAtlasSprite> layers, int pixels, int backdrop) {
+    /**
+     * The layers over {@code backdrop}; the first (the rock, under an ore's flecks) is multiplied by {@code tint}
+     * first.
+     */
+    private static Optional<int[]> compose(List<TextureAtlasSprite> layers, int pixels, int backdrop, int tint) {
         int[] tile = new int[pixels * pixels];
         Arrays.fill(tile, OPAQUE | backdrop);
-        for (TextureAtlasSprite layer : layers) {
-            Optional<int[]> scaled = read(layer, pixels);
+        for (int index = 0; index < layers.size(); index++) {
+            Optional<int[]> scaled = read(layers.get(index), pixels);
             if (scaled.isEmpty()) {
                 return Optional.empty();
             }
             for (int i = 0; i < tile.length; i++) {
-                tile[i] = over(scaled.get()[i], tile[i]);
+                int pixel = index == 0 ? ScannerTint.multiply(scaled.get()[i], tint) : scaled.get()[i];
+                tile[i] = over(pixel, tile[i]);
             }
         }
         return Optional.of(tile);

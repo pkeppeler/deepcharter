@@ -7,14 +7,14 @@
 	"pod.transform_land": { "sounds": [{ "name": "minecraft:block.piston.extend", "type": "event" }] },
 	"pod.transform_launch": { "sounds": [{ "name": "minecraft:block.piston.contract", "type": "event" }] },
 	"pod.crash": { "sounds": [{ "name": "minecraft:block.anvil.land", "type": "event" }] },
-	"pod.explosion": { "sounds": [{ "name": "minecraft:entity.generic.explode", "type": "event" }] },
+	"pod.explosion": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 0.8 }] },
 	"pod.hull_burning": { "sounds": [{ "name": "minecraft:entity.generic.burn", "type": "event" }] },
 	"pod.lining_place": { "sounds": [{ "name": "minecraft:block.deepslate_bricks.place", "type": "event" }] },
 	"pod.glaze_burn": { "sounds": [{ "name": "minecraft:block.fire.ambient", "type": "event", "pitch": 1.5, "volume": 0.7 }] },
 	"pod.seep_hiss": { "sounds": [{ "name": "minecraft:block.fire.extinguish", "type": "event", "pitch": 1.6, "volume": 0.5 }] },
 	"pod.signal_crackle": { "sounds": [{ "name": "minecraft:block.sculk_sensor.clicking", "type": "event", "pitch": 0.5, "volume": 0.6 }] },
 	"pod.signal_lost": { "sounds": [{ "name": "minecraft:entity.warden.heartbeat", "type": "event", "pitch": 0.7 }] },
-	"creature.approach": { "sounds": [{ "name": "minecraft:ambient.cave", "type": "event", "pitch": 0.7 }] },
+	"creature.approach": { "sounds": [{ "name": "deepcharter:ambient/layer_1_creak", "pitch": 0.7 }] },
 	"creature.hurt": { "sounds": [{ "name": "minecraft:block.sculk_sensor.clicking", "type": "event", "pitch": 0.6 }] },
 	"creature.death": { "sounds": [{ "name": "minecraft:particle.soul_escape", "type": "event", "pitch": 0.6 }] },
 	"creature.drifter_hiss": { "sounds": [{ "name": "minecraft:block.fire.extinguish", "type": "event", "pitch": 1.3, "volume": 0.6 }] },
@@ -29,19 +29,21 @@
 	"drill.dig": { "sounds": [{ "name": "deepcharter:drill/dig_1" }, { "name": "deepcharter:drill/dig_2" }, { "name": "deepcharter:drill/dig_3" }] },
 	"drill.blocked": { "sounds": [{ "name": "deepcharter:drill/blocked" }] },
 	"drill.lava": { "sounds": [{ "name": "minecraft:block.lava.extinguish", "type": "event" }] },
-	"drill.dynamite": { "sounds": [{ "name": "minecraft:entity.tnt.primed", "type": "event" }] },
-	"drill.plastic": { "sounds": [{ "name": "minecraft:entity.generic.explode", "type": "event", "pitch": 0.7 }] },
+	"drill.dynamite": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 1.0 }] },
+	"drill.plastic": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 1.25 }] },
 
 	"cargo.collect": { "sounds": [{ "name": "minecraft:entity.item.pickup", "type": "event" }] },
 	"cargo.jettison": { "sounds": [{ "name": "minecraft:entity.item.pickup", "type": "event", "pitch": 0.6 }] },
 	"cargo.full": { "sounds": [{ "name": "minecraft:block.note_block.bass", "type": "event" }] },
 
-	"fuel.low": { "sounds": [{ "name": "minecraft:block.note_block.pling", "type": "event" }] },
+	"fuel.low": { "sounds": [{ "name": "deepcharter:alarm/fuel_low" }] },
 	"fuel.refuel": { "sounds": [{ "name": "minecraft:item.bucket.fill_lava", "type": "event" }] },
 	"repair.nanobots": { "sounds": [{ "name": "minecraft:block.anvil.use", "type": "event" }] },
 
-	"breach.rumble": { "sounds": [{ "name": "minecraft:entity.ravager.step", "type": "event", "pitch": 0.5 }] },
+	"breach.rumble": { "sounds": [{ "name": "deepcharter:breach/rumble", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.breach.rumble" },
 	"breach.cross": { "sounds": [{ "name": "minecraft:block.portal.travel", "type": "event", "volume": 0.3 }] },
+
+	"cave_in.collapse": { "sounds": [{ "name": "deepcharter:layer/cave_in", "volume": 0.9 }], "subtitle": "subtitles.deepcharter.cave_in.collapse" },
 
 	"scanner.ping": { "sounds": [{ "name": "minecraft:block.note_block.chime", "type": "event" }] },
 	"scanner.sweep": { "sounds": [{ "name": "minecraft:block.sculk_sensor.clicking", "type": "event" }] },
@@ -56,6 +58,7 @@
 	"ui.refused": { "sounds": [{ "name": "deepcharter:ui/refused" }] },
 
 	"terminal.power_on": { "sounds": [{ "name": "deepcharter:terminal/power_on" }] },
+	"terminal.online": { "sounds": [{ "name": "deepcharter:terminal/online" }] },
 	"terminal.teleport": { "sounds": [{ "name": "minecraft:entity.enderman.teleport", "type": "event" }] },
 
 	"transmission.incoming": { "sounds": [{ "name": "minecraft:block.note_block.bit", "type": "event" }] },
@@ -65,8 +68,8 @@
 	"mothership.idle": { "sounds": [{ "name": "minecraft:block.beacon.ambient", "type": "event", "pitch": 0.6 }] },
 	"mothership.leave": { "sounds": [{ "name": "minecraft:entity.firework_rocket.launch", "type": "event" }] },
 
-	"alarm.fuel_critical": { "sounds": [{ "name": "minecraft:block.note_block.pling", "type": "event", "pitch": 1.5 }] },
-	"alarm.hull_critical": { "sounds": [{ "name": "minecraft:block.note_block.bass", "type": "event", "pitch": 0.6 }] },
+	"alarm.fuel_critical": { "sounds": [{ "name": "deepcharter:alarm/fuel_critical" }], "subtitle": "subtitles.deepcharter.alarm.fuel_critical" },
+	"alarm.hull_critical": { "sounds": [{ "name": "deepcharter:alarm/hull_critical" }], "subtitle": "subtitles.deepcharter.alarm.hull_critical" },
 
 	"music.layer_1": { "sounds": [{ "name": "deepcharter:music/rest" }] },
 	"music.layer_2": { "sounds": [{ "name": "deepcharter:music/rest" }] },
@@ -83,6 +86,7 @@
 	"hymn.colony": { "sounds": [{ "name": "deepcharter:hymn/colony", "volume": 0.7, "stream": true }], "subtitle": "subtitles.deepcharter.hymn" },
 	"hymn.layer_1": { "sounds": [{ "name": "deepcharter:hymn/layer_1", "volume": 0.7, "stream": true }], "subtitle": "subtitles.deepcharter.hymn" },
 	"hymn.layer_2": { "sounds": [{ "name": "deepcharter:hymn/layer_2", "volume": 0.7, "stream": true }], "subtitle": "subtitles.deepcharter.hymn" },
+	"hymn.chapter": { "sounds": [{ "name": "deepcharter:hymn/chapter", "volume": 0.7, "stream": true }], "subtitle": "subtitles.deepcharter.hymn" },
 	"phonograph.gamme_de_la_voix": { "sounds": [{ "name": "deepcharter:phonograph/gamme_de_la_voix", "stream": true, "attenuation_distance": 24 }], "subtitle": "subtitles.deepcharter.phonograph" },
 	"phonograph.jeune_jouvencelle": { "sounds": [{ "name": "deepcharter:phonograph/jeune_jouvencelle", "stream": true, "attenuation_distance": 24 }], "subtitle": "subtitles.deepcharter.phonograph" },
 	"phonograph.othello": { "sounds": [{ "name": "deepcharter:phonograph/othello", "stream": true, "attenuation_distance": 24 }], "subtitle": "subtitles.deepcharter.phonograph" },

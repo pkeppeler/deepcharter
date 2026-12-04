@@ -93,7 +93,7 @@ public class PodGeoModelTest {
         expect(
                 helper,
                 hatches == 2,
-                "the Prospector has one hatch for each of its two seats in tandem, has %s",
+                "the Prospector has one hatch over each of its two seats, side by side, has %s",
                 hatches);
         GeoModel mole = read(helper, look(helper, Chassis.MOLE).modelFile());
         double[] longHull = prospector.restBounds(bone -> !GeoMeasure.inCutter(prospector, bone, null));
@@ -372,10 +372,57 @@ public class PodGeoModelTest {
         helper.succeed();
     }
 
+    /**
+     * The rescue tug (#1627) is one block wide and two long: its model stays in that footprint, x within half a block
+     * of its middle and z within a block, and under its 1.9-block hitbox's top. Its hitbox is square (an entity's box
+     * does not turn), so the nose and the tail stand half a block past it, and a 2-wide bore still holds the whole
+     * model at any heading.
+     */
+    @GameTest
+    public void theTugsModelKeepsToItsOneByTwoFootprint(GameTestHelper helper) throws IOException {
+        double slack = 1e-4;
+        GeoModel model = read(helper, look(helper, Chassis.TUG).modelFile());
+        double[] all = model.restBounds(bone -> true);
+        double top = Chassis.TUG.height() * 16;
+        expect(
+                helper,
+                all[0] >= -8 - slack
+                        && all[3] <= 8 + slack
+                        && all[2] >= -16 - slack
+                        && all[5] <= 16 + slack
+                        && all[1] >= -slack
+                        && all[4] <= top + slack,
+                "the tug's model spans x %.2f..%.2f, y %.2f..%.2f, z %.2f..%.2f: outside 16 x %.1f x 32 pixels",
+                all[0],
+                all[3],
+                all[1],
+                all[4],
+                all[2],
+                all[5],
+                top);
+        double corner = 0;
+        for (double x : new double[] {all[0], all[3]}) {
+            for (double z : new double[] {all[2], all[5]}) {
+                corner = Math.max(corner, Math.hypot(x, z));
+            }
+        }
+        expect(
+                helper,
+                corner <= 16 * Math.sqrt(2) + slack,
+                "turned to any heading the tug's model reaches %.2f pixels out, past a 2-wide bore's corner",
+                corner);
+        expect(
+                helper,
+                model.cutters().isEmpty(),
+                "the tug has no drill, its model has the cutters %s",
+                model.cutters());
+        helper.succeed();
+    }
+
     /** Each pod's textures and glowmasks pass the check the renderer makes before it draws. */
     @GameTest
     public void everyPodTexturePassesTheRenderersCheck(GameTestHelper helper) throws IOException {
-        for (Chassis chassis : Chassis.all()) {
+        for (Chassis chassis : Chassis.drawn()) {
             PodLook look = look(helper, chassis);
             GeoModel model = read(helper, look.modelFile());
             for (PodLook.Variant variant : List.of(look.intact(), look.wreck())) {

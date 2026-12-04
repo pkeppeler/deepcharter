@@ -61,6 +61,7 @@ public final class CatalogueScreens {
             } else if (screen instanceof AbstractContainerScreen<?> container) {
                 SlotLookup.attach(container);
             }
+            SpecSheetOpener.attach(screen);
         });
     }
 
@@ -95,7 +96,7 @@ public final class CatalogueScreens {
     }
 
     /** Whether the window has room for the catalogue beside the inventory, which is when {@link #open} shows anything. */
-    static boolean canOpen() {
+    public static boolean canOpen() {
         Minecraft client = Minecraft.getInstance();
         return fits(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight(), true);
     }
@@ -126,8 +127,8 @@ public final class CatalogueScreens {
             return;
         }
         pending = item;
-        // A vanilla screen, so it is not one of the mod's screens the layout gate asks to be covered by
-        // ScreenLayoutClientTest.
+        // A vanilla screen, so it is not one of the mod's screens the layout gate asks to be covered
+        // by ScreenLayoutClientTest.
         InventoryScreen inventory = new InventoryScreen(player);
         if (open != null) {
             RETURN_TO.put(inventory, open);
@@ -164,8 +165,8 @@ public final class CatalogueScreens {
             pending = null;
             panel.lookUp(wanted, CatalogueState.Mode.RECIPES);
         }
-        // Fabric clears a screen's events when it is initialised again (a resize), so they are registered on every
-        // init.
+        // Fabric clears a screen's events when it is initialised again (a resize), so they are registered on
+        // every init.
         // After the screen's contents and before its carried item and tooltips, so a stack on the cursor is over the
         // panels and a tooltip set
         // here (the hovered item's) is shown by the screen's own deferred tooltip step; AFTER_EXTRACT comes after that
@@ -181,6 +182,7 @@ public final class CatalogueScreens {
             }
         });
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !panel.keyPressed(event));
+        ScreenKeyboardEvents.afterKeyRelease(screen).register((s, event) -> panel.keyReleased(event));
         ScreenKeyboardEvents.allowCharType(screen).register((s, event) -> !panel.charTyped(event));
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !panel.mouseClicked(event));
         ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !panel.mouseReleased());

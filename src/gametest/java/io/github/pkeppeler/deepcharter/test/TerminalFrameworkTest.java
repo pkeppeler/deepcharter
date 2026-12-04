@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
@@ -703,7 +704,7 @@ public class TerminalFrameworkTest {
                         state.getDestroySpeed(level, pos),
                         state.getDestroyProgress(player, level, pos));
             }
-            if (state.getBlock().getExplosionResistance() < 3_600_000F) {
+            if (state.getBlock().getExplosionResistance() < Blocks.BEDROCK.getExplosionResistance()) {
                 throw failure(
                         helper,
                         "%s must survive explosions, resistance %s",
@@ -1031,7 +1032,11 @@ public class TerminalFrameworkTest {
     public void aTerminalViewCarriesItsTypesFeatureOnTheWire(GameTestHelper helper) {
         BlockPos pos = new BlockPos(1, 2, 3);
         TerminalView withFeature = new TerminalView(
-                pos, TerminalTestTypes.OPEN.id(), Optional.of(new TerminalTestTypes.Note("hello")), List.of());
+                pos,
+                TerminalTestTypes.OPEN.id(),
+                Optional.of(new TerminalTestTypes.Note("hello")),
+                List.of(),
+                PodChoice.NONE);
         TerminalView decoded = roundTrip(withFeature);
         if (!decoded.equals(withFeature)
                 || !decoded.feature(TerminalTestTypes.Note.class)
@@ -1043,7 +1048,8 @@ public class TerminalFrameworkTest {
                 || decoded.feature(TerminalTestTypes.Note.class).isEmpty()) {
             throw failure(helper, "the feature should be readable by its class");
         }
-        TerminalView without = new TerminalView(pos, TerminalTypes.FUEL_PUMP.id(), Optional.empty(), List.of());
+        TerminalView without =
+                new TerminalView(pos, TerminalTypes.FUEL_PUMP.id(), Optional.empty(), List.of(), PodChoice.NONE);
         if (!roundTrip(without).equals(without)) {
             throw failure(
                     helper, "a view of a type with no feature should round-trip with none, got %s", roundTrip(without));
@@ -1059,7 +1065,11 @@ public class TerminalFrameworkTest {
         boolean refused = false;
         try {
             roundTrip(new TerminalView(
-                    pos, TerminalTestTypes.REPAIRABLE.id(), Optional.of(new TerminalTestTypes.Note("x")), List.of()));
+                    pos,
+                    TerminalTestTypes.REPAIRABLE.id(),
+                    Optional.of(new TerminalTestTypes.Note("x")),
+                    List.of(),
+                    PodChoice.NONE));
         } catch (IllegalStateException unregistered) {
             refused = true;
         }

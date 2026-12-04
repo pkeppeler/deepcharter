@@ -5,12 +5,14 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
+import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.PanelButton;
+import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
@@ -18,12 +20,14 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HangarDrawn;
+import io.github.pkeppeler.deepcharter.test.support.RepairRows;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene.Scene;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScreens;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -163,6 +167,34 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
      * has always let a long label run past its button. Always returns null: it runs on the client thread.
      */
     private static @Nullable Object check(Screen screen, String when, List<String> problems, boolean panel) {
+        if (screen instanceof RepairStationScreen repair) {
+            // Each tab has its own list (#1617), so each is checked.
+            RepairStationScreen.Tab was = RepairRows.tab(repair);
+            for (RepairStationScreen.Tab tab : RepairStationScreen.Tab.values()) {
+                repair.showTab(tab);
+                checkShown(screen, when + " on " + tab, problems, panel);
+            }
+            repair.showTab(was);
+            return null;
+        }
+        return checkShown(screen, when, problems, panel);
+    }
+
+    private static Box boxOf(ScrollList.Bar bar) {
+        return new Box(bar.left(), bar.top(), bar.right() - bar.left(), bar.bottom() - bar.top());
+    }
+
+    /** The scroll bar a terminal list shows while it holds more than fits (#1616), as the screen last placed it. */
+    private static Optional<ScrollList.Bar> scrollBar(Screen screen) {
+        return switch (screen) {
+            case RepairStationScreen repair -> repair.scrollBar();
+            case UpgradeScreen upgrade -> upgrade.scrollBar();
+            case OreProcessorScreen processor -> processor.scrollBar();
+            default -> Optional.empty();
+        };
+    }
+
+    private static @Nullable Object checkShown(Screen screen, String when, List<String> problems, boolean panel) {
         PanelLook.Insets content = panel ? PanelLook.current().content() : new PanelLook.Insets(0, 0, 0, 0);
         Box rect = new Box(
                 content.left(),
@@ -198,8 +230,8 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             }
             // A button's face is 4 pixels shorter than the button and a line of capitals is 6 high, so a one line label
             // needs a 12 pixel button for a clear row
-            // above and below it, and a two line label (the work orders, which sit 2 and 10 pixels down) a 20 pixel
-            // one.
+            // above and below it, and a two line label (the work orders, which sit 2 and 10 pixels down) a 20
+            // pixel one.
             int needed = button instanceof OrderRowButton ? MIN_TWO_LINE_BUTTON : MIN_BUTTON_HEIGHT;
             if (panel && button.getHeight() < needed) {
                 problems.add(when + ": " + ClientChecks.labelOf(button) + " is " + button.getHeight()
@@ -220,6 +252,26 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             }
             ClientChecks.textUnderButton("line", x, y, line[0], buttons)
                     .ifPresent(message -> problems.add(when + ": " + message));
+            scrollBar(screen)
+                    .map(TerminalPanelClientTest::boxOf)
+                    .filter(bar -> ClientChecks.overlaps(bar, box))
+                    .ifPresent(bar -> problems.add(when + ": the scroll bar " + bar + " runs under '" + line[0] + "'"));
+        }
+        Optional<Box> bar = scrollBar(screen).map(TerminalPanelClientTest::boxOf);
+        if (bar.isPresent()) {
+            Box placed = bar.get();
+            if (placed.x() < rect.x()
+                    || placed.y() < rect.y()
+                    || placed.right() > rect.right()
+                    || placed.bottom() > rect.bottom()) {
+                problems.add(when + ": the scroll bar at " + placed + " leaves the content " + rect);
+            }
+            for (Button button : buttons) {
+                if (ClientChecks.overlaps(placed, Box.of(button))) {
+                    problems.add(
+                            when + ": the scroll bar at " + placed + " runs under " + ClientChecks.labelOf(button));
+                }
+            }
         }
         if (screen instanceof AbstractContainerScreen<?> container) {
             int left = ContainerScreenFields.intField(container, "leftPos");
@@ -243,13 +295,6 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
         List<String[]> lines = new ArrayList<>();
         if (screen instanceof HangarScreen hangar) {
             for (DrawnText.Drawn line : HangarDrawn.priceLines(hangar)) {
-                lines.add(new String[] {
-                    line.text(),
-                    String.valueOf(line.box().x()),
-                    String.valueOf(line.box().y())
-                });
-            }
-            for (DrawnText.Drawn line : HangarDrawn.advanceLines(hangar)) {
                 lines.add(new String[] {
                     line.text(),
                     String.valueOf(line.box().x()),

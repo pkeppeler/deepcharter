@@ -5,12 +5,13 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelScreen;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.StringJoiner;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Base of every retro CRT-terminal screen: a phosphor backdrop, scanlines over everything, and typewriter text.
@@ -35,18 +36,11 @@ import org.jspecify.annotations.Nullable;
 public abstract class CrtScreen extends Screen implements PanelScreen {
     private static final double SECONDS_PER_TICK = 1.0 / 20.0;
 
-    /** A typewriter, its colour, and its wrapped lines, kept until the revealed text or the width changes. */
+    /** A typewriter's wrapped lines, kept until the revealed text or the width changes. */
     private static final class Entry {
-        /** The caller's colour, or null for the theme's phosphor, read at each draw. */
-        private final @Nullable Integer color;
-
         private int cachedRevealed = -1;
         private int cachedWidth = -1;
         private List<String> lines = List.of();
-
-        private Entry(@Nullable Integer color) {
-            this.color = color;
-        }
     }
 
     private final Map<Typewriter, Entry> typewriters = new LinkedHashMap<>();
@@ -60,6 +54,37 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
     /** Adds this screen's widgets. Called on open and again on every resize: make no typewriters here. */
     protected abstract void layout();
 
+    /**
+     * The list this screen scrolls now, whose bar (#1616) this class draws over the content and drives with the mouse:
+     * a click on its arrows or track, and a drag of its thumb. Empty for a screen with no list, or none shown now.
+     */
+    protected Optional<ScrollList> scrolledList() {
+        return Optional.empty();
+    }
+
+    /** The bar of the list this screen scrolls, as the last layout placed it; empty when there is none or it fits. */
+    public final Optional<ScrollList.Bar> scrollBar() {
+        return scrolledList().flatMap(ScrollList::bar);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return scrolledList().map(list -> list.barClicked(event.x(), event.y())).orElse(false)
+                || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        return scrolledList().map(list -> list.barDragged(event.y())).orElse(false)
+                || super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        scrolledList().ifPresent(ScrollList::barReleased);
+        return super.mouseReleased(event);
+    }
+
     @Override
     protected final void init() {
         inLayout = true;
@@ -70,19 +95,17 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
         }
     }
 
-    /** Starts typing {@code text} in the theme's phosphor colour, which a reload changes while the screen is open. The hook is where a feature plays its letter sound. */
+    /**
+     * Starts typing {@code text} in the theme's phosphor colour, which a reload changes while the screen is open. The
+     * hook is where a feature plays its letter sound. Call from the constructor, never from {@link #layout()}.
+     */
     protected Typewriter typewriter(Component text, Typewriter.LetterHook hook) {
-        return typewriter(text, null, hook);
-    }
-
-    /** Starts typing {@code text} in {@code color} (ARGB), or in the phosphor colour when it is null. Call from the constructor, never from {@link #layout()}. */
-    protected Typewriter typewriter(Component text, @Nullable Integer color, Typewriter.LetterHook hook) {
         if (inLayout) {
             throw new IllegalStateException(
                     "Typewriters made in layout() restart on every resize: make them in the constructor");
         }
         Typewriter writer = new Typewriter(text.getString(), hook);
-        typewriters.put(writer, new Entry(color));
+        typewriters.put(writer, new Entry());
         return writer;
     }
 
@@ -146,16 +169,19 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        scrolledList().ifPresent(list -> list.drawBar(graphics));
         PanelLook panel = PanelLook.current();
         if (PanelLook.drawn()) {
             // The glass and its scanlines go over the text and the phosphor only: the buttons are metal, and are drawn
             // after them.
             CrtDraw.panelGlass(graphics, panel, width, height);
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            CrtDraw.drawSwatches(graphics);
             return;
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         CrtDraw.scanlines(graphics, width, height);
+        CrtDraw.drawSwatches(graphics);
     }
 
     @Override
@@ -179,7 +205,7 @@ public abstract class CrtScreen extends Screen implements PanelScreen {
             entry.cachedRevealed = writer.revealed();
             entry.cachedWidth = wrapWidth;
         }
-        int color = entry.color != null ? entry.color : tuning.phosphorColor();
+        int color = tuning.phosphorColor();
         int lineY = y;
         int lastX = x;
         int lastY = y;

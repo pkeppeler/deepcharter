@@ -20,8 +20,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Measures what generating the surface costs a new column of the tall campaign world (ADR 0029): CPU and heap per column of a
- * 2352 block world (the surface above the layers) against the layers alone at 2048, a tracked ratio (the bar is per band in
- * {@code CampaignCostTest}, ADR 0086). By default it generates a few columns of each world and checks they exist. With the number of
+ * 2352 block world (the surface above the layers) against the layers alone at 2048, a tracked ratio (the gate is
+ * {@code tools/cost-pair.sh}, per band against main, ADR 0124). By default it generates a few columns of each
+ * world and checks they exist. With the number of
  * rounds in the environment, for example
  * {@code DEEPCHARTER_SURFACE_COST=3 tools/gametest.sh 'surface_cost_test*'}, it generates {@value ColumnCost#MEASURED_RADIUS} chunks to each side of
  * a fresh centre per world and round (after a warm-up), and prints the lines that start with {@code [surface-cost]}: per world the
@@ -177,8 +178,8 @@ public class SurfaceCostTest {
 
     private static void report(Map<String, List<Measurement>> results) {
         LOGGER.info(
-                "[surface-cost] {} columns per world and round, the median of {} rounds; tracked, the bar is per band in"
-                        + " CampaignCostTest (ADR 0086)",
+                "[surface-cost] {} columns per world and round, the median of {} rounds; tracked, the gate is"
+                        + " tools/cost-pair.sh (ADR 0124)",
                 ColumnCost.measuredColumns(),
                 Objects.requireNonNull(results.get(WORLDS.getFirst()), "results.get(WORLDS.getFirst()) is absent")
                         .size());

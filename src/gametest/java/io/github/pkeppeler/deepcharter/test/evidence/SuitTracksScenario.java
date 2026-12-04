@@ -38,8 +38,8 @@ public class SuitTracksScenario extends EvidenceScenario {
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
     private static final int SETTLE_RADIUS = 16;
-    /** The first suit row: after the three repair rows and REPAIR ALL, so the stills show REPAIR ALL and the three tracks. */
-    private static final int FIRST_LIST_ROW = 3;
+    /** The first suit row: the SUPPLIES tab opens with the three tracks (#1617). */
+    private static final int FIRST_LIST_ROW = 0;
     /** How many times a still waits for the gauge to read its target second before it takes it as it is. */
     private static final int ATTEMPTS = 6;
 
@@ -84,8 +84,8 @@ public class SuitTracksScenario extends EvidenceScenario {
             screenshot(context, "suit-tracks-2-heat-tier-1-bought");
             context.setScreen(() -> null);
 
-            // A stock suit in the unbuilt depth: 180 suit-seconds at 5.5 a second is 0:33, short 5 on heat and
-            // pressure.
+            // A stock suit in the unbuilt depth: 180 suit-seconds at 5.5 a second is 0:33, short 5 on heat
+            // and pressure.
             singleplayer.getServer().runOnServer(server -> {
                 first(server).setPermanentlyInvulnerable(true);
                 SuitScenes.setTracks(first(server), SuitTracks.STOCK);
@@ -155,8 +155,11 @@ public class SuitTracksScenario extends EvidenceScenario {
     }
 
     private static void scrollSuitRowsIntoView(ClientGameTestContext context) {
-        context.runOnClient(client ->
-                ScreenScroll.scrollTo(ClientSession.screen(client, RepairStationScreen.class), FIRST_LIST_ROW));
+        context.runOnClient(client -> {
+            RepairStationScreen screen = ClientSession.screen(client, RepairStationScreen.class);
+            screen.showTab(RepairStationScreen.Tab.SUPPLIES);
+            ScreenScroll.scrollTo(screen, FIRST_LIST_ROW);
+        });
     }
 
     private static void settle(ClientGameTestContext context) {
