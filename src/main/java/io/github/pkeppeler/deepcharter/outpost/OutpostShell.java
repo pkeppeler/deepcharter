@@ -29,12 +29,13 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * outpost a creature can reach.
  *
  * <ul>
- * <li>A cell is <em>open</em> when a creature can stand in it: air, a fluid, anything with no collision, or a door,
- * trapdoor or gate whose {@code open} property is set. <li>A face-connected pocket of open cells is <em>outside</em>
- * when it spans more than {@link ShellTuning#openSpan} blocks on any axis, holds more than {@link
- * ShellTuning#pocketCap} cells, or reaches a chunk that is not loaded (nothing is known of it). Any other pocket is a
- * room. <li>A block is <em>reached</em> when it is outside itself or has a face on an outside cell. A visit breaks only
- * reached blocks, and the Retained take only from reached storage.
+ *   <li>A cell is <em>open</em> when a creature can stand in it: air, a fluid, anything with no collision, or a door,
+ *       trapdoor or gate whose {@code open} property is set.
+ *   <li>A face-connected pocket of open cells is <em>outside</em> when it spans more than {@link ShellTuning#openSpan}
+ *       blocks on any axis, holds more than {@link ShellTuning#pocketCap} cells, or reaches a chunk that is not loaded
+ *       (nothing is known of it). Any other pocket is a room.
+ *   <li>A block is <em>reached</em> when it is outside itself or has a face on an outside cell. A visit breaks only
+ *       reached blocks, and the Retained take only from reached storage.
  * </ul>
  *
  * A closed door is a block like any other: rated, it is shell; unrated, it stops reach but is itself a candidate. The

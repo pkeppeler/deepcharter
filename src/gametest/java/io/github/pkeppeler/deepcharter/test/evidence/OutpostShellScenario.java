@@ -33,11 +33,13 @@ import net.minecraft.world.level.block.state.BlockState;
  * Evidence scenario "outpost-shell" for #1239 (ADR 0135): the shell's exposure rule as a player reads it.
  *
  * <ol>
- * <li>A kit hall in layer 1 at the bottom of a shaft taller than a room may be: the pump's unattended line counts the
- * hatch's gaps. <li>The hatch closed with slag brick: the line reads SEALED AND QUIET. <li>A sealed pocket of layer 3's
- * rock: slag brick in hand reads HOLDS HERE, and a plank, which layer 3 does not hold, SHELTERED. <li>The pocket opened
- * to a shaft over the span: the plank reads WILL NOT HOLD UNATTENDED. <li>The same view with an empty hand, which draws
- * no placement readout.
+ *   <li>A kit hall in layer 1 at the bottom of a shaft taller than a room may be: the pump's unattended line counts
+ *       the hatch's gaps.
+ *   <li>The hatch closed with slag brick: the line reads SEALED AND QUIET.
+ *   <li>A sealed pocket of layer 3's rock: slag brick in hand reads HOLDS HERE, and a plank, which layer 3 does not
+ *       hold, SHELTERED.
+ *   <li>The pocket opened to a shaft over the span: the plank reads WILL NOT HOLD UNATTENDED.
+ *   <li>The same view with an empty hand, which draws no placement readout.
  * </ol>
  */
 public class OutpostShellScenario extends EvidenceScenario {
