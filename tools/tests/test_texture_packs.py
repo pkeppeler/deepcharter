@@ -260,7 +260,7 @@ class TexturePacksTest(unittest.TestCase):
                 name = f"block/{block}_overlay_{index}"
                 image = pngio.decode((shipped.out / f"{name}.png").read_bytes())
                 colours = {colour for layer in shipped.book.recipes[name].layers
-                           for colour in recipe.fleck_colours(layer, shipped.book.palette, block)}
+                           for colour in fleck_colours(layer, shipped.book.palette, block)}
                 flecks += [p for p in (tuple(image.pixels[at:at + 4]) for at in range(0, len(image.pixels), 4))
                            if p[3] == 255 and p in colours]
             return tuple(sum(p[channel] for p in flecks) / len(flecks) for channel in range(3))
