@@ -56,6 +56,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     private final List<CrtButton> buyButtons = new ArrayList<>();
     private @Nullable CrtButton fillButton;
     private @Nullable CrtButton coolantButton;
+    /** Where the coolant line was last drawn, so a test can hold its tip rect to it; -1 before the first frame. */
+    private int coolantLineY = -1;
 
     public FuelPumpScreen(TerminalView view) {
         super(Component.translatable(typeOf(view).block().getDescriptionId()));
@@ -197,8 +199,38 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtButton fill = Objects.requireNonNull(fillButton, "FILL UP button is built by layout() in init()");
         fill.active = room > 0.001f && balance() >= price;
         CrtButton coolant = Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
-        coolant.active =
-                pod.map(found -> CoolantPump.room(found) > 0).orElse(false) && balance() >= CoolantPump.price(1);
+        Optional<String> greyed = coolantGreyed(pod);
+        coolant.active = greyed.isEmpty();
+        // A greyed button says why in its tip (#1666): no part, a full rack or too poor.
+        coolant.about(greyed.<Component>map(Component::translatable)
+                .orElseGet(() -> TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
+    }
+
+    /**
+     * Why LOAD COOLANT would certainly be refused, as the lang key of its greyed tip, or empty when it would not. No
+     * pod reads as no part: the pod switch and the tank line already say there is none.
+     */
+    public Optional<String> coolantGreyed(Optional<PodEntity> pod) {
+        String key = "screen.deepcharter.fuel_pump.coolant_greyed.";
+        if (pod.isEmpty() || PodCoolant.tier(pod.get()) == 0) {
+            return Optional.of(key + "no_part");
+        }
+        if (CoolantPump.room(pod.get()) <= 0) {
+            return Optional.of(key + "full");
+        }
+        return balance() < CoolantPump.price(1) ? Optional.of(key + "poor") : Optional.empty();
+    }
+
+    /** The Y the coolant line was last drawn at, -1 before the first frame. */
+    // test-seam: FuelPumpClientTest holds the tip's readout rect to the line as drawn, which only the frame knows
+    public int coolantLineY() {
+        return coolantLineY;
+    }
+
+    /** The LOAD COOLANT button, for a test that reads its place and state. */
+    // test-seam: FuelPumpClientTest pins the button's bounds against CLOSE, which a label lookup cannot give
+    public CrtButton coolantButton() {
+        return Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
     }
 
     /** The content area, which a row's tip stays inside. */
@@ -238,7 +270,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     }
 
     /** The coolant rack of the pod at the pump (#1666), or that it has no coolant system; nothing with no pod. */
-    private static String coolantLine(Optional<PodEntity> pod) {
+    public static String coolantLine(Optional<PodEntity> pod) {
         if (pod.isEmpty()) {
             return "";
         }
@@ -299,6 +331,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtDraw.glowText(graphics, font, tank, contentLeft(MARGIN), y, tuning.phosphorColor());
         y += font.lineHeight + GAP;
         CrtDraw.glowText(graphics, font, coolantLine(pod), contentLeft(MARGIN), y, tuning.phosphorColor());
+        coolantLineY = y;
         refreshButtons(pod);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);

@@ -5,12 +5,14 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -40,8 +42,8 @@ import net.minecraft.world.phys.AABB;
  *
  * <p>At the hull: lava must touch the pod for its tier's {@link PodCoolantTuning.Tier#primeTicks} first, which is
  * the burn a contact still costs. Then lava in the pod's own cells boils off to air, and lava in the cells around them
- * sets to layer 3's basalt, which the drill bores like rock. Ahead: while the pod drills, lava in the slabs ahead and
- * the ring around them sets to basalt. A wreck quenches nothing. The coolant left is a synced attachment, so the HUD
+ * sets to the layer's own rock ({@link #rockAt}), which the drill bores like any. Ahead: while the pod drills, lava in the slabs ahead and
+ * the ring around them sets to rock. A wreck quenches nothing. The coolant left is a synced attachment, so the HUD
  * and the pump screen read it.
  */
 public final class PodCoolant {
@@ -55,10 +57,34 @@ public final class PodCoolant {
      */
     public record State(int quenches) {
         public static final State EMPTY = new State(0);
-        public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(
-                instance -> instance.group(Codec.INT.fieldOf("quenches").forGetter(State::quenches))
-                        .apply(instance, State::new));
-        public static final StreamCodec<ByteBuf, State> STREAM = ByteBufCodecs.VAR_INT.map(State::new, State::quenches);
+        /**
+         * Quenches outside 0 to the biggest rack fail to decode, so a bad save is {@code Unreadable} (logged, kept,
+         * never spent) rather than a rack that holds more than any part.
+         */
+        public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        Codec.intRange(0, mostQuenches()).fieldOf("quenches").forGetter(State::quenches))
+                .apply(instance, State::new));
+        /** The wire refuses what the server never sends: a count outside 0 to the biggest rack. */
+        public static final StreamCodec<ByteBuf, State> STREAM = ByteBufCodecs.VAR_INT.map(
+                quenches -> {
+                    if (quenches < 0 || quenches > mostQuenches()) {
+                        throw new DecoderException("a coolant rack holds 0 to " + mostQuenches() + ", got " + quenches);
+                    }
+                    return new State(quenches);
+                },
+                State::quenches);
+
+        public State {
+            if (quenches < 0 || quenches > mostQuenches()) {
+                throw new IllegalArgumentException(
+                        "a coolant rack holds 0 to " + mostQuenches() + " quenches, got " + quenches);
+            }
+        }
+    }
+
+    /** The quenches the biggest rack holds: the top of a saved or synced count. */
+    static int mostQuenches() {
+        return capacityAt(ComponentTrack.COOLANT.maxTier());
     }
 
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
@@ -66,6 +92,9 @@ public final class PodCoolant {
             builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
                     .initializer(() -> Versioned.of(State.EMPTY))
                     .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
+
+    /** The layers with a rock block of their own ({@link LayerBlocks#layerGround}). */
+    private static final int ROCK_LAYERS = 3;
 
     /** Ticks lava has touched each pod in a row, server side. A pod with no entry is not touching. */
     private static final Map<PodEntity, Integer> CONTACT = new WeakHashMap<>();
@@ -154,13 +183,13 @@ public final class PodCoolant {
                 Mth.ceil(box.maxZ));
         around.removeAll(inside);
         int spent = quench(pod, inside, Blocks.AIR, 1, quenches(pod));
-        spent += quench(pod, around, LayerBlocks.BASALT_CORE, 1, quenches(pod) - spent);
+        spent += quench(pod, around, rockAt(pod), 1, quenches(pod) - spent);
         spend(pod, spent);
         CONTACT.remove(pod);
         return spent > 0;
     }
 
-    /** While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to basalt. */
+    /** While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to rock. */
     private static void quenchAhead(PodEntity pod) {
         if (pod.level().isClientSide() || pod.tickCount % PodCoolantTuning.DEFAULT.aheadEveryTicks() != 0) {
             return;
@@ -178,7 +207,7 @@ public final class PodCoolant {
                 quench(
                         pod,
                         ahead(PodFootprint.of(pod), pod.drillDirection(), slabs),
-                        LayerBlocks.BASALT_CORE,
+                        rockAt(pod),
                         PodCoolantTuning.DEFAULT.aheadCost(),
                         quenches(pod)));
     }
@@ -222,6 +251,16 @@ public final class PodCoolant {
     }
 
     /**
+     * The rock quenched lava sets to: the layer's own ground where the pod is (layer 3's basalt below the layers
+     * built, layer 1's shale on the surface and outside the chain). Never a rock of a deeper layer: basalt is rated for
+     * layer 3 shells, so quenching layer 1 lava must not mint it. Never throws.
+     */
+    public static Block rockAt(PodEntity pod) {
+        int layer = HandBreak.layerOf(pod.level(), pod.blockPosition());
+        return LayerBlocks.layerGround(Math.min(layer, ROCK_LAYERS));
+    }
+
+    /**
      * Turns the lava among {@code cells} into {@code into}, {@code cost} quenches a cell, while {@code budget} lasts,
      * and returns the quenches spent. A cell whose chunk or neighbours are not loaded is left alone (a change there
      * would load a chunk).
@@ -234,7 +273,8 @@ public final class PodCoolant {
             if (spent + cost > budget) {
                 break;
             }
-            if (loaded.canChange(pos) && level.getBlockState(pos).is(Blocks.LAVA)) {
+            // The cheap read first: canChange looks up five chunks, and most cells hold no lava.
+            if (loaded.getBlockState(pos).is(Blocks.LAVA) && loaded.canChange(pos)) {
                 level.setBlockAndUpdate(pos, into.defaultBlockState());
                 spent += cost;
             }

@@ -10,7 +10,7 @@
 	"pod.explosion": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 0.8 }] },
 	"pod.hull_burning": { "sounds": [{ "name": "minecraft:entity.generic.burn", "type": "event" }] },
 	"pod.lining_place": { "sounds": [{ "name": "minecraft:block.deepslate_bricks.place", "type": "event" }] },
-	"pod.coolant_quench": { "sounds": [{ "name": "minecraft:block.fire.extinguish", "type": "event", "pitch": 0.7, "volume": 0.9 }] },
+	"pod.coolant_quench": { "sounds": [{ "name": "deepcharter:pod/coolant_quench", "volume": 0.9 }] },
 	"pod.glaze_burn": { "sounds": [{ "name": "minecraft:block.fire.ambient", "type": "event", "pitch": 1.5, "volume": 0.7 }] },
 	"pod.seep_hiss": { "sounds": [{ "name": "minecraft:block.fire.extinguish", "type": "event", "pitch": 1.6, "volume": 0.5 }] },
 	"pod.signal_crackle": { "sounds": [{ "name": "minecraft:block.sculk_sensor.clicking", "type": "event", "pitch": 0.5, "volume": 0.6 }] },

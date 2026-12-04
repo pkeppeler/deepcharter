@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
@@ -139,22 +140,35 @@ public final class PodStatusHud {
     }
 
     /**
-     * The coolant line (#1666) of a pod with a coolant system: the canisters left in its rack, a part-used one as its
-     * share to a tenth, always shown, so a pilot sees the rack run down before it is dry.
+     * The coolant line (#1666) of a pod with a coolant system: the canisters left in its rack over what it holds, a
+     * part-used one as its share to a tenth, always shown. Under one canister left it is the low line, an alert, so a
+     * pilot sees the rack run down before lava touches. Nothing for an unreadable rack, which the pump cannot fill
+     * either: the pod simply has no coolant then.
      */
     public static Optional<Component> coolantLine(PodEntity pod) {
-        if (PodCoolant.tier(pod) == 0) {
+        if (PodCoolant.tier(pod) == 0 || !PodCoolant.isReadable(pod)) {
+            return Optional.empty();
+        }
+        String left = String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod));
+        int holds = PodCoolant.capacity(pod) / PodCoolantTuning.DEFAULT.quenchesPerCanister();
+        boolean low = PodCoolant.quenches(pod) < PodCoolantTuning.DEFAULT.quenchesPerCanister();
+        return Optional.of(Component.translatable(
+                low ? "hud.deepcharter.pod.coolant_low" : "hud.deepcharter.pod.coolant", left, holds));
+    }
+
+    /**
+     * The warning line shown, in the burning colour, while lava touches a pod with a coolant system: PRIMING while the
+     * rack holds coolant and the nozzles wait out the tier's prime (the hull burns meanwhile, and this says why), DRY
+     * when the rack is empty. Nothing for an unreadable rack.
+     */
+    public static Optional<Component> coolantBurnLine(PodEntity pod) {
+        if (!pod.hullBurning() || PodCoolant.tier(pod) == 0 || !PodCoolant.isReadable(pod)) {
             return Optional.empty();
         }
         return Optional.of(Component.translatable(
-                "hud.deepcharter.pod.coolant", String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod))));
-    }
-
-    /** The warning line shown, in the burning colour, while lava touches a pod whose coolant rack is empty. */
-    public static Optional<Component> coolantDryLine(PodEntity pod) {
-        return pod.hullBurning() && PodCoolant.tier(pod) > 0 && PodCoolant.quenches(pod) == 0
-                ? Optional.of(Component.translatable("hud.deepcharter.pod.coolant_dry"))
-                : Optional.empty();
+                PodCoolant.quenches(pod) > 0
+                        ? "hud.deepcharter.pod.coolant_priming"
+                        : "hud.deepcharter.pod.coolant_dry"));
     }
 
     /**
@@ -333,6 +347,8 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.glaze_spent", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.coolant", Kind.INFO),
             Map.entry("hud.deepcharter.pod.coolant_dry", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.coolant_low", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.coolant_priming", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.stranded", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.crust_ahead", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.crust_in", Kind.ALERT),
@@ -377,10 +393,12 @@ public final class PodStatusHud {
         overloadedLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         looseLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
-        coolantDryLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
+        coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         drifterAlarmLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         linerLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLinerColor())));
-        coolantLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLinerColor())));
+        coolantLine(pod)
+                .ifPresent(line -> readout.add(new Line(
+                        line, new Line(line, 0).kind() == Kind.ALERT ? look.podBurningColor() : look.podLinerColor())));
         sounderLines(pod).forEach(line -> readout.add(new Line(line, look.podSounderColor())));
         crustLines(pod, resting(player, pod)).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         liningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));

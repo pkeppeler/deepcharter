@@ -6,43 +6,61 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
-import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for the coolant system (#1666): lava that touches a pod with the part is quenched once it has
- * touched for the tier's prime, the pod's own cells to air and the cells around them to basalt, a quench to a lava
+ * touched for the tier's prime, the pod's own cells to air and the cells around them to the layer's rock, a quench to a lava
  * cell; with the rack dry the lava burns the hull as before. A drilling pod of tier 2 quenches the lava of the slab it
  * bores before it opens it. The fuel pump loads canisters, apart from fuel, and refuses a pod with no coolant system.
  */
 public class PodCoolantTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PodCoolantTest.class);
+    /**
+     * The staged bores, measured and pinned (they are deterministic): coolant 2 alone spends 3 quenches and loses no
+     * hull; with a liner 2 beside it, 0 quenches and no hull.
+     */
+    private static final float STAGED_HULL_MOST = 0.001f;
+
+    private static final int STAGED_ALONE_QUENCHES = 3;
+    private static final int STAGED_LINED_QUENCHES_MOST = 0;
     private static final int LAVA_TICKS = 60;
     private static final float EPSILON = 1e-3f;
     private static final AtomicInteger OWNERS = new AtomicInteger();
@@ -94,10 +112,10 @@ public class PodCoolantTest {
                         "the lava in the pod's cell should boil off to air, found %s",
                         helper.getBlockState(new BlockPos(3, 2, 3)));
             }
-            if (!helper.getBlockState(new BlockPos(5, 2, 3)).is(LayerBlocks.BASALT_CORE)) {
+            if (!helper.getBlockState(new BlockPos(5, 2, 3)).is(PodCoolant.rockAt(pod))) {
                 throw failure(
                         helper,
-                        "the lava beside the pod should set to basalt, found %s",
+                        "the lava beside the pod should set to the layer's rock, found %s",
                         helper.getBlockState(new BlockPos(5, 2, 3)));
             }
             int spent = PodCoolant.capacityAt(1) - PodCoolant.quenches(pod);
@@ -169,7 +187,7 @@ public class PodCoolantTest {
 
     /**
      * A tier 2 Mole drills down through stone with a lava cell beside the second slab below it. The coolant quenches
-     * it to basalt while the drill bores that slab, before the slab opens it to the bore: the hull never burns. A tier
+     * it to rock while the drill bores that slab, before the slab opens it to the bore: the hull never burns. A tier
      * 1 has no reach ahead, so the same lava flows in, touches it and costs its prime.
      */
     @GameTest(maxTicks = 400)
@@ -233,6 +251,124 @@ public class PodCoolantTest {
             throw failure(helper, "the ring's corners are missing from the cells ahead");
         }
         helper.succeed();
+    }
+
+    // ---- a staged bore through lava, in layer 1 (the liner works only in a layer) ----
+
+    private static final int BORE_Z = 48416;
+    private static final int BORE_FLOOR = TestLayers.worldY(1, 60);
+    private static final int BORE_RADIUS = 4;
+    private static final int BORE_DEPTH = 14;
+    private static final int BORE_SLABS = 12;
+    private static final int BORE_TICKS = 2600;
+
+    /** What a staged bore cost: quenches spent and hull lost to lava. */
+    private record BoreCost(int quenches, float hull) {}
+
+    /**
+     * The liner's staged shaft (PodLinerTest): a stone bed under an open room, an open column down the east side of
+     * the pod's bore, and lava poured into it at 5, 9 and 12 slabs down, so it floods the column the bore passes. A
+     * Mole with a tier 2 coolant system and a full rack drills {@value #BORE_SLABS} slabs down it, with a tier 2 liner
+     * and plenty of brick when {@code liner}; {@code check} gets what the bore cost.
+     */
+    private static void stagedBore(GameTestHelper helper, int x, boolean liner, Consumer<BoreCost> check) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        MockPlayer pilot = MockPlayers.join(helper, "Coolant bore " + OWNERS.incrementAndGet());
+        pilot.player().setGameMode(GameType.SURVIVAL);
+        Vec3 at = new Vec3(x, BORE_FLOOR, BORE_Z);
+        PodEntity[] seated = {null};
+        int[] start = {0};
+        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(at), () -> {
+            // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
+            RoomCarver.carve(
+                    level,
+                    x - BORE_RADIUS,
+                    x + BORE_RADIUS + 1,
+                    BORE_FLOOR - BORE_DEPTH,
+                    BORE_FLOOR - 1,
+                    BORE_Z - BORE_RADIUS,
+                    BORE_Z + BORE_RADIUS,
+                    Blocks.STONE);
+            RoomCarver.carve(
+                    level,
+                    x - BORE_RADIUS,
+                    x + BORE_RADIUS + 1,
+                    BORE_FLOOR,
+                    BORE_FLOOR + 10,
+                    BORE_Z - BORE_RADIUS,
+                    BORE_Z + BORE_RADIUS,
+                    Blocks.AIR);
+            RoomCarver.carve(
+                    level, x + 1, x + 1, BORE_FLOOR - BORE_DEPTH, BORE_FLOOR - 1, BORE_Z - 1, BORE_Z, Blocks.AIR);
+            for (int down : new int[] {5, 9, 12}) {
+                level.setBlock(new BlockPos(x + 2, BORE_FLOOR - down, BORE_Z), Blocks.LAVA.defaultBlockState(), 3);
+            }
+            // The pilot arrives after the room is cut: a survival player waiting inside the rock would suffocate.
+            pilot.teleportTo(level, at, 0f, 0f);
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(at);
+            level.addFreshEntity(pod);
+            if (!pilot.player().startRiding(pod)) {
+                throw failure(helper, "the pilot could not mount the pod");
+            }
+            MinecraftServer server = helper.getLevel().getServer();
+            ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.COOLANT, 2);
+            PodCoolant.setQuenches(pod, PodCoolant.capacityAt(2));
+            if (liner) {
+                ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.LINER, 2);
+                PodLining.modify(pod, state -> new PodLining.State(0, 200, 0, false, false));
+            }
+            pilot.setInput(SPRINT);
+            start[0] = PodFootprint.of(pod).feetY();
+            seated[0] = pod;
+        });
+        boolean[] done = {false};
+        TestTicks.each(helper, () -> {
+            PodEntity pod = seated[0];
+            if (pod == null || done[0] || PodFootprint.of(pod).feetY() > start[0] - BORE_SLABS) {
+                return;
+            }
+            done[0] = true;
+            pilot.releaseInput();
+            BoreCost cost =
+                    new BoreCost(PodCoolant.capacityAt(2) - PodCoolant.quenches(pod), pod.maxHull() - pod.hull());
+            pod.discard();
+            check.accept(cost);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The key claim of the coolant table (mechanics.md), pinned on a staged bore: a tier 2 rack carries a Mole through
+     * the lava of a flooded column with hull to spare, and a liner beside it cuts what the coolant spends, since the
+     * bricks hold off the lava the nozzles would otherwise quench.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + BORE_TICKS)
+    public void aTierTwoRackCarriesAStagedBoreThroughItsLava(GameTestHelper helper) {
+        stagedBore(helper, 48000, false, cost -> {
+            LOGGER.info("[coolant] staged bore, coolant 2 alone: {}", cost);
+            if (cost.quenches() != STAGED_ALONE_QUENCHES || cost.hull() > STAGED_HULL_MOST) {
+                throw failure(
+                        helper,
+                        "a tier 2 rack should quench %s cells of the column's lava and lose no hull: %s",
+                        STAGED_ALONE_QUENCHES,
+                        cost);
+            }
+        });
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + BORE_TICKS)
+    public void aLinerBesideTheCoolantCutsWhatTheCoolantSpends(GameTestHelper helper) {
+        stagedBore(helper, 48048, true, cost -> {
+            LOGGER.info("[coolant] staged bore, liner 2 and coolant 2: {}", cost);
+            if (cost.quenches() > STAGED_LINED_QUENCHES_MOST || cost.hull() > STAGED_HULL_MOST) {
+                throw failure(
+                        helper,
+                        "with a liner the coolant should spend at most %s quenches: %s",
+                        STAGED_LINED_QUENCHES_MOST,
+                        cost);
+            }
+        });
     }
 
     // The pump.

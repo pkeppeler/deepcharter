@@ -299,6 +299,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "glaze_holding",
                         "glaze_spent",
                         "coolant_dry",
+                        "coolant_low",
+                        "coolant_priming",
                         "drifter_alarm",
                         "soot_limp",
                         "loose")
@@ -307,7 +309,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         if (!alerts.equals(expected)) {
             throw new AssertionError(
                     "The warnings that light the fourth lamp are the burning hull, overloaded, the glaze that holds or"
-                            + " is spent, a dry coolant rack, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
+                            + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
                             + " landing, the hollows' alarm and loose ore in a pack: got "
                             + alerts);
         }
@@ -1611,7 +1613,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("soot_limp"),
                 line("crust_ahead_drop", reach, 136, 24, deepest),
                 line("crust_in_drop", 136, 24, deepest),
-                line("coolant_dry"));
+                line("coolant_dry"),
+                line("coolant_low", "0.5", 3),
+                line("coolant_priming"));
         List<PodStatusHud.Line> notes = List.of(
                 line("slag", 12, 8),
                 line("slag_only", 12),
@@ -1620,7 +1624,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("brace_working"),
                 line("soot", 11, 44, 44),
                 line("sprint", 100),
-                line("coolant", "1.5"));
+                line("coolant", "1.5", 3));
         // The tally as the cockpit draws it: the bay's count over its slots after the cart.
         List<CockpitHud.Row> head = List.of(
                 new CockpitHud.Row(List.of(new CockpitHud.Cell(line("tally_cargo", 24, 24), CockpitHud.Icon.CART))));

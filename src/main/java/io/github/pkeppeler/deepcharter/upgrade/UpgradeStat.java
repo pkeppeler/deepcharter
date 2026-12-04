@@ -77,8 +77,17 @@ public enum UpgradeStat {
     /** The canisters the coolant system's rack holds (#1666): the pump fills it. */
     COOLANT_CANISTERS(ComponentTrack.COOLANT, Shown.CHANGE, Unit.CANISTERS, tier ->
             (float) PodCoolantTuning.DEFAULT.tier(tier).canisters()),
-    /** The slabs ahead of the drill whose lava the coolant system quenches before the drill opens them. */
-    COOLANT_AHEAD(ComponentTrack.COOLANT, Shown.CHANGE, Unit.SLABS, tier ->
+    /**
+     * The seconds lava burns the hull before the coolant system's nozzles fire (#1666): the hull a contact still
+     * costs, which a pilot would otherwise take for a part that does nothing.
+     */
+    COOLANT_PRIME(
+            ComponentTrack.COOLANT,
+            Shown.CHANGE,
+            Unit.SECONDS,
+            tier -> PodCoolantTuning.DEFAULT.tier(tier).primeTicks() / 20f),
+    /** The slabs of the bore ahead whose lava the coolant system quenches before the drill opens them. */
+    COOLANT_AHEAD(ComponentTrack.COOLANT, Shown.CHANGE, Unit.PLAIN, tier ->
             (float) PodCoolantTuning.DEFAULT.tier(tier).slabsAhead()),
     LOCATOR_RANGE(
             ComponentTrack.LOCATOR, Shown.CHANGE, Unit.METRES, tier -> (float) WreckTuning.DEFAULT.locatorRange(tier));
@@ -103,6 +112,7 @@ public enum UpgradeStat {
         LITRES(true),
         SLOTS(true),
         CANISTERS(true),
+        SECONDS(true),
         SLABS(true),
         METRES(true),
         HP(true);

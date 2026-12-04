@@ -67,7 +67,7 @@ public final class LavaHazard {
         }
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player) {
-                explainFirstBurn(player);
+                explainFirstBurn(player, pod);
             }
         }
         float radiator = PodComponents.radiatorRatio(pod);
@@ -89,13 +89,17 @@ public final class LavaHazard {
      * Tells a rider, once ever, why the hull burns and what holds lava off, in steps a player can take wherever they
      * are in the handbook. Unreadable marks say nothing.
      */
-    private static void explainFirstBurn(ServerPlayer player) {
+    private static void explainFirstBurn(ServerPlayer player, PodEntity pod) {
         if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_BURN_MARK)) {
             return;
         }
         ReadMarks.mark(player, FIRST_BURN_MARK);
+        // A pod with a coolant system burns through the prime first: the line says so, or the part looks dead (#1666).
         player.sendSystemMessage(Component.translatable(
-                "deepcharter.layer.first_lava_burn", Component.keybind("key.deepcharter.line_slab")));
+                PodCoolant.tier(pod) > 0
+                        ? "deepcharter.layer.first_lava_burn_coolant"
+                        : "deepcharter.layer.first_lava_burn",
+                Component.keybind("key.deepcharter.line_slab")));
     }
 
     /** A pilot seated in a working pod takes no damage from lava and none from {@code on_fire}, whatever lit it; everything else is vanilla's. */
