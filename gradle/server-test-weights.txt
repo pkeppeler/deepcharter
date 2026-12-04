@@ -127,6 +127,7 @@ OutpostRiskLineTest 7
 OutpostSettlingReloadTest 2
 OutpostSettlingSweepTest 3
 OutpostSettlingTest 22
+OutpostShellTest 1
 OutpostTest 55
 OverburdenedTest 2
 PartFittingTest 2

@@ -339,7 +339,7 @@ SPEC section 10's rule stays: hazards never delete player-built blocks. Creature
 
 ### The shell
 
-A creature can break only what it can reach. A block is **exposed** when it touches open space a creature can reach from outside; the outer layer of a building is its **shell**. Unrated blocks inside a closed, rated shell are safe, so decoration and colony materials inside are fine. A gap in the shell, or an open door, exposes everything behind it. Doors count as shell when closed and rated.
+A creature can break only what it can reach. A block is **exposed** when it touches open space a creature can reach from outside: a pocket of air too big to be a room (more than 32 blocks along any way, or more than 4,096 blocks of air), or one that runs off into the unknown ([ADR 0135](adr/0135-a-shell-is-exposed-where-it-faces-a-pocket-of-open-air-too-big-to-be-a-room.md)). The outer layer of a building is its **shell**. Unrated blocks inside a closed, rated shell are safe, so decoration and colony materials inside are fine. A gap in the shell, or an open door, exposes everything behind it. Doors count as shell when closed and rated.
 
 Terminals and pads are never broken (principle 8). Pods and wrecks are never touched while nobody is near.
 

@@ -356,6 +356,7 @@ final class TestSiteTable {
 
         claim("OutpostSettlingTest", 1, 9291, 9309, 9491, 9509);
         row("OutpostSettlingTest", 1, 9649, 9679, 64, 10, 9585, 9615);
+        row("OutpostSettlingTest", 1, 10865, 10895, 64, 4, 9585, 9615);
 
         row("OutpostTest", 1, 7991, 8009, 100, 4, 7191, 7209);
         claim("OutpostTest", 1, 8331, 8349, 7191, 7209);

@@ -40,6 +40,8 @@ import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
@@ -93,6 +95,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -667,17 +670,23 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * {@code online} with the risk line the outposts' two terminals draw under the header: the longest it can say, a whole shell short on
-     * every axis it is judged on.
+     * {@code online} with the risk lines the outposts' two terminals draw under the header: the longest each can say, a
+     * whole shell short on every axis it is judged on, and, on the pump, an unattended hall with every risk (ADR 0135).
      */
     private static TerminalView riskyView(TerminalView online) {
         return new TerminalView(
                 POS,
                 online.type(),
                 online.feature(),
-                OutpostRisks.lines(
-                        Optional.of(new Ratings(5, 5, 5, 5)),
-                        new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES)),
+                Stream.concat(
+                                OutpostRisks.lines(
+                                        Optional.of(new Ratings(5, 5, 5, 5)),
+                                        new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES))
+                                        .stream(),
+                                online.type().equals(TerminalTypes.FUEL_PUMP.id())
+                                        ? OutpostRiskNotices.lines(new Unattended(9999, 442, true)).stream()
+                                        : Stream.<Component>empty())
+                        .toList(),
                 online.pods());
     }
 
