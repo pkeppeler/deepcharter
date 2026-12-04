@@ -202,9 +202,9 @@ final class TextureTestWorld {
     }
 
     /**
-     * A sealed room like the cavern, whose south wall holds every ore by price, with plain rock between every two, lit two
-     * blocks out: every ore on its host rock, at the size it shows. Since #1685 the ladder is too long for one row in view,
-     * so the cheaper half is the upper row and the dearer half the lower.
+     * A sealed room like the cavern, whose south wall holds every ore by price, with plain rock between every two, lit
+     * two blocks out: every ore on its host rock, at the size it shows. Since #1685 the ladder is too long for one row
+     * in view, so the cheaper half is the upper row and the dearer half the lower.
      */
     void buildReferenceWall() {
         serverDo(server -> {
@@ -215,7 +215,8 @@ final class TextureTestWorld {
             for (int i = 0; i < ores.size(); i++) {
                 int column = i % perRow;
                 int row = i / perRow;
-                // The camera faces the wall from the north, so +x is on its left: the cheapest ore of a row is drawn leftmost.
+                // The camera faces the wall from the north, so +x is on its left: the cheapest ore of a row is drawn
+                // leftmost.
                 blocks.put(new BlockPos((perRow - 1) - 2 * column, 3 - 2 * row, 0), OreBlocks.of(ores.get(i)));
             }
             buildWall(level, REFERENCE_ROOM, REFERENCE_HALF_WIDTH, blocks);
