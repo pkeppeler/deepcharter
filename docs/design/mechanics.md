@@ -78,7 +78,7 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 | 7 | the Watching Wall | Seaborgium | 125,000 | 10 | with layer 7 |
 | 7 | Floor of Bones | Amazonite | 250,000 | 12 | with layer 7 |
 
-The zone is where an ore first places. The looks of all of them are approved; the later layers' wait in [ore-looks/](ore-looks/README.md), and Amazonite's pick is still open.
+The zone is where an ore first places. The looks of all of them are approved; the later layers' wait in [ore-looks/](ore-looks/README.md). Amazonite is a cluster of turquoise octahedra (option B, the user's pick).
 
 **The sliding window.** Each zone holds 6 to 7 sale ores (Cicatrium counted), so the cheapest thin out with depth. Layer 1 and the Upper Levels hold fewer because the ladder has nothing more there yet. Built today:
 
