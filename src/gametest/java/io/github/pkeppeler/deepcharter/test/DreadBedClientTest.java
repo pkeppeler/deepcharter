@@ -39,11 +39,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for #1450: the Retained's dread bed. In a sealed dark room a figure takes hold of the player on foot and the bed rises
- * while the biome's drone ducks under it; a torch in hand does not end it (a light keeps the next figure off, it frees no one held); the
- * player boards a pod and a second figure takes the hull, and there is still one bed; the second is struck off and the bed plays on for the
- * first; the first is struck off and the bed fades, stops, and lets the drone come back. The sounds are read from the sound manager's own
- * listener ({@code Heard}, as {@code ContinuityClientTest} does) and its {@code isActive}.
+ * Client GameTest for #1450: the Retained's dread bed. In a sealed dark room a figure takes hold of the player on foot
+ * and the bed rises while the biome's drone ducks under it; a torch in hand does not end it (a light keeps the next
+ * figure off, it frees no one held); the player boards a pod and a second figure takes the hull, and there is still one
+ * bed; the second is struck off and the bed plays on for the first; the first is struck off and the bed fades, stops,
+ * and lets the drone come back. The sounds are read from the sound manager's own listener ({@code Heard}, as {@code
+ * ContinuityClientTest} does) and its {@code isActive}.
  */
 public class DreadBedClientTest implements FabricClientGameTest {
     private static final Identifier DREAD =
@@ -52,7 +53,10 @@ public class DreadBedClientTest implements FabricClientGameTest {
     private static final int ROOM_HEIGHT = 6;
     /** How high over the spawn the room is built: clear of the terrain, in the same biome (so the same drone). */
     private static final int ROOM_RISE = 60;
-    /** Blocks between the player and each figure when it is set down; the second figure stands on the other side of the pod. */
+    /**
+     * Blocks between the player and each figure when it is set down; the second figure stands on the other side of the
+     * pod.
+     */
     private static final int FIGURE_GAP = 5;
     /** A level read as full or as gone: the fades run in steps of 1/40 and 1/60. */
     private static final float FULL = 0.99f;
@@ -63,12 +67,17 @@ public class DreadBedClientTest implements FabricClientGameTest {
      * (multiplied in again each tick) would sink the drone to 0 and fail it.
      */
     private static final float DUCK_TOLERANCE = 0.02f;
-    /** Ticks the player holds a torch while held, past the bed's rise: long enough for a light to end the bed if it did. */
+    /**
+     * Ticks the player holds a torch while held, past the bed's rise: long enough for a light to end the bed if it did.
+     */
     private static final int TORCH_TICKS = 60;
 
     private static final RandomSource RANDOM = RandomSource.create();
 
-    /** Every sound the engine starts; a looping one is heard again now and then (for its subtitle), so an instance can be here twice. */
+    /**
+     * Every sound the engine starts; a looping one is heard again now and then (for its subtitle), so an instance can
+     * be here twice.
+     */
     private static final class Heard implements SoundEventListener {
         private final List<SoundInstance> played = new CopyOnWriteArrayList<>();
 

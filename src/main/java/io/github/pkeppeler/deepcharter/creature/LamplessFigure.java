@@ -47,14 +47,17 @@ import org.jspecify.annotations.Nullable;
  */
 public class LamplessFigure extends PathfinderMob {
     /**
-     * The network id of the pod or person the figure holds, {@link #HOLDS_NONE} when it holds none. Synced, for the client's pose and for
-     * the dread bed of whoever is held (#1450).
+     * The network id of the pod or person the figure holds, {@link #HOLDS_NONE} when it holds none. Synced, for the
+     * client's pose and for the dread bed of whoever is held (#1450).
      */
     private static final EntityDataAccessor<Integer> HOLDING =
             SynchedEntityData.defineId(LamplessFigure.class, EntityDataSerializers.INT);
 
     private static final int HOLDS_NONE = -1;
-    /** How far from a person {@link #holds} looks for a figure: a figure holds from beside the hull or the person, so a pod's width and a margin. */
+    /**
+     * How far from a person {@link #holds} looks for a figure: a figure holds from beside the hull or the person, so a
+     * pod's width and a margin.
+     */
     private static final double HOLD_SEARCH_BLOCKS = 6;
     /** Whether the lamp in the figure's helmet is lit. Synced, for the client's glow. */
     private static final EntityDataAccessor<Boolean> LAMP =
@@ -515,8 +518,9 @@ public class LamplessFigure extends PathfinderMob {
     }
 
     /**
-     * Whether a living figure holds {@code person}, on foot, or the pod they ride (#1450): what the dread bed plays for. It reads the synced
-     * hold, so a client asks it of its own level, and every rider of a held pod is answered yes.
+     * Whether a living figure holds {@code person}, on foot, or the pod they ride (#1450): what the dread bed plays
+     * for. It reads the synced hold, so a client asks it of its own level, and every rider of a held pod is answered
+     * yes.
      */
     public static boolean holds(Level level, Entity person) {
         int self = person.getId();

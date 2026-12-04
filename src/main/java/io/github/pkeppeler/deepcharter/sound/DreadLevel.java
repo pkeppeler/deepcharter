@@ -11,8 +11,8 @@ public final class DreadLevel {
 
     /**
      * The bed's level a tick on, 0 to 1. Held, it rises to full, then after {@link SoundTuning#dreadSettleTicks} of one
-     * grip settles to {@link SoundTuning#dreadSettleLevel}, so a long grip does not wear the loop thin; let go, it falls
-     * to silence.
+     * grip settles to {@link SoundTuning#dreadSettleLevel}, so a long grip does not wear the loop thin; let go, it
+     * falls to silence.
      *
      * @param heldTicks ticks the current grip has lasted, 0 when nothing holds
      */
@@ -30,9 +30,9 @@ public final class DreadLevel {
     }
 
     /**
-     * The share of its volume the layer's drone keeps: 1 with no bed, down to {@link SoundTuning#droneDuck} under a full
-     * bed heard at full. {@code audible} is the share of the bed the player hears (the Hostile Creatures and master
-     * sliders), so a player who muted hostiles hears no drone dip with no cause.
+     * The share of its volume the layer's drone keeps: 1 with no bed, down to {@link SoundTuning#droneDuck} under a
+     * full bed heard at full. {@code audible} is the share of the bed the player hears (the Hostile Creatures and
+     * master sliders), so a player who muted hostiles hears no drone dip with no cause.
      */
     public static float droneGain(SoundTuning tuning, float bedLevel, float audible) {
         return 1f - (1f - tuning.droneDuck()) * bedLevel * Mth.clamp(audible, 0f, 1f);

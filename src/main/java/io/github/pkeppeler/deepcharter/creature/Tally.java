@@ -339,9 +339,9 @@ public final class Tally extends PathfinderMob {
     }
 
     /**
-     * Takes one ore, the cheapest in the bay or the pack, tells the owner, and flies off. Takes nothing from an empty bay. The take has
-     * its own cue (#1450), played where the Tally is, so the person robbed hears it at their hatch or their back, and anyone near hears
-     * what a Tally does: the counter ticks over and a receipt is stamped.
+     * Takes one ore, the cheapest in the bay or the pack, tells the owner, and flies off. Takes nothing from an empty
+     * bay. The take has its own cue (#1450), played where the Tally is, so the person robbed hears it at their hatch or
+     * their back, and anyone near hears what a Tally does: the counter ticks over and a receipt is stamped.
      */
     private void sample(Entity held) {
         Component name = held instanceof PodEntity pod ? takeFromBay(pod) : takeFromPack((Player) held);

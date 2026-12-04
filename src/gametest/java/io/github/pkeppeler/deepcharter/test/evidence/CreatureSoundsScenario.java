@@ -32,16 +32,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "creature-sounds" (#1450): a Tally takes an ore from a pod with its own cue, and a Retained takes the hull of a dark pod
- * and its dread bed rises over the ducked drone, until the figure is struck off and the bed fades.
+ * Evidence scenario "creature-sounds" (#1450): a Tally takes an ore from a pod with its own cue, and a Retained takes
+ * the hull of a dark pod and its dread bed rises over the ducked drone, until the figure is struck off and the bed
+ * fades.
  *
- * <p>The scene is the Retained's chamber of layer 2's rock (dark; night vision, so the dark can be seen), the camera behind the pilot's pod. A
- * client records no sound, so the scenario logs what the sound engine plays, for the PR's MP4 to be scored from the shipped files: each sound
- * started, as {@code [creature-sounds-start] <frame> <file> <gain>} (its volume, and for a sound at a place, the share of it left at the
- * listener by the engine's linear fall-off), and each loop playing, every frame, as {@code [creature-sounds-loop] <frame> <instance> <file>
- * <gain>}, with the client's game time at each frame, {@code [creature-sounds-frame] <frame> <game time>}: a frame is the
- * {@value #TICKS_PER_FRAME} ticks waited and those the screenshot takes, so the frames' pace for the game's own time is read from the log,
- * not assumed. The segments are logged as {@code [creature-sounds-segment] <name> <first>-<last>}.
+ * <p>The scene is the Retained's chamber of layer 2's rock (dark; night vision, so the dark can be seen), the camera
+ * behind the pilot's pod. A client records no sound, so the scenario logs what the sound engine plays, for the PR's MP4
+ * to be scored from the shipped files: each sound started, as {@code [creature-sounds-start] <frame> <file> <gain>}
+ * (its volume, and for a sound at a place, the share of it left at the listener by the engine's linear fall-off), and
+ * each loop playing, every frame, as {@code [creature-sounds-loop] <frame> <instance> <file> <gain>}, with the client's
+ * game time at each frame, {@code [creature-sounds-frame] <frame> <game time>}: a frame is the {@value
+ * #TICKS_PER_FRAME} ticks waited and those the screenshot takes, so the frames' pace for the game's own time is read
+ * from the log, not assumed. The segments are logged as {@code [creature-sounds-segment] <name> <first>-<last>}.
  */
 public class CreatureSoundsScenario extends EvidenceScenario {
     private static final int LENGTH = 30;
@@ -114,7 +116,10 @@ public class CreatureSoundsScenario extends EvidenceScenario {
             System.out.println("[creature-sounds-start] " + nextFrame.get() + " " + file(sound) + " " + gain);
         }
 
-        /** Every loop the engine plays now (the drone, the pod's engine, the bed), with its gain: they play from the cab, so no fall-off. */
+        /**
+         * Every loop the engine plays now (the drone, the pod's engine, the bed), with its gain: they play from the
+         * cab, so no fall-off.
+         */
         void logLoops(Minecraft client, int frame) {
             for (SoundInstance sound : loops) {
                 if (client.getSoundManager().isActive(sound)) {
@@ -199,7 +204,10 @@ public class CreatureSoundsScenario extends EvidenceScenario {
             ctx.waitTicks(20); // tick-wait: the transmission and the camera settle
         }
 
-        /** One frame each {@value #TICKS_PER_FRAME} ticks and a screenshot, the game time at it, and the loops the engine plays at it. */
+        /**
+         * One frame each {@value #TICKS_PER_FRAME} ticks and a screenshot, the game time at it, and the loops the
+         * engine plays at it.
+         */
         private void record(int frames) {
             for (int i = 0; i < frames; i++) {
                 ctx.waitTicks(
@@ -255,7 +263,10 @@ public class CreatureSoundsScenario extends EvidenceScenario {
             System.out.println("[creature-sounds-segment] tally-take " + first + "-" + (nextFrame.get() - 1));
         }
 
-        /** A figure takes the dark pod's hull; the bed rises and the drone ducks; the figure is struck off and the bed fades. */
+        /**
+         * A figure takes the dark pod's hull; the bed rises and the drone ducks; the figure is struck off and the bed
+         * fades.
+         */
         private void hold() {
             int first = nextFrame.get();
             chamber.awaitEntityTicking(RetainedChamber.at(FIGURE_X, 1, FIGURE_Z));

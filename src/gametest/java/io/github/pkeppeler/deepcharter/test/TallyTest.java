@@ -66,11 +66,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for #917, the Tallies. A pod or a person who holds ore draws one; one that trails for about 30 s clamps to the cargo hatch
- * or the pack and takes one ore, with a cue of its own that the person robbed hears beside them (#1450, on both paths, and never from a Tally
- * that took nothing); the cutter breaks it on the hatch and one blow breaks it on foot; it drops nothing and breaks no block; a
- * scanner reads it as ore. The numbers the tuning rests on are logged as {@code [tally]} lines and go in {@code docs/design/mechanics.md}; the
- * pacing that follows from them is {@code TallyEconomyTest}. Each test builds a closed arena in a far chunk of the test world.
+ * Server GameTests for #917, the Tallies. A pod or a person who holds ore draws one; one that trails for about 30 s
+ * clamps to the cargo hatch or the pack and takes one ore, with a cue of its own that the person robbed hears beside
+ * them (#1450, on both paths, and never from a Tally that took nothing); the cutter breaks it on the hatch and one blow
+ * breaks it on foot; it drops nothing and breaks no block; a scanner reads it as ore. The numbers the tuning rests on
+ * are logged as {@code [tally]} lines and go in {@code docs/design/mechanics.md}; the pacing that follows from them is
+ * {@code TallyEconomyTest}. Each test builds a closed arena in a far chunk of the test world.
  */
 public class TallyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(TallyTest.class);
@@ -112,7 +113,10 @@ public class TallyTest {
     private static final String SAMPLE_KEY = "creature.deepcharter.tally_sample";
     private static final Identifier TAKE_CUE =
             DeepSound.CREATURE_TALLY_TAKE.event().location();
-    /** (#1450) How far from the person robbed the take is heard to play: the hatch is beside the pod, the pack at their back. */
+    /**
+     * (#1450) How far from the person robbed the take is heard to play: the hatch is beside the pod, the pack at their
+     * back.
+     */
     private static final double TAKE_REACH = 3;
 
     /** A closed arena with a Tally at its west end, and either a pod with a pilot at its east end or a person on foot there. */
@@ -212,7 +216,9 @@ public class TallyTest {
                     : holder.player().getInventory().countItem(OreRegistry.item(OreType.GOLDIUM));
         }
 
-        /** (#1450) Where the take's cue played, each time the holder heard it in this arena (a sound packet at a place). */
+        /**
+         * (#1450) Where the take's cue played, each time the holder heard it in this arena (a sound packet at a place).
+         */
         List<Vec3> takeCues() {
             AABB box = new AABB(origin).inflate(HALF + 2);
             return holder.soundsHeardAtPlaces().stream()
