@@ -389,8 +389,6 @@ public final class OreProcessor {
             return refusal;
         }
         ServerPlayer player = context.player();
-        // action-bar: deepcharter.market.sold deepcharter.market.sold_finds deepcharter.market.sold_skipped
-        // action-bar: deepcharter.market.sold_finds_skipped
         Component sold;
         if (skipped > 0) {
             sold = finds > 0
@@ -401,6 +399,8 @@ public final class OreProcessor {
                     ? Component.translatable("deepcharter.market.sold_finds", count, finds, total)
                     : Component.translatable("deepcharter.market.sold", count, total);
         }
+        // action-bar: deepcharter.market.sold deepcharter.market.sold_finds deepcharter.market.sold_skipped
+        // action-bar: deepcharter.market.sold_finds_skipped
         player.sendOverlayMessage(sold);
         return Optional.empty();
     }
