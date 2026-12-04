@@ -16,12 +16,17 @@ import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -82,9 +87,27 @@ public class SurveySlipTest {
         helper.succeed();
     }
 
+    /** The slip's tooltip says what reading it does and how far it reaches, before the player uses it up. */
+    @GameTest
+    public void theSlipsTooltipSaysWhatReadingItDoes(GameTestHelper helper) {
+        Optional<Component> line = SurveySlipItem.tooltip(new ItemStack(ScannerRegistry.SURVEY_SLIP));
+        boolean told = line.map(Component::getContents)
+                .filter(contents -> contents instanceof TranslatableContents translatable
+                        && translatable.getKey().equals("item.deepcharter.survey_slip.tooltip")
+                        && List.of(translatable.getArgs()).equals(List.of(SurveySlipItem.REACH)))
+                .isPresent();
+        if (!told) {
+            throw failure(helper, "the survey slip's tooltip should say what reading it does, it says %s", line);
+        }
+        if (SurveySlipItem.tooltip(new ItemStack(ScannerRegistry.SCANNER_UNIT)).isPresent()) {
+            throw failure(helper, "only a survey slip should get the slip's tooltip line");
+        }
+        helper.succeed();
+    }
+
     /**
-     * A seated reader's slip measures from the pod, as the scanner's ruler does, not from the seat above it: a find 4
-     * south of the pod and 2 below it reads "4 m south and 2 m down".
+     * A seated reader's slip measures from the pod and along its facing, as the scanner's ruler does, not from the seat
+     * above it: its line is the one the pod's own position gives.
      */
     @GameTest
     public void aSeatedReadersSlipMeasuresFromThePod(GameTestHelper helper) {
@@ -105,16 +128,15 @@ public class SurveySlipTest {
         BlockPos at = pod.blockPosition().relative(Direction.SOUTH, 4).below(2);
         helper.getLevel()
                 .setBlock(at, FindBlocks.of(FindKind.FOSSILS).in(LayerBlocks.GREEN_SHALE.defaultBlockState()), 3);
+        String expected = SurveySlipItem.line(pod.blockPosition(), pod.getDirection(), at, FindKind.FOSSILS)
+                .getString();
         read(reader, 1);
         helper.runAfterDelay(5, () -> {
             try {
                 boolean right = mock.chatMessages().stream()
-                        .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
-                                && contents.getKey().equals("deepcharter.scanner.survey_slip.marked")
-                                && contents.getArgs()[1].equals(4)
-                                && contents.getArgs()[3].equals(2));
+                        .anyMatch(message -> message.getString().equals(expected));
                 if (!right) {
-                    throw failure(helper, "the slip should read 4 m south and 2 m down, said %s", mock.chatMessages());
+                    throw failure(helper, "the slip should read '%s', said %s", expected, mock.chatMessages());
                 }
                 helper.succeed();
             } finally {
@@ -124,28 +146,131 @@ public class SurveySlipTest {
         });
     }
 
-    /** The line names the kind, the distance and the way, not which find. */
+    /**
+     * The line names the find's kind, not the find, and where it lies in the scanner's own words: facing east, a find
+     * 30 west, 5 south and 12 down is 30 m behind, 5 m right and 12 m down.
+     */
     @GameTest
-    public void theSlipsLineNamesTheKindDistanceAndWay(GameTestHelper helper) {
-        Component line = SurveySlipItem.line(BlockPos.ZERO, new BlockPos(-30, -12, 5), FindKind.FOSSILS);
-        if (!(line.getContents() instanceof TranslatableContents contents)
-                || !contents.getKey().equals("deepcharter.scanner.survey_slip.marked")) {
-            throw failure(helper, "the slip's line is %s", line);
-        }
-        Object[] args = contents.getArgs();
-        boolean right = args[0] instanceof Component kind
-                && kind.getContents() instanceof TranslatableContents named
-                && named.getKey().equals(FindKind.FOSSILS.nameKey())
-                && args[1].equals(30)
-                && args[2] instanceof Component way
-                && way.getString()
-                        .equals(Component.translatable("deepcharter.scanner.survey_slip.west")
-                                .getString())
-                && args[3].equals(12);
-        if (!right) {
-            throw failure(helper, "the line should name a fossil 30 m west and 12 m down, got %s", line);
-        }
+    public void theSlipsLineNamesTheKindAndWhereInTheScannersWords(GameTestHelper helper) {
+        expectLine(
+                helper,
+                new BlockPos(-30, -12, 5),
+                Component.translatable("screen.deepcharter.scanner_view.behind", 30),
+                Component.translatable("deepcharter.scanner.survey_slip.right", 5),
+                Component.translatable("screen.deepcharter.scanner_view.down", 12));
+        // A way the find is 0 m is left out: straight behind and below reads "4 M behind, 6 M down".
+        expectLine(
+                helper,
+                new BlockPos(-4, -6, 0),
+                Component.translatable("screen.deepcharter.scanner_view.behind", 4),
+                Component.translatable("screen.deepcharter.scanner_view.down", 6));
         helper.succeed();
+    }
+
+    /** The line for a fossil at {@code at} from the origin, facing east, against the parts it should name. */
+    private static void expectLine(GameTestHelper helper, BlockPos at, Component... where) {
+        String line = SurveySlipItem.line(BlockPos.ZERO, Direction.EAST, at, FindKind.FOSSILS)
+                .getString();
+        String expected = Component.translatable(
+                        "deepcharter.scanner.survey_slip.marked",
+                        Component.translatable(FindKind.FOSSILS.nameKey()),
+                        ComponentUtils.formatList(List.of(where), Component.literal(", ")))
+                .getString();
+        if (!line.equals(expected)) {
+            throw failure(helper, "the line should read '%s', got '%s'", expected, line);
+        }
+    }
+
+    /**
+     * A mark lasts until its find is dug (#1653): with {@link SurveyMarks#MAX} undug finds marked, a slip is refused
+     * and kept, with a line that names the cause and the fix; digging one marked find frees a mark for the next slip.
+     */
+    @GameTest
+    public void aFullScannerRefusesTheSlipUntilAMarkedFindIsDug(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "FullSurveyor");
+        ServerPlayer reader = mock.player();
+        reader.setGameMode(GameType.SURVIVAL);
+        BlockPos stand = helper.absolutePos(new BlockPos(1, 2, 1));
+        reader.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+        BlockState find = FindBlocks.of(FindKind.CLAIM_TOOLS).in(LayerBlocks.GREEN_SHALE.defaultBlockState());
+        List<BlockPos> finds = new ArrayList<>();
+        for (int i = 0; i <= SurveyMarks.MAX; i++) {
+            BlockPos at = stand.below(2).relative(Direction.EAST, i % 4).relative(Direction.SOUTH, i / 4);
+            helper.getLevel().setBlock(at, find, 3);
+            finds.add(at);
+        }
+        try {
+            for (int i = 0; i < SurveyMarks.MAX; i++) {
+                if (!read(reader, 1).consumesAction()) {
+                    throw failure(helper, "slip %d of %d should mark a find", i + 1, SurveyMarks.MAX);
+                }
+            }
+            InteractionResult refused = read(reader, 1);
+            if (refused.consumesAction() || reader.getMainHandItem().getCount() != 1) {
+                throw failure(
+                        helper,
+                        "with %d marks the slip should be refused and kept, got %s and %d slips",
+                        SurveyMarks.MAX,
+                        refused,
+                        reader.getMainHandItem().getCount());
+            }
+            Set<Long> marked = SurveyMarks.of(reader);
+            BlockPos dug = finds.stream()
+                    .filter(at -> marked.contains(at.asLong()))
+                    .findFirst()
+                    .orElseThrow(() -> failure(helper, "no find is marked"));
+            helper.getLevel().setBlock(dug, LayerBlocks.GREEN_SHALE.defaultBlockState(), 3);
+            if (!read(reader, 1).consumesAction() || SurveyMarks.of(reader).size() != SurveyMarks.MAX) {
+                throw failure(helper, "a dug find's mark should free a slot: %s", SurveyMarks.of(reader));
+            }
+        } catch (RuntimeException e) {
+            mock.leave();
+            throw e;
+        }
+        helper.runAfterDelay(3, () -> {
+            try {
+                boolean told = mock.actionBarMessages().stream()
+                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("deepcharter.scanner.survey_slip.full"));
+                if (!told) {
+                    throw failure(helper, "the refusal should say the scanner is full: %s", mock.actionBarMessages());
+                }
+                helper.succeed();
+            } finally {
+                mock.leave();
+            }
+        });
+    }
+
+    /** Marks saved by another version: a slip is not read, is kept, and says so (m2-rules). */
+    @GameTest
+    public void unreadableMarksLeaveTheSlipUnused(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "OldSurveyor");
+        ServerPlayer reader = mock.player();
+        reader.setGameMode(GameType.SURVIVAL);
+        UnreadableChecks.makeUnreadable(reader, ScannerRegistry.SURVEY_MARKS);
+        try {
+            InteractionResult result = read(reader, 1);
+            if (result.consumesAction() || reader.getMainHandItem().getCount() != 1) {
+                throw failure(helper, "an unreadable mark list should leave the slip unused, got %s", result);
+            }
+        } catch (RuntimeException e) {
+            mock.leave();
+            throw e;
+        }
+        helper.runAfterDelay(3, () -> {
+            try {
+                boolean told = mock.actionBarMessages().stream()
+                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("deepcharter.scanner.survey_slip.unreadable"));
+                if (!told) {
+                    throw failure(helper, "the slip should say its marks are from another version");
+                }
+                helper.succeed();
+            } finally {
+                mock.leave();
+            }
+        });
     }
 
     private static InteractionResult read(ServerPlayer reader, int count) {

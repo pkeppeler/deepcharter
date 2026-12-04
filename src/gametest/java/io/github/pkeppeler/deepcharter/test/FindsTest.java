@@ -186,11 +186,14 @@ public class FindsTest {
                 Cell.Find.class);
         for (Map.Entry<Integer, Class<? extends Cell>> entry : expected.entrySet()) {
             int tier = entry.getKey();
-            ScanSlice slice = ScanSlice.scan(helper.getLevel(), origin, Direction.EAST, tier, Chassis.MOLE);
+            ScanSlice slice = ScanSlice.scan(helper.getLevel(), origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
             Cell cell = slice.cell(2, 0);
             if (!entry.getValue().isInstance(cell)) {
                 throw failure(
                         helper, "a tier %d scanner reads a find as %s, expected %s", tier, cell, entry.getValue());
+            }
+            if (cell instanceof Cell.FindGlint glint && glint.cave()) {
+                throw failure(helper, "a tier %d scanner glints at a find as a crate cave", tier);
             }
             BlockState drawn = slice.state(2, 0);
             boolean named = tier >= tuning.findKindTier();
@@ -202,6 +205,15 @@ public class FindsTest {
                         drawn,
                         named ? find : rock);
             }
+        }
+        // #1653: a deep crate glints too, but as a crate cave, so a tier 2 pilot can tell a cave from a find.
+        BlockPos crate = origin.relative(Direction.EAST, 3);
+        helper.getLevel().setBlock(crate, LayerBlocks.CAVE_CRATE.in(1, Direction.NORTH), 3);
+        Cell glint = ScanSlice.scan(
+                        helper.getLevel(), origin, Direction.EAST, tuning.findGlintTier(), Chassis.MOLE, Set.of())
+                .cell(3, 0);
+        if (!(glint instanceof Cell.FindGlint found) || !found.cave()) {
+            throw failure(helper, "a tier %d scanner reads a deep crate as %s, not a crate cave's glint", 2, glint);
         }
         helper.succeed();
     }

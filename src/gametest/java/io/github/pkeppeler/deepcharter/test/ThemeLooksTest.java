@@ -240,7 +240,8 @@ public class ThemeLooksTest {
                                         0xFFA060C0,
                                         FindKind.FOSSILS,
                                         0xFFF0E6D0),
-                                0xFF60E0B0)),
+                                0xFF7FE0FF,
+                                0xA07FE0FF)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,

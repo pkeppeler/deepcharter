@@ -4,8 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -14,14 +12,15 @@ import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
@@ -33,16 +32,10 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
- * Crate caves (#1653): in each chunk, one small cave in the solid rock of each built layer, away from every shaft, cave
- * and the Conduit, with deep crates ({@link CaveCrateBlock}) on its floor that roll the crate table of its layer. A
- * cave carves only where all of its box and a block round it are the layer's natural rock, so it never opens onto a
- * shaft or another cave, and stays hidden until a pod bores to it; the scanner glints at its crates from the tier that
- * glints at a find.
- *
- * <p>One feature serves every layer, listed last in decoration step 10 by every layer's biomes: a placed feature runs
- * once a chunk, and one that follows the claim features sorts after them, so no feature already in that step moves to
- * another index and grows differently (ADR 0015, {@code CampaignDecorationStepsTest}). It reads and writes only its own
- * chunk (ADR 0088): a cave's centre is moved in from the chunk's sides so its box and the rock round it fit inside.
+ * Crate caves (#1653): in each chunk, a small sealed cave with deep crates ({@link CaveCrateBlock}) in the rock of each
+ * built layer. One feature serves every layer, so it sorts last in its decoration step (ADR 0015). It reads and writes
+ * only its own chunk (ADR 0088): a cave's centre is moved in from the chunk's sides so its box and the rock round it
+ * fit inside.
  *
  * @param caves the cave of each layer
  */
@@ -84,9 +77,6 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                 .apply(instance, Cave::new));
     }
 
-    /** How far, in blocks across, a crate cave keeps from the Conduit's line. */
-    static final int CONDUIT_CLEARANCE = 24;
-
     public static final MapCodec<CrateCaveFeature> CODEC = RecordCodecBuilder.mapCodec(
             instance -> instance.group(Cave.CODEC.listOf().fieldOf("caves").forGetter(CrateCaveFeature::caves))
                     .apply(instance, CrateCaveFeature::new));
@@ -120,7 +110,7 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                         chunk.getPos().getMinBlockX() + random.nextInt(16),
                         band.get().minY() + row,
                         chunk.getPos().getMinBlockZ() + random.nextInt(16));
-                if (carve(level, chunk, random, at, cave, band.get())) {
+                if (carve(chunk, random, at, cave, band.get())) {
                     placed = true;
                     break;
                 }
@@ -139,12 +129,15 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                     ? Optional.of(LayerChain.layerBand(generator, level, layer, "A crate cave"))
                     : Optional.empty();
         }
+        // A dimension type given inline by a data pack has no key, and is no layer (#1647): nothing places there.
+        if (level.getLevel().dimensionTypeRegistration().unwrapKey().isEmpty()) {
+            return Optional.empty();
+        }
         return LayerChain.layerAt(level.getLevel(), level.getMinY()).filter(band -> band.layer() == layer);
     }
 
     /** Carves one cave round {@code origin} and stands its crates on its floor, if the rock there allows it. */
-    private static boolean carve(
-            WorldGenLevel level, ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band) {
+    private static boolean carve(ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band) {
         ChunkPos chunkPos = chunk.getPos();
         int rx = cave.halfWidth() + random.nextInt(2);
         int rz = cave.halfWidth() + random.nextInt(2);
@@ -153,9 +146,6 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
         int cz = Math.clamp(origin.getZ(), chunkPos.getMinBlockZ() + rz + 1, chunkPos.getMaxBlockZ() - rz - 1);
         int cy = origin.getY();
         if (cy - ry - 1 < chunk.getMinY() || cy + ry + 1 >= chunk.getMinY() + chunk.getHeight()) {
-            return false;
-        }
-        if (nearConduit(level, cx, cz)) {
             return false;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -180,7 +170,7 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                 }
             }
         }
-        List<BlockPos> carved = new ArrayList<>();
+        Set<BlockPos> carved = new LinkedHashSet<>();
         for (int dx = -rx; dx <= rx; dx++) {
             for (int dy = -ry; dy <= ry; dy++) {
                 for (int dz = -rz; dz <= rz; dz++) {
@@ -222,19 +212,5 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
         return state.is(HazardBlocks.NATURAL_ROCK)
                 || state.is(HazardBlocks.COMPANY_ROCK)
                 || state.is(FindRegistry.FINDS);
-    }
-
-    /**
-     * Whether {@code (x, z)} is within {@link #CONDUIT_CLEARANCE} of the Conduit's line, when the colony has a site.
-     */
-    private static boolean nearConduit(WorldGenLevel level, int x, int z) {
-        MinecraftServer server = level.getServer();
-        if (server == null) {
-            return false;
-        }
-        Optional<BlockPos> conduit = Colony.plannedAnchor(server, ColonyAnchor.CONDUIT);
-        return conduit.isPresent()
-                && Math.abs(conduit.get().getX() - x) <= CONDUIT_CLEARANCE
-                && Math.abs(conduit.get().getZ() - z) <= CONDUIT_CLEARANCE;
     }
 }

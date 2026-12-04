@@ -145,7 +145,11 @@ public final class ScannerViewScreen extends Screen {
             case Cell.Lava lava -> Component.translatable("screen.deepcharter.scanner_view.lava");
             case Cell.LavaNear near -> Component.translatable("screen.deepcharter.scanner_view.lava_near");
             case Cell.Gas gas -> Component.translatable("screen.deepcharter.scanner_view.gas");
-            case Cell.FindGlint glint -> Component.translatable("screen.deepcharter.scanner_view.find_glint");
+            case Cell.FindGlint glint ->
+                Component.translatable(
+                        glint.cave()
+                                ? "screen.deepcharter.scanner_view.cave_glint"
+                                : "screen.deepcharter.scanner_view.find_glint");
             case Cell.Find find ->
                 FindRegistry.kindOf(find.block())
                         .map(kind -> Component.translatable(kind.nameKey()))

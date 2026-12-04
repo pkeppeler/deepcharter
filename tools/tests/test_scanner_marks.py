@@ -40,6 +40,7 @@ class ScannerMarksTest(unittest.TestCase):
         for kind in kinds:
             marks[f"{kind} find"] = rgb(theme[f"{kind}_findMarkColor"])
         marks["find glint"] = rgb(theme["findGlintColor"])
+        marks["crate cave"] = rgb(theme["caveCrateMarkColor"])
         for a, b in itertools.combinations(sorted(marks), 2):
             with self.subTest(pair=(a, b)):
                 self.assertGreaterEqual(math.dist(marks[a], marks[b]), MIN_MARK_DISTANCE)

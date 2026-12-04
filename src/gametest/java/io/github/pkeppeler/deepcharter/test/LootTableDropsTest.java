@@ -12,7 +12,9 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.Recording;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import it.unimi.dsi.fastutil.HashCommon;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -322,16 +324,16 @@ public class LootTableDropsTest {
     }
 
     /**
-     * The wreck's locker (#1678's barrel, #1653): its Einsteinium, and a layer 2 deep crate's roll, so a cylinder in
-     * about one bay in twelve.
+     * The wreck's locker (#1678's barrel, #1653): its Einsteinium, its own cylinder in 30% of bays as before, and a
+     * layer 2 deep crate's roll, whose 8% cylinder can make a second. So 0.38 cylinders a bay.
      */
     @GameTest(maxTicks = 400)
-    public void aWreckLockerHoldsScrapAndNowAndThenOneWaxCylinder(GameTestHelper helper) {
+    public void aWreckLockerHoldsItsCylinderAndADeepCratesRoll(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Set<String> allowed = new TreeSet<>(crateItemsOf(2));
         allowed.add("deepcharter:einsteinium");
         Map<Recording, Integer> found = new TreeMap<>();
-        int lockers = 0;
+        int held = 0;
         for (long seed = 1; seed <= RARE_SEEDS; seed++) {
             List<ItemStack> loot = lockerLoot(level, seed);
             if (loot.isEmpty()) {
@@ -343,16 +345,16 @@ public class LootTableDropsTest {
                 }
             }
             List<ItemStack> cylinders = cylinders(loot);
-            if (cylinders.size() > 1) {
+            if (cylinders.size() > 2) {
                 throw helper.assertionException(
                         "the wreck locker on seed %s holds %s cylinders", seed, cylinders.size());
             }
             for (ItemStack cylinder : cylinders) {
-                lockers++;
+                held++;
                 found.merge(recording(helper, cylinder), 1, Integer::sum);
             }
         }
-        expectRare(helper, "wreck_locker", lockers, RARE_SEEDS, 0.065, 0.095, found);
+        expectRare(helper, "wreck_locker", held, RARE_SEEDS, 0.34, 0.42, found);
         helper.succeed();
     }
 
@@ -513,6 +515,11 @@ public class LootTableDropsTest {
                             throw helper.assertionException(
                                     "a layer %d crate holds a tier %d unit", layer, PartUnits.tierOf(stack));
                         }
+                        // The tier shows in the inventory, not only in the tooltip.
+                        String name = stack.getHoverName().getString();
+                        if (layer > 1 && !name.endsWith("Tier " + layer)) {
+                            throw helper.assertionException("a tier %d unit is named '%s'", layer, name);
+                        }
                     }
                 }
             }
@@ -558,22 +565,24 @@ public class LootTableDropsTest {
     }
 
     /**
-     * #1653: a salvage crate underground (a layer 1 cache) also rolls a layer 1 deep crate; one on the surface does
-     * not.
+     * #1653: a salvage crate worldgen leaves in a layer 1 cache (its cache state 1) also rolls a layer 1 deep crate; a
+     * pressed crate a player places, even at the same depth, does not, so deep loot cannot be farmed from spoil.
      */
     @GameTest(maxTicks = 400)
-    public void anUndergroundSalvageCrateAlsoRollsALayerOneCrate(GameTestHelper helper) {
+    public void aCachedSalvageCrateAlsoRollsItsLayersCrate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        BlockState placed = SurfaceBlocks.SALVAGE_CRATE.defaultBlockState();
+        BlockState cached = placed.setValue(SurfaceBlocks.CACHE, 1);
         int deep = 0;
-        int shallow = 0;
+        int pressed = 0;
         for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
-            deep += slips(crateLoot(level, "blocks/salvage_crate", seed, new Vec3(0, -100, 0)));
-            shallow += slips(crateLoot(level, "blocks/salvage_crate", seed, Vec3.ZERO));
+            deep += slips(crateLoot(level, "blocks/salvage_crate", seed, new Vec3(0, -100, 0), cached));
+            pressed += slips(crateLoot(level, "blocks/salvage_crate", seed, new Vec3(0, -100, 0), placed));
         }
-        if (shallow != 0) {
-            throw helper.assertionException("a surface salvage crate held %d survey slips", shallow);
+        if (pressed != 0) {
+            throw helper.assertionException("a placed salvage crate held %d survey slips", pressed);
         }
-        expectShare(helper, "survey slips in underground salvage crates", deep, sharesOf(1)[0], 0.04);
+        expectShare(helper, "survey slips in cached salvage crates", deep, sharesOf(1)[0], 0.04);
         helper.succeed();
     }
 
@@ -594,6 +603,12 @@ public class LootTableDropsTest {
 
     /** A table of ours rolled at {@code origin}: a block table with its block's default state, any other as a chest. */
     private static List<ItemStack> crateLoot(ServerLevel level, String path, long seed, Vec3 origin) {
+        return crateLoot(level, path, seed, origin, null);
+    }
+
+    /** As {@link #crateLoot(ServerLevel, String, long, Vec3)}, a block table with {@code state} when it is given. */
+    private static List<ItemStack> crateLoot(
+            ServerLevel level, String path, long seed, Vec3 origin, @Nullable BlockState state) {
         ResourceKey<LootTable> key =
                 ResourceKey.create(Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
         LootTable table = level.getServer().reloadableRegistries().getLootTable(key);
@@ -602,7 +617,8 @@ public class LootTableDropsTest {
         if (path.startsWith("blocks/")) {
             var block = BuiltInRegistries.BLOCK.getValue(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path.substring("blocks/".length())));
-            params = builder.withParameter(LootContextParams.BLOCK_STATE, block.defaultBlockState())
+            params = builder.withParameter(
+                            LootContextParams.BLOCK_STATE, state == null ? block.defaultBlockState() : state)
                     .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
                     .create(LootContextParamSets.BLOCK);
         } else {
@@ -620,7 +636,9 @@ public class LootTableDropsTest {
         LootParams params = new LootParams.Builder(level)
                 .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
                 .create(LootContextParamSets.CHEST);
-        return table.getRandomItems(params, seed).stream()
+        // Mixed, not the bare seed: neighbouring seeds' first draws are close, and the locker's cylinder pool is its
+        // first draw (45% of 12000 neighbouring seeds held one against its 30%).
+        return table.getRandomItems(params, HashCommon.mix(seed)).stream()
                 .filter(stack -> !stack.isEmpty())
                 .toList();
     }

@@ -155,15 +155,15 @@ class CommittedRecordingsTest(unittest.TestCase):
             self.assertEqual("subtitles.deepcharter.phonograph", event["subtitle"], name)
             self.assertIn(f'("phonograph.{name}")', deep_sound)
 
-    def test_the_deep_crates_and_salvage_crates_hold_each_at_its_chance(self):
-        """Each cylinder, as likely as the next, in a salvage crate (4%) and in every layer's deep crate (8%, #1653). The
-        wreck locker (#1678) draws a layer 2 deep crate's roll for its cylinder, in place of its own 30% pool."""
+    def test_the_wreck_lockers_deep_crates_and_salvage_crates_hold_each_at_its_chance(self):
+        """Each cylinder, as likely as the next: in a wreck locker at its 30% as before (#1653 keeps the lore odds), a
+        salvage crate (4%) and every layer's deep crate (8%, flat on purpose). The locker also draws a layer 2 deep crate's
+        roll (#1678)."""
         loot = ROOT / "src/main/resources/data/deepcharter/loot_table"
         locker = json.loads((loot / "chests/wreck_locker.json").read_text())
-        drawn = [e.get("value") for p in locker["pools"] for e in p["entries"]]
-        self.assertIn("deepcharter:crates/deep_layer_2", drawn)
-        self.assertNotIn("deepcharter:wax_cylinder", [e.get("name") for p in locker["pools"] for e in p["entries"]])
-        tables = [("blocks/salvage_crate.json", 0.04)] + [(f"crates/deep_layer_{n}.json", 0.08) for n in (1, 2, 3)]
+        self.assertIn("deepcharter:crates/deep_layer_2", [e.get("value") for p in locker["pools"] for e in p["entries"]])
+        tables = [("chests/wreck_locker.json", 0.3), ("blocks/salvage_crate.json", 0.04)]
+        tables += [(f"crates/deep_layer_{n}.json", 0.08) for n in (1, 2, 3)]
         for table, chance in tables:
             data = json.loads((loot / table).read_text())
             pools = [p for p in data["pools"] if any(e.get("name") == "deepcharter:wax_cylinder" for e in p["entries"])]

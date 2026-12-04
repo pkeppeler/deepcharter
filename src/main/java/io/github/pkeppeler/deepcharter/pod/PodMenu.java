@@ -421,7 +421,7 @@ public final class PodMenu extends SlottedMenu {
             if (own.pod().isRemoved()) {
                 return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
             }
-            return PartFitting.check(own.player(), own.pod(), track, tier).map(refusal -> refusal.message(track));
+            return PartFitting.check(own.player(), own.pod(), track, tier).map(refusal -> refusal.message(track, tier));
         }
         // The client sees the pod's parts and owner: a working part of the track refuses a unit, the rest the server
         // decides and says.

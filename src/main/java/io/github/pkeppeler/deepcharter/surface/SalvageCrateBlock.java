@@ -10,17 +10,19 @@ import net.minecraft.world.level.block.state.StateDefinition;
 /**
  * A Company salvage crate (art direction section 11). It breaks by hand into {@code loot_table/blocks/salvage_crate.json}. Its model is
  * drawn facing north and turned by its blockstate file, which is where the shape of the crate is a pack's to change; the block itself
- * fills the whole cell.
+ * fills the whole cell. Its {@link SurfaceBlocks#CACHE} is the layer whose deep crate it adds to its roll (#1653): set
+ * only by worldgen underground, so a crate a player presses and places rolls only its own table.
  */
 final class SalvageCrateBlock extends HorizontalDirectionalBlock {
     SalvageCrateBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(
+                stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(SurfaceBlocks.CACHE, 0));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, SurfaceBlocks.CACHE);
     }
 
     @Override

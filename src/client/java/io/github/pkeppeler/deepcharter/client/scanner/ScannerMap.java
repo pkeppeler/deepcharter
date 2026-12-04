@@ -192,8 +192,8 @@ final class ScannerMap {
                     fillTile(image, x, y, pixels, 0);
                 } else if (small && found instanceof Cell.Ore ore) {
                     fillTile(image, x, y, pixels, oreMark(look, ore));
-                } else if (small && found instanceof Cell.FindGlint) {
-                    fillTile(image, x, y, pixels, look.finds().glintColor());
+                } else if (small && found instanceof Cell.FindGlint glint) {
+                    fillTile(image, x, y, pixels, glintColor(look, glint));
                 } else if (small && found instanceof Cell.Find find) {
                     fillTile(image, x, y, pixels, findMark(look, find));
                 } else {
@@ -282,7 +282,8 @@ final class ScannerMap {
             case Cell.LavaNear near -> look.lavaNearShadeColor();
             case Cell.Gas gas -> look.gasTintColor();
             case Cell.Ore ore -> isGold(ore) ? look.goldOreLiftColor() : look.oreLiftColor();
-            case Cell.FindGlint glint -> look.finds().glintTintColor();
+            case Cell.FindGlint glint ->
+                glint.cave() ? look.finds().caveGlintTintColor() : look.finds().glintTintColor();
             case Cell.Find find -> look.oreLiftColor();
         };
     }
@@ -291,9 +292,15 @@ final class ScannerMap {
     private static int outline(ScannerLook look, Cell cell) {
         return switch (cell) {
             case Cell.Ore ore -> isGold(ore) ? look.goldOreOutlineColor() : look.oreOutlineColor();
-            case Cell.FindGlint _, Cell.Find _ -> look.finds().glintColor();
+            case Cell.FindGlint glint -> glintColor(look, glint);
+            case Cell.Find _ -> look.finds().glintColor();
             case Cell.Air _, Cell.Rock _, Cell.Lava _, Cell.LavaNear _, Cell.Gas _ -> 0;
         };
+    }
+
+    /** A glint's frame and small-cell mark: a crate cave's (#1653) its own, so it does not read as a find's. */
+    private static int glintColor(ScannerLook look, Cell.FindGlint glint) {
+        return glint.cave() ? look.finds().crateMarkColor() : look.finds().glintColor();
     }
 
     /** The flat mark of a named find in a small cell: its kind's colour (#1659). */
@@ -330,7 +337,7 @@ final class ScannerMap {
             case Cell.LavaNear near -> look.lavaNearColor();
             case Cell.Gas gas -> look.gasColor();
             case Cell.Ore ore -> isGold(ore) ? look.goldOreColor() : look.oreColor();
-            case Cell.FindGlint glint -> look.finds().glintColor();
+            case Cell.FindGlint glint -> glintColor(look, glint);
             case Cell.Find find -> look.finds().glintColor();
         };
     }

@@ -52,9 +52,19 @@ public final class PartFitting {
         SERIALS_UNREADABLE;
 
         public Component message(ComponentTrack track) {
+            return message(track, 1);
+        }
+
+        /**
+         * The line for a unit of {@code tier}: the part, the tier below and the unit's tier, so a refusal of a tiered
+         * unit (#1653) names the tier it needs and how to fit it.
+         */
+        public Component message(ComponentTrack track, int tier) {
             return Component.translatable(
                     "message.deepcharter.upgrade.fitting.refusal." + name().toLowerCase(Locale.ROOT),
-                    Component.translatable("item.deepcharter.part_" + track.id()));
+                    Component.translatable("item.deepcharter.part_" + track.id()),
+                    tier - 1,
+                    tier);
         }
     }
 
@@ -80,7 +90,7 @@ public final class PartFitting {
         Optional<Refusal> refusal = check(serverPlayer, pod, track, tier);
         if (refusal.isPresent()) {
             // action-bar: message.deepcharter.upgrade.fitting.refusal.*
-            serverPlayer.sendOverlayMessage(refusal.get().message(track));
+            serverPlayer.sendOverlayMessage(refusal.get().message(track, PartUnits.tierOf(stack)));
             return InteractionResult.FAIL;
         }
         // The unit goes first: a listener that throws after the fit must not leave a fitted pod and a kept unit.

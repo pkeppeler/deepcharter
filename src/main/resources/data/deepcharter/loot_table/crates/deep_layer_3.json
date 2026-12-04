@@ -135,6 +135,19 @@
               "components": {
                 "deepcharter:unit_tier": 3
               }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.drill_unit"
+                  },
+                  3
+                ]
+              }
             }
           ]
         },
@@ -146,6 +159,19 @@
               "type": "minecraft:set_components",
               "components": {
                 "deepcharter:unit_tier": 3
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.hull_unit"
+                  },
+                  3
+                ]
               }
             }
           ]
@@ -159,6 +185,19 @@
               "components": {
                 "deepcharter:unit_tier": 3
               }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.engine_unit"
+                  },
+                  3
+                ]
+              }
             }
           ]
         },
@@ -170,6 +209,19 @@
               "type": "minecraft:set_components",
               "components": {
                 "deepcharter:unit_tier": 3
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.fuel_tank_unit"
+                  },
+                  3
+                ]
               }
             }
           ]
@@ -183,6 +235,19 @@
               "components": {
                 "deepcharter:unit_tier": 3
               }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.cargo_bay_unit"
+                  },
+                  3
+                ]
+              }
             }
           ]
         },
@@ -194,6 +259,19 @@
               "type": "minecraft:set_components",
               "components": {
                 "deepcharter:unit_tier": 3
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.scanner_unit"
+                  },
+                  3
+                ]
               }
             }
           ]

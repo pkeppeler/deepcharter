@@ -8,9 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -37,6 +40,18 @@ public final class SurveySlipItem extends Item {
         super(properties);
     }
 
+    /**
+     * The slip's tooltip line, what reading it does (its spec line is too short to say it all), or empty for any other
+     * stack. A tooltip provider is not handed the stack, so the client adds this line from the tooltip event.
+     */
+    public static Optional<Component> tooltip(ItemStack stack) {
+        if (!stack.is(ScannerRegistry.SURVEY_SLIP)) {
+            return Optional.empty();
+        }
+        return Optional.of(Component.translatable("item.deepcharter.survey_slip.tooltip", REACH)
+                .withStyle(ChatFormatting.GRAY));
+    }
+
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (!(player instanceof ServerPlayer reader) || !(level instanceof ServerLevel server)) {
@@ -47,9 +62,20 @@ public final class SurveySlipItem extends Item {
             reader.sendOverlayMessage(Component.translatable("deepcharter.scanner.survey_slip.unreadable"));
             return InteractionResult.FAIL;
         }
-        // From the pod a seated reader rides, as the scanner measures, so the slip's metres are the ruler's.
+        // From the pod a seated reader rides, and along its facing, as the scanner measures, so the slip's metres and
+        // words are the ruler's.
         BlockPos from = reader.getVehicle() instanceof PodEntity pod ? pod.blockPosition() : reader.blockPosition();
-        Optional<BlockPos> found = nearestUnmarked(server, from, SurveyMarks.of(reader));
+        Direction facing = reader.getVehicle() instanceof PodEntity pod ? pod.getDirection() : reader.getDirection();
+        SurveyMarks kept = pruned(
+                server, Versioned.readable(reader, ScannerRegistry.SURVEY_MARKS).orElseThrow());
+        Versioned.modifyOrThrow(reader, ScannerRegistry.SURVEY_MARKS, marks -> kept);
+        if (kept.full()) {
+            // A mark lasts until its find is dug (#1653), so a full scanner refuses the slip rather than drop one.
+            // action-bar: deepcharter.scanner.survey_slip.full
+            reader.sendOverlayMessage(Component.translatable("deepcharter.scanner.survey_slip.full", SurveyMarks.MAX));
+            return InteractionResult.FAIL;
+        }
+        Optional<BlockPos> found = nearestUnmarked(server, from, kept.in(server.dimension()));
         if (found.isEmpty()) {
             // action-bar: deepcharter.scanner.survey_slip.none
             reader.sendOverlayMessage(Component.translatable("deepcharter.scanner.survey_slip.none", REACH));
@@ -58,30 +84,42 @@ public final class SurveySlipItem extends Item {
         BlockPos at = found.get();
         FindKind kind = FindRegistry.kindOf(server.getBlockState(at).getBlock()).orElseThrow();
         Versioned.modifyOrThrow(
-                reader,
-                ScannerRegistry.SURVEY_MARKS,
-                marks -> pruned(server, marks).with(GlobalPos.of(server.dimension(), at)));
+                reader, ScannerRegistry.SURVEY_MARKS, marks -> marks.with(GlobalPos.of(server.dimension(), at)));
         ItemStack stack = reader.getItemInHand(hand);
         stack.consume(1, reader);
-        reader.sendSystemMessage(line(from, at, kind));
+        reader.sendSystemMessage(line(from, facing, at, kind));
         return InteractionResult.SUCCESS;
     }
 
-    /** The line a read slip sends: the kind, how far and which way, as the scanner's ruler reads metres. */
-    public static Component line(BlockPos from, BlockPos at, FindKind kind) {
-        int dx = at.getX() - from.getX();
-        int dz = at.getZ() - from.getZ();
-        int dy = at.getY() - from.getY();
-        String across = Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? "east" : "west") : (dz >= 0 ? "south" : "north");
-        int flat = Math.max(Math.abs(dx), Math.abs(dz));
+    /**
+     * The line a read slip sends: the find's kind, not the find (#1653), and where it lies from {@code from} in the
+     * scanner's own words along {@code facing}: ahead or behind, left or right, up or down, each one left out at 0 m.
+     */
+    public static Component line(BlockPos from, Direction facing, BlockPos at, FindKind kind) {
+        BlockPos d = at.subtract(from);
+        int ahead = d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ();
+        Direction right = facing.getClockWise();
+        int side = d.getX() * right.getStepX() + d.getZ() * right.getStepZ();
+        List<Component> where = new ArrayList<>();
+        if (ahead != 0 || (side == 0 && d.getY() == 0)) {
+            where.add(Component.translatable(
+                    ahead >= 0 ? "screen.deepcharter.scanner_view.ahead" : "screen.deepcharter.scanner_view.behind",
+                    Math.abs(ahead)));
+        }
+        if (side != 0) {
+            where.add(Component.translatable(
+                    side > 0 ? "deepcharter.scanner.survey_slip.right" : "deepcharter.scanner.survey_slip.left",
+                    Math.abs(side)));
+        }
+        if (d.getY() != 0) {
+            where.add(Component.translatable(
+                    d.getY() < 0 ? "screen.deepcharter.scanner_view.down" : "screen.deepcharter.scanner_view.up",
+                    Math.abs(d.getY())));
+        }
         return Component.translatable(
                 "deepcharter.scanner.survey_slip.marked",
                 Component.translatable(kind.nameKey()),
-                flat,
-                Component.translatable("deepcharter.scanner.survey_slip." + across),
-                Math.abs(dy),
-                Component.translatable(
-                        dy <= 0 ? "deepcharter.scanner.survey_slip.down" : "deepcharter.scanner.survey_slip.up"));
+                ComponentUtils.formatList(where, Component.literal(", ")));
     }
 
     /**

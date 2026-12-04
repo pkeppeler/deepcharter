@@ -448,7 +448,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                             look.podStatusMargin(),
                             widest,
                             lines.size() * pitch - look.podStatusLineGap()));
-            ScanArea area = ScanSlice.scan(level, pod).orElseThrow().area();
+            ScanArea area = ScanSlice.scan(level, pod, Set.of()).orElseThrow().area();
             int cell = ScannerHud.cellSize(width, height, area);
             int left = ScannerHud.cellLeft(width, height, area, -area.halfWidth());
             int bottom = ScannerHud.cellTop(width, height, area, -area.down()) + cell;

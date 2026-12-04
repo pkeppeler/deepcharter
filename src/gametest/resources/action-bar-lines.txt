@@ -181,6 +181,8 @@ message.deepcharter.outpost.unreadable
 # Part fitting
 message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator | 6
 message.deepcharter.upgrade.fitting.refusal.*  @item.deepcharter.part_locator
+message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
+message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3
 
 # Terminals: their refusals, and the lines their actions send
 deepcharter.terminal.refusal.*
@@ -246,5 +248,6 @@ deepcharter.market.sold_finds_skipped  9999 | 99 | 999999 | 3
 deepcharter.market.sold_skipped  9999 | 999999 | 3
 deepcharter.market.withdrawn  64 | @item.deepcharter.einsteinium
 # Survey slips (#1653)
+deepcharter.scanner.survey_slip.full  16
 deepcharter.scanner.survey_slip.none  64
 deepcharter.scanner.survey_slip.unreadable

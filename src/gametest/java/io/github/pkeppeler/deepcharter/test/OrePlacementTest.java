@@ -41,6 +41,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,7 +113,7 @@ public class OrePlacementTest {
      * Blocks counted in one zone: every block of its rows, and the ones its fill decided (the layer's rock, our ore,
      * our hazards and lava sources) with what each of those is.
      */
-    private record Census(int blocks, int candidates, Map<Block, Integer> found) {
+    private record Census(int blocks, int candidates, Map<Block, Integer> found, List<String> mislayered) {
         int of(Block block) {
             return found.getOrDefault(block, 0);
         }
@@ -314,8 +315,12 @@ public class OrePlacementTest {
                         SIDE * SIDE,
                         String.join(", ", few));
             }
-            if (!MISLAYERED_CRATES.isEmpty()) {
-                throw failure(helper, "deep crates name another layer than their own at %s", MISLAYERED_CRATES);
+            List<String> mislayered = Arrays.stream(sample)
+                    .flatMap(census -> census.mislayered().stream())
+                    .distinct()
+                    .toList();
+            if (!mislayered.isEmpty()) {
+                throw failure(helper, "deep crates name another layer than their own at %s", mislayered);
             }
             helper.succeed();
         });
@@ -1049,6 +1054,11 @@ public class OrePlacementTest {
         Census[] result = new Census[ZONE_NAMES.length];
         int[][] blocks = new int[SAMPLED_LAYERS][Zones.COUNT];
         int[][] candidates = new int[SAMPLED_LAYERS][Zones.COUNT];
+        // Deep crates (#1653) whose state names another layer than the one they stand in, by layer: none should.
+        List<List<String>> mislayered = new ArrayList<>();
+        for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
+            mislayered.add(new ArrayList<>());
+        }
         int[] next = {0};
         long[] start = {0};
         FarChunks.whenBlocksLoaded(helper, chunks, () -> {
@@ -1057,7 +1067,14 @@ public class OrePlacementTest {
                     .thenWaitUntil(() -> {
                         At at = chunks.get(next[0]);
                         int layer = next[0] / (SIDE * SIDE);
-                        countChunk(rows[layer], layer + 1, at, blocks[layer], candidates[layer], found.get(layer));
+                        countChunk(
+                                rows[layer],
+                                layer + 1,
+                                at,
+                                blocks[layer],
+                                candidates[layer],
+                                found.get(layer),
+                                mislayered.get(layer));
                         if (++next[0] < chunks.size()) {
                             throw helper.assertionException("counted %s of %s chunks", next[0], chunks.size());
                         }
@@ -1072,7 +1089,10 @@ public class OrePlacementTest {
                             for (int index = 0; index < Zones.COUNT; index++) {
                                 // Zone 0 of a layer is its top third.
                                 result[layer * Zones.COUNT + index] = new Census(
-                                        blocks[layer][index], candidates[layer][index], found.get(layer)[index]);
+                                        blocks[layer][index],
+                                        candidates[layer][index],
+                                        found.get(layer)[index],
+                                        List.copyOf(mislayered.get(layer)));
                             }
                         }
                         then.accept(result);
@@ -1080,11 +1100,14 @@ public class OrePlacementTest {
         });
     }
 
-    /** Deep crates (#1653) whose state names another layer than the one they stand in: none should. */
-    private static final List<String> MISLAYERED_CRATES = new ArrayList<>();
-
     private static void countChunk(
-            Rows rows, int layer, FarChunks.At at, int[] blocks, int[] candidates, Map<Block, Integer>[] found) {
+            Rows rows,
+            int layer,
+            FarChunks.At at,
+            int[] blocks,
+            int[] candidates,
+            Map<Block, Integer>[] found,
+            List<String> mislayered) {
         ServerLevel level = rows.level();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = at.chunkX() << 4; x < (at.chunkX() << 4) + 16; x++) {
@@ -1094,7 +1117,7 @@ public class OrePlacementTest {
                     int zone = Zones.index(rows.minY(), rows.height(), y);
                     blocks[zone]++;
                     if (state.is(LayerBlocks.CAVE_CRATE) && state.getValue(CaveCrateBlock.LAYER) != layer) {
-                        MISLAYERED_CRATES.add(pos.toShortString());
+                        mislayered.add(pos.toShortString());
                     }
                     if (isCandidate(state)) {
                         candidates[zone]++;
