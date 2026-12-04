@@ -182,7 +182,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             return;
         }
         UpgradeView.Pod pod = shownPod.get();
-        if (!TrackOffer.of(pod, selected).takes()) {
+        if (pod.tug() && !TrackOffer.of(pod, selected).takes()) {
             // A rescue tug takes a fuel tank only (#1627): its screen opens on the tank.
             selected = ComponentTrack.FUEL_TANK;
         }
@@ -205,8 +205,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             label,
                             pressed -> select(track))
                     .marked(track == selected)));
-            // It is dimmed too: it can never be chosen.
-            trackButton.active = TrackOffer.of(pod, track).takes();
+            // On a tug it is dimmed too: it can never be chosen. Elsewhere a track the pod cannot take (the passive
+            // listener on a Mole, #1028) can be chosen, so its column says why and offers nothing.
+            trackButton.active = TrackOffer.of(pod, track).takes() || !pod.tug();
         }
         TrackOffer offer = TrackOffer.of(pod, selected);
         Column column = column(offer, tierWidth);

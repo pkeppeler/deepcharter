@@ -75,16 +75,13 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                             && ClientChecks.buttons(screen).size() > screen.visibleTracks());
 
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (!Chassis.MOLE.takes(track)) {
-                    // Its button is dimmed and cannot be chosen (the passive listener needs a navigator seat, #1028);
-                    // the Prospector below lays it out.
-                    continue;
-                }
                 context.runOnClient(client -> UpgradeShown.reveal(screen, track));
                 String name = context.computeOnClient(
                         client -> Component.translatable("deepcharter.upgrade.track." + track.id())
                                 .getString());
-                context.clickScreenButton(name + "  T0");
+                // A track the Mole cannot take (the passive listener, #1028) reads "NAME  --" and still opens its
+                // column, which says why.
+                context.clickScreenButton(name + (Chassis.MOLE.takes(track) ? "  T0" : "  --"));
                 ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(screen, track));
                 context.runOnClient(client -> checkLayout(screen, track));
                 context.runOnClient(client -> screen.resize(NARROW, HEIGHT));

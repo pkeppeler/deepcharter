@@ -392,7 +392,7 @@ public class UpgradeOfferTest {
             throw failure(helper, "a Prospector is offered tier 1 of the listener for sale, got %s", prospector.rows());
         }
         String line = prospector.nextLine().orElseThrow().getString();
-        String expected = "TIER 1  HEARS MOVEMENT WITHIN " + ListeningTuning.DEFAULT.rangeBlocks() + " M";
+        String expected = "TIER 1  HEARS FAST MOVERS WITHIN " + ListeningTuning.DEFAULT.rangeBlocks() + " M";
         if (!line.equals(expected)) {
             throw failure(helper, "the listener's line should read '%s', got '%s'", expected, line);
         }

@@ -15,7 +15,11 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.SonarEcho;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
+import io.github.pkeppeler.deepcharter.pod.SonarKind;
+import io.github.pkeppeler.deepcharter.pod.SonarPing;
+import io.github.pkeppeler.deepcharter.pod.SonarTags;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
 import io.github.pkeppeler.deepcharter.test.support.DrifterArenas;
 import io.github.pkeppeler.deepcharter.test.support.DrifterArenas.Arena;
@@ -350,6 +354,28 @@ public class PodListeningTest {
                         heardAt[0] = helper.getTick();
                         heardFrom[0] = contact.get().distanceBlocks();
                         podYWhenHeard[0] = pod.getY();
+                        // What a ping makes of the same Drifter: an empty cave at its block, never a mover. The
+                        // collection is the ping's own, read before its cap so the room's caves cannot crowd it out.
+                        List<SonarEcho> pinged = new ArrayList<>();
+                        SonarEvents.COLLECT
+                                .invoker()
+                                .collect(
+                                        new SonarPing(
+                                                pod,
+                                                level,
+                                                pod.position(),
+                                                SonarTuning.DEFAULT.rangeBlocks(),
+                                                SonarTuning.DEFAULT.noiseBlocks()),
+                                        (kind, pos) -> pinged.add(new SonarEcho(kind, pos)));
+                        expect(
+                                helper,
+                                pinged.contains(new SonarEcho(SonarKind.CAVE, bladder.blockPosition()))
+                                        && !pinged.contains(new SonarEcho(SonarKind.MOVED, bladder.blockPosition())),
+                                "a ping should read the drifting Drifter as an empty cave at %s, it read %s",
+                                bladder.blockPosition(),
+                                pinged.stream()
+                                        .filter(echo -> echo.pos().equals(bladder.blockPosition()))
+                                        .toList());
                         expect(
                                 helper,
                                 contact.get().type() == CreatureRegistry.DRIFTER,
@@ -409,6 +435,23 @@ public class PodListeningTest {
             drifter[0] = arena.drifter(arena.at(-5.5, 10, -5.5));
             startedAt[0] = helper.getTick();
         });
+    }
+
+    /**
+     * What the listener hears is the shipped sonar tags' (CREATURES.md section 2): the Drifter (an empty cave to a
+     * ping) and the Tally (a Company machine) are heard when they move, and the Retained, hollow, never is. Listeners
+     * and the Hush have no entity yet, so they are not here.
+     */
+    @GameTest
+    public void theShippedCreaturesAreHeardAndTheHollowIsNot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Entity drifter = TestEntities.create(CreatureRegistry.DRIFTER, level);
+        Entity tally = TestEntities.create(CreatureRegistry.TALLY, level);
+        Entity retained = TestEntities.create(CreatureRegistry.LAMPLESS_FIGURE, level);
+        expect(helper, SonarTags.isHeard(drifter), "a Drifter is heard when it moves");
+        expect(helper, SonarTags.isHeard(tally), "a Tally is heard when it moves");
+        expect(helper, !SonarTags.isHeard(retained), "a Retained is hollow: the listener never hears it");
+        helper.succeed();
     }
 
     /** A pod whose listening state is of another version hears nothing and never throws, on the read or on the tick. */

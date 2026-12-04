@@ -76,10 +76,11 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
     }
 
     /**
-     * True when the chassis has a navigator's seat, its second ({@link PodSeat#NAVIGATOR}): a Prospector, not a Mole.
+     * True when the chassis has a navigator's seat: seats are taken in {@link PodSeat} order, so it has one when its
+     * seats reach past {@link PodSeat#NAVIGATOR}'s place. A Prospector, not a Mole.
      */
     public boolean hasNavigatorSeat() {
-        return seats >= 2;
+        return seats > PodSeat.NAVIGATOR.ordinal();
     }
 
     /**

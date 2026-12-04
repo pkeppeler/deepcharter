@@ -29,5 +29,5 @@
   "screen.deepcharter.pod.offhand": "Offhand: %s over a pack slot swaps it here",
   "screen.deepcharter.pod.condition.capped": "Tier %s fitted, works as tier %s: this chassis' best",
   "screen.deepcharter.pod.condition.capped_lift": "Lifts %s in this pod",
-  "deepcharter.pod.screen.refusal.sold_part": "A %s is bought and fitted at the upgrade terminal"
+  "deepcharter.pod.screen.refusal.sold_part": "%s: bought and fitted at the upgrade terminal"
 }

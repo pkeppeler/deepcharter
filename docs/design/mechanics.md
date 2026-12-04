@@ -2542,7 +2542,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 - **Cadence and caps.** A *source* is a drilling pod with a person aboard, **once however many sit in it**, plus one for the people on foot who make a noise, together, however many they are. Each source looks every 5 seconds and places a drifter at the chance of its zone: top 0.25 a minute, middle 0.33, bottom 0.5. One source may have 1 alive in its zone (2 under the alarm), so two pods hold two; the zone holds at most **2, 3 and 4** (top, middle, bottom), whatever the sources. No packs, no farming (a kill pays nothing and raises the alarm), no experience, no loot.
 - **Forms (#1204).** Each placement draws one of three forms, a jellyfish, a spore sac or a chain, by weight (equal thirds, `DrifterTuning.Spawn.variantWeights`) from the same seeded source of chance as the place, rolled after it, so the weights never move where a drifter appears (the roll takes one draw, so later rolls in the same tick do shift). The form is synced and changes only the look; the hitbox, the gas and every number above are the same for all three until the sizes follow the drawn bodies (#1203).
 - **The game's switches.** The mod places drifters itself, so it honours `spawn_mobs` and Peaceful: nothing is placed while the rule is off or on Peaceful, and a drifter on Peaceful removes itself. A place is in the source's own zone and in the world's bounds.
-- **Sonar.** Sonar does not exist yet. The entity type tag `deepcharter:sonar_echo/empty_cave` names the drifter as the thing sonar reads as empty cave; the sonar work (#924) reads the tag.
+- **Sonar.** (Superseded, #1028: the drifter is in `sonar_cave`, which the sonar reads, and the old tag is gone.) Sonar does not exist yet. The entity type tag `deepcharter:sonar_echo/empty_cave` names the drifter as the thing sonar reads as empty cave; the sonar work (#924) reads the tag.
 
 **Counterplay, on the ladder.**
 1. **By hand: stop.** Stop drilling and the drifter loses the noise, drifts on, and bursts at nothing. A pilot who stops for a few seconds costs the run a few seconds. A person stands still or sneaks.
@@ -3301,17 +3301,17 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.
 
-**The part.** A pod part on its own track, the passive listener (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  LISTENING 12 m`, and a faint ring in the heard colour marks the 12 blocks.
+**The part.** A pod part on its own track, the passive listener (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  LISTENING 12 m` (or `SONAR  LISTENING OFF: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the listener's 12 blocks, is drawn in the heard colour while it hears.
 
 **What it hears, and what it does not.**
 - What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the listener hears the one that is coming.
 - Nothing that stands still, and nothing hollow (the Retained, masks): Moloch's things are as silent to it as to a ping.
 - No ore, gas or caves: that is still the ping's.
-- It is silent. It costs no power, plays no sound and fires no `SonarEvents.PINGED`, so nothing that answers a ping answers it.
+- It is silent. It costs no fuel (it needs the pod powered, and says OFF: NO POWER on the scope when it is not), plays no sound and fires no `SonarEvents.PINGED`, so nothing that answers a ping answers it.
 
-**Who it is for.** The navigator: the part needs a navigator seat, so the terminal refuses it for a Mole and says why, and a Prospector takes it. A Mole's slot for it in the pod screen names the terminal.
+**Who it is for (A).** The navigator: the part needs a navigator seat (ADR 0145), so the terminal refuses it for a Mole and says why, and a Prospector takes it. A Mole's slot for it in the pod screen names the terminal.
 
-**A shop part (user decision, 2026-12-04, on #1028).** Passive listening is core counterplay, so it is a normal layer 3 shop part, not a find reward, and the one track whose tier 1 is bought, not crafted (ADR 0053 amended). It has no crafted unit. The price is held by `EconomyAffordabilityTest` to 1 to 2 layer 2 runs of a Prospector with tier 3 parts, the pod that has the seat: a layer 3 price, bought on reaching layer 3, not saved for.
+**A shop part (user decision, 2026-12-04, on #1028).** Passive listening is core counterplay, so it is a normal layer 3 shop part, not a find reward, and the one track whose tier 1 is bought, not crafted ([ADR 0145](../adr/0145-the-passive-listener-is-the-one-part-whose-tier-1-is-sold-and-it-needs-a-navigator-seat.md), which partly supersedes ADR 0053). It has no crafted unit. The price is held by `EconomyAffordabilityTest` to 1 to 2 layer 2 runs of a Prospector with tier 3 parts, the pod that has the seat: a layer 3 price, bought on reaching layer 3, not saved for.
 
 **Ladder.**
 1. By hand: ping, and pay for what you see in who comes.
@@ -3320,15 +3320,15 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Trade-offs.** The price, and a part that shows less than a ping: no kind on the scope, no ore, nothing still, and half the reach (12 blocks against 24). It never replaces the ping; it tells the navigator when not to ping.
 
-**Pacing, in player units.** Asserted in `PodListeningTest` (server) and `PodListeningClientTest` (the scope). *Measured*: read off the running game. *Modelled*: worked out, not run.
+**Pacing, in player units.** Asserted in `PodListeningTest` (server) and `PodListeningClientTest` (the scope). The handbook's Staying Safe chapter names the part and where it is sold. *Measured*: read off the running game. *Modelled*: worked out, not run.
 
 | Row | Value | |
 |---|---|---|
 | How far it hears | a mover 10.00 and 11.66 blocks out is heard, 12.21 is not; a still one and a hollow one that moves are not | measured |
 | How soon | within one listen, half a second, of a mover coming in range, or of power coming back | measured |
 | The hold | a contact that stopped was dropped 2.0 s later | measured |
-| What it costs to run | no fuel, no ping | measured |
-| A Drifter drawn by the drill, from 15 blocks | heard 11.7 blocks out, by its kind; it reached the hull 24.7 s later, of a Prospector drilling down that bored 18 blocks in that time | measured (one Drifter, one Prospector, a stone bore) |
+| What it costs to run | no fuel, no ping; it needs the pod powered | measured |
+| A Drifter drawn by the drill, from 15 blocks | heard 11.7 blocks out (its contact carries its type for #1878; the scope shows no kind), and a ping at that moment read it as an empty cave; it reached the hull 24.7 s later, of a Prospector drilling down that bored 18 blocks in that time | measured (one Drifter, one Prospector, a stone bore) |
 | The same Drifter, at a pod that has stopped | about 6 s from 11.7 blocks to the hull, at its drawn 1.6 blocks a second over the 9 or so blocks to the hull's side | modelled |
 | A walker at a player's walking pace (4.3 blocks a second) | under 3 s from 12 blocks to the hull | modelled |
 | Price | $2,500: 1.45 layer 2 runs of a Prospector with tier 3 parts ($1,725 a run), in a band of 1 to 2; the heat shield's tier 3 and the suit tracks' tier 3, the other Prospector buys for layer 3, cost the same | measured (`EconomyAffordabilityTest`, from `EarlyRunModel`) |

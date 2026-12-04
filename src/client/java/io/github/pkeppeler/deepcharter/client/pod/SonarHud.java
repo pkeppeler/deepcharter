@@ -54,11 +54,36 @@ public final class SonarHud {
         HudKeepClear.register(SonarHud::keepClear);
     }
 
-    /** The title: "SONAR", or with a listener fitted what it hears and how far. */
-    private static Component title(boolean listening) {
-        return listening
-                ? Component.translatable("deepcharter.pod.sonar.title_listening", ListeningTuning.DEFAULT.rangeBlocks())
-                : Component.translatable("deepcharter.pod.sonar.title");
+    /** The pod's passive listener as the scope shows it (#1028), read once a frame. */
+    private enum Listener {
+        /** No listener fitted: the scope is the ping's alone. */
+        NONE,
+        /** Fitted and powered: it hears. */
+        ON,
+        /** Fitted, but the pod had no power at its last listen, so it hears nothing: the scope says so. */
+        OFF;
+
+        static Listener of(PodEntity pod) {
+            if (!PodListening.fitted(pod)) {
+                return NONE;
+            }
+            return PodListening.powered(pod) ? ON : OFF;
+        }
+    }
+
+    /** The title: "SONAR", or with a listener fitted how far it hears, or that it is off for want of power. */
+    private static Component title(Listener listener) {
+        return switch (listener) {
+            case NONE -> Component.translatable("deepcharter.pod.sonar.title");
+            case ON ->
+                Component.translatable("deepcharter.pod.sonar.title_listening", ListeningTuning.DEFAULT.rangeBlocks());
+            case OFF -> Component.translatable("deepcharter.pod.sonar.title_listening_off");
+        };
+    }
+
+    /** The legend line under the hint while a listener is fitted: what its diamonds are. */
+    private static Component legend() {
+        return Component.translatable("deepcharter.pod.sonar.legend_heard");
     }
 
     private static Component hint() {
@@ -78,20 +103,26 @@ public final class SonarHud {
         int hintTop() {
             return barTop() + BAR_HEIGHT + LINE_GAP;
         }
+
+        int legendTop(Font font) {
+            return hintTop() + font.lineHeight + LINE_GAP;
+        }
     }
 
     /**
      * The box of everything the scope draws: its frame, the title over it, the charge bar and the hint under it, as wide as the widest of
      * them. What is drawn and what is kept clear are this one box.
      */
-    private static HudKeepClear.Rect box(Font font, SonarLook look, int guiHeight, boolean listening) {
+    private static HudKeepClear.Rect box(Font font, SonarLook look, int guiHeight, Listener listener) {
         Scope scope = Scope.of(look, guiHeight);
         int left = scope.left() - 1;
         int top = scope.top() - TITLE_GAP;
-        int right = Math.max(
-                scope.left() + scope.side() + 1,
-                scope.left() + Math.max(font.width(title(listening)), font.width(hint())));
-        int bottom = scope.hintTop() + font.lineHeight;
+        int widest = Math.max(font.width(title(listener)), font.width(hint()));
+        if (listener != Listener.NONE) {
+            widest = Math.max(widest, font.width(legend()));
+        }
+        int right = Math.max(scope.left() + scope.side() + 1, scope.left() + widest);
+        int bottom = (listener == Listener.NONE ? scope.hintTop() : scope.legendTop(font)) + font.lineHeight;
         return new HudKeepClear.Rect("sonar scope", left, top, right - left, bottom - top);
     }
 
@@ -102,7 +133,7 @@ public final class SonarHud {
                     client.font,
                     SonarLook.current(),
                     guiHeight,
-                    PodListening.fitted(frame.get().pod())));
+                    Listener.of(frame.get().pod())));
         }
     }
 
@@ -156,17 +187,17 @@ public final class SonarHud {
 
         graphics.fill(left - 1, top - 1, left + side + 1, top + side + 1, look.frameColor());
         graphics.fill(left, top, left + side, top + side, look.backgroundColor());
-        rings(graphics, look, cx, cy, radius);
-        boolean listening = PodListening.fitted(pod);
-        if (listening) {
-            ring(
-                    graphics,
-                    Colors.withAlpha(look.heardColor(), look.minAlpha()),
-                    cx,
-                    cy,
-                    radius * ListeningTuning.DEFAULT.rangeBlocks() / SonarTuning.DEFAULT.rangeBlocks());
+        Listener listener = Listener.of(pod);
+        // The listener's reach, in the heard colour while it hears. At the half range it is that ring, recoloured, so
+        // two rings never draw over each other.
+        int listenRing = radius * ListeningTuning.DEFAULT.rangeBlocks() / SonarTuning.DEFAULT.rangeBlocks();
+        int listenColour = Colors.withAlpha(look.heardColor(), look.minAlpha());
+        boolean halfIsListen = listener == Listener.ON && listenRing == radius / 2;
+        rings(graphics, look, cx, cy, radius, halfIsListen ? listenColour : look.ringColor());
+        if (listener == Listener.ON && !halfIsListen) {
+            ring(graphics, listenColour, cx, cy, listenRing);
         }
-        graphics.text(client.font, title(listening), left, top - TITLE_GAP, look.titleColor());
+        graphics.text(client.font, title(listener), left, top - TITLE_GAP, look.titleColor());
 
         int alpha = look.minAlpha() + Math.round((255 - look.minAlpha()) * state.strength(now));
         for (SonarEcho echo : state.shown(now)) {
@@ -202,6 +233,9 @@ public final class SonarHud {
         graphics.fill(
                 left, barTop, left + Math.round(side * state.charged(now)), barTop + BAR_HEIGHT, look.chargeColor());
         graphics.text(client.font, hint(), left, scope.hintTop(), look.hintColor());
+        if (listener != Listener.NONE) {
+            graphics.text(client.font, legend(), left, scope.legendTop(client.font), look.heardColor());
+        }
     }
 
     private static Optional<SonarScope.Dot> project(PodEntity pod, BlockPos pos, int radius) {
@@ -240,13 +274,16 @@ public final class SonarHud {
         });
     }
 
-    /** Rings at half and the whole range, and the cross through the pod. A ring is a run of single pixels, so no texture is needed. */
-    private static void rings(GuiGraphicsExtractor graphics, SonarLook look, int cx, int cy, int radius) {
+    /**
+     * Rings at half and the whole range, the half one in {@code halfColour}, and the cross through the pod. A ring is a
+     * run of single pixels, so no texture is needed.
+     */
+    private static void rings(
+            GuiGraphicsExtractor graphics, SonarLook look, int cx, int cy, int radius, int halfColour) {
         graphics.fill(cx - radius, cy, cx + radius + 1, cy + 1, look.ringColor());
         graphics.fill(cx, cy - radius, cx + 1, cy + radius + 1, look.ringColor());
-        for (int ring : new int[] {radius / 2, radius}) {
-            ring(graphics, look.ringColor(), cx, cy, ring);
-        }
+        ring(graphics, halfColour, cx, cy, radius / 2);
+        ring(graphics, look.ringColor(), cx, cy, radius);
     }
 
     private static void ring(GuiGraphicsExtractor graphics, int colour, int cx, int cy, int radius) {

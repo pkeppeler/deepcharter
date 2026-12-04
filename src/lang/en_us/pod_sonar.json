@@ -15,5 +15,7 @@
   "deepcharter.pod.sonar.kind.gas": "GAS",
   "deepcharter.pod.sonar.kind.cave": "CAVE",
   "deepcharter.pod.sonar.kind.moved": "MOVED",
-  "deepcharter.pod.sonar.title_listening": "SONAR  LISTENING %s m"
+  "deepcharter.pod.sonar.title_listening": "SONAR  LISTENING %s m",
+  "deepcharter.pod.sonar.title_listening_off": "SONAR  LISTENING OFF: NO POWER",
+  "deepcharter.pod.sonar.legend_heard": "Diamonds: heard moving"
 }

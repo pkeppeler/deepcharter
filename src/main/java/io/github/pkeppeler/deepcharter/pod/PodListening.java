@@ -40,12 +40,18 @@ public final class PodListening {
     /**
      * What the pod's listener hears now.
      *
-     * @param heard the contacts, nearest first, each held {@link ListeningTuning#holdTicks()} after it was last heard
+     * @param powered false when the last listen found the pod without power, so the scope can say the listener is off
+     *                rather than that nothing moves; true for a pod not yet listened to, so boarding shows no false OFF
+     * @param heard   the contacts, nearest first, each held {@link ListeningTuning#holdTicks()} after it was last heard
      */
-    public record State(List<HeardContact> heard) {
-        public static final State EMPTY = new State(List.of());
-        public static final StreamCodec<ByteBuf, State> STREAM =
-                HeardContact.STREAM.apply(ByteBufCodecs.list()).map(State::new, State::heard);
+    public record State(boolean powered, List<HeardContact> heard) {
+        public static final State EMPTY = new State(true, List.of());
+        public static final StreamCodec<ByteBuf, State> STREAM = StreamCodec.composite(
+                ByteBufCodecs.BOOL,
+                State::powered,
+                HeardContact.STREAM.apply(ByteBufCodecs.list()),
+                State::heard,
+                State::new);
 
         public State {
             heard = List.copyOf(heard);
@@ -73,6 +79,14 @@ public final class PodListening {
     }
 
     /**
+     * Whether the pod's listener had power at its last listen. Both sides, from the synced state; true when it cannot
+     * be read, which {@link #heard} then shows as nothing heard.
+     */
+    public static boolean powered(PodEntity pod) {
+        return Versioned.readable(pod, STATE).map(State::powered).orElse(true);
+    }
+
+    /**
      * What the pod's listener hears now, nearest first: empty without a working listener, without power, and when the
      * state cannot be read (logged once). Never throws. Works on both sides, from the synced state.
      */
@@ -90,11 +104,11 @@ public final class PodListening {
         if (read.isEmpty() || Math.floorMod(now + pod.getId(), ListeningTuning.DEFAULT.intervalTicks()) != 0) {
             return;
         }
+        boolean powered = PodEvents.isPowered(pod);
         List<HeardContact> before = read.get().heard();
-        List<HeardContact> after =
-                fitted(pod) && PodEvents.isPowered(pod) ? listen(pod, level, before, now) : List.of();
-        if (!after.equals(before)) {
-            pod.setAttached(STATE, Versioned.of(new State(after)));
+        State after = new State(powered, fitted(pod) && powered ? listen(pod, level, before, now) : List.of());
+        if (!after.equals(read.get())) {
+            pod.setAttached(STATE, Versioned.of(after));
         }
     }
 

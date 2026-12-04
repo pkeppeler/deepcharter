@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.pod.SonarScope;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.pod.HeardContact;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.SonarTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -39,7 +40,7 @@ import org.jspecify.annotations.Nullable;
  * Client GameTest on a real dedicated server (#1028): the real client rides a Prospector as its navigator, the pod has
  * a passive listener, and a creature moves 6 blocks ahead of it with no ping. The navigator's scope draws the contact
  * the listener hears as a hollow diamond in the heard colour, at the pixel {@link SonarScope} projects it to, and the
- * scope's title says the listener is on.
+ * scope's title says the listener is on. With the pod's power cut, it hears nothing and the client knows it is off.
  */
 public class PodListeningClientTest implements FabricClientGameTest {
     /** The room the mover walks in: wider than the sonar test's cab, so it never meets a wall. */
@@ -58,7 +59,11 @@ public class PodListeningClientTest implements FabricClientGameTest {
      */
     private static final AtomicReference<@Nullable Entity> MOVER = new AtomicReference<>();
 
+    /** Set while the test cuts the pod's power; an IS_POWERED listener cannot be removed, so it reads this. */
+    private static volatile boolean unpowered;
+
     static {
+        PodEvents.IS_POWERED.register(pod -> !unpowered);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             Entity mover = MOVER.get();
             if (mover != null && !mover.isRemoved()) {
@@ -150,7 +155,19 @@ public class PodListeningClientTest implements FabricClientGameTest {
                             "the heard contact should be drawn in the heard colour %06X at pixel (%d, %d), it is %06X"
                                     .formatted(expected & 0xFFFFFF, at[0], at[1], drawn & 0xFFFFFF));
                 }
+                // Power cut: the listener hears nothing, and the scope says it is off rather than that nothing moves.
+                unpowered = true;
+                ClientWait.until(
+                        context,
+                        "the listener off, for want of power, on the navigator's client",
+                        client -> client.player != null
+                                && client.player.getVehicle() instanceof PodEntity pod
+                                && !PodListening.powered(pod)
+                                && PodListening.heard(pod).isEmpty());
+                context.runOnClient(client -> client.gui.toastManager().clear());
+                context.takeScreenshot("listening-off");
             } finally {
+                unpowered = false;
                 MOVER.set(null);
             }
         }
