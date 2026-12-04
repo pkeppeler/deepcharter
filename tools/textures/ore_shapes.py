@@ -146,9 +146,9 @@ def line(x0, y0, x1, y1):
     return pts
 
 
-def spaced(rng, n, mindist, m=2, tries=400):
+def spaced(rng, n, mindist, m):
     pts = []
-    for _ in range(tries):
+    for _ in range(400):
         if len(pts) == n:
             break
         p = (rng.randint(m, N - 1 - m), rng.randint(m, N - 1 - m))
@@ -158,7 +158,7 @@ def spaced(rng, n, mindist, m=2, tries=400):
 
 
 
-def flecks(t, v):  # Ironium: matte steel specks, a few with rust
+def flecks(t, _v):  # Ironium: matte steel specks, a few with rust
     rng = t.rng
     for i, (x, y) in enumerate(spaced(rng, 6, 3.6, 2)):
         shape = rng.choice([[(0, 0), (1, 0)], [(0, 0), (0, 1)], [(0, 0)], [(0, 0), (1, 0), (0, 1)]])
@@ -170,7 +170,7 @@ def flecks(t, v):  # Ironium: matte steel specks, a few with rust
         t.outline(m, tl=False)
 
 
-def beads(t, v):  # Bronzium: two round domes, one dull shine
+def beads(t, _v):  # Bronzium: two round domes, one dull shine
     rng = t.rng
     for k, (x, y) in enumerate(spaced(rng, 2, 6.0, 3)):
         m = disc(x + 0.5, y + 0.5, 1.6)
@@ -204,7 +204,7 @@ def wire(t, v):  # Silverium: a thin level wire that runs off both edges, with t
         t.outline(m)
 
 
-def nugget(t, v):  # Goldium: one big pan nugget and a small one
+def nugget(t, _v):  # Goldium: one big pan nugget and a small one
     rng = t.rng
     cx, cy = rng.choice([(7, 8), (8, 7), (7, 7), (8, 8)])
     m = disc(cx, cy, 3.2, 2.6) | disc(cx + rng.choice((-2.5, 2.5)), cy + 1.2, 2.0) | disc(cx + 1, cy - 2, 1.6)
@@ -218,7 +218,7 @@ def nugget(t, v):  # Goldium: one big pan nugget and a small one
     t.outline(s)
 
 
-def bars(t, v):  # Platinium: two level bands, the upper one off both edges
+def bars(t, _v):  # Platinium: two level bands, the upper one off both edges
     rng = t.rng
     tops = rng.choice([(4, 10), (3, 9), (5, 10), (4, 9)])
     for k, y0 in enumerate(tops):
@@ -296,7 +296,7 @@ def prisms(t, v):  # Einsteinium: hexagonal prisms standing in a socket, a small
         t.outline(set(cells))
 
 
-def botryoid(t, v):  # Fermium: a bunch of glossy bubbles
+def botryoid(t, _v):  # Fermium: a bunch of glossy bubbles
     rng = t.rng
     cx, cy = rng.choice([(7.5, 7.5), (8, 7), (7, 8), (8, 8)])
     blobs = []
@@ -316,7 +316,7 @@ def botryoid(t, v):  # Fermium: a bunch of glossy bubbles
     t.outline(union)
 
 
-def star(t, v):  # Mendelevium: a burst of needles from a dark centre
+def star(t, _v):  # Mendelevium: a burst of needles from a dark centre
     rng = t.rng
     cx, cy = rng.choice([(7, 7), (8, 8), (7, 8), (8, 7)])
     n = 9

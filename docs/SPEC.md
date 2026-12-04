@@ -61,13 +61,13 @@ About 8 story layers, roughly 6–8 hours each: a 60+ hour campaign, finale at t
 
 | # | Name | Theme |
 |---|------|-------|
-| 1 | The Claim | Dirt and stone, first ores (Ironium, Bronzium, Silverium, Goldium), previous miners' abandoned shafts. Teaches the loop. |
-| 2 | The Old Workings | Collapsed colony mine levels, rails, salvageable pod wrecks (including the Prospector wreck), first garbled transmissions, something moving in the dark. |
-| 3 | Fungal Hollows | Huge caverns of glowing fungi (natural light), spore-gas hazards, first real on-foot exploration. |
-| 4 | The Drowned Deep | Flooded caverns and pressure (a Subnautica nod). The pod needs seals. The lost miners' story plays out here. |
-| 5 | The Lattice | Crystal and geode, emerald and ruby. Sound resonance attracts things; scanner interference. |
-| 6 | The Magma Belt | Lava rivers and heat; the radiator becomes vital. The employer starts saying "turn back". |
-| 7 | The Ossuary | Colossal bones and ancient structures, things that aren't fossils. "THE EYES." |
+| 1 | The Claim | Dirt and stone, first ores (Ironium, Bronzium, Silverium, Goldium, Platinium), previous miners' abandoned shafts. Teaches the loop. |
+| 2 | The Old Workings | Collapsed colony mine levels, rails, salvageable pod wrecks (including the Prospector wreck), first garbled transmissions, something moving in the dark. Ores: Cobaltium, Einsteinium, Cicatrium. |
+| 3 | Fungal Hollows | Huge caverns of glowing fungi (natural light), spore-gas hazards, first real on-foot exploration. Ores: Fermium, Mendelevium. |
+| 4 | The Drowned Deep | Flooded caverns and pressure (a Subnautica nod). The pod needs seals. The lost miners' story plays out here. Ores: Nobelium, Lawrencium. |
+| 5 | The Lattice | Crystal and geode, emerald and ruby. Sound resonance attracts things; scanner interference. Ores: Emerald, Ruby. |
+| 6 | The Magma Belt | Lava rivers and heat; the radiator becomes vital. The employer starts saying "turn back". Ores: Rutherfordium, Dubnium. |
+| 7 | The Ossuary | Colossal bones and ancient structures, things that aren't fossils. "THE EYES." Ores: Seaborgium, Amazonite (the jackpot). |
 | 8 | The Furnace | Head Office, the employer's true factories; the reveal; the final boss and the choice. |
 
 ### Ramp
@@ -110,7 +110,7 @@ After the bootstrap, progression is money: sell ore at terminals, buy pod upgrad
 
 - **Ore:** a physical, heavy, non-stacking item. Carrying it on foot slows you sharply, so the pod is the hauler. Ore can be stored, handed over and sold at terminals.
 - **Cargo:** the cargo bay has a set number of slots. Weight reduces lift; too heavy to take off means dumping ore.
-- **Ore names:** original-style (Ironium, Bronzium…) for shallow tiers, new minerals deeper.
+- **Ore names:** original-style (Ironium, Bronzium…) for shallow tiers, new minerals deeper: two sale ores a layer from layer 2 to 7, each about 1.6 times the price of the one below, Amazonite twice the step as the jackpot, and none new in layer 8 ([the ore ladder](design/mechanics.md#the-ore-ladder-1685-adr-0143), [ADR 0143](adr/0143-the-ore-ladder-is-two-sale-ores-a-layer-in-a-sliding-window.md)).
 - **Prices:** fixed base prices, plus employer work orders ("deliver 20 X for a bonus") that can carry story beats.
 - **Numbers:** upgrade costs and ore values start from the original's ([REFERENCE.md](../original_flash_game/REFERENCE.md)), scaled to fit, then tuned in playtesting.
 - **Catalysts:** every chassis after the Mole, and every couple of component tiers, also needs a rare material found in one specific layer, on top of money. The Mole is crafted, so it needs none ([ADR 0117](adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md)).

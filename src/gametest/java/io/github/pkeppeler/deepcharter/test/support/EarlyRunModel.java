@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -25,9 +26,13 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.Set;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -198,6 +203,39 @@ public final class EarlyRunModel {
         return CampaignBands.layer(1).height();
     }
 
+    /** Blocks of layer 2, which a run in layer 3 drives down and climbs back from the outpost on the layer 1 floor. */
+    public static int layerTwoBlocks() {
+        return CampaignBands.layer(2).height();
+    }
+
+    /** The zone names of {@code layer}, top to bottom: the names of their fill JSON files ({@code fill_<name>.json}). */
+    public static List<String> zoneNames(int layer) {
+        List<String> names = new ArrayList<>();
+        for (int index = 0; index < Zones.COUNT; index++) {
+            // A layer of Zones.COUNT blocks from y=0 has one block per zone: y=2 is the top zone.
+            names.add(Zones.of(layer, 0, Zones.COUNT, Zones.COUNT - 1 - index)
+                    .orElseThrow(() -> new IllegalStateException("layer " + layer + " has no zone names"))
+                    .id()
+                    .getPath());
+        }
+        return names;
+    }
+
+    /** Every ore that a zone of layers 1 to {@code deepest} places, by its fill JSON, Cicatrium included. */
+    public static Set<OreType> oresOfLayers(int deepest) {
+        Set<OreType> ores = EnumSet.noneOf(OreType.class);
+        for (int layer = 1; layer <= deepest; layer++) {
+            for (String name : zoneNames(layer)) {
+                Zone zone = Zone.load(name);
+                ores.addAll(zone.chances().keySet());
+                if (zone.cicatriumChance() > 0) {
+                    ores.add(OreType.CICATRIUM);
+                }
+            }
+        }
+        return ores;
+    }
+
     /** The stats of a Mole with the given part tiers (0 for stock), as PodComponents would scale them. */
     public static PodStats mole(int drillTier, int tankTier, int bayTier) {
         UpgradeTuning parts = UpgradeTuning.DEFAULT;
@@ -233,7 +271,7 @@ public final class EarlyRunModel {
 
     /** As {@link #run(Zone, PodStats, int, float)} for a pod of {@code chassis}: each slab it bores has the chassis' {@link Chassis#slabCells} cells, and so that many chances of ore. */
     public static Run run(Chassis chassis, Zone zone, PodStats stats, int shaftBlocks, float extraMass) {
-        return run(Start.SURFACE, chassis, zone, stats, shaftBlocks, extraMass);
+        return run(Start.SURFACE, chassis, zone, stats, shaftBlocks, shaftBlocks, extraMass);
     }
 
     /**
@@ -254,7 +292,18 @@ public final class EarlyRunModel {
 
     /** As {@link #layerTwoRun(Zone, PodStats, float)} for a pod of {@code chassis}. */
     public static Run layerTwoRun(Chassis chassis, Zone zone, PodStats stats, float extraMass) {
-        return run(Start.OUTPOST, chassis, zone, stats, layerOneBlocks(), extraMass);
+        return run(Start.OUTPOST, chassis, zone, stats, layerOneBlocks(), 0, extraMass);
+    }
+
+    /**
+     * A run in layer 3 (#1685) from the charter's outpost on the layer 1 floor, as {@link #layerTwoRun} starts. (A) The pod drives down
+     * layer 2's open shaft braked ({@link #driveDownLitres}), bores straight down into layer 3 from its bottom, climbs back the shaft and
+     * the slabs it bored, and buys fuel and sells ore at the outpost's prices. No outpost stands deeper yet (the deeper floors wait for
+     * the rating rules), so this is the run that funds layer 3's prices.
+     */
+    public static Run layerThreeRun(Chassis chassis, Zone zone, PodStats stats, float extraMass) {
+        return run(
+                Start.OUTPOST, chassis, zone, stats, layerOneBlocks() + layerTwoBlocks(), layerTwoBlocks(), extraMass);
     }
 
     /**
@@ -273,16 +322,27 @@ public final class EarlyRunModel {
         return stats.tankLitres();
     }
 
-    private static Run run(Start start, Chassis chassis, Zone zone, PodStats stats, int shaftBlocks, float extraMass) {
+    /**
+     * A run whose bore starts {@code depthBlocks} under the surface, at the foot of {@code shaftBlocks} of open shaft that it drives down
+     * and climbs back up from where it starts.
+     */
+    private static Run run(
+            Start start,
+            Chassis chassis,
+            Zone zone,
+            PodStats stats,
+            int depthBlocks,
+            int shaftBlocks,
+            float extraMass) {
         int cells = chassis.slabCells();
         double oreChance = zone.oreChance();
         double climbSecondsPerBlock = 1 / (climbSpeed(stats, extraMass) * 20);
-        double driveDown = start == Start.SURFACE ? driveDownLitres(stats, shaftBlocks, extraMass) : 0;
+        double driveDown = shaftBlocks > 0 ? driveDownLitres(stats, shaftBlocks, extraMass) : 0;
         int slabs = 0;
         double litres = 0;
         for (int next = 1; ; next++) {
-            double drillSeconds = slabSeconds(chassis, zone, stats, shaftBlocks + next / 2.0);
-            double climbBlocks = start == Start.SURFACE ? shaftBlocks + next : next;
+            double drillSeconds = slabSeconds(chassis, zone, stats, depthBlocks + next / 2.0);
+            double climbBlocks = shaftBlocks + next;
             double climbSeconds = climbBlocks * climbSecondsPerBlock;
             double used = driveDown
                     + drillSeconds * next * stats.drillingLitresPerSecond()
