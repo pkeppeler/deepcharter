@@ -53,9 +53,10 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
     /** The screen pixels of a block texture's side: a cell this large draws the texture at full size. */
     private static final int FULL_SIZE_PIXELS = 16;
     /**
-     * The share of an ore cell's pixels that must stand out at full size, where the host rock shows between flecks. 0.95
-     * before #1685, whose approved looks give the cheap ores fewer ore pixels by design (value reads in the art), so more
-     * of their cell is the host rock: measured 91% to 93% (Ironium to Goldium). Small cells draw flat marks and keep the bar.
+     * The share of an ore cell's pixels that must stand out at full size, where the host rock shows between flecks.
+     * 0.95 before #1685, whose approved looks give the cheap ores fewer ore pixels by design (value reads in the art),
+     * so more of their cell is the host rock: measured 91% to 93% (Ironium to Goldium). Small cells draw flat marks and
+     * keep the bar.
      */
     private static final double FULL_SIZE_SHARE = 0.9;
     /** How far (RGB distance) the marks of two ores must be apart for the eye to tell them apart at 2 pixels. */
