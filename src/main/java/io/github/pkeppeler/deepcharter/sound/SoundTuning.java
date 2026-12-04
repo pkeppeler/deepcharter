@@ -28,6 +28,14 @@ import java.util.List;
  * @param wreckSongTicks            how long the song lasts, in ticks (the length of its file, rounded up)
  * @param wreckSongRearmTicks       a wreck's phonograph that has played or been switched off plays for the next visitor once no
  *                                  player has been within the trigger range for this long
+ * @param dreadFadeInTicks          ticks the Retained's dread bed takes to rise to full once a figure holds the
+ *                                  player or their pod (#1450)
+ * @param dreadFadeOutTicks         ticks the bed takes to fall to silence once no figure holds them
+ * @param dreadSettleTicks          ticks of one grip at full before the bed settles, so a long grip does not wear
+ *                                  its 16-second loop thin
+ * @param dreadSettleLevel          the bed's level, 0 to 1, once settled
+ * @param droneDuck                 the share of its volume the layer's drone keeps under a full bed; it follows the
+ *                                  bed's level
  */
 public record SoundTuning(
         int typewriterLettersPerClick,
@@ -42,7 +50,24 @@ public record SoundTuning(
         int wreckSongRange,
         int wreckSongTriggerRange,
         int wreckSongTicks,
-        int wreckSongRearmTicks) {
-    public static final SoundTuning DEFAULT =
-            new SoundTuning(2, 0.02, 10, 10, List.of(218, 322, 468), 86, 44, 24, 20, 16, 14, 435, 6_000);
+        int wreckSongRearmTicks,
+        int dreadFadeInTicks,
+        int dreadFadeOutTicks,
+        int dreadSettleTicks,
+        float dreadSettleLevel,
+        float droneDuck) {
+    public static final SoundTuning DEFAULT = new SoundTuning(
+            2, 0.02, 10, 10, List.of(218, 322, 468), 86, 44, 24, 20, 16, 14, 435, 6_000, 40, 60, 600, 0.5f, 0.35f);
+
+    public SoundTuning {
+        if (dreadFadeInTicks < 1 || dreadFadeOutTicks < 1) {
+            throw new IllegalArgumentException("the dread bed's fades take at least a tick each");
+        }
+        if (dreadSettleTicks < 0 || !(dreadSettleLevel > 0f && dreadSettleLevel <= 1f)) {
+            throw new IllegalArgumentException("the bed settles after some ticks, to a level over 0 and up to 1");
+        }
+        if (!(droneDuck >= 0f && droneDuck <= 1f)) {
+            throw new IllegalArgumentException("the drone's duck is a share of its volume, 0 to 1, not " + droneDuck);
+        }
+    }
 }
