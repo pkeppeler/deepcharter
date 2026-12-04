@@ -23,11 +23,21 @@
     {
       "structure": "deepcharter:colony/terminals",
       "offset": [
-        -9,
-        0,
+        -4,
+        1,
         -12
       ],
-      "blocks": 30,
+      "blocks": 6,
+      "displays": 0
+    },
+    {
+      "structure": "deepcharter:colony/apron",
+      "offset": [
+        -9,
+        0,
+        -9
+      ],
+      "blocks": 24,
       "displays": 0
     },
     {

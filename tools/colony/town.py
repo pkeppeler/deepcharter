@@ -131,13 +131,19 @@ def hands() -> Piece:
 
 def terminals() -> Piece:
     """What stands round the terminals, which stand on the ground themselves: the brass pipe that runs from the Conduit into the
-    side of the ore processor's monitor, and the service apron the pump, the processor and the repair station face (APRON): a pad
-    of footing concrete banded with hazard paint on its long sides, a brass stop line across its back, and a steel bollard at each
-    corner, beside the pump and the repair station."""
+    side of the ore processor's monitor."""
     p = Piece("terminals")
     (px, py, pz), _ = TERMINALS["ore_processor"]
     p.fill(px, py + 1, -12, px, py + 1, pz - 1, state("pipe_brass", axis="z"))
     p.set(px, py, -11, state("steel_beam", axis="y"))
+    return p
+
+
+def apron() -> Piece:
+    """The service apron the pump, the processor and the repair station face (APRON): a pad of footing concrete banded with
+    hazard paint on its long sides, a brass stop line across its back, and a steel bollard at each corner, beside the pump and
+    the repair station. A piece of its own, so the terminals' piece stays the pipe alone."""
+    p = Piece("apron")
     x0, z0, x1, z1 = APRON
     for x in range(x0, x1 + 1):
         for z in range(z0, z1 + 1):
@@ -469,6 +475,7 @@ def build() -> Town:
     built = [
         ("square", square()),
         ("terminals", terminals()),
+        ("apron", apron()),
         ("headframe", headframe(BIN_Y)),
         ("works", works(doors)),
         ("hoist_house", hoist_house(doors)),
