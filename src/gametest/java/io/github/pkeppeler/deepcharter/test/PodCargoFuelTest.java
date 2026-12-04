@@ -109,9 +109,7 @@ public class PodCargoFuelTest {
         PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
         try {
             for (int i = 0; i < CARGO.slots(); i++) {
-                if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 1f)) {
-                    throw failure(helper, "ore %s of %s should fit", i + 1, CARGO.slots());
-                }
+                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 1f);
             }
             if (CARGO.slots() != 7 || pod.cargoUsed() != 7) {
                 throw failure(
@@ -120,7 +118,8 @@ public class PodCargoFuelTest {
                         CARGO.slots(),
                         pod.cargoUsed());
             }
-            if (pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM), 1f)) {
+            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM), 1f);
+            if (pod.cargo().count(OreType.GOLDIUM) != 0) {
                 throw failure(helper, "a full bay must refuse another ore");
             }
             if (pod.cargoUsed() != 7

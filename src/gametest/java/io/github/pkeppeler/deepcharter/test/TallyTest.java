@@ -150,9 +150,10 @@ public class TallyTest {
                 // The dear ore goes in first: the sample is the cheapest, not the oldest.
                 pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
-                    if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM))) {
-                        throw failure(helper, "the bay took no ore number %s", i);
-                    }
+                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+                }
+                if (pod.cargo().count(OreType.IRONIUM) != ORES) {
+                    throw failure(helper, "the bay took %s of %s ironium", pod.cargo().count(OreType.IRONIUM), ORES);
                 }
                 holder.teleportTo(level, pod.position(), 90f, 0f);
                 if (!holder.player().startRiding(pod)) {

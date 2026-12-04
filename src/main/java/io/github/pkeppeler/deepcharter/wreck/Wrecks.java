@@ -73,10 +73,10 @@ public final class Wrecks {
     /**
      * Server only: moves everything in the wreck's hold to {@code player}, ore and the crew's stores alike, dropping
      * what does not fit, and the stacks that {@code player} themselves carried when the hull ran out. Anyone may take
-     * the hold; no one takes another player's pack. Tells the player what happened, and returns how many stacks moved.
+     * the hold; no one takes another player's pack. Tells the player what happened, and how many stacks moved.
      * Unreadable cargo is left alone and reported, not thrown.
      */
-    public static int salvage(ServerPlayer player, PodEntity pod) {
+    public static void salvage(ServerPlayer player, PodEntity pod) {
         if (!isWreck(pod)) {
             throw new IllegalStateException("pod " + pod.getUUID() + " is not a wreck");
         }
@@ -88,13 +88,12 @@ public final class Wrecks {
         if (held.isEmpty() && own.isEmpty()) {
             player.sendSystemMessage(Component.translatable(
                     cargo.isReadable() ? "deepcharter.wreck.salvage.empty" : "deepcharter.wreck.salvage.unreadable"));
-            return 0;
+            return;
         }
         List<ItemStack> all = new ArrayList<>(held);
         all.addAll(own);
         give(player, all);
         player.sendSystemMessage(Component.translatable("deepcharter.wreck.salvage.success", all.size()));
-        return all.size();
     }
 
     /**

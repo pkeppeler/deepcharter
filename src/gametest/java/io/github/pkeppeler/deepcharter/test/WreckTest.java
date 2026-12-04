@@ -862,14 +862,11 @@ public class WreckTest {
                 mock.player().getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
             }
             wreck(pod);
-            int moved = Wrecks.salvage(mock.player(), pod);
-            if (moved != 2
-                    || oreInInventory(mock) != 0
-                    || nearOre(mock.player()).size() != 2) {
+            Wrecks.salvage(mock.player(), pod);
+            if (oreInInventory(mock) != 0 || nearOre(mock.player()).size() != 2) {
                 throw failure(
                         helper,
-                        "2 ore should drop at the player: moved %d, held %d, dropped %d",
-                        moved,
+                        "2 ore should drop at the player: held %d, dropped %d",
                         oreInInventory(mock),
                         nearOre(mock.player()).size());
             }
@@ -892,16 +889,12 @@ public class WreckTest {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
             pod.cargo().setAt(pod, 1, new ItemStack(Items.TORCH, 10));
             wreck(pod);
-            int moved = Wrecks.salvage(mock.player(), pod);
+            Wrecks.salvage(mock.player(), pod);
             int torches = mock.player().getInventory().countItem(Items.TORCH);
-            if (moved != 2
-                    || oreInInventory(mock) != 1
-                    || torches != 10
-                    || pod.cargo().occupied() != 0) {
+            if (oreInInventory(mock) != 1 || torches != 10 || pod.cargo().occupied() != 0) {
                 throw failure(
                         helper,
-                        "salvage takes the ore and the torches: moved %d, %d ore and %d torches held, %d slots left",
-                        moved,
+                        "salvage takes the ore and the torches: %d ore and %d torches held, %d slots left",
                         oreInInventory(mock),
                         torches,
                         pod.cargo().occupied());
@@ -920,7 +913,8 @@ public class WreckTest {
         MockPlayer mock = joinLoaded(helper, "wreck-empty", pod.position().add(2, 0, 0));
         try {
             wreck(pod);
-            if (Wrecks.salvage(mock.player(), pod) != 0 || oreInInventory(mock) != 0) {
+            Wrecks.salvage(mock.player(), pod);
+            if (oreInInventory(mock) != 0) {
                 throw failure(helper, "an empty wreck gives nothing");
             }
             if (!UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod)
@@ -950,7 +944,8 @@ public class WreckTest {
                 throw failure(helper, "setup: the cargo should be unreadable");
             }
             wreck(pod);
-            if (Wrecks.salvage(mock.player(), pod) != 0 || oreInInventory(mock) != 0) {
+            Wrecks.salvage(mock.player(), pod);
+            if (oreInInventory(mock) != 0) {
                 throw failure(helper, "unreadable cargo gives nothing");
             }
             UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);

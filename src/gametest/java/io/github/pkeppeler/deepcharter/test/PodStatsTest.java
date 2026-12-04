@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -31,6 +32,7 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -265,13 +267,11 @@ public class PodStatsTest {
     }
 
     private static int fill(PodEntity pod, ItemStack ore, int attempts) {
-        int held = 0;
+        int before = pod.cargo().occupied();
         for (int i = 0; i < attempts; i++) {
-            if (pod.cargo().tryAdd(pod, ore)) {
-                held++;
-            }
+            pod.cargo().tryAdd(pod, ore);
         }
-        return held;
+        return pod.cargo().occupied() - before;
     }
 
     @GameTest
@@ -443,8 +443,13 @@ public class PodStatsTest {
     public void aTaggedItemWithNoLitresEntryOrABadFileIsLoggedAndNotFuel(GameTestHelper helper) {
         // This test's data tags the feather (no file) and the flint (a file with negative litres), next to the
         // blaze rod.
-        List<Item> missing = PodFuelItems.checkLitresFor(
-                List.of(Items.COAL, Items.STICK, Items.FEATHER, Items.FLINT, Items.BLAZE_ROD));
+        List<Item> checked = List.of(Items.COAL, Items.STICK, Items.FEATHER, Items.FLINT, Items.BLAZE_ROD);
+        LogCapture logged = LogCapture.start("has no litres entry, so it is not pod fuel");
+        PodFuelItems.checkLitresFor(checked);
+        List<Item> missing = checked.stream()
+                .filter(item -> logged.errors().stream()
+                        .anyMatch(error -> error.startsWith("Item " + BuiltInRegistries.ITEM.getKey(item) + " ")))
+                .toList();
         if (!missing.equals(List.of(Items.STICK, Items.FEATHER, Items.FLINT))) {
             throw helper.assertionException(
                     "the items with no litres should be the stick, feather and flint, got %s", missing);

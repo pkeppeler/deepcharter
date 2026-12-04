@@ -569,9 +569,10 @@ public class PodDrillTest {
         int slots = PodTuning.DEFAULT.cargo().slots();
         Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-full", SPRINT, pod -> {
             for (int i = 0; i < slots; i++) {
-                if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.BRONZIUM))) {
-                    throw failure(helper, "could not fill slot %d of %d", i, slots);
-                }
+                pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.BRONZIUM));
+            }
+            if (pod.cargo().occupied() != slots) {
+                throw failure(helper, "filled %d of %d slots", pod.cargo().occupied(), slots);
             }
         });
         TestTicks.each(helper, () -> {

@@ -147,15 +147,17 @@ public class TowingTest {
         PodEntity c = helper.spawn(PodRegistry.POD, new Vec3(4.5, 2, 1.5));
         try {
             expectRefusal(helper, a, a, Refusal.SAME_POD);
-            if (PodTowing.detach(b)) {
-                throw failure(helper, "detaching a pod that is not towed should report that nothing was detached");
+            PodTowing.detach(b);
+            if (PodTowing.isTowed(b)) {
+                throw failure(helper, "detaching a pod that is not towed should leave it untowed");
             }
             PodTowing.attach(a, b);
             expectRefusal(helper, a, c, Refusal.ALREADY_TOWING);
             expectRefusal(helper, c, b, Refusal.ALREADY_TOWED);
             expectRefusal(helper, b, c, Refusal.TOWER_IS_TOWED);
             expectRefusal(helper, c, a, Refusal.TOWED_TOWS);
-            if (!PodTowing.detach(b) || PodTowing.isTowed(b)) {
+            PodTowing.detach(b);
+            if (PodTowing.isTowed(b)) {
                 throw failure(helper, "detaching a towed pod should free it");
             }
             PodTowing.attach(c, b);

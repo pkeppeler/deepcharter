@@ -36,7 +36,8 @@ public class PodUnknownChassisTest {
         pod.setHull(11.5f);
         pod.setFuel(3.25f);
         pod.setStranded(true);
-        if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM))) {
+        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
+        if (pod.cargo().occupied() != 1) {
             throw new IllegalStateException("the fixture pod must take one ore");
         }
         return save(level, pod);
