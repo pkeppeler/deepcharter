@@ -98,10 +98,11 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         prices.get(i).startsWith(names.get(i) + " "),
                         "price line " + i + " is " + names.get(i) + ", got " + prices);
             }
-            require(prices.getFirst().startsWith("CICATRIUM "), "Cicatrium heads the price list, got " + prices);
+            // #1685: layer 3's Mendelevium heads the list; Cicatrium leads the ores of layers 1 and 2.
+            require(prices.getFirst().startsWith("MENDELEVIUM "), "Mendelevium heads the price list, got " + prices);
             // The column writes a price as the ore's tooltip does, thousands separator and all.
             String cicatrium = "CICATRIUM  $" + OrePriceTooltip.dollars(OreType.CICATRIUM.value());
-            require(prices.getFirst().equals(cicatrium), "the price line reads '" + cicatrium + "', got " + prices);
+            require(prices.contains(cicatrium), "a price line reads '" + cicatrium + "', got " + prices);
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
             context.clickScreenButton("SELL ALL POD CARGO");

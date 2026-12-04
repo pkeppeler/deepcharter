@@ -561,16 +561,18 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return accountTop() + OreType.values().length * priceStep();
     }
 
-    /** The pitch of the price lines: a risk line takes room from the right column, which has none to spare, so they close up by a pixel. */
+    /**
+     * The pitch of the price lines: the font's own line, which keeps a pixel between rows. Since #1685 the column holds
+     * every ore of the ladder, which no longer fits at the looser pitch above the work order heading.
+     */
     private int priceStep() {
-        return font.lineHeight + (noticeHeight() > 0 ? 1 : 2);
+        return font.lineHeight;
     }
 
     /** The y of the work order heading, under the prices. */
     private int headingTop() {
-        // A risk line pushes the right column down, which has no room to spare: the heading closes up under the prices
-        // by what the line took.
-        return pricesBottom() + (noticeHeight() > 0 ? GAP : GAP * 2);
+        // The right column has no room to spare (#1685: it lists every ore): the heading sits one gap under the prices.
+        return pricesBottom() + GAP;
     }
 
     private Optional<WorkOrdersView> orders() {
