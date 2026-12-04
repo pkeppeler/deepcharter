@@ -58,7 +58,7 @@ public final class PartUnits {
 
     private PartUnits() {}
 
-    /** Loads the class, which registers the units. */
+    /** Loads the class, which registers the units, and adds the unit tier's tooltip. */
     public static void register() {
         ItemComponentTooltipProviderRegistry.addFirst(UNIT_TIER);
     }

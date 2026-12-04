@@ -41,6 +41,10 @@ public class ScanSliceTest {
         level.setBlock(origin.offset(3, -2, 1), Blocks.AIR.defaultBlockState(), 2);
     }
 
+    private static ScanSlice scan(ServerLevel level, BlockPos origin, Direction facing) {
+        return ScanSlice.scan(level, origin, facing, 1, Chassis.MOLE, Set.of());
+    }
+
     private static void place(ServerLevel level, BlockPos at, BlockState state) {
         if (!level.setBlock(at, state, 2)) {
             throw new IllegalStateException("could not place " + state + " at " + at);
@@ -79,7 +83,7 @@ public class ScanSliceTest {
             // Off the slice plane for an east or west facing: must not show.
             place(level, origin.offset(3, -2, 1), Blocks.GOLD_ORE.defaultBlockState());
 
-            ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice slice = scan(level, origin, Direction.EAST);
             expect(helper, slice, 3, -2, new Cell.Ore(Blocks.GOLD_ORE));
             expect(helper, slice, -1, -1, Cell.ROCK);
             expect(helper, slice, 0, -1, Cell.ROCK);
@@ -128,7 +132,7 @@ public class ScanSliceTest {
             place(level, origin.offset(0, up + 1, 0), stone);
             place(level, origin.offset(0, -down - 1, 0), stone);
 
-            ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice slice = scan(level, origin, Direction.EAST);
             expect(helper, slice, side, up, Cell.ROCK);
             expect(helper, slice, -side, up, Cell.ROCK);
             expect(helper, slice, side, -down, Cell.ROCK);
@@ -167,13 +171,13 @@ public class ScanSliceTest {
             place(level, origin.offset(0, 0, 6), Blocks.STONE.defaultBlockState());
 
             Cell gold = new Cell.Ore(Blocks.GOLD_ORE);
-            expect(helper, ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE, Set.of()), 5, 0, gold);
-            expect(helper, ScanSlice.scan(level, origin, Direction.WEST, 1, Chassis.MOLE, Set.of()), -5, 0, gold);
-            expect(helper, ScanSlice.scan(level, origin, Direction.SOUTH, 1, Chassis.MOLE, Set.of()), 6, 0, Cell.ROCK);
-            expect(helper, ScanSlice.scan(level, origin, Direction.NORTH, 1, Chassis.MOLE, Set.of()), -6, 0, Cell.ROCK);
+            expect(helper, scan(level, origin, Direction.EAST), 5, 0, gold);
+            expect(helper, scan(level, origin, Direction.WEST), -5, 0, gold);
+            expect(helper, scan(level, origin, Direction.SOUTH), 6, 0, Cell.ROCK);
+            expect(helper, scan(level, origin, Direction.NORTH), -6, 0, Cell.ROCK);
             // The other axis is not in the plane.
-            expect(helper, ScanSlice.scan(level, origin, Direction.SOUTH, 1, Chassis.MOLE, Set.of()), 5, 0, Cell.AIR);
-            expect(helper, ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE, Set.of()), 6, 0, Cell.AIR);
+            expect(helper, scan(level, origin, Direction.SOUTH), 5, 0, Cell.AIR);
+            expect(helper, scan(level, origin, Direction.EAST), 6, 0, Cell.AIR);
             helper.succeed();
         } finally {
             clearBox(level, origin);
@@ -190,7 +194,7 @@ public class ScanSliceTest {
             place(level, origin.offset(2, 0, 0), Blocks.COAL_ORE.defaultBlockState());
             // A gold block is solid but not in #c:ores.
             place(level, origin.offset(3, 0, 0), Blocks.GOLD_BLOCK.defaultBlockState());
-            ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice slice = scan(level, origin, Direction.EAST);
             expect(helper, slice, 1, 0, new Cell.Ore(Blocks.DEEPSLATE_GOLD_ORE));
             expect(helper, slice, 2, 0, new Cell.Ore(Blocks.COAL_ORE));
             expect(helper, slice, 3, 0, Cell.ROCK);
@@ -211,7 +215,7 @@ public class ScanSliceTest {
             // Apart from the water: lava next to water turns to stone.
             place(level, origin.offset(6, 0, 0), Blocks.LAVA.defaultBlockState());
             place(level, origin.offset(3, 0, 0), Blocks.SHORT_GRASS.defaultBlockState());
-            ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice slice = scan(level, origin, Direction.EAST);
             expect(helper, slice, 1, 0, Cell.AIR);
             expect(helper, slice, 6, 0, Cell.AIR);
             expect(helper, slice, 3, 0, Cell.AIR);
@@ -224,7 +228,7 @@ public class ScanSliceTest {
     @GameTest
     public void scanningVerticallyRefusesAFacingThatIsNotHorizontal(GameTestHelper helper) {
         try {
-            ScanSlice.scan(helper.getLevel(), origin(helper), Direction.DOWN, 1, Chassis.MOLE, Set.of());
+            scan(helper.getLevel(), origin(helper), Direction.DOWN);
         } catch (IllegalArgumentException expected) {
             helper.succeed();
             return;

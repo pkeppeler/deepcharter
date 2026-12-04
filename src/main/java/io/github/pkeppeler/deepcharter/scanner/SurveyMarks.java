@@ -28,7 +28,7 @@ public record SurveyMarks(List<GlobalPos> marks) {
     /** The most marks a player keeps; a slip read with this many is refused and kept. */
     public static final int MAX = 16;
 
-    public static final MapCodec<SurveyMarks> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    private static final MapCodec<SurveyMarks> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
                     GlobalPos.CODEC.sizeLimitedListOf(MAX).fieldOf("marks").forGetter(SurveyMarks::marks))
             .apply(instance, SurveyMarks::new));
     public static final StreamCodec<ByteBuf, SurveyMarks> STREAM =

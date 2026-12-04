@@ -213,7 +213,11 @@ public class FindsTest {
                         helper.getLevel(), origin, Direction.EAST, tuning.findGlintTier(), Chassis.MOLE, Set.of())
                 .cell(3, 0);
         if (!(glint instanceof Cell.FindGlint found) || !found.cave()) {
-            throw failure(helper, "a tier %d scanner reads a deep crate as %s, not a crate cave's glint", 2, glint);
+            throw failure(
+                    helper,
+                    "a tier %d scanner reads a deep crate as %s, not a crate cave's glint",
+                    tuning.findGlintTier(),
+                    glint);
         }
         helper.succeed();
     }

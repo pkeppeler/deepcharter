@@ -52,6 +52,10 @@ public class ScannerTiersTest {
         return new BlockPos(at.getX(), ORIGIN_Y, at.getZ());
     }
 
+    private static ScanSlice scan(ServerLevel level, BlockPos origin, int tier) {
+        return ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
+    }
+
     private static void place(ServerLevel level, BlockPos at, Block block) {
         if (!level.setBlock(at, block.defaultBlockState(), 2)) {
             throw new IllegalStateException("could not place " + block + " at " + at);
@@ -92,8 +96,8 @@ public class ScannerTiersTest {
         place(level, far, Blocks.GOLD_ORE);
         place(level, deep, Blocks.DIAMOND_ORE);
         try {
-            ScanSlice one = ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE, Set.of());
-            ScanSlice two = ScanSlice.scan(level, origin, Direction.EAST, 2, Chassis.MOLE, Set.of());
+            ScanSlice one = scan(level, origin, 1);
+            ScanSlice two = scan(level, origin, 2);
             for (int[] cell : new int[][] {{20, 6}, {-20, -30}}) {
                 if (one.area().contains(cell[0], cell[1])) {
                     throw failure(helper, "cell %s should be outside tier 1", Arrays.toString(cell));
@@ -124,7 +128,7 @@ public class ScannerTiersTest {
         place(level, ore, Blocks.GOLD_ORE);
         try {
             for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
-                ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
+                ScanSlice slice = scan(level, origin, tier);
                 Cell expectedGas = tier >= 3 ? Cell.GAS : Cell.ROCK;
                 if (!slice.cell(3, -2).equals(expectedGas)) {
                     throw failure(
@@ -155,7 +159,7 @@ public class ScannerTiersTest {
         place(level, water, Blocks.WATER);
         try {
             for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
-                ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
+                ScanSlice slice = scan(level, origin, tier);
                 if (!slice.cell(1, 0).equals(Cell.AIR)) {
                     throw failure(helper, "water should read as air at tier %d, read %s", tier, slice.cell(1, 0));
                 }
@@ -186,7 +190,7 @@ public class ScannerTiersTest {
             }
             for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
                 Cell expected = tier >= 2 ? Cell.LAVA : Cell.AIR;
-                ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
+                ScanSlice slice = scan(level, origin, tier);
                 if (!slice.cell(5, 0).equals(expected) || !slice.cell(6, -3).equals(expected)) {
                     throw failure(
                             helper,
@@ -230,7 +234,7 @@ public class ScannerTiersTest {
         }
         try {
             for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
-                ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
+                ScanSlice slice = scan(level, origin, tier);
                 for (int i = 0; i < offsets.length; i++) {
                     if (!slice.area().contains(5 + 3 * i, -1)) {
                         // Tier 1 is 13 blocks across (#1507): the columns past its edge are not in its slice.
@@ -270,7 +274,7 @@ public class ScannerTiersTest {
         place(level, lava[0], Blocks.LAVA);
         place(level, lava[1], Blocks.LAVA);
         try {
-            ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, 3, Chassis.MOLE, Set.of());
+            ScanSlice slice = scan(level, origin, 3);
             if (!slice.cell(4, -3).equals(new Cell.Ore(Blocks.GOLD_ORE))
                     || !slice.cell(7, -3).equals(Cell.GAS)) {
                 throw failure(
@@ -297,7 +301,7 @@ public class ScannerTiersTest {
         place(level, origin.offset(5, -2, 0), Blocks.GOLD_ORE);
         place(level, origin.offset(6, -2, 0), HazardBlocks.GAS_POCKET);
         try {
-            ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, 3, Chassis.MOLE, Set.of());
+            ScanSlice slice = scan(level, origin, 3);
             if (!slice.cell(4, -2).equals(Cell.LAVA)
                     || !slice.cell(5, -2).equals(new Cell.Ore(Blocks.GOLD_ORE))
                     || !slice.cell(6, -2).equals(Cell.GAS)) {

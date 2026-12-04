@@ -190,10 +190,7 @@ public class PartFittingTest {
             if (!useUnit(scene, pod, track).consumesAction()) {
                 throw failure(helper, "the tier 1 drill unit should fit");
             }
-            ItemStack two = new ItemStack(unit(track));
-            two.set(PartUnits.UNIT_TIER, new UnitTier(2));
-            scene.player().setItemInHand(InteractionHand.MAIN_HAND, two);
-            InteractionResult result = UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+            InteractionResult result = useTieredUnit(scene, pod, track, 2);
             PartLabel part = PodComponents.partOf(pod, track)
                     .orElseThrow(() -> failure(helper, "the pod should hold a drill part"));
             if (!result.consumesAction() || part.tier() != 2 || !part.charter().equals(charter)) {
@@ -226,13 +223,17 @@ public class PartFittingTest {
         if (!refusal.equals(Optional.of(expected))) {
             throw failure(helper, "a tier %d %s unit should be refused %s, got %s", tier, track, expected, refusal);
         }
-        ItemStack unit = new ItemStack(unit(track));
-        unit.set(PartUnits.UNIT_TIER, new UnitTier(tier));
-        scene.player().setItemInHand(InteractionHand.MAIN_HAND, unit);
-        UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+        useTieredUnit(scene, pod, track, tier);
         if (scene.player().getMainHandItem().getCount() != 1) {
             throw failure(helper, "a refused tier %d unit should be kept", tier);
         }
+    }
+
+    private static InteractionResult useTieredUnit(Scene scene, PodEntity pod, ComponentTrack track, int tier) {
+        ItemStack unit = new ItemStack(unit(track));
+        unit.set(PartUnits.UNIT_TIER, new UnitTier(tier));
+        scene.player().setItemInHand(InteractionHand.MAIN_HAND, unit);
+        return UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
     }
 
     /**

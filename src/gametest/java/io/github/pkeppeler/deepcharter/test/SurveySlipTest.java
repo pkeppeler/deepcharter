@@ -87,7 +87,7 @@ public class SurveySlipTest {
         helper.succeed();
     }
 
-    /** The slip's tooltip says what reading it does and how far it reaches, before the player uses it up. */
+    /** The slip's tooltip says what reading it does and how far it reaches. */
     @GameTest
     public void theSlipsTooltipSaysWhatReadingItDoes(GameTestHelper helper) {
         Optional<Component> line = SurveySlipItem.tooltip(new ItemStack(ScannerRegistry.SURVEY_SLIP));
@@ -229,10 +229,7 @@ public class SurveySlipTest {
         }
         helper.runAfterDelay(3, () -> {
             try {
-                boolean told = mock.actionBarMessages().stream()
-                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                && contents.getKey().equals("deepcharter.scanner.survey_slip.full"));
-                if (!told) {
+                if (!saidOnActionBar(mock, "deepcharter.scanner.survey_slip.full")) {
                     throw failure(helper, "the refusal should say the scanner is full: %s", mock.actionBarMessages());
                 }
                 helper.succeed();
@@ -260,10 +257,7 @@ public class SurveySlipTest {
         }
         helper.runAfterDelay(3, () -> {
             try {
-                boolean told = mock.actionBarMessages().stream()
-                        .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                                && contents.getKey().equals("deepcharter.scanner.survey_slip.unreadable"));
-                if (!told) {
+                if (!saidOnActionBar(mock, "deepcharter.scanner.survey_slip.unreadable")) {
                     throw failure(helper, "the slip should say its marks are from another version");
                 }
                 helper.succeed();
@@ -271,6 +265,12 @@ public class SurveySlipTest {
                 mock.leave();
             }
         });
+    }
+
+    private static boolean saidOnActionBar(MockPlayer mock, String key) {
+        return mock.actionBarMessages().stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(key));
     }
 
     private static InteractionResult read(ServerPlayer reader, int count) {

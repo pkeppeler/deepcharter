@@ -90,7 +90,7 @@ public final class PartFitting {
         Optional<Refusal> refusal = check(serverPlayer, pod, track, tier);
         if (refusal.isPresent()) {
             // action-bar: message.deepcharter.upgrade.fitting.refusal.*
-            serverPlayer.sendOverlayMessage(refusal.get().message(track, PartUnits.tierOf(stack)));
+            serverPlayer.sendOverlayMessage(refusal.get().message(track, tier));
             return InteractionResult.FAIL;
         }
         // The unit goes first: a listener that throws after the fit must not leave a fitted pod and a kept unit.
@@ -130,8 +130,7 @@ public final class PartFitting {
         if (!registration.get().owner().equals(charter.get().id())) {
             return Optional.of(Refusal.NOT_YOUR_POD);
         }
-        Optional<PartLabel> fitted =
-                PodComponents.partOf(pod, track, charter.get().id());
+        Optional<PartLabel> fitted = PodComponents.partOf(pod, track, charter.get().id());
         if (tier == 1 && fitted.isPresent()) {
             return Optional.of(Refusal.ALREADY_FITTED);
         }

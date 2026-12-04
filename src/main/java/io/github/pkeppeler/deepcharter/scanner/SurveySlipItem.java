@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -57,17 +58,18 @@ public final class SurveySlipItem extends Item {
         if (!(player instanceof ServerPlayer reader) || !(level instanceof ServerLevel server)) {
             return InteractionResult.SUCCESS;
         }
-        if (Versioned.readable(reader, ScannerRegistry.SURVEY_MARKS).isEmpty()) {
+        Optional<SurveyMarks> readable = Versioned.readable(reader, ScannerRegistry.SURVEY_MARKS);
+        if (readable.isEmpty()) {
             // action-bar: deepcharter.scanner.survey_slip.unreadable
             reader.sendOverlayMessage(Component.translatable("deepcharter.scanner.survey_slip.unreadable"));
             return InteractionResult.FAIL;
         }
         // From the pod a seated reader rides, and along its facing, as the scanner measures, so the slip's metres and
         // words are the ruler's.
-        BlockPos from = reader.getVehicle() instanceof PodEntity pod ? pod.blockPosition() : reader.blockPosition();
-        Direction facing = reader.getVehicle() instanceof PodEntity pod ? pod.getDirection() : reader.getDirection();
-        SurveyMarks kept = pruned(
-                server, Versioned.readable(reader, ScannerRegistry.SURVEY_MARKS).orElseThrow());
+        Entity origin = reader.getVehicle() instanceof PodEntity pod ? pod : reader;
+        BlockPos from = origin.blockPosition();
+        Direction facing = origin.getDirection();
+        SurveyMarks kept = pruned(server, readable.get());
         Versioned.modifyOrThrow(reader, ScannerRegistry.SURVEY_MARKS, marks -> kept);
         if (kept.full()) {
             // A mark lasts until its find is dug (#1653), so a full scanner refuses the slip rather than drop one.
