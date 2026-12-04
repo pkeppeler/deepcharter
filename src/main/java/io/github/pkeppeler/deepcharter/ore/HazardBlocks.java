@@ -11,6 +11,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -26,14 +27,14 @@ public final class HazardBlocks {
     public static final TagKey<Block> UNDIGGABLE = tag("undiggable");
 
     /**
-     * Hardness -1, so a hand makes no progress but through the pod-only rule ({@code HandBreak}), and a drill refuses
+     * Hardness -1, so a hand makes no progress (and {@code HandBreak} refuses every hand tool), and a drill refuses
      * it through {@link #UNDIGGABLE}. Its look follows its layer and a blast ({@link CompanyRockBlock}).
      */
     public static final Block COMPANY_ROCK = registerBlock(
             id("company_rock"),
             key -> new CompanyRockBlock(BlockBehaviour.Properties.of()
                     .setId(key)
-                    .strength(-1.0F, 3600000.0F)
+                    .strength(-1.0F, Blocks.BEDROCK.getExplosionResistance())
                     .sound(SoundType.STONE)
                     .noLootTable()));
 

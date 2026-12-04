@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
@@ -14,8 +15,10 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
@@ -27,9 +30,13 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -38,6 +45,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -49,6 +57,8 @@ import net.minecraft.world.item.ItemStack;
  */
 public class OreProcessorClientTest implements FabricClientGameTest {
     private static final String CHARTER = "Processor Test Charter";
+    /** The widest brick line likely: two parked pods' full racks and a pack full of brick. */
+    private static final ProcessorView.Bricks WIDEST_BRICKS = new ProcessorView.Bricks(48, 48, 36 * 64);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -74,6 +84,24 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     "the processor screen finished typing",
                     client -> screen.typewriter().done(),
                     client -> "typewriter text '" + screen.typewriter().text() + "'");
+
+            // #1445: the price list runs from the dearest ore down, in the order the values give.
+            List<String> prices = context.computeOnClient(client -> screen.priceLines());
+            List<String> names = OreType.byPrice().stream()
+                    .map(ore -> Component.translatable(OreRegistry.item(ore).getDescriptionId())
+                            .getString()
+                            .toUpperCase(Locale.ROOT))
+                    .toList();
+            require(prices.size() == names.size(), "the screen prices every ore, got " + prices);
+            for (int i = 0; i < names.size(); i++) {
+                require(
+                        prices.get(i).startsWith(names.get(i) + " "),
+                        "price line " + i + " is " + names.get(i) + ", got " + prices);
+            }
+            require(prices.getFirst().startsWith("CICATRIUM "), "Cicatrium heads the price list, got " + prices);
+            // The column writes a price as the ore's tooltip does, thousands separator and all.
+            String cicatrium = "CICATRIUM  $" + OrePriceTooltip.dollars(OreType.CICATRIUM.value());
+            require(prices.getFirst().equals(cicatrium), "the price line reads '" + cicatrium + "', got " + prices);
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
             context.clickScreenButton("SELL ALL POD CARGO");
@@ -108,8 +136,8 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             });
             require(ore == 0, "the sold ore left the inventory, " + ore + " remain");
 
-            // #313, #363: four spoil in the parked pod's bay become two slag brick in its rack, and the account is not
-            // charged.
+            // #313, #363: four spoil in the parked pod's bay become two slag brick in its rack, and the account is
+            // not charged.
             singleplayer
                     .getServer()
                     .runOnServer(server -> PodLining.modify(parkedPod(server), state -> state.withSpoil(4)));
@@ -129,6 +157,14 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     "fusing is free, the HUD shows '" + hud(context) + "'");
             PodLining.State fused = singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server)));
             require(fused.bricks() == 2 && fused.spoil() == 0, "four spoil make two bricks in the rack, got " + fused);
+            // #1649: the result stays on screen: the rack and the pack as they are after the fuse.
+            String rack = "RACK 2/" + PodLiningTuning.DEFAULT.brickCapacity();
+            ClientWait.until(
+                    context,
+                    "the brick line showing '" + rack + "' and an empty pack",
+                    client -> screen.bricksLine().contains(rack)
+                            && screen.bricksLine().contains("PACK 0"),
+                    client -> "brick line '" + screen.bricksLine() + "'");
 
             // #470: forty-eight spoil are two salvage crates in the pack, and the account is not charged.
             singleplayer
@@ -331,8 +367,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             TerminalView manyView = new TerminalView(
                     processor,
                     TerminalTypes.ORE_PROCESSOR.id(),
-                    Optional.of(new ProcessorView(many, List.of())),
-                    List.of());
+                    Optional.of(new ProcessorView(many, List.of(), WIDEST_BRICKS)),
+                    List.of(),
+                    PodChoice.NONE);
             for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
                 context.setScreen(() -> new OreProcessorScreen(manyView));
                 OreProcessorScreen crowded =
@@ -355,6 +392,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                                 + context.computeOnClient(
                                         client -> crowded.orderLines().getFirst()));
                 checkLayout(context, crowded, "page 1 at " + size[0] + " by " + size[1]);
+                checkBrickLine(context, crowded, size[0] >= 427);
                 for (int page = 2; page <= pages; page++) {
                     context.clickScreenButton(">");
                     String heading = "ORDERS  " + page + "/" + pages;
@@ -378,8 +416,85 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         client -> crowded.orderLines().getFirst().equals("ORDERS  " + (pages - 1) + "/" + pages),
                         client -> "order lines " + crowded.orderLines());
             }
+            withdrawListFits(context, processor);
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #1616: every ore in the cargo, more than the withdraw list shows, so it scrolls and takes its bar. At 427 and at
+     * 320 by 240, at every scroll position, no row's ore and count runs under a button, and no drawn line touches
+     * another, and the heading, which wraps to three lines at 320, ends above the first row; and the buttons read the
+     * same at every scroll position.
+     */
+    private static void withdrawListFits(ClientGameTestContext context, BlockPos processor) {
+        TerminalView everyOre = new TerminalView(
+                processor,
+                TerminalTypes.ORE_PROCESSOR.id(),
+                Optional.of(new ProcessorView(
+                        new WorkOrdersView(true, List.of()),
+                        OreType.byPrice().stream()
+                                .map(ore -> new ProcessorView.Hold(ore, 9999))
+                                .toList(),
+                        WIDEST_BRICKS)),
+                List.of(),
+                PodChoice.NONE);
+        for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+            String when = "the withdraw list of every ore at " + size[0] + " by " + size[1];
+            context.setScreen(() -> new OreProcessorScreen(everyOre));
+            OreProcessorScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+            context.runOnClient(client -> screen.resize(size[0], size[1]));
+            context.clickScreenButton("WITHDRAW ORE");
+            ClientWait.until(context, "the withdraw list", client -> screen.withdrawing());
+            require(context.computeOnClient(client -> screen.scrollBar().isPresent()), when + ": the list scrolls");
+            ClientChecks.requireNone(when, context.computeOnClient(client -> {
+                Set<String> wordings = new LinkedHashSet<>();
+                for (int first = 0; first < OreType.values().length; first++) {
+                    ScreenScroll.scrollTo(screen, first);
+                    Optional<String> problem = withdrawRowsProblem(screen);
+                    if (problem.isPresent()) {
+                        return Optional.of("scrolled to row " + first + ": " + problem.get());
+                    }
+                    wordings.add(ClientChecks.buttons(screen).stream()
+                            .map(ClientChecks::labelOf)
+                            .toList()
+                            .toString());
+                }
+                // The wording is chosen for the whole list, so scrolling never changes a button's label.
+                return wordings.size() == 1
+                        ? Optional.<String>empty()
+                        : Optional.of("the button labels change as the list scrolls: " + wordings);
+            }));
+        }
+    }
+
+    /** No drawn line is under a button or touches another drawn line. Client thread. */
+    private static Optional<String> withdrawRowsProblem(OreProcessorScreen screen) {
+        List<Button> buttons = ClientChecks.buttons(screen);
+        List<DrawnText.Drawn> drawn = DrawnText.of(screen, -1, -1);
+        // The rows start under the heading: a line that starts above the first row ends above it, wherever it sits
+        // across the screen.
+        int firstRow = buttons.stream().mapToInt(Button::getY).min().orElseThrow();
+        for (DrawnText.Drawn line : drawn) {
+            if (line.box().y() < firstRow && line.box().bottom() > firstRow) {
+                return Optional.of("'" + line.shortText() + "' ends at "
+                        + line.box().bottom() + ", below where the first row starts at " + firstRow);
+            }
+        }
+        for (DrawnText.Drawn line : drawn) {
+            for (Button button : buttons) {
+                if (ClientChecks.overlaps(line.box(), ClientChecks.Box.of(button))) {
+                    return Optional.of("'" + line.shortText() + "' runs under " + ClientChecks.labelOf(button));
+                }
+            }
+            for (DrawnText.Drawn other : drawn) {
+                if (other != line && ClientChecks.overlaps(line.box(), other.box())) {
+                    return Optional.of("'" + line.shortText() + "' touches '" + other.shortText() + "'");
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private static int carriedBronzium(TestSingleplayerContext singleplayer) {
@@ -395,6 +510,39 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     /** An entry of the crowded list: the Morale Initiative with {@code n} rounds done, so each row reads differently. */
     private static WorkOrdersView.Entry entry(int rounds) {
         return new WorkOrdersView.Entry(WorkOrder.MORALE_INITIATIVE, rounds, rounds);
+    }
+
+    /**
+     * #1649: the brick line sits on the title's row, right of the title and inside the screen, in its long form on the
+     * default window and its short form at 320 wide. Prints the measured widths.
+     */
+    private static void checkBrickLine(ClientGameTestContext context, OreProcessorScreen screen, boolean longForm) {
+        String problem = context.computeOnClient(client -> {
+            String title = screen.getTitle().getString().toUpperCase(Locale.ROOT);
+            String line = screen.bricksLine();
+            List<DrawnText.Drawn> drawn = DrawnText.of(screen);
+            Optional<DrawnText.Drawn> titleText =
+                    drawn.stream().filter(text -> text.text().equals(title)).findFirst();
+            Optional<DrawnText.Drawn> lineText =
+                    drawn.stream().filter(text -> text.text().equals(line)).findFirst();
+            if (titleText.isEmpty() || lineText.isEmpty()) {
+                return "the title '" + title + "' or the brick line '" + line + "' was not drawn";
+            }
+            System.out.println("[processor-bricks] screen " + screen.width + " wide: title "
+                    + titleText.get().box() + ", brick line '" + line + "' "
+                    + lineText.get().box());
+            if (lineText.get().box().x() <= titleText.get().box().right()
+                    || lineText.get().box().right() > screen.width) {
+                return "the brick line " + lineText.get().box() + " overlaps the title "
+                        + titleText.get().box() + " or leaves the " + screen.width + " px screen";
+            }
+            if (line.startsWith("SLAG BRICK") != longForm) {
+                return "the brick line at " + screen.width + " wide should be the " + (longForm ? "long" : "short")
+                        + " form, got '" + line + "'";
+            }
+            return "";
+        });
+        require(problem.isEmpty(), problem);
     }
 
     /** Every button lies inside the screen, none overlaps another, and the order rows start under the account line. */
@@ -474,6 +622,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     }
 
     private static String hud(Minecraft client) {
-        return AccountHud.text().map(text -> text.getString()).orElse("");
+        // The amounts, not their grouping (AccountHud pins "$12,345"), are what this test checks.
+        return AccountHud.text().map(text -> text.getString().replace(",", "")).orElse("");
     }
 }

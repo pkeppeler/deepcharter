@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongPredicate;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -92,6 +93,9 @@ public final class SeamSender {
     /** The chunks a crossing skipped for a rider: kept until {@code until}, for a client that reports them missing. */
     private record Skipped(ResourceKey<Level> level, LongSet positions, long until) {}
 
+    /** The chunks of {@code level} a crossing skipped that the rider still holds ({@link #HELD}). */
+    private record Held(ResourceKey<Level> level, LongSet positions) {}
+
     /** Whether a crossing's teleport is under way, so the sends of the chunks around the arrival may be skipped. Server thread only. */
     private static boolean crossing;
 
@@ -106,6 +110,9 @@ public final class SeamSender {
 
     /** Skipped chunks by rider UUID. Server thread only. */
     private static final Map<UUID, Skipped> RECENT = new HashMap<>();
+
+    /** The chunks a rider's crossing skipped that it still holds ({@link #takeHeldWhenReady}). Server thread only. */
+    private static final Map<UUID, Held> HELD = new HashMap<>();
 
     /** Riders' seams by UUID. Server thread only. */
     private static final Map<UUID, RiderSeam> STATE = new HashMap<>();
@@ -141,19 +148,26 @@ public final class SeamSender {
                 SeamAcceptPayload.TYPE,
                 (payload, context) -> answered(context.player(), payload.dimension(), payload.generation(), true));
         ServerPlayNetworking.registerGlobalReceiver(SeamRefusePayload.TYPE, (payload, context) -> {
+            // A client that refuses holds no level of ours to keep chunks in: vanilla sends them all.
+            HELD.remove(context.player().getUUID());
             answered(context.player(), payload.dimension(), payload.generation(), false);
             if (payload.reason() == SeamRefuseReason.SWAP_FAILED) {
                 swapFailed(context.player(), payload.dimension(), payload.generation());
             }
         });
+        // A change of level drops the client's chunks; the crossing's own change runs before endCrossing records them.
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+                (player, from, to) -> HELD.remove(player.getUUID()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             STATE.remove(handler.player.getUUID());
             RECENT.remove(handler.player.getUUID());
+            HELD.remove(handler.player.getUUID());
             SWAPPED.remove(handler.player.getUUID());
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             STATE.clear();
             RECENT.clear();
+            HELD.clear();
             SWAPPED.clear();
             crossing = false;
             BUILT.clear();
@@ -232,6 +246,7 @@ public final class SeamSender {
                     seam.skipped.size(),
                     seam.stale.size());
             RECENT.put(entry.getKey(), new Skipped(seam.lower, seam.skipped, until));
+            HELD.put(entry.getKey(), new Held(seam.lower, new LongOpenHashSet(seam.skipped)));
             seams.remove();
         }
     }
@@ -276,6 +291,45 @@ public final class SeamSender {
         return skipped != null
                 && skipped.level().equals(level.dimension())
                 && skipped.positions().contains(pos.pack());
+    }
+
+    /**
+     * Whether vanilla's offer of {@code chunk} to {@code player} when the chunk comes to tick is skipped, because the
+     * player holds it from its crossing (#1694). A chunk sent ahead ticks at the crossing only if its ticket still
+     * holds it; under load the area's ticket can lapse before the player's own take over, and the chunk is offered to
+     * every player tracking it once it ticks again. That offer is skipped once: by a later one the chunk has stopped
+     * ticking since, and the rider is sent it. A chunk that ticked at the crossing is never offered, so it stays held
+     * until it leaves the rider's view, changes, or the rider changes level or leaves. That is right, not a leak: the
+     * client holds the chunk all that time, and a rider holds at most its seam's area. Do not expire it by time, which
+     * would bring back the late resend under load. A rider that reports the seam missing holds none ({@link #missed}).
+     */
+    public static boolean takeHeldWhenReady(ServerPlayer player, LevelChunk chunk) {
+        Held held = HELD.get(player.getUUID());
+        if (held == null || !held.level().equals(player.level().dimension())) {
+            return false;
+        }
+        boolean took = held.positions().remove(chunk.getPos().pack());
+        if (held.positions().isEmpty()) {
+            HELD.remove(player.getUUID());
+        }
+        return took;
+    }
+
+    /** Whether {@code player} holds the chunk at {@code pos} of its level as its crossing skipped it. */
+    // test-seam: SeamDataAheadTest picks the chunks a rider still holds, which no game state shows
+    public static boolean holds(ServerPlayer player, ChunkPos pos) {
+        Held held = HELD.get(player.getUUID());
+        return held != null
+                && held.level().equals(player.level().dimension())
+                && held.positions().contains(pos.pack());
+    }
+
+    /** {@code player}'s client forgot the chunk at {@code pos}: it no longer holds what its crossing skipped there. */
+    public static void dropped(ServerPlayer player, ChunkPos pos) {
+        Held held = HELD.get(player.getUUID());
+        if (held != null) {
+            held.positions().remove(pos.pack());
+        }
     }
 
     /** The generation of the prepare most recently sent to {@code rider}, or 0 when it has no seam. */
@@ -354,11 +408,20 @@ public final class SeamSender {
 
     /** A block of {@code level} changed: each rider that was sent the chunk of it, or one beside it, ahead no longer holds it right. */
     public static void blockChanged(ServerLevel level, BlockPos pos) {
-        if (STATE.isEmpty()) {
+        if (STATE.isEmpty() && HELD.isEmpty()) {
             return;
         }
         int chunkX = pos.getX() >> 4;
         int chunkZ = pos.getZ() >> 4;
+        for (Held held : HELD.values()) {
+            if (held.level().equals(level.dimension())) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        held.positions().remove(ChunkPos.pack(chunkX + dx, chunkZ + dz));
+                    }
+                }
+            }
+        }
         for (RiderSeam seam : STATE.values()) {
             if (!seam.lower.equals(level.dimension())) {
                 continue;
@@ -444,6 +507,9 @@ public final class SeamSender {
 
     /** A client crossed into {@code dimension} without the level it was sent: send it the chunks the crossing skipped. */
     private static void missed(ServerPlayer player, ResourceKey<Level> dimension) {
+        // The client did not adopt the level, so it holds none of the chunks: those that do not tick yet reach it
+        // when vanilla offers them, even after the window.
+        HELD.remove(player.getUUID());
         Skipped skipped = RECENT.remove(player.getUUID());
         if (skipped == null
                 || !skipped.level().equals(dimension)

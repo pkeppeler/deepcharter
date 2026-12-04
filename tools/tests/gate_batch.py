@@ -19,12 +19,27 @@ EXCHANGE = REPO / "build/gate-checks"
 @dataclass(frozen=True)
 class Case:
     """One tree for the scan: `files` (relative to the test package) are written into a fresh tree, or a Path is scanned where it is.
-    `gate` names a gate to run over the tree instead of the gametest entrypoint scan (`entity_query`, `fixed_pos`, `record_holder`, `keep_clear`, `null_marked`, `null_marked_roots`)."""
+    `gate` names a gate to run over the tree instead of the gametest entrypoint scan (`entity_query`, `fixed_pos`, `record_holder`, `keep_clear`, `orphan_comment`, `keybind`, `vanilla_sound`, `null_marked`, `null_marked_roots`)."""
     files: Mapping[str, str] | Path
     client_tests: str | None
-    gate: Literal["entity_query", "fixed_pos", "record_holder", "keep_clear", "null_marked", "null_marked_roots"] | None = None
+    gate: Literal["entity_query", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked", "null_marked_roots"] | None = None
     client_shard: str | None = None
     client_weights: Mapping[str, int] | None = None
+    server_filter: str | None = None
+    server_shard: str | None = None
+    server_weights: Mapping[str, int] | None = None
+    # Seconds above which a campaign group is broken into its classes (gradle/ci-budget.txt's server-shard-seconds for the real tree).
+    server_unit_limit: int | None = None
+    # A tree of the entrypoint scan gets a generated test/support/TestSiteTable.java exempting each of its classes (replacing any table the case brings), so the fixed-site gate (#1182)
+    # judges only the site_table fixtures; those say site_table=False where the table is part of the case.
+    site_table: bool = True
+
+
+def checked_in_weights(file_name: str) -> dict[str, int]:
+    """gradle/<file_name>, a shard weight file, so a real-tree shard case is the one CI runs."""
+    lines = (REPO / "gradle" / file_name).read_text().splitlines()
+    pairs = [line.split("#")[0].split() for line in lines if line.split("#")[0].strip()]
+    return {name: int(seconds) for name, seconds in pairs}
 
 
 @dataclass(frozen=True)
@@ -77,11 +92,15 @@ def run(cases: Mapping[str, Case]) -> Mapping[str, Result]:
                 root = case.files
             else:
                 root = work / f"tree{index}"
-                for relative, body in case.files.items():
+                files = dict(case.files)
+                if case.site_table and case.gate is None:
+                    exempts = "".join(f'        exempt("{Path(relative).stem}", "a fixture of another gate");\n' for relative in files if relative != "support/TestSiteTable.java")
+                    files["support/TestSiteTable.java"] = f"final class TestSiteTable {{\n    static void fill() {{\n{exempts}    }}\n}}\n"
+                for relative, body in files.items():
                     path = root / PACKAGE / relative
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(body)
-            manifest.append({"name": name, "root": str(root), "clientTests": case.client_tests, "clientShard": case.client_shard, "clientWeights": case.client_weights, "gate": case.gate})
+            manifest.append({"name": name, "root": str(root), "clientTests": case.client_tests, "clientShard": case.client_shard, "clientWeights": case.client_weights, "serverFilter": case.server_filter, "serverShard": case.server_shard, "serverWeights": case.server_weights, "serverUnitLimit": case.server_unit_limit, "gate": case.gate})
         # Fixed paths: the properties are inputs of Gradle's configuration cache, so a new path each run would add a cache entry each run.
         cases_file = EXCHANGE / "cases.json"
         results_file = EXCHANGE / "results.json"

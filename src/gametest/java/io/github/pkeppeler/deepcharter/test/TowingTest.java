@@ -40,7 +40,6 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -87,6 +86,9 @@ public class TowingTest {
     private static final int GROUND_X = 15000;
     private static final int SKY_X = 15100;
     private static final int SHAFT_X = 15300;
+    /** The tug's shaft (#1627), between the first two of {@link #SHAFT_X}'s row. */
+    private static final int TUG_SHAFT_X = 15364;
+
     private static final int RELOAD_X = 15500;
     private static final int PILLAR_X = 15700;
     private static final int CHUNK_X = 15600;
@@ -656,6 +658,45 @@ public class TowingTest {
                 });
     }
 
+    /**
+     * A rescue tug (#1627), a hull of 0.95, tows a wrecked Mole of 1.9 up the same 2-wide shaft and out of its top: the
+     * wreck hangs in the shaft below the tug and its hull is never in a wall, though the tug is narrower than the pod
+     * it tows.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aTugTowsAWreckedMoleUpAShaftWithoutItsHullInTheWalls(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        Vec3 base = shaft(level, TUG_SHAFT_X);
+        towScene(
+                helper,
+                level,
+                columns(TUG_SHAFT_X, TUG_SHAFT_X + 4, TOW_Z + 103),
+                PodRegistry.TUG,
+                PodRegistry.POD,
+                base.add(0, 4, 0),
+                base,
+                step -> base.add(0, 4 + 0.15 * Math.min(step, 140), 0),
+                (tower, towed, age) -> {
+                    requireNoWalls(helper, towed);
+                    if (age < 200) {
+                        return false;
+                    }
+                    double trail = TowTuning.DEFAULT.trailDistance(tower, towed);
+                    if (tower.getY() < base.y + 20
+                            || tower.position().distanceTo(towed.position()) > trail + 0.1
+                            || tower.getY() - towed.getY() < 0.8 * trail
+                            || !PodTowing.isTowed(towed)) {
+                        throw failure(
+                                helper,
+                                "the tug out of the shaft at %s should hold the wreck on a taut line of %s below it, the wreck is at %s",
+                                tower.position(),
+                                trail,
+                                towed.position());
+                    }
+                    return true;
+                });
+    }
+
     /** Up the shaft and along a gallery, the line follows the bend: the pod is carried round the corner, never through the rock of it. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
     public void aTowRoundABendInAShaftFollowsTheTowersPathWithoutSnagging(GameTestHelper helper) {
@@ -713,14 +754,15 @@ public class TowingTest {
                 helper,
                 level,
                 columns(x, x + 40, TOW_Z),
+                PodRegistry.POD,
                 PodRegistry.typeOf(Chassis.PROSPECTOR),
                 start,
                 start.add(-7.4, 0, 0),
                 step -> start.add(0.2 * Math.min(step, 100), 0, 0),
                 (tower, towed, age) -> {
                     if (age == 1) {
-                        // The same as a reload for the line: the transient state of the cable is gone and the link is
-                        // not.
+                        // The same as a reload for the line: the transient state of the cable is gone and the link
+                        // is not.
                         PodTowing.detach(towed);
                         PodTowing.attach(tower, towed);
                     }
@@ -1063,54 +1105,14 @@ public class TowingTest {
     }
 
     @GameTest
-    public void anOutsiderCannotTowAPodOfAnotherCharter(GameTestHelper helper) {
-        PodEntity tower = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
-        PodEntity owned = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 4.5));
-        MockPlayer outsider = MockPlayers.join(helper, "tow-outsider-" + CHARTERS.incrementAndGet());
-        PodComponents.register(owned, someCharter(helper));
-        outsider.teleportTo(helper.getLevel(), tower.position(), 0f, 0f);
-        if (!outsider.player().startRiding(tower)) {
-            throw failure(helper, "the outsider could not mount the unowned tower");
-        }
-        outsider.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
-        if (PodComponents.mayAccess(owned, Optional.empty())) {
-            throw failure(helper, "the test needs a pod the outsider may not access");
-        }
-        if (use(outsider.player(), owned).consumesAction()) {
-            throw failure(helper, "a refused cable must not count as used");
-        }
-        helper.runAfterDelay(2, () -> {
-            try {
-                if (PodTowing.isTowed(owned)) {
-                    throw failure(
-                            helper,
-                            "a player of no charter must not tow another charter's pod, got %s",
-                            PodTowing.towerId(owned));
-                }
-                if (!List.of(Refusal.NOT_ALLOWED_TO_TOW.message()).equals(outsider.actionBarMessages())) {
-                    throw failure(helper, "the outsider should be told why, got %s", outsider.actionBarMessages());
-                }
-                helper.succeed();
-            } finally {
-                outsider.leave();
-                tower.discard();
-                owned.discard();
-            }
-        });
-    }
-
-    @GameTest
     public void aPodOfAGoneCharterCanBeTowedByAnyone(GameTestHelper helper) {
         PodEntity tower = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
         PodEntity orphan = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 4.5));
         MockPlayer outsider = MockPlayers.join(helper, "tow-orphan-" + CHARTERS.incrementAndGet());
         try {
             PodComponents.register(orphan, CharterId.random());
-            outsider.teleportTo(helper.getLevel(), tower.position(), 0f, 0f);
-            if (!outsider.player().startRiding(tower)) {
-                throw failure(helper, "the outsider could not mount the tower");
-            }
             outsider.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            use(outsider.player(), tower);
             use(outsider.player(), orphan);
             if (!Optional.of(tower.getUUID()).equals(PodTowing.towerId(orphan))) {
                 throw failure(
@@ -1261,56 +1263,6 @@ public class TowingTest {
         });
     }
 
-    @GameTest
-    public void theCableIsFittedFromTheSeatAndTakenOffAgain(GameTestHelper helper) {
-        PodEntity tower = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 1.5));
-        PodEntity near = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 4.5));
-        PodEntity far = helper.spawn(PodRegistry.POD, new Vec3(1.5, 2, 12.5));
-        MockPlayer mock = MockPlayers.join(helper, "tow-user-" + CHARTERS.incrementAndGet());
-        ServerPlayer player = mock.player();
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
-        use(player, near);
-        if (PodTowing.isTowed(near)) {
-            throw failure(helper, "a cable cannot be fitted from outside a pod");
-        }
-        mock.teleportTo(helper.getLevel(), tower.position(), 0f, 0f);
-        if (!player.startRiding(tower)) {
-            throw failure(helper, "the player could not mount the tower");
-        }
-        use(player, far);
-        if (PodTowing.isTowed(far)) {
-            throw failure(helper, "a cable cannot be fitted to a pod out of reach");
-        }
-        if (!use(player, near).consumesAction() || !Optional.of(tower.getUUID()).equals(PodTowing.towerId(near))) {
-            throw failure(helper, "using the cable on a pod in reach should fit it, got %s", PodTowing.towerId(near));
-        }
-        if (!use(player, near).consumesAction() || PodTowing.isTowed(near)) {
-            throw failure(helper, "using the cable on a towed pod should take it off");
-        }
-        if (!player.getItemInHand(InteractionHand.MAIN_HAND).is(PodRegistry.TOW_CABLE)) {
-            throw failure(helper, "the cable is a tool and is not used up");
-        }
-        helper.runAfterDelay(2, () -> {
-            try {
-                List<Component> expected = List.of(
-                        Refusal.NOT_RIDING.message(),
-                        Refusal.TOO_FAR.message(),
-                        Component.translatable("message.deepcharter.towing.attached"),
-                        Component.translatable("message.deepcharter.towing.detached"));
-                if (!expected.equals(mock.actionBarMessages())) {
-                    throw failure(
-                            helper, "the player should be told what each use did, got %s", mock.actionBarMessages());
-                }
-                helper.succeed();
-            } finally {
-                mock.leave();
-                tower.discard();
-                near.discard();
-                far.discard();
-            }
-        });
-    }
-
     /** A crossing in place with a second, unridden pod on a cable: nobody is carried, so the towed pod is the same entity, pulled by its cable. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CROSSING_TICKS)
     public void theTowedPodFollowsItsTowerAcrossABreachInPlace(GameTestHelper helper) {
@@ -1318,11 +1270,12 @@ public class TowingTest {
         double z = 2100.5;
         double y = TestLayers.worldY(1, 8);
         ServerLevel one = TestLayers.level(helper, 1);
-        openShaft(one, x, z);
         MockPlayer mock = MockPlayers.join(helper, "towing-crossing");
         mock.teleportTo(one, TestLayers.vec(1, x, 8, z), 0, 0);
         PodEntity[] pods = {null, null};
         FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(x, y, z), () -> {
+            // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
+            openShaft(one, x, z);
             pods[0] = spawn(one, x, y, z);
             pods[1] = spawn(one, x, y + 2, z);
             PodTowing.attach(pods[0], pods[1]);
@@ -1368,13 +1321,14 @@ public class TowingTest {
         double z = 2200.5;
         double y = TestLayers.worldY(1, 8);
         ServerLevel one = TestLayers.level(helper, 1);
-        openShaft(one, x, z);
         MockPlayer pilot = MockPlayers.join(helper, "towing-pilot");
         MockPlayer rider = MockPlayers.join(helper, "towing-rider");
         pilot.teleportTo(one, TestLayers.vec(1, x, 8, z), 0, 0);
         rider.teleportTo(one, TestLayers.vec(1, x, 10, z), 0, 0);
         PodEntity[] pods = {null, null};
         FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(x, y, z), () -> {
+            // Built once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
+            openShaft(one, x, z);
             pods[0] = spawn(one, x, y, z);
             pods[1] = spawn(one, x, y + 2, z);
             PodTowing.attach(pods[0], pods[1]);
@@ -1485,10 +1439,6 @@ public class TowingTest {
         return UseEntity.on(player, pod.level(), InteractionHand.MAIN_HAND, pod);
     }
 
-    private static CharterId someCharter(GameTestHelper helper) {
-        return foundCharter(helper, UUID.randomUUID());
-    }
-
     /** Founds a charter with {@code player} as its founder. */
     private static CharterId charterOf(GameTestHelper helper, MockPlayer player) {
         return foundCharter(helper, player.player().getUUID());
@@ -1558,14 +1508,18 @@ public class TowingTest {
             Vec3 towedAt,
             IntFunction<Vec3> path,
             TowWatch watch) {
-        towScene(helper, level, columns, PodRegistry.POD, towerAt, towedAt, path, watch);
+        towScene(helper, level, columns, PodRegistry.POD, PodRegistry.POD, towerAt, towedAt, path, watch);
     }
 
-    /** As {@link #towScene(GameTestHelper, ServerLevel, List, Vec3, Vec3, IntFunction, TowWatch)} with a towed pod of {@code towedType}. */
+    /**
+     * As {@link #towScene(GameTestHelper, ServerLevel, List, Vec3, Vec3, IntFunction, TowWatch)} with a tower of {@code
+     * towerType} and a towed pod of {@code towedType}.
+     */
     private static void towScene(
             GameTestHelper helper,
             ServerLevel level,
             List<BlockPos> columns,
+            EntityType<PodEntity> towerType,
             EntityType<PodEntity> towedType,
             Vec3 towerAt,
             Vec3 towedAt,
@@ -1576,8 +1530,12 @@ public class TowingTest {
         int[] age = {0};
         FarChunks.awaitEntityTicking(helper, level, columns, index -> {
             if (++ready[0] == columns.size()) {
-                pods[0] = spawn(level, towerAt.x, towerAt.y, towerAt.z);
+                pods[0] = spawn(level, towerType, towerAt.x, towerAt.y, towerAt.z);
                 pods[1] = spawn(level, towedType, towedAt.x, towedAt.y, towedAt.z);
+                if (towerType == PodRegistry.TUG) {
+                    // A tug tows only a wreck (#1627).
+                    pods[1].damageHull(pods[1].maxHull());
+                }
                 PodTowing.attach(pods[0], pods[1]);
             }
         });

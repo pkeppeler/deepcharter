@@ -2,20 +2,17 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
-import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
-import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
-import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
-import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
-import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItem;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,7 +78,7 @@ public final class SpecSheets {
         }
         for (OreType ore : OreType.values()) {
             if (ore.itemId().equals(id) || ore.blockId().equals(id)) {
-                ratings.add(rating("worth", "dollars", money(ore.value())));
+                ratings.add(rating("worth", "dollars", money(OutpostRates.colonyOrePrice(ore))));
             }
         }
         if (id.getPath().equals("reserve_tank")) {
@@ -106,7 +103,7 @@ public final class SpecSheets {
         UpgradeTuning tuning = UpgradeTuning.DEFAULT;
         int top = first == 1 ? 1 : track.maxTier();
         for (int tier = first; tier <= top; tier++) {
-            if (tier == 0 && !(tuning.value(track, 0) > 0f)) {
+            if (tier == 0 && !tuning.hasStock(track)) {
                 continue;
             }
             Component label = tier == 0
@@ -119,35 +116,15 @@ public final class SpecSheets {
     }
 
     /**
-     * The figure a track is rated for at {@code tier}, worked out the way gameplay works it out: the stock pod's own stat scaled by the
-     * tier's ratio ({@code PodComponents}), the scanner's area from {@link ScannerTuning#area}, the lights' level as {@code PodLights}
-     * rounds it. The upgrade tuning's values are ratios against the stock part (a stock hull is 100, not the tuning's 10), so the table
-     * alone gives a wrong figure.
+     * The figure a track is rated for at {@code tier}: its first {@link UpgradeStat}, the one model of per-tier figures
+     * the upgrade terminal reads too, so the sheet and the terminal cannot disagree. The spoil hopper has no figure.
      */
     private static Component tierFigure(ComponentTrack track, int tier) {
-        UpgradeTuning tuning = UpgradeTuning.DEFAULT;
-        PodStats stock = PodStats.base();
         String key = KEY + "value." + track.id();
-        return switch (track) {
-            case DRILL, RADIATOR -> Component.translatable(key, number(tuning.ratio(track, tier)));
-            case HULL -> Component.translatable(key, number(stock.maxHull() * tuning.ratio(track, tier)));
-            case ENGINE -> Component.translatable(key, number(stock.enginePower() * tuning.ratio(track, tier)));
-            case FUEL_TANK -> Component.translatable(key, number(stock.tankLitres() * tuning.ratio(track, tier)));
-            case CARGO_BAY -> Component.translatable(key, Math.round(stock.cargoSlots() * tuning.ratio(track, tier)));
-            case SCANNER ->
-                Component.translatable(key, ScannerTuning.DEFAULT.area(tier).down());
-            case LIGHTS -> Component.translatable(key, Math.round(tuning.value(track, tier)));
-            case CONSOLE -> Component.translatable(key, number(tuning.ratio(track, tier) * 100f));
-            case SPOIL_HOPPER -> Component.translatable(key);
-            case LINER ->
-                Component.translatable(key, PodLinerTuning.DEFAULT.tier(tier).ringEverySlabs());
-            case SOUNDER ->
-                Component.translatable(key, PodSounderTuning.DEFAULT.tier(tier).slabsBelow());
-            case BRACE -> Component.translatable(key, number(PodBraceTuning.DEFAULT.hullPerOre()));
-            case HEAT_SHIELD ->
-                Component.translatable(
-                        key, number(PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()));
-        };
+        List<UpgradeStat> stats = UpgradeStat.of(track);
+        return stats.isEmpty()
+                ? Component.translatable(key)
+                : Component.translatable(key, stats.getFirst().figure(tier));
     }
 
     private static void consumable(Consumable consumable, List<SpecSheet.Rating> ratings) {
@@ -159,17 +136,33 @@ public final class SpecSheets {
             case DYNAMITE -> ratings.add(rating("clears", "cube", cube(tuning.dynamiteRadius())));
             case PLASTIC_EXPLOSIVES -> ratings.add(rating("clears", "cube", cube(tuning.plasticRadius())));
             case BLASTING_CHARGE -> {
-                ratings.add(rating("clears", "slabs", tuning.chargeDepth()));
+                ratings.add(rating("clears_below", "slabs", tuning.chargeDepth()));
+                ratings.add(rating("clears_ahead", "slabs", tuning.chargeSideDepth()));
                 ratings.add(rating("fuse", "seconds", number(tuning.chargeFuseTicks() / 20f)));
             }
             case SHAPED_CHARGE -> {
-                ratings.add(rating("clears", "slabs", tuning.shapedDepth()));
+                ratings.add(rating("clears_below", "slabs", tuning.shapedDepth()));
+                ratings.add(rating("clears_ahead", "slabs", tuning.shapedSideDepth()));
                 ratings.add(rating("fuse", "seconds", number(tuning.chargeFuseTicks() / 20f)));
             }
             case QUANTUM_TELEPORTER ->
-                ratings.add(rating("scatter", "blocks", number((float) tuning.quantumScatter())));
+                ratings.add(rating("scatter", "metres", number((float) tuning.quantumScatter())));
             case AIR_CANISTER -> ratings.add(rating("adds", "seconds", number(SuitTuning.DEFAULT.canisterSeconds())));
+            case HAND_DRILL -> drill(HandDrill.HAND_DRILL, ratings);
+            case ROCK_DRILL -> drill(HandDrill.ROCK_DRILL, ratings);
             case MATTER_TRANSMITTER, TETHER, THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE, BOLT_DRIVER, BOLT -> {}
+        }
+    }
+
+    /**
+     * One row for each layer a drill cuts, with its time a block there (#1647); its uses show as the sheet's own
+     * DURABILITY row.
+     */
+    private static void drill(HandDrill drill, List<SpecSheet.Rating> ratings) {
+        for (int layer = 1; layer <= drill.tier().reach(); layer++) {
+            ratings.add(new SpecSheet.Rating(
+                    Component.translatable(KEY + "rating.cuts_layer", layer),
+                    Component.translatable(KEY + "unit.seconds_a_block", number(drill.ticksIn(layer) / 20f))));
         }
     }
 

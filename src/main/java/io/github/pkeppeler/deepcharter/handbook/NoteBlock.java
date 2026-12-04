@@ -73,6 +73,7 @@ public final class NoteBlock extends Block {
     public static FindResult use(ServerPlayer player, Identifier note, Consumer<OpenNotePayload> opener) {
         FindResult result = Notes.find(player, note);
         OpenNotePayload.after(result, note).ifPresent(opener);
+        // action-bar: deepcharter.handbook.note.use.*
         player.sendSystemMessage(
                 Component.translatable(
                         "deepcharter.handbook.note.use." + result.name().toLowerCase(Locale.ROOT)),

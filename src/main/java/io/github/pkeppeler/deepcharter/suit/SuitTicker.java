@@ -191,6 +191,7 @@ public final class SuitTicker {
         SuitTuning tuning = SuitTuning.DEFAULT;
         SuitState told = after;
         if (!before.explained()) {
+            // action-bar: message.deepcharter.suit.draining message.deepcharter.suit.exceeded
             player.sendOverlayMessage(after.exceededLine().withStyle(ChatFormatting.GOLD));
             told = told.told();
         }

@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -89,29 +90,14 @@ public class FirstTierPartsCostTest {
             ComponentTrack.CONSOLE,
             "topsoil_claims");
 
-    /** What each part cost at the terminal before #536 and #483, in dollars (UpgradeTuning). */
     private static String oreZone(ComponentTrack track) {
         return Objects.requireNonNull(ORE_ZONE.get(track), () -> "no ore zone for " + track);
     }
 
+    /** What each part cost at the terminal before #536 and #483, which is also its trade-in worth (#1661). */
     private static Long oldPrice(ComponentTrack track) {
-        return Objects.requireNonNull(OLD_PRICE.get(track), () -> "no old price for " + track);
+        return UpgradeTuning.DEFAULT.worth(track, 1);
     }
-
-    private static final Map<ComponentTrack, Long> OLD_PRICE = Map.ofEntries(
-            Map.entry(ComponentTrack.FUEL_TANK, 200L),
-            Map.entry(ComponentTrack.DRILL, 200L),
-            Map.entry(ComponentTrack.CARGO_BAY, 200L),
-            Map.entry(ComponentTrack.HULL, 200L),
-            Map.entry(ComponentTrack.ENGINE, 200L),
-            Map.entry(ComponentTrack.RADIATOR, 500L),
-            Map.entry(ComponentTrack.LIGHTS, 125L),
-            Map.entry(ComponentTrack.SPOIL_HOPPER, 100L),
-            Map.entry(ComponentTrack.BRACE, 200L),
-            Map.entry(ComponentTrack.SOUNDER, 400L),
-            Map.entry(ComponentTrack.LINER, 500L),
-            Map.entry(ComponentTrack.HEAT_SHIELD, 750L),
-            Map.entry(ComponentTrack.CONSOLE, 200L));
 
     private static final List<ComponentTrack> ALL =
             Stream.concat(ORDER.stream(), HAZARDS.stream()).toList();
@@ -247,8 +233,8 @@ public class FirstTierPartsCostTest {
                 }
             }
         }
-        // The kit is what the stock Mole needs, and it must not ask for a unit: a unit's recipe and the kit's share no
-        // part.
+        // The kit is what the stock Mole needs, and it must not ask for a unit: a unit's recipe and the kit's share
+        // no part.
         for (Item part : BootstrapCost.kitParts()) {
             for (String cell : BootstrapCost.cells(BootstrapCost.recipe(BootstrapCost.path(part)))) {
                 if (cell.contains("_unit")) {
@@ -427,14 +413,25 @@ public class FirstTierPartsCostTest {
                     case FUEL_TANK -> tiers[0] = 1;
                     case DRILL -> tiers[1] = 1;
                     case CARGO_BAY -> tiers[2] = 1;
-                    default -> {}
+                    case HULL,
+                            ENGINE,
+                            RADIATOR,
+                            SCANNER,
+                            LIGHTS,
+                            SPOIL_HOPPER,
+                            LINER,
+                            SOUNDER,
+                            BRACE,
+                            HEAT_SHIELD,
+                            CONSOLE,
+                            LOCATOR -> {}
                 }
                 bought++;
             }
         }
 
-        // After: the crates and the furnace and the bench for each unit, and the ore of a hazard answer at its run's
-        // pace.
+        // After: the crates and the furnace and the bench for each unit, and the ore of a hazard answer at its
+        // run's pace.
         Needs bag = BootstrapCost.kit();
         Spread before = BootstrapCost.crates(level, bag);
         double afterMinutes = 0;

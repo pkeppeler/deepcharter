@@ -1,6 +1,10 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.Recording;
 import java.util.ArrayList;
@@ -64,7 +68,16 @@ public class LootTableDropsTest {
             Map.entry("green_shale_rubble", "green_shale_rubble"),
             Map.entry("basalt_core", "basalt_core"),
             Map.entry("columnar_basalt", "columnar_basalt"),
-            Map.entry("glowcap", "glowcap"));
+            Map.entry("glowcap", "glowcap"),
+            Map.entry("parasol_stem", "fungal_stalk"),
+            Map.entry("parasol_ring", "fungal_stalk"),
+            Map.entry("parasol_gills", "fungal_stalk"),
+            Map.entry("parasol_cap", "fungal_stalk"),
+            Map.entry("parasol_rim", "fungal_stalk"),
+            Map.entry("fungal_flare", "fungal_stalk"),
+            Map.entry("spire", "fungal_stalk"),
+            Map.entry("spire_tip", "fungal_stalk"),
+            Map.entry("spire_base", "fungal_stalk"));
 
     /** The salvage crate's pools: item to its fewest and most per roll. */
     private record Range(String item, int min, int max) {}
@@ -266,7 +279,8 @@ public class LootTableDropsTest {
                 "deepcharter:scrap_copper",
                 "deepcharter:salvage_cloth",
                 "minecraft:redstone",
-                "deepcharter:wax_cylinder");
+                "deepcharter:wax_cylinder",
+                "deepcharter:einsteinium");
         Map<Recording, Integer> found = new TreeMap<>();
         int lockers = 0;
         for (long seed = 1; seed <= RARE_SEEDS; seed++) {
@@ -293,6 +307,34 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
+    /**
+     * #1679: every bay's locker holds the Einsteinium that restoring its Prospector takes, so the crew that reaches a
+     * wreck can restore it. Layer 2's ore gives one Einsteinium in about 91 runs of a Mole
+     * (EconomyAffordabilityTest), which no crew waits for. Exactly that much, so a locker is no seam to sell.
+     */
+    @GameTest
+    public void aWreckLockerHoldsTheEinsteiniumThatRestoringItsProspectorTakes(GameTestHelper helper) {
+        HangarTuning.Catalyst catalyst = HangarTuning.DEFAULT
+                .restoreCost(Chassis.PROSPECTOR)
+                .catalyst()
+                .orElseThrow(() -> helper.assertionException("the Prospector restore takes no catalyst"));
+        if (catalyst.ore() != OreType.EINSTEINIUM) {
+            throw helper.assertionException("the Prospector restore takes %s, not Einsteinium", catalyst.ore());
+        }
+        for (long seed = 1; seed <= SEEDS; seed++) {
+            int held = lockerLoot(helper.getLevel(), seed).stream()
+                    .filter(stack -> stack.is(OreRegistry.item(catalyst.ore())))
+                    .mapToInt(ItemStack::getCount)
+                    .sum();
+            if (held != catalyst.count()) {
+                throw helper.assertionException(
+                        "the wreck locker on seed %s holds %s Einsteinium, the Prospector restore takes %s",
+                        seed, held, catalyst.count());
+            }
+        }
+        helper.succeed();
+    }
+
     private static void expectRare(
             GameTestHelper helper,
             String table,
@@ -312,9 +354,8 @@ public class LootTableDropsTest {
                     "%s drops the recordings %s, expected every one but the colony's own: %s", table, found, FOUND);
         }
         // Each recording is as likely as the next: one in however many there are, give or take 40 per cent. A doubled
-        // weight is 78 per
-        // cent over and a halved one 47 per cent under, so either fails, and so does a table that drops only the first
-        // few.
+        // weight is 78 per cent over and a halved one 47 per cent under, so either fails, and so does a table that
+        // drops only the first few.
         double each = 1.0 / FOUND.size();
         for (Map.Entry<Recording, Integer> entry : found.entrySet()) {
             double of = (double) entry.getValue() / cylinders;

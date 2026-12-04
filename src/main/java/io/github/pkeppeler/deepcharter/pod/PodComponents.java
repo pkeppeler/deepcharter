@@ -14,14 +14,13 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -130,38 +129,15 @@ public final class PodComponents {
             builder -> builder.persistent(Versioned.codec(PodLore.VERSION, PodLore.BODY))
                     .initializer(() -> Versioned.of(PodLore.NONE)));
 
-    /**
-     * One stat a track moves, and which way is better. A part scales the stat by the tier's ratio against the stock part, so it
-     * composes with other listeners. A drill is better when its ticks for each hardness are fewer, so it divides.
-     */
-    private record Axis(
-            Function<PodStats, Float> read, BiFunction<PodStats, Float, PodStats> write, boolean lowerIsBetter) {
-        PodStats scale(PodStats stats, float ratio) {
-            float value = read.apply(stats);
-            return write.apply(stats, lowerIsBetter ? value / ratio : value * ratio);
-        }
-    }
-
-    /** The stats of each track. The radiator, scanner and lights move none: they are read through {@link #effectiveTier}. */
-    private static final Map<ComponentTrack, List<Axis>> AXES = new EnumMap<>(ComponentTrack.class);
+    /** The stats of each track. The other tracks move none: they are read through {@link #effectiveTier}. */
+    private static final Map<ComponentTrack, List<PartAxis>> AXES = new EnumMap<>(ComponentTrack.class);
 
     static {
-        AXES.put(
-                ComponentTrack.DRILL,
-                List.of(new Axis(PodStats::ticksPerHardness, PodStats::withTicksPerHardness, true)));
-        AXES.put(ComponentTrack.HULL, List.of(new Axis(PodStats::maxHull, PodStats::withMaxHull, false)));
-        AXES.put(
-                ComponentTrack.ENGINE,
-                List.of(
-                        new Axis(PodStats::enginePower, PodStats::withEnginePower, false),
-                        new Axis(PodStats::horizontalSpeed, PodStats::withHorizontalSpeed, false)));
-        AXES.put(ComponentTrack.FUEL_TANK, List.of(new Axis(PodStats::tankLitres, PodStats::withTankLitres, false)));
-        AXES.put(
-                ComponentTrack.CARGO_BAY,
-                List.of(new Axis(
-                        stats -> (float) stats.cargoSlots(),
-                        (stats, slots) -> stats.withCargoSlots(Math.round(slots)),
-                        false)));
+        AXES.put(ComponentTrack.DRILL, List.of(PartAxis.DRILL_TIME));
+        AXES.put(ComponentTrack.HULL, List.of(PartAxis.MAX_HULL));
+        AXES.put(ComponentTrack.ENGINE, List.of(PartAxis.ENGINE_POWER, PartAxis.HORIZONTAL_SPEED));
+        AXES.put(ComponentTrack.FUEL_TANK, List.of(PartAxis.TANK_LITRES));
+        AXES.put(ComponentTrack.CARGO_BAY, List.of(PartAxis.CARGO_SLOTS));
     }
 
     private PodComponents() {}
@@ -277,8 +253,9 @@ public final class PodComponents {
     }
 
     /**
-     * As {@link #install}, and the part it replaces drops as an item at the pod, so no part is lost to a fit or a purchase. The one
-     * place that rule lives: the upgrade terminal and the scanner unit both install through it.
+     * As {@link #install}, and the part it replaces drops as an item at the pod. A crafted unit fits through it ({@code
+     * PartFitting}): the only part a unit replaces is a void one of another charter, which is not the fitter's to use
+     * up. A purchase trades its old part in instead (#1661), with a plain {@link #install}.
      */
     public static Optional<PartLabel> installAndDropReplaced(PodEntity pod, ItemStack stack) {
         Optional<PartLabel> replaced = install(pod, stack);
@@ -291,6 +268,69 @@ public final class PodComponents {
                         pod.getZ(),
                         ComponentItems.stackOf(track, label))));
         return replaced;
+    }
+
+    /**
+     * One track's part that {@link #moveBetterParts} moved, and the part it displaced on the target, which went back
+     * to the source in its place (empty when the target had the stock part or none).
+     */
+    public record Moved(ComponentTrack track, PartLabel part, Optional<PartLabel> displaced) {}
+
+    /**
+     * The tracks on which {@code from} holds a part of {@code charter} that is better for {@code to} than the part
+     * there: no part (the stock one or none), a void part of another charter, or a part of the charter of a lower tier.
+     * Server only; changes nothing. Equal tiers stay where they are.
+     */
+    private static List<Moved> betterParts(PodEntity from, PodEntity to, CharterId charter) {
+        State source = Versioned.orThrow(from, STATE);
+        State target = Versioned.orThrow(to, STATE);
+        List<Moved> moves = new ArrayList<>();
+        for (ComponentTrack track : ComponentTrack.values()) {
+            PartLabel part = source.parts().get(track);
+            if (part == null || !part.charter().equals(charter)) {
+                continue;
+            }
+            Optional<PartLabel> there = Optional.ofNullable(target.parts().get(track));
+            boolean better = there.map(own -> !own.charter().equals(charter) || own.tier() < part.tier())
+                    .orElse(true);
+            if (better) {
+                moves.add(new Moved(track, part, there));
+            }
+        }
+        return List.copyOf(moves);
+    }
+
+    /**
+     * Server only: moves every part {@link #betterParts} names from {@code from} to {@code to}, and puts the part each
+     * one displaces on {@code from} in its place, so no part drops or is lost and each keeps its charter and serial
+     * (#1681). A track the target holds as well or better stays as it is on both pods, so {@code from} keeps its stock
+     * parts where nothing came back. Fuel and hull follow on both pods, as for any change. Returns what moved.
+     */
+    public static List<Moved> moveBetterParts(PodEntity from, PodEntity to, CharterId charter) {
+        requireServer(from);
+        requireServer(to);
+        if (from == to) {
+            throw new IllegalArgumentException("a pod cannot move parts to itself: " + from.getUUID());
+        }
+        List<Moved> moves = betterParts(from, to, charter);
+        if (moves.isEmpty()) {
+            return moves;
+        }
+        change(to, state -> {
+            Map<ComponentTrack, PartLabel> parts = new EnumMap<>(ComponentTrack.class);
+            parts.putAll(state.parts());
+            moves.forEach(move -> parts.put(move.track(), move.part()));
+            return new State(state.registration(), parts);
+        });
+        change(from, state -> {
+            Map<ComponentTrack, PartLabel> parts = new EnumMap<>(ComponentTrack.class);
+            parts.putAll(state.parts());
+            for (Moved move : moves) {
+                move.displaced().ifPresentOrElse(own -> parts.put(move.track(), own), () -> parts.remove(move.track()));
+            }
+            return new State(state.registration(), parts);
+        });
+        return moves;
     }
 
     /**
@@ -325,17 +365,42 @@ public final class PodComponents {
         }
     }
 
+    /** The stats a part of {@code track} moves; none for a track read through {@link #effectiveTier}. */
+    public static List<PartAxis> axes(ComponentTrack track) {
+        return AXES.getOrDefault(track, List.of());
+    }
+
+    /**
+     * What {@code axis} reads on a pod that nothing else modifies, with a part of {@code track} at {@code tier} (0: the
+     * stock part). The upgrade terminal and the spec sheets show a tier's figure from it, through {@link #withPart}, as
+     * {@code applyParts} scales the stat on a pod.
+     */
+    public static float axisAt(ComponentTrack track, PartAxis axis, int tier) {
+        return axis.read(withPart(PodStats.base(), track, tier));
+    }
+
     private static PodStats applyParts(PodEntity pod, PodStats stats) {
         PodStats result = stats;
-        for (Map.Entry<ComponentTrack, List<Axis>> track : AXES.entrySet()) {
-            int tier = effectiveTier(pod, track.getKey());
-            if (tier == 0) {
-                continue;
-            }
-            float ratio = UpgradeTuning.DEFAULT.ratio(track.getKey(), tier);
-            for (Axis axis : track.getValue()) {
-                result = axis.scale(result, ratio);
-            }
+        for (ComponentTrack track : AXES.keySet()) {
+            result = withPart(result, track, effectiveTier(pod, track));
+        }
+        return result;
+    }
+
+    /**
+     * {@code stats} with a working part of {@code track} at {@code tier} applied, as {@link #applyParts} does for a fitted one: tier 0
+     * (no part) and a track that moves no stat leave it as it is. The tier is the one the part works at, so the caller has already
+     * held it to the chassis' cap.
+     */
+    static PodStats withPart(PodStats stats, ComponentTrack track, int tier) {
+        List<PartAxis> axes = AXES.get(track);
+        if (axes == null || tier == 0) {
+            return stats;
+        }
+        float ratio = UpgradeTuning.DEFAULT.ratio(track, tier);
+        PodStats result = stats;
+        for (PartAxis axis : axes) {
+            result = axis.scale(result, ratio);
         }
         return result;
     }
@@ -353,17 +418,16 @@ public final class PodComponents {
         if (mayAccess(pod, charter)) {
             return true;
         }
-        // Denied: say whose pod it is, unless the pod's own state is what cannot be read.
+        // Denied: say whose pod it is, unless the pod's own state is what cannot be read. In chat, not the action bar:
+        // a 32-letter charter name and a serial cannot fit the bar on the narrowest GUI (#1769).
         if (!unreadable(pod)) {
             Registration registration = read(pod).registration().orElseThrow();
-            player.sendSystemMessage(
-                    Component.translatable(
-                            "message.deepcharter.pod.not_crew",
-                            registration.serial(),
-                            Charters.readableFind(server, registration.owner())
-                                    .orElseThrow()
-                                    .name()),
-                    true);
+            player.sendSystemMessage(Component.translatable(
+                    "message.deepcharter.pod.not_crew",
+                    registration.serial(),
+                    Charters.readableFind(server, registration.owner())
+                            .orElseThrow()
+                            .name()));
         }
         return false;
     }

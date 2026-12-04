@@ -73,13 +73,19 @@ public class PodHardLandingTest {
         helper.succeed();
     }
 
-    /** The distance rule cost 30 hull for a 10-block fall (4 free, 5 per block beyond); the speed rule costs about the same. */
+    /**
+     * The distance rule cost 30 hull for a 10-block fall (4 free, 5 per block beyond); the speed rule costs about the
+     * same.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aFreeFallOfTenBlocksCostsAboutWhatTheDistanceRuleDid(GameTestHelper helper) {
         freeFall(helper, SHAFT_X + 200, 10, false, 28f, 34f);
     }
 
-    /** The distance rule cost 80 hull for 20 blocks, where speed has nearly levelled off: the speed rule costs about 56. */
+    /**
+     * The distance rule cost 80 hull for 20 blocks, where speed has nearly levelled off: the speed rule costs about
+     * 56.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aFreeFallOfTwentyBlocksCostsLessThanTheDistanceRuleDid(GameTestHelper helper) {
         freeFall(helper, SHAFT_X + 250, 20, false, 50f, 62f);
@@ -91,14 +97,55 @@ public class PodHardLandingTest {
         freeFall(helper, SHAFT_X + 300, 12, true, 30f, 40f);
     }
 
+    /**
+     * Rotor braking is the soft landing (#1593): with nothing to cushion the last blocks, a pilot who feathers the
+     * rotor (jump for 2 ticks in every 5) from a hover 10 blocks up lands unhurt, where letting go would cost hull.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aPodFeatheredDownFromTenBlocksLandsUnhurt(GameTestHelper helper) {
+        int x = SHAFT_X + 400;
+        ServerLevel one = TestLayers.level(helper.getLevel().getServer(), 1);
+        Vec3 start = new Vec3(x + 0.5, SHAFT_FLOOR_TOP_Y + 1 + 10, SHAFT_Z + 0.5);
+        MockPlayer pilot = MockPlayers.join(helper, "feather-pilot");
+        PodEntity[] pod = {null};
+        FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(start), () -> {
+            shaft(helper, x, SHAFT_Z);
+            pod[0] = spawn(one, start);
+            pilot.player().setGameMode(GameType.SURVIVAL);
+            pilot.teleportTo(one, start, 0f, 0f);
+            if (!pilot.player().startRiding(pod[0], true, false)) {
+                throw failure(helper, "the pilot could not board the pod");
+            }
+        });
+        int[] ticks = {0};
+        TestTicks.each(helper, () -> {
+            if (pod[0] != null && !pod[0].onGround()) {
+                pilot.setInput(ticks[0]++ % 5 < 2 ? JUMP : Input.EMPTY);
+            }
+        });
+        helper.succeedWhen(() -> {
+            if (pod[0] == null || !pod[0].onGround() || pod[0].tickCount < 5) {
+                throw failure(helper, "the pod has not landed");
+            }
+            float lost = PodTuning.DEFAULT.shell().fullHull() - pod[0].hull();
+            if (lost != 0f) {
+                throw failure(helper, "a pod feathered down from 10 blocks should land unhurt, it lost %s hull", lost);
+            }
+            pilot.leave();
+            pod[0].discard();
+        });
+    }
+
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + SHAFT_TICKS)
     public void aPodBrakingWithItsRotorSurvivesTheLayerOneShaftAndBurnsFuel(GameTestHelper helper) {
-        ServerLevel one = shaft(helper, SHAFT_X, SHAFT_Z);
+        ServerLevel one = TestLayers.level(helper.getLevel().getServer(), 1);
         Vec3 start = new Vec3(SHAFT_X + 0.5, SHAFT_SPAWN_Y, SHAFT_Z + 0.5);
         MockPlayer pilot = MockPlayers.join(helper, "shaft-braker");
         pilot.player().setGameMode(GameType.SURVIVAL);
         PodEntity[] pod = {null};
         FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(start), () -> {
+            // Cut once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
+            shaft(helper, SHAFT_X, SHAFT_Z);
             pod[0] = spawn(one, start);
             // The pilot joins once the chunk ticks: a player put in an unloaded column falls out of the layer.
             pilot.teleportTo(one, start, 0f, 0f);
@@ -210,11 +257,13 @@ public class PodHardLandingTest {
      * A pilot, when seated, takes no damage from the landing; at 100 hull lost the pod is a wreck and the crew are dead by its rule.
      */
     private static void freeFall(GameTestHelper helper, int x, int blocks, boolean crewed, float min, float max) {
-        ServerLevel one = shaft(helper, x, SHAFT_Z);
+        ServerLevel one = TestLayers.level(helper.getLevel().getServer(), 1);
         Vec3 start = new Vec3(x + 0.5, SHAFT_FLOOR_TOP_Y + 1 + blocks, SHAFT_Z + 0.5);
         MockPlayer pilot = crewed ? MockPlayers.join(helper, "free-faller-" + x) : null;
         PodEntity[] pod = {null};
         FarChunks.awaitEntityTicking(helper, one, BlockPos.containing(start), () -> {
+            // Cut once the chunks are loaded: RoomSeal reads the shell, which would load them on the server thread.
+            shaft(helper, x, SHAFT_Z);
             pod[0] = spawn(one, start);
             if (pilot != null) {
                 // The pilot joins once the chunk ticks: a player put in an unloaded column falls out of the layer.

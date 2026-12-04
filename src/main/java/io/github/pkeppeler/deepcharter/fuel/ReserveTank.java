@@ -28,7 +28,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A second tank on a pod (SPEC: stranded pods wait for "rescue or a reserve tank"). It is a separate attachment, not a part on the
+ * A second tank on a pod, one of the ways a stranded pod gets home (SPEC section 7). It is a separate attachment, not a part on the
  * fuel tank track: a part replaces the one on its track, and a reserve is fitted besides the tank part and is not charter-stamped
  * (ADR 0019).
  *
@@ -110,6 +110,8 @@ public final class ReserveTank {
         }
         Optional<Component> refusal = refusal(serverPlayer, pod);
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.fuel.reserve_unreadable message.deepcharter.fuel.reserve_fitted
+            // action-bar: message.deepcharter.fuel.reserve_not_yours message.deepcharter.fuel.reserve_tug
             serverPlayer.sendOverlayMessage(refusal.get());
             return InteractionResult.FAIL;
         }
@@ -126,6 +128,10 @@ public final class ReserveTank {
         }
         if (isInstalled(pod)) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_fitted"));
+        }
+        if (pod.chassis().isTug()) {
+            // The tug's tank grows with the fuel tank part at the upgrade terminal, its one kind of part (#1627).
+            return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_tug"));
         }
         if (!Charters.isReadable(server)) {
             return Optional.of(Component.translatable("message.deepcharter.fuel.reserve_unreadable"));

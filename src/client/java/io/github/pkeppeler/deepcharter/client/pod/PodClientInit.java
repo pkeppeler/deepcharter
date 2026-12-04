@@ -15,10 +15,12 @@ public final class PodClientInit {
         CockpitHud.init();
         FrontCameraFeed.init();
         LowFuelBeep.init();
+        HullAlarmCue.init();
         SignalDecayCue.init();
         PilotFire.init();
         LiningKeys.register();
         SonarKeys.register();
+        LooseOreTooltip.init();
         SonarHud.init();
         SonarMarksHud.init();
     }

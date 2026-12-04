@@ -25,6 +25,8 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -32,15 +34,26 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Evidence scenario "m2-quest-map" for #847: the handbook's quest map, in the real game with the shipped chapters. A
- * player on a charter has done five of chapter 1's seven steps, the last of them just now (the step popup); the card of
- * the sixth shows the scanner unit it asks for. Then the first two chapters are done, and chapter 3's map, with the
- * chapters after it redacted, is shown whole. Every page carries the tabs: the stills show them on the Founder's letter
- * (the intro), on a chapter text page and on the maps, and a step with a very long line shows its popup grown to fit it
- * (#962). Last, the controls pages, and the first of them again with the handbook key rebound (#1260).
+ * player on a charter has done six of chapter 1's steps (the first is founding the charter, #1585), the last of them,
+ * the charcoal (#1423), just now (the step popup); the card of the seventh shows the iron it asks for. Then the first
+ * two chapters are done, and chapter 3's map, with the chapters after it redacted, is shown whole. Every page carries
+ * the tabs: the stills show them on the Founder's letter (the intro), on a chapter text page and on the maps, and a
+ * step with a very long line shows its popup grown to fit it (#962). Then the controls pages, and the first of them
+ * again with the handbook key rebound (#1260). Last, with chapters 4 and 5 done too, chapter 6's map, which opens on
+ * crafting the scanner (#1431), then every page but the map of each chapter that has controls bound into it (#1414),
+ * then each sheet of paper of those controls at the smallest GUI, 213 x 120.
  */
 public class QuestMapScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 4;
     private static final int TOAST_SETTLE_TICKS = 40;
+    /** The GUI scale that makes the 854 x 480 window the smallest real GUI, 213 x 120. */
+    private static final int SMALL_GUI_SCALE = 4;
+    /** Turns allowed through one chapter's controls before the walk gives up. */
+    private static final int MAX_TURNS = 40;
+    /** The chapters with controls bound into them (#1414), each full once chapters 4 and 5 are done. */
+    private static final List<String> CONTROLS_CHAPTERS =
+            List.of("meet_the_mole", "fuel_is_life", "every_sale_counts", "seeing_below");
+
     private static final String LONG_STEP =
             "Carry the whole of a very long instruction through the hatch, past the second sump pump and "
                     + "the old tally board, down three ladders to the Company's first fuel depot, and sign for every barrel.";
@@ -62,16 +75,17 @@ public class QuestMapScenario extends EvidenceScenario {
                 }
             });
 
-            // two steps done, the current step is the stone tools: one any-of slot, its icon cycling through the tools
-            complete(context, singleplayer, 1, 2);
+            // the charter and two steps done, the current step is the stone tools: one any-of slot, its icon cycling
+            // through the tools
+            complete(context, singleplayer, 1, 3);
             open(context, 1);
             context.runOnClient(client -> client.gui.toastManager().clear());
             hold(context);
             screenshot(context, "quest-card-stone-tools");
 
-            // four steps at once are a handover, not news; the fifth alone is the popup
-            complete(context, singleplayer, 1, 4);
+            // five steps at once are a handover, not news; the sixth alone is the popup
             complete(context, singleplayer, 1, 5);
+            complete(context, singleplayer, 1, 6);
             context.waitTicks(TOAST_SETTLE_TICKS);
             frame(context);
             screenshot(context, "step-popup");
@@ -94,8 +108,8 @@ public class QuestMapScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "quest-map-chapter-1");
 
-            // the scanner step done, the current step is the light: a torch or a lantern, two items to click
-            complete(context, singleplayer, 1, 6);
+            // the iron smelted, the current step is the light: a torch or a lantern, two items to click
+            complete(context, singleplayer, 1, 7);
             open(context, 1);
             context.runOnClient(client -> client.gui.toastManager().clear());
             hold(context);
@@ -131,8 +145,71 @@ public class QuestMapScenario extends EvidenceScenario {
                 context.runOnClient(client -> rebind(
                         HandbookKeys.OPEN, HandbookKeys.OPEN.getDefaultKey().getValue()));
             }
+
+            complete(context, singleplayer, 4, Integer.MAX_VALUE);
+            complete(context, singleplayer, 5, Integer.MAX_VALUE);
+            // chapter 6 opens on crafting the scanner, beside fitting it (#1431)
+            open(context, 6);
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            hold(context);
+            screenshot(context, "quest-map-chapter-6");
+            context.runOnClient(client -> client.gui.toastManager().clear());
+            for (String chapter : CONTROLS_CHAPTERS) {
+                List<HandbookPage> pages = context.computeOnClient(client -> pagesBeforeTheMap(client, chapter));
+                for (int part = 0; part < pages.size(); part++) {
+                    HandbookPage target = pages.get(part);
+                    openAt(context, target::equals);
+                    hold(context);
+                    screenshot(context, chapter + "-" + (part + 1));
+                }
+            }
+            // The smallest GUI, 213 x 120 (854 x 480 at scale 4): every sheet of paper of each chapter's controls,
+            // run-on sheets included, turned with the right arrow from the first up to the chapter's map.
+            int guiScale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+            context.runOnClient(client -> client.getWindow().setGuiScale(SMALL_GUI_SCALE));
+            try {
+                for (String chapter : CONTROLS_CHAPTERS) {
+                    HandbookPage first = context.computeOnClient(client -> pagesBeforeTheMap(client, chapter)).stream()
+                            .filter(HandbookPage.ChapterControls.class::isInstance)
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError(chapter + " has no controls page"));
+                    openAt(context, first::equals);
+                    HandbookScreen screen =
+                            context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
+                    List<HandbookPage> pages = context.computeOnClient(ShippedHandbook::pages);
+                    for (int turn = 1; ; turn++) {
+                        if (turn > MAX_TURNS) {
+                            throw new AssertionError("the right arrow never reaches " + chapter + "'s map");
+                        }
+                        if (pages.get(context.computeOnClient(client -> screen.page()))
+                                instanceof HandbookPage.Chapter) {
+                            break;
+                        }
+                        hold(context);
+                        screenshot(context, chapter + "-controls-small-" + turn);
+                        context.runOnClient(client -> screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)));
+                        context.waitTicks(HandbookScreenTuning.current().flipTicks() + 2);
+                    }
+                }
+            } finally {
+                context.runOnClient(client -> client.getWindow().setGuiScale(guiScale));
+            }
             context.setScreen(() -> null);
         }
+    }
+
+    /** The pages of the shipped chapter {@code path}, as the synced progress binds them, without its map. */
+    private static List<HandbookPage> pagesBeforeTheMap(Minecraft client, String path) {
+        List<HandbookPage> pages = ShippedHandbook.pages(client);
+        int number = pages.stream()
+                .filter(page -> page instanceof HandbookPage.Chapter map
+                        && map.id().getPath().equals(path))
+                .mapToInt(HandbookPage::chapterNumber)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no chapter " + path + " in the handbook"));
+        return pages.stream()
+                .filter(page -> HandbookPage.chapterNumber(page) == number && !(page instanceof HandbookPage.Chapter))
+                .toList();
     }
 
     private static void rebind(KeyMapping mapping, int key) {
@@ -174,7 +251,7 @@ public class QuestMapScenario extends EvidenceScenario {
     /** Opens the handbook, as the shipped chapters and the synced progress make it, on the first page that {@code target} accepts. */
     private void openAt(ClientGameTestContext context, Predicate<HandbookPage> target) {
         context.setScreen(() -> {
-            var client = net.minecraft.client.Minecraft.getInstance();
+            var client = Minecraft.getInstance();
             return new HandbookScreen(
                     ShippedHandbook.pages(client), ClientReadMarks::isRead, id -> {}, List.of(), new HandbookMemory());
         });

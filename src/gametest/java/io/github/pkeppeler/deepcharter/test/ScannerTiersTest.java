@@ -59,8 +59,10 @@ public class ScannerTiersTest {
 
     @GameTest
     public void areaGrowsWithTier(GameTestHelper helper) {
-        // Tier 1 is M1's range; the scanner track is 0.5, 0.75, 1, 1.5 times the stock area at tiers 1 to 4.
-        int[][] expected = {{24, 8, 32}, {36, 12, 48}, {48, 16, 64}, {72, 24, 96}};
+        // #1507: tier 1 is 13 blocks across; each tier above takes the range the tier below it had before,
+        // fitted to the cockpit window's whole-pixel zoom steps (tier 4 one column and row wider, so it fills the
+        // window at 1 px).
+        int[][] expected = {{6, 2, 8}, {24, 8, 32}, {36, 12, 48}, {49, 16, 65}, {72, 24, 96}};
         for (int tier = 1; tier <= expected.length; tier++) {
             ScanArea actual = ScannerTuning.DEFAULT.area(tier);
             ScanArea wanted = new ScanArea(expected[tier - 1][0], expected[tier - 1][1], expected[tier - 1][2]);
@@ -68,7 +70,7 @@ public class ScannerTiersTest {
                 throw failure(helper, "tier %d should cover %s, covers %s", tier, wanted, actual);
             }
         }
-        for (int tier : new int[] {0, 5, -1}) {
+        for (int tier : new int[] {0, expected.length + 1, -1}) {
             try {
                 ScannerTuning.DEFAULT.area(tier);
             } catch (IllegalArgumentException expectedRefusal) {
@@ -84,25 +86,25 @@ public class ScannerTiersTest {
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         // Beyond tier 1 on every side, inside tier 2.
-        BlockPos far = origin.offset(30, 10, 0);
-        BlockPos deep = origin.offset(-30, -40, 0);
+        BlockPos far = origin.offset(20, 6, 0);
+        BlockPos deep = origin.offset(-20, -30, 0);
         place(level, far, Blocks.GOLD_ORE);
         place(level, deep, Blocks.DIAMOND_ORE);
         try {
             ScanSlice one = ScanSlice.scan(level, origin, Direction.EAST, 1, Chassis.MOLE);
             ScanSlice two = ScanSlice.scan(level, origin, Direction.EAST, 2, Chassis.MOLE);
-            for (int[] cell : new int[][] {{30, 10}, {-30, -40}}) {
+            for (int[] cell : new int[][] {{20, 6}, {-20, -30}}) {
                 if (one.area().contains(cell[0], cell[1])) {
                     throw failure(helper, "cell %s should be outside tier 1", Arrays.toString(cell));
                 }
             }
-            if (!two.cell(30, 10).equals(new Cell.Ore(Blocks.GOLD_ORE))
-                    || !two.cell(-30, -40).equals(new Cell.Ore(Blocks.DIAMOND_ORE))) {
+            if (!two.cell(20, 6).equals(new Cell.Ore(Blocks.GOLD_ORE))
+                    || !two.cell(-20, -30).equals(new Cell.Ore(Blocks.DIAMOND_ORE))) {
                 throw failure(
                         helper,
-                        "tier 2 should see the gold at (30, 10) and the diamond at (-30, -40), saw %s and %s",
-                        two.cell(30, 10),
-                        two.cell(-30, -40));
+                        "tier 2 should see the gold at (20, 6) and the diamond at (-20, -30), saw %s and %s",
+                        two.cell(20, 6),
+                        two.cell(-20, -30));
             }
             helper.succeed();
         } finally {
@@ -120,7 +122,7 @@ public class ScannerTiersTest {
         place(level, gas, HazardBlocks.GAS_POCKET);
         place(level, ore, Blocks.GOLD_ORE);
         try {
-            for (int tier = 1; tier <= 4; tier++) {
+            for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
                 ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE);
                 Cell expectedGas = tier >= 3 ? Cell.GAS : Cell.ROCK;
                 if (!slice.cell(3, -2).equals(expectedGas)) {
@@ -151,7 +153,7 @@ public class ScannerTiersTest {
         BlockPos water = origin.offset(1, 0, 0);
         place(level, water, Blocks.WATER);
         try {
-            for (int tier = 1; tier <= 4; tier++) {
+            for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
                 ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE);
                 if (!slice.cell(1, 0).equals(Cell.AIR)) {
                     throw failure(helper, "water should read as air at tier %d, read %s", tier, slice.cell(1, 0));
@@ -168,8 +170,8 @@ public class ScannerTiersTest {
     public void lavaIsOpenSpaceAtTierOneAndMarkedFromTheThermalTier(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
-        BlockPos source = origin.offset(6, 0, 0);
-        BlockPos flowing = origin.offset(7, -3, 0);
+        BlockPos source = origin.offset(5, 0, 0);
+        BlockPos flowing = origin.offset(6, -3, 0);
         place(level, source, Blocks.LAVA);
         if (!level.setBlock(flowing, Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, 3), 2)) {
             throw failure(helper, "could not place flowing lava at %s", flowing);
@@ -181,17 +183,17 @@ public class ScannerTiersTest {
                         "the thermal tier is tier 2, the best a Mole can fit, got %d",
                         ScannerTuning.DEFAULT.lavaTier());
             }
-            for (int tier = 1; tier <= 4; tier++) {
+            for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
                 Cell expected = tier >= 2 ? Cell.LAVA : Cell.AIR;
                 ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE);
-                if (!slice.cell(6, 0).equals(expected) || !slice.cell(7, -3).equals(expected)) {
+                if (!slice.cell(5, 0).equals(expected) || !slice.cell(6, -3).equals(expected)) {
                     throw failure(
                             helper,
                             "lava at tier %d should read as %s, read %s (source) and %s (flowing)",
                             tier,
                             expected,
-                            slice.cell(6, 0),
-                            slice.cell(7, -3));
+                            slice.cell(5, 0),
+                            slice.cell(6, -3));
                 }
             }
             helper.succeed();
@@ -217,8 +219,8 @@ public class ScannerTiersTest {
                     "the thermal tier should reach 2 blocks either side of the plane for the Mole and the Prospector (a bore of 2 or 3 and a block of margin), got %d",
                     spread);
         }
-        // Perpendicular to an east-facing plane is the Z axis. Each column ahead holds lava at one offset from the
-        // plane.
+        // Perpendicular to an east-facing plane is the Z axis. Each column ahead holds lava at one offset from
+        // the plane.
         int[] offsets = {0, 1, 2, -1, -2, 3, -3};
         Cell[] expected = {Cell.LAVA, Cell.LAVA_NEAR, Cell.LAVA_NEAR, Cell.LAVA_NEAR, Cell.LAVA_NEAR, Cell.AIR, Cell.AIR
         };
@@ -226,9 +228,13 @@ public class ScannerTiersTest {
             place(level, origin.offset(5 + 3 * i, -1, offsets[i]), Blocks.LAVA);
         }
         try {
-            for (int tier = 1; tier <= 4; tier++) {
+            for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
                 ScanSlice slice = ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE);
                 for (int i = 0; i < offsets.length; i++) {
+                    if (!slice.area().contains(5 + 3 * i, -1)) {
+                        // Tier 1 is 13 blocks across (#1507): the columns past its edge are not in its slice.
+                        continue;
+                    }
                     Cell want = tier >= 2 ? expected[i] : Cell.AIR;
                     Cell got = slice.cell(5 + 3 * i, -1);
                     if (!got.equals(want)) {
@@ -346,14 +352,16 @@ public class ScannerTiersTest {
         PodEntity pod = ownedPod(helper, charter);
         ServerLevel level = helper.getLevel();
         Direction facing = pod.getDirection();
-        BlockPos at = pod.blockPosition().relative(facing, 4).above(6);
+        BlockPos at = pod.blockPosition().relative(facing, 4).below(6);
         place(level, at, Blocks.GOLD_ORE);
         try {
             install(helper, pod, 1, charter);
             ScanSlice slice = ScanSlice.scan(level, pod).orElseThrow();
-            if (!slice.cell(4, 6).equals(new Cell.Ore(Blocks.GOLD_ORE))) {
+            if (!slice.cell(4, -6).equals(new Cell.Ore(Blocks.GOLD_ORE))) {
                 throw failure(
-                        helper, "ore 4 ahead and 6 above the pod's feet should be at (4, 6), was %s", slice.cell(4, 6));
+                        helper,
+                        "ore 4 ahead and 6 below the pod's feet should be at (4, -6), was %s",
+                        slice.cell(4, -6));
             }
             helper.succeed();
         } finally {
@@ -375,8 +383,8 @@ public class ScannerTiersTest {
         BlockPos feet = one.blockPosition();
         Direction facing = one.getDirection();
         // Past the reach of tier 1 and inside tier 2: above the 8 blocks that tier 1 sees up.
-        BlockPos beyondOne = feet.relative(facing, 3)
-                .above(ScannerTuning.DEFAULT.tierOneArea().up() + 2);
+        BlockPos beyondOne =
+                feet.relative(facing, 3).above(ScannerTuning.DEFAULT.area(1).up() + 2);
         BlockPos near = feet.relative(facing, 2).above(1);
         try {
             install(helper, one, 1, charter);

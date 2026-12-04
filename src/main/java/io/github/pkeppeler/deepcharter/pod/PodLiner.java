@@ -23,11 +23,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 
 /**
- * The liner (#339): a part that lines the stretch of bore it is about to drill with slag brick from the rack, then the seated pilot's pack. The ring is as many slabs
- * tall as its tier's interval, so the next ring starts where this one ends. A ring is due each time the pod has sunk that many slabs,
- * and when the bore turns into another column (a sidestep). The cells are hand lining's, but only those that lava can reach (#432: open
- * cells joined to lava by open cells), and the brick accounting is its too ({@link PodLining#cellsToLine}, the rack in {@link PodLining.State}). A tier that does not line in a fall waits until the pod rests,
- * then lines the ring that fell due. The liner works only in a layer: above ground a ring would wall the sky.
+ * The liner (#339): a part that lines the stretch of bore it is about to drill with slag brick from the rack, then the
+ * seated pilot's pack. The ring is as many slabs tall as its tier's interval, so the next ring starts where this one
+ * ends. A ring is due each time the pod has sunk that many slabs, and when the bore turns into another column (a
+ * sidestep). The cells are hand lining's, but only those that lava can reach (#432: open cells joined to lava by open
+ * cells), and the brick accounting is its too ({@link PodLining#plan}, the rack in {@link PodLining.State}). A tier
+ * that does not line in a fall waits until the pod rests, then lines the ring that fell due. The liner works only in a
+ * layer: above ground a ring would wall the sky.
  */
 public final class PodLiner {
     public static final int VERSION = 1;
@@ -171,7 +173,7 @@ public final class PodLiner {
      * bricks are the rack's first, then the seated pilot's pack, as by hand ({@link PodLining.State}).
      */
     private static void ring(PodEntity pod, PodLinerTuning.Tier spec) {
-        List<BlockPos> cells = PodLining.cellsToLine(pod, spec.ringEverySlabs(), true);
+        List<BlockPos> cells = PodLining.linerCells(pod, spec.ringEverySlabs());
         if (cells.isEmpty()) {
             return;
         }
@@ -195,6 +197,6 @@ public final class PodLiner {
         for (int fromPack = bricks - fromRack; fromPack > 0; fromPack--) {
             PodLining.takeCarried(pilot.orElseThrow().getInventory());
         }
-        PodLining.modify(pod, state -> state.linedByLiner(fromRack, placed < cells.size()));
+        PodLining.modify(pod, state -> state.linedByLiner(fromRack, bricks, placed < cells.size()));
     }
 }

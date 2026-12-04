@@ -16,13 +16,16 @@ import io.github.pkeppeler.deepcharter.client.continuity.ContinuityScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookNote;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.SpecSheetScreen;
+import io.github.pkeppeler.deepcharter.client.hangar.HangarPaintScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.outpost.IncidentReportScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalScreens;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtMenuScreen;
@@ -34,21 +37,22 @@ import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
-import io.github.pkeppeler.deepcharter.ore.OreCargoMenu;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
-import io.github.pkeppeler.deepcharter.terminal.ParkedPodView;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeatureProbe;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -62,8 +66,12 @@ import io.github.pkeppeler.deepcharter.test.support.CrtDemoScreen;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
+import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
@@ -84,6 +92,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -96,6 +105,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -133,6 +144,15 @@ import net.minecraft.world.inventory.Slot;
  */
 public class ScreenLayoutClientTest implements FabricClientGameTest {
     private static final int WIDTH = 427;
+    /** The narrowest GUI, where the pod switch is checked again ({@link #checkNarrow}). */
+    private static final int NARROW_WIDTH = 320;
+    /** The cases that show the pod switch of {@link #pods}. */
+    private static final Pattern SWITCHED =
+            Pattern.compile("(fuel_pump|repair_station|upgrade_terminal|hangar_console) online(, longest risk line)?"
+                    + "|hangar paint shop, (free|repaint|wreck|unregistered|unreadable)");
+    /** The serial common to the pods of {@link #pods}, by which the switch is found. */
+    private static final String FIXTURE_SERIAL = "PROSPECTOR-999";
+
     private static final int HEIGHT = 240;
     private static final BlockPos POS = new BlockPos(0, 64, 0);
     /** A step that types out any intro in one go. */
@@ -177,10 +197,10 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** What a terminal type's online view carries, at its largest. A type that registers a feature must have one. */
     private static Map<TerminalType, TerminalFeature> features() {
         Map<TerminalType, TerminalFeature> features = new LinkedHashMap<>();
-        features.put(HangarTerminal.TYPE, new HangarView(999));
+        features.put(
+                HangarTerminal.TYPE,
+                new HangarView(HangarView.MoleState.WRITING_OFF, 24_000, 0, HangarView.PaintOffer.REPAINT));
         features.put(TerminalTypes.UPGRADE_TERMINAL, upgradeView());
-        features.put(TerminalTypes.FUEL_PUMP, new ParkedPodView(Optional.of(UUID.randomUUID())));
-        features.put(TerminalTypes.REPAIR_STATION, new ParkedPodView(Optional.of(UUID.randomUUID())));
         List<WorkOrdersView.Entry> orders = new ArrayList<>();
         for (WorkOrder order : WorkOrder.values()) {
             orders.add(new WorkOrdersView.Entry(order, Math.max(0, order.quantity() - 1), 99));
@@ -189,19 +209,24 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 TerminalTypes.ORE_PROCESSOR,
                 new ProcessorView(
                         new WorkOrdersView(true, orders),
-                        Arrays.stream(OreType.values())
+                        OreType.byPrice().stream()
                                 .map(ore -> new ProcessorView.Hold(ore, 99999))
-                                .toList()));
+                                .toList(),
+                        new ProcessorView.Bricks(999, 999, 9999)));
         return features;
     }
 
-    /** A pod with every track at its best tier and a cap below it, so each row carries the longest label. */
+    /**
+     * A pod with nothing fitted and a cap below the best tiers: each track offers every tier it sells, the tiers above
+     * the cap carry the longest labels, and a track that waits for its crafted unit shows its locked row and the unit's
+     * line.
+     */
     private static UpgradeView upgradeView() {
         List<UpgradeView.Slot> slots = new ArrayList<>();
         for (ComponentTrack track : ComponentTrack.values()) {
-            slots.add(new UpgradeView.Slot(track, track.maxTier(), Math.min(track.maxTier(), 3)));
+            slots.add(new UpgradeView.Slot(track, 0, 0));
         }
-        return new UpgradeView(Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, slots)), false);
+        return new UpgradeView(Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, slots)), false);
     }
 
     @Override
@@ -218,6 +243,11 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 for (Case screenCase : cases) {
                     check(context, screenCase, problems);
                 }
+                for (Case screenCase : cases) {
+                    if (SWITCHED.matcher(screenCase.name()).matches()) {
+                        checkNarrow(context, screenCase, problems);
+                    }
+                }
             } finally {
                 // The recipe console's case taught the client's book the nanobots' recipe: it goes again.
                 context.runOnClient(client -> {
@@ -233,7 +263,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         }
         require(
                 problems.isEmpty(),
-                problems.size() + " layout problem(s) at the default window:\n" + String.join("\n", problems));
+                problems.size() + " layout problem(s) at the default window, or of the pod switch at " + NARROW_WIDTH
+                        + ":\n" + String.join("\n", problems));
     }
 
     /** The gate must fail on a screen that overflows, or a green run says nothing. */
@@ -259,7 +290,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         });
         require(
                 drawn.size() == 2,
-                "the text fixture should give 2 problems (one string leaves the screen, one under a button; the button's own label and the string inside the screen are fine), got "
+                "the text fixture should give 2 problems (one string leaves the screen, one under a button; the"
+                        + " button's own label and the string inside the screen are fine), got "
                         + drawn);
         require(
                 drawn.get(0).contains("text fixture")
@@ -308,7 +340,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 scrolled.size() == 1
                         && scrolled.getFirst().contains("'OUT'")
                         && scrolled.getFirst().contains("20 px past the right edge"),
-                "past the edge inside the scroll region passes, outside it fails: expected one problem, about 'OUT', got "
+                "past the edge inside the scroll region passes, outside it fails: expected one problem, about 'OUT',"
+                        + " got "
                         + scrolled);
     }
 
@@ -436,6 +469,47 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * The pod switch at the narrowest GUI (#1601): each screen with the three-pod fixture's switch is laid out again at
+     * {@value #NARROW_WIDTH} x {@value #HEIGHT}, where the longest serial and paint name must still clear the title,
+     * and the switch's swatch, which no drawn-text check sees, must stand on no text.
+     */
+    private static void checkNarrow(ClientGameTestContext context, Case screenCase, List<String> problems) {
+        Screen screen = context.computeOnClient(client -> screenCase.screen().get());
+        context.setScreen(() -> screen);
+        ClientWait.until(context, "the " + screenCase.name() + " screen", client -> client.gui.screen() == screen);
+        String name = screenCase.name() + " at " + NARROW_WIDTH;
+        problems.addAll(context.computeOnClient(client -> {
+            screen.resize(NARROW_WIDTH, HEIGHT);
+            List<String> found = new ArrayList<>(problemsOf(name, screen, screenCase.scrollRegions()));
+            found.addAll(swatchProblems(name, screen));
+            return found;
+        }));
+        System.out.println("[screen-layout] " + name + ": the pod switch checked");
+    }
+
+    /** Text drawn where the pod switch's swatch stands, left of the switch's button. Client thread. */
+    private static List<String> swatchProblems(String name, Screen screen) {
+        Font font = Minecraft.getInstance().font;
+        List<Button> switches = ClientChecks.buttons(screen).stream()
+                .filter(button -> button.getMessage().getString().contains(FIXTURE_SERIAL))
+                .toList();
+        if (switches.isEmpty()) {
+            return List.of(name + ": no pod switch naming " + FIXTURE_SERIAL);
+        }
+        Button button = switches.getFirst();
+        int size = CrtDraw.swatchSize(font);
+        int top = button.getY() + (button.getHeight() - font.lineHeight) / 2 - 1;
+        Box swatch = new Box(button.getX() - CrtDraw.SWATCH_GAP - size, top, size, size);
+        List<String> found = new ArrayList<>();
+        for (Drawn drawn : DrawnText.of(screen)) {
+            if (ClientChecks.overlaps(drawn.box(), swatch)) {
+                found.add(name + ": text '" + drawn.shortText() + "' lies under the pod switch's swatch at " + swatch);
+            }
+        }
+        return found;
+    }
+
     private static List<String> sizeProblem(String name, Screen screen) {
         return screen.width == WIDTH && screen.height == HEIGHT
                 ? List.of()
@@ -537,7 +611,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         }))
                         .toList();
             } else if (type == TerminalTypes.UPGRADE_TERMINAL) {
-                variants = upgradeTrackVariants();
+                variants = upgradeTrackVariants(false);
             } else if (type == TerminalTypes.ORE_PROCESSOR) {
                 // WITHDRAW ORE swaps the sheet for the list of ores, here all seven at the largest count.
                 variants = List.of(new Variant("withdraw list", (context, screen) -> {
@@ -546,6 +620,14 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 }));
             }
             cases.add(new Case(id + " online", () -> TerminalScreens.create(online), variants));
+            if (type == TerminalTypes.UPGRADE_TERMINAL) {
+                TerminalView voided =
+                        new TerminalView(POS, type.id(), Optional.of(voidPartsView()), List.of(), PodChoice.NONE);
+                cases.add(new Case(
+                        id + " online, void top parts over the cap",
+                        () -> TerminalScreens.create(voided),
+                        upgradeTrackVariants(true)));
+            }
             if (type == TerminalTypes.FUEL_PUMP || type == TerminalTypes.ORE_PROCESSOR) {
                 TerminalView risky = riskyView(online);
                 cases.add(new Case(id + " online, longest risk line", () -> TerminalScreens.create(risky)));
@@ -554,9 +636,34 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         return cases;
     }
 
-    /** The online view of {@code type}, its feature at its largest. */
+    /**
+     * The online view of {@code type} at its largest, with the switch of three pods of the longest serials and paint
+     * names: the fixture the pod-colours scenario shows the narrow switch with.
+     */
+    // test-seam: the pod-colours evidence scenario stills the layout gate's own fixture at 320 and 427
+    public static TerminalView longestSwitchView(TerminalType type) {
+        return onlineView(type, features());
+    }
+
+    /** The online view of {@code type}, its feature and its pod switch (#1657) at their largest. */
     private static TerminalView onlineView(TerminalType type, Map<TerminalType, TerminalFeature> features) {
-        return new TerminalView(POS, type.id(), Optional.ofNullable(features.get(type)), List.of());
+        return new TerminalView(POS, type.id(), Optional.ofNullable(features.get(type)), List.of(), pods(type));
+    }
+
+    /**
+     * What a pod terminal's switch offers at its longest: a parked pod of each of several charters' longest serials,
+     * the last one served, so the switch reads its highest place.
+     */
+    private static PodChoice pods(TerminalType type) {
+        List<PodChoice.Option> parked = List.of(
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9999", Optional.of(HullPaint.PLUM)),
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9998", Optional.of(HullPaint.SAND)),
+                new PodChoice.Option(UUID.randomUUID(), "PROSPECTOR-9997", Optional.of(HullPaint.COBALT)));
+        boolean servesOne = type == TerminalTypes.FUEL_PUMP
+                || type == TerminalTypes.REPAIR_STATION
+                || type == TerminalTypes.UPGRADE_TERMINAL
+                || type == HangarTerminal.TYPE;
+        return servesOne ? new PodChoice(parked, Optional.of(parked.getLast().id())) : PodChoice.NONE;
     }
 
     /**
@@ -570,7 +677,8 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 online.feature(),
                 OutpostRisks.lines(
                         Optional.of(new Ratings(5, 5, 5, 5)),
-                        new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES)));
+                        new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES)),
+                online.pods());
     }
 
     /**
@@ -600,6 +708,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         TerminalView online = onlineView(TerminalTypes.ORE_PROCESSOR, features());
         TerminalView risky = withOrderSheetPages(riskyView(online));
         check(context, new Case("ore_processor online, on a charter", () -> TerminalScreens.create(online)), problems);
+        TerminalView named = withParkedHolds(online);
+        check(
+                context,
+                new Case(
+                        "ore_processor online, the parked holds named, on a charter",
+                        () -> TerminalScreens.create(named)),
+                problems);
         check(
                 context,
                 new Case(
@@ -607,6 +722,20 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         () -> TerminalScreens.create(risky),
                         List.of(new Variant("every page of the order sheet", ScreenLayoutClientTest::everyOrderPage))),
                 problems);
+    }
+
+    /**
+     * {@code view} with the notice the processor shows with several pods parked (#1657), at its longest: two of the
+     * longest serials and the count of the rest.
+     */
+    private static TerminalView withParkedHolds(TerminalView view) {
+        return new TerminalView(
+                view.pos(),
+                view.type(),
+                view.feature(),
+                List.of(TerminalNotices.good(Component.translatable(
+                        "deepcharter.market.notice.pods_more", "PROSPECTOR-9999", "PROSPECTOR-9998", 99))),
+                view.pods());
     }
 
     /**
@@ -647,8 +776,9 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         return new TerminalView(
                 view.pos(),
                 view.type(),
-                Optional.of(new ProcessorView(new WorkOrdersView(true, orders), processor.cargo())),
-                view.notices());
+                Optional.of(new ProcessorView(new WorkOrdersView(true, orders), processor.cargo(), processor.bricks())),
+                view.notices(),
+                view.pods());
     }
 
     /** The contract terminal at each role, with the longest names and as many rows as it lists. */
@@ -704,8 +834,23 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         Optional.empty()));
     }
 
-    /** Chooses each track in turn: the right column lists that track's tiers, so its length changes. */
-    private static List<Variant> upgradeTrackVariants() {
+    /**
+     * Every track with its best tier fitted, void (another charter's part) and over the cap: the longest fitted line,
+     * "FITTED  TIER 6  (WORKS AS TIER 3)  (VOID)", over every tier for sale.
+     */
+    private static UpgradeView voidPartsView() {
+        List<UpgradeView.Slot> slots = new ArrayList<>();
+        for (ComponentTrack track : ComponentTrack.values()) {
+            slots.add(new UpgradeView.Slot(track, track.maxTier(), 0));
+        }
+        return new UpgradeView(Optional.of(new UpgradeView.Pod("PROSPECTOR-9999", 3, false, slots)), false);
+    }
+
+    /**
+     * Chooses each track in turn: the right column lists that track's tiers, so its length changes. {@code topFitted}
+     * says the fixture has every track at its best tier, which the track buttons show.
+     */
+    private static List<Variant> upgradeTrackVariants(boolean topFitted) {
         List<Variant> variants = new ArrayList<>();
         for (ComponentTrack track : ComponentTrack.values()) {
             variants.add(new Variant("track " + track.id() + " chosen", (context, screen) -> {
@@ -715,7 +860,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                 "screen.deepcharter.upgrade.track",
                                 Component.translatable("deepcharter.upgrade.track." + track.id())
                                         .getString(),
-                                track.maxTier())
+                                topFitted ? track.maxTier() : 0)
                         .getString());
                 UpgradeScreen upgrade = (UpgradeScreen) screen;
                 context.runOnClient(client -> UpgradeShown.reveal(upgrade, track));
@@ -730,8 +875,6 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
     /** One screen for each menu type the mod registered, built with the screen constructor it registered with {@code MenuScreens}. */
     private static List<Case> menuCases() {
         Map<MenuType<?>, MenuFixture> fixtures = new LinkedHashMap<>();
-        int bay = Math.round(PodTuning.Cargo.DEFAULT.slots()
-                * UpgradeTuning.DEFAULT.ratio(ComponentTrack.CARGO_BAY, ComponentTrack.CARGO_BAY.maxTier()));
         TerminalType mostParts = TerminalTypes.all().stream()
                 .filter(type -> type.id().getNamespace().equals(DeepCharter.MOD_ID))
                 .max(Comparator.comparingInt(type -> type.parts().size()))
@@ -746,12 +889,25 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                         mostParts.id().getPath() + " offline, "
                                 + mostParts.parts().size() + " parts",
                         Component.translatable(mostParts.block().getDescriptionId())));
+        // The pod screen is one size whatever the pod: a big hold turns pages. Its largest is the biggest bay there
+        // is, so every hold slot shows and so do the page buttons.
+        int bay = Math.round(PodTuning.Cargo.DEFAULT.slots()
+                * UpgradeTuning.DEFAULT.ratio(ComponentTrack.CARGO_BAY, ComponentTrack.CARGO_BAY.maxTier()));
         fixtures.put(
-                OreRegistry.CARGO_MENU,
+                PodMenu.TYPE,
                 new MenuFixture(
-                        id -> new OreCargoMenu(id, bay),
-                        "cargo bay of " + bay,
-                        Component.translatable("container.deepcharter.cargo")));
+                        id -> {
+                            PodMenu menu = new PodMenu(
+                                    id,
+                                    ClientSession.player(Minecraft.getInstance())
+                                            .getInventory(),
+                                    new PodMenu.Opening(-1, false));
+                            // The hold's size, as the server sends it.
+                            menu.setData(PodMenu.CAPACITY, bay);
+                            return menu;
+                        },
+                        "pod screen, hold of " + bay,
+                        Component.literal("PROSPECTOR-0001")));
         Map<?, ?> constructors = menuConstructors();
         List<Case> cases = new ArrayList<>();
         for (MenuType<?> type : BuiltInRegistries.MENU) {
@@ -894,7 +1050,31 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     return List.of();
                 }))));
         cases.add(new Case("incident report", () -> new IncidentReportScreen(longestIncidentReport(), null)));
+        // The hangar console's paint shop (#1601): the longest serials on the switch, with every line the shop can show
+        // for the pod it serves.
+        TerminalView hangar = onlineView(HangarTerminal.TYPE, features());
+        for (HangarView.PaintOffer offer : HangarView.PaintOffer.values()) {
+            HangarView paint = new HangarView(HangarView.MoleState.NONE, 0, 0, offer);
+            PodChoice pods = offer == HangarView.PaintOffer.NO_POD ? PodChoice.NONE : hangar.pods();
+            cases.add(new Case(
+                    "hangar paint shop, " + offer.name().toLowerCase(Locale.ROOT),
+                    () -> new HangarPaintScreen(new TerminalView(
+                            hangar.pos(),
+                            hangar.type(),
+                            Optional.<TerminalFeature>of(paint),
+                            hangar.notices(),
+                            pods))));
+        }
         // The longest sheet there is: a part with a stock tier and six bought ones.
+        cases.add(new Case(
+                "comms log",
+                () -> new TransmissionLogScreen(new TransmissionLogPayload(
+                        TransmissionCatalog.all().stream().map(Transmission::id).toList(),
+                        "W".repeat(NAME_LENGTH),
+                        "W".repeat(NAME_LENGTH)))));
+        cases.add(new Case(
+                "comms log, no charter",
+                () -> new TransmissionLogScreen(new TransmissionLogPayload(List.of(), "", "the Director"))));
         cases.add(new Case("spec sheet", () -> new SpecSheetScreen(ComponentItems.item(ComponentTrack.DRILL))));
         // The recipe console a chest's R opens, at the longest recipe of the fixtures: the nanobots' 3 x 3 grid and
         // long name.
@@ -913,28 +1093,51 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                 "handbook",
                 () -> {
                     return new HandbookScreen(
-                            HandbookScreen.currentPages(Minecraft.getInstance()), id -> true, id -> {}, notes);
+                            ShippedHandbook.everyChapterFull(Minecraft.getInstance()), id -> true, id -> {}, notes);
                 },
                 handbookVariants(notes)));
         return cases;
     }
 
-    /** Every page of the handbook, then the Notes tab with its list and with a Note open. */
+    /** More sheets than the handbook has; past it, Next is going round in circles. */
+    private static final int HANDBOOK_MAX_SHEETS = 500;
+
+    /**
+     * Every sheet of the handbook, every chapter full so each has all its text, walked with Next from the cover, so a
+     * page whose text runs on to more sheets is checked on each; then the Notes tab with its list and with a Note open.
+     */
     private static List<Variant> handbookVariants(List<HandbookNote> notes) {
         List<Variant> variants = new ArrayList<>();
-        variants.add(new Variant("every page", (context, screen) -> {
-            HandbookScreen handbook = (HandbookScreen) screen;
-            List<String> problems = new ArrayList<>();
-            int pages = context.computeOnClient(
-                    client -> HandbookScreen.currentPages(client).size());
-            for (int page = 0; page < pages; page++) {
-                int turned = page;
-                context.runOnClient(client -> handbook.goTo(turned));
-                problems.addAll(context.computeOnClient(
-                        client -> problemsOf("handbook / page " + turned, handbook, List.of())));
-            }
-            return problems;
-        }));
+        variants.add(new Variant(
+                "every sheet",
+                (context, screen) -> context.computeOnClient(client -> {
+                    HandbookScreen handbook = (HandbookScreen) screen;
+                    List<String> problems = new ArrayList<>();
+                    handbook.goTo(0);
+                    AbstractWidget next = ClientChecks.visibleWidgets(handbook).stream()
+                            .filter(widget -> widget.getMessage()
+                                    .getString()
+                                    .equals(Component.translatable("deepcharter.handbook.screen.next")
+                                            .getString()))
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("the handbook shows no Next button"));
+                    for (int sheet = 1; ; sheet++) {
+                        require(sheet <= HANDBOOK_MAX_SHEETS, "Next never reaches the end of the handbook");
+                        for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
+                            handbook.tick();
+                        }
+                        problems.addAll(problemsOf("handbook / sheet " + sheet, handbook, List.of()));
+                        if (!next.active) {
+                            return problems;
+                        }
+                        handbook.mouseClicked(
+                                new MouseButtonEvent(
+                                        next.getX() + 2,
+                                        next.getY() + 2,
+                                        new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)),
+                                false);
+                    }
+                })));
         variants.add(new Variant("notes tab", (context, screen) -> {
             context.runOnClient(client -> ((HandbookScreen) screen).showNotes());
             return List.of();

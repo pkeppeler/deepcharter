@@ -10,7 +10,7 @@
     "ClientPacketListenerRespawnMixin",
     "ClientPacketListenerSeamSwapMixin",
     "MinecraftSeamAccess",
-    "MultiPlayerGameModeMixin"
+    "HudOverlayAccess"
   ],
   "injectors": {
     "defaultRequire": 1

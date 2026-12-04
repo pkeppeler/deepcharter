@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -83,10 +84,10 @@ public class TransmissionsTest {
     private static final Set<UUID> THROWING = ConcurrentHashMap.newKeySet();
     /** Real ticks for a zone or breach trigger to fire: the zone poll every 20 ticks, or a fall and a crossing. */
     private static final int TRIGGER_TICKS = 400;
-    /** Columns of the two real-trigger tests. No other test class uses X or Z from 6000 to 6999. */
-    private static final double BREACH_COLUMN = 6400.5;
+    /** Columns of the two real-trigger tests. */
+    private static final double BREACH_COLUMN = 28400.5;
 
-    private static final double ZONE_COLUMN = 6600.5;
+    private static final double ZONE_COLUMN = 28600.5;
     private static final String LANG_RESOURCE = "/assets/deepcharter/lang/en_us.json";
 
     static {
@@ -314,13 +315,61 @@ public class TransmissionsTest {
                     transmission.senderKey(),
                     transmission.framing().headerKey(),
                     transmission.framing().endKey(),
-                    transmission.bodyKey())) {
+                    transmission.bodyKey(),
+                    transmission.whenKey())) {
                 if (!lang.has(key) || lang.get(key).getAsString().isBlank()) {
                     throw helper.assertionException("%s needs the lang key %s", transmission.id(), key);
                 }
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * #1615: the log a member opens lists every transmission they have been sent, in the order the charter received
+     * them, under the charter's name. A member who is offline when one fires has not been sent it, so it is not in
+     * their log until they log in: the log never shows what has not reached the player.
+     */
+    @GameTest
+    public void theLogListsWhatTheMemberHasReceivedInOrder(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        withFreshWorldData(helper, data -> {
+            MockPlayer director = MockPlayers.join(helper, "tx-log1");
+            MockPlayer crew = MockPlayers.join(helper, "tx-log2");
+            CharterId charter = directCharter(
+                    helper, director.player().getUUID(), crew.player().getUUID());
+            crew.leave();
+            Transmissions.fire(server, charter, id("t03"));
+            Transmissions.fire(server, charter, id("t01"));
+            expectLog(helper, server, director, ids("t03", "t01"), "the online member's log");
+            expectLog(helper, server, crew, List.of(), "an offline member has been sent nothing yet");
+            Transmissions.deliverOnLogin(server, crew.player());
+            expectLog(helper, server, crew, ids("t03", "t01"), "the log once the member has logged in");
+            String name = Charters.findOrThrow(server, charter).orElseThrow().name();
+            if (!Transmissions.log(server, director.player()).charter().equals(name)) {
+                throw helper.assertionException("the log should carry the charter's name %s", name);
+            }
+        });
+        helper.succeed();
+    }
+
+    /** A player in no charter has an empty log, and asking for it changes nothing. */
+    @GameTest
+    public void aPlayerInNoCharterHasAnEmptyLog(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        withFreshWorldData(helper, data -> {
+            MockPlayer loner = MockPlayers.join(helper, "tx-log-loner");
+            expectLog(helper, server, loner, List.of(), "a player in no charter");
+        });
+        helper.succeed();
+    }
+
+    private static void expectLog(
+            GameTestHelper helper, MinecraftServer server, MockPlayer player, List<Identifier> expected, String what) {
+        List<Identifier> log = Transmissions.log(server, player.player()).received();
+        if (!log.equals(expected)) {
+            throw helper.assertionException("%s should list %s, lists %s", what, expected, log);
+        }
     }
 
     @GameTest
@@ -416,6 +465,7 @@ public class TransmissionsTest {
                 throw helper.assertionException(
                         "joining sends the story so far, in order, once each: %s", deliveredTo(crew));
             }
+            expectLog(helper, server, crew, ids("t17", "t18"), "a member who joins later reads the charter's log");
             if (Objects.requireNonNull(
                             data.progress(charter).cursors().get(crewId),
                             "data.progress(charter).cursors().get(crewId) is absent")
@@ -743,6 +793,7 @@ public class TransmissionsTest {
         paths.put("fire", () -> Transmissions.fire(charter, id("t01")));
         paths.put("deliver", () -> Transmissions.deliver(server, TransmissionData.get(server), charter));
         paths.put("replay", () -> Transmissions.replayTo(server, TransmissionData.get(server), charter));
+        paths.put("log", () -> Transmissions.log(server, crew.player()));
         paths.put("pay pending", () -> Transmissions.payPending(server, TransmissionData.get(server), charter));
         paths.put(
                 "forget",
@@ -869,17 +920,21 @@ public class TransmissionsTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = TRIGGER_TICKS)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TRIGGER_TICKS)
     public void aBreachCrossingFiresItsTransmissionAndItsBonusForTheCharter(GameTestHelper helper) {
         MinecraftServer server = server(helper);
         ServerLevel one = TestLayers.level(server, 1);
         ServerLevel two = TestLayers.level(server, 2);
-        // Generate the arrival area in layer 2 now so the crossing does not wait on it.
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                two.getChunk((int) BREACH_COLUMN / 16 + dx, (int) BREACH_COLUMN / 16 + dz);
-            }
-        }
+        // The crew crosses once the arrival area in layer 2 is loaded, so the crossing does not load it on the
+        // server thread.
+        int arrival = (int) BREACH_COLUMN / 16;
+        FarChunks.whenBlocksLoaded(
+                helper,
+                FarChunks.rect(two, arrival - 2, arrival - 2, arrival + 2, arrival + 2),
+                () -> crossBreach(helper, one));
+    }
+
+    private static void crossBreach(GameTestHelper helper, ServerLevel one) {
         MockPlayer crew = MockPlayers.join(helper, "tx-breach");
         CharterId charter = foundedCharter(helper, crew.player().getUUID());
         crew.player().setPermanentlyInvulnerable(true);
@@ -896,8 +951,8 @@ public class TransmissionsTest {
                 throw helper.assertionException("crossing into layer 2 should send t11, sent %s", delivered);
             }
             // The zone poll may have fired layer 1's zone transmissions on the way down: the account holds each bonus
-            // sent live, once. Founding replayed the repairs other tests fired into the shared world, and a replay pays
-            // nothing.
+            // sent live, once. Founding replayed the repairs other tests fired into the shared world, and a replay
+            // pays nothing.
             long paid = delivered.stream()
                     .map(TransmissionCatalog::require)
                     .filter(transmission -> !transmission.replay())
@@ -1033,12 +1088,12 @@ public class TransmissionsTest {
                         "the colony repairs send t02 to t05 in order, and a restore sends nothing: %s",
                         deliveredTo(crew));
             }
-            TransmissionTriggers.onActed(server, HangarTerminal.TYPE, crew.player(), HangarTerminal.BUY_MOLE);
-            TransmissionTriggers.onActed(server, HangarTerminal.TYPE, crew.player(), HangarTerminal.BUY_MOLE);
+            TransmissionTriggers.onActed(server, HangarTerminal.TYPE, crew.player(), HangarTerminal.ASSEMBLE_MOLE);
+            TransmissionTriggers.onActed(server, HangarTerminal.TYPE, crew.player(), HangarTerminal.ASSEMBLE_MOLE);
             if (!deliveredTo(crew).equals(ids("t02", "t03", "t04", "t05", "t06"))
                     || account(helper, id) != 3 * Transmission.Bonus.B1.amount()) {
                 throw helper.assertionException(
-                        "a bought Mole sends t06 once, and the repairs pay B1 for the pump and the upgrade terminal and"
+                        "an assembled Mole sends t06 once, and the repairs pay B1 for the pump and the upgrade terminal and"
                                 + " the Mole: %s, account %s",
                         deliveredTo(crew), account(helper, id));
             }

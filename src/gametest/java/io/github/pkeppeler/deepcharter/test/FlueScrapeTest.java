@@ -82,7 +82,7 @@ public class FlueScrapeTest {
         pilot.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(station.south(2)), 0, 0);
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(FLOOR.getX() + 0.5, 2, FLOOR.getZ() + 0.5));
         PodComponents.register(pod, charter);
-        pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(soot, 0f, 0f)));
+        pod.setAttached(EngineSoot.STATE, Versioned.of(new EngineSoot.State(soot, 0f, 0f, Optional.empty())));
         expect(
                 helper,
                 account == 0 || Charters.deposit(server, charter, account).isEmpty(),
