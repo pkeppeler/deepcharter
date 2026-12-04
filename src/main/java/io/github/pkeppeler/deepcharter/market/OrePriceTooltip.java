@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.market;
 
+import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
@@ -20,13 +21,12 @@ public final class OrePriceTooltip {
 
     /** The line for {@code stack}, or empty when it is neither ore nor a find (#1659), which sells the same way. */
     public static Optional<Component> line(ItemStack stack) {
-        Optional<Component> ore = OreRegistry.typeOf(stack)
-                .map(type -> priceLine(OutpostRates.colonyOrePrice(type), OutpostRates.outpostOrePrice(type)));
-        return ore.isPresent()
-                ? ore
-                : FindRegistry.findOf(stack)
-                        .map(find -> priceLine(
-                                OutpostRates.colonyFindPrice(find.kind()), OutpostRates.outpostFindPrice(find.kind())));
+        return OreRegistry.typeOf(stack)
+                .map(type -> priceLine(OutpostRates.colonyOrePrice(type), OutpostRates.outpostOrePrice(type)))
+                .or(() -> FindRegistry.findOf(stack)
+                        .map(Find::kind)
+                        .map(kind -> priceLine(
+                                OutpostRates.colonyFindPrice(kind), OutpostRates.outpostFindPrice(kind))));
     }
 
     private static Component priceLine(long colony, long outpost) {
