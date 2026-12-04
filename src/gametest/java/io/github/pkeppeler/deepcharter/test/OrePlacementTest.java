@@ -295,6 +295,9 @@ public class OrePlacementTest {
 
     private static final double FINDS_PER_REACH_MAX = 1.5;
 
+    /** The most of a run's finds its own straight bore may cross: a find is a detour, not on the way (mechanics.md). */
+    private static final double BORE_SHARE_MAX = 0.10;
+
     /** The pod's bore: its 2 x 2 footprint, one slab a row. */
     private static final int BORE_FOOTPRINT = 4;
 
@@ -335,6 +338,8 @@ public class OrePlacementTest {
                 double perBlock = (double) finds / counted.blocks();
                 double perReach = reach * perBlock;
                 double perBore = BORE_FOOTPRINT * slabs * perBlock;
+                // perBore / perReach, as cells: a zone with no finds still has a share.
+                double boreShare = BORE_FOOTPRINT * slabs / reach;
                 LOGGER.info(
                         "[finds] {}: {} finds in {} blocks ({} solid), {} in a run's reach of {} cells, {} in its bore"
                                 + " ({} of the reach's)",
@@ -345,7 +350,11 @@ public class OrePlacementTest {
                         String.format("%.2f", perReach),
                         Math.round(reach),
                         String.format("%.3f", perBore),
-                        String.format("%.3f", perBore / perReach));
+                        String.format("%.3f", boreShare));
+                if (boreShare > BORE_SHARE_MAX) {
+                    off.add("%s: a run's bore crosses %.3f of its reach's finds, over %.2f (mechanics.md says 2 to 4%%)"
+                            .formatted(ZONE_NAMES[zone], boreShare, BORE_SHARE_MAX));
+                }
                 if (perReach < FINDS_PER_REACH_MIN || perReach > FINDS_PER_REACH_MAX) {
                     off.add("%s %.2f (%d finds in %d blocks, %.2f solid)"
                             .formatted(ZONE_NAMES[zone], perReach, finds, counted.blocks(), solid));
@@ -354,7 +363,7 @@ public class OrePlacementTest {
             if (!off.isEmpty()) {
                 throw failure(
                         helper,
-                        "finds in a run's scanner reach, %.1f to %.1f is about one: %s",
+                        "finds in a run's scanner reach, %.1f to %.1f is about one, and its bore's share: %s",
                         FINDS_PER_REACH_MIN,
                         FINDS_PER_REACH_MAX,
                         String.join("; ", off));
