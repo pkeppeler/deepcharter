@@ -892,6 +892,38 @@
       "....hgggggk",
       ".....hllll",
       ".....kkkkk"]}},
+    "item/hull_nanobots_mk2": {"template": "sprite", "args": {"legend": {
+      "h": "steel.5", "l": "steel.4", "m": "steel.3", "k": "steel.1", "g": "glass.2", "e": "cold.2", "E": "cold.4", "F": "cold.5", "b": "brass.4", "c": "brass.2"}, "rows": [
+      "",
+      "......bbbb",
+      "......bbbb",
+      ".....hllllk",
+      ".....kmmmmk",
+      "....hgbbbgk",
+      "....hgeEegk",
+      "....hgEFEgk",
+      "....hgeEeEk",
+      "....hgEeFgk",
+      "....hgeEegk",
+      "....hgggggk",
+      ".....hllll",
+      ".....kkkkk"]}},
+    "item/hull_nanobots_mk3": {"template": "sprite", "args": {"legend": {
+      "h": "steel.5", "l": "steel.4", "m": "steel.3", "k": "steel.1", "g": "glass.2", "e": "cold.2", "E": "cold.4", "F": "cold.5", "b": "brass.4", "c": "brass.2"}, "rows": [
+      "",
+      "......bbbb",
+      "......bbbb",
+      ".....hllllk",
+      ".....kmmmmk",
+      "....hgbbbgk",
+      "....hgFFFgk",
+      "....hgEFEgk",
+      "....hgeEeEk",
+      "....hgEeFgk",
+      "....hgFFFgk",
+      "....hgbbbgk",
+      ".....hllll",
+      ".....kkkkk"]}},
     "item/matter_transmitter": {"template": "sprite", "args": {"legend": {
       "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "E": "cold.4", "F": "cold.5", "e": "cold.2", "b": "brass.4", "r": "signal.3"}, "rows": [
       "",

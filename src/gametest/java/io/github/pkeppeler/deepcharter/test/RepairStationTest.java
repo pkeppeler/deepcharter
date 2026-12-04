@@ -34,9 +34,11 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -89,6 +91,8 @@ public class RepairStationTest {
     private static final Map<Consumable, Long> SHOP_PRICES = Map.ofEntries(
             Map.entry(Consumable.RESERVE_FUEL_TANK, 100L),
             Map.entry(Consumable.HULL_NANOBOTS, 345L),
+            Map.entry(Consumable.HULL_NANOBOTS_MK2, 690L),
+            Map.entry(Consumable.HULL_NANOBOTS_MK3, 1_250L),
             Map.entry(Consumable.DYNAMITE, 120L),
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, 400L),
             Map.entry(Consumable.BLASTING_CHARGE, 60L),
@@ -661,6 +665,43 @@ public class RepairStationTest {
                 throw helper.assertionException("nanobots on a full hull should not be used up");
             }
             expectSpent(helper, player, Consumable.HULL_NANOBOTS, 1, "a full hull keeps the item");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The stronger nanobots (#1671): MK 2 adds 80 hull, MK 3 half the pod's max hull, so on a Mole's best hull, tier
+     * 2 (300), it adds 150. Both cap at the max and keep the item on a full hull, as MK 1 does.
+     */
+    @GameTest
+    public void theStrongerNanobotsRepairEightyAndHalfTheMaxHull(GameTestHelper helper) {
+        withStation(helper, station -> {
+            PodEntity pod = station.pod();
+            ServerPlayer player = station.pilot().player();
+            ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.HULL, 2);
+            float max = pod.maxHull();
+            if (max < 250f) {
+                throw helper.assertionException("a tier 2 hull should be about 300, got %s", max);
+            }
+            board(helper, station);
+            pod.setHull(20f);
+            if (!useFromHotbar(station, Consumable.HULL_NANOBOTS_MK2).consumesAction()) {
+                throw helper.assertionException("MK 2 nanobots should work while piloting");
+            }
+            expectHull(helper, pod, 100f, "after 80 HP of MK 2 nanobots");
+            expectSpent(helper, player, Consumable.HULL_NANOBOTS_MK2, 0, "MK 2 after use");
+            if (!useFromHotbar(station, Consumable.HULL_NANOBOTS_MK3).consumesAction()) {
+                throw helper.assertionException("MK 3 nanobots should work while piloting");
+            }
+            expectHull(helper, pod, 100f + max / 2f, "after MK 3 nanobots, half the max hull");
+            useFromHotbar(station, Consumable.HULL_NANOBOTS_MK3);
+            expectHull(helper, pod, max, "MK 3 nanobots cap at the maximum");
+            for (Consumable nanobots : List.of(Consumable.HULL_NANOBOTS_MK2, Consumable.HULL_NANOBOTS_MK3)) {
+                if (useFromHotbar(station, nanobots).consumesAction()) {
+                    throw helper.assertionException("%s on a full hull should not be used up", nanobots);
+                }
+                expectSpent(helper, player, nanobots, 1, nanobots + ": a full hull keeps the item");
+            }
             helper.succeed();
         });
     }

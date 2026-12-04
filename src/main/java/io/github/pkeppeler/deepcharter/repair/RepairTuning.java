@@ -29,6 +29,9 @@ package io.github.pkeppeler.deepcharter.repair;
  *                          for a hovering pilot to climb out of {@code chargeReach}
  * @param looseWidth        cells across the face of a blasting or shaped charge that no pod sets, dropped or set
  *                          by hand: 2, a Mole's bore square (#1644, #1656)
+ * @param nanobotMk2Hp      hull points the MK 2 nanobots add (#1671): 80, a quarter of a tier 2 hull's 300
+ * @param nanobotMk3Share   the share of the pod's max hull the MK 3 nanobots add (#1671): a half, so they grow with
+ *                          the hull part, 250 on a tier 3 hull and 400 on a tier 4
  */
 public record RepairTuning(
         long repairCostPerHp,
@@ -47,7 +50,9 @@ public record RepairTuning(
         int shapedSideDepth,
         int arrivalTicketTicks,
         int dropFuseTicks,
-        int looseWidth) {
+        int looseWidth,
+        float nanobotMk2Hp,
+        float nanobotMk3Share) {
     public static final RepairTuning DEFAULT =
-            new RepairTuning(1L, 10, 25f, 30f, 1, 2, 8.0, 60, 4, 2, 20f, 3.0, 12, 8, 100, 40, 2);
+            new RepairTuning(1L, 10, 25f, 30f, 1, 2, 8.0, 60, 4, 2, 20f, 3.0, 12, 8, 100, 40, 2, 80f, 0.5f);
 }
