@@ -183,7 +183,7 @@ All item textures in one sheet (nearest-neighbour, 5 times scale; alphabetical o
 | Fuel Valve | `fuel_valve` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/fuel_valve.png` (16x16) | **(a)** `assets/deepcharter/textures/item/fuel_valve.png` |
 | Goldium | `goldium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/goldium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/goldium.png` |
 | Employee Handbook | `handbook` | Handbook | `main/handbook/HandbookRegistry.java` | `textures/item/handbook.png` (16x16) | **(a)** `assets/deepcharter/textures/item/handbook.png` |
-| Hull Repair Nanobots | `hull_nanobots` | Consumable | `main/repair/Consumable.java` | `textures/item/hull_nanobots.png` (16x16) | **(a)** `assets/deepcharter/textures/item/hull_nanobots.png` |
+| Hull Nanobots MK 1 | `hull_nanobots` | Consumable | `main/repair/Consumable.java` | `textures/item/hull_nanobots.png` (16x16) | **(a)** `assets/deepcharter/textures/item/hull_nanobots.png` |
 | Ironium | `ironium` | Ore (what drilling gives; sold at the processor) | `main/ore/OreType.java` | `textures/item/ironium.png` (16x16) | **(a)** `assets/deepcharter/textures/item/ironium.png` |
 | Matter Transmitter | `matter_transmitter` | Consumable | `main/repair/Consumable.java` | `textures/item/matter_transmitter.png` (16x16) | **(a)** `assets/deepcharter/textures/item/matter_transmitter.png` |
 | Ore Feeder | `ore_feeder` | Terminal repair part | `main/terminal/TerminalParts.java` | `textures/item/ore_feeder.png` (16x16) | **(a)** `assets/deepcharter/textures/item/ore_feeder.png` |

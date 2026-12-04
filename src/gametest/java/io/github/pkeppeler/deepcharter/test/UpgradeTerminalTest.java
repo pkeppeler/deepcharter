@@ -695,7 +695,7 @@ public class UpgradeTerminalTest {
                     expectEqual(helper, track + " at its price", 100_000 - spent, balance(helper, scene));
                     expectEqual(helper, track + " works as tier 2", 2, PodComponents.effectiveTier(scene.pod(), track));
                 }
-                expectEqual(helper, "the tracks with a tier 2", 13, tracks);
+                expectEqual(helper, "the tracks with a tier 2", 14, tracks);
                 if (!drops(helper, scene).isEmpty()) {
                     throw failure(helper, "every tier 1 was traded in, but %s dropped", drops(helper, scene));
                 }

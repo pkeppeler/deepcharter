@@ -10,8 +10,8 @@ import net.minecraft.util.StringRepresentable;
 
 /**
  * The tracks of pod parts (SPEC section 7). Tier 0 of a track is the stock part every pod has, so a part item is
- * tier 1 or more. The scanner, lights, spoil hopper, liner, sounder, brace, heat shield, wreck locator and passive
- * listener have no stock part: their tier 0 is "none".
+ * tier 1 or more. The scanner, lights, spoil hopper, liner, sounder, brace, heat shield, coolant system, wreck locator
+ * and passive listener have no stock part: their tier 0 is "none".
  * Tier 1 of every track but one is a crafted unit fitted by use ({@link PartUnits}, ADR 0048 and ADR 0053), so the
  * upgrade terminal sells tier 2 and up, each over the tier below ({@link TierRefusal#of}, #1610). The passive listener
  * (#1028) is the exception: a shop part whose one tier the terminal sells ({@link #crafted}).
@@ -30,6 +30,7 @@ public enum ComponentTrack implements StringRepresentable {
     SOUNDER("sounder", 2),
     BRACE("brace", 1),
     HEAT_SHIELD("heat_shield", 3),
+    COOLANT("coolant", 3),
     CONSOLE("console", 3),
     LOCATOR("locator", 2),
     /**

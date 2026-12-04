@@ -423,6 +423,7 @@ public class FirstTierPartsCostTest {
                             SOUNDER,
                             BRACE,
                             HEAT_SHIELD,
+                            COOLANT,
                             CONSOLE,
                             LOCATOR,
                             LISTENER -> {}

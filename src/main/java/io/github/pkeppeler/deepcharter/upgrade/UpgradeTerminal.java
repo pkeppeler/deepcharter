@@ -155,6 +155,7 @@ public final class UpgradeTerminal {
                     SOUNDER,
                     BRACE,
                     HEAT_SHIELD,
+                    COOLANT,
                     CONSOLE,
                     LOCATOR,
                     LISTENER -> {}

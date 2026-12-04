@@ -133,6 +133,9 @@ public final class SpecSheets {
         switch (consumable) {
             case RESERVE_FUEL_TANK -> ratings.add(rating("adds", "litres", number(tuning.reserveLitres())));
             case HULL_NANOBOTS -> ratings.add(rating("repairs", "hull", number(tuning.nanobotHp())));
+            case HULL_NANOBOTS_MK2 -> ratings.add(rating("repairs", "hull", number(tuning.nanobotMk2Hp())));
+            case HULL_NANOBOTS_MK3 ->
+                ratings.add(rating("repairs", "hull_share", number(tuning.nanobotMk3Share() * 100f)));
             case DYNAMITE -> ratings.add(rating("clears", "cube", cube(tuning.dynamiteRadius())));
             case PLASTIC_EXPLOSIVES -> ratings.add(rating("clears", "cube", cube(tuning.plasticRadius())));
             case BLASTING_CHARGE -> {
