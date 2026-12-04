@@ -61,15 +61,13 @@ public final class AtmosphereScenes {
     public static final long SKY_NIGHT = 144_000;
 
     /** The campaign world's test dimension: its type is the one the game will ship. */
-    public static final ResourceKey<Level> CAMPAIGN =
-            ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", "campaign_sample"));
+    public static final ResourceKey<Level> CAMPAIGN = TestLevels.key("campaign_sample");
 
     /**
      * Today's layer 1 dimension, which the scenes compare the campaign type with. {@code TestLayers} never resolves to a layer
      * dimension, so this names it. The layer dimensions stay as the base of the dimension seam (ADR 0085).
      */
-    public static final ResourceKey<Level> TODAY =
-            ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", "layer_1"));
+    public static final ResourceKey<Level> TODAY = TestLevels.key("layer_1");
 
     /** The client's default world has the shipped dimensions only; this preset adds {@code campaign_sample}. */
     public static final ResourceKey<WorldPreset> TEST_PRESET =

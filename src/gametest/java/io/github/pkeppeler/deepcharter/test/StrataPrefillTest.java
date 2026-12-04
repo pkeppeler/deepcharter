@@ -6,15 +6,12 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataPrefill;
 import io.github.pkeppeler.deepcharter.surface.SurfaceWrites;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
-import io.github.pkeppeler.deepcharter.test.support.ClientLight;
+import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -89,8 +86,6 @@ public class StrataPrefillTest {
     }
 
     private static ServerLevel level(GameTestHelper helper, String path) {
-        return ClientLight.serverLevel(
-                helper.getLevel().getServer(),
-                ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", path)));
+        return TestLevels.deepcharter(helper.getLevel().getServer(), path);
     }
 }

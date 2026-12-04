@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
+import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -12,9 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -32,10 +31,8 @@ import org.slf4j.LoggerFactory;
  * surface band's floor: a {@code range_choice} on the band below it, a constant that is empty everywhere else.
  */
 public class CampaignSurfaceParityTest {
-    private static final ResourceKey<Level> CAMPAIGN =
-            ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", "campaign_full"));
-    private static final ResourceKey<Level> SURFACE_SAMPLE =
-            ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", "surface_sample"));
+    private static final ResourceKey<Level> CAMPAIGN = TestLevels.key("campaign_full");
+    private static final ResourceKey<Level> SURFACE_SAMPLE = TestLevels.key("surface_sample");
     /** The columns read: a square this many blocks either side of the origin, this far apart (4096 columns, the leak hit 1 in 200). */
     private static final int SPAN = 1024;
 
