@@ -1285,13 +1285,13 @@ A full rack of 24 buys about 10 s of lava at tier 1, 14 s at tier 2 and 19 s at 
 
 ## Stronger hull nanobots (#1671, A)
 
-**Problem.** Hull Nanobots add 30 hull for $345, from the seat. That was the original's number for a 100 point hull. A Mole in layer 2 runs a tier 2 hull of 300, and the hull parts climb to 500, 800 and beyond, so +30 barely dents a big hull: the operator, deep in layer 2 with low hull, asked for "ones that are stronger" (2026-11-27). The user decided (2026-11-28): stronger nanobot tiers only, for example +30, +80, then +50% of max hull, each priced for the layer it serves, and no slow-repair part, because losing hull stays the real risk of a dive.
+**Problem.** Hull Nanobots (now MK 1, renamed from "Hull Repair Nanobots" so the three read as one family) add 30 hull for $345, from the seat. That was the original's number for a 100 point hull. A Mole in layer 2 runs a tier 2 hull of 300, and the hull parts climb to 500, 800 and beyond, so +30 barely dents a big hull: the operator, deep in layer 2 with low hull, asked for "ones that are stronger" (2026-11-27). The user decided (2026-11-28): stronger nanobot tiers only, for example +30, +80, then +50% of max hull, each priced for the layer it serves, and no slow-repair part, because losing hull stays the real risk of a dive.
 
 **The decision recorded.** No regen part, beside the consumable or in its place. The hull ladder stays: the repair station at the colony ($1 a hull point, the cheap way, between dives), the breach brace (ore into hull at the crust, never dearer a point than MK 1), and the nanobots as the dear mid-dive answer, now in three tiers.
 
 | Item | Adds | Price | Runs | A hull point, on the hull it serves | Who it is for |
 |---|---|---|---|---|---|
-| Hull Repair Nanobots | 30 | $345 | 0.76 Mole layer 2 runs | $11.50 | layer 2 on a stock or tier 1 hull |
+| Hull Nanobots MK 1 | 30 | $345 | 0.76 Mole layer 2 runs | $11.50 | layer 2 on a stock or tier 1 hull |
 | Hull Nanobots MK 2 | 80 | $690 | 1.53 Mole layer 2 runs | $8.63 | deep layer 2 and layer 3, a tier 2 or 3 hull |
 | Hull Nanobots MK 3 | half the max hull | $1,250 | 2.76 Mole layer 2 runs, 0.72 Prospector runs | $5.00 on a tier 3 hull (250), $3.13 on a tier 4 (400) | the Prospector era's big hulls |
 

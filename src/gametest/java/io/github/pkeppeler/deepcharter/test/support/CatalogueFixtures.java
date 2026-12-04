@@ -85,7 +85,7 @@ public final class CatalogueFixtures {
     }
 
     /**
-     * A fifth recipe, kept out of {@link #entries()} so the four-recipe checks stand: the hull repair nanobots, a name too long for one
+     * A fifth recipe, kept out of {@link #entries()} so the four-recipe checks stand: the hull nanobots, a name too long for one
      * line of the catalogue, made only in the 3 x 3 grid (eight iron round a redstone).
      */
     public static RecipeDisplayEntry nanobots() {

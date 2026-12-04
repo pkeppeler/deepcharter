@@ -678,12 +678,21 @@ public class RepairStationTest {
         withStation(helper, station -> {
             PodEntity pod = station.pod();
             ServerPlayer player = station.pilot().player();
+            // MK 3 reads the fitted max: on the stock hull it adds half of that, and on a tier 2 hull half of the
+            // bigger one.
+            board(helper, station);
+            float stock = pod.maxHull();
+            pod.setHull(10f);
+            useFromHotbar(station, Consumable.HULL_NANOBOTS_MK3);
+            expectHull(helper, pod, 10f + stock / 2f, "MK 3 on the stock hull, half its max");
             ScannerPods.fit(helper.getLevel().getServer(), player, pod, ComponentTrack.HULL, 2);
             float max = pod.maxHull();
+            if (!(max > stock)) {
+                throw helper.assertionException("a tier 2 hull should be bigger than the stock %s, got %s", stock, max);
+            }
             if (max < 250f) {
                 throw helper.assertionException("a tier 2 hull should be about 300, got %s", max);
             }
-            board(helper, station);
             pod.setHull(20f);
             if (!useFromHotbar(station, Consumable.HULL_NANOBOTS_MK2).consumesAction()) {
                 throw helper.assertionException("MK 2 nanobots should work while piloting");
@@ -712,9 +721,12 @@ public class RepairStationTest {
             PodEntity pod = station.pod();
             pod.damageHull(pod.maxHull());
             // A wreck throws its pilot out and cannot be boarded, so the player is on foot beside it: the use is
-            // refused either way.
-            useFromHotbar(station, Consumable.HULL_NANOBOTS);
-            expectHull(helper, pod, 0f, "a wreck stays at 0");
+            // refused either way, for every tier.
+            for (Consumable nanobots :
+                    List.of(Consumable.HULL_NANOBOTS, Consumable.HULL_NANOBOTS_MK2, Consumable.HULL_NANOBOTS_MK3)) {
+                useFromHotbar(station, nanobots);
+                expectHull(helper, pod, 0f, nanobots + ": a wreck stays at 0");
+            }
             if (!Wrecks.isWreck(pod)) {
                 throw helper.assertionException("nanobots must not restore a wreck");
             }
