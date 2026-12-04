@@ -234,7 +234,9 @@ public final class SonarHud {
                 left, barTop, left + Math.round(side * state.charged(now)), barTop + BAR_HEIGHT, look.chargeColor());
         graphics.text(client.font, hint(), left, scope.hintTop(), look.hintColor());
         if (listener != Listener.NONE) {
-            graphics.text(client.font, legend(), left, scope.legendTop(client.font), look.heardColor());
+            // Greyed, in the ring's colour, while the listener is off and no diamond can show; it keeps its place.
+            int legendColour = listener == Listener.ON ? look.heardColor() : look.ringColor();
+            graphics.text(client.font, legend(), left, scope.legendTop(client.font), legendColour);
         }
     }
 
