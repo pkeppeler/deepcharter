@@ -93,11 +93,12 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             .toUpperCase(Locale.ROOT))
                     .toList();
             require(prices.size() == names.size(), "the screen prices every ore, got " + prices);
-            // #1685: the list holds the whole ladder. The day it outgrows the column this fails; mechanics.md
-            // holds the plan.
+            // #1685: at the default window the whole ladder is listed beside the buttons, and every label, price and
+            // the heading fit. The day the list outgrows the column, PRICES takes its place (mechanics.md).
             require(
-                    context.computeOnClient(client -> screen.priceListFits()),
-                    "the price list of " + prices.size() + " ores no longer fits above the bottom row of buttons");
+                    context.computeOnClient(client -> screen.pricesInline() && screen.layoutFits()),
+                    "the price list of " + prices.size()
+                            + " ores no longer fits beside the buttons at the default window");
             fitsAtEveryWindow(context, screen);
             for (int i = 0; i < names.size(); i++) {
                 require(
@@ -514,7 +515,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         .countItem(OreRegistry.item(OreType.BRONZIUM)));
     }
 
-    /** An entry of the crowded list: the Morale Initiative with {@code n} rounds done, so each row reads differently. */
+    /**
+     * An entry of the crowded list: the Morale Initiative with {@code n} rounds done, so each row reads differently.
+     */
     private static WorkOrdersView.Entry entry(int rounds) {
         return new WorkOrdersView.Entry(WorkOrder.MORALE_INITIATIVE, rounds, rounds);
     }
@@ -592,7 +595,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 .bottom();
     }
 
-    /** The player founds a charter, carries two ores, and has a repaired processor and a pod with two ores in its bay beside them. */
+    /**
+     * The player founds a charter, carries two ores, and has a repaired processor and a pod with two ores in its bay
+     * beside them.
+     */
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), CHARTER).isEmpty(), "founding should succeed");
@@ -616,7 +622,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         return processor;
     }
 
-    /** The pod {@link #setUp} parked beside the processor: the colony's wreck is another pod in the same level, so the first one found is not it. */
+    /**
+     * The pod {@link #setUp} parked beside the processor: the colony's wreck is another pod in the same level, so the
+     * first one found is not it.
+     */
     private static PodEntity parkedPod(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         return server.overworld()
@@ -634,8 +643,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1685: the ten-line list also fits at GUI scale 4 and at the smallest GUI the game supports (320 x 240, a 640 x
-     * 480 window at scale 2), with a still of each for the PR; then the default window comes back.
+     * #1685, #1885: the sheet also fits at GUI scale 4 and at the smallest GUI the game supports (320 x 240, a 640 x
+     * 480 window at scale 2): every label inside its button, the prices inside the right column or, where they do not
+     * fit, PRICES and a sheet of their own. A still of each for the PR; then the default window comes back.
      */
     private static void fitsAtEveryWindow(ClientGameTestContext context, OreProcessorScreen screen) {
         int scale = context.computeOnClient(client -> client.options.guiScale().get());
@@ -646,11 +656,17 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 // The Directive toasts of the repairs would cover the left column in the still.
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 context.waitTicks(5);
-                require(
-                        context.computeOnClient(client -> screen.priceListFits()),
-                        "the price list does not fit above the bottom row at " + size[0] + "x" + size[1] + " GUI scale "
-                                + size[2]);
+                String window = size[0] + "x" + size[1] + " GUI scale " + size[2];
+                require(context.computeOnClient(client -> screen.layoutFits()), "the sheet does not fit at " + window);
                 context.takeScreenshot("processor-%dx%d-gui%d".formatted(size[0], size[1], size[2]));
+                if (!context.computeOnClient(client -> screen.pricesInline())) {
+                    context.clickScreenButton("PRICES");
+                    require(
+                            context.computeOnClient(client -> screen.showingPrices()),
+                            "PRICES opens the price sheet at " + window);
+                    context.takeScreenshot("processor-%dx%d-gui%d-prices".formatted(size[0], size[1], size[2]));
+                    context.clickScreenButton("BACK");
+                }
             }
         } finally {
             context.getInput().resizeWindow(854, 480);
