@@ -48,6 +48,7 @@ hint.deepcharter.beyond_every_drill
 hint.deepcharter.beyond_drill
 hint.deepcharter.too_hard_by_hand
 hint.deepcharter.pod_drill_only
+deepcharter.find.lost_hold_full  @item.deepcharter.fossil_hind_limb
 deepcharter.ore.company_rock_cutter_hot
 deepcharter.ore.company_rock_refused
 deepcharter.ore.gas_blast  180
@@ -241,5 +242,6 @@ deepcharter.market.order_delivered  64 | @item.deepcharter.einsteinium | 64
 deepcharter.market.pressed  64 | 999
 deepcharter.market.sold  9999 | 999999
 deepcharter.market.sold_finds  9999 | 99 | 999999
+deepcharter.market.sold_finds_skipped  9999 | 99 | 999999 | 3
 deepcharter.market.sold_skipped  9999 | 999999 | 3
 deepcharter.market.withdrawn  64 | @item.deepcharter.einsteinium

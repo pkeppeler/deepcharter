@@ -1,5 +1,8 @@
 """#1881 review: every ore's scanner mark (theme/scanner.json, <ore>OreMarkColor) is told apart from every other's.
 
+#1883 review: so are the finds' small-cell marks, the tier 2 glint (findGlintColor) and each kind's mark
+(<kind>_findMarkColor): a find under 6 px must not read as an ore, nor one kind as another.
+
 A cell under the theme's oreMarkBelowPixels is one flat mark of its ore's colour, so two marks closer than MIN_MARK_DISTANCE
 read as the same ore. ScannerLegibilityClientTest holds the four ores of its row to the same distance in a real render; this
 holds every ore, with no world. The ores are those texgen draws (tools/textures/overlays.json, the blocks ending in _ore).
@@ -32,6 +35,11 @@ class ScannerMarksTest(unittest.TestCase):
             key = f"{ore}OreMarkColor"
             self.assertIn(key, theme, f"{ore} has no scanner mark")
             marks[ore] = rgb(theme[key])
+        kinds = [key.removesuffix("_findMarkColor") for key in theme if key.endswith("_findMarkColor")]
+        self.assertEqual(len(kinds), 3, "one mark for each find kind")
+        for kind in kinds:
+            marks[f"{kind} find"] = rgb(theme[f"{kind}_findMarkColor"])
+        marks["find glint"] = rgb(theme["findGlintColor"])
         for a, b in itertools.combinations(sorted(marks), 2):
             with self.subTest(pair=(a, b)):
                 self.assertGreaterEqual(math.dist(marks[a], marks[b]), MIN_MARK_DISTANCE)

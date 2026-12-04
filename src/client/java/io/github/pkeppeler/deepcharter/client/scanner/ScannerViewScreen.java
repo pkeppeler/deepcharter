@@ -3,7 +3,11 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
@@ -221,7 +225,7 @@ public final class ScannerViewScreen extends Screen {
             centred(graphics, heading.get(line), MARGIN + line * LINE, look.titleColor());
         }
         hoverAt(mouseX, mouseY).ifPresent(line -> centred(graphics, line, viewBottom + 2, look.titleColor()));
-        centred(graphics, hint(), viewBottom + 2 + LINE, look.rulerLabelColor());
+        centred(graphics, footer(mouseX, mouseY), viewBottom + 2 + LINE, look.rulerLabelColor());
     }
 
     private void centred(GuiGraphicsExtractor graphics, Component line, int y, int colour) {
@@ -254,8 +258,35 @@ public final class ScannerViewScreen extends Screen {
         ScanSlice scanned = ScannerHud.slice();
         List<Component> lines = new ArrayList<>(scanned == null ? List.of() : heading(scanned));
         hoverAt(mouseX, mouseY).ifPresent(lines::add);
-        lines.add(hint());
+        lines.add(footer(mouseX, mouseY));
         return lines;
+    }
+
+    /**
+     * The line under the pointer's: what a named find under the pointer pays and weighs (#1659), so a pilot can judge
+     * the detour, or else the controls. The pointer's own line has no room for both on a 320-wide GUI.
+     */
+    private Component footer(double mouseX, double mouseY) {
+        ScanSlice scanned = ScannerHud.slice();
+        Optional<int[]> cell = cellAt(mouseX, mouseY);
+        if (scanned != null
+                && cell.isPresent()
+                && scanned.cell(cell.get()[0], cell.get()[1]) instanceof Cell.Find find) {
+            Optional<FindKind> kind = FindRegistry.kindOf(find.block());
+            if (kind.isPresent()) {
+                return worth(kind.get());
+            }
+        }
+        return hint();
+    }
+
+    /** A find kind's colony and outpost prices and its mass, as its item's tooltip writes them. */
+    private static Component worth(FindKind kind) {
+        return Component.translatable(
+                "screen.deepcharter.scanner_view.find_worth",
+                OrePriceTooltip.dollars(OutpostRates.colonyFindPrice(kind)),
+                OrePriceTooltip.dollars(OutpostRates.outpostFindPrice(kind)),
+                OreEncumbrance.shown(OreEncumbrance.tenths(kind.mass())));
     }
 
     @Override

@@ -25,7 +25,7 @@
     },
     {
       "block": "deepcharter:claim_tools_find",
-      "chance": 0.00035
+      "chance": 0.00039
     }
   ],
   "hazards": [

@@ -106,8 +106,11 @@ public class OrePlacementTest {
     private static final int SIDE = 6;
     private static final int FIRST_CHUNK = 400;
 
-    /** Blocks counted in one zone: the layer's rock, our ore, our hazards and lava sources. */
-    private record Census(int candidates, Map<Block, Integer> found) {
+    /**
+     * Blocks counted in one zone: every block of its rows, and the ones its fill decided (the layer's rock, our ore, our
+     * hazards and lava sources) with what each of those is.
+     */
+    private record Census(int blocks, int candidates, Map<Block, Integer> found) {
         int of(Block block) {
             return found.getOrDefault(block, 0);
         }
@@ -283,21 +286,30 @@ public class OrePlacementTest {
         helper.succeed();
     }
 
-    /** A zone holds between these many finds (#1659) in what one run's tier 2 scanner sweeps: "about one a run". */
-    private static final double FINDS_PER_REACH_MIN = 0.5;
+    /**
+     * A zone holds between these many finds (#1659) in what one run's tier 2 scanner sweeps: "about one a run". Tight
+     * enough that halving or doubling a zone's find chance fails.
+     */
+    private static final double FINDS_PER_REACH_MIN = 0.7;
 
-    private static final double FINDS_PER_REACH_MAX = 2;
+    private static final double FINDS_PER_REACH_MAX = 1.5;
+
+    /** The pod's bore: its 2 x 2 footprint, one slab a row. */
+    private static final int BORE_FOOTPRINT = 4;
 
     /**
      * #1659: about one find within scanner reach per run, in every zone, measured in the world. A run's reach is the
      * plane a tier 2 scanner (the one that first glints at a find) sweeps as the pod bores the run's slabs: its columns
-     * times its rows plus the slabs. The run is the one that prices the layer's find ({@code FindsTest}). Each zone
-     * places finds of its layer's kind and no other.
+     * times its rows plus the slabs, of which only the zone's solid share holds rock (cave and shaft air hold no
+     * finds). The run is the one that prices the layer's find ({@code FindsTest}). Each zone places finds of its
+     * layer's kind and no other. The test also logs how many finds a run's own straight bore crosses, the share a
+     * pilot meets without a detour.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void eachZoneHoldsAboutOneFindPerRunsScannerReach(GameTestHelper helper) {
         sample(helper, sample -> {
             ScanArea area = ScannerTuning.DEFAULT.area(ScannerTuning.DEFAULT.findGlintTier());
+            List<String> off = new ArrayList<>();
             for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
                 int layer = zone / Zones.COUNT + 1;
                 Census counted = sample[zone];
@@ -317,23 +329,34 @@ public class OrePlacementTest {
                 }
                 int slabs = FindsTest.runAt(layer).slabs();
                 double reach = (double) area.columns() * (area.rows() + slabs);
-                double perReach = reach * finds / counted.candidates();
+                double solid = (double) counted.candidates() / counted.blocks();
+                // Finds per block of the zone, air counted: the plane's solid share is already in it.
+                double perBlock = (double) finds / counted.blocks();
+                double perReach = reach * perBlock;
+                double perBore = BORE_FOOTPRINT * slabs * perBlock;
                 LOGGER.info(
-                        "{}: {} finds in {} blocks, {} in a run's reach of {} cells",
+                        "[finds] {}: {} finds in {} blocks ({} solid), {} in a run's reach of {} cells, {} in its bore"
+                                + " ({} of the reach's)",
                         ZONE_NAMES[zone],
                         finds,
-                        counted.candidates(),
+                        counted.blocks(),
+                        String.format("%.2f", solid),
                         String.format("%.2f", perReach),
-                        Math.round(reach));
+                        Math.round(reach),
+                        String.format("%.3f", perBore),
+                        String.format("%.3f", perBore / perReach));
                 if (perReach < FINDS_PER_REACH_MIN || perReach > FINDS_PER_REACH_MAX) {
-                    throw failure(
-                            helper,
-                            "%s holds %.2f finds in a run's scanner reach (%d finds in %d blocks); about one is wanted",
-                            ZONE_NAMES[zone],
-                            perReach,
-                            finds,
-                            counted.candidates());
+                    off.add("%s %.2f (%d finds in %d blocks, %.2f solid)"
+                            .formatted(ZONE_NAMES[zone], perReach, finds, counted.blocks(), solid));
                 }
+            }
+            if (!off.isEmpty()) {
+                throw failure(
+                        helper,
+                        "finds in a run's scanner reach, %.1f to %.1f is about one: %s",
+                        FINDS_PER_REACH_MIN,
+                        FINDS_PER_REACH_MAX,
+                        String.join("; ", off));
             }
             helper.succeed();
         });
@@ -989,6 +1012,7 @@ public class OrePlacementTest {
             }
         }
         Census[] result = new Census[ZONE_NAMES.length];
+        int[][] blocks = new int[SAMPLED_LAYERS][Zones.COUNT];
         int[][] candidates = new int[SAMPLED_LAYERS][Zones.COUNT];
         int[] next = {0};
         long[] start = {0};
@@ -998,7 +1022,7 @@ public class OrePlacementTest {
                     .thenWaitUntil(() -> {
                         At at = chunks.get(next[0]);
                         int layer = next[0] / (SIDE * SIDE);
-                        countChunk(rows[layer], at, candidates[layer], found.get(layer));
+                        countChunk(rows[layer], at, blocks[layer], candidates[layer], found.get(layer));
                         if (++next[0] < chunks.size()) {
                             throw helper.assertionException("counted %s of %s chunks", next[0], chunks.size());
                         }
@@ -1012,8 +1036,8 @@ public class OrePlacementTest {
                         for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
                             for (int index = 0; index < Zones.COUNT; index++) {
                                 // Zone 0 of a layer is its top third.
-                                result[layer * Zones.COUNT + index] =
-                                        new Census(candidates[layer][index], found.get(layer)[index]);
+                                result[layer * Zones.COUNT + index] = new Census(
+                                        blocks[layer][index], candidates[layer][index], found.get(layer)[index]);
                             }
                         }
                         then.accept(result);
@@ -1021,15 +1045,17 @@ public class OrePlacementTest {
         });
     }
 
-    private static void countChunk(Rows rows, FarChunks.At at, int[] candidates, Map<Block, Integer>[] found) {
+    private static void countChunk(
+            Rows rows, FarChunks.At at, int[] blocks, int[] candidates, Map<Block, Integer>[] found) {
         ServerLevel level = rows.level();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = at.chunkX() << 4; x < (at.chunkX() << 4) + 16; x++) {
             for (int z = at.chunkZ() << 4; z < (at.chunkZ() << 4) + 16; z++) {
                 for (int y = rows.minY(); y < rows.minY() + rows.height(); y++) {
                     BlockState state = level.getBlockState(pos.set(x, y, z));
+                    int zone = Zones.index(rows.minY(), rows.height(), y);
+                    blocks[zone]++;
                     if (isCandidate(state)) {
-                        int zone = Zones.index(rows.minY(), rows.height(), y);
                         candidates[zone]++;
                         found[zone].merge(state.getBlock(), 1, Integer::sum);
                     }

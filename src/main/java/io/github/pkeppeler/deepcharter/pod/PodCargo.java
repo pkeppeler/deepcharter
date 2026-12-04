@@ -145,20 +145,22 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts one drilled find (#1659) in a free slot, if the hold has one, as {@link #tryAdd} does an ore.
-     * It weighs its {@link io.github.pkeppeler.deepcharter.ore.CargoWeight}. Anything but a find throws.
+     * Server only: puts one drilled find (#1659) in a free slot, if the hold has one, as {@link #tryAdd} does an ore,
+     * and returns whether it went in. It weighs its {@link io.github.pkeppeler.deepcharter.ore.CargoWeight}. Anything
+     * but a find throws.
      */
-    public void tryAddFind(PodEntity pod, ItemStack find) {
+    public boolean tryAddFind(PodEntity pod, ItemStack find) {
         if (FindRegistry.findOf(find).isEmpty()) {
             throw new IllegalArgumentException("only a find goes in by this way, not " + find);
         }
         requireOwnServerPod(pod);
         requireReadable(pod);
         if (occupied() >= PodStats.of(pod).cargoSlots()) {
-            return;
+            return false;
         }
         put(firstFree(), find.copy());
         sync(pod);
+        return true;
     }
 
     /** The finds in the hold (#1659), in slot order, each slot's stack a copy; empty while the cargo is unreadable. */

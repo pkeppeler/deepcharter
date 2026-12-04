@@ -5,14 +5,15 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The kind of find each layer holds (#1659): rare cargo set in the rock away from the shaft. A find sells for about one
- * run's net income at its layer ({@code FindsTest} holds it to the economy model), and weighs about what the layer's
- * dearest ore does, so a detour to one pays like an extra run and costs hold space. Each kind has six finds
+ * run's net income at its layer, at the terminal where that layer's runs end: the colony for layer 1, an outpost (at its
+ * share) for layers 2 and 3 ({@code FindsTest} holds it to the economy model). It weighs about what the layer's dearest
+ * ore does, so a detour to one pays like an extra run and costs hold space. Each kind has six finds
  * ({@link Find}); a find block of the kind gives one of them at random, so duplicates happen.
  */
 public enum FindKind {
     CLAIM_TOOLS("claim_tools", 1, 125, 3),
-    COLONY_RELICS("colony_relics", 2, 450, 4),
-    FOSSILS("fossils", 3, 1800, 5);
+    COLONY_RELICS("colony_relics", 2, 560, 4),
+    FOSSILS("fossils", 3, 2300, 5);
 
     private final String name;
     private final int layer;

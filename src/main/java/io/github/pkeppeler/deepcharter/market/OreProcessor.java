@@ -390,12 +390,18 @@ public final class OreProcessor {
         }
         ServerPlayer player = context.player();
         // action-bar: deepcharter.market.sold deepcharter.market.sold_finds deepcharter.market.sold_skipped
-        player.sendOverlayMessage(
-                skipped > 0
-                        ? Component.translatable("deepcharter.market.sold_skipped", count + finds, total, skipped)
-                        : finds > 0
-                                ? Component.translatable("deepcharter.market.sold_finds", count, finds, total)
-                                : Component.translatable("deepcharter.market.sold", count, total));
+        // action-bar: deepcharter.market.sold_finds_skipped
+        Component sold;
+        if (skipped > 0) {
+            sold = finds > 0
+                    ? Component.translatable("deepcharter.market.sold_finds_skipped", count, finds, total, skipped)
+                    : Component.translatable("deepcharter.market.sold_skipped", count, total, skipped);
+        } else {
+            sold = finds > 0
+                    ? Component.translatable("deepcharter.market.sold_finds", count, finds, total)
+                    : Component.translatable("deepcharter.market.sold", count, total);
+        }
+        player.sendOverlayMessage(sold);
         return Optional.empty();
     }
 

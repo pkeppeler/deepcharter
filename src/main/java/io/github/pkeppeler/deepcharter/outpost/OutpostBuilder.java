@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
+import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import java.util.ArrayList;
@@ -245,6 +246,7 @@ public final class OutpostBuilder {
         BlockPos interiorMax = floor.offset(RADIUS_BLOCKS, HEIGHT, RADIUS_BLOCKS);
         // The shell first: the cut tells its neighbours, and lava among them would flow in.
         RoomSeal.seal(level, interiorMin, interiorMax);
+        FindClearance.clear(level, interiorMin, interiorMax);
         BlockState air = Blocks.AIR.defaultBlockState();
         for (BlockPos pos : BlockPos.betweenClosed(interiorMin, interiorMax)) {
             level.setBlock(pos, air, FLAGS);

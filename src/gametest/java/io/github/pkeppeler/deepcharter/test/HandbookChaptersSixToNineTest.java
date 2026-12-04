@@ -138,7 +138,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "seeing_below.title", "Seeing Below");
         CANON.put(
                 base + "seeing_below.text.1",
-                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. Better scanners also glint at finds buried in the rock, and tell you what they are; dig sideways for them and sell them at the ore processor.");
+                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them; dig sideways for them and sell them at the ore processor.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
         CANON.put(
                 "deepcharter.handbook.directive.welcome.craft_scanner",

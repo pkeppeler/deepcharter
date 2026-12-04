@@ -25,7 +25,7 @@
     },
     {
       "block": "deepcharter:colony_relics_find",
-      "chance": 0.0003
+      "chance": 0.00042
     }
   ],
   "hazards": [

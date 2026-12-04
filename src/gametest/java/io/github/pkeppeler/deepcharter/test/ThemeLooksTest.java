@@ -231,13 +231,13 @@ public class ThemeLooksTest {
                                 0xFF38F06E,
                                 0xFFFF6A4A),
                         new ScannerLook.Finds(
-                                0x66FFF0B0,
-                                0xFFFFF6C8,
+                                0xA09B30FF,
+                                0xFFFFFFFF,
                                 Map.of(
                                         FindKind.CLAIM_TOOLS,
-                                        0xFFD8A060,
+                                        0xFFE8A848,
                                         FindKind.COLONY_RELICS,
-                                        0xFFB0C8D8,
+                                        0xFF5FBF8F,
                                         FindKind.FOSSILS,
                                         0xFFF0E6D0))),
                 ScannerLook.of(area("scanner", null)));

@@ -33,7 +33,7 @@ Each ore has 4 textures, and the world picks one for each block at random, as va
 
 ## Find blocks
 
-The find blocks (#1659) are overlays on their host rock too, with the same edge, seam and stand-out rules: Buried Tools (`tools`, a drill rod across a crank wheel, steel and rust), Buried Relic (`relic`, a riveted brass plate) and Fossil Bed (`bones`, a curve of vertebrae with a rib or two). A lamp shows a find in a wall; the scanner shows one behind it.
+The find blocks (#1659) are overlays on their host rock too, with the same edge, seam and stand-out rules: Buried Tools (`tools`, a drill rod across a crank wheel, in verdigris green), Buried Relic (`relic`, a riveted plate in faded colony violet) and Fossil Bed (`bones`, a curve of vertebrae with a rib or two, in warm bone). Each is a hue no ore of its layer has: `test_texture_packs` holds a find's flecks at least 25 delta E from every ore its layer places (`MIN_FIND_ORE_DELTA_E`; measured 26.2, 32.5 and 29.9), so a find in the wall is not taken for ore (#1883 review). A lamp shows a find in a wall; the scanner shows one behind it.
 
 ## The rules from round 2 hold
 
