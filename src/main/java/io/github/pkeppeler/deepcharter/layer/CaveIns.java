@@ -96,23 +96,22 @@ public final class CaveIns {
     }
 
     /**
-     * Starts a cave-in over {@code feet}, the stretch of roof round a person standing there. Returns whether there was any loose roof: false
-     * when the roof is bolted, built, or not there, and also when a cave-in is already coming over the same place.
+     * Starts a cave-in over {@code feet}, the stretch of roof round a person standing there, and warns the people under it. Does nothing
+     * when the roof is bolted, built, or not there, or when a cave-in is already coming over the same place.
      */
-    public static boolean shake(ServerLevel level, BlockPos feet) {
+    public static void shake(ServerLevel level, BlockPos feet) {
         List<Pending> pending = PENDING.computeIfAbsent(level.dimension(), key -> new ArrayList<>());
         for (Pending other : pending) {
             if (other.feet().distSqr(feet) <= SAME_PLACE_BLOCKS * SAME_PLACE_BLOCKS) {
-                return false;
+                return;
             }
         }
         if (looseRoof(level, feet).isEmpty()) {
-            return false;
+            return;
         }
         pending.add(new Pending(feet.immutable(), level.getGameTime() + CaveInTuning.DEFAULT.warnTicks()));
         creak(level, feet);
         tellNear(level, feet, "deepcharter.layer.cave_in_warn");
-        return true;
     }
 
     /**

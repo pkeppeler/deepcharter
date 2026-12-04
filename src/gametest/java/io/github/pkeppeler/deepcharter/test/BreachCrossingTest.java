@@ -212,11 +212,9 @@ public class BreachCrossingTest {
             throw failure(helper, "a creative player could not break the crust");
         }
         one.setBlock(pos, LayerBlocks.BREACH_CRUST.defaultBlockState(), 3);
-        if (!BreachService.breakCrust(one, pos)) {
-            throw failure(helper, "the drill hook refused to break the crust");
-        }
+        BreachService.breakCrust(one, pos);
         if (!one.getBlockState(pos).isAir()) {
-            throw failure(helper, "the crust is still there after the drill hook");
+            throw failure(helper, "the drill hook did not break the crust");
         }
         helper.succeed();
     }
