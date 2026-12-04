@@ -56,6 +56,31 @@ def violations(root: Path, limit: int) -> list[str]:
     return found
 
 
+def unbounded_setup(action: str, deadline: int) -> list[str]:
+    """What in the client action can hold a shard past its job deadline before the run step starts it (#1866): an apt-get call
+    without its own `timeout`, apt-get timeouts that add up past the deadline, or a GL wait not ended at the deadline."""
+    found = []
+    calls = re.findall(r"^(?!\s*#).*\bapt-get\b.*$", action, re.M)
+    if not calls:
+        found.append("no apt-get call found: the scan is wrong")
+    seconds = 0
+    for line in calls:
+        for call in re.split(r"&&|\|\|", line):
+            if "apt-get" not in call:
+                continue
+            bound = re.search(r"\btimeout (\d+) apt-get\b", call)
+            if bound:
+                seconds += int(bound[1])
+            else:
+                found.append(f"apt-get without its own timeout: {call.strip()}")
+    if seconds >= deadline:
+        found.append(f"the apt-get timeouts add up to {seconds} s, not under the {deadline} s job deadline")
+    wait = re.search(r"- name: Wait for the GL libraries\n(?:(?!    - ).*\n)*", action)
+    if not wait or f"gl_deadline={deadline}" not in wait[0] or "JOB_START" not in wait[0]:
+        found.append(f"the GL wait does not end at the {deadline} s job deadline counted from JOB_START")
+    return found
+
+
 def env_count(workflow: str, name: str) -> int:
     match = re.search(rf"^\s+{name}: (\d+)\s*$", (REPO / ".github/workflows" / workflow).read_text(), re.M)
     assert match, f"{workflow} has no {name}"
@@ -144,6 +169,36 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         )
         # At the measured speed (1.0x) a full shard leaves at least 30 s of the limit.
         self.assertLessEqual(self.budget["client-overhead-seconds"] + self.budget["client-shard-seconds"] + 30, limit)
+
+    def test_nothing_before_the_run_step_outlasts_the_client_deadline(self):
+        # Seven shards of batch PR #1863 waited 250 s for an apt install that never finished, and the job limit cancelled them with
+        # no message (#1866): the setup steps, not only the tests, must end by the deadline.
+        action = (REPO / ".github/actions/client-gametest/action.yml").read_text()
+        self.assertEqual([], unbounded_setup(action, int(self.budget["client-deadline-seconds"])))
+
+    def test_an_unbounded_gl_install_or_wait_fails(self):
+        # The action's steps as they were on #1863's run.
+        old = (
+            "        sudo apt-get install -y $pkgs \\\n"
+            "          || { sudo apt-get update && sudo apt-get install -y $pkgs; } || status=$?\n"
+            "    - name: Wait for the GL libraries\n"
+            "      run: |\n"
+            "        for _ in $(seq 1 150); do\n"
+            "    - name: Next\n"
+        )
+        found = unbounded_setup(old, 270)
+        self.assertEqual(4, len(found), found)
+        self.assertIn("GL wait", found[-1])
+        bounded = (
+            "        sudo timeout 60 apt-get install -y \\\n"
+            "          || { sudo timeout 60 apt-get update && sudo timeout 60 apt-get install -y; }\n"
+            "    - name: Wait for the GL libraries\n"
+            "      run: |\n"
+            "        gl_deadline=270\n"
+            "        until [ $(( $(date +%s) - JOB_START )) -ge \"$gl_deadline\" ]; do\n"
+        )
+        self.assertEqual([], unbounded_setup(bounded, 270))
+        self.assertIn("add up to 180 s", unbounded_setup(bounded, 180)[0])
 
     def test_the_client_overhead_is_the_measured_one(self):
         # gradle/client-overhead.txt is generated from job logs with the weights (tools/client_weights.py). The budget's overhead is at

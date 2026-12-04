@@ -62,16 +62,21 @@ runs:
     - id: assets
       uses: ./.github/actions/loom-assets
     # The GL libraries install in the background while Gradle resolves (the step below waits for them). `apt-get update`
-    # runs only if the install fails on a stale index, which costs about 50 s a job otherwise.
+    # runs only if the install fails on a stale index, which costs about 50 s a job otherwise. Each apt-get call has its own
+    # `timeout` and short network timeouts: an Ubuntu mirror that stalled held seven shards of batch PR #1863 in the wait
+    # below until the job limit cancelled them, before their first test (#1866). A stalled install falls through to the
+    # update and a second try; tools/tests/test_ci_budget.py checks every call is bounded.
     - name: Install the GL libraries (background)
       shell: bash
       run: |
         rm -f "$RUNNER_TEMP/apt.status"
         setsid nohup bash -c '
           pkgs="libegl1 libegl-mesa0 libgl1-mesa-dri"
+          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2"
           status=0
-          sudo apt-get install -y --no-install-recommends $pkgs \
-            || { sudo apt-get update && sudo apt-get install -y --no-install-recommends $pkgs; } || status=$?
+          sudo timeout 60 apt-get $net install -y --no-install-recommends $pkgs \
+            || { sudo timeout 60 apt-get $net update && sudo timeout 60 apt-get $net install -y --no-install-recommends $pkgs; } \
+            || status=$?
           echo "$status" > "$RUNNER_TEMP/apt.status"
         ' > "$RUNNER_TEMP/apt.log" 2>&1 &
     # A restored Gradle home can be broken: its module metadata points at dependency files that were never restored, so
@@ -133,16 +138,20 @@ runs:
           objects=$(find "$ASSETS/objects" -type f | wc -l)
         fi
         echo "::notice title=Loom assets::downloadAssets fetched $((objects - RESTORED)) objects from Mojang ($RESTORED restored from the cache, $objects on disk)"
+    # Waits no later than the run step's job deadline (its job_deadline, from the job's start), so a stalled install fails
+    # the shard with its apt log instead of the job limit cancelling it silently (#1866).
     - name: Wait for the GL libraries
       shell: bash
+      env:
+        JOB_START: ${{ inputs.job-start }}
       run: |
-        for _ in $(seq 1 150); do
-          [ -f "$RUNNER_TEMP/apt.status" ] && break
+        gl_deadline=270
+        until [ -f "$RUNNER_TEMP/apt.status" ] || [ $(( $(date +%s) - JOB_START )) -ge "$gl_deadline" ]; do
           sleep 2
         done
         cat "$RUNNER_TEMP/apt.log"
         if [ "$(cat "$RUNNER_TEMP/apt.status" 2>/dev/null || echo missing)" != 0 ]; then
-          echo "::error::The GL libraries did not install"
+          echo "::error::The GL libraries did not install by ${gl_deadline} s from the job's start (status: $(cat "$RUNNER_TEMP/apt.status" 2>/dev/null || echo 'still running')); the apt log is above"
           exit 1
         fi
     # One backend, not a matrix, to save minutes. `version` is the data version that
