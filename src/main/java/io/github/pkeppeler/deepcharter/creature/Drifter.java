@@ -24,11 +24,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A Drifter (#973, CREATURES.md section 5): a pod-sized spore bladder that drifts toward what is loud ({@link Drifters}) and bursts into gas
- * ({@link SporeClouds}) on touch or when a pod drills beside it, but only after {@link DrifterTuning#armTicks()} of hearing a noise, so there
- * is always a tell. A hit that pops it raises the alarm of its zone ({@link DrifterAlarm}); a burst of its own raises nothing. It is in the
- * sonar's cave tag, so a ping reads it as empty cave, and the passive listener hears it while it drifts at its drawn speed (#1028). It is not
- * saved.
+ * A Drifter (#973, CREATURES.md section 5): a pod-sized spore bladder that drifts toward what is loud ({@link
+ * Drifters}) and bursts into gas ({@link SporeClouds}) on touch or when a pod drills beside it, but only after {@link
+ * DrifterTuning#armTicks()} of hearing a noise, so there is always a tell. A hit that pops it raises the alarm of its
+ * zone ({@link DrifterAlarm}); a burst of its own raises nothing. It is in the sonar's cave tag, so a ping reads it as
+ * empty cave, and the passive listener hears it while it drifts at its drawn speed (#1028). It is not saved.
  */
 public class Drifter extends Mob {
     /** Whether the drifter is drawn to a noise now. Synced, for the client's pulse. */

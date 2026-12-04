@@ -37,8 +37,9 @@ import net.minecraft.resources.Identifier;
  * is above or below the pod. The echoes dim as they fade, and a bar under the scope fills while the sonar clears for the next ping. The pilot's scanner and Ribbon are
  * not touched: the scope is the one thing only the navigator sees past the headlights.
  *
- * <p>With a passive listener fitted (#1028) the title says so with its range, a faint ring marks that range, and each creature it hears is a
- * hollow diamond in its own colour, live between pings, fading over the {@link ListeningTuning#holdTicks()} after its last sound.
+ * <p>With a passive listener fitted (#1028) the title says so with its range, a faint ring marks that range, and each
+ * creature it hears is a hollow diamond in its own colour, live between pings, fading over the {@link
+ * ListeningTuning#holdTicks()} after its last sound.
  */
 public final class SonarHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "sonar");
@@ -257,8 +258,8 @@ public final class SonarHud {
     }
 
     /**
-     * A creature the listener hears, at ({@code x}, {@code y}): a hollow diamond 5 pixels across, unlike every echo's shape, with a tick over
-     * it when it is above and under it when below.
+     * A creature the listener hears, at ({@code x}, {@code y}): a hollow diamond 5 pixels across, unlike every echo's
+     * shape, with a tick over it when it is above and under it when below.
      */
     private static void heard(GuiGraphicsExtractor graphics, int colour, int x, int y, int rise) {
         int[][] edge = {{0, -2}, {-1, -1}, {1, -1}, {-2, 0}, {2, 0}, {-1, 1}, {1, 1}, {0, 2}};

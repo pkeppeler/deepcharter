@@ -32,7 +32,9 @@ public enum ComponentTrack implements StringRepresentable {
     HEAT_SHIELD("heat_shield", 3),
     CONSOLE("console", 3),
     LOCATOR("locator", 2),
-    /** The navigator's passive listening (#1028, {@code PodListening}): one tier, sold at the terminal, never crafted. */
+    /**
+     * The navigator's passive listening (#1028, {@code PodListening}): one tier, sold at the terminal, never crafted.
+     */
     LISTENER("listener", 1);
 
     public static final Codec<ComponentTrack> CODEC = StringRepresentable.fromEnum(ComponentTrack::values);

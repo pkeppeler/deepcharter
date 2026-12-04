@@ -135,7 +135,8 @@ public class EconomyAffordabilityTest {
     public void everyTierOneIsCraftedAndCostsNoMoney(GameTestHelper helper) {
         LOGGER.info("[economy] stock Mole, layer 1 topsoil: {}", stockRunInLayerOne());
         for (ComponentTrack track : ComponentTrack.values()) {
-            if (UpgradeTuning.DEFAULT.price(track, 1) != 0) {
+            // The passive listener's tier 1 is sold (#1028): thePassiveListenerCostsALayerThreePriceInProspectorRuns.
+            if (track.crafted() && UpgradeTuning.DEFAULT.price(track, 1) != 0) {
                 throw failure(
                         helper,
                         "tier 1 %s costs $%d, but it is crafted and costs no money",
@@ -256,10 +257,10 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The passive listener (#1028) is a layer 3 buy, and the navigator's, so it is priced against the run of the pod that
-     * has the seat: at least this many layer 2 runs of a Prospector with tier 3 parts, so it is a layer 3 price and not
-     * a layer 1 one, and at most the other, so the counterplay to Drifters, Listeners and the Hush is bought on reaching
-     * layer 3, not saved for.
+     * The passive listener (#1028) is a layer 3 buy, and the navigator's, so it is priced against the run of the pod
+     * that has the seat: at least this many layer 2 runs of a Prospector with tier 3 parts, so it is a layer 3 price
+     * and not a layer 1 one, and at most the other, so the counterplay to Drifters, Listeners and the Hush is bought on
+     * reaching layer 3, not saved for.
      */
     private static final double LISTENER_RUNS_MIN = 1.0;
 

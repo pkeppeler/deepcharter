@@ -636,6 +636,10 @@ public class UpgradeTerminalTest {
             Scene scene = scene(helper, 10_000);
             try {
                 for (ComponentTrack track : ComponentTrack.values()) {
+                    if (!track.crafted()) {
+                        // The passive listener's tier 1 is sold (#1028): its own test buys it.
+                        continue;
+                    }
                     expectEqual(
                             helper,
                             track + ": the price table has no price for the crafted tier",

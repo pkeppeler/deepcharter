@@ -153,8 +153,8 @@
   "deepcharter.upgrade.track.listener": "LISTENER",
   "item.deepcharter.part_listener": "Passive listener part",
   "screen.deepcharter.upgrade.about.listener": "HEARS WHAT MOVES NEAR THE POD, WITH NO PING, ON THE NAVIGATOR'S SCOPE",
-  "screen.deepcharter.upgrade.note.listener": "SILENT: IT DRAWS NOTHING. IT HEARS ONLY WHAT MOVES.",
+  "screen.deepcharter.upgrade.note.listener": "SILENT: IT DRAWS NOTHING.",
   "screen.deepcharter.upgrade.stat.listen_range": "HEARS MOVEMENT WITHIN",
-  "deepcharter.upgrade.refusal.no_navigator_seat": "The passive listener is the navigator's: this pod has no navigator seat",
+  "deepcharter.upgrade.refusal.no_navigator_seat": "The listener needs a navigator seat: a Prospector has one",
   "screen.deepcharter.upgrade.no_navigator_seat": "THE NAVIGATOR'S PART: A POD WITH A NAVIGATOR SEAT TAKES IT"
 }

@@ -11,9 +11,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 
 /**
- * One thing the passive listener heard (#1028): what it is, where it was and how far from the pod, and when it was last heard. The
- * navigator's scope shows only where; the kind is kept for a part that reads the listener ({@link PodListening#heard}), such as
- * #1878's fossil sensor, which shows it.
+ * One thing the passive listener heard (#1028): what it is, where it was and how far from the pod, and when it was last
+ * heard. The navigator's scope shows only where; the kind is kept for a part that reads the listener ({@link
+ * PodListening#heard}), such as #1878's fossil sensor, which shows it.
  *
  * @param id             the creature's UUID, so a creature heard again updates its contact instead of adding one
  * @param type           what kind of creature it is
@@ -22,7 +22,10 @@ import net.minecraft.world.entity.EntityType;
  * @param heardAt        the game time it was last heard
  */
 public record HeardContact(UUID id, EntityType<?> type, BlockPos pos, float distanceBlocks, long heardAt) {
-    /** An entity type by its id. A decode refuses an id this side has not registered (it throws), as a version mismatch does. */
+    /**
+     * An entity type by its id. A decode refuses an id this side has not registered (it throws), as a version mismatch
+     * does.
+     */
     private static final StreamCodec<ByteBuf, EntityType<?>> TYPE = Identifier.STREAM_CODEC.map(
             id -> BuiltInRegistries.ENTITY_TYPE
                     .getOptional(id)

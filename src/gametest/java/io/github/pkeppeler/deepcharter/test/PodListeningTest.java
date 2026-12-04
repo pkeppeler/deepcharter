@@ -48,12 +48,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for the navigator's passive listening (#1028, CREATURES.md section 8), in the Drifter arenas ({@link DrifterArenas}) with
- * a Prospector at the east end. The test mod's sonar tags make an armor stand a real creature and a pig a hollow one ({@code
- * src/gametest/resources}), so a scene places what moves and what does not exactly, and moves it by setting its velocity each tick.
+ * Server GameTests for the navigator's passive listening (#1028, CREATURES.md section 8), in the Drifter arenas ({@link
+ * DrifterArenas}) with a Prospector at the east end. The test mod's sonar tags make an armor stand a real creature and
+ * a pig a hollow one ({@code src/gametest/resources}), so a scene places what moves and what does not exactly, and
+ * moves it by setting its velocity each tick.
  *
- * <p>The pacing numbers of the design log ({@code docs/design/mechanics.md}, "Passive listening") are asserted here in player units: how far
- * it hears, what it hears, how long a contact holds, and how long before the hull a real Drifter drawn by the drill is heard.
+ * <p>The pacing numbers of the design log ({@code docs/design/mechanics.md}, "Passive listening") are asserted here in
+ * player units: how far it hears, what it hears, how long a contact holds, and how long before the hull a real Drifter
+ * drawn by the drill is heard.
  */
 public class PodListeningTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(PodListeningTest.class);
@@ -62,9 +64,15 @@ public class PodListeningTest {
     private static final int FIRST_SLOT = 16;
     /** Ticks a scene waits after it is built before it reads the listener: two listens. */
     private static final int LISTENS = 2 * TUNING.intervalTicks() + 1;
-    /** Blocks a tick a mover is set to: four times the moved threshold, so friction in its own tick cannot bring it under. */
+    /**
+     * Blocks a tick a mover is set to: four times the moved threshold, so friction in its own tick cannot bring it
+     * under.
+     */
     private static final double MOVING = SonarTuning.DEFAULT.movingSpeed() * 4;
-    /** Ticks a scene is given past the chunk wait: several listens, the two-second hold and a margin, at any tuning a test pins. */
+    /**
+     * Ticks a scene is given past the chunk wait: several listens, the two-second hold and a margin, at any tuning a
+     * test pins.
+     */
     private static final int SCENE_TICKS = 300;
     /** Ticks a real Drifter is given to be heard and reach the pod. */
     private static final int DRIFTER_TICKS = 900;
@@ -72,7 +80,9 @@ public class PodListeningTest {
     /** Blocks of stone the Drifter scene adds under the arena's bore, so the Prospector drills the whole time. */
     private static final int DEEP_BORE = 60;
 
-    /** Pods the test has marked as without power; a Fabric listener cannot be unregistered, so it acts only on these. */
+    /**
+     * Pods the test has marked as without power; a Fabric listener cannot be unregistered, so it acts only on these.
+     */
     private static final Set<UUID> UNPOWERED = ConcurrentHashMap.newKeySet();
     /** Pings each pod made, by its UUID: the listener must make none. */
     private static final Map<UUID, Integer> PINGS = new ConcurrentHashMap<>();
@@ -116,7 +126,9 @@ public class PodListeningTest {
 
     private static void fit(GameTestHelper helper, Arena arena) {
         // Every arena's pilot has one name, so ScannerPods' charter name would clash between tests: found one first.
-        if (Charters.charterOfOrThrow(helper.getLevel().getServer(), arena.pilot().player().getUUID())
+        if (Charters.charterOfOrThrow(
+                                helper.getLevel().getServer(),
+                                arena.pilot().player().getUUID())
                         .isEmpty()
                 && Charters.found(
                                 helper.getLevel().getServer(),
@@ -138,8 +150,8 @@ public class PodListeningTest {
     }
 
     /**
-     * What it hears: a creature that moves within 12 blocks, at 10 and at 11.7 blocks, and not one 12.2 blocks out, one that stands still,
-     * or a hollow one that moves. It costs no power and makes no ping.
+     * What it hears: a creature that moves within 12 blocks, at 10 and at 11.7 blocks, and not one 12.2 blocks out, one
+     * that stands still, or a hollow one that moves. It costs no power and makes no ping.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + SCENE_TICKS)
     public void pacingItHearsWhatMovesWithinTwelveBlocksAndNothingStillHollowOrFarther(GameTestHelper helper) {
@@ -199,7 +211,7 @@ public class PodListeningTest {
             bodies.add(body(arena, EntityTypes.ARMOR_STAND, -5, 7, 0, true));
             bodies.add(body(arena, EntityTypes.ARMOR_STAND, 0, 0, 3, false));
             bodies.add(body(arena, EntityTypes.PIG, -2, 0, -3, true));
-            // The pilot gets out: a crewed pod idles on its tank, and the test reads what the listener takes, which is nothing.
+            // The pilot gets out: a crewed pod idles on its tank, and the test reads what the listener takes, none.
             arena.pilot().player().stopRiding();
             fuel[0] = arena.pod().fuel();
             builtAt[0] = helper.getTick();
@@ -207,8 +219,8 @@ public class PodListeningTest {
     }
 
     /**
-     * A creature that stops is held on the scope at the place it was last heard for two seconds, then dropped, so a creature that pauses
-     * between steps does not blink out.
+     * A creature that stops is held on the scope at the place it was last heard for two seconds, then dropped, so a
+     * creature that pauses between steps does not blink out.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + SCENE_TICKS)
     public void pacingAContactIsHeldTwoSecondsAfterItStopsAndThenDropped(GameTestHelper helper) {
@@ -259,7 +271,10 @@ public class PodListeningTest {
         });
     }
 
-    /** No part, no hearing; a part on a pod without power hears nothing either; power back, and it hears within one listen. */
+    /**
+     * No part, no hearing; a part on a pod without power hears nothing either; power back, and it hears within one
+     * listen.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + SCENE_TICKS)
     public void withoutThePartOrWithoutPowerItHearsNothing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -307,8 +322,9 @@ public class PodListeningTest {
     }
 
     /**
-     * The counter it is for (CREATURES.md section 5): a real Drifter, drawn from the far corner of the room by the pod's drill, which a ping
-     * reads as an empty cave, is heard as it comes within 12 blocks, by its kind, and that is seconds before it reaches the hull.
+     * The counter it is for (CREATURES.md section 5): a real Drifter, drawn from the far corner of the room by the
+     * pod's drill, which a ping reads as an empty cave, is heard as it comes within 12 blocks, by its kind, and that is
+     * seconds before it reaches the hull.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DRIFTER_TICKS)
     public void pacingADrawnDrifterIsHeardTwelveBlocksOutSecondsBeforeItReachesTheHull(GameTestHelper helper) {
@@ -381,8 +397,8 @@ public class PodListeningTest {
         FarChunks.awaitEntityTicking(helper, level, DrifterArenas.slot(FIRST_SLOT + 3), () -> {
             Arena arena = prospector(helper, level, 3, true);
             made[0] = arena;
-            // The arena's bore is 12 blocks, a Mole's few seconds; a Prospector drilling for as long as a Drifter takes to cross the room
-            // needs more stone under it, or it bores through and falls.
+            // The arena's bore is 12 blocks, a Mole's few seconds; a Prospector drilling for as long as a Drifter takes
+            // to cross the room needs more stone under it, or it bores through and falls.
             BlockPos origin = DrifterArenas.slot(FIRST_SLOT + 3);
             RoomCarver.carve(
                     level,

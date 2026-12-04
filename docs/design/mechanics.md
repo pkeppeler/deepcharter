@@ -2379,7 +2379,7 @@ A default build is not harder than on main: nothing changes for a pod with no na
 - `sonar_echoes`: real things, the Sleeper's creatures and gnawers. An echo at the creature's block, **moved** when it goes faster than 1 block a second, else a still contact (an ore return: a body standing still is a dense return). A creature on the ground is judged by its horizontal speed, so gravity does not make a standing mob read as moving. It ships empty: no Sleeper creature is built yet (Drifters #918, gnawers #936); its first member is a line here.
 - `sonar_ore`: Company machines, an ore echo at any speed, as the pilot's scanner reads them. Tallies.
 - `sonar_hollow`: Moloch's things, no echo. The Retained (`lampless_figure`); masks join when built. It wins over the two tags above, so a type in a broad tag can still be silenced.
-- `sonar_cave`: things that read as an empty cave at any speed (CREATURES.md's Drifters: "sonar reads one as empty cave"). It ships empty.
+- `sonar_cave`: things that read as an empty cave at any speed (CREATURES.md's Drifters: "sonar reads one as empty cave"). The Drifter, since #1028 (it had been named in an old tag the sonar did not read).
 - `sonar_hears`: creatures a ping draws. It ships empty, for the same reason.
 
 The tags map to kinds in one table (`SonarTags`), the first match deciding: hollow, ore, cave, echoes. A creature that joins a tag brings the attribute the tag needs: for `sonar_hears`, a follow range of at least the noise radius (checked by a test over the shipped tag).
@@ -3296,3 +3296,47 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
 
 **Open questions.** Chat and action-bar lines name pods in plain text, since the server does not know the theme's colours; a pack-independent tint would need the colours on the server.
+
+## Passive listening (#1028, A)
+
+**Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.
+
+**The part.** A pod part on its own track, the passive listener (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  LISTENING 12 m`, and a faint ring in the heard colour marks the 12 blocks.
+
+**What it hears, and what it does not.**
+- What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the listener hears the one that is coming.
+- Nothing that stands still, and nothing hollow (the Retained, masks): Moloch's things are as silent to it as to a ping.
+- No ore, gas or caves: that is still the ping's.
+- It is silent. It costs no power, plays no sound and fires no `SonarEvents.PINGED`, so nothing that answers a ping answers it.
+
+**Who it is for.** The navigator: the part needs a navigator seat, so the terminal refuses it for a Mole and says why, and a Prospector takes it. A Mole's slot for it in the pod screen names the terminal.
+
+**A shop part (user decision, 2026-12-04, on #1028).** Passive listening is core counterplay, so it is a normal layer 3 shop part, not a find reward, and the one track whose tier 1 is bought, not crafted (ADR 0053 amended). It has no crafted unit. The price is held by `EconomyAffordabilityTest` to 1 to 2 layer 2 runs of a Prospector with tier 3 parts, the pod that has the seat: a layer 3 price, bought on reaching layer 3, not saved for.
+
+**Ladder.**
+1. By hand: ping, and pay for what you see in who comes.
+2. This part: hear what comes, quietly, close, and only what moves. The ping is still how you see the rest.
+3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The listener's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the listener's workings. Its longer range will need the listener to hear farther with the sensor fitted, which #1878 adds.
+
+**Trade-offs.** The price, and a part that shows less than a ping: no kind on the scope, no ore, nothing still, and half the reach (12 blocks against 24). It never replaces the ping; it tells the navigator when not to ping.
+
+**Pacing, in player units.** Asserted in `PodListeningTest` (server) and `PodListeningClientTest` (the scope). *Measured*: read off the running game. *Modelled*: worked out, not run.
+
+| Row | Value | |
+|---|---|---|
+| How far it hears | a mover 10.00 and 11.66 blocks out is heard, 12.21 is not; a still one and a hollow one that moves are not | measured |
+| How soon | within one listen, half a second, of a mover coming in range, or of power coming back | measured |
+| The hold | a contact that stopped was dropped 2.0 s later | measured |
+| What it costs to run | no fuel, no ping | measured |
+| A Drifter drawn by the drill, from 15 blocks | heard 11.7 blocks out, by its kind; it reached the hull 24.7 s later, of a Prospector drilling down that bored 18 blocks in that time | measured (one Drifter, one Prospector, a stone bore) |
+| The same Drifter, at a pod that has stopped | about 6 s from 11.7 blocks to the hull, at its drawn 1.6 blocks a second over the 9 or so blocks to the hull's side | modelled |
+| A walker at a player's walking pace (4.3 blocks a second) | under 3 s from 12 blocks to the hull | modelled |
+| Price | $2,500: 1.45 layer 2 runs of a Prospector with tier 3 parts ($1,725 a run), in a band of 1 to 2; the heat shield's tier 3 and the suit tracks' tier 3, the other Prospector buys for layer 3, cost the same | measured (`EconomyAffordabilityTest`, from `EarlyRunModel`) |
+
+A default build is not harder than on main: the part is new, and nothing else changed. The Drifter now pings as an empty cave, which CREATURES.md always said and the build had missed (its tag was one the sonar did not read); a ping at a Drifter returned nothing before.
+
+**Knobs.** `ListeningTuning`: `rangeBlocks` (12, less than a ping's 24, which its constructor checks), `intervalTicks` (10), `holdTicks` (40), `maxContacts` (16). The price in `UpgradeTuning` (`LISTENER`). The look in `theme/sonar.json` (`heardColor`). What it hears is `SonarTags.isHeard`: any signature but the hollow.
+
+**Open questions.**
+- A sound to the navigator when a new contact is first heard (a soft tick, the navigator's ears only) would make the cue land at the moment without the eyes on the scope. It needs a sound of our own, so it is not built here.
+- Should the pilot see heard contacts on a solo Prospector, with nobody in the navigator seat? Not now: it is the navigator's part, as the ping is.

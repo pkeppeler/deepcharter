@@ -75,7 +75,9 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
         return equals(TUG);
     }
 
-    /** True when the chassis has a navigator's seat, its second ({@link PodSeat#NAVIGATOR}): a Prospector, not a Mole. */
+    /**
+     * True when the chassis has a navigator's seat, its second ({@link PodSeat#NAVIGATOR}): a Prospector, not a Mole.
+     */
     public boolean hasNavigatorSeat() {
         return seats >= 2;
     }

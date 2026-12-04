@@ -531,7 +531,7 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.CONSOLE, 500L),
                 Map.entry(ComponentTrack.LOCATOR, 750L));
         for (ComponentTrack track : ComponentTrack.values()) {
-            if (UpgradeTuning.DEFAULT.price(track, 1) != 0) {
+            if (track.crafted() && UpgradeTuning.DEFAULT.price(track, 1) != 0) {
                 throw failure(
                         helper,
                         "%s: tier 1 is crafted (price 0), got $%d",

@@ -48,7 +48,10 @@ public final class PartUnits {
     /** Loads the class, which registers the units. */
     public static void register() {}
 
-    /** The crafted unit of {@code track}, whose recipe makes its tier 1. Fails for a track that is not {@link ComponentTrack#crafted}. */
+    /**
+     * The crafted unit of {@code track}, whose recipe makes its tier 1. Fails for a track that is not {@link
+     * ComponentTrack#crafted}.
+     */
     public static Item unit(ComponentTrack track) {
         return Objects.requireNonNull(
                 UNITS.get(track), () -> "every crafted track has a unit; " + track.id() + " is sold, not crafted");

@@ -203,6 +203,10 @@ public class UpgradeOfferTest {
     @GameTest
     public void theCraftedTierIsNeverOffered(GameTestHelper helper) {
         for (ComponentTrack track : ComponentTrack.values()) {
+            if (!track.crafted()) {
+                // The passive listener's tier 1 is sold (#1028): thePassiveListenerIsSoldAtTierOne...
+                continue;
+            }
             for (int installed = 0; installed <= track.maxTier(); installed++) {
                 for (int effective : List.of(0, Math.min(installed, MOLE_CAP))) {
                     TrackOffer offer = TrackOffer.of(pod(track, installed, effective), track);
@@ -311,6 +315,11 @@ public class UpgradeOfferTest {
                 for (int installed = 0; installed <= track.maxTier(); installed++) {
                     for (int effective : List.of(0, Math.min(installed, cap))) {
                         TrackOffer offer = TrackOffer.of(pod(track, installed, effective, cap), track);
+                        if (!offer.takes()) {
+                            // A part the pod cannot take (the listener on a pod with no navigator seat) is refused
+                            // before the tier rules: thePassiveListenerIsSoldAtTierOne... pins that offer.
+                            continue;
+                        }
                         int held = effective > 0 ? installed : 0;
                         for (TrackOffer.Row row : offer.rows()) {
                             if (!row.refusal().equals(TierRefusal.of(track, row.tier(), held, cap))) {
@@ -419,6 +428,7 @@ public class UpgradeOfferTest {
                         ? new UpgradeView.Slot(each, installed, effective)
                         : new UpgradeView.Slot(each, 0, 0))
                 .toList();
-        return new UpgradeView.Pod("MOLE-0001", cap, false, false, slots);
+        // A pod with a Prospector's cap has its navigator seat, so the listener's rules are walked there too.
+        return new UpgradeView.Pod("MOLE-0001", cap, false, cap >= Chassis.PROSPECTOR.tierCap(), slots);
     }
 }

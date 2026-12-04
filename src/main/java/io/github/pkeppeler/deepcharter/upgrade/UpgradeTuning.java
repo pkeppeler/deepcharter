@@ -230,7 +230,7 @@ public record UpgradeTuning(
         // ListeningTuning. It is the one track whose tier 1 is sold (the user's decision of 2026-12-04), and it is a
         // layer 3 buy for a Prospector crew, so its price is held by EconomyAffordabilityTest to a band of the run of a
         // Prospector with tier 3 parts, the pod that has the navigator seat it needs.
-        tracks.put(ComponentTrack.LISTENER, new Tiers(List.of(0f, 1f), List.of(0L, 2000L)));
+        tracks.put(ComponentTrack.LISTENER, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
         return tracks;
     }
 }

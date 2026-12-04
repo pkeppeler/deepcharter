@@ -934,9 +934,11 @@ public class PodScreenTest {
             List<ComponentTrack> wrong = new ArrayList<>();
             for (ComponentTrack track : ComponentTrack.values()) {
                 SlottedMenu.RuleSlot slot = menu.partSlot(track);
-                if (!slot.rule().locks()
-                        || slot.rule().ghost().isEmpty()
-                        || !slot.rule().fits().test(new ItemStack(PartUnits.unit(track)))) {
+                // A sold part (the listener, #1028) has no unit: its slot takes nothing, the terminal fits it.
+                boolean fits = track.crafted()
+                        ? slot.rule().fits().test(new ItemStack(PartUnits.unit(track)))
+                        : !slot.rule().fits().test(new ItemStack(ComponentItems.item(track)));
+                if (!slot.rule().locks() || slot.rule().ghost().isEmpty() || !fits) {
                     wrong.add(track);
                 }
             }

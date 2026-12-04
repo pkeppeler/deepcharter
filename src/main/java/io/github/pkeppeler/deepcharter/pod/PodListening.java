@@ -22,15 +22,17 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The navigator's passive listening (#1028, CREATURES.md section 8): a pod with the passive listener part hears the creatures that move near
- * it, with no ping. It listens every {@link ListeningTuning#intervalTicks()} while the pod has power, and a creature with a sonar signature that
- * is moving faster than {@link SonarTuning#movingSpeed()} within {@link ListeningTuning#rangeBlocks()} becomes a {@link HeardContact}. It is
- * silent: it costs no power, plays no sound and fires no {@link SonarEvents#PINGED}, so nothing that hears a ping hears it. What it hears is
- * what the ping cannot tell apart: a Drifter that pings as an empty cave hisses when it moves. Moloch's hollow things ({@link
+ * The navigator's passive listening (#1028, CREATURES.md section 8): a pod with the passive listener part hears the
+ * creatures that move near it, with no ping. It listens every {@link ListeningTuning#intervalTicks()} while the pod has
+ * power, and a creature with a sonar signature that is moving faster than {@link SonarTuning#movingSpeed()} within
+ * {@link ListeningTuning#rangeBlocks()} becomes a {@link HeardContact}. It is silent: it costs no power, plays no sound
+ * and fires no {@link SonarEvents#PINGED}, so nothing that hears a ping hears it. What it hears is what the ping cannot
+ * tell apart: a Drifter that pings as an empty cave hisses when it moves. Moloch's hollow things ({@link
  * SonarTags#HOLLOW}) make no sound for it either, and nothing that stands still is heard.
  *
- * <p>What it hears is the pod's {@link State}, synced, which the navigator's scope draws. {@link #heard} is the one read of it, on both sides,
- * so another part that shows what the listener hears (#1878's fossil sensor) reads that and never the listener's own workings.
+ * <p>What it hears is the pod's {@link State}, synced, which the navigator's scope draws. {@link #heard} is the one
+ * read of it, on both sides, so another part that shows what the listener hears (#1878's fossil sensor) reads that and
+ * never the listener's own workings.
  */
 public final class PodListening {
     public static final int VERSION = 1;
@@ -51,8 +53,8 @@ public final class PodListening {
     }
 
     /**
-     * Session only, as the Drifter alarm is: no {@code persistent}, so a pod saved and loaded again hears nothing until its next listen, half
-     * a second later. What it heard a moment before a restart is no use after one.
+     * Session only, as the Drifter alarm is: no {@code persistent}, so a pod saved and loaded again hears nothing until
+     * its next listen, half a second later. What it heard a moment before a restart is no use after one.
      */
     public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_listening"),
@@ -71,8 +73,8 @@ public final class PodListening {
     }
 
     /**
-     * What the pod's listener hears now, nearest first: empty without a working listener, without power, and when the state cannot be read
-     * (logged once). Never throws. Works on both sides, from the synced state.
+     * What the pod's listener hears now, nearest first: empty without a working listener, without power, and when the
+     * state cannot be read (logged once). Never throws. Works on both sides, from the synced state.
      */
     public static List<HeardContact> heard(PodEntity pod) {
         return Versioned.readable(pod, STATE).map(State::heard).orElse(List.of());
@@ -96,7 +98,9 @@ public final class PodListening {
         }
     }
 
-    /** The contacts after a listen at game time {@code now}: those heard now, and those of {@code before} still held. */
+    /**
+     * The contacts after a listen at game time {@code now}: those heard now, and those of {@code before} still held.
+     */
     private static List<HeardContact> listen(PodEntity pod, ServerLevel level, List<HeardContact> before, long now) {
         ListeningTuning tuning = ListeningTuning.DEFAULT;
         Map<UUID, HeardContact> contacts = new LinkedHashMap<>();
