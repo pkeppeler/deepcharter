@@ -528,10 +528,10 @@ public class EconomyAffordabilityTest {
     private static final int COOLANT_TIER_THREE_RUNS = 1;
 
     /**
-     * The coolant system (#1666) answers the lava of Deep Claim and layer 2. Tier 2, the best a Mole takes, is a
-     * tier 2 part on the standard ladder, paid in at most {@value #EARLY_BUY_RUNS} Mole layer 2 runs; tier 3 in at
-     * most {@value #COOLANT_TIER_THREE_RUNS} Prospector run. A canister is a round bought each run at the pump: a share of a stock
-     * layer 1 run, and a full Mole rack a share of a layer 2 run, so lava defence never eats the run it protects.
+     * The coolant system (#1666) answers the lava of Deep Claim and layer 2. Tier 2, the best a Mole takes, is a tier 2
+     * part on the standard ladder, paid in at most {@value #EARLY_BUY_RUNS} Mole layer 2 runs; tier 3 in at most
+     * {@value #COOLANT_TIER_THREE_RUNS} Prospector run. A canister is a round bought each run at the pump: a share of a
+     * stock layer 1 run, and a full Mole rack a share of a layer 2 run, so lava defence never eats the run it protects.
      */
     @GameTest
     public void theCoolantTiersAndCanistersAreAffordableForTheLavaTheyAnswer(GameTestHelper helper) {

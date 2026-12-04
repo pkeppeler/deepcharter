@@ -32,10 +32,11 @@ public record PodCoolantTuning(int quenchesPerCanister, long canisterPrice, int 
     }
 
     /**
-     * (A) A canister quenches 8 cells, about one lava contact of a Mole (the measured contacts are in mechanics.md),
-     * at $30, a quarter of a stock layer 1 run (EconomyAffordabilityTest). Tier 1 holds 2 and fires after half a second of
-     * contact (5 hull at 10 a second); tier 2, the best a Mole takes, holds 3, fires after a quarter second and quenches
-     * the next slab ahead of the drill; tier 3, a Prospector's, holds 4, fires at once and quenches 3 slabs ahead.
+     * (A) A canister quenches 8 cells, about one lava contact of a Mole (the measured contacts are in mechanics.md), at
+     * $30, a quarter of a stock layer 1 run (EconomyAffordabilityTest). Tier 1 holds 2 and fires after half a second of
+     * contact (5 hull at 10 a second); tier 2, the best a Mole takes, holds 3, fires after a quarter second and
+     * quenches the next slab ahead of the drill; tier 3, a Prospector's, holds 4, fires at once and quenches 3 slabs
+     * ahead.
      */
     public static final PodCoolantTuning DEFAULT =
             new PodCoolantTuning(8, 30L, 10, List.of(new Tier(2, 10, 0), new Tier(3, 5, 1), new Tier(4, 0, 3)));

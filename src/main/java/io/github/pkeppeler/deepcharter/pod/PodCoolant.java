@@ -184,8 +184,8 @@ public final class PodCoolant {
 
     /**
      * The cells of the slab the drill bores from {@code foot} along {@code direction} and of the {@code slabs} slabs
-     * past it, nearest first, each slab with the ring of cells around it across the bore: the cells the drill will open and
-     * those that would flood them.
+     * past it, nearest first, each slab with the ring of cells around it across the bore: the cells the drill will open
+     * and those that would flood them.
      */
     public static List<BlockPos> ahead(PodFootprint foot, Direction direction, int slabs) {
         List<BlockPos> cells = new ArrayList<>();
