@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -532,7 +533,7 @@ public class PodDrillTest {
         room(level, x, floor, 4);
         level.setBlock(
                 new BlockPos(x, floor - 1, Z),
-                FindRegistry.block(FindKind.CLAIM_TOOLS).defaultBlockState(),
+                FindBlocks.of(FindKind.CLAIM_TOOLS).defaultBlockState(),
                 3);
     }
 

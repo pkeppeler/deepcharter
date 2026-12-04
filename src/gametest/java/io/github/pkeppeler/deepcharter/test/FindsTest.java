@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.EnumSet;
 import java.util.List;
@@ -67,7 +68,7 @@ public class FindsTest {
 
     /** What the terminal at the end of {@link #runAt}'s run pays: the colony's for layer 1, an outpost's below. */
     private static long priceWhereItsRunEnds(FindKind kind) {
-        return kind.layer() == 1 ? OutpostRates.colonyFindPrice(kind) : OutpostRates.outpostFindPrice(kind);
+        return FindBlocks.layerOf(kind) == 1 ? OutpostRates.colonyFindPrice(kind) : OutpostRates.outpostFindPrice(kind);
     }
 
     @GameTest
@@ -103,7 +104,7 @@ public class FindsTest {
     @GameTest
     public void aFindIsWorthAboutOneRunAtItsLayerAndWeighsItsDearestOre(GameTestHelper helper) {
         for (FindKind kind : FindKind.values()) {
-            Run run = runAt(kind.layer());
+            Run run = runAt(FindBlocks.layerOf(kind));
             long price = priceWhereItsRunEnds(kind);
             double share = price / run.net();
             LOGGER.info(
@@ -111,7 +112,7 @@ public class FindsTest {
                     kind,
                     price,
                     share,
-                    kind.layer(),
+                    FindBlocks.layerOf(kind),
                     run);
             if (share < RUN_SHARE_MIN || share > RUN_SHARE_MAX) {
                 throw failure(
@@ -121,19 +122,19 @@ public class FindsTest {
                         kind,
                         price,
                         share,
-                        kind.layer(),
+                        FindBlocks.layerOf(kind),
                         run.net(),
                         RUN_SHARE_MIN,
                         RUN_SHARE_MAX);
             }
-            OreType dearest = dearestOreOf(kind.layer());
+            OreType dearest = dearestOreOf(FindBlocks.layerOf(kind));
             if (Math.abs(kind.mass() - dearest.mass()) > 1e-4f) {
                 throw failure(
                         helper,
                         "a %s find weighs %s, layer %d's dearest ore %s weighs %s",
                         kind,
                         kind.mass(),
-                        kind.layer(),
+                        FindBlocks.layerOf(kind),
                         dearest,
                         dearest.mass());
             }
@@ -174,7 +175,7 @@ public class FindsTest {
         BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
         BlockPos at = origin.relative(Direction.EAST, 2);
         BlockState rock = LayerBlocks.PACKED_SHALE.defaultBlockState();
-        BlockState find = FindRegistry.block(FindKind.FOSSILS).in(rock);
+        BlockState find = FindBlocks.of(FindKind.FOSSILS).in(rock);
         helper.getLevel().setBlock(at, find, 3);
         Map<Integer, Class<? extends Cell>> expected = Map.of(
                 tuning.findGlintTier() - 1,
@@ -237,7 +238,7 @@ public class FindsTest {
     public void aFindInAHollowsWallGoesBackToItsRock(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockState rock = LayerBlocks.PACKED_SHALE.defaultBlockState();
-        BlockState find = FindRegistry.block(FindKind.CLAIM_TOOLS).in(rock);
+        BlockState find = FindBlocks.of(FindKind.CLAIM_TOOLS).in(rock);
         BlockPos hollow = helper.absolutePos(new BlockPos(1, 1, 1));
         BlockPos wall = hollow.east(FindClearance.BLOCKS);
         BlockPos beyond = hollow.east(FindClearance.BLOCKS + 1);

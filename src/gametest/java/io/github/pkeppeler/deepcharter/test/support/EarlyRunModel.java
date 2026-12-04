@@ -29,6 +29,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
@@ -435,6 +436,16 @@ public final class EarlyRunModel {
             }
         }
         return OptionalDouble.empty();
+    }
+
+    /** The ids of the ore blocks (finds included) the shipped fill of zone {@code zoneName} places. */
+    public static Set<String> placedOres(String zoneName) {
+        Set<String> placed = new LinkedHashSet<>();
+        for (JsonElement entry : json("/data/deepcharter/worldgen/feature/fill_" + zoneName + ".json")
+                .getAsJsonArray("ores")) {
+            placed.add(entry.getAsJsonObject().get("block").getAsString());
+        }
+        return placed;
     }
 
     private static JsonObject json(String resource) {

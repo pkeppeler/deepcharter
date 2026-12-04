@@ -8,28 +8,22 @@ import net.minecraft.resources.Identifier;
  * run's net income at its layer, at the terminal where that layer's runs end: the colony for layer 1, an outpost (at
  * its share) for layers 2 and 3 ({@code FindsTest} holds it to the economy model). It weighs about what the layer's
  * dearest ore does, so a detour to one pays like an extra run and costs hold space. Each kind has six finds
- * ({@link Find}); a find block of the kind gives one of them at random, so duplicates happen.
+ * ({@link Find}); a find block of the kind gives one of them at random, so duplicates happen. Its layer is the one
+ * whose zone fills place its block.
  */
 public enum FindKind {
-    CLAIM_TOOLS("claim_tools", 1, 125, 3),
-    COLONY_RELICS("colony_relics", 2, 560, 4),
-    FOSSILS("fossils", 3, 2300, 5);
+    CLAIM_TOOLS("claim_tools", 125, 3),
+    COLONY_RELICS("colony_relics", 560, 4),
+    FOSSILS("fossils", 2300, 5);
 
     private final String name;
-    private final int layer;
     private final int value;
     private final int referenceMass;
 
-    FindKind(String name, int layer, int value, int referenceMass) {
+    FindKind(String name, int value, int referenceMass) {
         this.name = name;
-        this.layer = layer;
         this.value = value;
         this.referenceMass = referenceMass;
-    }
-
-    /** The layer, counted from 1, whose rock holds this kind. */
-    public int layer() {
-        return layer;
     }
 
     /** What a terminal at the colony pays for one find of this kind, in dollars. */

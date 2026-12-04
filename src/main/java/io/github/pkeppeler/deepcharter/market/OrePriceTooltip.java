@@ -25,8 +25,8 @@ public final class OrePriceTooltip {
                 .map(type -> priceLine(OutpostRates.colonyOrePrice(type), OutpostRates.outpostOrePrice(type)))
                 .or(() -> FindRegistry.findOf(stack)
                         .map(Find::kind)
-                        .map(kind -> priceLine(
-                                OutpostRates.colonyFindPrice(kind), OutpostRates.outpostFindPrice(kind))));
+                        .map(kind ->
+                                priceLine(OutpostRates.colonyFindPrice(kind), OutpostRates.outpostFindPrice(kind))));
     }
 
     private static Component priceLine(long colony, long outpost) {

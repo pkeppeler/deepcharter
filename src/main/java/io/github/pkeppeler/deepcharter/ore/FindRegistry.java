@@ -76,10 +76,6 @@ public final class FindRegistry {
         return new ItemStack(item(find));
     }
 
-    public static OreBlock block(FindKind kind) {
-        return Objects.requireNonNull(BLOCKS.get(kind), () -> "no block registered for find kind " + kind);
-    }
-
     /** The kind of find a block holds, if it is a find block. */
     public static Optional<FindKind> kindOf(Block block) {
         for (Map.Entry<FindKind, OreBlock> entry : BLOCKS.entrySet()) {
