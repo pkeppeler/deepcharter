@@ -37,6 +37,7 @@ import net.minecraft.world.level.block.state.BlockState;
  *   <li>The hatch closed with slag brick: the line reads SEALED AND QUIET.
  *   <li>A sealed pocket of layer 3's rock: slag brick in hand reads HOLDS HERE, and a plank, which layer 3 does not hold, SHELTERED.
  *   <li>The pocket opened to a shaft over the span: the plank reads WILL NOT HOLD UNATTENDED.
+ *   <li>The same view with an empty hand, which draws no placement readout.
  * </ol>
  */
 public class OutpostShellScenario extends EvidenceScenario {
@@ -111,6 +112,16 @@ public class OutpostShellScenario extends EvidenceScenario {
             });
             showReadout(context, singleplayer, new ItemStack(Items.OAK_PLANKS), Verdict.WILL_NOT_HOLD);
             screenshot(context, "shell-5-plank-will-not-hold");
+
+            // The same view with nothing in hand: no placement readout, for comparing what else the HUD draws there.
+            singleplayer.getServer().runOnServer(server -> PlacementStage.hold(server, ItemStack.EMPTY));
+            ClientWait.until(
+                    context,
+                    "the placement readout gone",
+                    client -> PlacementReadoutHud.shown().isEmpty());
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            hold(context);
+            screenshot(context, "shell-6-empty-hand");
         }
     }
 

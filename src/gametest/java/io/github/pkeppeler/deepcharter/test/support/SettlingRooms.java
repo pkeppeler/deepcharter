@@ -164,7 +164,7 @@ public final class SettlingRooms {
 
     /**
      * Cuts a 1 by 1 shaft up from the middle of the room's ceiling, one block taller than a closed pocket may span, so that the hall's air
-     * joins an outside (ADR 0092). The room's rock is carved to hold it, and {@link RoomCarver} seals its shell before it cuts. Call from
+     * joins an outside (ADR 0135). The room's rock is carved to hold it, and {@link RoomCarver} seals its shell before it cuts. Call from
      * the test method, as {@link #stageSealed} is.
      */
     public static void openToOutside(Room room) {

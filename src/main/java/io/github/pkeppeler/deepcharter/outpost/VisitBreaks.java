@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * What a Sleeper's visit breaks (ADR 0072, 0079, 0092): a few blocks of the outpost's zone that the depth does not rate, that a creature can
+ * What a Sleeper's visit breaks (ADR 0072, 0079, 0135): a few blocks of the outpost's zone that the depth does not rate, that a creature can
  * reach, and that are not in {@code deepcharter:never_settled} ({@link OutpostShell} finds them). A storage block spills what it holds, and its own item, into a salvage heap
  * ({@link SalvageHeaps}); any other block is removed and drops nothing, so a visit never litters the hall with items.
  */

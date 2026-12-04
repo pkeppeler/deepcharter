@@ -38,7 +38,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * Server GameTests for the shell's exposure rule (#1239, #926 slice A, ADR 0092): which blocks of an outpost a creature can reach. The rule
+ * Server GameTests for the shell's exposure rule (#1239, #926 slice A, ADR 0135): which blocks of an outpost a creature can reach. The rule
  * reads blocks only, so most cases run on {@link GridBlocks}, a block world in memory, and need no chunk; the survey of a real room in the
  * rock is {@code OutpostSettlingTest}'s.
  */
@@ -91,6 +91,13 @@ public class OutpostShellTest {
         expect(helper, !shell.isOutside(inside()), "the hall's air is a room");
         expect(helper, shell.candidates().isEmpty(), "a closed hall exposes nothing: %s", shell.candidates());
         expect(helper, shell.gaps(OUTPOST) == 0, "a closed hall has no gaps: %s", shell.gaps(OUTPOST));
+        int zoneCells = ZONE.getXSpan() * ZONE.getYSpan() * ZONE.getZSpan();
+        expect(
+                helper,
+                shell.reads() == zoneCells,
+                "a closed hall's survey reads its zone and nothing past it, %s blocks; it read %s",
+                zoneCells,
+                shell.reads());
         helper.succeed();
     }
 
@@ -210,6 +217,21 @@ public class OutpostShellTest {
                 !iron.isOutside(inside()) && iron.candidates().isEmpty(),
                 "a closed door the test pack rates is shell: %s",
                 iron.candidates());
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aBarrelLeftOpenIsStillABlockOfTheWall(GameTestHelper helper) {
+        // A barrel a player looks into has the open property set, as a door left open has; it stays a block.
+        BlockPos wall = CENTRE.offset(5, 1, 0);
+        GridBlocks grid = hall(slag())
+                .fill(CENTRE.offset(6, 1, 0), CENTRE.offset(40, 1, 0), AIR)
+                .set(wall, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.OPEN, true));
+        Shell shell = survey(grid);
+        expect(helper, !shell.isOutside(wall), "an open barrel is not open air");
+        expect(helper, !shell.isOutside(inside()), "a barrel left open in the wall keeps the hall a room");
+        expect(helper, shell.reaches(wall), "the barrel faces the corridor, so a creature reaches it");
+        expect(helper, shell.gaps(OUTPOST) == 0, "an open barrel is no gap: %s", shell.gaps(OUTPOST));
         helper.succeed();
     }
 

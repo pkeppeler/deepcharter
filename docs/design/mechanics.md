@@ -2626,8 +2626,8 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 **The rule.** A pocket of open air (air, fluid, anything with no collision, a door left open) is a room while it is small: at most 32 blocks along any axis and 4,096 cells, all in loaded chunks. Past any of those it is outside. A block with a face on outside air is reached. The Sleeper's break reached blocks the depth does not rate; the Retained take only from reached storage. Natural rock (`#wild`) is never broken.
 
 **What the player sees.**
-- The placement readout gains SHELTERED, "Inside a closed, rated shell", for a block that would not hold on its own but stands where every way in is walled by blocks that do.
-- Every terminal of the hall gains an unattended risk line: "UNATTENDED: SEALED AND QUIET", or how many blocks are exposed, how many gaps the hall's shell has, and whether the hall is dark.
+- The placement readout gains SHELTERED, "Safe while the shell stays closed", for a block that would not hold on its own but stands where every way in is walled by blocks that do.
+- The hall's fuel pump gains an unattended risk line: "UNATTENDED: SEALED AND QUIET", or each risk with its fix: how many blocks a visit can reach, how many gaps to the deep the hall's shell has ("close the hatch and walls"), and whether the hall is dark ("light it"). The ore processor has no room under its header for it. The handbook's Staying Safe chapter gains a page that says what outside, a gap and exposed mean, and that an open hatch exposes storage.
 
 **The ladder.**
 1. **By hand: close it.** Shut the door, block the hatch. Any closed shell keeps the Retained out, whatever it is made of, and stops reach.
@@ -2640,7 +2640,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Knobs.** `ShellTuning`: `openSpan` 32, `pocketCap` 4,096. The survey runs at `SettlingTuning.sweepIntervalTicks` and is skipped where the Sleeper's rate is 0 and nothing is stored.
 
-**Open questions.** Whether an open trapdoor in a floor should count as open (it does: a creature can climb through it). Whether a pocket under water should be a room (it is, under the same limits). Whether the risk line should name the gaps' places, not only their count.
+**Open questions.** No sound marks a shell sealing or opening yet; slice B of #926 decides whether it needs one. Whether an open trapdoor in a floor should count as open (it does: a creature can climb through it). Whether a pocket under water should be a room (it is, under the same limits). Whether the risk line should name the gaps' places, not only their count.
 
 ## The bolt driver and the cave-in (#987, A)
 

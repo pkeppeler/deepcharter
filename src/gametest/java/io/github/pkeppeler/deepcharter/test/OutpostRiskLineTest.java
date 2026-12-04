@@ -264,8 +264,8 @@ public class OutpostRiskLineTest {
     }
 
     /**
-     * The unattended line (ADR 0135): sealed and quiet is good news, anything else names each risk in one amber line, in the order exposed,
-     * gaps, dark.
+     * The unattended line (ADR 0135): sealed and quiet is good news, anything else names each risk and its fix in one amber line, in the
+     * order exposed, gaps, dark, with singular forms for one and the exposed count capped at 999+.
      */
     @GameTest
     public void theUnattendedLineIsSealedAndQuietOrNamesEachRisk(GameTestHelper helper) {
@@ -285,7 +285,8 @@ public class OutpostRiskLineTest {
                         && !TerminalNotices.isGood(risky.getFirst())
                         && risky.getFirst()
                                 .getString()
-                                .equals("UNATTENDED: 12 BLOCKS EXPOSED, 25 GAPS IN THE SHELL, HALL DARK"),
+                                .equals(
+                                        "UNATTENDED: 12 BLOCKS A VISIT CAN REACH; 25 GAPS TO THE DEEP: CLOSE THE HATCH AND WALLS; HALL DARK: LIGHT IT"),
                 "every risk is named in one amber line, said %s",
                 risky.getFirst().getString());
         expect(
@@ -293,8 +294,22 @@ public class OutpostRiskLineTest {
                 OutpostRiskNotices.lines(new Unattended(0, 0, true))
                         .getFirst()
                         .getString()
-                        .equals("UNATTENDED: HALL DARK"),
+                        .equals("UNATTENDED: HALL DARK: LIGHT IT"),
                 "a dark hall alone says only that");
+        expect(
+                helper,
+                OutpostRiskNotices.lines(new Unattended(1, 1, false))
+                        .getFirst()
+                        .getString()
+                        .equals("UNATTENDED: 1 BLOCK A VISIT CAN REACH; 1 GAP TO THE DEEP: CLOSE THE HATCH AND WALLS"),
+                "one of each is said in the singular");
+        expect(
+                helper,
+                OutpostRiskNotices.lines(new Unattended(4242, 0, false))
+                        .getFirst()
+                        .getString()
+                        .equals("UNATTENDED: 999+ BLOCKS A VISIT CAN REACH"),
+                "a count past 999 is capped");
         helper.succeed();
     }
 }

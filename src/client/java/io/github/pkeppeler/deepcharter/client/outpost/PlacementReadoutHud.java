@@ -14,7 +14,9 @@ import io.github.pkeppeler.deepcharter.outpost.Placements.Readout;
 import io.github.pkeppeler.deepcharter.outpost.Placements.Verdict;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -51,12 +53,24 @@ public final class PlacementReadoutHud {
     private static final ReadoutFade<Readout> FADE = new ReadoutFade<>();
     /** Vanilla text with an alpha of 3 or less is drawn opaque, so a fade ends one step above it. */
     private static final int MIN_ALPHA = 4;
-    /** How long one answer of {@link #sheltered} stands, in ticks. */
+    /** How long one answer of {@link #sheltered} stands for its spot, in ticks. */
     private static final int SHELTER_TICKS = 20;
+    /** The fewest ticks between two floods, whatever the spot, so a crosshair swept across a wall floods a few spots, not one a tick. */
+    private static final int FLOOD_GAP_TICKS = 4;
+    /** How many spots' answers are kept: the crosshair coming back to a spot it just left does not flood again. */
+    private static final int SHELTER_SPOTS = 16;
 
-    private record Shelter(Level level, BlockPos at, long when, boolean sheltered) {}
+    private record Shelter(long when, boolean sheltered) {}
 
-    private static @Nullable Shelter lastShelter;
+    private static final Map<BlockPos, Shelter> SHELTERS = new LinkedHashMap<>(SHELTER_SPOTS, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<BlockPos, Shelter> eldest) {
+            return size() > SHELTER_SPOTS;
+        }
+    };
+    private static @Nullable Level shelterLevel;
+    /** The game time of the last flood; game time starts at 0, so this lets the first flood run. */
+    private static long lastFlood = -FLOOD_GAP_TICKS;
 
     private PlacementReadoutHud() {}
 
@@ -65,7 +79,7 @@ public final class PlacementReadoutHud {
         ClientTickEvents.END_CLIENT_TICK.register(PlacementReadoutHud::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             FADE.reset();
-            lastShelter = null;
+            forgetShelters();
         });
         HudKeepClear.register(PlacementReadoutHud::keepClear);
     }
@@ -129,23 +143,36 @@ public final class PlacementReadoutHud {
     }
 
     /**
-     * Whether a block put at {@code at} would be sheltered, flooded at most once a second for one spot: the answer changes only when a
-     * block nearby does, and a flood every frame would cost the frame.
+     * Whether a block put at {@code at} would be sheltered. A spot is flooded at most once a second, and no flood follows another within
+     * {@link #FLOOD_GAP_TICKS}: the answer changes only when a block nearby does, and a flood is up to 4,097 cells read on the client
+     * thread. A spot never asked about, met while floods are held back, reads not sheltered until its flood runs: the readout never
+     * promises a shelter it has not checked.
      */
     private static boolean sheltered(Level level, BlockPos at, Optional<Ratings> required) {
+        if (level != shelterLevel) {
+            forgetShelters();
+            shelterLevel = level;
+        }
         long now = level.getGameTime();
-        Shelter last = lastShelter;
-        if (last != null
-                && last.level() == level
-                && last.at().equals(at)
-                && now - last.when() < SHELTER_TICKS
-                && now >= last.when()) {
-            return last.sheltered();
+        boolean held = now >= lastFlood && now - lastFlood < FLOOD_GAP_TICKS;
+        Shelter known = SHELTERS.get(at);
+        if (known != null && (held || (now >= known.when() && now - known.when() < SHELTER_TICKS))) {
+            return known.sheltered();
+        }
+        if (held) {
+            return false;
         }
         boolean sheltered =
                 OutpostShell.sheltered(Terrain.of(level), at, OutpostSettling.breakable(required), ShellTuning.DEFAULT);
-        lastShelter = new Shelter(level, at.immutable(), now, sheltered);
+        lastFlood = now;
+        SHELTERS.put(at.immutable(), new Shelter(now, sheltered));
         return sheltered;
+    }
+
+    private static void forgetShelters() {
+        SHELTERS.clear();
+        shelterLevel = null;
+        lastFlood = -FLOOD_GAP_TICKS;
     }
 
     /** The readout on screen, whatever its opacity: what a client test reads instead of pixels. */

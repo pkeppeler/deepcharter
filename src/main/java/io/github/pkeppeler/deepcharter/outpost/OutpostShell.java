@@ -16,6 +16,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -153,9 +154,8 @@ public final class OutpostShell {
                     forgetRoom(BlockPos.offset(pos, face), joined);
                 }
                 if (outside(pos)) {
-                    // A flood stops at the first outside cell it meets, so the rooms the break joined are marked here:
-                    // every cell of
-                    // them is open and touches the break.
+                    // A flood stops at the first outside cell it meets, so the rooms the break joined are marked
+                    // here: every cell of them is open and touches the break.
                     joined.forEach(cell -> {
                         outside.add(cell);
                         changed.add(cell);
@@ -358,9 +358,18 @@ public final class OutpostShell {
         return true;
     }
 
+    /**
+     * True for a door, trapdoor or fence gate, whose {@code open} property says whether a creature can pass. A barrel has the property too,
+     * while a player looks into it, and stays a block.
+     */
+    private static boolean isPassage(BlockState state) {
+        return state.hasProperty(BlockStateProperties.OPEN)
+                && (state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS) || state.is(BlockTags.FENCE_GATES));
+    }
+
     /** True when a creature can stand in {@code state} at {@code pos}: air, a fluid, no collision, or a door, trapdoor or gate left open. */
     static boolean isOpen(BlockGetter blocks, BlockPos pos, BlockState state) {
-        if (state.hasProperty(BlockStateProperties.OPEN)) {
+        if (isPassage(state)) {
             return state.getValue(BlockStateProperties.OPEN);
         }
         return state.isAir()

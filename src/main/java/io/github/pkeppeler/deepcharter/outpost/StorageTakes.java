@@ -30,7 +30,7 @@ final class StorageTakes {
 
     /**
      * The storage block entities in {@code zone} whose chunk is loaded and that {@code reaches} says a creature can reach (the Retained
-     * take only what a creature can walk up to, ADR 0092), in position order.
+     * take only what a creature can walk up to, ADR 0135), in position order.
      */
     static List<Container> storage(ServerLevel level, BoundingBox zone, Predicate<BlockPos> reaches) {
         return OutpostSettling.blockEntities(level, zone).stream()

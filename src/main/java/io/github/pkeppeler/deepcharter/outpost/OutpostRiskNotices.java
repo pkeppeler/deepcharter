@@ -27,6 +27,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * ({@code OutpostRisks}).
  */
 public final class OutpostRiskNotices {
+    /** The highest count the line spells out: past it, "999+", so the line keeps its width on the pump's screen. */
+    private static final int MOST_COUNTED = 999;
+
     private OutpostRiskNotices() {}
 
     /**
@@ -76,7 +79,11 @@ public final class OutpostRiskNotices {
         return Optional.of(new Unattended(exposed.size(), shell.gaps(outpost), OutpostSettling.isDark(level, outpost)));
     }
 
-    /** The line for {@code unattended}: sealed and quiet, marked good, or the risks in one amber line. */
+    /**
+     * The line for {@code unattended}: sealed and quiet, marked good, or the risks in one amber line, each with what to do about it. Until
+     * #1005 sets the Sleeper's rate, only the Retained act on it (they take reached storage from a dark hall); the exposed count also
+     * warns of the visits that will break blocks.
+     */
     public static List<Component> lines(Unattended unattended) {
         if (unattended.sealed()) {
             return List.of(
@@ -84,10 +91,10 @@ public final class OutpostRiskNotices {
         }
         List<Component> risks = new ArrayList<>();
         if (unattended.exposed() > 0) {
-            risks.add(Component.translatable("notice.deepcharter.outpost.unattended.exposed", unattended.exposed()));
+            risks.add(counted("notice.deepcharter.outpost.unattended.exposed", unattended.exposed()));
         }
         if (unattended.gaps() > 0) {
-            risks.add(Component.translatable("notice.deepcharter.outpost.unattended.gaps", unattended.gaps()));
+            risks.add(counted("notice.deepcharter.outpost.unattended.gaps", unattended.gaps()));
         }
         if (unattended.dark()) {
             risks.add(Component.translatable("notice.deepcharter.outpost.unattended.dark"));
@@ -97,5 +104,13 @@ public final class OutpostRiskNotices {
             joined = Component.translatable("notice.deepcharter.outpost.unattended.and", joined, risks.get(i));
         }
         return List.of(Component.translatable("notice.deepcharter.outpost.unattended.risk", joined));
+    }
+
+    /** {@code key} with {@code count}: its {@code .one} form for one, and over {@link #MOST_COUNTED} as that number and a plus. */
+    private static Component counted(String key, int count) {
+        if (count == 1) {
+            return Component.translatable(key + ".one");
+        }
+        return Component.translatable(key, count > MOST_COUNTED ? MOST_COUNTED + "+" : count);
     }
 }

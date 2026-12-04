@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
 /**
- * Tunables of the shell's exposure rule, read as {@code ShellTuning.DEFAULT.thing()} (ADR 0092). A pocket of open air is a room only
+ * Tunables of the shell's exposure rule, read as {@code ShellTuning.DEFAULT.thing()} (ADR 0135). A pocket of open air is a room only
  * while it is small enough to be one: past either limit it is the outside a creature walks in from. How often the rule is surveyed is
  * {@link SettlingTuning#sweepIntervalTicks}, not repeated here.
  *

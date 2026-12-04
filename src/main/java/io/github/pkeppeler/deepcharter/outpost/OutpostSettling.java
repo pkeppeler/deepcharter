@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
+import com.google.common.base.Suppliers;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -126,7 +128,11 @@ public final class OutpostSettling {
         long nowWindow = now / tuning.windowTicks();
         BoundingBox zone = zone(outpost, tuning);
         boolean loaded = isLoaded(level, zone);
-        Ledger surveyed = loaded ? ledger.withSurvey(survey(level, outpost, zone, tuning)) : ledger;
+        // The survey and the visits share one shell, built only if something asks. The survey after the visits floods
+        // afresh: a
+        // spilled heap can stand in a cell that was open air, which the shell is not told of.
+        Supplier<Shell> shell = Suppliers.memoize(() -> shell(level, outpost, zone));
+        Ledger surveyed = loaded ? ledger.withSurvey(survey(level, outpost, zone, tuning, shell)) : ledger;
         Ledger settled = surveyed;
         int rolled = 0;
         if (playerNear(level, outpost, tuning)) {
@@ -146,7 +152,7 @@ public final class OutpostSettling {
             settled = surveyed.withSettledTo(to).withPending(surveyed.pending().plus(visits, tuning.pendingCap()));
         }
         if (loaded && !settled.pending().isEmpty()) {
-            settled = meet(level, outpost, zone, settled, now, tuning);
+            settled = meet(level, outpost, zone, settled, now, tuning, shell.get());
         }
         if (rolled > 0) {
             VisitAlerts.tell(level.getServer(), outpost);
@@ -195,19 +201,21 @@ public final class OutpostSettling {
     }
 
     /**
-     * What the outpost has to lose, read from its loaded zone: what a creature can reach (ADR 0092), so storage a closed shell keeps out of
+     * What the outpost has to lose, read from its loaded zone: what a creature can reach (ADR 0135), so storage a closed shell keeps out of
      * reach is not counted. The flood that finds it is skipped while it cannot matter: the layer's Sleeper's rate is 0 and no container
-     * holds fuel or ore.
+     * holds fuel or ore. A skipped survey's zeros mean "not surveyed", not "nothing exposed": with nothing stored and no Sleeper's visits,
+     * no family has anything to roll for.
      */
-    private static Survey survey(ServerLevel level, Outpost outpost, BoundingBox zone, SettlingTuning tuning) {
+    private static Survey survey(
+            ServerLevel level, Outpost outpost, BoundingBox zone, SettlingTuning tuning, Supplier<Shell> shells) {
         boolean dark = isDark(level, outpost);
         int terminals = terminals(level, zone);
-        boolean stored = StorageTakes.count(level, zone, OutpostSettling::isFuel, OutpostSettling::anywhere) > 0
-                || StorageTakes.count(level, zone, OutpostSettling::isOre, OutpostSettling::anywhere) > 0;
+        boolean stored =
+                StorageTakes.count(level, zone, stack -> isFuel(stack) || isOre(stack), OutpostSettling::anywhere) > 0;
         if (!stored && tuning.ratesOf(outpost.layer()).sleepersPerDay() == 0) {
             return new Survey(dark, terminals, 0, 0, 0);
         }
-        Shell shell = shell(level, outpost, zone);
+        Shell shell = shells.get();
         return new Survey(
                 dark,
                 terminals,
@@ -298,10 +306,15 @@ public final class OutpostSettling {
 
     /** Meets every pending visit in the world, adds what they did to the unread report, and takes a fresh survey. */
     private static Ledger meet(
-            ServerLevel level, Outpost outpost, BoundingBox zone, Ledger ledger, long now, SettlingTuning tuning) {
+            ServerLevel level,
+            Outpost outpost,
+            BoundingBox zone,
+            Ledger ledger,
+            long now,
+            SettlingTuning tuning,
+            Shell shell) {
         RandomSource random = RandomSource.create(VisitRoll.mix(seed(level, outpost), now, tuning.windowTicks()));
         Pending pending = ledger.pending();
-        Shell shell = shell(level, outpost, zone);
         Map<Identifier, Integer> taken = new LinkedHashMap<>();
         int fuelItems = ledger.survey().map(Survey::fuelItems).orElse(0);
         for (int visit = 0; visit < pending.retained(); visit++) {
@@ -343,7 +356,7 @@ public final class OutpostSettling {
                 pending.retained() > 0 ? Set.of(VisitCause.DARK) : Set.of());
         return ledger.withPending(Pending.NONE)
                 .withUnread(ledger.unread().plus(done))
-                .withSurvey(survey(level, outpost, zone, tuning));
+                .withSurvey(survey(level, outpost, zone, tuning, () -> shell(level, outpost, zone)));
     }
 
     /** Adds {@code took} to {@code into}, by item id, and returns how many items it holds. */
