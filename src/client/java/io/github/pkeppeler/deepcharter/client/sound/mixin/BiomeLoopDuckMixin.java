@@ -12,9 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The layer's drone ducks under the Retained's dread bed (#1450, ADR 0109). Target: the tail of {@code
- * BiomeAmbientSoundsHandler.LoopSoundInstance.tick()}, which sets the loop's volume afresh from its own fade each tick,
- * so the duck multiplies in once and never compounds.
+ * The layer's drone ducks under the Retained's dread bed (#1450, ADR 0109). Target: the tail of
+ * {@code BiomeAmbientSoundsHandler.LoopSoundInstance.tick()}, which sets the loop's volume afresh from its own fade each
+ * tick, so the duck multiplies in once and never compounds.
  */
 @Mixin(BiomeAmbientSoundsHandler.LoopSoundInstance.class)
 public abstract class BiomeLoopDuckMixin extends AbstractTickableSoundInstance {

@@ -41,9 +41,9 @@ import net.minecraft.world.phys.Vec3;
  * to be scored from the shipped files: each sound started, as {@code [creature-sounds-start] <frame> <file> <gain>}
  * (its volume, and for a sound at a place, the share of it left at the listener by the engine's linear fall-off), and
  * each loop playing, every frame, as {@code [creature-sounds-loop] <frame> <instance> <file> <gain>}, with the client's
- * game time at each frame, {@code [creature-sounds-frame] <frame> <game time>}: a frame is the {@value
- * #TICKS_PER_FRAME} ticks waited and those the screenshot takes, so the frames' pace for the game's own time is read
- * from the log, not assumed. The segments are logged as {@code [creature-sounds-segment] <name> <first>-<last>}.
+ * game time at each frame, {@code [creature-sounds-frame] <frame> <game time>}: a frame is the
+ * {@value #TICKS_PER_FRAME} ticks waited and those the screenshot takes, so the frames' pace for the game's own time is
+ * read from the log, not assumed. The segments are logged as {@code [creature-sounds-segment] <name> <first>-<last>}.
  */
 public class CreatureSoundsScenario extends EvidenceScenario {
     private static final int LENGTH = 30;

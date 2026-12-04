@@ -43,8 +43,8 @@ import net.minecraft.world.phys.Vec3;
  * and the bed rises while the biome's drone ducks under it; a torch in hand does not end it (a light keeps the next
  * figure off, it frees no one held); the player boards a pod and a second figure takes the hull, and there is still one
  * bed; the second is struck off and the bed plays on for the first; the first is struck off and the bed fades, stops,
- * and lets the drone come back. The sounds are read from the sound manager's own listener ({@code Heard}, as {@code
- * ContinuityClientTest} does) and its {@code isActive}.
+ * and lets the drone come back. The sounds are read from the sound manager's own listener ({@code Heard}, as
+ * {@code ContinuityClientTest} does) and its {@code isActive}.
  */
 public class DreadBedClientTest implements FabricClientGameTest {
     private static final Identifier DREAD =
