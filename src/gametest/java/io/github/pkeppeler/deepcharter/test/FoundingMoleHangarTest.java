@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -38,6 +39,7 @@ import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -51,6 +53,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
@@ -65,8 +68,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #77: the derelict Mole in the hangar, its repair by the first charter, a refurbished Mole for a later
- * one, and the restore of a wreck.
+ * Server GameTests for #77: the derelict Mole in the hangar, its repair by the first charter, a Mole assembled by a
+ * later member, and the restore of a wreck. {@link MoleSlotTest} has the one-Mole rule.
  *
  * <p>The hangar data, the repair state and the serials are one each per world. A test that changes them swaps in fresh ones for
  * its own duration ({@link #withFreshWorld}) and puts the world's back at the end. Each such test does all its work inside one
@@ -78,12 +81,15 @@ public class FoundingMoleHangarTest {
 
     static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + MOLE_LOAD_TICKS + 200;
     static final long RICH = 100_000;
+
     private static final int FLOOR = 9; // fixed-pos: the side of a square pad, not a Y
     private static final String FUTURE_HANGAR = "7741";
     private static final String FUTURE_SERIALS = "7742";
 
-    static final Item CATALYST = OreRegistry.item(HangarTuning.DEFAULT.catalyst());
-    private static final List<Item> PARTS = HangarParts.ALL;
+    /** The Prospector's catalyst (#1679), which a Mole restore never takes. */
+    static final Item EINSTEINIUM = OreRegistry.item(OreType.EINSTEINIUM);
+
+    static final List<Item> PARTS = HangarParts.ALL;
     private static final List<String> REPAIRED_BY = new ArrayList<>();
 
     static {
@@ -159,7 +165,7 @@ public class FoundingMoleHangarTest {
                         PodEntity.class, new AABB(hangarAnchor(helper)).inflate(HangarTuning.DEFAULT.bayRadius() + 4));
     }
 
-    private static List<PodEntity> madeSince(GameTestHelper helper, Set<UUID> before) {
+    static List<PodEntity> madeSince(GameTestHelper helper, Set<UUID> before) {
         return podsInTheHangar(helper).stream()
                 .filter(pod -> !before.contains(pod.getUUID()))
                 .toList();
@@ -232,7 +238,7 @@ public class FoundingMoleHangarTest {
     }
 
     /** A pod on the floor of the test, owned by {@code owner} if there is one, and a wreck if {@code wrecked}. */
-    private static PodEntity pod(GameTestHelper helper, Optional<CharterId> owner, boolean wrecked) {
+    static PodEntity pod(GameTestHelper helper, Optional<CharterId> owner, boolean wrecked) {
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(5.5, 2, 5.5));
         owner.ifPresent(charter -> PodComponents.register(pod, charter));
         if (wrecked) {
@@ -428,6 +434,13 @@ public class FoundingMoleHangarTest {
                             REPAIRED_BY);
                     expect(
                             helper,
+                            TransmissionData.get(server(helper))
+                                    .progress(charterOf(helper, second).id())
+                                    .fired()
+                                    .contains(Hangar.MOLE_TRANSMISSION),
+                            "handing over the founding Mole fires T06 for its charter");
+                    expect(
+                            helper,
                             PodEvents.canMount(derelict, second.player()) && PodEvents.isPowered(derelict),
                             "the owner can pilot the repaired Mole");
                     expect(helper, !PodEvents.canMount(derelict, first.player()), "another charter cannot pilot it");
@@ -452,81 +465,7 @@ public class FoundingMoleHangarTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aRefurbishedMoleCostsOneFiftyPlusSeventyFiveForEachPodTheCharterHas(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MockPlayer buyer = member(helper, "Buyer");
-                    MockPlayer newcomer = member(helper, "Newcomer");
-                    BlockPos console = console(helper, buyer);
-                    stand(helper, newcomer, console);
-                    deposit(helper, buyer, RICH);
-                    deposit(helper, newcomer, RICH);
-                    CharterId charter = charterOf(helper, buyer).id();
-                    // The founding Mole is the buyer's first pod. Pods of another charter do not count.
-                    pod(helper, Optional.of(charter), false);
-                    pod(helper, Optional.of(charterOf(helper, newcomer).id()), false);
-                    pod(helper, Optional.of(charterOf(helper, newcomer).id()), false);
-
-                    long[] prices = {150 + 75, 150 + 75 * 2, 150 + 75 * 3};
-                    long expected = RICH;
-                    for (int owned = 1; owned <= prices.length; owned++) {
-                        long price = prices[owned - 1];
-                        expect(
-                                helper,
-                                HangarTuning.DEFAULT.refurbishedPrice(owned) == price,
-                                "the price for %s pods is %s, the tuning says %s",
-                                owned,
-                                price,
-                                HangarTuning.DEFAULT.refurbishedPrice(owned));
-                        int podsBefore = madeSince(helper, before).size();
-                        expectDone(
-                                helper,
-                                act(buyer.player(), console, HangarTerminal.BUY_MOLE),
-                                "buying a refurbished Mole with " + owned + " pods");
-                        expected -= price;
-                        expect(
-                                helper,
-                                balance(helper, buyer) == expected,
-                                "with %s pods the Mole costs exactly $%s: the account holds %s, should hold %s",
-                                owned,
-                                price,
-                                balance(helper, buyer),
-                                expected);
-                        List<PodEntity> bought = madeSince(helper, before);
-                        expect(
-                                helper,
-                                bought.size() == podsBefore + 1,
-                                "buying makes one pod in the hangar, the hangar holds %s new",
-                                bought.size());
-                        PodEntity newest = bought.stream()
-                                .filter(pod -> !pod.isRemoved()
-                                        && PodComponents.registration(pod).isPresent()
-                                        && PodComponents.registration(pod)
-                                                .get()
-                                                .owner()
-                                                .equals(charter))
-                                .reduce((a, b) -> b)
-                                .orElseThrow();
-                        expect(helper, !Wrecks.isWreck(newest) && newest.hull() > 0f, "a refurbished Mole works");
-                        // The bought pod is a pod of the charter now, so the next one costs $75 more.
-                    }
-                    // A charter with two pods pays $150 + $150, and is not charged for the buyer's pods.
-                    long newcomerBefore = balance(helper, newcomer);
-                    expectDone(helper, act(newcomer.player(), console, HangarTerminal.BUY_MOLE), "the newcomer buying");
-                    expect(
-                            helper,
-                            newcomerBefore - balance(helper, newcomer) == 150 + 75 * 2,
-                            "the newcomer has two pods, so it pays $300: it paid %s",
-                            newcomerBefore - balance(helper, newcomer));
-                    clearFloor(helper);
-                    helper.succeed();
-                }));
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aMoleIsNotForSaleUntilTheFoundingMoleIsRepaired(GameTestHelper helper) {
+    public void aMoleCannotBeAssembledUntilTheFoundingMoleIsRepaired(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -534,77 +473,30 @@ public class FoundingMoleHangarTest {
                     MockPlayer buyer = member(helper, "Early Buyer");
                     BlockPos console = console(helper, buyer);
                     deposit(helper, buyer, RICH);
+                    PARTS.forEach(part -> give(buyer.player(), part, 1));
 
                     expectRefused(
                             helper,
-                            act(buyer.player(), console, HangarTerminal.BUY_MOLE),
-                            "buying before the founding Mole is repaired");
+                            act(buyer.player(), console, HangarTerminal.ASSEMBLE_MOLE),
+                            "assembling before the founding Mole is repaired");
                     expect(
                             helper,
-                            balance(helper, buyer) == RICH
+                            count(buyer.player(), HangarParts.DRILL_HEAD) == 1
                                     && madeSince(helper, before).isEmpty(),
-                            "the refusal takes nothing and makes no pod");
+                            "the refusal takes no part and makes no pod");
 
                     WorldData.replace(server(helper), HangarData.TYPE, foundedHangar());
                     expectDone(
                             helper,
-                            act(buyer.player(), console, HangarTerminal.BUY_MOLE),
-                            "buying once the founding Mole is repaired");
+                            act(buyer.player(), console, HangarTerminal.ASSEMBLE_MOLE),
+                            "assembling once the founding Mole is repaired");
                     clearFloor(helper);
                     helper.succeed();
                 }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aRefurbishedMoleRefusesOnInsufficientFundsAndChangesNothing(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    repairTheConsole(helper);
-                    MockPlayer buyer = member(helper, "Poor Buyer");
-                    BlockPos console = console(helper, buyer);
-                    CharterId charter = charterOf(helper, buyer).id();
-                    pod(helper, Optional.of(charter), false);
-                    long price = HangarTuning.DEFAULT.refurbishedPrice(1);
-                    deposit(helper, buyer, price - 1);
-
-                    expectRefused(
-                            helper, act(buyer.player(), console, HangarTerminal.BUY_MOLE), "buying one dollar short");
-                    expect(
-                            helper,
-                            balance(helper, buyer) == price - 1,
-                            "a refused purchase takes nothing: the account holds %s",
-                            balance(helper, buyer));
-                    expect(helper, madeSince(helper, before).isEmpty(), "a refused purchase makes no pod");
-
-                    deposit(helper, buyer, 1);
-                    expectDone(
-                            helper,
-                            act(buyer.player(), console, HangarTerminal.BUY_MOLE),
-                            "buying with exactly the price");
-                    expect(
-                            helper,
-                            balance(helper, buyer) == 0,
-                            "exactly the price empties the account, it holds %s",
-                            balance(helper, buyer));
-                    PodEntity bought = madeSince(helper, before).getFirst();
-                    // The refused purchase used no serial: the pod made before it is MOLE-0001, so this one is
-                    // MOLE-0002.
-                    expect(
-                            helper,
-                            PodComponents.registration(bought)
-                                    .orElseThrow()
-                                    .serial()
-                                    .equals("MOLE-0002"),
-                            "a refused purchase burns no serial, the bought Mole is %s",
-                            PodComponents.registration(bought).orElseThrow().serial());
-                    clearFloor(helper);
-                    helper.succeed();
-                }));
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void theHangarRestoresAWreckForMoneyAndACatalyst(GameTestHelper helper) {
+    public void theHangarRestoresAMoleWreckForMoneyAloneWithNoOreInThePack(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -614,10 +506,15 @@ public class FoundingMoleHangarTest {
                     CharterId charter = charterOf(helper, owner).id();
                     PodEntity wreck = pod(helper, Optional.of(charter), true);
                     deposit(helper, owner, RICH);
-                    give(
-                            owner.player(),
-                            CATALYST,
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).catalysts() + 1);
+                    // #1609: a crew that loses its Mole before layer 2 holds no rare ore, so a Mole restore takes none.
+                    owner.player().getInventory().clearContent();
+                    expect(
+                            helper,
+                            HangarTuning.DEFAULT
+                                    .restoreCost(Chassis.MOLE)
+                                    .catalyst()
+                                    .isEmpty(),
+                            "a Mole restore takes no catalyst");
                     expect(helper, Wrecks.isWreck(wreck) && !PodEvents.isPowered(wreck), "the pod starts as a wreck");
 
                     expectDone(helper, act(owner.player(), console, HangarTerminal.RESTORE_WRECK), "restoring a wreck");
@@ -631,12 +528,6 @@ public class FoundingMoleHangarTest {
                             "restoring costs $%s: the account holds %s",
                             HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money(),
                             balance(helper, owner));
-                    expect(
-                            helper,
-                            count(owner.player(), CATALYST) == 1,
-                            "restoring uses up %s catalyst, the player holds %s",
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).catalysts(),
-                            count(owner.player(), CATALYST));
                     expect(
                             helper,
                             !Wrecks.isWreck(wreck) && wreck.hull() == wreck.maxHull(),
@@ -654,16 +545,23 @@ public class FoundingMoleHangarTest {
                             !Wrecks.isWreck(wreck),
                             "a restored pod takes damage like any other and is not a wreck again");
 
-                    // Nothing left to restore: the hangar refuses and charges nothing.
+                    // Nothing left to restore: the hangar refuses and charges nothing. The account is emptied
+                    // first: the console reaches 24 blocks, into neighbouring tests' structures, and an unowned wreck
+                    // one leaves there is anyone's (PodComponents.mayAccess), so with money it would be restored.
+                    expect(
+                            helper,
+                            Charters.spend(
+                                            server(helper),
+                                            charterOf(helper, owner).id(),
+                                            balance(helper, owner))
+                                    .isEmpty(),
+                            "emptying the account should work");
                     long held = balance(helper, owner);
                     expectRefused(
                             helper,
                             act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a pod that works");
-                    expect(
-                            helper,
-                            balance(helper, owner) == held && count(owner.player(), CATALYST) == 1,
-                            "a refused restore takes nothing");
+                    expect(helper, balance(helper, owner) == held, "a refused restore takes nothing");
                     clearFloor(helper);
                     helper.succeed();
                 }));
@@ -690,10 +588,6 @@ public class FoundingMoleHangarTest {
                                     < own.position().distanceTo(Vec3.atCenterOf(console)),
                             "the stranger's wreck is nearer the console");
                     deposit(helper, owner, RICH);
-                    give(
-                            owner.player(),
-                            CATALYST,
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).catalysts());
 
                     expectDone(
                             helper,
@@ -731,10 +625,6 @@ public class FoundingMoleHangarTest {
                                     < own.position().distanceTo(Vec3.atCenterOf(console)),
                             "the derelict is nearer the console than the charter's wreck");
                     deposit(helper, owner, RICH);
-                    give(
-                            owner.player(),
-                            CATALYST,
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).catalysts());
 
                     expectDone(
                             helper,
@@ -751,7 +641,7 @@ public class FoundingMoleHangarTest {
     }
 
     @GameTest(maxTicks = MAX_TICKS)
-    public void aRestoreRefusesWithoutTheCatalystOrTheMoneyAndChangesNothing(GameTestHelper helper) {
+    public void aRestoreRefusesWithoutTheMoneyOrForAnotherChartersWreckAndChangesNothing(GameTestHelper helper) {
         inTheHangar(
                 helper,
                 before -> withFreshWorld(helper, () -> {
@@ -764,59 +654,32 @@ public class FoundingMoleHangarTest {
                     PodEntity wreck = pod(helper, Optional.of(charter), true);
                     long money = HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).money();
 
-                    // Money but no catalyst.
                     deposit(helper, owner, RICH);
-                    expectRefused(
-                            helper,
-                            act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
-                            "restoring without the catalyst");
-                    expect(
-                            helper,
-                            Wrecks.isWreck(wreck) && balance(helper, owner) == RICH,
-                            "a restore without the catalyst changes nothing");
 
-                    // A catalyst but a dollar short.
+                    // A dollar short.
                     MockPlayer poor = member(helper, "Poor");
                     stand(helper, poor, console);
                     PodEntity poorWreck =
                             pod(helper, Optional.of(charterOf(helper, poor).id()), true);
                     deposit(helper, poor, money - 1);
-                    give(
-                            poor.player(),
-                            CATALYST,
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).catalysts());
                     expectRefused(
                             helper,
                             act(poor.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a dollar short");
                     expect(
                             helper,
-                            Wrecks.isWreck(poorWreck)
-                                    && balance(helper, poor) == money - 1
-                                    && count(poor.player(), CATALYST)
-                                            == HangarTuning.DEFAULT
-                                                    .restoreCost(Chassis.MOLE)
-                                                    .catalysts(),
+                            Wrecks.isWreck(poorWreck) && balance(helper, poor) == money - 1,
                             "a restore without the money changes nothing");
 
-                    // Both, but the wreck belongs to another charter.
+                    // The money, but the wreck belongs to another charter.
                     deposit(helper, stranger, RICH);
-                    give(
-                            stranger.player(),
-                            CATALYST,
-                            HangarTuning.DEFAULT.restoreCost(Chassis.MOLE).catalysts());
                     expectRefused(
                             helper,
                             act(stranger.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring another charter's wreck");
                     expect(
                             helper,
-                            Wrecks.isWreck(wreck)
-                                    && balance(helper, stranger) == RICH
-                                    && count(stranger.player(), CATALYST)
-                                            == HangarTuning.DEFAULT
-                                                    .restoreCost(Chassis.MOLE)
-                                                    .catalysts(),
+                            Wrecks.isWreck(wreck) && balance(helper, stranger) == RICH,
                             "a restore of another charter's wreck changes nothing");
 
                     // The founding Mole is not a wreck to buy back: it is repaired with its four parts. The real
@@ -862,90 +725,36 @@ public class FoundingMoleHangarTest {
                 }));
     }
 
+    /**
+     * #1679 retired the Company's advance. A hangar saved with the record of it loads readable with its other fields,
+     * and the next save drops the record: nothing reads it any more.
+     */
     @GameTest(maxTicks = MAX_TICKS)
-    public void aHangarSavedBeforeTheAdvanceLoadsAsNothingUsed(GameTestHelper helper) {
+    public void aHangarSavedWithTheRetiredAdvanceLoadsWithItsOtherFieldsAndDropsIt(GameTestHelper helper) {
         inTheHangar(helper, before -> {
             CharterId charter = charterOf(helper, member(helper, "Old Save")).id();
-            HangarData current = foundedHangar();
-            current.spendAdvance(charter, 3);
             CompoundTag saved = ((CompoundTag) HangarData.CODEC
-                            .encodeStart(NbtOps.INSTANCE, current)
+                            .encodeStart(NbtOps.INSTANCE, foundedHangar())
                             .getOrThrow())
                     .copy();
-            expect(
-                    helper,
-                    saved.contains("advanced"),
-                    "the current format writes the advance, so removing it makes the old one: %s",
-                    saved);
-            // The format before PR 269: the same record, version 1, with no advanced field.
-            saved.remove("advanced");
+            // The format before #1679: the same record, with the advance each charter had used.
+            CompoundTag used = new CompoundTag();
+            used.store("charter", CharterId.CODEC, charter);
+            used.putInt("spent", 3);
+            ListTag advanced = new ListTag();
+            advanced.add(used);
+            saved.put("advanced", advanced);
             HangarData loaded = HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
             expect(
                     helper,
-                    loaded.isReadable()
-                            && loaded.state().founded()
-                            && loaded.state().advanced().isEmpty()
-                            && loaded.advanceSpent(charter) == 0,
-                    "a hangar saved with no advanced field loads readable, with its other fields, and nothing used: %s",
+                    loaded.isReadable() && loaded.state().founded(),
+                    "a hangar saved with the advance loads readable, with its other fields: %s",
                     loaded.isReadable() ? loaded.state() : "unreadable");
+            CompoundTag resaved = (CompoundTag)
+                    HangarData.CODEC.encodeStart(NbtOps.INSTANCE, loaded).getOrThrow();
+            expect(helper, !resaved.contains("advanced"), "the next save drops the advance: %s", resaved);
             helper.succeed();
         });
-    }
-
-    @GameTest(maxTicks = MAX_TICKS)
-    public void theConsoleViewCarriesTheAdvanceEachCharterHasLeft(GameTestHelper helper) {
-        inTheHangar(
-                helper,
-                before -> withFreshWorld(helper, () -> {
-                    MinecraftServer server = server(helper);
-                    MockPlayer first = member(helper, "Part Used");
-                    MockPlayer second = member(helper, "Untouched");
-                    Charter firstCharter = charterOf(helper, first);
-                    Charter secondCharter = charterOf(helper, second);
-                    HangarData.get(server).spendAdvance(firstCharter.id(), 2);
-                    expect(
-                            helper,
-                            HangarTerminal.view(server, first.player(), Optional.of(firstCharter), BlockPos.ZERO)
-                                            .advanceLeft()
-                                    == 1,
-                            "a charter that used 2 of 3 has 1 left");
-                    expect(
-                            helper,
-                            HangarTerminal.view(server, second.player(), Optional.of(secondCharter), BlockPos.ZERO)
-                                            .advanceLeft()
-                                    == 3,
-                            "a charter that used none has 3 left, whatever another used");
-                    HangarData.get(server).spendAdvance(firstCharter.id(), 5);
-                    expect(
-                            helper,
-                            HangarTerminal.view(server, first.player(), Optional.of(firstCharter), BlockPos.ZERO)
-                                            .advanceLeft()
-                                    == 0,
-                            "a charter that used more than the advance has 0 left, never a negative");
-                    expect(
-                            helper,
-                            HangarTerminal.view(server, first.player(), Optional.empty(), BlockPos.ZERO)
-                                            .advanceLeft()
-                                    == 0,
-                            "no charter has no advance");
-
-                    CompoundTag future = ((CompoundTag) HangarData.CODEC
-                                    .encodeStart(NbtOps.INSTANCE, HangarData.get(server))
-                                    .getOrThrow())
-                            .copy();
-                    future.putInt("version", Integer.parseInt(FUTURE_HANGAR));
-                    WorldData.replace(
-                            server,
-                            HangarData.TYPE,
-                            HangarData.CODEC.parse(NbtOps.INSTANCE, future).getOrThrow());
-                    expect(
-                            helper,
-                            HangarTerminal.view(server, second.player(), Optional.of(secondCharter), BlockPos.ZERO)
-                                            .advanceLeft()
-                                    == 0,
-                            "unreadable hangar records show no advance, and do not throw");
-                    helper.succeed();
-                }));
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -960,8 +769,8 @@ public class FoundingMoleHangarTest {
                             .getOrThrow();
                     CompoundTag future = ((CompoundTag) current).copy();
                     future.putInt("version", Integer.parseInt(FUTURE_HANGAR));
-                    // Started before the first check of the data: the data logs the first time anything asks if it is
-                    // readable.
+                    // Started before the first check of the data: the data logs the first time anything asks if it
+                    // is readable.
                     LogCapture hangarLog = LogCapture.start(FUTURE_HANGAR);
                     HangarData unreadable =
                             HangarData.CODEC.parse(NbtOps.INSTANCE, future).getOrThrow();
@@ -985,7 +794,7 @@ public class FoundingMoleHangarTest {
                     MockPlayer player = member(helper, "Reader");
                     BlockPos console = console(helper, player);
                     deposit(helper, player, RICH);
-                    give(player.player(), CATALYST, 2);
+                    give(player.player(), EINSTEINIUM, 2);
                     PodEntity wreck =
                             pod(helper, Optional.of(charterOf(helper, player).id()), true);
                     PodEntity odd =
@@ -1009,8 +818,8 @@ public class FoundingMoleHangarTest {
                             .onRepaired(server, HangarTerminal.TYPE, charterOf(helper, player), player.player());
                     expectRefused(
                             helper,
-                            act(player.player(), console, HangarTerminal.BUY_MOLE),
-                            "buying with an unreadable hangar");
+                            act(player.player(), console, HangarTerminal.ASSEMBLE_MOLE),
+                            "assembling with an unreadable hangar");
                     expectRefused(
                             helper,
                             act(player.player(), console, HangarTerminal.RESTORE_WRECK),
@@ -1027,7 +836,7 @@ public class FoundingMoleHangarTest {
                             podsInTheHangar(helper).size() == pods
                                     && Wrecks.isWreck(wreck)
                                     && balance(helper, player) == RICH
-                                    && count(player.player(), CATALYST) == 2,
+                                    && count(player.player(), EINSTEINIUM) == 2,
                             "nothing changed while the hangar was unreadable");
 
                     // The serials are unreadable: a purchase is refused before it takes anything.
@@ -1042,14 +851,15 @@ public class FoundingMoleHangarTest {
                             Serials.TYPE,
                             Serials.CODEC.parse(NbtOps.INSTANCE, futureSerials).getOrThrow());
                     LogCapture serialsLog = LogCapture.start(FUTURE_SERIALS);
+                    PARTS.forEach(part -> give(player.player(), part, 1));
                     expectRefused(
                             helper,
-                            act(player.player(), console, HangarTerminal.BUY_MOLE),
-                            "buying with unreadable serials");
+                            act(player.player(), console, HangarTerminal.ASSEMBLE_MOLE),
+                            "assembling with unreadable serials");
                     expectRefused(
                             helper,
-                            act(player.player(), console, HangarTerminal.BUY_MOLE),
-                            "buying again with unreadable serials");
+                            act(player.player(), console, HangarTerminal.ASSEMBLE_MOLE),
+                            "assembling again with unreadable serials");
                     expect(
                             helper,
                             serialsLog.errors().size() == 1,
@@ -1058,9 +868,9 @@ public class FoundingMoleHangarTest {
                             serialsLog.errors());
                     expect(
                             helper,
-                            balance(helper, player) == RICH
+                            count(player.player(), HangarParts.DRILL_HEAD) == 1
                                     && podsInTheHangar(helper).size() == pods,
-                            "a purchase refused for the serials takes nothing and makes no pod");
+                            "an assembly refused for the serials takes no part and makes no pod");
 
                     // A pod whose wreck state is unreadable is not a wreck the hangar can see.
                     odd.setAttached(WreckRegistry.STATE, new Versioned.Unreadable<>(new CompoundTag()));
@@ -1071,7 +881,7 @@ public class FoundingMoleHangarTest {
                             "restoring a pod with unreadable wreck state");
                     expect(
                             helper,
-                            balance(helper, player) == RICH && count(player.player(), CATALYST) == 2,
+                            balance(helper, player) == RICH && count(player.player(), EINSTEINIUM) == 2,
                             "nothing was taken for a pod it could not restore");
                     clearFloor(helper);
                     helper.succeed();

@@ -14,6 +14,8 @@ import java.util.Map;
  * @param margin GUI pixels between the panel and the screen edge
  * @param titleColor the panel's title
  * @param airColor air, and the panel's background
+ * @param outOfRangeColor the cockpit window's background beyond the scanned area: the part of the window a tier's whole cells do not reach, which shows nothing real
+ * @param outOfRangeLineColor every other row of that background, so that it reads as the instrument's unscanned raster and never as the flat air of an empty cell
  * @param rockColor solid rock, when its block has no usable sprite
  * @param oreColor ore, when its block has no usable sprite
  * @param goldOreColor gold ore, when its block has no usable sprite
@@ -34,12 +36,31 @@ import java.util.Map;
  * @param oreMarkBelowPixels a cell drawn in fewer screen pixels than this cannot show a texture: an ore cell is then one flat mark of its ore's colour, and rock takes {@code smallRockShadeColor}
  * @param smallRockShadeColor laid over rock in place of {@code rockShadeColor} when cells are smaller than {@code oreMarkBelowPixels}, so the marks stand out of it
  * @param oreMarkColors the mark of each of the mod's ores in a small cell: bright, and told apart by hue
+ * @param rulerTickBlocks blocks of depth between the ticks of the depth ruler down the map's left edge
+ * @param rulerLabelBlocks blocks of depth between its labelled ticks; a multiple of it where cells are too small for
+ *     labels this close
+ * @param rulerLabelGapPixels the fewest GUI pixels from one label's row to the next: where cells are small, labels skip
+ *     rows to keep it
+ * @param rulerTickPixels GUI pixels a tick reaches in from the edge
+ * @param rulerLabelTickPixels GUI pixels a labelled tick reaches in; its label starts just past it
+ * @param rulerPodMarkPixels GUI pixels the mark on the player's row reaches in
+ * @param rulerTickColor the ruler's ticks
+ * @param rulerLabelColor the ruler's labels: the altimeter's number of feet for the row
+ * @param rulerLabelBackColor the backing under a label, so that it reads over the rock
+ * @param rulerPodMarkColor the mark on the player's row
+ * @param rockGrainLevels how many levels (of 255) two quadrants of a rock cell are lightened, and the other two
+ *     darkened, in a pattern its block's place picks, so uniform rock shows a grain that moves past as the pod digs.
+ *     The cell's mean colour does not move, so bands of rock and ore marks keep their contrast; kept small so the grain
+ *     reads as texture, not as a mark; {@code 0} turns it off
+ * @param locator the wreck locator's panel beside the scanner (#1676)
  */
 public record ScannerLook(
         int cellPixels,
         int margin,
         int titleColor,
         int airColor,
+        int outOfRangeColor,
+        int outOfRangeLineColor,
         int rockColor,
         int oreColor,
         int goldOreColor,
@@ -59,7 +80,72 @@ public record ScannerLook(
         int frameColor,
         int oreMarkBelowPixels,
         int smallRockShadeColor,
-        Map<OreType, Integer> oreMarkColors) {
+        Map<OreType, Integer> oreMarkColors,
+        int rulerTickBlocks,
+        int rulerLabelBlocks,
+        int rulerLabelGapPixels,
+        int rulerTickPixels,
+        int rulerLabelTickPixels,
+        int rulerPodMarkPixels,
+        int rulerTickColor,
+        int rulerLabelColor,
+        int rulerLabelBackColor,
+        int rulerPodMarkColor,
+        int rockGrainLevels,
+        Locator locator) {
+    /**
+     * The wreck locator's panel (#1676): a title tab that names its key and, open, a dial and two lines under it.
+     * Lengths are GUI pixels.
+     *
+     * @param dialPixels the dial's side, odd so the needle has a middle pixel
+     * @param pad space between the panel's edge and what it holds
+     * @param gap space between the dial and its lines, and between the panel and the scanner
+     * @param cockpitDrop how far below the top of the cockpit's scanner bezel the panel's top sits, clear of the
+     *     gauges' titles under the Ribbon
+     * @param backColor the panel's face
+     * @param frameColor the one-pixel frame round it
+     * @param titleColor the title and its key
+     * @param textColor the bearing, distance and depth
+     * @param noneColor the lines that say no wreck is in reach
+     * @param ringColor the dial's ring
+     * @param aheadColor the tick at the top of the dial: the way the pod faces
+     * @param needleColor the needle, toward the wreck
+     */
+    public record Locator(
+            int dialPixels,
+            int pad,
+            int gap,
+            int cockpitDrop,
+            int backColor,
+            int frameColor,
+            int titleColor,
+            int textColor,
+            int noneColor,
+            int ringColor,
+            int aheadColor,
+            int needleColor) {
+        static Locator of(ThemeData d) {
+            int dial = d.integer("locatorDialPixels", 7, 31);
+            if (dial % 2 == 0) {
+                throw d.conflict(
+                        "the dial has an odd side, so the needle has a middle pixel, got " + dial, "locatorDialPixels");
+            }
+            return new Locator(
+                    dial,
+                    d.integer("locatorPad", 0, 10),
+                    d.integer("locatorGap", 0, 20),
+                    d.integer("locatorCockpitDrop", 0, 60),
+                    d.color("locatorBackColor"),
+                    d.color("locatorFrameColor"),
+                    d.color("locatorTitleColor"),
+                    d.color("locatorTextColor"),
+                    d.color("locatorNoneColor"),
+                    d.color("locatorRingColor"),
+                    d.color("locatorAheadColor"),
+                    d.color("locatorNeedleColor"));
+        }
+    }
+
     public static ScannerLook current() {
         return UiTheme.current().scanner();
     }
@@ -74,6 +160,8 @@ public record ScannerLook(
                 d.integer("margin", 0),
                 d.color("titleColor"),
                 d.color("airColor"),
+                d.color("outOfRangeColor"),
+                d.color("outOfRangeLineColor"),
                 d.color("rockColor"),
                 d.color("oreColor"),
                 d.color("goldOreColor"),
@@ -93,6 +181,18 @@ public record ScannerLook(
                 d.color("frameColor"),
                 d.integer("oreMarkBelowPixels", 4),
                 d.color("smallRockShadeColor"),
-                marks);
+                marks,
+                d.integer("rulerTickBlocks", 1),
+                d.integer("rulerLabelBlocks", 1),
+                d.integer("rulerLabelGapPixels", 0),
+                d.integer("rulerTickPixels", 0),
+                d.integer("rulerLabelTickPixels", 0),
+                d.integer("rulerPodMarkPixels", 0),
+                d.color("rulerTickColor"),
+                d.color("rulerLabelColor"),
+                d.color("rulerLabelBackColor"),
+                d.color("rulerPodMarkColor"),
+                d.integer("rockGrainLevels", 0, 32),
+                Locator.of(d));
     }
 }

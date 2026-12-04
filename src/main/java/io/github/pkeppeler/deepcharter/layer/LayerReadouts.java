@@ -1,35 +1,32 @@
 package io.github.pkeppeler.deepcharter.layer;
 
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import java.util.Optional;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The block readout's hints for what the layer feature owns (#859): the breach crust, and the rock that only a pod drill breaks. The rock reads
- * "pod drill only" where {@link LayerRock} refuses a hand, which is below layer 1 and nowhere else. A creative player is exempt from both rules, so
- * they read no hint.
+ * The block readout's hints for what the layer feature owns (#859): the breach crust, and rock a hand cannot break or
+ * breaks slowly ({@link HandBreak}, ADR 0131). A crust reads "Pod drill only"; rock below layer 1 says a hand drill or
+ * a pod cuts it, or that it lies below the held drill's reach; layer 1 rock below its first zone says how much slower
+ * a pick is there, so the cause shows for as long as it holds. Company rock reads its own hint ("Charges, or the best
+ * drill", from the ore feature, which registers after this one), since that says what does break it. A creative
+ * player is exempt from the rule, so they read no hint.
  */
 final class LayerReadouts {
-    private static final Component POD_DRILL_ONLY = Component.translatable("hint.deepcharter.pod_drill_only");
-
     private LayerReadouts() {}
 
     static void init() {
-        BlockReadouts.SHARED.addHint((state, level, pos, viewer) ->
-                !viewer.isCreative() && (state.is(LayerBlocks.BREACH_CRUST) || outOfReachOfHands(level, pos, state))
-                        ? Optional.of(POD_DRILL_ONLY)
-                        : Optional.empty());
-    }
-
-    /**
-     * {@link LayerRock#isOutOfReachOfHands}, for a level the client may have with a dimension type given inline by a data pack, which
-     * {@link LayerChain#bandAt} refuses: such a level is no layer, and a readout drawn every tick must not throw.
-     */
-    private static boolean outOfReachOfHands(Level level, BlockPos pos, BlockState state) {
-        return state.is(LayerRock.DEEP_ROCK)
-                && level.dimensionTypeRegistration().unwrapKey().isPresent()
-                && LayerRock.isOutOfReachOfHands(level, pos, state);
+        BlockReadouts.SHARED.addHint((state, level, pos, viewer) -> {
+            Optional<HandRefusal> refusal = HandBreak.refusal(viewer, level, pos, state);
+            if (refusal.isPresent()) {
+                return state.is(HazardBlocks.COMPANY_ROCK)
+                        ? Optional.empty()
+                        : Optional.of(Component.translatable(refusal.get().hint()));
+            }
+            if (HandBreak.slowed(viewer, level, pos, state)) {
+                return Optional.of(HandBreak.slowedLine(HandDepth.slowdown(level, pos, state)));
+            }
+            return Optional.empty();
+        });
     }
 }

@@ -1,9 +1,9 @@
 {
-  "paintCount": 6,
-  "paint0": "#BAAC8E",
-  "paint1": "#B5503C",
-  "paint2": "#4A6FA5",
-  "paint3": "#6E8B4E",
-  "paint4": "#D2A03A",
-  "paint5": "#7A6A9A"
+  "sand": "#BAAC8E",
+  "rust": "#9E4634",
+  "cobalt": "#4D74AC",
+  "moss": "#7E9F59",
+  "ochre": "#D2A03A",
+  "plum": "#874F79",
+  "swatchBorderColor": "#B4B4B4"
 }

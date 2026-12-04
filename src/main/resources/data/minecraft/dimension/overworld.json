@@ -137,7 +137,8 @@
             "deepcharter:topsoil_claims",
             "deepcharter:stone_benches",
             "deepcharter:deep_claim"
-          ]
+          ],
+          "floor_crust": "normal"
         },
         {
           "min_y": -512,

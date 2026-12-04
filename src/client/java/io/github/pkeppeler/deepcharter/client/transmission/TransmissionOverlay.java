@@ -10,9 +10,11 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -21,7 +23,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The transmission on screen, and those waiting behind it. The header (who sends it and how the signal is framed) types out first,
- * in a colour that depends on the framing, then the text, in the look's text colour. The finished transmission stays up for
+ * in a colour that depends on the framing, then the text, in the look's text colour, closed by the framing's last line. A relay's
+ * header counts its loops: one a day of the world, from the count in the data file. The finished transmission stays up for
  * {@link TransmissionLook#holdTicks()}, then the next one starts. Time is counted in client ticks, and only while no screen is open, so a
  * transmission that arrives behind the "Loading terrain" screen of a crossing is not typed out unseen.
  *
@@ -32,7 +35,9 @@ public final class TransmissionOverlay {
     private static final String CHARTER_FIELD = "[CHARTER]";
     private static final String DIRECTOR_FIELD = "[DIRECTOR]";
     private static final float SOUND_VOLUME = 0.5f;
-    private static final float TYPEWRITER_PITCH = 1.0f;
+    private static final float PITCH = 1.0f;
+    private static final long TICKS_PER_DAY = 24_000L;
+    private static final String PARAGRAPH = "\n\n";
 
     /** One transmission being typed. */
     private record Current(Transmission transmission, Typewriter header, Typewriter body) {}
@@ -69,16 +74,34 @@ public final class TransmissionOverlay {
      * would disconnect the player.
      */
     public static void enqueue(TransmissionPayload payload) {
+        if (showable(payload)) {
+            PENDING.add(payload);
+        }
+    }
+
+    /**
+     * Replays a transmission from the comms log (#1615): it types out with its sounds as it did when it came, next
+     * after the one on screen, ahead of any still waiting. One that cannot be shown is dropped as {@link #enqueue}
+     * drops it.
+     */
+    public static void replay(TransmissionPayload payload) {
+        if (showable(payload)) {
+            PENDING.addFirst(payload);
+        }
+    }
+
+    /** True when {@code payload} can be shown; otherwise logs once that it is dropped. */
+    private static boolean showable(TransmissionPayload payload) {
         try {
             // Found now, not when the player is looking at the screen.
             build(payload);
+            return true;
         } catch (RuntimeException e) {
             if (DROPPED.add(payload.transmission())) {
                 DeepCharter.LOGGER.error("Dropped transmission {}: it cannot be shown", payload.transmission(), e);
             }
-            return;
+            return false;
         }
-        PENDING.add(payload);
     }
 
     /** Forgets everything on screen and waiting. */
@@ -105,8 +128,7 @@ public final class TransmissionOverlay {
             play(
                     current.transmission().framing() == Transmission.Framing.UNKNOWN
                             ? DeepSound.TRANSMISSION_MENACE
-                            : DeepSound.TRANSMISSION_INCOMING,
-                    1.0f);
+                            : DeepSound.TRANSMISSION_INCOMING);
         }
         if (!current.header().done()) {
             current.header().advance(SECONDS_PER_TICK);
@@ -117,7 +139,7 @@ public final class TransmissionOverlay {
         }
         if (letterTyped) {
             letterTyped = false;
-            play(DeepSound.UI_TYPEWRITER, TYPEWRITER_PITCH);
+            play(DeepSound.UI_TYPEWRITER);
         }
     }
 
@@ -141,7 +163,7 @@ public final class TransmissionOverlay {
         return current == null ? "" : current.body().visible();
     }
 
-    /** The whole text, with its fields filled, whether or not it has finished typing. */
+    /** The whole text, with its fields filled and the framing's closing line, whether or not it has finished typing. */
     public static String bodyFull() {
         return current == null ? "" : current.body().text();
     }
@@ -151,18 +173,48 @@ public final class TransmissionOverlay {
         return current != null && current.header().done() && current.body().done();
     }
 
+    /**
+     * The header of {@code transmission} as the player sees it on {@code day}: the framing's wording with the sender's name, and for a relay
+     * the loop counter, grouped in thousands as the script writes it.
+     */
+    private static String header(Transmission transmission, long day) {
+        String sender = translate(transmission.senderKey());
+        String key = transmission.framing().headerKey();
+        Component header = transmission.framing() == Transmission.Framing.RELAY
+                ? Component.translatable(key, sender, String.format(Locale.ROOT, "%,d", transmission.loopOn(day)))
+                : Component.translatable(key, sender);
+        return translate(key, header);
+    }
+
+    /** The day of the world the client is in, counted from 0; 0 before a world is loaded. */
+    private static long day() {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level == null ? 0 : level.getGameTime() / TICKS_PER_DAY;
+    }
+
+    /** The header of {@code transmission} as the player sees it today. */
+    static String header(Transmission transmission) {
+        return header(transmission, day());
+    }
+
+    /** The text of {@code payload}'s transmission with its fields filled, closed by the framing's last line. */
+    static String body(TransmissionPayload payload) {
+        Transmission transmission = TransmissionCatalog.require(payload.transmission());
+        return fill(translate(transmission.bodyKey()), payload.charter(), payload.director())
+                + PARAGRAPH
+                + translate(transmission.framing().endKey());
+    }
+
     private static Current build(TransmissionPayload payload) {
         Transmission transmission = TransmissionCatalog.require(payload.transmission());
-        String sender = translate(transmission.senderKey(), Component.translatable(transmission.senderKey()));
-        String header = translate(
-                transmission.framing().headerKey(),
-                Component.translatable(transmission.framing().headerKey(), sender));
-        String body = fill(
-                translate(transmission.bodyKey(), Component.translatable(transmission.bodyKey())),
-                payload.charter(),
-                payload.director());
+        String header = header(transmission);
+        String body = body(payload);
         Typewriter.LetterHook hook = (index, letter) -> letterTyped |= !Character.isWhitespace(letter);
         return new Current(transmission, new Typewriter(header, hook), new Typewriter(body, hook));
+    }
+
+    private static String translate(String key) {
+        return translate(key, Component.translatable(key));
     }
 
     private static String translate(String key, Component component) {
@@ -172,7 +224,7 @@ public final class TransmissionOverlay {
         return component.getString();
     }
 
-    private static void play(DeepSound sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.event(), pitch, SOUND_VOLUME));
+    private static void play(DeepSound sound) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound.event(), PITCH, SOUND_VOLUME));
     }
 }

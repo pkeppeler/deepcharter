@@ -41,9 +41,9 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 1. Welcome to Prosperity (bootstrap crafting)
 
-> Prosperity has been a little quiet lately, so you'll start the way our founders did: with your own two hands. Gather wood and stone, make yourself some tools, and dig up the iron and copper you'll need for repairs. Everything you craft is yours to keep. Nothing builds character like a fresh start!
+> Prosperity has been a little quiet lately, so you'll start the way our founders did: by signing on. Found a charter at the contract terminal, or apply to join one, and your crew's progress is filed together. Then make do with your own two hands. Gather wood and stone, make yourself some tools, and dig up the iron and copper you'll need for repairs. Everything you craft is yours to keep. Nothing builds character like a fresh start!
 >
-> *Directives (draft):* Gather wood. · Craft a crafting table. · Craft stone tools. · Mine iron ore. · Smelt iron.
+> *Directives (draft):* Sign on with a charter. · Gather wood. · Craft a crafting table. · Craft stone tools. · Mine iron ore. · Smelt iron.
 >
 > *Margin:* Every terminal in town went dark tonight except the contract terminal. Think about that. —R.
 
@@ -61,7 +61,7 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 3. Meet the Mole (repairing the founding pod)
 
-> In the hangar you'll find the Mole, the first pod Prosperity ever put to work. She needs a little love before she flies again. Each repair the hangar lists brings her closer. (If another charter has already repaired her, a refurbished Mole is available at the hangar for a modest fee.)
+> In the hangar you'll find the Mole, the first pod Prosperity ever put to work. She needs a little love before she flies again. Each repair the hangar lists brings her closer. (If another charter has already repaired her, build your own: a tread assembly, a rotor hub, a drill head and a fuel injector, crafted from iron, copper and redstone, make one Mole for each of us at the hangar console, at no fee. A wrecked Mole keeps its owner's place, so tow her home to restore her for $100 or scrap her. If you cannot bring her home, the console can write her off.)
 >
 > *Directives (draft):* Repair the Mole. · Board the Mole.
 >
@@ -69,9 +69,9 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 4. Fuel Is Life (fuel, driving, flying and drilling)
 
-> Fuel is the lifeblood of every Colom pod! Your Mole burns fuel whenever she is powered on, faster while moving and fastest while drilling. Drive on her treads, fly with her rotor, and drill down or sideways, but never up. Watch the gauge, listen for the low-fuel tone, and always plan your trip home. A pod that runs dry is **Stranded**: she powers down and goes dark until someone rescues her or she's refuelled from a reserve tank. Don't fret: after one minute of waiting, a Company winch crew hauls her home for a recovery fee of $30 for each layer you are down, taken from your charter's account, or from her hull if the account is bare. Any ore aboard stays where she stopped, so turn for home at the low-fuel tone.
+> Fuel is the lifeblood of every Colom pod! Your Mole burns fuel whenever someone is aboard, faster while moving and fastest while drilling. Parked with nobody inside, she burns none. Drive on her treads, fly with her rotor, and drill down or sideways, but never up. Watch the gauge, listen for the low-fuel tone, and always plan your trip home. A pod that runs dry is **Stranded**: she powers down and goes dark until she's refuelled with a fuel item or a reserve tank, or a crewmate tows her home. Nobody else is coming for her, so pack a reserve tank and turn for home at the low-fuel tone.
 >
-> *Directives (draft):* Refuel the Mole at the colony pump. · Fly the Mole. · Drill down ten blocks. · Return to the colony.
+> *Directives (draft):* Refuel the Mole at the colony pump. · Fly the Mole. · Drill down ten metres. · Return to the colony.
 >
 > *Margin:* Don't let her go dark in the Workings. —R.
 
@@ -85,15 +85,15 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 6. Seeing Below (the scanner)
 
-> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. Hazards that can't be seen with the eye will show on higher-tier scanners.
+> Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind.
 >
-> *Directives (draft):* Install a scanner. · Find ore with the scanner.
+> *Directives (draft):* Craft a scanner unit from iron, copper and redstone. · Install a scanner. · Find ore with the scanner.
 >
 > *Margin:* If a shape on the scanner moves, it isn't ore. —R.
 
 ### 7. Staying Safe on the Claim (layer 1's hazards)
 
-> The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, and hard landings. Your hull takes the damage, so repair it at the colony. Accidents happen! The Continuity Plan returns you to work at no cost to you.
+> The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, and hard landings. Your hull takes the damage, so repair it at the colony. When it runs low, a falling whoop sounds at any depth, faster as it empties. Accidents happen! The Continuity Plan returns you to work at no cost to you.
 >
 > *Directives (draft):* Repair your hull at the colony. · Reach the Deep Claim.
 >
@@ -109,9 +109,11 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 9. Recovering Company Property (the Prospector)
 
-> Somewhere in the Old Workings lies the Prospector, a two-seat pod that went missing some years ago. Find her, tow her home and restore her, and she's yours to fly. She has a navigator's seat, so bring a friend! Then take her down to the floor of the Workings. You've earned it.
+> Somewhere in the Old Workings lies the Prospector, a two-seat pod that went missing some years ago. Find her, tow her home and restore her, and she's yours to fly. Restoring her costs $2,500 and one Einsteinium. Her crew left theirs in the locker in her bay, so take it before you tow her; the repair station's Supplies tab sells more. She has a navigator's seat, so bring a friend! Then take her down to the floor of the Workings. You've earned it.
 >
 > *Directives (draft):* Find the Prospector. · Tow the Prospector to the colony. · Restore the Prospector. · Reach the floor of the Old Workings.
+>
+> *Margin, beside the paragraph:* If you hear the song and there's no radio, leave. —R.
 >
 > *Margin:* Ines's pod. Read her log, then decide if you still want the job. —R.
 

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.continuity.ContinuityScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -10,7 +11,6 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -65,19 +65,25 @@ public class WreckRespawnScenario extends EvidenceScenario {
                         true);
                 return at;
             });
-            context.waitTicks(120);
+            ClientWait.arrived(context, singleplayer.getServer());
 
             BlockPos[] bed = {null};
             PodEntity[] pod = {null};
+            int x = office.pos().getX() + DISTANCE;
+            int z = office.pos().getZ();
+            int ground = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                ServerLevel level = server.overworld();
+                int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                player.teleportTo(level, x + 0.5, surface, z + 0.5, Set.of(), 0f, 0f, true);
+                player.resetFallDistance();
+                player.setGameMode(GameType.SURVIVAL);
+                return surface;
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 ServerLevel level = server.overworld();
-                int x = office.pos().getX() + DISTANCE;
-                int z = office.pos().getZ();
-                int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                player.teleportTo(level, x + 0.5, ground, z + 0.5, Set.of(), 0f, 0f, true);
-                player.resetFallDistance();
-                player.setGameMode(GameType.SURVIVAL);
                 bed[0] = new BlockPos(x + 3, ground, z + 3);
                 BlockState state = Blocks.BED.red().defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);
                 level.setBlockAndUpdate(bed[0], state.setValue(BedBlock.PART, BedPart.FOOT));
@@ -110,16 +116,16 @@ public class WreckRespawnScenario extends EvidenceScenario {
 
             // The pod loses its hull and the crew die.
             singleplayer.getServer().runOnServer(server -> pod[0].damageHull(pod[0].maxHull()));
-            ClientWait.screen(context, DeathScreen.class);
+            ClientWait.screen(context, ContinuityScreen.class);
             context.waitTicks(25);
             beat(context);
-            screenshot(context, "death-screen");
+            screenshot(context, "continuity-event");
 
-            // The player clicks Respawn.
+            // The player returns to work.
             context.runOnClient(client -> ClientSession.player(client).respawn());
             ClientWait.until(
                     context,
-                    "the death screen closed and the player alive",
+                    "the Continuity Event closed and the player alive",
                     client -> client.gui.screen() == null && client.player != null && client.player.isAlive());
             context.waitTicks(40);
             singleplayer.getServer().runOnServer(server -> {

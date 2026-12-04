@@ -40,7 +40,8 @@ import org.jspecify.annotations.Nullable;
  * and never breaks, never hurts a person or a hull, and never touches a block. A Tally that finds a pod holding ore, or a person carrying
  * some, trails it; one that has trailed it for {@link TallyTuning#trailTicks} (about 30 s) clamps to the cargo hatch, or to the person's pack,
  * and after a short hold takes one ore, the cheapest it finds, as a "quality sample" and flies off. The pod's cutter bites it on the hatch while the pod drills; on
- * foot, one blow breaks it. It drops nothing. Not saved: a Tally whose chunk unloads is gone.
+ * foot, one blow breaks it, and a light in hand ({@link HandLights}) keeps one off. It drops nothing. Not saved: a
+ * Tally whose chunk unloads is gone.
  */
 public final class Tally extends PathfinderMob {
     /** Whether the Tally holds a hatch or a pack. Synced, for the client's pose. */
@@ -120,7 +121,8 @@ public final class Tally extends PathfinderMob {
 
     /**
      * Whether a pod draws a Tally: a survival pilot aboard, power, no lights, and ore in the bay. A parked pod is left alone, and so is a wreck, a lit
-     * pod, a pod flown by a creative player and a pod whose bay holds nothing to sample.
+     * pod, a pod flown by a creative player and a pod whose bay holds nothing to sample. A pod within the reach of a burning flare
+     * ({@link DrawSources}) counts as lit, though it frees no Tally already clamped.
      */
     public static boolean draws(PodEntity pod) {
         return pod.getFirstPassenger() instanceof Player pilot
@@ -128,16 +130,21 @@ public final class Tally extends PathfinderMob {
                 && !pilot.isSpectator()
                 && PodEvents.isPowered(pod)
                 && !PodLights.isLit(pod)
+                && !(pod.level() instanceof ServerLevel level && DrawSources.litByFlare(level, pod.position()))
                 && pod.cargo().isReadable()
                 && !pod.cargo().entries().isEmpty();
     }
 
-    /** Whether a person on foot draws a Tally: carrying ore, in the dark (block light under the level at which a place counts as lit). */
+    /**
+     * Whether a person on foot draws a Tally: carrying ore, in the dark (block light under the level at which a place
+     * counts as lit), with no light in hand ({@link HandLights#held}).
+     */
     public static boolean draws(Player person) {
         return !person.isSpectator()
                 && !person.isCreative()
                 && person.getVehicle() == null
                 && firstOre(person) >= 0
+                && !HandLights.held(person)
                 && person.level().getBrightness(LightLayer.BLOCK, person.blockPosition())
                         < CreatureTuning.DEFAULT.litBlockLight();
     }
@@ -411,10 +418,15 @@ public final class Tally extends PathfinderMob {
         if (owner instanceof PodEntity pod) {
             for (Entity rider : pod.getPassengers()) {
                 if (rider instanceof ServerPlayer player) {
+                    // action-bar: creature.deepcharter.tally_approach creature.deepcharter.tally_clamp_pod
+                    // action-bar: creature.deepcharter.tally_clamp_foot creature.deepcharter.tally_bitten
+                    // action-bar: creature.deepcharter.tally_sample creature.deepcharter.tally_broken
                     player.sendOverlayMessage(line);
                 }
             }
         } else if (owner instanceof ServerPlayer person) {
+            // action-bar: creature.deepcharter.tally_approach creature.deepcharter.tally_clamp_foot
+            // action-bar: creature.deepcharter.tally_sample creature.deepcharter.tally_broken
             person.sendOverlayMessage(line);
         }
     }

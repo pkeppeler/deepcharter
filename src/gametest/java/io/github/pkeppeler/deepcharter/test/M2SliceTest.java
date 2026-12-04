@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
@@ -33,6 +34,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
+import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
@@ -47,11 +49,13 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -99,12 +103,13 @@ public class M2SliceTest {
             mock.teleportTo(campaign, new Vec3(X, TestLayers.worldY(1, 40), Z), 0, 0);
             PodEntity pod = TestEntities.create(PodRegistry.POD, campaign);
             BreachEvents.CROSSED.invoker().onCrossed(mock.player(), campaign, campaign, 1, 2);
-            AssertionError inPlace = endStateFailure(server, pod);
+            CharterId charter = foundFor(helper, server, mock);
+            AssertionError inPlace = endStateFailure(server, charter, pod);
             if (inPlace instanceof M2SliceEndState.PlayerMoved) {
                 throw failure(helper, "a crossing in place counted as a move: %s", inPlace.getMessage());
             }
             BreachEvents.CROSSED.invoker().onCrossed(mock.player(), campaign, server.overworld(), 1, 2);
-            AssertionError moved = endStateFailure(server, pod);
+            AssertionError moved = endStateFailure(server, charter, pod);
             if (!(moved instanceof M2SliceEndState.PlayerMoved)) {
                 throw failure(helper, "a crossing that moved a player passed: %s", moved);
             }
@@ -115,10 +120,25 @@ public class M2SliceTest {
         helper.succeed();
     }
 
+    /** A charter for the mock, so the end state, which looks only at that charter's players, sees it. */
+    private static CharterId foundFor(GameTestHelper helper, MinecraftServer server, MockPlayer mock) {
+        if (Charters.found(
+                        server,
+                        mock.player().getUUID(),
+                        "End State " + UUID.randomUUID().toString().substring(0, 8))
+                .isPresent()) {
+            throw failure(helper, "founding a charter for the end state's player should succeed");
+        }
+        return Charters.charterOfOrThrow(server, mock.player().getUUID())
+                .orElseThrow()
+                .id();
+    }
+
     /** The end state's failure for a world where nothing of the slice was done; null when it does not fail. */
-    private static @Nullable AssertionError endStateFailure(MinecraftServer server, PodEntity prospector) {
+    private static @Nullable AssertionError endStateFailure(
+            MinecraftServer server, CharterId charter, PodEntity prospector) {
         try {
-            M2SliceEndState.require(server, CharterId.random(), prospector);
+            M2SliceEndState.require(server, charter, prospector);
             return null;
         } catch (AssertionError failure) {
             return failure;
@@ -131,15 +151,15 @@ public class M2SliceTest {
         ServerLevel one = TestLayers.level(server, 1);
         ServerLevel two = TestLayers.level(server, 2);
         AtomicInteger ready = new AtomicInteger();
-        // The colony's chunk too: a pod there is found by its UUID, which a cable needs, only once the chunk ticks
-        // entities.
+        // The colony's chunk too: a pod there is found by its UUID, which a cable needs, only once the chunk
+        // ticks entities.
         List<Awaited> awaited = List.of(
                 new Awaited(one, BlockPos.containing(X, zoneY(one, 1, 2), Z)),
                 new Awaited(two, BlockPos.containing(X, zoneY(two, 2, 2), Z)),
                 new Awaited(
                         server.overworld(), Colony.placed(server).orElseThrow().center()),
-                // The Host's chunk, whose displays the end state inspects: the colony's centre is in it, and this names
-                // it.
+                // The Host's chunk, whose displays the end state inspects: the colony's centre is in it, and this
+                // names it.
                 new Awaited(
                         server.overworld(),
                         Colony.anchor(server, ColonyAnchor.STATUE).orElseThrow()));
@@ -229,8 +249,8 @@ public class M2SliceTest {
                                 Items.CRAFTING_TABLE,
                                 Items.STONE_PICKAXE,
                                 HandbookChaptersOneToFiveTest.ours("scrap_iron"),
+                                Items.CHARCOAL,
                                 Items.IRON_INGOT,
-                                HandbookChaptersOneToFiveTest.ours("scanner_unit"),
                                 Items.TORCH)) {
                             HandbookChaptersOneToFiveTest.give(first, item);
                         }
@@ -304,10 +324,13 @@ public class M2SliceTest {
                         CompoundTag args = new CompoundTag();
                         args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.LIGHTS.id());
                         args.putInt(UpgradeTerminal.TIER_KEY, 2); // tier 1 is crafted and not sold (#536)
+                        // Tier 2 is sold over the crafted tier 1 (#1610).
+                        PodComponents.install(mole, ComponentItems.mint(server, ComponentTrack.LIGHTS, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying lights");
 
-                        // Chapter 6: the scanner crafted in chapter 1 is fitted to the Mole, then ore in view from the
-                        // pilot's seat.
+                        // Chapter 6: a scanner unit is crafted and fitted to the Mole, then ore is in view from
+                        // the pilot's seat.
+                        HandbookChaptersOneToFiveTest.give(first, ScannerRegistry.SCANNER_UNIT);
                         first.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
                         expect(
                                 helper,
@@ -338,8 +361,19 @@ public class M2SliceTest {
                                 helper,
                                 Terminals.act(first, terminal, RepairStation.REPAIR_TOTAL, new CompoundTag()),
                                 "repairing the hull");
-                        // The descent starts in the surface band of the campaign level and passes into layer 1 in
-                        // place.
+                        // The lava loop (#1667): the hopper fitted from its unit, a brick fused at the processor, and a
+                        // slab lined from the seat.
+                        PodComponents.install(
+                                mole, ComponentItems.mint(server, ComponentTrack.SPOIL_HOPPER, 1, charter));
+                        TerminalEvents.ACTED
+                                .invoker()
+                                .onActed(server, TerminalTypes.ORE_PROCESSOR, first, OreProcessor.FUSE_SPOIL);
+                        PodLining.modify(mole, state -> new PodLining.State(0, 3, 1, false, false));
+                        expect(helper, first.startRiding(mole, true, false), "the player should board the Mole");
+                        poll(mole);
+                        first.stopRiding();
+                        // The descent starts in the surface band of the campaign level and passes into layer 1
+                        // in place.
                         director.teleportTo(
                                 one,
                                 new Vec3(
@@ -384,7 +418,7 @@ public class M2SliceTest {
                         first.stopRiding();
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
 
-                        // The hangar console restores it, for money and the catalyst.
+                        // The hangar console restores it, for money and the Einsteinium of its bay's locker (#1679).
                         TerminalBlock.place(
                                 helper.getLevel(),
                                 terminal,
@@ -392,9 +426,7 @@ public class M2SliceTest {
                                 3);
                         wreck.setPos(Vec3.atBottomCenterOf(terminal).add(3, 0, 3));
                         HandbookChaptersOneToFiveTest.stand(helper, director, terminal);
-                        for (int i = 0; i < 3; i++) {
-                            first.getInventory().add(OreRegistry.stack(OreType.CICATRIUM));
-                        }
+                        first.getInventory().add(OreRegistry.stack(OreType.EINSTEINIUM));
                         expectDone(
                                 helper,
                                 Terminals.act(first, terminal, HangarTerminal.RESTORE_WRECK, new CompoundTag()),

@@ -24,9 +24,10 @@ public final class EvidencePins {
     /** No lampless figures spawn on the rails: one that spawned between the last wait and the shot would be in the still. */
     public static volatile boolean figureSpawningOff;
     /**
-     * The sky is not drawn (no stars, sun, moon, sunrise or sunset), so where a view runs past what the client has drawn it shows the
-     * fog colour the frame is cleared to; and {@link #SKY_HIDDEN_CAPTION} is written in a corner of the frame, so no still passes the
-     * hidden sky off as the game's look. For a cavern that the overworld sky shows behind (#1161).
+     * The sky is not drawn (no stars, sun, moon, sunrise or sunset), so where a view runs past what the client has
+     * drawn it shows the fog colour the frame is cleared to; and {@link #SKY_HIDDEN_CAPTION} is written in a corner of
+     * the frame, so no still passes the hidden sky off as the game's look. For a cavern that the overworld sky shows
+     * behind (#1161).
      */
     public static volatile boolean skyHidden;
 
@@ -38,6 +39,19 @@ public final class EvidencePins {
      * Pods keep their own.
      */
     public static volatile float figureAnimationAge = -1f;
+
+    /**
+     * The age in ticks that GeckoLib reads as the clock of a drifter's animation (0 or more); negative keeps the
+     * drifter's own, which runs on the entity's ticks and the frame's partial tick.
+     */
+    public static volatile float drifterAnimationAge = -1f;
+
+    /**
+     * The attack button counts as held, whatever the mouse does. The test client's mouse is not grabbed, so vanilla
+     * sees the button up on every tick and aborts the block being mined; with this on, the game's own mining runs as
+     * it does for a player who holds the button.
+     */
+    public static volatile boolean attackHeld;
 
     private EvidencePins() {}
 
@@ -53,5 +67,7 @@ public final class EvidencePins {
         cardinalLightNether = false;
         skyHidden = false;
         figureAnimationAge = -1f;
+        drifterAnimationAge = -1f;
+        attackHeld = false;
     }
 }

@@ -9,26 +9,40 @@
     "ChunkMapAccess",
     "ChunkMapSaveMixin",
     "ChunkMapUnloadMixin",
+    "ChunkTaskPriorityQueueAccess",
+    "ForceSendProbeMixin",
     "GameTestBatchFactoryMixin",
     "GameTestInfoMixin",
     "GameTestTickerMixin",
+    "LightEngineGateMixin",
     "LightSyncSendMixin",
     "MainShutdownHookMixin",
     "MinecraftServerAccess",
-    "ServerLevelForcedMixin"
+    "ServerChunkCacheAccess",
+    "ServerChunkCacheBlockingLoadMixin",
+    "ServerGamePacketListenerAccess",
+    "ServerLevelForcedMixin",
+    "TicketAccess",
+    "TicketStorageAccess"
   ],
   "client": [
     "CardinalLightingMixin",
     "ClientGameTestImplMixin",
     "ClientPacketListenerMixin",
+    "DrifterRendererMixin",
     "EntityRenderStateMixin",
     "GameRendererHandsMixin",
     "HudMixin",
     "LamplessFigureRendererMixin",
     "LamplessFiguresMixin",
     "LightmapFlickerMixin",
+    "MinecraftAttackMixin",
+    "MinecraftInstanceAccess",
     "SkyRendererMixin",
-    "SpriteAnimationStateMixin"
+    "SoundManagerStopProbeMixin",
+    "SpriteAnimationStateMixin",
+    "WorldBeforeItemsMixin",
+    "WorldBuilderMixin"
   ],
   "injectors": {
     "defaultRequire": 1

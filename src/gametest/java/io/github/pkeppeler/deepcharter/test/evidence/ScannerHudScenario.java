@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -22,8 +23,8 @@ public class ScannerHudScenario extends EvidenceScenario {
     private static final int LAVA_SHOT_TICKS = 100;
     /** The charter's transmission types and holds over the map for about this long after a layer is entered; the stills of the map wait it out. */
     private static final int TRANSMISSION_TICKS = 260;
-    /** Lava at (ahead, up), down in the rock and inside both tiers' reach. */
-    private static final int[][] LAVA = {{3, -9}, {4, -9}, {4, -10}, {-8, -15}, {-7, -15}};
+    /** Lava at (ahead, up), down in the rock and inside both tiers' reach: tier 1 is 6 each way and 8 down (#1507). */
+    private static final int[][] LAVA = {{3, -6}, {4, -6}, {4, -7}, {-5, -7}, {-4, -7}};
 
     @Override
     protected String name() {
@@ -49,7 +50,8 @@ public class ScannerHudScenario extends EvidenceScenario {
             ScannerHudTest.goToLayer(server, 1);
             ClientWait.until(context, "the client in layer 1", client -> TestLayers.clientIsIn(client, 1));
             context.waitTicks(40);
-            RoomCarver.carveAroundFirstPlayer(server);
+            BlockPos carved = RoomCarver.carveAroundFirstPlayer(server);
+            ClientWait.lightSettled(context, server, 1, carved.getX(), carved.getZ(), RoomCarver.ARRIVAL_RADIUS);
             ScannerHudTest.rideWithGoldAhead(context, server, 1);
             context.waitTicks(TRANSMISSION_TICKS);
             screenshot(context, "scanner-layer-1");
@@ -62,12 +64,14 @@ public class ScannerHudScenario extends EvidenceScenario {
             ScannerHudTest.goToLayer(server, 2);
             ClientWait.until(context, "the client in layer 2", client -> TestLayers.clientIsIn(client, 2));
             context.waitTicks(40);
-            RoomCarver.carveAroundFirstPlayer(server);
+            BlockPos carvedAgain = RoomCarver.carveAroundFirstPlayer(server);
+            ClientWait.lightSettled(
+                    context, server, 2, carvedAgain.getX(), carvedAgain.getZ(), RoomCarver.ARRIVAL_RADIUS);
             ScannerHudTest.rideWithGoldAhead(context, server, 1);
             context.waitTicks(TRANSMISSION_TICKS);
             screenshot(context, "scanner-layer-2");
             frames(context);
-            addOre(context, server, -12, -20);
+            addOre(context, server, -6, -7);
 
             // #300: lava in the rock below. A tier 1 scanner draws it as open space; a tier 2 scanner marks it in its
             // own colour.
@@ -105,10 +109,10 @@ public class ScannerHudScenario extends EvidenceScenario {
 
     /** Diamond, then two iron, appear in the map a few ticks after they are placed. */
     private void addOre(ClientGameTestContext context, TestServerContext server, int diamondUp, int ironUp) {
-        ScannerHudTest.placeBesidePod(server, -9, diamondUp, Blocks.DIAMOND_ORE);
+        ScannerHudTest.placeBesidePod(server, -5, diamondUp, Blocks.DIAMOND_ORE);
         frames(context);
-        ScannerHudTest.placeBesidePod(server, 12, ironUp, Blocks.IRON_ORE);
-        ScannerHudTest.placeBesidePod(server, 13, ironUp, Blocks.IRON_ORE);
+        ScannerHudTest.placeBesidePod(server, 4, ironUp, Blocks.IRON_ORE);
+        ScannerHudTest.placeBesidePod(server, 5, ironUp, Blocks.IRON_ORE);
         frames(context);
     }
 
@@ -124,7 +128,7 @@ public class ScannerHudScenario extends EvidenceScenario {
             Blocks.EMERALD_ORE
         };
         for (int i = 0; i < 12; i++) {
-            ScannerHudTest.placeBesidePod(server, -10 + (i * 5) % 7, -6 - i / 3, vein[i % vein.length]);
+            ScannerHudTest.placeBesidePod(server, -5 + (i * 5) % 7, -4 - i / 3, vein[i % vein.length]);
         }
         frames(context);
     }

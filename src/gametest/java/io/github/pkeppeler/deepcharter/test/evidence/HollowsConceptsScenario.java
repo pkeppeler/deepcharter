@@ -168,9 +168,8 @@ public class HollowsConceptsScenario extends EvidenceScenario {
                 .create()) {
             awaitWorld(context);
             EvidenceWorld.pin(context, singleplayer);
-            // The sky at its darkest, though it is hidden: the clock also sets the fog colour where a cavern runs past
-            // what
-            // the client has drawn, and at the pinned dusk that is salmon.
+            // The sky at its darkest, though it is hidden: the clock also sets the fog colour where a cavern
+            // runs past what the client has drawn, and at the pinned dusk that is salmon.
             EvidenceWorld.skyPhase(context, singleplayer, EvidenceWorld.SKY_DARKEST);
             TestServerContext server = singleplayer.getServer();
             server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SPECTATOR));

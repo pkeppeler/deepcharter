@@ -21,20 +21,39 @@ public final class PodRegistry {
     /** How far a rider hangs below its seat (the player's vehicle attachment), so a seat this high puts its rider's feet on the pod's floor. */
     private static final double SEAT_HEIGHT = 0.6;
 
-    /** Seats are Java, not look data, because the server places passengers and a dedicated server has no models. Offsets: {@code PodSeatsClientTest} and ADR 0040. */
-    private static final List<Vec3> MOLE_SEATS = List.of(new Vec3(0, SEAT_HEIGHT, -5 / 16.0));
+    /**
+     * A seated rider's feet, in model pixels up: its hips, 11.25 higher, rest on the cab's floor (#1683). The same as
+     * {@code SEAT_FEET} in {@code tools/pod_concepts.py}, which places the seat bones.
+     */
+    private static final double SEAT_FEET = 2.5;
 
-    private static final List<Vec3> PROSPECTOR_SEATS =
-            List.of(new Vec3(0, SEAT_HEIGHT, -3.5 / 16.0), new Vec3(0, SEAT_HEIGHT, -14.5 / 16.0));
+    /**
+     * Seats are Java, not look data, because the server places passengers and a dedicated server has no models. Each
+     * one is the {@code seat_*} bone of the chassis model, in blocks: the rider's feet sit at the bone's pivot,
+     * {@link #SEAT_FEET} up, so its hips rest on the cab's floor, and far enough back that its legs end under the dash.
+     * {@code PodSeatsClientTest} holds the two together; ADR 0040 and ADR 0127.
+     */
+    private static final List<Vec3> MOLE_SEATS = List.of(seat(0, 9));
+
+    /** The pilot on the left and the navigator on the right, side by side in one wide cab (#1684). */
+    private static final List<Vec3> PROSPECTOR_SEATS = List.of(seat(7.5, 10), seat(-7.5, 10));
+
+    /** The tug's one pilot sits on its middle line, six pixels back, in an open tub (#1627). */
+    private static final List<Vec3> TUG_SEATS = List.of(seat(0, 6));
 
     // The rider sits inside the cab. Updates every tick because pods move fast.
     public static final EntityType<PodEntity> POD = register(id("pod"), Chassis.MOLE, MOLE_SEATS);
-    // The pilot sits ahead of the navigator, in tandem.
+    // The pilot and the navigator sit side by side.
     public static final EntityType<PodEntity> PROSPECTOR =
             register(id("prospector"), Chassis.PROSPECTOR, PROSPECTOR_SEATS);
+    // One pilot, no drill: bought at the hangar console to tow a wreck home (#1627).
+    public static final EntityType<PodEntity> TUG = register(id("rescue_tug"), Chassis.TUG, TUG_SEATS);
 
-    /** Used on a pod, it fits a tow cable from the pod the player rides, or takes one off (see {@link PodTowing}). */
-    public static final Item TOW_CABLE = item("tow_cable");
+    /**
+     * Used on one pod and then another by a person on foot, it hooks the first to tow the second; used on a towed pod
+     * it takes the cable off (see {@link PodTowing}).
+     */
+    public static final Item TOW_CABLE = towCable();
 
     private PodRegistry() {}
 
@@ -90,17 +109,25 @@ public final class PodRegistry {
         throw new IllegalArgumentException("no pod entity type for the chassis " + chassis.id());
     }
 
+    /**
+     * The seat whose bone pivot is at {@code x} and {@code z} pixels in the model, which faces -z: a passenger
+     * attachment, in blocks, facing +z.
+     */
+    private static Vec3 seat(double x, double z) {
+        return new Vec3(x / 16, SEAT_FEET / 16 + SEAT_HEIGHT, -z / 16);
+    }
+
     private static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
     }
 
-    private static Item item(String path) {
+    private static Item towCable() {
         ResourceKey<Item> key =
-                ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
+                ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable"));
         return Registry.register(
                 BuiltInRegistries.ITEM,
                 key,
-                new Item(new Item.Properties().setId(key).stacksTo(1)));
+                new TowCableItem(new Item.Properties().setId(key).stacksTo(1)));
     }
 
     public static void register() {

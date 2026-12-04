@@ -7,7 +7,8 @@ Usage: tools/layer_concepts/make.py [--check]
        tools/py tools/textures/texgen.py --variant layer_grain   (and layer_form_1, _2, _3): draws a test pack's textures
 
   - the shipped rock of layers 1 to 3, the user's pick of round 2 (Grain): the texgen recipes tools/textures/recipes/layer_rock.json, and the
-    blockstates, models and item definitions of its blocks in the mod's assets: packed shale and green shale and their rubble, cubes; layer 3's
+    blockstates, models and item definitions of its blocks in the mod's assets: packed shale and green shale and their rubble, cubes, and the hardpan
+    and black shale of layer 1's strata (#1277), cubes too; layer 3's
     columnar basalt, round 1's hexagonal columns in Grain, which line the faces open to its caverns, and the dark basalt core between them (#504)
   - the lava of every layer, minecraft:block/lava_still and lava_flow, animated, under the mod's assets/minecraft (the one block texture of vanilla
     that the mod redraws)
@@ -98,6 +99,8 @@ LAYER_3_STEMS = ("lc_rock_3", "lc_rubble_3")
 # Layer 3's own blocks (#972): the columns that line its caverns, and the dark core between them (#504).
 COLUMNS = "columnar_basalt"
 CORE = "basalt_core"
+# The texture of the core inside a column, the core block's first look in basalt's own ramp (#1551 made the core block's textures grey).
+COLUMN_CORE = "columnar_basalt_core"
 # The warm tint of layer 3's own rock (#1147, call 8): the shipped recipes, drawn by texgen in its variant's palette into a test pack.
 WARM_RECIPES = ROOT / "tools/textures/variants/basalt_warm/recipes/layers.json"
 WARM_PACK = ROOT / "src/gametest/resources/resourcepacks/basalt_warm"
@@ -122,6 +125,22 @@ CRUST_SEED = 61
 # mottles both did, so these are the seeds the user saw and picked).
 SHARED_NOISE = {(1, False): 90100, (1, True): 90107, (2, False): 90200, (2, True): 93207, (3, False): 91300, (3, True): 95307}
 
+# The rock of layers 1 to 3 is drawn in one neutral grey ramp and tinted at render time (#1551): layer 1's packed shale, hardpan and black shale,
+# layer 2's green shale and layer 3's basalt core multiply it by RockTint's colour for their depth, so each zone has its colour and the rock gives
+# way from one to the next with no block between. The ramp's middle shade times a rock's home tint is that rock's old middle shade (palette.json,
+# claim_grey). Layer 3's columns keep their own ramp: only the core behind them is tinted.
+CLAIM_GREY = "claim_grey"
+
+# The strata of layer 1 (#1277): each zone of The Claim has a rock of its own, so a descent reads as progress in the wall and on the
+# scanner. Stone Benches keeps the packed shale; over it lies the pale, warm hardpan of Topsoil Claims and under it the cold black shale
+# of Deep Claim, which leads on to layer 2's grey-green. Each is layer 1's Grain in a ramp of its own, as many variants and ends as the
+# packed shale. By block: its ramp, the shared noise of its sides and of its ends (the first seeds from 91100 and 91300 that tile), and
+# the first seed of its variants.
+# The tint (0xRRGGBB) that gives each tinted rock its home colour from the grey ramp: its old middle shade over the ramp's, as RockTint.java has
+# it (test_layer_concepts holds the two equal). The scanner and the item model use the same numbers.
+HOME_TINT = {"packed_shale": 0xD2805A, "hardpan": 0xC7EA68, "black_shale": 0x9FAFD4, "green_shale": 0x69937C, "basalt_core": 0x6E84B1}
+STRATA = {"hardpan": (CLAIM_GREY, 91101, 91102, 1100), "black_shale": (CLAIM_GREY, 91300, 91302, 1300)}
+
 
 def stems(layer: int) -> tuple[str, str]:
     """The name of the rock and of the rubble of a layer, the stem of its textures and models."""
@@ -132,16 +151,27 @@ def rock_grids(layer: int) -> dict[str, art.Grid]:
     """Every tiling texture of the rock of one layer, by name: the rock and its end, the rubble and its end."""
     rock, rubble = stems(layer)
     shades, mid = SHADES[layer], MID[layer]
+    rock_shades = art.ramp(CLAIM_GREY, 6) if layer in SHIPPED_LAYERS else shades
     side, end = SHARED_NOISE[layer, False], SHARED_NOISE[layer, True]
     seed = 100 * layer
     out: dict[str, art.Grid] = {}
     for i in range(ROCK_VARIANTS[layer]):
-        out[f"{rock}_{i}"] = fitted(lambda s: art.grained(shades, s, mid, side), seed + i)
+        out[f"{rock}_{i}"] = fitted(lambda s: art.grained(rock_shades, s, mid, side), seed + i)
     for j in range(END_VARIANTS):
-        out[f"{rock}_end_{j}"] = fitted(lambda s: art.grained(shades, s, mid, end), seed + 15 + j)
+        out[f"{rock}_end_{j}"] = fitted(lambda s: art.grained(rock_shades, s, mid, end), seed + 15 + j)
     for i in range(RUBBLE_VARIANTS):
         out[f"{rubble}_{i}"] = fitted(lambda s: art.shards(shades, s), seed + 20 + i, seams.MAX_RUBBLE_INSIDE)
     out[f"{rubble}_end"] = fitted(lambda s: art.shards(shades, s), seed + 22, seams.MAX_RUBBLE_INSIDE)
+    return out
+
+
+def stratum_grids(block: str) -> dict[str, art.Grid]:
+    """Every tiling texture of one stratum of layer 1, by name: its sides and its ends."""
+    ramp, side, end, seed = STRATA[block]
+    shades, mid = art.ramp(ramp, 6), MID[1]
+    out = {f"{block}_{i}": fitted(lambda s: art.grained(shades, s, mid, side), seed + i) for i in range(ROCK_VARIANTS[1])}
+    for j in range(END_VARIANTS):
+        out[f"{block}_end_{j}"] = fitted(lambda s: art.grained(shades, s, mid, end), seed + 15 + j)
     return out
 
 
@@ -205,14 +235,17 @@ def column_grids() -> dict[str, art.Grid]:
     many sides and ends as a rock of layers 1 and 2 has, so an ore has the same number of looks in it (overlays.json). Core 0 is the pack's."""
     rock, _ = LAYER_3_STEMS
     columns = {name.replace(rock, COLUMNS): grid for name, grid in rock_grids(3).items() if name.startswith(rock)}
-    core = {f"{CORE}_{i}": art.core(SHADES[3], CORE_SEED + i) for i in range(ROCK_VARIANTS[1])}
-    ends = {f"{CORE}_end_{j}": art.core(SHADES[3], CORE_SEED + ROCK_VARIANTS[1] + j) for j in range(END_VARIANTS)}
-    return columns | core | ends
+    grey = art.ramp(CLAIM_GREY, 6)
+    core = {f"{CORE}_{i}": art.core(grey, CORE_SEED + i) for i in range(ROCK_VARIANTS[1])}
+    ends = {f"{CORE}_end_{j}": art.core(grey, CORE_SEED + ROCK_VARIANTS[1] + j) for j in range(END_VARIANTS)}
+    # The columns' own core, in basalt's ramp: the core block is grey and tinted by depth, and a column is not.
+    return columns | core | ends | {COLUMN_CORE: art.core(SHADES[3], CORE_SEED)}
 
 
 def shipped_recipes() -> dict[str, dict]:
     """The texgen recipes of the mod's rock of layers 1 to 3, by key (block/<name>): tools/textures/recipes/layer_rock.json."""
     grids = {name: grid for layer in SHIPPED_LAYERS for name, grid in rock_grids(layer).items()} | column_grids()
+    grids |= {name: grid for block in STRATA for name, grid in stratum_grids(block).items()}
     return {f"block/{name}": art.recipe(grid) for name, grid in grids.items()}
 
 
@@ -229,7 +262,8 @@ def textures(pack: str) -> dict[str, dict]:
 def shipped_models(layer: int) -> dict[str, dict]:
     """The models of the mod's rock and rubble of a layer, by name: plain cubes, each texture with the end texture of the next of its few."""
     rock, rubble = BLOCKS[layer]
-    out = {f"{rock}_{i}": shapes.cube(f"{rock}_{i}", f"{rock}_end_{i % END_VARIANTS}") for i in range(ROCK_VARIANTS[layer])}
+    out = {f"{rock}_{i}": shapes.cube(f"{rock}_{i}", f"{rock}_end_{i % END_VARIANTS}", tinted=rock in HOME_TINT)
+           for i in range(ROCK_VARIANTS[layer])}
     return out | {f"{rubble}_{i}": shapes.cube(f"{rubble}_{i}", f"{rubble}_end") for i in range(RUBBLE_VARIANTS)}
 
 
@@ -238,9 +272,9 @@ def column_models() -> dict[str, dict]:
     out = {}
     for i in range(ROCK_VARIANTS[3]):
         m = shapes.prism(i)
-        m.textures = shapes.rock_textures(f"{COLUMNS}_{i}", f"{COLUMNS}_end_{i % END_VARIANTS}", f"{CORE}_0")
+        m.textures = shapes.rock_textures(f"{COLUMNS}_{i}", f"{COLUMNS}_end_{i % END_VARIANTS}", COLUMN_CORE)
         out[f"{COLUMNS}_{i}"] = m.json(f"layer 3 {COLUMNS} {i}")
-    return out | {f"{CORE}_{i}": shapes.cube(f"{CORE}_{i}", f"{CORE}_end_{i % END_VARIANTS}") for i in range(ROCK_VARIANTS[1])}
+    return out | {f"{CORE}_{i}": shapes.cube(f"{CORE}_{i}", f"{CORE}_end_{i % END_VARIANTS}", tinted=True) for i in range(ROCK_VARIANTS[1])}
 
 
 def grain_models() -> dict[str, dict]:
@@ -294,11 +328,34 @@ def blockstates(pack: str, models: dict[str, dict]) -> dict[str, dict]:
     }
 
 
+def item_model(block: str, model: str) -> dict:
+    """The item definition's model of a block: a tinted rock's item carries its home tint, as the block does where no depth tells (RockTint)."""
+    body: dict = {"type": "minecraft:model", "model": shapes.model_id(model)}
+    if block in HOME_TINT:
+        body["tints"] = [{"type": "minecraft:constant", "value": HOME_TINT[block]}]
+    return body
+
+
+def map_icons() -> dict[Path, bytes]:
+    """The feature map icons of the tinted rock (#1551): the first texture of each rock times its home tint, since the rock's own textures are
+    neutral grey. One PNG each, under textures/map/."""
+    grids = rock_grids(1) | rock_grids(2) | column_grids() | {name: grid for block in STRATA for name, grid in stratum_grids(block).items()}
+    out: dict[Path, bytes] = {}
+    for block, tint in HOME_TINT.items():
+        grey = image(grids[f"{block}_0"])
+        pixels = bytearray(grey.pixels)
+        for at in range(0, len(pixels), 4):
+            for channel in range(3):
+                pixels[at + channel] = round(pixels[at + channel] * ((tint >> (16 - 8 * channel)) & 0xFF) / 255)
+        out[MOD_ASSETS / f"deepcharter/textures/map/{block}_tinted.png"] = pngio.encode(pngio.Rgba(grey.width, grey.height, bytes(pixels)))
+    return out
+
+
 def shipped_files() -> dict[Path, bytes]:
     """The files of the mod's rock blocks of layers 1 to 3 under src/main: the recipes of their textures, and each block's blockstate (a plain cube,
     never turned or mirrored: see the model guard; layer 3's columns are hexagons, turned about the vertical as the Grain pack turns them), its
     models and its item."""
-    files = {SHIPPED_RECIPES: _json({"recipes": shipped_recipes()})}
+    files = {SHIPPED_RECIPES: _json({"recipes": shipped_recipes()}), **map_icons()}
     for layer in SHIPPED_LAYERS:
         models = shipped_models(layer)
         for name, body in models.items():
@@ -306,7 +363,15 @@ def shipped_files() -> dict[Path, bytes]:
         for block in BLOCKS[layer]:
             names = [n for n in models if re.fullmatch(rf"{block}_\d", n)]
             files[MOD_ASSETS / f"deepcharter/blockstates/{block}.json"] = _json({"variants": {"": shapes.variants(names, (0,))}})
-            files[MOD_ASSETS / f"deepcharter/items/{block}.json"] = _json({"model": {"type": "minecraft:model", "model": shapes.model_id(f"{block}_0")}})
+            files[MOD_ASSETS / f"deepcharter/items/{block}.json"] = _json({"model": item_model(block, f"{block}_0")})
+    for block in STRATA:
+        names = [f"{block}_{i}" for i in range(ROCK_VARIANTS[1])]
+        for i, name in enumerate(names):
+            files[MOD_ASSETS / f"deepcharter/models/block/{name}.json"] = _json(
+                shapes.cube(name, f"{block}_end_{i % END_VARIANTS}", tinted=True))
+        files[MOD_ASSETS / f"deepcharter/blockstates/{block}.json"] = _json({"variants": {"": shapes.variants(names, (0,))}})
+        files[MOD_ASSETS / f"deepcharter/items/{block}.json"] = _json({"model": item_model(block, names[0])})
+    files[MOD_ASSETS / "deepcharter/models/block/tinted_cube_column.json"] = _json(shapes.tinted_cube_column())
     models = column_models()
     for name, body in models.items():
         files[MOD_ASSETS / f"deepcharter/models/block/{name}.json"] = _json(body)
@@ -315,7 +380,7 @@ def shipped_files() -> dict[Path, bytes]:
     cores = [n for n in models if n.startswith(f"{CORE}_")]
     files[MOD_ASSETS / f"deepcharter/blockstates/{CORE}.json"] = _json({"variants": {"": shapes.variants(cores, (0,))}})
     for block, model in ((COLUMNS, columns[0]), (CORE, cores[0])):
-        files[MOD_ASSETS / f"deepcharter/items/{block}.json"] = _json({"model": {"type": "minecraft:model", "model": shapes.model_id(model)}})
+        files[MOD_ASSETS / f"deepcharter/items/{block}.json"] = _json({"model": item_model(block, model)})
     return files
 
 
@@ -460,7 +525,7 @@ def problems(files: dict[Path, bytes], structures: dict[Path, bytes]) -> list[st
         for path in sorted(list(assets.glob("*/models/block/*.json")) + list(assets.glob("*/blockstates/*.json"))):
             if path not in made:
                 out.append(f"{path.relative_to(ROOT)}: no source makes it")
-    for block in (*(name for pair in BLOCKS.values() for name in pair), COLUMNS, CORE):
+    for block in (*(name for pair in BLOCKS.values() for name in pair), *STRATA, COLUMNS, CORE):
         for path in sorted([*MOD_ASSETS.glob(f"deepcharter/*/{block}*.json"), *MOD_ASSETS.glob(f"deepcharter/models/block/{block}_*.json")]):
             if path not in files:
                 out.append(f"{path.relative_to(ROOT)}: no source makes it")

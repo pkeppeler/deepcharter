@@ -3,9 +3,22 @@
   "package": "io.github.pkeppeler.deepcharter.layer.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ChunkMapMixin",
+    "ChunkTaskPriorityQueueMixin",
+    "EntitySeamAccess",
     "EnvironmentAttributeSystemBuilderMixin",
     "EnvironmentAttributeSystemInvoker",
-    "PlayerChunkSenderMixin"
+    "NoiseBasedChunkGeneratorMixin",
+    "BlockStateBaseMixin",
+    "PlayerChunkSenderMixin",
+    "ServerChunkCacheMixin",
+    "ServerPlayerGameModeMixin",
+    "ServerPlayerSeamAccess",
+    "TrackedEntityMixin",
+    "RepairItemRecipeMixin",
+    "AnvilMenuMixin",
+    "ItemCombinerMenuAccess",
+    "GrindstoneMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1

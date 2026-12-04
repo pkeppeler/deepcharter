@@ -5,13 +5,12 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.QuestMapTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
-import io.github.pkeppeler.deepcharter.client.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
 import io.github.pkeppeler.deepcharter.client.layer.BreachHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
-import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.pod.SeatedHotbar;
 import io.github.pkeppeler.deepcharter.client.pod.SonarHud;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
@@ -25,6 +24,8 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
+import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
@@ -36,6 +37,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -85,8 +87,8 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
 
     static final String SHORT_STEP = "Reach the Deep Claim.";
     static final String LONG_STEP =
-            "Carry the whole of a very long instruction through the hatch, past the second sump pump and "
-                    + "the old tally board, down three ladders to the Company's first fuel depot, and sign for every barrel.";
+            "Carry the whole of a very long instruction through the hatch, past the second sump pump and the old tally"
+                    + " board, down three ladders to the Company's first fuel depot, and sign for every barrel.";
     private static final String CHARTER = "Toast Charter";
 
     @Override
@@ -126,8 +128,6 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     private static void seatThePilot(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
             ServerLevel one = TestLayers.level(server, 1);
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.setGameMode(GameType.SURVIVAL);
             RoomCarver.carve(
                     one,
                     -ROOM_RADIUS,
@@ -137,7 +137,18 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                     -ROOM_RADIUS,
                     ROOM_RADIUS,
                     Blocks.AIR);
+        });
+        ClientWait.lightSettled(context, singleplayer.getServer(), 1, 0, 0, ROOM_RADIUS);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerLevel one = TestLayers.level(server, 1);
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.SURVIVAL);
             player.teleportTo(one, 0.5, FEET_Y, 0.5, Set.of(), 0f, 0f, true);
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
+        singleplayer.getServer().runOnServer(server -> {
+            ServerLevel one = TestLayers.level(server, 1);
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity pod = TestEntities.create(PodRegistry.POD, one);
             pod.setPos(0.5, FEET_Y, 0.5);
             pod.setNoGravity(true);
@@ -220,6 +231,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                                     toast[0].width(),
                                     toast[0].height(),
                                     HudKeepClear.rects(client, width, height))
+                            .map(StepToast.Placement::slip)
                             .map(StepToastClearOfHudClientTest::box)
                             .equals(Optional.of(slip)),
                     "the popup is where StepToast.place puts it, not somewhere the toast manager moved it");
@@ -279,19 +291,21 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     private static void expectTheSlipIsClearOfATransmission(ClientGameTestContext context) {
-        context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
-                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), CHARTER, "Director")));
-        ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
-        context.runOnClient(client -> {
-            for (int[] gui : COCKPIT_GUIS) {
-                Map<String, Box> hud = critical(client, gui[0], gui[1]);
-                require(
-                        hud.containsKey("transmission"),
-                        "the transmission is among the HUD on " + gui[0] + " x " + gui[1]);
-                requireClearOrNowhere(client, gui, SHORT_STEP, hud, false);
-            }
-            TransmissionOverlay.reset();
-        });
+        try (var _ = QuietTransmissions.shown()) {
+            context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
+                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), CHARTER, "Director")));
+            ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
+            context.runOnClient(client -> {
+                for (int[] gui : COCKPIT_GUIS) {
+                    Map<String, Box> hud = critical(client, gui[0], gui[1]);
+                    require(
+                            hud.containsKey("transmission"),
+                            "the transmission is among the HUD on " + gui[0] + " x " + gui[1]);
+                    requireClearOrNowhere(client, gui, SHORT_STEP, hud, false);
+                }
+                TransmissionOverlay.reset();
+            });
+        }
     }
 
     private static void expectTheSlipIsClearOnFoot(ClientGameTestContext context) {
@@ -310,14 +324,15 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
 
     /**
      * The popup of {@code step} on {@code gui}: where {@link StepToast#place} puts it against the HUD's own rectangles, and that it is
-     * clear of {@code hud}, worked out here. Where it finds no place, that every place in the left column is under some part of the
-     * HUD. {@code placed} says it must find one.
+     * clear of {@code hud}, worked out here. Where it finds no place, that every place in the left and in the right column is under some
+     * part of the HUD. {@code placed} says it must find one.
      */
     static void requireClearOrNowhere(Minecraft client, int[] gui, String step, Map<String, Box> hud, boolean placed) {
         StepToast toast = StepToast.of(Component.literal(step));
         String when = "'" + step.substring(0, Math.min(24, step.length())) + "' on " + gui[0] + " x " + gui[1];
         Optional<Box> slip = StepToast.place(
                         gui[0], gui[1], toast.width(), toast.height(), HudKeepClear.rects(client, gui[0], gui[1]))
+                .map(StepToast.Placement::slip)
                 .map(StepToastClearOfHudClientTest::box);
         if (slip.isPresent()) {
             requireClear("the step popup " + when, slip.get(), hud);
@@ -325,11 +340,13 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
         }
         require(!placed, "the step popup " + when + " finds a place");
         int margin = QuestMapTuning.current().toastMargin();
-        for (int y = margin; y + toast.height() <= gui[1] - margin; y++) {
-            Box candidate = new Box(margin, y, toast.width(), toast.height());
-            require(
-                    hud.values().stream().anyMatch(part -> ClientChecks.overlaps(candidate, part)),
-                    "the step popup " + when + " found no place, but " + candidate + " is clear of the HUD");
+        for (int x : new int[] {margin, gui[0] - margin - toast.width()}) {
+            for (int y = margin; y + toast.height() <= gui[1] - margin; y++) {
+                Box candidate = new Box(x, y, toast.width(), toast.height());
+                require(
+                        hud.values().stream().anyMatch(part -> ClientChecks.overlaps(candidate, part)),
+                        "the step popup " + when + " found no place, but " + candidate + " is clear of the HUD");
+            }
         }
     }
 
@@ -375,7 +392,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
 
     /**
      * Every part of the HUD that is up for the local player on a GUI {@code width} x {@code height}, from the theme and the HUD's
-     * public figures: in the cockpit the ribbon, each gauge, the lamps, the scanner window and bezel and the readout plate; without
+     * public figures: in the cockpit the ribbon, each gauge, the lamps, the scanner window and bezel, the readout plate and vanilla's hotbar; without
      * it the plain pod readout and scanner panel; the altimeter, the account line and a transmission wherever they are drawn. The
      * navigator's sonar scope is the one part read from {@link HudKeepClear}: its layout is private to the HUD, so
      * {@link StepToastClearOfSonarClientTest} checks that rectangle against what the scope draws.
@@ -389,6 +406,9 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
         if (seated.isPresent()) {
             Layout ribbon = seated.get();
             hud.put("cockpit ribbon", box(ribbon.band(), width, height));
+            // Vanilla's hotbar, which a seated pilot keeps (#1457): 182 x 22 at the bottom centre, its selection frame
+            // a pixel round it.
+            hud.put("hotbar", new Box(width / 2 - 92, height - 23, 184, 23));
             hud.put("fuel gauge", box(ribbon.fuel().area(), width, height));
             hud.put("hull gauge", box(ribbon.hull().area(), width, height));
             hud.put("cargo gauge", box(ribbon.cargo().area(), width, height));
@@ -402,13 +422,14 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
             if (CockpitHud.showsReadout(client, width, height)) {
                 PodEntity pod = (PodEntity) Objects.requireNonNull(player.getVehicle(), "the pilot is in a pod");
                 var look = CockpitLook.current();
-                var rows = CockpitHud.fitting(
-                        CockpitHud.rows(
-                                pod,
-                                CockpitReading.of(pod, CockpitHud.heat()),
-                                look,
-                                PodStatusHud.readout(player, pod)),
-                        CockpitHud.roomForRows(font, ribbon, look, height));
+                var rows = CockpitHud.plateRows(
+                        font,
+                        ribbon,
+                        look,
+                        CockpitHud.rows(pod, look, PodStatusHud.readout(player, pod)),
+                        SeatedHotbar.slots(client, width, height),
+                        width,
+                        height);
                 var plate = CockpitHud.plateBox(font, ribbon, look, rows, width, height);
                 hud.put("readout plate", new Box(plate.left(), plate.top(), plate.width(), plate.height()));
             }
@@ -444,24 +465,22 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
             hud.put("sonar scope", sonarScope(client, width, height));
         }
         if (seated.isEmpty()) {
-            Component reading = Altimeter.reading(level, player.getBlockY());
+            CockpitLook.Digits digits = CockpitLook.current().digits();
+            int readingWidth = PixelDigits.width(
+                    Altimeter.reading(level, player.getBlockY()).getString(), digits);
             hud.put(
                     "altimeter",
                     new Box(
-                            (width - font.width(reading)) / 2,
+                            (width - readingWidth) / 2,
                             HudLook.current().altimeterMargin(),
-                            font.width(reading),
-                            font.lineHeight));
+                            readingWidth,
+                            digits.height()));
         }
         Optional<Component> account = AccountHud.text();
-        if (account.isPresent() && !CockpitHud.showsReadout(client, width, height)) {
-            hud.put(
-                    "account line",
-                    new Box(
-                            HudLook.current().accountMargin(),
-                            (int) (height * HudLook.current().accountY()),
-                            font.width(account.get()),
-                            font.lineHeight));
+        // On foot and seated alike (#1642).
+        if (account.isPresent()) {
+            HudKeepClear.Rect line = AccountHud.box(font, account.get(), height);
+            hud.put("account line", new Box(line.x(), line.y(), line.width(), line.height()));
         }
         BlockReadoutHud.shown().ifPresent(readout -> {
             ReadoutLook look = ReadoutLook.current();
@@ -471,13 +490,14 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                 widest = Math.max(widest, font.width(readout.hint().get()));
             }
             double scale = look.scale();
+            int boxHeight = (int) Math.ceil((lines * font.lineHeight + (lines - 1) * look.lineGap()) * scale);
             hud.put(
                     "block readout",
                     new Box(
                             (width - (int) Math.ceil(widest * scale)) / 2,
-                            height / 2 + look.offsetY(),
+                            look.blockTop(height, font.lineHeight),
                             (int) Math.ceil(widest * scale),
-                            (int) Math.ceil((lines * font.lineHeight + (lines - 1) * look.lineGap()) * scale)));
+                            boxHeight));
         });
         if (TransmissionOverlay.active()) {
             TransmissionLook look = TransmissionLook.current();
@@ -490,7 +510,8 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                             Style.EMPTY)
                     .size();
             int step = font.lineHeight + crt.lineSpacing();
-            int panelHeight = 2 * crt.padding() + step + look.headerGap() + lines * step;
+            // The text's lines and one more for the comms log hint under them (#1615), as TransmissionHud sizes it.
+            int panelHeight = 2 * crt.padding() + step + look.headerGap() + (lines + 1) * step;
             int top = Math.max(look.screenMargin(), Math.round(height * (float) look.centerY() - panelHeight / 2f));
             hud.put("transmission", new Box((width - panelWidth) / 2, top, panelWidth, panelHeight));
         }
@@ -511,7 +532,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
         return new Box(decal.left(width), decal.top(height), decal.width(), decal.height());
     }
 
-    private static Box box(HudKeepClear.Rect rect) {
+    static Box box(HudKeepClear.Rect rect) {
         return new Box(rect.x(), rect.y(), rect.width(), rect.height());
     }
 }

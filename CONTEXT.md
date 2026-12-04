@@ -71,6 +71,10 @@ _Avoid_: void, empty space
 The boundary between two stacked dimensions on the depth axis, such as the campaign world and the first deep dimension, or the join to the uncharted worlds. It is a storage boundary, not a layer boundary: it can fall mid-layer, or coincide with a layer boundary and carry its crust, the seam crust (grained). How seamless it must be is open.
 _Avoid_: portal, loading screen, dimension seam
 
+**Arrival area**:
+The radius-4 patch of the next dimension that the server loads under a vehicle approaching a seam, before it crosses. It is held by a timed `deepcharter:seam_arrival` ticket and lapses on its own once the approach ends.
+_Avoid_: arrival pocket (the pocket is the carved air the fallback crossing lands in)
+
 **Grained crust**:
 A crust with a vertical grain that flexes on a slow pulse. Its rules are in the SPEC. Working name.
 _Avoid_: no-build zone
@@ -94,6 +98,10 @@ _Avoid_: sub-layer
 **Breach**:
 The soft crust at a layer boundary, also called the breach crust. Any drill can pass, at a heavy cost. Crossing is a story event. A seam is not a breach.
 _Avoid_: barrier, wall, gate
+
+**Densestone**:
+The block in the layers that a plain drill refuses and no hand tool breaks; a charge or the best drill clears it. Its block id stays `deepcharter:company_rock` and the code keeps the `CompanyRock` names (#1607): renaming the id would need a data fixer for existing worlds (ADR 0059). ADRs before #1607 call it Company Rock.
+_Avoid_: Company Rock, hard rock
 
 **Ramp**:
 The stretch at the top of the first uncharted world, below the finale's seam, where drilling gets exponentially harder.
@@ -154,7 +162,7 @@ The Behemoth parked and unfolded into a small walkable temporary outpost.
 _Avoid_: deploy, camp
 
 **Stranded**:
-A pod that has run out of fuel: powered off and dark until rescued or given a reserve tank.
+A pod that has run out of fuel: powered off and dark until refuelled (a fuel item or a reserve tank) or towed home by a crewmate. Nobody else comes for it.
 _Avoid_: dead, out of fuel
 
 **Wreck**:
@@ -234,7 +242,7 @@ The handbook's view of its Directives: chapter tabs, and for each chapter a flow
 _Avoid_: quest book, tech tree
 
 **Pencil path**:
-A route on the quest map, drawn by earlier miners when a charter finds a Note. It is not a Directive.
+A route on the pencil sheet after the last chapter of the quest map, drawn by earlier miners when a charter finds a Note. It completes when the charter reaches the place the Note points to, and gives nothing but the place. It is not a Directive.
 _Avoid_: side quest, Directive
 
 **Parts catalogue**:
@@ -334,11 +342,11 @@ A transmission repeated once a day by a wreck's beacon, carrying a dead crew's l
 _Avoid_: echo, recording
 
 **Controlling Interest**:
-The deed the final boss offers the charter. Signing it or burning it ends the charter's story.
+The deed the final boss offers the charter. The Director alone can sign it; the whole online crew together can burn it. Either ends the charter's story.
 _Avoid_: contract (means the Employment Contract)
 
 **Renunciation**:
-Throwing the Controlling Interest into the Furnace. The true ending: it kills the final boss and costs the charter its whole account.
+Burning the Controlling Interest in the Furnace, which takes it only when every online charter member lets go together. The true ending: it kills the final boss and costs the charter its whole account.
 _Avoid_: good ending, sacrifice
 
 **Unnumbered Lamp**:

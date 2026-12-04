@@ -2,33 +2,51 @@ package io.github.pkeppeler.deepcharter.scanner;
 
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import java.util.List;
 
 /**
  * Tunables for the scanner feature, read as {@code ScannerTuning.DEFAULT.thing()}.
  *
  * <p>How the minimap looks (its colours, cell size and margin) is the client UI theme's, {@code theme/scanner.json}.
  *
- * @param tierOneArea the area a tier 1 scanner covers (M1's range); higher tiers scale it by their scanner value over tier 1's
- * @param lavaTier the lowest scanner tier that marks lava (the thermal tier); below it lava reads as open space, like air
- * @param lavaMargin how many blocks beyond the edge of the pod's bore the thermal tier looks for lava on either side of the slice's plane. The bore is wider than the one-block plane, so the plane alone misses most of the lava a pod touches (PR 287); the reach is {@link #lavaSpread(Chassis)}
+ * @param areas the area each tier covers, tier 1 first (#1507). Each is fitted to a whole-pixel zoom step of the
+ *     cockpit's 98 by 82 window, so its cells fill the window or overhang it evenly ({@code
+ *     ScannerWindowFillClientTest}): tier 1 at 8 px a cell, tiers 2 and 3 at 2, tiers 4 and 5 at 1
+ * @param lavaTier the lowest scanner tier that marks lava (the thermal tier); below it lava reads as open space, like
+ *     air
+ * @param lavaMargin how many blocks beyond the edge of the pod's bore the thermal tier looks for lava on either side of
+ *     the slice's plane. The bore is wider than the one-block plane, so the plane alone misses most of the lava a pod
+ *     touches (PR 287); the reach is {@link #lavaSpread(Chassis)}
  * @param gasTier the lowest scanner tier that shows gas pockets; below it they read as the rock they look like
  * @param rescanTicks client ticks between rescans
  */
-public record ScannerTuning(ScanArea tierOneArea, int lavaTier, int lavaMargin, int gasTier, int rescanTicks) {
-    public static final ScannerTuning DEFAULT = new ScannerTuning(new ScanArea(24, 8, 32), 2, 1, 3, 5);
+public record ScannerTuning(List<ScanArea> areas, int lavaTier, int lavaMargin, int gasTier, int rescanTicks) {
+    // #1507: tier 1 is 13 blocks across, and each tier above takes the range the tier below it had before. Tier 4 is
+    // the old tier 3 one column and row wider, so it fills the window at 1 px; tier 5 keeps the old tier 4. Measured
+    // in mechanics.md.
+    public static final ScannerTuning DEFAULT = new ScannerTuning(
+            List.of(
+                    new ScanArea(6, 2, 8),
+                    new ScanArea(24, 8, 32),
+                    new ScanArea(36, 12, 48),
+                    new ScanArea(49, 16, 65),
+                    new ScanArea(72, 24, 96)),
+            2,
+            1,
+            3,
+            5);
+
+    public ScannerTuning {
+        areas = List.copyOf(areas);
+        if (areas.size() != ComponentTrack.SCANNER.maxTier()) {
+            throw new IllegalArgumentException("a scanner needs an area for each of its "
+                    + ComponentTrack.SCANNER.maxTier() + " tiers, got " + areas.size());
+        }
+    }
 
     /** The area a scanner of {@code tier} covers; tier 0 is no scanner and has none, so it throws. */
     public ScanArea area(int tier) {
-        ComponentTrack track = ComponentTrack.SCANNER;
-        if (tier < 1 || tier > track.maxTier()) {
-            throw new IllegalArgumentException("a scanner has tiers 1 to " + track.maxTier() + ", got " + tier);
-        }
-        float scale = UpgradeTuning.DEFAULT.value(track, tier) / UpgradeTuning.DEFAULT.value(track, 1);
-        return new ScanArea(
-                Math.round(tierOneArea.halfWidth() * scale),
-                Math.round(tierOneArea.up() * scale),
-                Math.round(tierOneArea.down() * scale));
+        return areas.get(ComponentTrack.SCANNER.requirePartTier(tier) - 1);
     }
 
     /**

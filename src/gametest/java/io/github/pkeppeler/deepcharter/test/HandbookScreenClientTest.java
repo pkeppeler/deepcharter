@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookControls;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookKeys;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookNote;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
@@ -58,8 +59,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "no_such_chapter");
     /** Chapters 1 to 4 of the synthetic handbook, each with two directives named {@code d<chapter>_<n>}. */
     private static final int CHAPTERS = 4;
-    /** Cover, slip, letter, and two contents pages: four chapters at three entries a page. */
-    private static final int FRONT_PAGES = 5;
+    /** Cover, slip, letter, two contents pages (four chapters at three entries a page) and the controls pages. */
+    private static final int FRONT_PAGES = 5 + HandbookControls.sheets();
 
     private static final int SPEC_CHAPTERS = 9;
     /** A window so small that the sheet is at its minimum size. */
@@ -78,6 +79,7 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
         everythingDoneLeavesNothingClassified();
         pagesAreBoundInOrderWithVisibilityOnTheChapters();
         textPagesComeBeforeTheirChapterAndOnlyForFullChapters();
+        aChaptersControlsPageFollowsItsTextOnlyWhenFull();
         contentsPointAtTheFirstPageOfAChapter(context);
         viewingATextPageReportsItsChapterOnce(context);
         viewingOnlyFullChaptersMarksThemReadOnce(context);
@@ -218,6 +220,9 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                 pages.get(3) instanceof HandbookPage.Contents && pages.get(4) instanceof HandbookPage.Contents,
                 "the contents come next, over two pages");
         require(
+                pages.subList(5, FRONT_PAGES).stream().allMatch(HandbookPage.Controls.class::isInstance),
+                "the controls pages follow the contents");
+        require(
                 pages.get(FRONT_PAGES + CHAPTERS) instanceof HandbookPage.Appendix,
                 "the end page comes after the chapters");
         require(
@@ -269,11 +274,16 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, chapter);
     }
 
-    /** A page of a chapter as a short word: {@code text:<id>:<part>} or {@code chapter:<id>:<visibility>}; any other page is its class name. */
+    /**
+     * A page of a chapter as a short word: {@code text:<id>:<part>}, {@code controls:<id>:<part>} or {@code
+     * chapter:<id>:<visibility>}; any other page is its class name.
+     */
     private static String describe(HandbookPage page) {
         return switch (page) {
             case HandbookPage.ChapterText text ->
                 "text:" + text.id().getPath() + ":" + text.part() + "/" + text.parts();
+            case HandbookPage.ChapterControls controls ->
+                "controls:" + controls.id().getPath() + ":" + controls.part() + "/" + controls.parts();
             case HandbookPage.Chapter chapter -> "chapter:" + chapter.id().getPath() + ":" + chapter.visibility();
             default -> page.getClass().getSimpleName();
         };
@@ -315,6 +325,29 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                         .map(page -> ((HandbookPage.ChapterText) page).id())
                         .allMatch(real("welcome")::equals),
                 "with nothing done only the first chapter has text pages");
+    }
+
+    /**
+     * Once meet_the_mole is full, its pages are its text, then its sheets of controls, then its page of directives
+     * (#1414).
+     * While it is a preview no page of controls is bound into any chapter.
+     */
+    private static void aChaptersControlsPageFollowsItsTextOnlyWhenFull() {
+        List<String> full = HandbookPages.of(realChapters(), done(1, 2)).stream()
+                .filter(page -> HandbookPage.chapterNumber(page) == 3)
+                .map(HandbookScreenClientTest::describe)
+                .toList();
+        List<String> expected = List.of(
+                "text:meet_the_mole:1/1",
+                "controls:meet_the_mole:1/3",
+                "controls:meet_the_mole:2/3",
+                "controls:meet_the_mole:3/3",
+                "chapter:meet_the_mole:FULL");
+        require(full.equals(expected), "meet_the_mole's pages should be " + expected + ", got " + full);
+        require(
+                HandbookPages.of(realChapters(), done(1)).stream()
+                        .noneMatch(HandbookPage.ChapterControls.class::isInstance),
+                "a previewed chapter has no controls page");
     }
 
     /** Every contents entry opens the first page of its chapter: the first text page when it has one, else its page of directives. */
@@ -813,7 +846,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
         }
     }
 
-    private static int handbookSlot(Inventory inventory) {
+    /** The hotbar slot of the handbook, or -1. Shared with SeatedTerminalsClientTest. */
+    static int handbookSlot(Inventory inventory) {
         for (int slot = 0; slot < Inventory.getSelectionSize(); slot++) {
             if (HandbookItems.isHandbook(inventory.getItem(slot))) {
                 return slot;

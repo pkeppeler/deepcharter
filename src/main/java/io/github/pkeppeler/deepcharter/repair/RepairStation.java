@@ -1,16 +1,20 @@
 package io.github.pkeppeler.deepcharter.repair;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.terminal.ParkedPodView;
+import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
-import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -29,6 +33,14 @@ public final class RepairStation {
     public static final Identifier REPAIR = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "repair");
     /** Repair all that is missing. */
     public static final Identifier REPAIR_TOTAL = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "repair_total");
+    /**
+     * Clear the soot of the engine of the pod parked at the station: all of it at {@link EngineSoot#serviceCost}, or
+     * the whole litres the account pays for ({@link EngineSoot#quote}).
+     */
+    public static final Identifier SERVICE_ENGINE =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "service_engine");
+    /** Start the free, slow flue scrape of a pod in limp mode at the colony ({@link FlueScrape}). */
+    public static final Identifier SCRAPE_FLUE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrape_flue");
     /** Buy one of the item whose id is {@code args.item}. */
     public static final Identifier BUY = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "buy");
 
@@ -45,8 +57,43 @@ public final class RepairStation {
                 context -> repair(context, context.args().getInt(HP_KEY)));
         TerminalActions.register(
                 TerminalTypes.REPAIR_STATION, REPAIR_TOTAL, context -> repair(context, Optional.of(Integer.MAX_VALUE)));
+        TerminalActions.register(TerminalTypes.REPAIR_STATION, SERVICE_ENGINE, RepairStation::serviceEngine);
+        TerminalActions.register(TerminalTypes.REPAIR_STATION, SCRAPE_FLUE, RepairStation::scrapeFlue);
         TerminalActions.register(TerminalTypes.REPAIR_STATION, BUY, RepairStation::buy);
-        ParkedPodView.register(TerminalTypes.REPAIR_STATION);
+        PodPick.register(TerminalTypes.REPAIR_STATION);
+        declareWares();
+    }
+
+    /**
+     * What the station sells, each with the line that says what it does before the buy (#1645): the hull repairs,
+     * the engine's soot and the suit tracks (see {@code SuitShop}) have a line of their own, an item has its spec
+     * sheet's.
+     */
+    private static void declareWares() {
+        for (Identifier action : List.of(REPAIR, REPAIR_TOTAL, SERVICE_ENGINE, SCRAPE_FLUE)) {
+            TerminalWares.register(
+                    TerminalTypes.REPAIR_STATION,
+                    action,
+                    ware(action),
+                    "screen.deepcharter.repair.about." + action.getPath());
+        }
+        for (Consumable consumable : Consumable.values()) {
+            TerminalWares.register(
+                    TerminalTypes.REPAIR_STATION,
+                    BUY,
+                    ware(consumable),
+                    "deepcharter.spec.item." + consumable.itemId().getPath());
+        }
+    }
+
+    /** The ware id of a row that one action sells. */
+    public static String ware(Identifier action) {
+        return action.getPath();
+    }
+
+    /** The ware id of an item the station sells. */
+    public static String ware(Consumable consumable) {
+        return "item:" + consumable.itemId().getPath();
     }
 
     private static Optional<Component> repair(TerminalAction.Context context, Optional<Integer> requested) {
@@ -87,12 +134,82 @@ public final class RepairStation {
         return Optional.empty();
     }
 
+    /**
+     * Clears the soot of the parked pod's engine: all of it when the account pays for that, or else the whole litres
+     * it pays for. It never refuses only because the full bill is more than the account; it refuses a clean engine,
+     * a wreck, unreadable soot, and an account short of one litre.
+     */
+    private static Optional<Component> serviceEngine(TerminalAction.Context context) {
+        Optional<PodEntity> parked = parkedPod(context);
+        Optional<Component> refused = engineRefusal(parked);
+        if (refused.isPresent()) {
+            return refused;
+        }
+        PodEntity pod = parked.orElseThrow();
+        if (EngineSoot.soot(pod) <= 0f) {
+            return Consumables.refusal("engine_clean");
+        }
+        CharterId charter = context.charter().orElseThrow().id();
+        long account =
+                Charters.findOrThrow(context.server(), charter).orElseThrow().account();
+        Optional<EngineSoot.ServiceQuote> quote = EngineSoot.quote(pod, account);
+        if (quote.isEmpty()) {
+            return Optional.of(Component.translatable(
+                    "message.deepcharter.repair.service_cannot_pay",
+                    FuelTuning.DEFAULT.soot().servicePerLitre()));
+        }
+        Optional<CharterRefusal> unpaid =
+                Charters.spend(context.server(), charter, quote.get().cost());
+        if (unpaid.isPresent()) {
+            return Optional.of(unpaid.get().message());
+        }
+        if (quote.get().all()) {
+            EngineSoot.service(pod);
+        } else {
+            EngineSoot.service(pod, quote.get().litres());
+        }
+        Consumables.play(pod, DeepSound.REPAIR_NANOBOTS);
+        return Optional.empty();
+    }
+
+    /**
+     * Starts the free flue scrape ({@link FlueScrape}) of the parked pod, which must be in limp mode at the colony
+     * (the only place limp mode holds a pod), with no scrape already running.
+     */
+    private static Optional<Component> scrapeFlue(TerminalAction.Context context) {
+        Optional<PodEntity> parked = parkedPod(context);
+        Optional<Component> refused = engineRefusal(parked);
+        if (refused.isPresent()) {
+            return refused;
+        }
+        PodEntity pod = parked.orElseThrow();
+        if (!EngineSoot.limpAtColony(pod)) {
+            return Consumables.refusal("scrape_not_limp");
+        }
+        if (FlueScrape.running(pod)) {
+            return Consumables.refusal("scrape_running");
+        }
+        FlueScrape.start(pod, context.player(), context.pos());
+        return Optional.empty();
+    }
+
+    /** Why the station cannot work on the parked pod's engine: no pod, a wreck, or soot this build cannot read. */
+    private static Optional<Component> engineRefusal(Optional<PodEntity> parked) {
+        if (parked.isEmpty()) {
+            return Consumables.refusal("no_pod");
+        }
+        if (parked.get().hull() <= 0f || Wrecks.isWreck(parked.get())) {
+            return Consumables.refusal("wreck");
+        }
+        if (!EngineSoot.isReadable(parked.get())) {
+            return Consumables.refusal("engine_unreadable");
+        }
+        return Optional.empty();
+    }
+
     private static Optional<Component> buy(TerminalAction.Context context) {
-        Optional<Consumable> item = context.args()
-                .getString(ITEM_KEY)
-                .map(Identifier::tryParse)
-                .flatMap(Consumable::byItemId)
-                .filter(Consumable::sold);
+        Optional<Consumable> item =
+                context.args().getString(ITEM_KEY).map(Identifier::tryParse).flatMap(Consumable::byItemId);
         if (item.isEmpty()) {
             return Consumables.refusal("unknown_item");
         }
@@ -136,9 +253,8 @@ public final class RepairStation {
         return room;
     }
 
-    /** The nearest pod parked at the station ({@link Terminals#parkedPods}) that the player's charter may use. */
+    /** The pod parked at the station that it serves the player ({@link PodPick#served}). */
     private static Optional<PodEntity> parkedPod(TerminalAction.Context context) {
-        return Terminals.parkedPods(context.player().level(), context.pos(), context.charter()).stream()
-                .findFirst();
+        return PodPick.served(context.player(), context.pos(), context.charter());
     }
 }

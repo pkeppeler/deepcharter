@@ -104,6 +104,9 @@ public class TallySkimScenario extends EvidenceScenario {
 
         private void setUp() {
             chamber.enterLayer(
+                    LENGTH,
+                    HALF_WIDTH,
+                    HEIGHT,
                     RetainedChamber.FLOOR.getX() + POD_X,
                     RetainedChamber.FLOOR.getY() + 3,
                     RetainedChamber.FLOOR.getZ() + POD_Z,
@@ -111,7 +114,6 @@ public class TallySkimScenario extends EvidenceScenario {
                     12f);
             chamber.serverDo(server -> {
                 ServerLevel level = RetainedChamber.layer(server);
-                RetainedChamber.buildChamber(level, LENGTH, HALF_WIDTH, HEIGHT);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 Charters.found(server, player.getUUID(), "Demo Charter");
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
@@ -122,6 +124,7 @@ public class TallySkimScenario extends EvidenceScenario {
                     pod.cargo().tryAdd(pod, OreRegistry.stack(i == 0 ? OreType.GOLDIUM : OreType.IRONIUM));
                 }
                 podId = pod.getId();
+                // arrived-ok: onto the spot enterLayer already brought the player to and waited at
                 player.teleportTo(level, pod.getX(), pod.getY(), pod.getZ(), Set.of(), DOWN_THE_CHAMBER, 12f, true);
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");
@@ -166,9 +169,10 @@ public class TallySkimScenario extends EvidenceScenario {
         }
 
         private void sendTally() {
+            chamber.awaitEntityTicking(RetainedChamber.at(TALLY_X, TALLY_HEIGHT, TALLY_Z));
             chamber.serverDo(server -> {
                 ServerLevel level = RetainedChamber.layer(server);
-                Tally tally = TestEntities.create(CreatureRegistry.TALLY, level);
+                Tally tally = TestEntities.mob(CreatureRegistry.TALLY, level);
                 tally.setPos(RetainedChamber.at(TALLY_X, TALLY_HEIGHT, TALLY_Z));
                 level.addFreshEntity(tally);
                 tallyId = tally.getId();

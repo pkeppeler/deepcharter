@@ -3,16 +3,25 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.requireNone;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -21,8 +30,15 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240): with a button for every
- * track that fits (the list scrolls, and each track in {@code ComponentTrack} is scrolled to in turn), and whichever track is chosen, every button lies inside the screen, none overlaps another, and the Close button is among them.
+ * Client GameTest for the layout of the upgrade screen at the default window (854 x 480, GUI scale 2, so 427 x 240)
+ * and at the narrowest screen a GUI scale gives (320 x 240): with a button for every track that fits (the list
+ * scrolls, and each track in {@code ComponentTrack} is scrolled to in turn), and whichever track is chosen, every
+ * button lies inside the screen, holds its whole label, overlaps no other, and the Close button is among them. The
+ * list scrolls at both sizes, and the right column, its drawn lines with their halo and its buttons, sits as far from
+ * the scroll bar as the bar sits from the tracks (#1791).
+ *
+ * <p>Then with a Prospector holding tier 2 of each track, whose next rows are the longest (price, trade-in, credit and,
+ * for the engine, lift), at both sizes.
  *
  * <p>Kept beside {@code ScreenLayoutClientTest} (#381), which checks the same fit for every screen, because this one also holds the screen to an 8 pixel
  * bottom margin and counts one button per track.
@@ -30,6 +46,8 @@ import net.minecraft.network.chat.Component;
 public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
     private static final int WIDTH = 427;
     private static final int HEIGHT = 240;
+    /** The narrowest screen a GUI scale gives (#1440): GUI scale 3 of a 960 wide window, the rows' least room. */
+    private static final int NARROW = 320;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -63,8 +81,54 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 context.clickScreenButton(name + "  T0");
                 ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(screen, track));
                 context.runOnClient(client -> checkLayout(screen, track));
+                context.runOnClient(client -> screen.resize(NARROW, HEIGHT));
+                context.runOnClient(client -> checkLayout(screen, track));
+                context.runOnClient(client -> screen.resize(WIDTH, HEIGHT));
             }
             context.runOnClient(client -> checkScrolling(screen));
+
+            // The longest rows (#1661, #1672): a Prospector holding tier 2 of every track it can, so each track's next
+            // row names its price, the part it trades in and its credit, and the engine's its lift too; then the same
+            // at the smallest GUI.
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity mole = TestEntities.require(server.overworld(), scene.pod(), PodEntity.class);
+                CharterId charter =
+                        PodComponents.registration(mole).orElseThrow().owner();
+                PodEntity prospector = TestEntities.create(PodRegistry.PROSPECTOR, server.overworld());
+                prospector.setPos(mole.position());
+                mole.discard();
+                server.overworld().addFreshEntity(prospector);
+                PodComponents.register(prospector, charter);
+                for (ComponentTrack track : ComponentTrack.values()) {
+                    PodComponents.install(
+                            prospector, ComponentItems.mint(server, track, Math.min(2, track.maxTier()), charter));
+                }
+            });
+            for (int[] size : new int[][] {{WIDTH, HEIGHT}, {NARROW, HEIGHT}}) {
+                context.setScreen(() -> null);
+                context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
+                ClientWait.screen(context, UpgradeScreen.class);
+                UpgradeScreen held =
+                        context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+                ClientWait.until(
+                        context,
+                        "the Prospector's cap in the view",
+                        client -> held.upgrade()
+                                .flatMap(view -> view.pod())
+                                .map(pod -> pod.cap() == 3)
+                                .orElse(false));
+                context.runOnClient(client -> held.resize(size[0], size[1]));
+                require(held.width == size[0], "the screen is " + size[0] + " wide, got " + held.width);
+                for (ComponentTrack track : ComponentTrack.values()) {
+                    context.runOnClient(client -> UpgradeShown.reveal(held, track));
+                    String name = context.computeOnClient(
+                            client -> Component.translatable("deepcharter.upgrade.track." + track.id())
+                                    .getString());
+                    context.clickScreenButton(name + "  T" + Math.min(2, track.maxTier()));
+                    ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(held, track));
+                    context.runOnClient(client -> checkLayout(held, track));
+                }
+            }
             context.setScreen(() -> null);
         }
     }
@@ -111,6 +175,43 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                         + screen.getNarrationMessage().getString());
     }
 
+    /**
+     * #1791: the bar stands between the tracks and the right column, and the column's nearest ink (a line's halo or a
+     * button's edge) is at least as far from the bar as the tracks are.
+     */
+    private static void checkColumnClearsBar(UpgradeScreen screen, ComponentTrack track, List<Button> buttons) {
+        String when = "with " + track.id() + " chosen, at " + screen.width + " x " + screen.height;
+        Optional<ScrollList.Bar> placed = screen.scrollBar();
+        require(placed.isPresent(), when + ": the track list scrolls, so it has a bar");
+        ScrollList.Bar bar = placed.orElseThrow();
+        int trackRight = buttons.stream()
+                .filter(button -> button.getMessage().getString().matches("(> )?.*  T\\d+"))
+                .mapToInt(button -> ClientChecks.Box.of(button).right())
+                .max()
+                .orElseThrow(() -> new AssertionError(
+                        when + ": no track button (a label ending in '  T<tier>') to measure the bar's gap from"));
+        int listGap = bar.left() - trackRight;
+        require(listGap > 0, when + ": the bar at " + bar.left() + " clears the tracks, which end at " + trackRight);
+        OptionalInt textLeft = screen.columnTextLeft();
+        require(textLeft.isPresent(), when + ": the right column has lines");
+        require(
+                textLeft.getAsInt() - bar.right() >= listGap,
+                when + ": the column's lines are drawn from " + textLeft.getAsInt() + ", "
+                        + (textLeft.getAsInt() - bar.right()) + " from the bar that ends at " + bar.right()
+                        + ", nearer than the " + listGap
+                        + " between the tracks and the bar");
+        for (Button button : buttons) {
+            int x = ClientChecks.Box.of(button).x();
+            if (x >= bar.left()) {
+                require(
+                        x - bar.right() >= listGap,
+                        when + ": " + ClientChecks.labelOf(button) + " starts at " + x + ", " + (x - bar.right())
+                                + " from the bar that ends at " + bar.right() + ", nearer than the " + listGap
+                                + " between the tracks and the bar");
+            }
+        }
+    }
+
     private static void checkLayout(UpgradeScreen screen, ComponentTrack track) {
         List<Button> buttons = ClientChecks.buttons(screen);
         int trackButtons = (int) buttons.stream()
@@ -126,9 +227,11 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                                 .equals(Component.translatable("screen.deepcharter.terminal.close")
                                         .getString())),
                 "a Close button");
+        checkColumnClearsBar(screen, track, buttons);
         for (Button button : buttons) {
-            String when = "with " + track.id() + " chosen";
+            String when = "with " + track.id() + " chosen, at " + screen.width + " x " + screen.height;
             requireNone(when, ClientChecks.buttonLeavesScreen(screen, button));
+            requireNone(when, ClientChecks.labelClipped(button));
             requireNone(when, ClientChecks.widgetOverlaps(button, buttons));
             require(
                     ClientChecks.Box.of(button).bottom() <= HEIGHT - 8,

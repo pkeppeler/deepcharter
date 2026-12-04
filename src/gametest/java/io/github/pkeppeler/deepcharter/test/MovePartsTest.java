@@ -1,0 +1,349 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.act;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.charterOf;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.clearFloor;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.console;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectDone;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.expectRefused;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.member;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.repairTheConsole;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server;
+import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Server GameTests for #1681: at the hangar console a charter moves its parts from one of its parked pods to its
+ * bigger one (SPEC section 7, "parts move over when you change chassis"). Each track's better part ends on the bigger
+ * pod and the part it displaces goes back to the smaller one, so nothing drops, nothing is lost, and every part keeps
+ * its charter and serial. A part above the bigger chassis' cap works capped there, and the console says so.
+ */
+public class MovePartsTest {
+    private static final int MAX_TICKS = 200;
+    /** Ticks after which the mock has recorded what the server told it. */
+    private static final int MESSAGE_TICKS = 4;
+
+    private static PodEntity podOf(
+            GameTestHelper helper, EntityType<PodEntity> type, Vec3 relative, Optional<CharterId> owner) {
+        PodEntity pod = helper.spawn(type, relative);
+        owner.ifPresent(charter -> PodComponents.register(pod, charter));
+        return pod;
+    }
+
+    private static PartLabel fit(GameTestHelper helper, PodEntity pod, ComponentTrack track, int tier, CharterId by) {
+        PodComponents.install(pod, ComponentItems.mint(server(helper), track, tier, by));
+        return PodComponents.partOf(pod, track).orElseThrow();
+    }
+
+    private static Map<ComponentTrack, PartLabel> partsOf(PodEntity pod) {
+        Map<ComponentTrack, PartLabel> parts = new EnumMap<>(ComponentTrack.class);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            PodComponents.partOf(pod, track).ifPresent(label -> parts.put(track, label));
+        }
+        return parts;
+    }
+
+    /** True when a line the player was told on the action bar carries {@code key} anywhere in it. */
+    private static boolean told(MockPlayer mock, String key) {
+        return mock.actionBarMessages().stream()
+                .flatMap(MovePartsTest::flatten)
+                .anyMatch(part -> part.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(key));
+    }
+
+    /** The first argument of the part of a line the player was told that carries {@code key}, if any. */
+    private static Optional<Object> firstArgument(MockPlayer mock, String key) {
+        return mock.actionBarMessages().stream()
+                .flatMap(MovePartsTest::flatten)
+                .map(Component::getContents)
+                .filter(contents -> contents instanceof TranslatableContents translatable
+                        && translatable.getKey().equals(key))
+                .map(contents -> ((TranslatableContents) contents).getArgs()[0])
+                .findFirst();
+    }
+
+    private static Stream<Component> flatten(Component message) {
+        return Stream.concat(Stream.of(message), message.getSiblings().stream().flatMap(MovePartsTest::flatten));
+    }
+
+    /** The litres in the pod's tank. */
+    private static float litres(PodEntity pod) {
+        return pod.fuel()
+                / PodTuning.DEFAULT.shell().fullFuel()
+                * PodStats.of(pod).tankLitres();
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFullSetMovesFromAMoleToAProspectorAndTheDisplacedPartsGoBack(GameTestHelper helper) {
+        withFreshWorld(helper, () -> {
+            repairTheConsole(helper);
+            MockPlayer pilot = member(helper, "Mover");
+            BlockPos console = console(helper, pilot);
+            CharterId charter = charterOf(helper, pilot).id();
+            MockPlayer outsider = member(helper, "Outsider");
+            CharterId other = charterOf(helper, outsider).id();
+
+            PodEntity mole = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+            PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 6.5), Optional.of(charter));
+            // A full set on the Mole: tier 2 on every track (its cap), an over-cap tier 3 engine bought for a
+            // bigger chassis, and a tier 4 hull, which is over the Prospector's cap too.
+            for (ComponentTrack track : ComponentTrack.values()) {
+                int tier = switch (track) {
+                    case ENGINE -> 3;
+                    case HULL -> 4;
+                    // enum-default: every other track takes the Mole's cap, or its best tier when that is lower
+                    default -> Math.min(Chassis.MOLE.tierCap(), track.maxTier());
+                };
+                fit(helper, mole, track, tier, charter);
+            }
+            // The Prospector's own parts: a worse drill, which goes back to the Mole; a better radiator, which
+            // stays; and another charter's void cargo bay, which goes back to the Mole and stays void.
+            PartLabel ownDrill = fit(helper, prospector, ComponentTrack.DRILL, 1, charter);
+            PartLabel ownRadiator = fit(helper, prospector, ComponentTrack.RADIATOR, 3, charter);
+            PartLabel voidBay = fit(helper, prospector, ComponentTrack.CARGO_BAY, 1, other);
+            Map<ComponentTrack, PartLabel> moleBefore = partsOf(mole);
+
+            expectDone(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "moving the parts");
+
+            Map<ComponentTrack, PartLabel> onProspector = partsOf(prospector);
+            Map<ComponentTrack, PartLabel> onMole = partsOf(mole);
+            for (ComponentTrack track : ComponentTrack.values()) {
+                PartLabel expected = track == ComponentTrack.RADIATOR ? ownRadiator : moleBefore.get(track);
+                expect(
+                        helper,
+                        Optional.ofNullable(expected).equals(Optional.ofNullable(onProspector.get(track))),
+                        "the Prospector's %s should be %s (tier, charter and serial kept), it is %s",
+                        track.id(),
+                        expected,
+                        onProspector.get(track));
+            }
+            Map<ComponentTrack, PartLabel> expectedOnMole = new EnumMap<>(ComponentTrack.class);
+            expectedOnMole.put(ComponentTrack.DRILL, ownDrill);
+            expectedOnMole.put(ComponentTrack.CARGO_BAY, voidBay);
+            expectedOnMole.put(ComponentTrack.RADIATOR, moleBefore.get(ComponentTrack.RADIATOR));
+            expect(
+                    helper,
+                    onMole.equals(expectedOnMole),
+                    "the Mole should keep stock parts but for the displaced drill and cargo bay and its own radiator,"
+                            + " %s; it holds %s",
+                    expectedOnMole,
+                    onMole);
+            expect(
+                    helper,
+                    PodComponents.effectiveTier(prospector, ComponentTrack.ENGINE) == 3
+                            && PodComponents.effectiveTier(prospector, ComponentTrack.HULL) == 3,
+                    "the engine works at tier 3 on the Prospector and the tier 4 hull is capped at 3: engine %s, hull %s",
+                    PodComponents.effectiveTier(prospector, ComponentTrack.ENGINE),
+                    PodComponents.effectiveTier(prospector, ComponentTrack.HULL));
+            expect(
+                    helper,
+                    PodComponents.effectiveTier(mole, ComponentTrack.CARGO_BAY) == 0
+                            && PodComponents.effectiveTier(mole, ComponentTrack.DRILL) == 1,
+                    "the void cargo bay stays void on the Mole and the old drill works: bay %s, drill %s",
+                    PodComponents.effectiveTier(mole, ComponentTrack.CARGO_BAY),
+                    PodComponents.effectiveTier(mole, ComponentTrack.DRILL));
+            List<ItemEntity> dropped = helper.getLevel()
+                    .getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
+            expect(helper, dropped.isEmpty(), "a move drops no part, %s lie around", dropped);
+            helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                expect(
+                        helper,
+                        told(pilot, "deepcharter.hangar.moved")
+                                && told(pilot, "deepcharter.hangar.moved.back")
+                                && firstArgument(pilot, "deepcharter.hangar.moved.capped")
+                                        .equals(Optional.of(1L)),
+                        "the console says what moved, what went back and that one part (the hull) is held to a cap;"
+                                + " the pilot was told %s",
+                        pilot.actionBarMessages());
+                mole.discard();
+                prospector.discard();
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aMoveNeedsTwoWorkingPodsOfTheCharterAndSomethingToMove(GameTestHelper helper) {
+        withFreshWorld(helper, () -> {
+            repairTheConsole(helper);
+            MockPlayer pilot = member(helper, "Lone");
+            BlockPos console = console(helper, pilot);
+            CharterId charter = charterOf(helper, pilot).id();
+            MockPlayer outsider = member(helper, "Neighbour");
+            CharterId other = charterOf(helper, outsider).id();
+            List<PodEntity> made = new ArrayList<>();
+            List<String> owed = new ArrayList<>();
+
+            PodEntity mole = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+            made.add(mole);
+            fit(helper, mole, ComponentTrack.DRILL, 2, charter);
+            // Another charter's Prospector and a wreck of the charter's own do not count as the second pod; the
+            // refusal says the wreck is why.
+            made.add(podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 6.5), Optional.of(other)));
+            PodEntity wreck = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 2.5), Optional.of(charter));
+            wreck.damageHull(wreck.maxHull());
+            made.add(wreck);
+            // A rescue tug of the charter's takes a tank only and is used up at the dock (#1627): it is never the
+            // second pod, and no part moves onto it.
+            PodEntity tug = podOf(helper, PodRegistry.TUG, new Vec3(5.5, 2, 2.5), Optional.of(charter));
+            made.add(tug);
+            expectRefused(
+                    helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "a move with one working pod");
+            expect(helper, PodComponents.partOf(tug, ComponentTrack.DRILL).isEmpty(), "no drill moves onto a tug");
+            owed.add("deepcharter.hangar.refusal.move_needs_two");
+            owed.add("deepcharter.hangar.refusal.move_wrecked");
+
+            // A pod with someone aboard is not parked.
+            PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 4.5), Optional.of(charter));
+            made.add(prospector);
+            expect(helper, outsider.player().startRiding(prospector, true, false), "the rider boards the Prospector");
+            expectRefused(
+                    helper,
+                    act(pilot.player(), console, HangarTerminal.MOVE_PARTS),
+                    "a move to a Prospector with someone aboard");
+            owed.add("deepcharter.hangar.refusal.move_aboard");
+            outsider.player().stopRiding();
+
+            PodEntity thirdPod = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 2.5), Optional.of(charter));
+            expectRefused(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "a move with three pods");
+            owed.add("deepcharter.hangar.refusal.move_too_many");
+            thirdPod.discard();
+
+            PartLabel better = fit(helper, prospector, ComponentTrack.DRILL, 3, charter);
+            expectRefused(
+                    helper,
+                    act(pilot.player(), console, HangarTerminal.MOVE_PARTS),
+                    "a move to a Prospector whose parts are as good already");
+            owed.add("deepcharter.hangar.refusal.move_nothing");
+            expect(
+                    helper,
+                    PodComponents.partOf(prospector, ComponentTrack.DRILL).equals(Optional.of(better))
+                            && PodComponents.partOf(mole, ComponentTrack.DRILL)
+                                    .map(PartLabel::tier)
+                                    .equals(Optional.of(2)),
+                    "a refused move changes nothing");
+
+            prospector.discard();
+            made.add(podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 2.5), Optional.of(charter)));
+            expectRefused(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "a move between two Moles");
+            owed.add("deepcharter.hangar.refusal.move_same_cap");
+
+            helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                for (String key : owed) {
+                    expect(
+                            helper,
+                            told(pilot, key),
+                            "the pilot should be told %s, was told %s",
+                            key,
+                            pilot.actionBarMessages());
+                }
+                made.forEach(PodEntity::discard);
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPartThatGoesBackOverTheSmallerCapIsCountedAndFuelAndHullCarryOver(GameTestHelper helper) {
+        withFreshWorld(helper, () -> {
+            repairTheConsole(helper);
+            MockPlayer pilot = member(helper, "Swapper");
+            BlockPos console = console(helper, pilot);
+            CharterId charter = charterOf(helper, pilot).id();
+
+            PodEntity mole = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+            PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 6.5), Optional.of(charter));
+            // The Mole's tier 4 engine moves up; the Prospector's tier 3 goes back to the Mole, over its cap of 2.
+            fit(helper, mole, ComponentTrack.ENGINE, 4, charter);
+            fit(helper, prospector, ComponentTrack.ENGINE, 3, charter);
+            // A bigger tank and hull move up: the Prospector keeps its litres and its damage, and the Mole's fall to
+            // fit its stock tank and hull.
+            fit(helper, mole, ComponentTrack.FUEL_TANK, 2, charter);
+            fit(helper, mole, ComponentTrack.HULL, 2, charter);
+            mole.setFuel(PodTuning.DEFAULT.shell().fullFuel());
+            prospector.setFuel(PodTuning.DEFAULT.shell().fullFuel() / 2);
+            prospector.damageHull(10f);
+            float prospectorLitres = litres(prospector);
+            float prospectorDamage = prospector.maxHull() - prospector.hull();
+
+            expectDone(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "moving the parts");
+
+            expect(
+                    helper,
+                    PodComponents.partOf(mole, ComponentTrack.ENGINE)
+                                    .map(PartLabel::tier)
+                                    .equals(Optional.of(3))
+                            && PodComponents.effectiveTier(mole, ComponentTrack.ENGINE) == 2,
+                    "the Prospector's tier 3 engine is back on the Mole, working at its cap of 2: tier %s, works at %s",
+                    PodComponents.partOf(mole, ComponentTrack.ENGINE),
+                    PodComponents.effectiveTier(mole, ComponentTrack.ENGINE));
+            expect(
+                    helper,
+                    Math.abs(litres(prospector) - prospectorLitres) < 0.01f,
+                    "the Prospector keeps its %s litres in the bigger tank, it holds %s",
+                    prospectorLitres,
+                    litres(prospector));
+            expect(
+                    helper,
+                    Math.abs(mole.fuel() - PodTuning.DEFAULT.shell().fullFuel()) < 0.01f
+                            && Math.abs(litres(mole) - PodStats.of(mole).tankLitres()) < 0.01f,
+                    "the Mole's fuel is held to its stock tank, full: %s litres of %s",
+                    litres(mole),
+                    PodStats.of(mole).tankLitres());
+            expect(
+                    helper,
+                    Math.abs(prospector.maxHull() - prospector.hull() - prospectorDamage) < 0.01f,
+                    "the Prospector keeps the damage it took, %s, in the bigger hull: %s of %s",
+                    prospectorDamage,
+                    prospector.hull(),
+                    prospector.maxHull());
+            expect(
+                    helper,
+                    mole.hull() <= mole.maxHull() && mole.hull() > 0f,
+                    "the Mole's hull is held to its stock hull: %s of %s",
+                    mole.hull(),
+                    mole.maxHull());
+            helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                expect(
+                        helper,
+                        firstArgument(pilot, "deepcharter.hangar.moved.capped").equals(Optional.of(2L)),
+                        "the console counts the engine held to the cap on each pod, 2; the pilot was told %s",
+                        pilot.actionBarMessages());
+                mole.discard();
+                prospector.discard();
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
+    }
+}

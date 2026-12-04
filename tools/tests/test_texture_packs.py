@@ -20,6 +20,7 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "textures"))
 sys.path.insert(0, str(TOOLS / "layer_concepts"))
 
+import make  # noqa: E402
 import pngio  # noqa: E402
 import seams  # noqa: E402
 import texgen  # noqa: E402
@@ -29,7 +30,12 @@ ORES_DOC = texgen.ROOT / "docs/design/ores.md"
 # The vanilla files the mod ships: the sky's sun (ADR 0030) and the animated lava of the layers (#241). Anything else under assets/minecraft/
 # overrides vanilla art the mod promised not to touch, an ore's host stone first.
 VANILLA_FILES = {"textures/environment/celestial/sun.png", *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
-                                                           for suffix in (".png", ".png.mcmeta"))}
+                                                           for suffix in (".png", ".png.mcmeta")),
+                 # The furnace and chest in the Company look (#1421, ADR 0134): models that point at the mod's own, the chest
+                 # item, and the furnace and chest screens that tools/textures/containers.py draws.
+                 *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in texgen.RESTYLED),
+                 "textures/gui/container/furnace.png", "textures/gui/container/generic_54.png",
+                 "textures/gui/sprites/container/furnace/lit_progress.png", "textures/gui/sprites/container/furnace/burn_progress.png"}
 # Delta E of a fleck pixel from the host rock's mean at which the two are plainly different colours (a just noticeable difference is about 2.3).
 DISTINCT = 20.0
 # The floors of the flecks' contrast against a host rock (test_every_ore_stands_out_of_every_rock_it_sits_in).
@@ -101,7 +107,7 @@ class TexturePacksTest(unittest.TestCase):
             with self.subTest(variant=name):
                 self.assertEqual([], self.problems(texgen.ROOT / entry["pack"]))
 
-    def test_the_mod_ships_no_vanilla_file_but_the_sun_and_the_lava(self):
+    def test_the_mod_ships_no_vanilla_file_but_the_sun_the_lava_and_the_restyled_furnace_and_chest(self):
         root = MOD_ASSETS / "minecraft"
         shipped = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
         self.assertEqual(VANILLA_FILES, shipped, "a file under assets/minecraft/ overrides a vanilla one; draw over it by reference")
@@ -151,6 +157,12 @@ class TexturePacksTest(unittest.TestCase):
                     for host_texture in (f"{rock}_{index}", f"{rock}_end_{index % body['ends']}"):
                         rock_image = pngio.decode((shipped.out / f"block/{host_texture}.png").read_bytes())
                         pixels = bytearray(rock_image.pixels)
+                        if rock in make.HOME_TINT:
+                            # As the client draws the neutral rock: times the rock's home tint (RockTint, #1551).
+                            tint = make.HOME_TINT[rock]
+                            for at in range(0, len(pixels), 4):
+                                for channel in range(3):
+                                    pixels[at + channel] = round(pixels[at + channel] * ((tint >> (16 - 8 * channel)) & 0xFF) / 255)
                         for at in range(0, len(pixels), 4):
                             if overlay.pixels[at + 3]:
                                 pixels[at:at + 3] = overlay.pixels[at:at + 3]
@@ -174,6 +186,10 @@ class TexturePacksTest(unittest.TestCase):
         for host, rock in body["hosts"].items():
             rock_pixels = [p for index in range(body["variants"]) for p in pixels(f"{rock}_{index}")]
             mean = tuple(sum(p[channel] for p in rock_pixels) / len(rock_pixels) for channel in range(3))
+            if rock in make.HOME_TINT:
+                # The tinted rocks' textures are neutral grey, and the client multiplies them by the rock's tint (RockTint, #1551).
+                tint = make.HOME_TINT[rock]
+                mean = tuple(mean[channel] * ((tint >> (16 - 8 * channel)) & 0xFF) / 255 for channel in range(3))
             for block in body["blocks"]:
                 flecks = [p for index in range(body["textures"]) for p in pixels(f"{block}_overlay_{index}")
                           if p[3] == 255 and p in {colour for layer in shipped.book.recipes[f"block/{block}_overlay_{index}"].layers

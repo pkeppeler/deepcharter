@@ -171,8 +171,8 @@ public class HandbookCoreTest {
 
         Directives.fire(director, directive("sample/no_such_directive"));
 
-        if (!HandbookProgress.completedFor(server, director.getUUID()).isEmpty()) {
-            throw helper.assertionException("an unknown directive must complete nothing");
+        if (!HandbookProgress.completedFor(server, director.getUUID()).equals(Set.of(HandbookProgress.JOIN_CHARTER))) {
+            throw helper.assertionException("an unknown directive must complete nothing past founding the charter");
         }
         helper.succeed();
     }

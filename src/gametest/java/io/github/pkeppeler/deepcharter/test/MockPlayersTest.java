@@ -1,8 +1,11 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ProbeInfos;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TickLists;
@@ -15,6 +18,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.GameTestTicker;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,12 +32,6 @@ import org.jspecify.annotations.Nullable;
 
 /** Proves the {@link MockPlayers} harness: a mock player is a real player that stays connected. */
 public class MockPlayersTest {
-    /** The batch of the retention probes and their checker (test_environment/mock_retention.json). */
-    private static final String RETENTION = "deepcharter-test:mock_retention";
-
-    private static final AtomicReference<WeakReference<ServerPlayer>> PROBE = new AtomicReference<>();
-    private static final AtomicReference<WeakReference<ServerPlayer>> OUTSIDE_PROBE = new AtomicReference<>();
-    private static final AtomicReference<List<WeakReference<ServerPlayer>>> RESPAWN_PROBE = new AtomicReference<>();
     private static final AtomicReference<@Nullable Runnable> AFTER_TICK = new AtomicReference<>();
 
     static {
@@ -54,11 +53,11 @@ public class MockPlayersTest {
     public void mockPlayerSurvivesOneMinuteOfTicks(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "stays-online");
         if (!mock.isOnline()) {
-            throw helper.assertionException("mock player is not on the player list after joining");
+            throw failure(helper, "mock player is not on the player list after joining");
         }
         helper.runAfterDelay(TICKS, () -> {
             if (!mock.isOnline()) {
-                throw helper.assertionException("mock player left the player list within %d ticks", TICKS);
+                throw failure(helper, "mock player left the player list within %d ticks", TICKS);
             }
             helper.succeed();
         });
@@ -77,17 +76,22 @@ public class MockPlayersTest {
         long deadline = System.nanoTime() + SURVIVAL_SECONDS * 1_000_000_000L;
         TestTicks.each(helper, () -> {
             if (!mock.player().isAlive()) {
-                throw helper.assertionException(
-                        "the server-joined mock died at %s", mock.player().position());
+                throw failure(
+                        helper,
+                        "the server-joined mock died at %s",
+                        mock.player().position());
             }
             if (System.nanoTime() - deadline <= 0 || helper.getTick() < MIN_TICKS) {
                 sleepOneTick();
             } else {
                 if (mock.player().position().distanceTo(spawn) > 0.5) {
-                    throw helper.assertionException(
+                    throw failure(
+                            helper,
                             "the mock is at %s, not at its spawn %s",
-                            mock.player().position(), spawn);
+                            mock.player().position(),
+                            spawn);
                 }
+                mock.leave();
                 helper.succeed();
             }
         });
@@ -100,15 +104,17 @@ public class MockPlayersTest {
         long deadline = System.nanoTime() + SURVIVAL_SECONDS * 1_000_000_000L;
         TestTicks.each(helper, () -> {
             if (!mock.player().isAlive()) {
-                throw helper.assertionException(
-                        "the helper-joined mock died at %s", mock.player().position());
+                throw failure(
+                        helper,
+                        "the helper-joined mock died at %s",
+                        mock.player().position());
             }
             if (System.nanoTime() - deadline <= 0 || helper.getTick() < MIN_TICKS) {
                 sleepOneTick();
             } else {
                 Vec3 at = mock.player().position();
                 if (at.distanceTo(helper.absoluteVec(MockPlayers.STRUCTURE_SPAWN)) > 5) {
-                    throw helper.assertionException("the helper-joined mock is at %s, outside the structure", at);
+                    throw failure(helper, "the helper-joined mock is at %s, outside the structure", at);
                 }
                 helper.succeed();
             }
@@ -136,12 +142,12 @@ public class MockPlayersTest {
                 ownerDone::get);
         helper.runAfterDelay(5, () -> {
             if (!mock.isOnline()) {
-                throw helper.assertionException("mock player left before its owner was done");
+                throw failure(helper, "mock player left before its owner was done");
             }
             ownerDone.set(true);
             helper.runAfterDelay(5, () -> {
                 if (mock.isOnline()) {
-                    throw helper.assertionException("mock player outlived its owner");
+                    throw failure(helper, "mock player outlived its owner");
                 }
                 helper.succeed();
             });
@@ -167,13 +173,13 @@ public class MockPlayersTest {
                 long sentAt = (long) getField(mock.player().connection, "keepAliveTime");
                 boolean pending = (boolean) getField(mock.player().connection, "keepAlivePending");
                 if (sentAt <= backdated) {
-                    throw helper.assertionException("the server never sent a keep-alive to the mock player");
+                    throw failure(helper, "the server never sent a keep-alive to the mock player");
                 }
                 if (pending) {
-                    throw helper.assertionException("the mock player left a keep-alive unanswered");
+                    throw failure(helper, "the mock player left a keep-alive unanswered");
                 }
                 if (!mock.isOnline()) {
-                    throw helper.assertionException("mock player left the player list");
+                    throw failure(helper, "mock player left the player list");
                 }
             } catch (ReflectiveOperationException e) {
                 throw reflectionFailure("keepAliveTime or keepAlivePending", e);
@@ -194,11 +200,10 @@ public class MockPlayersTest {
         loaded.hurtServer(helper.getLevel(), helper.getLevel().damageSources().generic(), 2.0F);
         unloaded.hurtServer(helper.getLevel(), helper.getLevel().damageSources().generic(), 2.0F);
         if (loaded.getHealth() >= loadedBefore) {
-            throw helper.assertionException("loaded mock took no damage: %s of %s", loaded.getHealth(), loadedBefore);
+            throw failure(helper, "loaded mock took no damage: %s of %s", loaded.getHealth(), loadedBefore);
         }
         if (unloaded.getHealth() != unloadedBefore) {
-            throw helper.assertionException(
-                    "unloaded mock took damage: %s of %s", unloaded.getHealth(), unloadedBefore);
+            throw failure(helper, "unloaded mock took damage: %s of %s", unloaded.getHealth(), unloadedBefore);
         }
         helper.succeed();
     }
@@ -213,8 +218,11 @@ public class MockPlayersTest {
             unloaded.hurtServer(
                     helper.getLevel(), helper.getLevel().damageSources().generic(), 2.0F);
             if (unloaded.getHealth() >= before) {
-                throw helper.assertionException(
-                        "an unloaded mock was still immune after 100 ticks: %s of %s", unloaded.getHealth(), before);
+                throw failure(
+                        helper,
+                        "an unloaded mock was still immune after 100 ticks: %s of %s",
+                        unloaded.getHealth(),
+                        before);
             }
             helper.succeed();
         });
@@ -229,14 +237,13 @@ public class MockPlayersTest {
         player.teleport(
                 new TeleportTransition(other, new Vec3(0.5, 8, 0.5), Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING));
         if (!player.isChangingDimension()) {
-            throw helper.assertionException(
-                    "the crossing did not leave the player mid-change, so this test proves nothing");
+            throw failure(helper, "the crossing did not leave the player mid-change, so this test proves nothing");
         }
         helper.runAfterDelay(2, () -> {
             float before = player.getHealth();
             player.hurtServer(other, other.damageSources().generic(), 2.0F);
             if (player.getHealth() >= before) {
-                throw helper.assertionException("loaded mock is immune after changing dimension");
+                throw failure(helper, "loaded mock is immune after changing dimension");
             }
             helper.succeed();
         });
@@ -261,64 +268,6 @@ public class MockPlayersTest {
         return field(name).get(target);
     }
 
-    /**
-     * The probe half of the retention check (#656): joins a mock, which the test's own callbacks capture, and ends with one
-     * callback still scheduled. The runner keeps every finished test, so what its pending callbacks capture lives to the end of the run
-     * unless the test's end drops them.
-     */
-    @GameTest(environment = RETENTION)
-    public void retentionProbeJoinsAMockAndEnds(GameTestHelper helper) {
-        MockPlayer mock = MockPlayers.join(helper, "retention-probe");
-        PROBE.set(new WeakReference<>(mock.player()));
-        // TestTicks.each leaves one callback scheduled for the tick after the test ends, and it captures the mock.
-        TestTicks.each(helper, () -> {
-            if (!mock.isOnline()) {
-                throw helper.assertionException("the probe mock left before its test ended");
-            }
-        });
-        helper.succeedWhen(() -> {
-            if (helper.getTick() < 2) {
-                throw helper.assertionException("waiting two ticks");
-            }
-        });
-    }
-
-    /**
-     * Ends the test from the server's task queue, outside {@code GameTestInfo.tick}, with a callback still scheduled that
-     * captures the mock (#656): the runner's tick returns early for a done test, so only a release that does not depend on
-     * the finishing tick drops it.
-     */
-    @GameTest(environment = RETENTION)
-    public void retentionProbeEndsOutsideItsTick(GameTestHelper helper) {
-        MockPlayer mock = MockPlayers.join(helper, "retention-outside");
-        OUTSIDE_PROBE.set(new WeakReference<>(mock.player()));
-        helper.runAfterDelay(100_000, () -> mock.player().getName());
-        // MinecraftServer.execute runs a task at once on the server thread, inside the tick; an end-of-tick event does
-        // not.
-        AFTER_TICK.set(helper::succeed);
-    }
-
-    /** Respawns its mock as the Respawn button does, so the sweep must disconnect the listener (#698). */
-    @GameTest(environment = RETENTION)
-    public void retentionProbeRespawnsItsMock(GameTestHelper helper) {
-        MockPlayer mock = MockPlayers.join(helper, "retention-respawn");
-        ServerPlayer dead = mock.player();
-        dead.setGameMode(GameType.SURVIVAL);
-        dead.kill(helper.getLevel());
-        dead.connection.handleClientCommand(
-                new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-        ServerPlayer reborn = dead.connection.getPlayer();
-        if (reborn == dead) {
-            throw helper.assertionException("the respawn should replace the dead ServerPlayer");
-        }
-        RESPAWN_PROBE.set(List.of(new WeakReference<>(dead), new WeakReference<>(reborn)));
-        helper.succeedWhen(() -> {
-            if (helper.getTick() < 2) {
-                throw helper.assertionException("waiting two ticks");
-            }
-        });
-    }
-
     /** A mock that left is dropped from the tick list's stale snapshot (#723). */
     @GameTest
     public void aLeftMockIsNotHeldByTheTickList(GameTestHelper helper) {
@@ -327,43 +276,109 @@ public class MockPlayersTest {
         ServerPlayer player = mock.player();
         TickLists.snapshotAsIfChangedWhileTicking(level);
         if (!TickLists.retains(level, player)) {
-            throw helper.assertionException("the snapshot should hold the live mock");
+            throw failure(helper, "the snapshot should hold the live mock");
         }
         mock.leave();
         helper.succeedWhen(() -> {
             for (ServerLevel each : level.getServer().getAllLevels()) {
                 if (TickLists.retains(each, player)) {
-                    throw helper.assertionException(
-                            "the tick list of " + each.dimension().identifier() + " still holds the mock that left");
+                    throw failure(
+                            helper,
+                            "the tick list of %s still holds the mock that left",
+                            each.dimension().identifier());
                 }
             }
         });
     }
 
     /**
-     * A finished test lets go of its mock player (#656). It reads what the three retention probes stored, so they and it share {@link
-     * #RETENTION}, a batch of their own: the batches hold at most 20 tests and split a class wherever the count falls, and a checker in an
-     * earlier batch than its probes would never see them. It polls until the probes have joined.
+     * A finished test lets go of its mock player (#656, #1163). It stands up its own probes, so it needs no other test and no batch
+     * layout: three {@link GameTestInfo}s that never run, each owning a mock and ending with a callback still pending that captures it.
+     * They end and join the runner's ticker outside its tick, as a test the server's task queue finishes does, and the ticker's drop of a
+     * done test's pending work, with the mock sweep, must leave nothing holding the mocks, which it reads through weak references.
      */
-    @GameTest(environment = RETENTION, maxTicks = 200)
+    @GameTest(maxTicks = 200)
     public void finishedTestDoesNotRetainItsMock(GameTestHelper helper) {
+        // The runner keeps every finished test to the end of the run, so these stay reachable: only dropping what they
+        // have pending frees the mocks.
+        List<GameTestInfo> finished = new ArrayList<>();
+        List<WeakReference<ServerPlayer>> probes = startProbes(helper, finished);
         helper.succeedWhen(() -> {
-            List<WeakReference<ServerPlayer>> respawned = RESPAWN_PROBE.get();
-            WeakReference<ServerPlayer> first = PROBE.get();
-            WeakReference<ServerPlayer> outside = OUTSIDE_PROBE.get();
-            if (respawned == null || first == null || outside == null) {
-                throw helper.assertionException(
-                        "a probe test has not joined its mock yet; run the whole MockPlayersTest class, not this test alone");
+            if (finished.stream().anyMatch(info -> !info.isDone())) {
+                throw failure(helper, "waiting for the probes to end");
             }
-            List<WeakReference<ServerPlayer>> probes = new ArrayList<>(respawned);
-            probes.add(first);
-            probes.add(outside);
             for (WeakReference<ServerPlayer> probe : probes) {
                 System.gc();
                 if (probe.get() != null) {
-                    throw helper.assertionException("a finished test still holds its mock ServerPlayer");
+                    throw failure(helper, "a finished test still holds its mock ServerPlayer");
                 }
             }
         });
+    }
+
+    /** Starts the probes, adding them to {@code infos}, and returns weak references to their mocks, so that the caller holds no mock. */
+    private static List<WeakReference<ServerPlayer>> startProbes(GameTestHelper helper, List<GameTestInfo> infos) {
+        GameTestInfo owner = MockPlayers.testInfo(helper);
+        ServerLevel level = helper.getLevel();
+        Vec3 spawn = helper.absoluteVec(MockPlayers.STRUCTURE_SPAWN);
+        List<WeakReference<ServerPlayer>> weak = new ArrayList<>();
+
+        // Set before any probe exists, so the probes made before a failing step are still finished: a mock left joined
+        // would stay on the player list for the rest of the run. The ticker iterates its infos while it ticks, so they
+        // join it from an end-of-tick event, already done.
+        AFTER_TICK.set(() -> {
+            RuntimeException failure = null;
+            for (GameTestInfo info : infos) {
+                try {
+                    ProbeInfos.finish(info);
+                    GameTestTicker.SINGLETON.add(info);
+                } catch (RuntimeException e) {
+                    if (failure == null) {
+                        failure = e;
+                    } else {
+                        failure.addSuppressed(e);
+                    }
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+        });
+
+        // A callback scheduled for the tick after the test ends, as TestTicks.each leaves.
+        GameTestInfo each = ProbeInfos.of(owner, level);
+        GameTestHelper eachHelper = new GameTestHelper(each);
+        infos.add(each);
+        MockPlayer eachMock = MockPlayers.join(level.getServer(), "retention-each", level, spawn, each::isDone);
+        TestTicks.each(eachHelper, eachMock.player()::getName);
+        weak.add(new WeakReference<>(eachMock.player()));
+
+        // A callback far in the future, never reached.
+        GameTestInfo delayed = ProbeInfos.of(owner, level);
+        infos.add(delayed);
+        MockPlayer delayedMock =
+                MockPlayers.join(level.getServer(), "retention-delayed", level, spawn, delayed::isDone);
+        new GameTestHelper(delayed)
+                .runAfterDelay(100_000, () -> delayedMock.player().getName());
+        weak.add(new WeakReference<>(delayedMock.player()));
+
+        // A mock respawned as the Respawn button does, so the sweep must disconnect the listener (#698).
+        GameTestInfo respawn = ProbeInfos.of(owner, level);
+        infos.add(respawn);
+        MockPlayer respawnMock =
+                MockPlayers.join(level.getServer(), "retention-respawn", level, spawn, respawn::isDone);
+        ServerPlayer dead = respawnMock.player();
+        dead.setGameMode(GameType.SURVIVAL);
+        dead.kill(level);
+        dead.connection.handleClientCommand(
+                new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        ServerPlayer reborn = dead.connection.getPlayer();
+        if (reborn == dead) {
+            throw failure(helper, "the respawn should replace the dead ServerPlayer");
+        }
+        weak.add(new WeakReference<>(dead));
+        weak.add(new WeakReference<>(reborn));
+
+        return weak;
     }
 }
