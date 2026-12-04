@@ -215,8 +215,7 @@ final class TextureTestWorld {
             for (int i = 0; i < ores.size(); i++) {
                 int column = i % perRow;
                 int row = i / perRow;
-                // The camera faces the wall from the north, so +x is on its left: the cheapest ore of a row is drawn
-                // leftmost.
+                // The camera looks south, so +x is on its left: each row runs cheap to dear, left to right.
                 blocks.put(new BlockPos((perRow - 1) - 2 * column, 3 - 2 * row, 0), OreBlocks.of(ores.get(i)));
             }
             buildWall(level, REFERENCE_ROOM, REFERENCE_HALF_WIDTH, blocks);
