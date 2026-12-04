@@ -154,9 +154,10 @@ public class OrePlacementTest {
     private static final int WINDOW_MIN_FROM_ZONE = 4;
 
     /**
-     * The sliding window, measured (#1685): each sampled zone places the sale ores its fill names and no other, six or seven of
-     * them from Shift Change down, at most seven anywhere. The ladder ores of a zone are a run of the price ladder with no gap,
-     * and its cheapest is never cheaper than the zone above's, so the cheapest ores thin out with depth.
+     * The sliding window, measured (#1685): each sampled zone places the sale ores its fill names and no other, six or
+     * seven of them from Shift Change down, at most seven anywhere. The ladder ores of a zone are a run of the price
+     * ladder with no gap, and its cheapest is never cheaper than the zone above's, so the cheapest ores thin out with
+     * depth.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void eachZoneHoldsASlidingWindowOfSaleOres(GameTestHelper helper) {
@@ -218,10 +219,10 @@ public class OrePlacementTest {
     }
 
     /**
-     * Each new ore of the ladder (#1685, ADR 0143) takes its chance in a zone's fill from its neighbours there: the geometric
-     * mean of the ore below it and the original's ore above it, or half the one below where nothing above it places, so a
-     * dearer ore is always the rarer. Layers 1 and 2 are also held to the original's rows by {@link #ladderChance}; this
-     * covers every fill, layer 3's too, from the tables alone.
+     * Each new ore of the ladder (#1685, ADR 0143) takes its chance in a zone's fill from its neighbours there: the
+     * geometric mean of the ore below it and the original's ore above it, or half the one below where nothing above it
+     * places, so a dearer ore is always the rarer. Layers 1 and 2 are also held to the original's rows by {@link
+     * #ladderChance}; this covers every fill, layer 3's too, from the tables alone.
      */
     @GameTest
     public void everyNewOreTakesItsChanceFromItsNeighbours(GameTestHelper helper) {
@@ -982,8 +983,8 @@ public class OrePlacementTest {
     }
 
     /**
-     * The sale ores by price, Cicatrium apart (#1685, ADR 0143). The original's ores (up to Einsteinium) keep its tiers; an
-     * ore it does not have takes its chance from its neighbours ({@link #ladderChance}).
+     * The sale ores by price, Cicatrium apart (#1685, ADR 0143). The original's ores (up to Einsteinium) keep its
+     * tiers; an ore it does not have takes its chance from its neighbours ({@link #ladderChance}).
      */
     private static final List<OreType> LADDER = OreType.byPrice().reversed().stream()
             .filter(type -> type != OreType.CICATRIUM)
@@ -1005,9 +1006,10 @@ public class OrePlacementTest {
     private static final int[] CHEAPEST = {0, 0, 0, 0, 0, 1};
 
     /**
-     * The chance of the ore at {@code index} of {@link #LADDER} in a zone of layers 1 and 2. Below the zone's window it is
-     * none. An ore of the original takes the original's chance over the zone's rows; a new ore takes the geometric mean of
-     * the ore below it and the original's ore above it, or half the one below where nothing above it places there.
+     * The chance of the ore at {@code index} of {@link #LADDER} in a zone of layers 1 and 2. Below the zone's window it
+     * is none. An ore of the original takes the original's chance over the zone's rows; a new ore takes the geometric
+     * mean of the ore below it and the original's ore above it, or half the one below where nothing above it places
+     * there.
      */
     private static double ladderChance(int index, int zone) {
         if (index < CHEAPEST[zone]) {

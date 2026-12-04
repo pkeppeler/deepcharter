@@ -828,10 +828,10 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The layer 3 bound (#1685), the rule layer 2 keeps for its tier 3s: a tier 4 part ($5,000, the standard ladder's) takes
-     * {@value #LAYER_THREE_TIER_FOUR_RUNS_MIN} to {@value #LAYER_THREE_TIER_FOUR_RUNS_MAX} layer 3 runs of a Prospector with
-     * tier 3 parts, from the outpost, in each zone of layer 3. A run in the Garden, the top zone, buys it in about four; the
-     * deeper zones' dearer ores buy it sooner, never in under one run's worth of the bound.
+     * The layer 3 bound (#1685), the rule layer 2 keeps for its tier 3s: a tier 4 part ($5,000, the standard ladder's)
+     * takes {@value #LAYER_THREE_TIER_FOUR_RUNS_MIN} to {@value #LAYER_THREE_TIER_FOUR_RUNS_MAX} layer 3 runs of a
+     * Prospector with tier 3 parts, from the outpost, in each zone of layer 3. A run in the Garden, the top zone, buys
+     * it in about four; the deeper zones' dearer ores buy it sooner, never in under one run's worth of the bound.
      */
     private static final int LAYER_THREE_TIER_FOUR_RUNS_MIN = 2;
 

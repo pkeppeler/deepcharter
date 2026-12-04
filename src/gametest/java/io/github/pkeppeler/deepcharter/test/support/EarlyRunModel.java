@@ -296,10 +296,11 @@ public final class EarlyRunModel {
     }
 
     /**
-     * A run in layer 3 (#1685) from the charter's outpost on the layer 1 floor, as {@link #layerTwoRun} starts. (A) The pod drives down
-     * layer 2's open shaft braked ({@link #driveDownLitres}), bores straight down into layer 3 from its bottom, climbs back the shaft and
-     * the slabs it bored, and buys fuel and sells ore at the outpost's prices. No outpost stands deeper yet (the deeper floors wait for
-     * the rating rules), so this is the run that funds layer 3's prices.
+     * A run in layer 3 (#1685) from the charter's outpost on the layer 1 floor, as {@link #layerTwoRun} starts. (A) The
+     * pod drives down layer 2's open shaft braked ({@link #driveDownLitres}), bores straight down into layer 3 from its
+     * bottom, climbs back the shaft and the slabs it bored, and buys fuel and sells ore at the outpost's prices. No
+     * outpost stands deeper yet (the deeper floors wait for the rating rules), so this is the run that funds layer 3's
+     * prices.
      */
     public static Run layerThreeRun(Chassis chassis, Zone zone, PodStats stats, float extraMass) {
         return run(
@@ -323,8 +324,8 @@ public final class EarlyRunModel {
     }
 
     /**
-     * A run whose bore starts {@code depthBlocks} under the surface, at the foot of {@code shaftBlocks} of open shaft that it drives down
-     * and climbs back up from where it starts.
+     * A run whose bore starts {@code depthBlocks} under the surface, at the foot of {@code shaftBlocks} of open shaft
+     * that it drives down and climbs back up from where it starts.
      */
     private static Run run(
             Start start,
