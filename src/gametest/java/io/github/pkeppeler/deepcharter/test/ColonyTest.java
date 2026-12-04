@@ -128,8 +128,8 @@ public class ColonyTest {
     }
 
     /**
-     * #1435: a layout file from before the service apron, with no {@code facings}, still reads, and every terminal in it
-     * faces south, toward the square, as every terminal did then. A layout that names a facing is read as it says.
+     * #1435: a layout file from before the service apron, with no {@code facings}, still reads, and every terminal in
+     * it faces south, toward the square, as every terminal did then. A layout that names a facing is read as it says.
      */
     @GameTest
     public void aLayoutWithNoFacingsReadsWithEveryTerminalFacingSouth(GameTestHelper helper) {

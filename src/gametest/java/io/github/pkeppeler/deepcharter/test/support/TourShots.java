@@ -95,8 +95,8 @@ public final class TourShots {
     }
 
     /**
-     * The close-ups, which the tour shoots after its orbit, each from the open side of its building (the side a terminal
-     * faces, as {@code layout} stands it, the street for the doors).
+     * The close-ups, which the tour shoots after its orbit, each from the open side of its building (the side a
+     * terminal faces, as {@code layout} stands it, the street for the doors).
      */
     public static List<Shot> closeUps(ColonySite.Placed colony, ColonyLayout layout) {
         List<Shot> shots = new ArrayList<>();

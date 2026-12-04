@@ -30,9 +30,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
- * Evidence scenario "crt-terminals" for #857: every colony terminal, the two-block Company cabinet with its CRT monitor, close up from
- * the side it faces and then from three quarters, and the pump, the ore processor and the repair station standing round the
- * service apron (#1435). Positions come from the colony's anchors and the placed hangar console.
+ * Evidence scenario "crt-terminals" for #857: every colony terminal, the two-block Company cabinet with its CRT
+ * monitor, close up from the side it faces and then from three quarters, and the pump, the ore processor and the repair
+ * station standing round the service apron (#1435). Positions come from the colony's anchors and the placed hangar
+ * console.
  */
 public class CrtTerminalsScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 60;
@@ -121,8 +122,8 @@ public class CrtTerminalsScenario extends EvidenceScenario {
             context.waitTicks(SETTLE_TICKS);
             screenshot(context, terminal.getKey() + "-three-quarter");
         }
-        // The three terminals round the service apron from past its open side, raised until nothing (the street lamps, a
-        // building) stands between the camera and any of them.
+        // The three terminals round the service apron from past its open side, raised until nothing (the street lamps,
+        // a building) stands between the camera and any of them.
         Vec3 apronEye = singleplayer.getServer().computeOnServer(server -> clearViewOfTheApron(server, terminals));
         look(singleplayer, apronEye, apronMiddle(terminals));
         context.waitTicks(SETTLE_TICKS);
@@ -149,9 +150,9 @@ public class CrtTerminalsScenario extends EvidenceScenario {
     }
 
     /**
-     * An eye position out past the apron's open side, at growing heights: the first from which a ray reaches the monitor
-     * of each apron terminal without hitting another block first. The open side is the way the terminals' facings add up
-     * to: they face the apron from every side but its mouth. Fails when no height sees all three.
+     * An eye position out past the apron's open side, at growing heights: the first from which a ray reaches the
+     * monitor of each apron terminal without hitting another block first. The open side is the way the terminals'
+     * facings add up to: they face the apron from every side but its mouth. Fails when no height sees all three.
      */
     private static Vec3 clearViewOfTheApron(MinecraftServer server, Map<String, Spot> terminals) {
         Vec3 out = Vec3.ZERO;

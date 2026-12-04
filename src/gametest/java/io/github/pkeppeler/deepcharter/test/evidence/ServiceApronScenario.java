@@ -24,9 +24,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "service-apron" for #1435: first a still from above of the apron with a Mole parked on its stop
- * line, to set beside mock-up A; then a Mole drives east off the west street into the service apron, stops with its nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there,
- * and backs out to the street. Driven with the pilot's keys and the chase camera, in the design tour's world.
- * ServiceApronTest asserts the same drive.
+ * line, to set beside mock-up A; then a Mole drives east off the west street into the service apron, stops with its
+ * nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there, and backs
+ * out to the street. Driven with the pilot's keys and the chase camera, in the design tour's world. ServiceApronTest
+ * asserts the same drive.
  */
 public class ServiceApronScenario extends EvidenceScenario {
     /** Blocks west of the pad's centre where the drive starts and ends: the middle of the west street. */
