@@ -80,7 +80,7 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 The zone is where an ore first places. The looks of all of them are approved; the later layers' wait in [ore-looks/](ore-looks/README.md). Amazonite is a cluster of turquoise octahedra (option B, the user's pick).
 
-**The sliding window.** Each zone holds 6 to 7 sale ores (Cicatrium counted), so the cheapest thin out with depth. Layer 1 and the Upper Levels hold fewer because the ladder has nothing more there yet. Built today:
+**The sliding window.** Each zone holds 6 to 7 sale ores (Cicatrium counted), so the cheapest thin out with depth. Layer 1 and the Upper Levels hold every ore that exists at their depth, 4 or 5, which is the window's ceiling there: the window is held to 6 or 7 from Shift Change down, and to at most 7 everywhere. Built today:
 
 | Zone | Sale ores |
 |---|---|
@@ -96,13 +96,15 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Placement (A).** The original's ores keep ADR 0015's chances, from the original's rows. A new ore takes its chance in a zone from its neighbours there: the geometric mean of the ore below it and the original's ore above it, or half the ore below where nothing above it places (its home zone, the top of the window). So a dearer ore is always the rarer: Cobaltium is 0.025% of a block in Shift Change, 0.027% in Prospector's Run, 0.094% in the Garden and the Spore Fields and 0.23% in the Quiet; Fermium 0.019% in the Spore Fields and 0.049% in the Quiet; Mendelevium 0.024% in the Quiet. `OrePlacementTest` holds every fill to the rule and counts the window in the world.
 
-**The layer 3 bound (measured, `EconomyAffordabilityTest`).** The rule layer 2 uses for its tier 3s: a tier 4 part ($5,000) takes at most 4 layer 3 runs of a Prospector with tier 3 parts, from the outpost on the layer 1 floor (the pod drives down layer 2's shaft, bores layer 3 and climbs back; no outpost stands deeper yet). Measured: 3 runs in the Garden ($1,829 a run), 3 in the Spore Fields ($1,933) and 2 in the Quiet ($3,367), at least 2 allowed. #1856's rule holds: every cost stays reachable from the layers above it, because no part, restore or recipe asks for a new ore.
+**The layer 3 bound (measured, `EconomyAffordabilityTest`).** The rule layer 2 uses for its tier 3s: a tier 4 part ($5,000) takes at most 4 layer 3 runs of a Prospector with tier 3 parts, from the outpost on the layer 1 floor (the pod drives down layer 2's shaft, bores layer 3 and climbs back; no outpost stands deeper yet). Measured: 3 runs in the Garden ($1,829 a run), 3 in the Spore Fields ($1,933) and 2 in the Quiet ($3,367); each zone is pinned at its measured count as a floor, so a retune that doubled layer 3's income fails. #1856's rule holds: every cost stays reachable from the layers above it, because no part, restore or recipe asks for a new ore.
 
 **Looks.** Every ore has a shape of its own ([ores.md](ores.md)); value reads in the art, ore pixels and glints rising with price. The scanner draws a flat mark of the ore's colour in cells under 6 screen pixels (`oreMarkBelowPixels`, 4 before), where the shrunk texture under the ore lift washed every ore out.
 
+**The processor's price list.** It lists every ore of the ladder, dearest first. Ten lines fit the right column at the font's own pitch, with the order heading and its pager on their own row under them (#1685). The eight later ores will not fit. The plan (A), for the layer 4 PR: the list pages, five lines a page with a pager on the heading's row, as the work orders page, rather than two columns (the column is too narrow for two) or a scroll (the screen's other lists page). `OreProcessorScreen.priceListFits`, checked by `OreProcessorClientTest`, fails the day the list outgrows the column.
+
 **Trade-offs.** A deep hold is worth more per ore and fills more slowly: the Quiet's run carries 6 ores where the Garden's carries 11. The new ores are heavy (mass 3 to 5), so a full bay of them slows the climb as Einsteinium does.
 
-**Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`; `EconomyAffordabilityTest.LAYER_THREE_TIER_FOUR_RUNS_MIN` and `_MAX`.
+**Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`; `EconomyAffordabilityTest.LAYER_THREE_TIER_FOUR_RUNS` (4) and `LAYER_THREE_MEASURED_RUNS`, the per-zone floor that catches a jump in layer 3's income.
 
 **Open.** The layers 4 to 7 ores ship with their layers, each with the same rule. Catalysts are out of this bundle.
 

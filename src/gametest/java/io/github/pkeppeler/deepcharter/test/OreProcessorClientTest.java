@@ -93,6 +93,11 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             .toUpperCase(Locale.ROOT))
                     .toList();
             require(prices.size() == names.size(), "the screen prices every ore, got " + prices);
+            // #1685: the list holds the whole ladder; the day it outgrows the column, this fails (mechanics.md has the
+            // plan).
+            require(
+                    context.computeOnClient(client -> screen.priceListFits()),
+                    "the price list of " + prices.size() + " ores no longer fits above the bottom row of buttons");
             for (int i = 0; i < names.size(); i++) {
                 require(
                         prices.get(i).startsWith(names.get(i) + " "),

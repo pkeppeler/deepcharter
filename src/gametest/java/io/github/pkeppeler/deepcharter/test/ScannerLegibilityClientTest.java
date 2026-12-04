@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
@@ -16,6 +17,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -50,15 +53,37 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
     private static final double CONTRAST = 48;
     /** The ore's mean may be this share of the old flat colour's distance from the background: a mark tinted to tell its ore apart is a little nearer to the lava than white was. */
     private static final double SEPARATION_FLOOR = 0.8;
+
+    /**
+     * Ores held to less than {@link #SEPARATION_FLOOR} as a flat mark, each with its reason. The old marks were all near
+     * white; the approved marks (#1685) are each ore's own hue, so the cheap ones sit nearer the rock and the lava than
+     * white did. Each still stands out pixel for pixel (share 100%, over {@link #CONTRAST}).
+     */
+    private static final Map<OreType, Double> SEPARATION_FLOOR_BY_ORE = Map.of(
+            // Steel grey, the quietest mark: measured 176 of the old 265 (0.66).
+            OreType.IRONIUM, 0.62,
+            // Orange, beside lava's red-orange in the row: measured 82 of 265 (0.31), still past the 48 a pixel needs.
+            OreType.BRONZIUM, 0.28);
     /** The screen pixels of a block texture's side: a cell this large draws the texture at full size. */
     private static final int FULL_SIZE_PIXELS = 16;
+    /** The share of an ore cell's pixels that must stand out at full size, where the host rock shows between flecks. */
+    private static final double FULL_SIZE_SHARE = 0.95;
+
     /**
-     * The share of an ore cell's pixels that must stand out at full size, where the host rock shows between flecks.
-     * 0.95 before #1685, whose approved looks give the cheap ores fewer ore pixels by design (value reads in the art),
-     * so more of their cell is the host rock: measured 91% to 93% (Ironium to Goldium). Small cells draw flat marks and
-     * keep the bar.
+     * Ores held to less than {@link #FULL_SIZE_SHARE} at full size, each with its reason. The #1685 looks give the cheap
+     * ores fewer ore pixels by design (value reads in the art), so more of their cell is the host rock. Measured: Ironium
+     * 91.4%, Bronzium 93.4%, Silverium 91.8%, Goldium 92.2%; each floor sits a point or two under. Small cells draw flat
+     * marks and keep the old bar.
      */
-    private static final double FULL_SIZE_SHARE = 0.9;
+    private static final Map<OreType, Double> FULL_SIZE_SHARE_BY_ORE = Map.of(
+            // Six matte flecks and no glint: the quietest ore on the ladder.
+            OreType.IRONIUM, 0.90,
+            // Two beads and a chip, lit by one dull shine.
+            OreType.BRONZIUM, 0.92,
+            // One thin wire across the block, with three small swells.
+            OreType.SILVERIUM, 0.90,
+            // A big nugget and a small one, the rest of the cell host rock.
+            OreType.GOLDIUM, 0.91);
     /** How far (RGB distance) the marks of two ores must be apart for the eye to tell them apart at 2 pixels. */
     private static final double MIN_MARK_DISTANCE = 30;
 
@@ -192,7 +217,10 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                     old.separation());
             // A cell at a block texture's full size (tier 1 in the cockpit window since #1507) shows the host rock
             // between the flecks pixel for pixel, so a few of its pixels are the rock's: it is held to FULL_SIZE_SHARE.
-            double wanted = size >= FULL_SIZE_PIXELS ? Math.min(old.share(), FULL_SIZE_SHARE) : old.share();
+            double fullSize = OreRegistry.typeOf(Objects.requireNonNull(BLOCKS.get(i)))
+                    .map(ore -> FULL_SIZE_SHARE_BY_ORE.getOrDefault(ore, FULL_SIZE_SHARE))
+                    .orElse(FULL_SIZE_SHARE);
+            double wanted = size >= FULL_SIZE_PIXELS ? Math.min(old.share(), fullSize) : old.share();
             require(
                     now.share() >= wanted,
                     "%s (%dpx cells) %s: %.0f%% of its pixels stand out of the rock and lava round it, the old flat colour's %.0f%%"
@@ -200,7 +228,13 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
             // A textured ore keeps its grain, so its mean is nearer the rock than a flat white was; only a flat mark is
             // held to the old distance.
             require(
-                    size >= look.oreMarkBelowPixels() || now.separation() >= SEPARATION_FLOOR * old.separation(),
+                    size >= look.oreMarkBelowPixels()
+                            || now.separation()
+                                    >= OreRegistry.typeOf(Objects.requireNonNull(BLOCKS.get(i)))
+                                                    .map(ore ->
+                                                            SEPARATION_FLOOR_BY_ORE.getOrDefault(ore, SEPARATION_FLOOR))
+                                                    .orElse(SEPARATION_FLOOR)
+                                            * old.separation(),
                     "%s (%dpx cells) %s: its mean is %.0f from the nearest rock or lava cell, the old flat colour's %.0f"
                             .formatted(label, size, BLOCKS.get(i), now.separation(), old.separation()));
         }

@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Evidence scenario "m2-ore-processor" for #68: a charter with an empty account opens its repaired ore processor, sells the ore in
  * a parked pod's bay, then the ore it carries, and the account in the corner of the HUD and on the screen climbs with each sale.
+ * Before the sales it shows the price list at GUI scale 4 and in a 320 x 240 window (#1685).
  */
 public class OreProcessorScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
@@ -74,6 +75,17 @@ public class OreProcessorScenario extends EvidenceScenario {
             }
             hold(context);
             screenshot(context, "processor-before-sale");
+            // #1685: the ten-line price list at GUI scale 4 and in the smallest window, where the order heading may
+            // turn into a button; then back to the default window.
+            for (int[] size : new int[][] {{1708, 960, 4}, {320, 240, 1}}) {
+                context.getInput().resizeWindow(size[0], size[1]);
+                context.runOnClient(client -> client.options.guiScale().set(size[2]));
+                hold(context);
+                screenshot(context, "processor-%dx%d-gui%d".formatted(size[0], size[1], size[2]));
+            }
+            context.getInput().resizeWindow(854, 480);
+            context.runOnClient(client -> client.options.guiScale().set(2));
+            hold(context);
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
             context.clickScreenButton("SELL ALL POD CARGO");
