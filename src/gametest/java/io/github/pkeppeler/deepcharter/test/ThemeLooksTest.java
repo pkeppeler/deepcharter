@@ -235,9 +235,9 @@ public class ThemeLooksTest {
                                 0xFFFFFFFF,
                                 Map.of(
                                         FindKind.CLAIM_TOOLS,
-                                        0xFFE8A848,
-                                        FindKind.COLONY_RELICS,
                                         0xFF5FBF8F,
+                                        FindKind.COLONY_RELICS,
+                                        0xFFA060C0,
                                         FindKind.FOSSILS,
                                         0xFFF0E6D0))),
                 ScannerLook.of(area("scanner", null)));
