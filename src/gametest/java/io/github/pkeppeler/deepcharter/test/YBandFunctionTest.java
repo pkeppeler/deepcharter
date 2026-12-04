@@ -62,38 +62,21 @@ public class YBandFunctionTest {
                 shipped);
         DensitySamplerSet samplers = samplers(level);
         int[] tally = new int[2];
+        Consumer<DensityVolume> inVolume = volume -> compare(helper, samplers, shipped, vanilla, tally, volume);
         for (int[] chunk : CHUNKS) {
             int x = chunk[0] * 16;
             int z = chunk[1] * 16;
             for (int edge : EDGES) {
                 // Starts and ends inside a cell, the edge between.
-                compare(helper, samplers, shipped, vanilla, tally, new DensityVolume(16, 37, 16, x, edge - 13, z));
+                inVolume.accept(new DensityVolume(16, 37, 16, x, edge - 13, z));
                 // Starts on the cell under the edge.
-                compare(helper, samplers, shipped, vanilla, tally, new DensityVolume(16, 32, 16, x, edge - 16, z));
+                inVolume.accept(new DensityVolume(16, 32, 16, x, edge - 16, z));
                 // Every other row, one of them the edge.
-                compare(
-                        helper,
-                        samplers,
-                        shipped,
-                        vanilla,
-                        tally,
-                        new DensityVolume(8, 20, 8, x, edge - 10, z, 2, 2, 2));
+                inVolume.accept(new DensityVolume(8, 20, 8, x, edge - 10, z, 2, 2, 2));
                 // Every third row, stepping over the edge.
-                compare(
-                        helper,
-                        samplers,
-                        shipped,
-                        vanilla,
-                        tally,
-                        new DensityVolume(8, 14, 8, x, edge - 11, z, 2, 3, 2));
+                inVolume.accept(new DensityVolume(8, 14, 8, x, edge - 11, z, 2, 3, 2));
                 // The corners an interpolated function samples.
-                compare(
-                        helper,
-                        samplers,
-                        shipped,
-                        vanilla,
-                        tally,
-                        new DensityVolume(5, 6, 5, x, edge - 24, z, 4, 8, 4));
+                inVolume.accept(new DensityVolume(5, 6, 5, x, edge - 24, z, 4, 8, 4));
                 for (int y = edge - 1; y <= edge + 1; y++) {
                     for (int i = 0; i < 4; i++) {
                         float got = samplers.sampleValue(shipped, x + 3 * i, y, z + 5 * i);
@@ -111,12 +94,7 @@ public class YBandFunctionTest {
                 }
             }
             int bottom = CampaignBands.UNBUILT.minY();
-            compare(
-                    helper,
-                    samplers,
-                    shipped,
-                    vanilla,
-                    tally,
+            inVolume.accept(
                     new DensityVolume(4, CampaignBands.SURFACE.topExclusive() - bottom, 4, x + 6, bottom, z + 6));
         }
         LOGGER.info("[y-band] {} values compared, {} of them in a cave", tally[0], tally[1]);
