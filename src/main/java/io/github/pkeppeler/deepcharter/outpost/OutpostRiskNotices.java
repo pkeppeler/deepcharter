@@ -1,25 +1,96 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/** STUB. */
+/**
+ * The unattended risk line of an outpost's terminals (ADR 0135): what a creature would find if everyone left now. Green "SEALED AND
+ * QUIET" when the shell exposes nothing, has no gap and the hall is lit; otherwise, in amber, how many blocks a visit could break or reach,
+ * how many cells of the hall's shell are open onto the outside, and whether the hall is dark. Any player who opens the terminal sees it,
+ * as the suit's risk line ({@code OutpostRisks}).
+ */
 public final class OutpostRiskNotices {
     private OutpostRiskNotices() {}
 
-    /** What a creature would find. */
-    public record Unattended(int exposed, int gaps, boolean dark) {}
-
-    public static void init() {}
-
-    public static Optional<Unattended> unattended(ServerLevel level, Outpost outpost) {
-        return Optional.empty();
+    /**
+     * What a creature would find at an unattended outpost.
+     *
+     * @param exposed blocks a visit could break ({@link Shell#candidates}) or storage the Retained reach
+     * @param gaps    cells of the hall's shell open onto the outside: {@link Shell#gaps}
+     * @param dark    the hall is dark, which brings the Retained
+     */
+    public record Unattended(int exposed, int gaps, boolean dark) {
+        boolean sealed() {
+            return exposed == 0 && gaps == 0 && !dark;
+        }
     }
 
-    public static List<Component> lines(Optional<Ratings> required, Unattended unattended) {
-        return List.of();
+    static void init() {
+        TerminalNotices.register(OutpostRiskNotices::notices);
+    }
+
+    private static List<Component> notices(
+            MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
+        OutpostData data = OutpostData.get(server);
+        if (!data.isReadable()) {
+            return List.of();
+        }
+        ServerLevel level = player.level();
+        return data.enclosing(level.dimension(), pos)
+                .flatMap(outpost -> unattended(level, outpost))
+                .map(OutpostRiskNotices::lines)
+                .orElse(List.of());
+    }
+
+    /** What a creature would find at {@code outpost} now, surveyed as away settling surveys it; empty while its zone is not all loaded. */
+    public static Optional<Unattended> unattended(ServerLevel level, Outpost outpost) {
+        BoundingBox zone = OutpostSettling.zone(outpost, SettlingTuning.DEFAULT);
+        if (!OutpostSettling.isLoaded(level, zone)) {
+            return Optional.empty();
+        }
+        Shell shell = OutpostSettling.shell(level, outpost, zone);
+        Set<BlockPos> exposed = new HashSet<>(shell.candidates());
+        for (Container storage : StorageTakes.storage(level, zone, shell::reaches)) {
+            exposed.add(((BlockEntity) storage).getBlockPos());
+        }
+        return Optional.of(new Unattended(exposed.size(), shell.gaps(outpost), OutpostSettling.isDark(level, outpost)));
+    }
+
+    /** The line for {@code unattended}: sealed and quiet, marked good, or the risks in one amber line. */
+    public static List<Component> lines(Unattended unattended) {
+        if (unattended.sealed()) {
+            return List.of(
+                    TerminalNotices.good(Component.translatable("notice.deepcharter.outpost.unattended.sealed")));
+        }
+        List<Component> risks = new ArrayList<>();
+        if (unattended.exposed() > 0) {
+            risks.add(Component.translatable("notice.deepcharter.outpost.unattended.exposed", unattended.exposed()));
+        }
+        if (unattended.gaps() > 0) {
+            risks.add(Component.translatable("notice.deepcharter.outpost.unattended.gaps", unattended.gaps()));
+        }
+        if (unattended.dark()) {
+            risks.add(Component.translatable("notice.deepcharter.outpost.unattended.dark"));
+        }
+        Component joined = risks.getFirst();
+        for (int i = 1; i < risks.size(); i++) {
+            joined = Component.translatable("notice.deepcharter.outpost.unattended.and", joined, risks.get(i));
+        }
+        return List.of(Component.translatable("notice.deepcharter.outpost.unattended.risk", joined));
     }
 }

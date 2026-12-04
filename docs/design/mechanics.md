@@ -2619,6 +2619,29 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Open questions.** Whether "dark" should count the whole hall rather than any dark corner (a hall with one dead lamp is dark enough now). Whether outposts should have numbers of their own, so the alert does not name a layer. The incident report is read by the first member to return, so the rest of the charter never sees it; a shared log may be better. The salvage heap's art is the crate's.
 
+## The shell's exposure rule (#1239, A)
+
+**Problem.** [ADR 0072](../adr/0072-creatures-break-exposed-unrated-blocks-even-while-nobody-is-near.md) lets creatures break only what they can reach, and away settling counted every block of the zone as reachable. Underground there is no sky to be "outside" under: a cave, a shaft and a hall are all air. Rule: [ADR 0135](../adr/0135-a-shell-is-exposed-where-it-faces-a-pocket-of-open-air-too-big-to-be-a-room.md).
+
+**The rule.** A pocket of open air (air, fluid, anything with no collision, a door left open) is a room while it is small: at most 32 blocks along any axis and 4,096 cells, all in loaded chunks. Past any of those it is outside. A block with a face on outside air is reached. The Sleeper's break reached blocks the depth does not rate; the Retained take only from reached storage. Natural rock (`#wild`) is never broken.
+
+**What the player sees.**
+- The placement readout gains SHELTERED, "Inside a closed, rated shell", for a block that would not hold on its own but stands where every way in is walled by blocks that do.
+- Every terminal of the hall gains an unattended risk line: "UNATTENDED: SEALED AND QUIET", or how many blocks are exposed, how many gaps the hall's shell has, and whether the hall is dark.
+
+**The ladder.**
+1. **By hand: close it.** Shut the door, block the hatch. Any closed shell keeps the Retained out, whatever it is made of, and stops reach.
+2. **Rate the outside.** Line the shell with what the depth holds (slag brick, green shale, the kit's plate); unrated decoration inside is then SHELTERED.
+3. **Mastery (#926 slice B, #1005):** damping and the Sleeper's noise, so a closed, rated, damped outpost draws nothing at all.
+
+**Trade-offs.** A sealed hall is a door to open on every trip, and the hatch the pod comes down is the first gap. Rated blocks cost slag or the Company's plate. A short pocket (an airlock, a closet under 32 blocks) counts as a room, so a cheap baffle works, but a long drive or the pod's shaft does not.
+
+**Harder or easier.** Easier than main for storage in a closed hall, which the Retained took before. Harder for nothing yet: the Sleeper's rate is still 0 in every built layer, so no block breaks until #1005 sets one.
+
+**Knobs.** `ShellTuning`: `openSpan` 32, `pocketCap` 4,096. The survey runs at `SettlingTuning.sweepIntervalTicks` and is skipped where the Sleeper's rate is 0 and nothing is stored.
+
+**Open questions.** Whether an open trapdoor in a floor should count as open (it does: a creature can climb through it). Whether a pocket under water should be a room (it is, under the same limits). Whether the risk line should name the gaps' places, not only their count.
+
 ## The bolt driver and the cave-in (#987, A)
 
 **Problem.** CREATURES section 8 gives on-foot play a bolt driver, a mining roof-bolter that fires bolts and sets roof bolts "against cave-ins". No cave-in existed: SPEC section 11 lists them as a hazard (blocking a stretch of shaft rather than erasing it) and nothing in the game dropped a roof. So the driver's second half had nothing to answer. Both halves are built here: the hazard, small and readable, and the counter.

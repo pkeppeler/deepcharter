@@ -224,7 +224,10 @@ public class OutpostRatingsTest {
         expect(
                 helper,
                 inside.map(Readout::verdict).equals(Optional.of(Verdict.SHELTERED))
-                        && inside.flatMap(Readout::reason).map(OutpostRatingsTest::key).orElse("").equals(INSIDE_SHELL),
+                        && inside.flatMap(Readout::reason)
+                                .map(OutpostRatingsTest::key)
+                                .orElse("")
+                                .equals(INSIDE_SHELL),
                 "a plank in a closed shell should read SHELTERED with its reason, read %s",
                 inside);
         expect(
@@ -246,7 +249,10 @@ public class OutpostRatingsTest {
         expect(
                 helper,
                 open.map(Readout::verdict).equals(Optional.of(Verdict.WILL_NOT_HOLD))
-                        && open.flatMap(Readout::reason).map(OutpostRatingsTest::key).orElse("").equals(SHORT_ON),
+                        && open.flatMap(Readout::reason)
+                                .map(OutpostRatingsTest::key)
+                                .orElse("")
+                                .equals(SHORT_ON),
                 "a plank in the open still will not hold, read %s",
                 open);
         expect(

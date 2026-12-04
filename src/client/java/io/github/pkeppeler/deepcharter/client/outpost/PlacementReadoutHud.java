@@ -5,9 +5,15 @@ import io.github.pkeppeler.deepcharter.client.layer.ReadoutFade;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
+import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
 import io.github.pkeppeler.deepcharter.outpost.Placements;
 import io.github.pkeppeler.deepcharter.outpost.Placements.Readout;
 import io.github.pkeppeler.deepcharter.outpost.Placements.Verdict;
+import io.github.pkeppeler.deepcharter.outpost.Ratings;
+import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -25,12 +31,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The placement readout (#989, ADR 0072): while the player holds a block and aims at a block, it says above the hotbar
- * whether that block would hold where it would be placed, HOLDS HERE or WILL NOT HOLD UNATTENDED, and for the last why.
+ * whether that block would hold where it would be placed, HOLDS HERE, SHELTERED (inside a closed shell that holds, ADR 0135) or
+ * WILL NOT HOLD UNATTENDED, and for the last two why.
  * What it says is {@link Placements}'; it stands above the block readout of the aimed block ({@code BlockReadoutHud}),
  * over the room of its two lines, in that readout's colours and scale ({@code theme/readout.json}), and fades in and
  * out as the block readout does ({@link ReadoutFade}). Nothing shows where the depth asks nothing (the surface, and for
@@ -41,13 +51,22 @@ public final class PlacementReadoutHud {
     private static final ReadoutFade<Readout> FADE = new ReadoutFade<>();
     /** Vanilla text with an alpha of 3 or less is drawn opaque, so a fade ends one step above it. */
     private static final int MIN_ALPHA = 4;
+    /** How long one answer of {@link #sheltered} stands, in ticks. */
+    private static final int SHELTER_TICKS = 20;
+
+    private record Shelter(Level level, BlockPos at, long when, boolean sheltered) {}
+
+    private static @Nullable Shelter lastShelter;
 
     private PlacementReadoutHud() {}
 
     static void init() {
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, ID, PlacementReadoutHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(PlacementReadoutHud::tick);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FADE.reset());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            FADE.reset();
+            lastShelter = null;
+        });
         HudKeepClear.register(PlacementReadoutHud::keepClear);
     }
 
@@ -87,8 +106,9 @@ public final class PlacementReadoutHud {
 
     /** What the block in hand would read at the aimed spot: empty with no block in hand, no aimed block, no world, in a screen, with the HUD hidden or where the depth asks nothing. */
     public static Optional<Readout> looked(Minecraft client) {
+        Level level = client.level;
         if (client.player == null
-                || client.level == null
+                || level == null
                 || client.player.isSpectator()
                 || client.gui.screen() != null
                 || client.gui.hud.isHidden()
@@ -100,10 +120,32 @@ public final class PlacementReadoutHud {
             ItemStack stack = client.player.getItemInHand(hand);
             if (stack.getItem() instanceof BlockItem item) {
                 BlockPos at = new BlockPlaceContext(client.player, hand, stack, hit).getClickedPos();
-                return Placements.readout(client.level, at, item.getBlock().defaultBlockState());
+                BlockState state = item.getBlock().defaultBlockState();
+                Optional<Ratings> required = DepthRatings.requiredAt(level, at.getY());
+                return Placements.readout(required, state, () -> sheltered(level, at, required));
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether a block put at {@code at} would be sheltered, flooded at most once a second for one spot: the answer changes only when a
+     * block nearby does, and a flood every frame would cost the frame.
+     */
+    private static boolean sheltered(Level level, BlockPos at, Optional<Ratings> required) {
+        long now = level.getGameTime();
+        Shelter last = lastShelter;
+        if (last != null
+                && last.level() == level
+                && last.at().equals(at)
+                && now - last.when() < SHELTER_TICKS
+                && now >= last.when()) {
+            return last.sheltered();
+        }
+        boolean sheltered =
+                OutpostShell.sheltered(Terrain.of(level), at, OutpostSettling.breakable(required), ShellTuning.DEFAULT);
+        lastShelter = new Shelter(level, at.immutable(), now, sheltered);
+        return sheltered;
     }
 
     /** The readout on screen, whatever its opacity: what a client test reads instead of pixels. */

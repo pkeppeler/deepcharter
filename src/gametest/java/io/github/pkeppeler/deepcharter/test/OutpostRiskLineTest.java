@@ -9,6 +9,8 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability;
 import io.github.pkeppeler.deepcharter.outpost.OutpostHabitability.Status;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.suit.OutpostRisks;
@@ -58,13 +60,18 @@ public class OutpostRiskLineTest {
     private static final String HOLDS = "notice.deepcharter.outpost.holds";
     private static final String LEAKS = "notice.deepcharter.outpost.leaks";
     private static final String UNRATED = "notice.deepcharter.outpost.unrated";
+    private static final String UNATTENDED = "notice.deepcharter.outpost.unattended.";
 
     private static String key(Component component) {
         return component.getContents() instanceof TranslatableContents translatable ? translatable.getKey() : "";
     }
 
+    /** The keys of the suit's lines: the unattended line (ADR 0135) is another source's, tested below. */
     private static List<String> keys(List<Component> lines) {
-        return lines.stream().map(OutpostRiskLineTest::key).toList();
+        return lines.stream()
+                .map(OutpostRiskLineTest::key)
+                .filter(key -> !key.startsWith(UNATTENDED))
+                .toList();
     }
 
     /** Holding, leaking and nothing-rated each have their own line, with the axes and the count in the leak; a depth that asks nothing of a suit has none. */
@@ -231,5 +238,40 @@ public class OutpostRiskLineTest {
                             withLines.notices());
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The unattended line (ADR 0135): sealed and quiet is good news, anything else names each risk in one amber line, in the order exposed,
+     * gaps, dark.
+     */
+    @GameTest
+    public void theUnattendedLineIsSealedAndQuietOrNamesEachRisk(GameTestHelper helper) {
+        List<Component> sealed = OutpostRiskNotices.lines(new Unattended(0, 0, false));
+        expect(
+                helper,
+                sealed.size() == 1
+                        && key(sealed.getFirst()).equals(UNATTENDED + "sealed")
+                        && TerminalNotices.isGood(sealed.getFirst()),
+                "a sealed, lit hall is good news, said %s",
+                sealed);
+        List<Component> risky = OutpostRiskNotices.lines(new Unattended(12, 25, true));
+        expect(
+                helper,
+                risky.size() == 1
+                        && key(risky.getFirst()).equals(UNATTENDED + "risk")
+                        && !TerminalNotices.isGood(risky.getFirst())
+                        && risky.getFirst()
+                                .getString()
+                                .equals("UNATTENDED: 12 BLOCKS EXPOSED, 25 GAPS IN THE SHELL, HALL DARK"),
+                "every risk is named in one amber line, said %s",
+                risky.getFirst().getString());
+        expect(
+                helper,
+                OutpostRiskNotices.lines(new Unattended(0, 0, true))
+                        .getFirst()
+                        .getString()
+                        .equals("UNATTENDED: HALL DARK"),
+                "a dark hall alone says only that");
+        helper.succeed();
     }
 }

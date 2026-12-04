@@ -6,11 +6,11 @@ import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Ledger;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Pending;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Report;
-import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
-import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Survey;
 import io.github.pkeppeler.deepcharter.outpost.VisitBreaks.Broken;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
@@ -306,7 +306,9 @@ public final class OutpostSettling {
         int fuelItems = ledger.survey().map(Survey::fuelItems).orElse(0);
         for (int visit = 0; visit < pending.retained(); visit++) {
             int most = Math.clamp((long) Math.ceil(tuning.fuelShare() * fuelItems), 1, tuning.maxFuelItemsPerVisit());
-            int took = record(taken, StorageTakes.take(level, zone, OutpostSettling::isFuel, ANY_ORDER, most, random, shell::reaches));
+            int took = record(
+                    taken,
+                    StorageTakes.take(level, zone, OutpostSettling::isFuel, ANY_ORDER, most, random, shell::reaches));
             if (took == 0) {
                 break;
             }

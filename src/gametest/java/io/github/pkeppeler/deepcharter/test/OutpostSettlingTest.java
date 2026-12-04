@@ -13,7 +13,12 @@ import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload.Kind;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
 import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
+import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Ledger;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Pending;
@@ -21,9 +26,6 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Report;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Survey;
 import io.github.pkeppeler.deepcharter.outpost.SettlingTuning;
 import io.github.pkeppeler.deepcharter.outpost.SettlingTuning.LayerRates;
-import io.github.pkeppeler.deepcharter.outpost.OutpostShell;
-import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Shell;
-import io.github.pkeppeler.deepcharter.outpost.OutpostShell.Terrain;
 import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import io.github.pkeppeler.deepcharter.outpost.VisitBreaks;
 import io.github.pkeppeler.deepcharter.outpost.VisitBreaks.Broken;
@@ -325,6 +327,32 @@ public class OutpostSettlingTest {
                             "the opened hall loses its fuel to 3 visits: %s coal left, %s",
                             SettlingRooms.count(opened.storage(), Items.COAL),
                             reached.unread());
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The terminal's unattended risk line counts what a creature would find: a sealed dark hall exposes nothing and has no gap, and the same
+     * hall with a shaft over the span has one gap (the shaft) and its barrel exposed.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void theUnattendedLineCountsWhatACreatureWouldFind(GameTestHelper helper) {
+        Room sealed = SettlingRooms.stageSealed(helper, 22, SettlingRooms.nobody());
+        Room opened = SettlingRooms.stage(helper, 23, SettlingRooms.nobody());
+        whenLoaded(helper, sealed, opened)
+                .thenExecute(() -> {
+                    Optional<Unattended> closed = OutpostRiskNotices.unattended(sealed.level(), sealed.outpost());
+                    expect(
+                            helper,
+                            closed.equals(Optional.of(new Unattended(0, 0, true))),
+                            "a sealed dark hall exposes nothing and has no gap, only its dark: %s",
+                            closed);
+                    Optional<Unattended> open = OutpostRiskNotices.unattended(opened.level(), opened.outpost());
+                    expect(
+                            helper,
+                            open.equals(Optional.of(new Unattended(1, 1, true))),
+                            "the opened hall has its shaft for a gap and its barrel exposed: %s",
+                            open);
                 })
                 .thenSucceed();
     }
