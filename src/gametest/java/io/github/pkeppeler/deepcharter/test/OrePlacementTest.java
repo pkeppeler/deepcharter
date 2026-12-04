@@ -107,8 +107,8 @@ public class OrePlacementTest {
     private static final int FIRST_CHUNK = 400;
 
     /**
-     * Blocks counted in one zone: every block of its rows, and the ones its fill decided (the layer's rock, our ore, our
-     * hazards and lava sources) with what each of those is.
+     * Blocks counted in one zone: every block of its rows, and the ones its fill decided (the layer's rock, our ore,
+     * our hazards and lava sources) with what each of those is.
      */
     private record Census(int blocks, int candidates, Map<Block, Integer> found) {
         int of(Block block) {

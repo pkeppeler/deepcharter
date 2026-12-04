@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.state.properties.Property;
  * The block colours of the layers' rock (#1551): the rock's models draw a neutral grey texture under tint index 0, and
  * this multiplies it by {@link RockTint}'s colour for the block's height, so the rock takes each zone's colour and
  * gives way from one to the next without a block between. An ore's host layer carries the same tint index, so an ore,
- * and a find block, takes the colour of the wall round it; the item of each carries its home colour in its item definition.
+ * and a find block, takes the colour of the wall round it; the item of each carries its home colour in its item
+ * definition.
  */
 final class RockTints {
     /** The alpha byte of an opaque ARGB colour. */
