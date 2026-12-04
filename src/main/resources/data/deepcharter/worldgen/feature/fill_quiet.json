@@ -33,7 +33,7 @@
     },
     {
       "block": "deepcharter:fossils_find",
-      "chance": 0.00025
+      "chance": 0.00089
     }
   ],
   "hazards": [

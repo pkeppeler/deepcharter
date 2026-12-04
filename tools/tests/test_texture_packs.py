@@ -43,12 +43,21 @@ DISTINCT = 20.0
 # The floors of the flecks' contrast against a host rock (test_every_ore_stands_out_of_every_rock_it_sits_in).
 MIN_FLECK_MEAN_DELTA_E = 38.0
 MIN_FLECK_CLEAR_SHARE = 0.9
-# Lower mean floors, each with its reason. Ironium's approved look (#1685) is matte steel flecks with no glint, the baseline a player
-# learns to ignore, so it is the quietest ore by design: measured 32.4 in black shale and 34.1 in green shale.
+# Ores held to a lower mean floor than MIN_FLECK_MEAN_DELTA_E, each with its reason. Ironium's approved look (#1685) is six
+# matte flecks with no glint, so it stands out of the rock less than any other ore by design (measured 32.4 in black shale
+# and 34.1 in green shale): its floor is 30.
 QUIET_ORE_MEAN_DELTA_E = {"ironium_ore": 30.0}
-# Ore and host pairs never placed together, so not held to the floor, each with its reason. Cicatrium places from Shift Change down
-# (ADR 0015), never in layer 1's packed shale (measured 37.7 there).
-NEVER_HOSTED = {("cicatrium_ore", "packed_shale")}
+# Ore and host pairs never placed together, so not held to the floor. Cicatrium places from Shift Change down, never in
+# layer 1, whose rocks include packed shale (measured 37.7 there). Fossils (#1659) place in layer 3 only, never in layer 1's
+# hardpan (measured 36.9). test_never_hosted_pairs_are_never_placed asserts both.
+NEVER_HOSTED = {("cicatrium_ore", "packed_shale"), ("fossils_find", "hardpan")}
+# The layer whose fills would place each NEVER_HOSTED pair: packed shale and hardpan are layer 1's rocks.
+NEVER_HOSTED_LAYER = {"packed_shale": 1, "hardpan": 1}
+# How far (CIE76 delta E) a find's flecks keep from every ore its layer places (#1883 review): a find in the wall must not read
+# as an ore by lamplight. Measured: claim-era tools 26.2 from Silverium, first-colony relics 32.5 from Cobaltium, fossils 29.9
+# from Goldium.
+MIN_FIND_ORE_DELTA_E = 25.0
+FILLS = texgen.ROOT / "src/main/resources/data/deepcharter/worldgen/feature"
 # The vanilla blocks a pack may redraw: the texture density packs redraw stone and deepslate. The layer concept packs (docs/design/layer-concepts-2.md)
 # stand in vanilla andesite and diorite for the rock and rubble of layer 3, which has no blocks of its own until M3 (#504).
 VANILLA_BLOCKSTATES = {f"minecraft/blockstates/{name}.json" for name in ("stone", "deepslate", "andesite", "diorite")}
@@ -209,6 +218,50 @@ class TexturePacksTest(unittest.TestCase):
                     steps = [delta_e(p, mean) for p in flecks]
                     self.assertGreaterEqual(sum(steps) / len(steps), QUIET_ORE_MEAN_DELTA_E.get(block, MIN_FLECK_MEAN_DELTA_E))
                     self.assertGreaterEqual(sum(step >= DISTINCT for step in steps) / len(steps), MIN_FLECK_CLEAR_SHARE)
+
+    def test_never_hosted_pairs_are_never_placed(self):
+        """NEVER_HOSTED's premise (#1881 review): no zone fill of the host rock's layer places the ore."""
+        for block, rock in sorted(NEVER_HOSTED):
+            layer = NEVER_HOSTED_LAYER[rock]
+            fills = [path for path in sorted(FILLS.glob("fill_*.json")) if json.loads(path.read_text())["layer"] == layer]
+            self.assertTrue(fills, f"no fill of layer {layer}")
+            for path in fills:
+                with self.subTest(block=block, fill=path.name):
+                    placed = {entry["block"] for entry in json.loads(path.read_text())["ores"]}
+                    self.assertNotIn(f"deepcharter:{block}", placed)
+
+    def test_a_find_never_looks_like_an_ore_of_its_layer(self):
+        """#1883 review: the mean colour of a find block's flecks is MIN_FIND_ORE_DELTA_E or more from that of every ore a zone
+        fill of the find's layer places, so a find in the wall is not taken for ore. The layer is the one whose fills place it."""
+        shipped = texgen.shipped()
+        body = json.loads(texgen.OVERLAYS.read_text())
+
+        def fleck_mean(block: str) -> tuple[float, ...]:
+            flecks = []
+            for index in range(body["textures"]):
+                name = f"block/{block}_overlay_{index}"
+                image = pngio.decode((shipped.out / f"{name}.png").read_bytes())
+                colours = {colour for layer in shipped.book.recipes[name].layers
+                           for colour in recipe.fleck_colours(layer, shipped.book.palette, block)}
+                flecks += [p for p in (tuple(image.pixels[at:at + 4]) for at in range(0, len(image.pixels), 4))
+                           if p[3] == 255 and p in colours]
+            return tuple(sum(p[channel] for p in flecks) / len(flecks) for channel in range(3))
+
+        placed_by_layer: dict[int, set[str]] = {}
+        for path in sorted(FILLS.glob("fill_*.json")):
+            fill = json.loads(path.read_text())
+            placed_by_layer.setdefault(fill["layer"], set()).update(
+                entry["block"].removeprefix("deepcharter:") for entry in fill["ores"])
+        finds = [block for block in body["blocks"] if block.endswith("_find")]
+        self.assertEqual(len(finds), 3)
+        for find in finds:
+            layers = [layer for layer, placed in placed_by_layer.items() if find in placed]
+            self.assertEqual(len(layers), 1, f"{find} places in layers {layers}")
+            ores = sorted(block for block in placed_by_layer[layers[0]] if block.endswith("_ore"))
+            self.assertTrue(ores)
+            for ore in ores:
+                with self.subTest(find=find, ore=ore):
+                    self.assertGreaterEqual(delta_e(fleck_mean(find), fleck_mean(ore)), MIN_FIND_ORE_DELTA_E)
 
     def test_only_ore_reaches_the_edge_of_an_overlay(self):
         """Over the host's texture, any pixel on a block's outer ring that is not the ore itself (a shadow, a socket, a tint) draws

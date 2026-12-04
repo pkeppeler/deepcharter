@@ -18,6 +18,7 @@
   "deepcharter.find.kind.claim_tools": "Claim-era tools",
   "deepcharter.find.kind.colony_relics": "First-colony relic",
   "deepcharter.find.kind.fossils": "Fossil",
+  "deepcharter.find.lost_hold_full": "Hold full: %s lost. Free a slot to keep finds",
   "deepcharter.ore.company_rock_cutter_hot": "Densestone: the cutter runs hot, repair the hull first",
   "deepcharter.ore.company_rock_refused": "Densestone: can't drill",
   "deepcharter.ore.first_fuel": "Coal, charcoal and biofuel are heavy too. A pack of them slows you down and cuts your pod's lift. The pump is lighter.",

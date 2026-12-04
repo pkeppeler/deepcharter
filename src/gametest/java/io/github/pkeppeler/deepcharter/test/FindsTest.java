@@ -4,11 +4,16 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
@@ -16,16 +21,22 @@ import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Run;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,6 +63,11 @@ public class FindsTest {
                 EarlyRunModel.layerThreeRun(Chassis.PROSPECTOR, Zone.load("garden"), EarlyRunModel.mole(3, 3, 3), 0f);
             default -> throw new IllegalArgumentException("no find kind in layer " + layer);
         };
+    }
+
+    /** What the terminal at the end of {@link #runAt}'s run pays: the colony's for layer 1, an outpost's below. */
+    static long priceWhereItsRunEnds(FindKind kind) {
+        return kind.layer() == 1 ? OutpostRates.colonyFindPrice(kind) : OutpostRates.outpostFindPrice(kind);
     }
 
     @GameTest
@@ -82,27 +98,31 @@ public class FindsTest {
     }
 
     /**
-     * A find sells for about one run's net at its layer (#1659), so a detour to one pays like an extra run, and weighs
-     * what the dearest sale ore its layer places does (Cicatrium apart), so it costs that much hold space.
+     * A find sells for about one run's net at its layer (#1659), at the terminal where that run ends: the colony for
+     * layer 1's run from the surface, an outpost at its share for layers 2 and 3, whose runs start and sell there. So a
+     * detour to one pays like an extra run. It weighs what the dearest sale ore its layer places does (Cicatrium
+     * apart), so it costs that much hold space.
      */
     @GameTest
     public void aFindIsWorthAboutOneRunAtItsLayerAndWeighsItsDearestOre(GameTestHelper helper) {
         for (FindKind kind : FindKind.values()) {
             Run run = runAt(kind.layer());
-            double share = kind.value() / run.net();
+            long price = priceWhereItsRunEnds(kind);
+            double share = price / run.net();
             LOGGER.info(
-                    "[economy] a {} find ${}: {} of a layer {} run of {}",
+                    "[economy] a {} find ${} where its run ends: {} of a layer {} run of {}",
                     kind,
-                    kind.value(),
+                    price,
                     share,
                     kind.layer(),
                     run);
             if (share < RUN_SHARE_MIN || share > RUN_SHARE_MAX) {
                 throw failure(
                         helper,
-                        "a %s find sells for $%d, %.2f of a layer %d run's $%.0f; %.2f to %.2f is about one run",
+                        "a %s find sells for $%d where its run ends, %.2f of a layer %d run's $%.0f; %.2f to %.2f is"
+                                + " about one run",
                         kind,
-                        kind.value(),
+                        price,
                         share,
                         kind.layer(),
                         run.net(),
@@ -184,6 +204,57 @@ public class FindsTest {
                         drawn,
                         named ? find : rock);
             }
+        }
+        helper.succeed();
+    }
+
+    /** #1659: a hold holding a find beside ore keeps both through a save and a load of the pod. */
+    @GameTest
+    public void aHoldWithAFindSurvivesASaveAndALoad(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
+        pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.FOSSIL_SKULL));
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        pod.saveWithoutId(output);
+        PodEntity loaded = TestEntities.create(PodRegistry.POD, level);
+        loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        List<ItemStack> finds = loaded.cargo().finds();
+        if (finds.size() != 1
+                || FindRegistry.findOf(finds.getFirst()).orElse(null) != Find.FOSSIL_SKULL
+                || loaded.cargo().count(OreType.GOLDIUM) != 1) {
+            throw failure(
+                    helper,
+                    "a hold of one Goldium and a fossil skull loads as %s Goldium and finds %s",
+                    loaded.cargo().count(OreType.GOLDIUM),
+                    finds);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #1659: a find in the wall of a hollow the game cuts (a claim shaft, an outpost's hall, the Conduit) goes back to
+     * its rock; one further out than {@link FindClearance#BLOCKS} stays.
+     */
+    @GameTest
+    public void aFindInAHollowsWallGoesBackToItsRock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockState rock = LayerBlocks.PACKED_SHALE.defaultBlockState();
+        BlockState find = FindRegistry.block(FindKind.CLAIM_TOOLS).in(rock);
+        BlockPos hollow = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos wall = hollow.east(FindClearance.BLOCKS);
+        BlockPos beyond = hollow.east(FindClearance.BLOCKS + 1);
+        level.setBlock(wall, find, 3);
+        level.setBlock(beyond, find, 3);
+        FindClearance.clear(level, hollow, hollow);
+        if (level.getBlockState(wall) != rock || level.getBlockState(beyond) != find) {
+            throw failure(
+                    helper,
+                    "after the clearance the find %d blocks out is %s and the one %d out is %s",
+                    FindClearance.BLOCKS,
+                    level.getBlockState(wall),
+                    FindClearance.BLOCKS + 1,
+                    level.getBlockState(beyond));
         }
         helper.succeed();
     }

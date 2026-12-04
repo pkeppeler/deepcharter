@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.minecraft.core.BlockPos;
@@ -57,9 +58,6 @@ public final class Conduit {
         int toX = Math.min(centre.getX() + radius, chunkPos.getMaxBlockX());
         int fromZ = Math.max(centre.getZ() - radius, chunkPos.getMinBlockZ());
         int toZ = Math.min(centre.getZ() + radius, chunkPos.getMaxBlockZ());
-        if (fromX > toX || fromZ > toZ) {
-            return;
-        }
         // A level cut below the pad's ground (a cost test's layer window) holds no row of the stack above it.
         int top = layer == LayerChain.SURFACE
                 ? Math.min(colony.groundY() + ColonyTuning.DEFAULT.conduitStack(), level.getMaxY())
@@ -68,6 +66,15 @@ public final class Conduit {
                 .mapToInt(Band::minY)
                 .min()
                 .orElse(level.getMinY());
+        // No find in the casing's wall (#1659): a pod boring beside the Conduit would meet it without a detour. The
+        // ring round the casing may lie in a chunk the casing does not.
+        FindClearance.clear(
+                chunk,
+                new BlockPos(centre.getX() - radius, bottom, centre.getZ() - radius),
+                new BlockPos(centre.getX() + radius, top, centre.getZ() + radius));
+        if (fromX > toX || fromZ > toZ) {
+            return;
+        }
         BlockState casing = ColonyBlocks.CONDUIT.defaultBlockState();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = fromX; x <= toX; x++) {

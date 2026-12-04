@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -289,10 +290,16 @@ public final class PodDrill {
                             pod.cargo().logDiscardedOre(pod);
                         }
                     });
-                    // A find (#1659) rides home in the hold as an ore does: one of its kind's at random.
+                    // A find (#1659) rides home in the hold as an ore does: one of its kind's at random. A full
+                    // hold loses it, as it does an ore, but a find is rare: the pilot is told what was lost.
                     FindRegistry.kindOf(state.getBlock()).ifPresent(kind -> {
                         if (pod.cargo().isReadable()) {
-                            pod.cargo().tryAddFind(pod, FindRegistry.roll(kind, level.getRandom()));
+                            ItemStack find = FindRegistry.roll(kind, level.getRandom());
+                            if (!pod.cargo().tryAddFind(pod, find)
+                                    && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+                                pilot.sendOverlayMessage(
+                                        Component.translatable("deepcharter.find.lost_hold_full", find.getHoverName()));
+                            }
                         } else {
                             pod.cargo().logDiscardedOre(pod);
                         }

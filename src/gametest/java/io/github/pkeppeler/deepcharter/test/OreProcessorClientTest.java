@@ -93,6 +93,12 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             .toUpperCase(Locale.ROOT))
                     .toList();
             require(prices.size() == names.size(), "the screen prices every ore, got " + prices);
+            // #1685: the list holds the whole ladder. The day it outgrows the column this fails; mechanics.md
+            // holds the plan.
+            require(
+                    context.computeOnClient(client -> screen.priceListFits()),
+                    "the price list of " + prices.size() + " ores no longer fits above the bottom row of buttons");
+            fitsAtEveryWindow(context, screen);
             for (int i = 0; i < names.size(); i++) {
                 require(
                         prices.get(i).startsWith(names.get(i) + " "),
@@ -625,5 +631,31 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     private static String hud(Minecraft client) {
         // The amounts, not their grouping (AccountHud pins "$12,345"), are what this test checks.
         return AccountHud.text().map(text -> text.getString().replace(",", "")).orElse("");
+    }
+
+    /**
+     * #1685: the ten-line list also fits at GUI scale 4 and at the smallest GUI the game supports (320 x 240, a 640 x
+     * 480 window at scale 2), with a still of each for the PR; then the default window comes back.
+     */
+    private static void fitsAtEveryWindow(ClientGameTestContext context, OreProcessorScreen screen) {
+        int scale = context.computeOnClient(client -> client.options.guiScale().get());
+        try {
+            for (int[] size : new int[][] {{1708, 960, 4}, {640, 480, 2}}) {
+                context.getInput().resizeWindow(size[0], size[1]);
+                context.runOnClient(client -> client.options.guiScale().set(size[2]));
+                // The Directive toasts of the repairs would cover the left column in the still.
+                context.runOnClient(client -> client.gui.toastManager().clear());
+                context.waitTicks(5);
+                require(
+                        context.computeOnClient(client -> screen.priceListFits()),
+                        "the price list does not fit above the bottom row at " + size[0] + "x" + size[1] + " GUI scale "
+                                + size[2]);
+                context.takeScreenshot("processor-%dx%d-gui%d".formatted(size[0], size[1], size[2]));
+            }
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.runOnClient(client -> client.options.guiScale().set(scale));
+            context.waitTicks(5);
+        }
     }
 }
