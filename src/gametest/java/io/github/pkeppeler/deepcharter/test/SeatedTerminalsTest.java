@@ -72,8 +72,8 @@ public class SeatedTerminalsTest {
             TerminalTypes.REPAIR_STATION);
     /**
      * Every case's structure: a 14 by 14 stone floor with 6 rows of air above it, so a terminal stands past the pod's
-     * on-foot reach with no barrier wall between them. The runner builds it before the case and clears all of it
-     * when the batch ends, however the case finished (#1889: an 8 by 8 structure left terminals in the next batch).
+     * on-foot reach with no barrier wall between them. The runner clears all of it, unlike blocks set past an 8 by 8
+     * structure (#1889).
      */
     private static final String GROUND = "deepcharter-test:seated_terminals_ground";
     /** Where the pod parks, in the test's own coordinates: the middle of its floor. */

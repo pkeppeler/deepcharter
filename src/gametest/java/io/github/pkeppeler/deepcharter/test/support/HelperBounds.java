@@ -9,18 +9,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Fails a server GameTest that sets a block through its helper outside its own structure (#1889), called by
- * {@code GameTestHelperBoundsMixin} before each of the helper's {@code setBlock}s. The runner reuses the same grid for
- * every batch and clears only each test's structure and padding, so a block set past them stays there and lands in
- * whatever test the next batch builds on it. Only the helper's {@code setBlock} is checked: a write straight to the
- * level is also how a test stages at a far site of the shared worlds, which {@code TestSites} guards instead.
- * {@code HelperBoundsTest} shows that it fires.
+ * Fails a server GameTest that sets a block through its helper outside its own structure (#1889): the runner reuses
+ * one grid for every batch and clears only each test's structure, so a stray block lands in a later batch's test.
+ * Called by {@code GameTestHelperBoundsMixin}. Writes straight to the level are not checked: {@code TestSites} guards
+ * the far sites.
  */
 public final class HelperBounds {
     /**
-     * The test-id prefixes of the classes that already set blocks past their structure when the guard came in, each a
-     * floor or pad a block or two wider than its 8 by 8 structure. Temporary: #1895 keeps each inside its own and
-     * deletes this list.
+     * Test-id prefixes of the classes that set blocks past their structure when the guard came in. Temporary: #1895
+     * keeps each inside its own and deletes this list.
      */
     public static final Set<String> LEAKS = Set.of(
             "founding_mole_hangar_test_",
@@ -47,10 +44,8 @@ public final class HelperBounds {
 
     /** Throws if {@code relative} lies outside the structure of {@code helper}'s test, {@code test} its id's path. */
     public static void requireInside(GameTestHelper helper, String test, BlockPos relative, BlockState state) {
-        if (helper.getBounds().contains(Vec3.atCenterOf(helper.absolutePos(relative)))) {
-            return;
-        }
-        if (LEAKS.stream().noneMatch(test::startsWith)) {
+        boolean inside = helper.getBounds().contains(Vec3.atCenterOf(helper.absolutePos(relative)));
+        if (!inside && LEAKS.stream().noneMatch(test::startsWith)) {
             throw failure(
                     helper,
                     "setBlock(%s, %s) is outside the test's structure %s: the runner never clears it, so it lands in a"

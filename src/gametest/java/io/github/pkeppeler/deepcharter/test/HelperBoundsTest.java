@@ -20,8 +20,7 @@ import net.minecraft.world.level.block.Blocks;
 public class HelperBoundsTest {
     /**
      * The last cell inside along X is set; the next one is refused before it is written. Caught: a guard that stops
-     * throwing (an unresolvable mixin target fails the launch, but a check that passes everything does not), and one
-     * off by a cell.
+     * throwing, and one off by a cell.
      */
     @GameTest
     public void aHelperSetBlockPastTheStructureFails(GameTestHelper helper) {
