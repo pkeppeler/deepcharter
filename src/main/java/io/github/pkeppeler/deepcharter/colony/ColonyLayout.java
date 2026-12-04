@@ -112,19 +112,23 @@ public record ColonyLayout(
      */
     public static ColonyLayout read(MinecraftServer server) {
         try (Reader reader = server.getResourceManager().getResourceOrThrow(ID).openAsReader()) {
-            return parse(JsonParser.parseReader(reader));
+            return decode(JsonParser.parseReader(reader));
         } catch (IOException e) {
             throw new UncheckedIOException("the colony's layout " + ID + " cannot be read", e);
         }
     }
 
     /**
-     * The layout a layout file's JSON holds.
+     * The layout a layout file's text holds.
      *
      * @throws IllegalStateException when it does not decode
      * @throws IllegalArgumentException when it decodes to a layout that lacks an anchor or faces a terminal up or down
      */
-    public static ColonyLayout parse(JsonElement json) {
+    public static ColonyLayout parse(String json) {
+        return decode(JsonParser.parseString(json));
+    }
+
+    private static ColonyLayout decode(JsonElement json) {
         return CODEC.parse(JsonOps.INSTANCE, json)
                 .getOrThrow(message -> new IllegalStateException("the colony's layout " + ID + ": " + message));
     }

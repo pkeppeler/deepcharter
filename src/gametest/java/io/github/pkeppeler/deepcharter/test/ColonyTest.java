@@ -133,7 +133,7 @@ public class ColonyTest {
      */
     @GameTest
     public void aLayoutWithNoFacingsReadsWithEveryTerminalFacingSouth(GameTestHelper helper) {
-        ColonyLayout old = ColonyLayout.parse(layoutJson(null));
+        ColonyLayout old = ColonyLayout.parse(layoutJson(null).toString());
         for (ColonyAnchor anchor : ColonyAnchor.values()) {
             expect(
                     helper,
@@ -144,7 +144,7 @@ public class ColonyTest {
         }
         JsonObject facings = new JsonObject();
         facings.addProperty("ore_processor", "west");
-        ColonyLayout named = ColonyLayout.parse(layoutJson(facings));
+        ColonyLayout named = ColonyLayout.parse(layoutJson(facings).toString());
         expect(
                 helper,
                 named.facing(ColonyAnchor.ORE_PROCESSOR) == Direction.WEST
@@ -161,7 +161,7 @@ public class ColonyTest {
         JsonObject facings = new JsonObject();
         facings.addProperty("fuel_pump", "up");
         try {
-            ColonyLayout layout = ColonyLayout.parse(layoutJson(facings));
+            ColonyLayout layout = ColonyLayout.parse(layoutJson(facings).toString());
             throw failure(helper, "a layout facing the pump up should be refused, read %s", layout.facings());
         } catch (IllegalArgumentException | IllegalStateException refused) {
             expect(
