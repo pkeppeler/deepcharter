@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.upgrade;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -73,6 +74,12 @@ public enum UpgradeStat {
             Shown.CHANGE,
             Unit.HP,
             tier -> PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()),
+    /** The canisters the coolant system's rack holds (#1666): the pump fills it. */
+    COOLANT_CANISTERS(ComponentTrack.COOLANT, Shown.CHANGE, Unit.CANISTERS, tier ->
+            (float) PodCoolantTuning.DEFAULT.tier(tier).canisters()),
+    /** The slabs ahead of the drill whose lava the coolant system quenches before the drill opens them. */
+    COOLANT_AHEAD(ComponentTrack.COOLANT, Shown.CHANGE, Unit.SLABS, tier ->
+            (float) PodCoolantTuning.DEFAULT.tier(tier).slabsAhead()),
     LOCATOR_RANGE(
             ComponentTrack.LOCATOR, Shown.CHANGE, Unit.METRES, tier -> (float) WreckTuning.DEFAULT.locatorRange(tier));
 
@@ -95,6 +102,7 @@ public enum UpgradeStat {
         SHARE(false),
         LITRES(true),
         SLOTS(true),
+        CANISTERS(true),
         SLABS(true),
         METRES(true),
         HP(true);

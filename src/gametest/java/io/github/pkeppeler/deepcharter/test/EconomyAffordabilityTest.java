@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodRockBiteTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -513,6 +514,78 @@ public class EconomyAffordabilityTest {
                     runs,
                     run.net(),
                     EARLY_BUY_RUNS);
+        }
+        helper.succeed();
+    }
+
+    /** A coolant canister (#1666) costs this share of a stock layer 1 run, at least and at most: a round, not a tool. */
+    private static final double CANISTER_RUNS_MIN = 0.15;
+
+    private static final double CANISTER_RUNS_MAX = 0.35;
+    /** A full tier 2 rack, the best a Mole takes, costs at most this share of a Mole layer 2 run: refilled every run. */
+    private static final double MOLE_RACK_RUNS_MAX = 0.35;
+    /** Coolant tier 3, a Prospector's, is paid for in at most this many Prospector layer 2 runs with tier 3 parts. */
+    private static final int COOLANT_TIER_THREE_RUNS = 1;
+
+    /**
+     * The coolant system (#1666) answers the lava of Deep Claim and layer 2. Tier 2, the best a Mole takes, is a tier 2
+     * part on the standard ladder, paid in at most {@value #EARLY_BUY_RUNS} Mole layer 2 runs; tier 3 in at most {@value
+     * #COOLANT_TIER_THREE_RUNS} Prospector run. A canister is a round bought each run at the pump: a share of a stock
+     * layer 1 run, and a full Mole rack a share of a layer 2 run, so lava defence never eats the run it protects.
+     */
+    @GameTest
+    public void theCoolantTiersAndCanistersAreAffordableForTheLavaTheyAnswer(GameTestHelper helper) {
+        Run layerOne = stockRunInLayerOne();
+        Run mole = upgradedRunInLayerTwo();
+        Run prospector = EarlyRunModel.run(
+                Chassis.PROSPECTOR,
+                Zone.load("upper_levels"),
+                EarlyRunModel.mole(3, 3, 3),
+                EarlyRunModel.layerOneBlocks(),
+                0f);
+        long tierTwo = UpgradeTuning.DEFAULT.price(ComponentTrack.COOLANT, 2);
+        long tierThree = UpgradeTuning.DEFAULT.price(ComponentTrack.COOLANT, 3);
+        long canister = PodCoolantTuning.DEFAULT.canisterPrice();
+        long moleRack = canister * PodCoolantTuning.DEFAULT.tier(2).canisters();
+        double canisterRuns = canister / layerOne.net();
+        double rackRuns = moleRack / mole.net();
+        LOGGER.info(
+                "[economy] coolant tier 2 ${}: {} Mole layer 2 runs of {}; tier 3 ${}: {} Prospector runs of {};"
+                        + " canister ${}: {} stock layer 1 runs of {}; Mole rack ${}: {} layer 2 runs",
+                tierTwo,
+                mole.toAfford(tierTwo),
+                mole,
+                tierThree,
+                prospector.toAfford(tierThree),
+                prospector,
+                canister,
+                canisterRuns,
+                layerOne,
+                moleRack,
+                rackRuns);
+        if (mole.toAfford(tierTwo) > EARLY_BUY_RUNS || prospector.toAfford(tierThree) > COOLANT_TIER_THREE_RUNS) {
+            throw failure(
+                    helper,
+                    "coolant tier 2 $%d is %d Mole layer 2 runs (at most %d), tier 3 $%d is %d Prospector runs (at most %d)",
+                    tierTwo,
+                    mole.toAfford(tierTwo),
+                    EARLY_BUY_RUNS,
+                    tierThree,
+                    prospector.toAfford(tierThree),
+                    COOLANT_TIER_THREE_RUNS);
+        }
+        if (canisterRuns < CANISTER_RUNS_MIN || canisterRuns > CANISTER_RUNS_MAX || rackRuns > MOLE_RACK_RUNS_MAX) {
+            throw failure(
+                    helper,
+                    "a canister $%d is %.2f stock layer 1 runs (%.2f to %.2f) and a Mole rack $%d %.2f layer 2 runs (at"
+                            + " most %.2f)",
+                    canister,
+                    canisterRuns,
+                    CANISTER_RUNS_MIN,
+                    CANISTER_RUNS_MAX,
+                    moleRack,
+                    rackRuns,
+                    MOLE_RACK_RUNS_MAX);
         }
         helper.succeed();
     }

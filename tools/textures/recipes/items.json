@@ -560,6 +560,37 @@
       "..mmmmmmmmmmmdd",
       "..kkkkkkkkkkkkk"]}},
 
+    "item/coolant_unit": {"template": "sprite", "args": {"legend": {
+      "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "e": "signal.0", "w": "cold.3", "W": "cold.5", "c": "copper.4", "C": "copper.3", "b": "brass.4"}, "rows": [
+      "...........b",
+      "...........b",
+      "..hhhhhhhhhhhm",
+      "..hllllllllllmd",
+      "..hleeeWWeeelmd",
+      "..hleeWwwWeelmd",
+      "..hleWwwwwWelmd",
+      "..hleWwwwwWelmd",
+      "..hleeWwwWeelmd",
+      "..hllllllllllmd",
+      "..hcCcCcCcCcmmd",
+      "..mmmmmmmmmmmdd",
+      "..kkkkkkkkkkkkk"]}},
+    "item/part_coolant": {"template": "sprite", "args": {"legend": {
+      "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "w": "cold.3", "W": "cold.4", "s": "cold.5", "b": "brass.4"}, "rows": [
+      "",
+      "...bb..bb..bb",
+      "..hhhhhhhhhhhh",
+      "..hlWlhlWlhlWl",
+      "..hlwlhlwlhlwl",
+      "..hlwlhlwlhlwl",
+      "..hlslhlslhlsl",
+      "..hlwlhlwlhlwl",
+      "..hlwlhlwlhlwl",
+      "..hlllhlllhlll",
+      "..mmmmmmmmmmmm",
+      "..dddddddddddd",
+      "..kkkkkkkkkkkk"]}},
+
     "item/crusher_gear": {"template": "sprite", "args": {"legend": {
       "h": "steel.6", "l": "steel.5", "m": "steel.4", "d": "steel.3", "k": "steel.2", "r": "rust.3", "R": "rust.2"}, "rows": [
       "",

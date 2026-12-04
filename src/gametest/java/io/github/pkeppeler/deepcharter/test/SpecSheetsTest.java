@@ -19,6 +19,8 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
@@ -649,6 +651,9 @@ public class SpecSheetsTest {
                     case BRACE -> List.of(figure(PodBraceTuning.DEFAULT.hullPerOre()));
                     case HEAT_SHIELD ->
                         List.of(figure(PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick()));
+                    case COOLANT ->
+                        List.of(Integer.toString(
+                                PodCoolant.capacity(pod) / PodCoolantTuning.DEFAULT.quenchesPerCanister()));
                     case LOCATOR -> List.of(Integer.toString(WreckLocator.reach(pod)));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);

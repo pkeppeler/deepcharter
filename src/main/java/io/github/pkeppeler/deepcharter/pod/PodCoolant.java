@@ -1,0 +1,258 @@
+package io.github.pkeppeler.deepcharter.pod;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * The coolant system (#1666), a rung of the lava ladder beside lining, the liner, the heat shield and the radiator:
+ * nozzles that quench lava touching the hull, and by tier the lava a few slabs ahead of the drill, before it opens
+ * them. Each lava cell quenched spends one of a canister's {@link PodCoolantTuning#quenchesPerCanister}; the canisters
+ * are bought at the fuel pump (the user's decision of 2026-11-28: apart from fuel, so lava defence and fuel time do
+ * not compete) and the rack holds as many as the tier says.
+ *
+ * <p>At the hull: lava must touch the pod for its tier's {@link PodCoolantTuning.Tier#primeTicks} first, which is
+ * the burn a contact still costs. Then lava in the pod's own cells boils off to air, and lava in the cells around them
+ * sets to layer 3's basalt, which the drill bores like rock. Ahead: while the pod drills, lava in the slabs ahead and
+ * the ring around them sets to basalt. A wreck quenches nothing. The coolant left is a synced attachment, so the HUD
+ * and the pump screen read it.
+ */
+public final class PodCoolant {
+    public static final int VERSION = 1;
+
+    /**
+     * The coolant in the pod's rack.
+     *
+     * @param quenches lava cells it can still quench, 0 or more; read through {@link #quenches}, which caps it at the
+     *                 fitted tier's rack
+     */
+    public record State(int quenches) {
+        public static final State EMPTY = new State(0);
+        public static final MapCodec<State> BODY = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(Codec.INT.fieldOf("quenches").forGetter(State::quenches))
+                        .apply(instance, State::new));
+        public static final StreamCodec<ByteBuf, State> STREAM = ByteBufCodecs.VAR_INT.map(State::new, State::quenches);
+    }
+
+    public static final AttachmentType<Versioned<State>> STATE = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_coolant"),
+            builder -> builder.persistent(Versioned.codec(VERSION, State.BODY))
+                    .initializer(() -> Versioned.of(State.EMPTY))
+                    .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
+
+    /** Ticks lava has touched each pod in a row, server side. A pod with no entry is not touching. */
+    private static final Map<PodEntity, Integer> CONTACT = new WeakHashMap<>();
+
+    private PodCoolant() {}
+
+    public static void init() {
+        PodEvents.AFTER_TICK.register(PodCoolant::quenchAhead);
+    }
+
+    /** The tier of the pod's coolant system: 0 for none, a void part or an unreadable one. */
+    public static int tier(PodEntity pod) {
+        return PodComponents.effectiveTier(pod, ComponentTrack.COOLANT);
+    }
+
+    /** The quenches the pod's rack holds when full: 0 with no coolant system. */
+    public static int capacity(PodEntity pod) {
+        int tier = tier(pod);
+        return tier == 0 ? 0 : capacityAt(tier);
+    }
+
+    /** The quenches a full rack of {@code tier} holds, 1 or more. */
+    public static int capacityAt(int tier) {
+        PodCoolantTuning tuning = PodCoolantTuning.DEFAULT;
+        return tuning.tier(tier).canisters() * tuning.quenchesPerCanister();
+    }
+
+    /**
+     * The quenches the pod can spend now: what its rack holds, capped at the fitted tier's rack (a part traded down
+     * keeps no more than it holds), 0 with no part or an unreadable state (logged once). Never throws.
+     */
+    public static int quenches(PodEntity pod) {
+        return Math.min(
+                capacity(pod),
+                Versioned.readable(pod, STATE).map(State::quenches).orElse(0));
+    }
+
+    /** The canisters the rack holds, a part-used one as its share: what the HUD and the pump write. */
+    public static float canisters(PodEntity pod) {
+        return quenches(pod) / (float) PodCoolantTuning.DEFAULT.quenchesPerCanister();
+    }
+
+    /** True when the pod's coolant state can be read and changed. */
+    public static boolean isReadable(PodEntity pod) {
+        return Versioned.readable(pod, STATE).isPresent();
+    }
+
+    /** Server only: sets the quenches in the rack, capped at its capacity. An unreadable state is left alone. */
+    public static void setQuenches(PodEntity pod, int quenches) {
+        if (isReadable(pod)) {
+            pod.setAttached(STATE, Versioned.of(new State(Mth.clamp(quenches, 0, capacity(pod)))));
+        }
+    }
+
+    /**
+     * Called by the lava hazard each tick, with whether lava touches the pod. Once it has touched for the tier's prime,
+     * the nozzles quench the hull's cells, as far as the coolant goes. True when they fired: the caller looks again.
+     */
+    public static boolean onLava(PodEntity pod, boolean touching) {
+        if (!touching) {
+            CONTACT.remove(pod);
+            return false;
+        }
+        int tier = tier(pod);
+        if (tier == 0 || quenches(pod) == 0) {
+            return false;
+        }
+        int contact = CONTACT.merge(pod, 1, Integer::sum);
+        if (contact <= PodCoolantTuning.DEFAULT.tier(tier).primeTicks()) {
+            return false;
+        }
+        AABB box = pod.getBoundingBox();
+        List<BlockPos> inside = cells(
+                Mth.floor(box.minX),
+                Mth.floor(box.minY),
+                Mth.floor(box.minZ),
+                Mth.ceil(box.maxX) - 1,
+                Mth.ceil(box.maxY) - 1,
+                Mth.ceil(box.maxZ) - 1);
+        List<BlockPos> around = cells(
+                Mth.floor(box.minX) - 1,
+                Mth.floor(box.minY) - 1,
+                Mth.floor(box.minZ) - 1,
+                Mth.ceil(box.maxX),
+                Mth.ceil(box.maxY),
+                Mth.ceil(box.maxZ));
+        around.removeAll(inside);
+        int spent = quench(pod, inside, Blocks.AIR, quenches(pod));
+        spent += quench(pod, around, LayerBlocks.BASALT_CORE, quenches(pod) - spent);
+        spend(pod, spent);
+        CONTACT.remove(pod);
+        return spent > 0;
+    }
+
+    /** While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to basalt. */
+    private static void quenchAhead(PodEntity pod) {
+        if (pod.level().isClientSide() || pod.tickCount % PodCoolantTuning.DEFAULT.aheadEveryTicks() != 0) {
+            return;
+        }
+        int tier = tier(pod);
+        if (tier == 0 || !pod.drilling() || Wrecks.isWreck(pod) || quenches(pod) == 0) {
+            return;
+        }
+        int slabs = PodCoolantTuning.DEFAULT.tier(tier).slabsAhead();
+        if (slabs == 0) {
+            return;
+        }
+        spend(
+                pod,
+                quench(
+                        pod,
+                        ahead(PodFootprint.of(pod), pod.drillDirection(), slabs),
+                        LayerBlocks.BASALT_CORE,
+                        quenches(pod)));
+    }
+
+    /**
+     * The cells of the slab the drill bores from {@code foot} along {@code direction} and of the {@code slabs} slabs past
+     * it, nearest first, each slab with the ring of cells around it across the bore: the cells the drill will open and
+     * those that would flood them.
+     */
+    public static List<BlockPos> ahead(PodFootprint foot, Direction direction, int slabs) {
+        List<BlockPos> cells = new ArrayList<>();
+        int lowX = foot.lowX();
+        int lowZ = foot.lowZ();
+        int width = foot.width();
+        int height = foot.height();
+        for (int slab = 1; slab <= slabs + 1; slab++) {
+            if (direction == Direction.DOWN) {
+                int y = foot.feetY() - slab;
+                cells.addAll(cells(lowX - 1, y, lowZ - 1, lowX + width, y, lowZ + width));
+            } else if (direction.getAxis() == Direction.Axis.X) {
+                int x = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                        ? lowX + width - 1 + slab
+                        : lowX - slab;
+                cells.addAll(cells(x, foot.feetY() - 1, lowZ - 1, x, foot.feetY() + height, lowZ + width));
+            } else {
+                int z = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                        ? lowZ + width - 1 + slab
+                        : lowZ - slab;
+                cells.addAll(cells(lowX - 1, foot.feetY() - 1, z, lowX + width, foot.feetY() + height, z));
+            }
+        }
+        return cells;
+    }
+
+    private static List<BlockPos> cells(int x0, int y0, int z0, int x1, int y1, int z1) {
+        List<BlockPos> cells = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
+            cells.add(pos.immutable());
+        }
+        return cells;
+    }
+
+    /**
+     * Turns the lava among {@code cells} into {@code into}, at most {@code budget} of them, and returns how many. A cell
+     * whose chunk or neighbours are not loaded is left alone (a change there would load a chunk).
+     */
+    private static int quench(PodEntity pod, List<BlockPos> cells, Block into, int budget) {
+        Level level = pod.level();
+        LoadedBlocks loaded = new LoadedBlocks(level);
+        int spent = 0;
+        for (BlockPos pos : cells) {
+            if (spent >= budget) {
+                break;
+            }
+            if (loaded.canChange(pos) && level.getBlockState(pos).is(Blocks.LAVA)) {
+                level.setBlockAndUpdate(pos, into.defaultBlockState());
+                spent++;
+            }
+        }
+        if (spent > 0) {
+            level.playSound(
+                    null,
+                    pod.getX(),
+                    pod.getY(),
+                    pod.getZ(),
+                    DeepSound.POD_COOLANT_QUENCH.event(),
+                    SoundSource.NEUTRAL);
+        }
+        return spent;
+    }
+
+    private static void spend(PodEntity pod, int spent) {
+        if (spent > 0) {
+            Optional<State> state = Versioned.readable(pod, STATE);
+            state.ifPresent(found -> setQuenches(pod, Math.min(found.quenches(), capacity(pod)) - spent));
+        }
+    }
+}
