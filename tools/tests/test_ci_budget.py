@@ -63,11 +63,12 @@ APT_NET_OPTIONS = ("Acquire::http::Timeout", "Acquire::https::Timeout", "DPkg::L
 
 def unbounded_setup(action: str, deadline: int) -> list[str]:
     """What in the client action can hold a shard past its job deadline before the run step starts it (#1866): an apt-get call
-    without its own `timeout -k` or the `$net` options, a lock wait not inside that timeout, timeouts that add up past the
-    deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
+    without its own `timeout -k` or the `$net` options, a dpkg call without its own `timeout -k` (#1873), a lock wait not inside
+    the apt-get timeouts, timeouts that add up past the deadline, or a GL wait whose loop does not end at the deadline counted
+    from JOB_START."""
     found = []
     code = [re.sub(r"(^|\s)#.*$", "", line) for line in action.splitlines()]
-    calls = [line for line in code if re.search(r"\bapt-get\b", line)]
+    calls = [line for line in code if re.search(r"\b(apt-get|dpkg)\b", line)]
     if not calls:
         found.append("no apt-get call found: the scan is wrong")
     net = next((line for line in code if re.match(r'\s*net="', line)), "")
@@ -78,6 +79,13 @@ def unbounded_setup(action: str, deadline: int) -> list[str]:
     shortest = None
     for line in calls:
         for call in re.split(r"&&|\|\|", line):
+            if re.search(r"\bdpkg\b", call):
+                dpkg = re.search(r"\btimeout -k \d+ (\d+) dpkg\b", call)
+                if dpkg:
+                    seconds += int(dpkg[1])
+                else:
+                    found.append(f"dpkg without its own `timeout -k <s> <s>`: {call.strip()}")
+                continue
             if "apt-get" not in call:
                 continue
             bound = re.search(r"\btimeout -k \d+ (\d+) apt-get \$net\b", call)
@@ -199,6 +207,7 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         '          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=30"\n'
         "        sudo timeout -k 5 45 apt-get $net install -y \\\n"
         "          || { sudo timeout -k 5 45 apt-get $net update && sudo timeout -k 5 45 apt-get $net install -y; }\n"
+        "          || { sudo timeout -k 5 30 dpkg --configure -a && sudo timeout -k 5 45 apt-get $net install -y; }\n"
         "    - name: Wait for the GL libraries\n"
         "      run: |\n"
         "        gl_deadline=270\n"
@@ -219,12 +228,13 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertEqual(7, len(found), found)
         self.assertIn("GL wait", found[-1])
         self.assertEqual([], unbounded_setup(self.BOUNDED, 270))
-        self.assertIn("add up to 135 s", unbounded_setup(self.BOUNDED, 135)[0])
+        self.assertIn("add up to 210 s", unbounded_setup(self.BOUNDED, 210)[0])
 
     def test_a_weakened_bound_fails(self):
         for label, old, new, message in (
             ("no kill", "timeout -k 5 45 apt-get $net update", "timeout 45 apt-get $net update", "without its own"),
             ("in a comment", "sudo timeout -k 5 45 apt-get $net install -y \\", "sudo apt-get install -y # timeout -k 5 45 apt-get $net", "without its own"),
+            ("dpkg unbounded", "sudo timeout -k 5 30 dpkg --configure -a", "sudo dpkg --configure -a", "dpkg without"),
             ("no lock wait", " -o DPkg::Lock::Timeout=30", "", "no DPkg::Lock::Timeout"),
             ("lock wait too long", "DPkg::Lock::Timeout=30", "DPkg::Lock::Timeout=45", "not inside"),
             ("no network timeout", "-o Acquire::https::Timeout=15 ", "", "no Acquire::https::Timeout"),

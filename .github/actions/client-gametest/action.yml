@@ -65,18 +65,32 @@ runs:
     # runs only if the install fails on a stale index, which costs about 50 s a job otherwise. Each apt-get call is
     # bounded (its own `timeout`, network timeouts, a dpkg lock wait inside that bound), because batch PR #1863's shards
     # sat in the wait below until the job limit cancelled them, with no apt output (#1866). A stalled install falls to
-    # the update and a second try, 150 s at worst; tools/tests/test_ci_budget.py checks every call is bounded.
+    # the update and a second try; tools/tests/test_ci_budget.py checks every call is bounded.
+    # While Ubuntu's mesa is ahead of the image's index, the second try pulls a 12.9 MB upgrade. It takes 0 to 3 s on
+    # 95 % of shards, but a mirror sometimes trickles it (no 15 s silence, so apt's own timeout never fires): 6 of 273
+    # such installs in eight full runs hit the 45 s bound, all from azure.archive.ubuntu.com (#1873). So the second try
+    # gets one more, on a fresh connection that resumes apt's partial download, after a bounded `dpkg --configure -a` for
+    # an install the bound cut mid-unpack. 210 s of bounds at worst; the GL wait's deadline still ends the job first.
+    # Each phase logs its time from the job's start, so the apt log shows where a slow install spent it.
     - name: Install the GL libraries (background)
       shell: bash
+      env:
+        JOB_START: ${{ inputs.job-start }}
       run: |
         rm -f "$RUNNER_TEMP/apt.status"
         setsid nohup bash -c '
           pkgs="libegl1 libegl-mesa0 libgl1-mesa-dri"
           net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=30"
+          mark() { echo "apt phase: $1 at $(( $(date +%s) - JOB_START )) s from the job start"; }
           status=0
+          mark "install"
           sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs \
-            || { sudo timeout -k 5 45 apt-get $net update && sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs; } \
+            || { mark "update (the install failed)" && sudo timeout -k 5 45 apt-get $net update \
+              && mark "install after the update" && sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs; } \
+            || { mark "retry of the install (it failed or ran out of time)" && sudo timeout -k 5 30 dpkg --configure -a \
+              && sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs; } \
             || status=$?
+          mark "done, status $status"
           echo "$status" > "$RUNNER_TEMP/apt.status"
         ' > "$RUNNER_TEMP/apt.log" 2>&1 &
     # A restored Gradle home can be broken: its module metadata points at dependency files that were never restored, so
