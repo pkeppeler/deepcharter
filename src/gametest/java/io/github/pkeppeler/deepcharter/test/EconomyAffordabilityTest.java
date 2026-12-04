@@ -10,8 +10,10 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodRockBiteTuning;
@@ -98,6 +100,11 @@ public class EconomyAffordabilityTest {
             // A layer 2 and 3 tool (#526), so a layer 2 run's band since #1458 raised it past a layer 1 run.
             Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.25, 1)),
             Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.25, 1)),
+            // The stronger nanobots (#1671): MK 2 for the deep layer 2 and layer 3 hulls, one to two Mole layer 2 runs;
+            // MK 3 for the Prospector era's big hulls, measured in Mole layer 2 runs as the transmitter is, under one
+            // Prospector run (theNanobotTiersCostLessAHullPointOnTheHullsTheyServe).
+            Map.entry(Consumable.HULL_NANOBOTS_MK2, new Target(true, 1, 2)),
+            Map.entry(Consumable.HULL_NANOBOTS_MK3, new Target(true, 2.5, 3.5)),
             Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 3.5, 4)),
             // The thrown kit (#985) is a round, not a tool: a flare a tenth of a layer 1 run, a decoy a fifth, a charge
             // under half.
@@ -973,6 +980,46 @@ public class EconomyAffordabilityTest {
                     tierThree,
                     Consumable.ROCK_DRILL.price(),
                     tierFour);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Each nanobot tier (#1671) is the better buy on the hull it serves: MK 2 on a tier 2 hull (a layer 2 Mole's) costs
+     * less a hull point than MK 1, and MK 3 on a tier 3 hull less than MK 2. MK 3 is also paid in under one Prospector
+     * layer 2 run with tier 3 parts, the pod that fits a tier 3 hull.
+     */
+    @GameTest
+    public void theNanobotTiersCostLessAHullPointOnTheHullsTheyServe(GameTestHelper helper) {
+        RepairTuning tuning = RepairTuning.DEFAULT;
+        float tierThreeHull = PodComponents.axisAt(ComponentTrack.HULL, PartAxis.MAX_HULL, 3);
+        double mkOne = Consumable.HULL_NANOBOTS.price() / (double) tuning.nanobotHp();
+        double mkTwo = Consumable.HULL_NANOBOTS_MK2.price() / (double) tuning.nanobotMk2Hp();
+        double mkThree = Consumable.HULL_NANOBOTS_MK3.price() / (double) (tuning.nanobotMk3Share() * tierThreeHull);
+        Run prospector = EarlyRunModel.run(
+                Chassis.PROSPECTOR,
+                Zone.load("upper_levels"),
+                EarlyRunModel.mole(3, 3, 3),
+                EarlyRunModel.layerOneBlocks(),
+                0f);
+        double prospectorRuns = Consumable.HULL_NANOBOTS_MK3.price() / prospector.net();
+        LOGGER.info(
+                "[economy] nanobots a hull point: MK 1 ${}, MK 2 ${}, MK 3 on a {} hull ${}; MK 3 is {} Prospector runs",
+                mkOne,
+                mkTwo,
+                tierThreeHull,
+                mkThree,
+                prospectorRuns);
+        if (!(mkTwo < mkOne && mkThree < mkTwo) || prospectorRuns >= 1) {
+            throw failure(
+                    helper,
+                    "nanobots a hull point should fall with the tier: MK 1 $%.2f, MK 2 $%.2f, MK 3 $%.2f on %.0f hull;"
+                            + " MK 3 is %.2f Prospector runs (under 1)",
+                    mkOne,
+                    mkTwo,
+                    mkThree,
+                    tierThreeHull,
+                    prospectorRuns);
         }
         helper.succeed();
     }

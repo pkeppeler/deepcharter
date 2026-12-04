@@ -370,7 +370,7 @@ Read from the code, not invented. The pilot's whole counterplay to seeing a pock
 | Scanner, tier 3 and up | `ScannerTuning.java:23` (`gasTier` 3), `ScanSlice.java:85,120`, `ScannerHud.java:140` | Shows a pocket as a magenta cell in the slice (one block thick, in the pod's facing plane). Below tier 3 a pocket reads as rock. Price $1,250. **A Mole cannot fit it:** the Mole takes parts to tier 2 (`UpgradeTuning.java:14`), so the Mole sees no gas in layers 1 and 2. A Prospector (cap 3) can. |
 | Radiator | `PodComponents.java:177`, `UpgradeTuning.java:91` | Gas and lava both read it. A Mole's best is tier 2: gas costs 0.75 of the hull ($500 for 0.9, $1,250 for 0.75). |
 | Hull part | `PodComponents.java:133`, `UpgradeTuning.java:88` | More hull to spend; a soak, not an answer. |
-| Hull nanobots | `Consumable.java:22`, `RepairTuning.java:18` | +30 hull for $345, from the seat, once per use. A soak. |
+| Hull nanobots | `Consumable.java:22`, `RepairTuning.java:18` | +30 hull for $345, from the seat, once per use. A soak. MK 2 (+80, $690) and MK 3 (half the max hull, $1,250) since #1671. |
 | Dynamite, plastic explosives | `Consumables.pilot`, `Consumables.blast` | Clear natural rock, gas pockets included, within 1 (dynamite, $120 since #1458) or 2 (plastic, $400) of the row the pod's feet are in, with no blast, because they remove the block instead of mining it. So dynamite clears the slab under the pod and plastic the two slabs under it, for every chassis, and both leave the roof over a 3-row cab standing. Before [#1478](https://github.com/pkeppeler/deepcharter/issues/1478) the cube sat round the middle of the pod's box, which is a row above the feet of a 2.9-tall pod, so dynamite cleared no row under it. It works blind without a sounder: a Mole sees no pocket to aim at. |
 | Handbook | `handbook.json:133,138` | "Hazards that can't be seen with the eye will show on higher-tier scanners"; "gas pockets you can't [see]". It names the danger and points at the scanner; it names no other counterplay. |
 
@@ -1346,6 +1346,32 @@ Each keeps a job: lining is the free and lasting answer, the shield turns spare 
 **Tuning knobs.** `PodCoolantTuning`: `quenchesPerCanister` (8), `canisterPrice` ($30), `aheadEveryTicks` (10), `aheadCost` (1), and per tier `canisters`, `primeTicks` and `slabsAhead`. `UpgradeTuning` `COOLANT` (prices). The sound `pod.coolant_quench` (our recipe; the private pack maps it to the original's refuel sound, not the lava's). Skins: the part's and the unit's item icons, the lang keys, the two HUD lines.
 
 **Pins.** `PodCoolantTest`: a tier 1 pod in lava loses its prime's hull and no more, the lava in its cell boils to air and the lava beside it sets to the layer's rock, 2 quenches for 2 cells; on the liner's staged shaft (lava poured into an open column beside the bore at 5, 9 and 12 slabs down, 12 slabs drilled), a tier 2 rack spends 3 quenches and loses no hull, and with a liner 2 beside it 0 quenches; a dry rack lets the lava burn; tier 2 primes faster; a part traded down keeps its rack's worth; a tier 2 pod drilling down quenches the lava beside the slab it bores before the slab opens and never burns, where a tier 1 meets the same lava at the hull; the cells ahead are each slab and its ring; the pump loads a full rack of $30 canisters without touching the fuel, refuses a full rack, tops up half a canister for half its price, and refuses a pod with no coolant system and an empty account; an unreadable rack never throws and quenches nothing. `EconomyAffordabilityTest` bands the prices.
+
+## Stronger hull nanobots (#1671, A)
+
+**Problem.** Hull Nanobots (now MK 1, renamed from "Hull Repair Nanobots" so the three read as one family) add 30 hull for $345, from the seat. That was the original's number for a 100 point hull. A Mole in layer 2 runs a tier 2 hull of 300, and the hull parts climb to 500, 800 and beyond, so +30 barely dents a big hull: the operator, deep in layer 2 with low hull, asked for "ones that are stronger" (2026-11-27). The user decided (2026-11-28): stronger nanobot tiers only, for example +30, +80, then +50% of max hull, each priced for the layer it serves, and no slow-repair part, because losing hull stays the real risk of a dive.
+
+**The decision recorded.** No regen part, beside the consumable or in its place. The hull ladder stays: the repair station at the colony ($1 a hull point, the cheap way, between dives), the breach brace (ore into hull at the crust, never dearer a point than MK 1), and the nanobots as the dear mid-dive answer, now in three tiers.
+
+| Item | Adds | Price | Runs | A hull point, on the hull it serves | Who it is for |
+|---|---|---|---|---|---|
+| Hull Nanobots MK 1 | 30 | $345 | 0.76 Mole layer 2 runs | $11.50 | layer 2 on a stock or tier 1 hull |
+| Hull Nanobots MK 2 | 80 | $690 | 1.53 Mole layer 2 runs | $8.63 | deep layer 2 and layer 3, a tier 2 or 3 hull |
+| Hull Nanobots MK 3 | half the max hull | $1,250 | 2.76 Mole layer 2 runs, 0.72 Prospector runs | $5.00 on a tier 3 hull (250), $3.13 on a tier 4 (400) | the Prospector era's big hulls |
+
+The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run, a Prospector with tier 3 parts $1,725. They are prices in runs, not dollars, so new ore in layers 2 and 3 that raises the income keeps them in proportion when the bands are re-read.
+
+**Why these numbers (A).**
+- MK 2 at 80 is 27% of a tier 2 hull's 300, about the share MK 1's 30 is of a stock 100: it does for a layer 2 hull what MK 1 did for the first one.
+- MK 3 is a share of the max hull, not a number, so it grows with the hull part and never needs another tier for the next hull. Half a hull, not a full repair: a full repair from the seat would make the colony's station a convenience and the dive's hull loss a bill, not a risk.
+- Each tier costs less a hull point on the hull it serves, so buying up is the better deal for a pilot who has the hull for it. On a stock hull MK 3 adds 50 for $1,250, a poor buy, and the spec sheet says "Worth it on a big hull".
+- All three refuse a full hull and keep the item, cap at the max, and do nothing for a wreck, as MK 1 did.
+
+**Trade-offs.** Every tier is money spent on the dive, not on the pod: $690 is one and a half Mole runs, and the station does the same 80 for $80 at home. The dearer tiers carry weight in the pack like any item. The brace's cap stays MK 1's price a point, so the brace is still a discount on the cheapest nanobots and never a dearer way to the same hull.
+
+**Tuning knobs.** `RepairTuning.nanobotHp` (30), `nanobotMk2Hp` (80), `nanobotMk3Share` (0.5); the prices in `Consumable`. `EconomyAffordabilityTest` bands each against the runs above and checks the price a hull point falls with the tier. Skins: two item sprites (`tools/textures/recipes/items.json`), the lang names and spec lines.
+
+**Pins.** `RepairStationTest.theStrongerNanobotsRepairEightyAndHalfTheMaxHull`: on a Mole with a tier 2 hull (300), MK 2 adds 80 and MK 3 half the max (150); MK 3 caps at the max; both are kept on a full hull. `EconomyAffordabilityTest` (the bands and the falling price a point), `SpecSheetsTest` (the sheets read 80 HP and 50% of max hull), `RepairStationTest` (the shop prices).
 
 ## The tow line (#425, A)
 

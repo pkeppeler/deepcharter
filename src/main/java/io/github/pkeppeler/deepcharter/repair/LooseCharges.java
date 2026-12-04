@@ -42,6 +42,8 @@ public final class LooseCharges {
             case DYNAMITE, PLASTIC_EXPLOSIVES, BLASTING_CHARGE, SHAPED_CHARGE -> true;
             case RESERVE_FUEL_TANK,
                     HULL_NANOBOTS,
+                    HULL_NANOBOTS_MK2,
+                    HULL_NANOBOTS_MK3,
                     QUANTUM_TELEPORTER,
                     MATTER_TRANSMITTER,
                     THROWN_FLARE,
