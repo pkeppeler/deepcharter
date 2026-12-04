@@ -308,8 +308,9 @@ public class PodLooseOreTest {
 
     /**
      * The gap #1468 names: fill the bay, dump it, step out, pick the ore up on foot and board again. Boarding is not
-     * refused (ADR 0110 prices loose ore instead), and the price holds: the bay refills to its size and no further, the
-     * pack's share reads as loose, weighs double, cramps the drill and says why once, so the round trip carries more ore only by paying for it.
+     * refused (ADR 0110 prices loose ore instead), and the price holds: the bay refills to its size and no further,
+     * the pack's share reads as loose, weighs double, cramps the drill and says why once, so the round trip carries
+     * more ore only by paying for it.
      */
     @GameTest(maxTicks = 40)
     public void orePickedUpOnFootAfterADumpBoardsAsLooseOre(GameTestHelper helper) {
