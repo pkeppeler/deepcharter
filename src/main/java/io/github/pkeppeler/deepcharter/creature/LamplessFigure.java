@@ -521,9 +521,8 @@ public class LamplessFigure extends PathfinderMob {
     public static boolean holds(Level level, Entity person) {
         int self = person.getId();
         int ridden = person.getVehicle() instanceof PodEntity pod ? pod.getId() : HOLDS_NONE;
-        // entity-query: a figure holds from beside the hull or the person (holdTo), so it is within a pod's width of
-        // them, in
-        // their loaded chunks; a figure missed only leaves the bed unplayed for a tick
+        // entity-query: a figure holds from beside the hull or the person (holdTo), so it is within a pod's width
+        // of them, in their loaded chunks; a figure missed only leaves the bed unplayed for a tick
         return !level.getEntitiesOfClass(
                         LamplessFigure.class,
                         person.getBoundingBox().inflate(HOLD_SEARCH_BLOCKS),
