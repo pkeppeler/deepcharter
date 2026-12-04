@@ -12,6 +12,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -22,10 +23,14 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 /**
  * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with the
  * structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is placed, which
- * pieces wait for a work order, and where each {@link ColonyAnchor} is. Every offset is from the pad's centre, which is at ground
+ * pieces wait for a work order, where each {@link ColonyAnchor} is, and which way each terminal faces. Every offset is from the pad's centre, which is at ground
  * level; X is east and Z is south. It is read each time the colony is built or a piece is placed, so a data pack replaces it.
  */
-public record ColonyLayout(List<Piece> pieces, List<Piece> later, Map<ColonyAnchor, BlockPos> anchors) {
+public record ColonyLayout(
+        List<Piece> pieces,
+        List<Piece> later,
+        Map<ColonyAnchor, BlockPos> anchors,
+        Map<ColonyAnchor, Direction> facings) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
     public static final Identifier HOST_HANDS =
@@ -65,7 +70,11 @@ public record ColonyLayout(List<Piece> pieces, List<Piece> later, Map<ColonyAnch
                     Piece.CODEC.listOf().fieldOf("later").forGetter(ColonyLayout::later),
                     Codec.unboundedMap(ColonyAnchor.CODEC, BlockPos.CODEC)
                             .fieldOf("anchors")
-                            .forGetter(ColonyLayout::anchors))
+                            .forGetter(ColonyLayout::anchors),
+                    // Optional, so a data pack's layout from before #1435 still reads: its terminals face south.
+                    Codec.unboundedMap(ColonyAnchor.CODEC, Direction.CODEC)
+                            .optionalFieldOf("facings", Map.of())
+                            .forGetter(ColonyLayout::facings))
             .apply(instance, ColonyLayout::new));
 
     public ColonyLayout {
@@ -75,9 +84,21 @@ public record ColonyLayout(List<Piece> pieces, List<Piece> later, Map<ColonyAnch
             throw new IllegalArgumentException(
                     "the colony's layout names the anchors " + sorted.keySet() + ", not every anchor");
         }
+        facings.forEach((anchor, facing) -> {
+            if (!facing.getAxis().isHorizontal()) {
+                throw new IllegalArgumentException(
+                        "the colony's layout faces " + anchor.getSerializedName() + " " + facing + ", not a side");
+            }
+        });
         pieces = List.copyOf(pieces);
         later = List.copyOf(later);
         anchors = Map.copyOf(sorted);
+        facings = Map.copyOf(facings);
+    }
+
+    /** Which way the terminal at {@code anchor} faces: the layout's, or south, toward the square, when it names none. */
+    Direction facing(ColonyAnchor anchor) {
+        return facings.getOrDefault(anchor, Direction.SOUTH);
     }
 
     /**

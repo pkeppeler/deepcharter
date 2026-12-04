@@ -10,7 +10,7 @@ Usage: tools/colony/build.py [--check]
   - the kit's English names in src/lang/en_us/colony.json. Other keys there are kept, but the name of a block with no
     blockstate (a kit block deleted since) is dropped and listed; one that ColonyBlocks or the kit still registers fails the build
   - the town's structure pieces (.nbt) and its layout file, data/deepcharter/colony/layout.json, under src/main/resources/ (town.py):
-    ColonyBuilder places the pieces and reads the anchors from the layout when it builds the colony
+    ColonyBuilder places the pieces and reads the anchors and the way each terminal faces from the layout when it builds the colony
 
 A file whose content already matches is not rewritten; a structure file matches when the NBT inside it does, whatever bytes
 the local zlib would deflate it to. --check writes nothing: it exits 1 and lists every file that differs from what the sources
@@ -92,6 +92,7 @@ def outputs() -> dict[Path, bytes]:
         (later if (path, piece) in built.later else pieces).append(placed)
     files[DATA / "colony/layout.json"] = _json({"pieces": pieces, "later": later,
                                                 "anchors": {name: list(at) for name, at in sorted(built.anchors.items())},
+                                                "facings": {name: facing for name, (_, facing) in sorted(town.TERMINALS.items())},
                                                 "doors": [door.json() for door in built.doors],
                                                 "rooms": [{"piece": path, "from": list(low), "to": list(high), "dark": dark}
                                                           for path, low, high, dark in built.rooms()]})
