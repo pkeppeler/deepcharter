@@ -420,9 +420,8 @@ public class SoundEventsTest {
         return ids;
     }
 
-    // The Retained's dread bed's level and the drone's duck (#1450), tick by tick on the shipped tuning: pure
-    // arithmetic
-    // in this sound class, not a class of their own, since the server shards have no room for one (#1574).
+    // The Retained's dread bed's level and the drone's duck (#1450), tick by tick on the shipped tuning. Pure
+    // arithmetic, kept in this sound class because the server shards have no room for a class of its own (#1574).
     // DreadBedClientTest plays them in the real client.
     private static final SoundTuning DREAD_TUNING = SoundTuning.DEFAULT;
     private static final float DREAD_EPSILON = 1e-4f;
