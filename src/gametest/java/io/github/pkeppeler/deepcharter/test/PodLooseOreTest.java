@@ -308,8 +308,8 @@ public class PodLooseOreTest {
 
     /**
      * The gap #1468 names: fill the bay, dump it, step out, pick the ore up on foot and board again. Boarding is not
-     * refused (ADR 0110 prices loose ore instead), and the price holds: the bay refills to its size, the pack's share
-     * reads as loose, weighs double and cramps the drill, so the round trip carries more ore only by paying for it.
+     * refused (ADR 0110 prices loose ore instead), and the price holds: the bay refills to its size and no further, the
+     * pack's share reads as loose, weighs double, cramps the drill and says why once, so the round trip carries more ore only by paying for it.
      */
     @GameTest(maxTicks = 40)
     public void orePickedUpOnFootAfterADumpBoardsAsLooseOre(GameTestHelper helper) {
@@ -348,10 +348,11 @@ public class PodLooseOreTest {
             for (int i = 0; i < bay; i++) {
                 rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
             }
+            rig.pod.cargo().tryAdd(rig.pod, OreRegistry.stack(OreType.IRONIUM));
             expect(
                     helper,
                     rig.pod.cargo().occupied() == bay,
-                    "the bay refills to its size, %s, held %s",
+                    "the bay refills to its size, %s, and refuses one more, held %s",
                     bay,
                     rig.pod.cargo().occupied());
         } catch (RuntimeException e) {
@@ -372,6 +373,11 @@ public class PodLooseOreTest {
                         "the drill's ticks for a point of hardness, cramped by the loose ore",
                         drillBefore / (1f - LooseOreTuning.DEFAULT.cramp(bayMass)),
                         PodStats.of(rig.pod).ticksPerHardness());
+                expect(
+                        helper,
+                        firstLines(rig) == 1,
+                        "boarding with pack ore says why once, said %s times",
+                        firstLines(rig));
                 helper.succeed();
             } finally {
                 rig.finish();
