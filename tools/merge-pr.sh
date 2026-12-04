@@ -97,6 +97,8 @@ source tools/lib/roadmap.sh
 source tools/lib/stacked.sh
 # shellcheck source=lib/pass-carry.sh
 source tools/lib/pass-carry.sh
+# shellcheck source=lib/branch-delete.sh
+source tools/lib/branch-delete.sh
 origin=$(git remote get-url origin)
 [[ $origin =~ github\.com[:/]$repo(\.git)?$ ]] \
   || { echo "REFUSED: origin is '$origin', not $repo" >&2; exit 1; }
@@ -248,8 +250,9 @@ $body") || refuse "could not check the title and body for long URLs"
   exit 0
 fi
 
-# GitHub deletes the head branch on merge (the repo's delete_branch_on_merge, so this script deletes no ref). Retarget
-# each open PR stacked on this head branch to this PR's base first (tools/lib/stacked.sh).
+# GitHub deletes the head branch on merge (the repo's delete_branch_on_merge), and the script deletes it after the
+# merge too, in case that setting is off (#1852). Retarget each open PR stacked on this head branch to this PR's base
+# first (tools/lib/stacked.sh).
 retarget_stacked "$branch" "$base" || refuse "$retarget_err"
 
 # The repo's squash settings are PR_TITLE and PR_BODY: the subject is "<title> (#n)" and the message the body.
@@ -271,6 +274,8 @@ if ! merge_out=$(gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method=squ
   echo "WARNING: the merge request failed but PR #$pr is MERGED; continuing: $merge_out" >&2
 fi
 echo "Merged PR #$pr at $sha"
+# Main holds the merge now. The lease is the merged sha: a push since keeps the branch. A failure only warns.
+delete_remote_branch "$branch" "$sha"
 
 # Called in an `if` (set -e is off inside the lib's function).
 roadmap_tmp=
