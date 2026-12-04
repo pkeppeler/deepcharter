@@ -255,9 +255,8 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                         old.share(),
                         now.separation(),
                         old.separation());
-                // A cell at a block texture's full size (tier 1 in the cockpit window since #1507) shows the host rock
-                // between the flecks pixel for pixel, so a few of its pixels are the rock's: it is held to
-                // FULL_SIZE_SHARE.
+                // A cell at a block texture's full size (tier 1 in the cockpit window since #1507) shows the host
+                // rock between the flecks pixel for pixel, so some of its pixels are the rock's (FULL_SIZE_SHARE).
                 double fullSize = floorOf(
                         FULL_SIZE_SHARE_BY_ORE, FULL_SIZE_SHARE, line.blocks().get(i));
                 double wanted = size >= FULL_SIZE_PIXELS ? Math.min(old.share(), fullSize) : old.share();
