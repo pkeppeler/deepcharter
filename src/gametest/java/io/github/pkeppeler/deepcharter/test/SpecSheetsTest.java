@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.handbook.SpecSheet;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheetPayload;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheetPopups;
 import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
@@ -22,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -42,6 +44,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -174,8 +177,8 @@ public class SpecSheetsTest {
     public void whatAPlayerCraftedBeforeTheyJoinedShowsNothing(GameTestHelper helper) {
         MockPlayer veteran = MockPlayers.join(helper, "SpecVeteran");
         ServerPlayer player = veteran.player();
-        // The crafted count is already above zero when the server first looks at the player: that is history, not a
-        // craft.
+        // The crafted count is already above zero when the server first looks at the player: that is history, not
+        // a craft.
         player.getStats().setValue(player, net.minecraft.stats.Stats.ITEM_CRAFTED.get(item("stalk_planks")), 5);
         veteran.announceChannel(SpecSheetPayload.TYPE);
         helper.startSequence()
@@ -301,9 +304,14 @@ public class SpecSheetsTest {
         Item part = ComponentItems.item(ComponentTrack.HULL);
         PodEntity[] pod = new PodEntity[1];
         MockPlayer buyer = atTerminal(helper, TerminalTypes.UPGRADE_TERMINAL, "SpecPartBuyer", terminal -> {
-            // A Mole of the buyer's charter parked at the terminal, which is what the terminal fits a part to.
-            pod[0] = helper.spawn(PodRegistry.POD, new Vec3(3.5, 1, 0.5));
+            // A Prospector of the buyer's charter parked at the terminal, which is what the terminal fits a part to:
+            // its
+            // cap takes tier 3 (#1672), and its crafted tier 1 hull is what tier 2 is sold over (#1610).
+            pod[0] = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3.5, 1, 0.5));
             PodComponents.register(pod[0], terminal.charter());
+            PodComponents.install(
+                    pod[0],
+                    ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.HULL, 1, terminal.charter()));
             for (int tier = 2; tier <= 3; tier++) {
                 CompoundTag args = new CompoundTag();
                 args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
@@ -431,8 +439,8 @@ public class SpecSheetsTest {
         SpecSheet radiator = SpecSheets.of(ComponentItems.item(ComponentTrack.RADIATOR));
         expect(
                 helper,
-                argsOf(radiator.ratings().get(2).value()).equals(List.of("0.75")),
-                "tier 2 of the radiator takes the heat down to 0.75, got %s",
+                argsOf(radiator.ratings().get(2).value()).equals(List.of("75")),
+                "tier 2 of the radiator takes the heat down to 75%%, got %s",
                 radiator.ratings().get(2));
         SpecSheet scanner = SpecSheets.of(ComponentItems.item(ComponentTrack.SCANNER));
         expect(
@@ -440,16 +448,14 @@ public class SpecSheetsTest {
                 keyOf(scanner.ratings().getFirst().label()).equals("deepcharter.spec.tier.crafted"),
                 "a scanner has no stock part, so its first row is the crafted tier, got %s",
                 scanner.ratings().getFirst());
-        // A tier 1 scanner is the stock area (32 down), and the tiers above scale it by 1.5, 2 and 3
-        // (ScannerTuning.area), not the
-        // tuning's raw 0.5, 0.75, 1, 1.5.
+        // Each tier reads its own area's depth (ScannerTuning.areas, #1507), not the tuning's raw value.
         expect(
                 helper,
-                scanner.ratings().subList(0, 4).stream()
+                scanner.ratings().subList(0, 5).stream()
                         .map(rating -> argsOf(rating.value()))
                         .toList()
-                        .equals(List.of(List.of("32"), List.of("48"), List.of("64"), List.of("96"))),
-                "the scanner reads 32, 48, 64 and 96 down, got %s",
+                        .equals(List.of(List.of("8"), List.of("32"), List.of("48"), List.of("65"), List.of("96"))),
+                "the scanner reads 8, 32, 48, 65 and 96 down, got %s",
                 scanner.ratings());
         SpecSheet hull = SpecSheets.of(ComponentItems.item(ComponentTrack.HULL));
         expect(
@@ -577,8 +583,8 @@ public class SpecSheetsTest {
                 stock);
         expect(
                 helper,
-                argsOf(row(helper, stock, "rating.stack").value()).equals(List.of("64")),
-                "coal stacks to 64, got %s",
+                argsOf(row(helper, stock, "rating.stack").value()).equals(List.of("16")),
+                "coal stacks to 16 (#1280), got %s",
                 stock.ratings());
         expect(
                 helper,
@@ -609,7 +615,7 @@ public class SpecSheetsTest {
         PodStats stock = PodStats.base();
         for (ComponentTrack track : ComponentTrack.values()) {
             SpecSheet sheet = SpecSheets.of(ComponentItems.item(track));
-            boolean hasStock = UpgradeTuning.DEFAULT.value(track, 0) > 0f;
+            boolean hasStock = UpgradeTuning.DEFAULT.hasStock(track);
             for (int tier = 1; tier <= Math.min(track.maxTier(), Chassis.PROSPECTOR.tierCap()); tier++) {
                 PodComponents.install(pod, ComponentItems.mint(server, track, tier, owner));
                 int fitted = PodComponents.effectiveTier(pod, track);
@@ -617,10 +623,13 @@ public class SpecSheetsTest {
                 List<String> expected = switch (track) {
                     case DRILL -> List.of(figure(stock.ticksPerHardness() / now.ticksPerHardness()));
                     case HULL -> List.of(figure(now.maxHull()));
-                    case ENGINE -> List.of(figure(now.enginePower()));
+                    // What the engine lifts, as the pod's LOAD gauge reads it (#1544).
+                    case ENGINE ->
+                        List.of(OreEncumbrance.shown(
+                                OreEncumbrance.tenths(PodLoad.of(pod, now).climbLimit())));
                     case FUEL_TANK -> List.of(figure(now.tankLitres()));
                     case CARGO_BAY -> List.of(Integer.toString(now.cargoSlots()));
-                    case RADIATOR -> List.of(figure(PodComponents.radiatorRatio(pod)));
+                    case RADIATOR -> List.of(figure(PodComponents.radiatorRatio(pod) * 100f));
                     case SCANNER ->
                         List.of(Integer.toString(
                                 ScannerTuning.DEFAULT.area(fitted).down()));
@@ -636,6 +645,7 @@ public class SpecSheetsTest {
                     case BRACE -> List.of(figure(PodBraceTuning.DEFAULT.hullPerOre()));
                     case HEAT_SHIELD ->
                         List.of(figure(PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick()));
+                    case LOCATOR -> List.of(Integer.toString(WreckLocator.reach(pod)));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(

@@ -238,19 +238,23 @@ public class OrePlacementTest {
 
     @GameTest
     public void gasDamageIsDepthTimesRadiator(GameTestHelper helper) {
-        float perFoot = OreTuning.DEFAULT.gasDamagePerFoot();
+        float perMetre = OreTuning.DEFAULT.gasDamagePerMetre();
+        // #1604: the depth is in metres now; a blast at a given depth costs what it did when it was read in feet.
+        if (Math.abs(perMetre - 0.05f * 3.28f) > 1e-4f) {
+            throw failure(helper, "a blast costs 0.164 hull a metre (0.05 a foot), got %s", perMetre);
+        }
         for (int depth : new int[] {0, 1, 100, 433, 1500, 6000}) {
             for (float radiator : new float[] {0f, 0.5f, 1f, 2.5f}) {
-                float expected = depth * radiator * perFoot;
+                float expected = depth * radiator * perMetre;
                 float actual = GasHazard.damage(depth, radiator);
                 if (Math.abs(actual - expected) > 1e-3f * Math.max(1f, expected)) {
                     throw failure(
                             helper,
-                            "damage(%d ft, radiator %s) is %s, expected depth x radiator x %s = %s",
+                            "damage(%d m, radiator %s) is %s, expected depth x radiator x %s = %s",
                             depth,
                             radiator,
                             actual,
-                            perFoot,
+                            perMetre,
                             expected);
                 }
             }
@@ -367,7 +371,7 @@ public class OrePlacementTest {
             level.destroyBlock(centre, false);
             GasHazard.vent(level, centre);
 
-            float damage = GasHazard.damage(Depth.feet(Depth.of(level, centre.getY())), 1f);
+            float damage = GasHazard.damage(Depth.of(level, centre.getY()), 1f);
             if (damage <= 0f || damage >= before) {
                 throw failure(helper, "the test depth gives a damage of %s on a hull of %s", damage, before);
             }
@@ -413,7 +417,7 @@ public class OrePlacementTest {
             float stockLoss = ventLoss(level, centre, stock);
             stock.discard();
 
-            float base = GasHazard.damage(Depth.feet(Depth.of(level, centre.getY())), 1f);
+            float base = GasHazard.damage(Depth.of(level, centre.getY()), 1f);
             if (Math.abs(stockLoss - base) > 1e-3f) {
                 throw failure(helper, "the stock pod lost %s, expected the base %s", stockLoss, base);
             }
@@ -454,7 +458,7 @@ public class OrePlacementTest {
             }
             if (level.getBlockState(gas).isAir()) {
                 rig.pilot.releaseInput();
-                float damage = GasHazard.damage(Depth.feet(Depth.of(level, gas.getY())), 1f);
+                float damage = GasHazard.damage(Depth.of(level, gas.getY()), 1f);
                 if (damage <= 0f) {
                     throw failure(helper, "the test depth gives no gas damage");
                 }
@@ -474,7 +478,7 @@ public class OrePlacementTest {
 
     /** SPEC section 9 and the note from #54: a mod ore in layer 2 is deep rock like any other. */
     @GameTest
-    public void handsCannotBreakAModOreInLayerTwo(GameTestHelper helper) {
+    public void bareHandsCannotBreakAModOreInLayerTwo(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "ore-hands");
         ServerLevel one = TestLayers.level(helper, 1);
         ServerLevel two = TestLayers.level(helper, 2);
@@ -485,31 +489,31 @@ public class OrePlacementTest {
         mock.player().setGameMode(GameType.SURVIVAL);
         two.setBlock(pos, ironium.defaultBlockState(), 3);
         if (mock.player().gameMode.destroyBlock(pos) || !two.getBlockState(pos).is(ironium)) {
-            throw failure(helper, "a survival player broke ironium ore by hand in layer_2");
+            throw failure(helper, "a survival player broke ironium ore with a bare hand in layer_2");
         }
         for (OreType type : OreType.values()) {
             BlockPos other = pos.east(1 + type.ordinal());
             two.setBlock(other, OreBlocks.of(type).defaultBlockState(), 3);
             if (mock.player().gameMode.destroyBlock(other)
                     || !two.getBlockState(other).is(OreBlocks.of(type))) {
-                throw failure(helper, "a survival player broke %s by hand in layer_2", type.blockId());
+                throw failure(helper, "a survival player broke %s with a bare hand in layer_2", type.blockId());
             }
         }
         mock.player().setGameMode(GameType.ADVENTURE);
         if (mock.player().gameMode.destroyBlock(pos) || !two.getBlockState(pos).is(ironium)) {
-            throw failure(helper, "an adventure player broke ironium ore by hand in layer_2");
+            throw failure(helper, "an adventure player broke ironium ore with a bare hand in layer_2");
         }
         mock.teleportTo(one, Vec3.atBottomCenterOf(pos1.above(4)), 0, 0);
         mock.player().setGameMode(GameType.SURVIVAL);
         one.setBlock(pos1, ironium.defaultBlockState(), 3);
         if (!mock.player().gameMode.destroyBlock(pos1)) {
-            throw failure(helper, "a survival player could not break ironium ore by hand in layer_1");
+            throw failure(helper, "a survival player could not break ironium ore with a bare hand in layer_1");
         }
         helper.succeed();
     }
 
     @GameTest
-    public void handsCannotBreakCompanyRockInAnyLayer(GameTestHelper helper) {
+    public void bareHandsCannotBreakCompanyRockInAnyLayer(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "company-hands");
         for (int layer = 1; layer <= 2; layer++) {
             BlockPos pos = TestLayers.pos(layer, 7300, 80, Z);
@@ -520,7 +524,7 @@ public class OrePlacementTest {
                 mock.player().setGameMode(mode);
                 if (mock.player().gameMode.destroyBlock(pos)
                         || !level.getBlockState(pos).is(HazardBlocks.COMPANY_ROCK)) {
-                    throw failure(helper, "a %s player broke company rock by hand in layer_%d", mode, layer);
+                    throw failure(helper, "a %s player broke company rock with a bare hand in layer_%d", mode, layer);
                 }
             }
             if (!level.getBlockState(pos).is(HazardBlocks.UNDIGGABLE)) {
@@ -611,7 +615,7 @@ public class OrePlacementTest {
         mock.player().setGameMode(GameType.SURVIVAL);
         level.setBlock(centre, HazardBlocks.GAS_POCKET.defaultBlockState(), 2);
         if (!mock.player().gameMode.destroyBlock(centre)) {
-            throw failure(helper, "a survival player could not break a gas pocket by hand in layer_1");
+            throw failure(helper, "a survival player could not break a gas pocket with a bare hand in layer_1");
         }
         for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-3, -3, -3), centre.offset(3, 3, 3))) {
             boolean inside = Math.abs(pos.getX() - centre.getX()) <= 1

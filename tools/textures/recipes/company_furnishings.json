@@ -1,0 +1,94 @@
+{
+  "templates": {},
+  "recipes": {
+    "block/company_furnace_plate": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["steel.2", "steel.3", "steel.3", "steel.4"], "seed": 14211, "cell": 8, "octaves": 2, "dither": 0.6},
+      {"op": "speckle", "colours": ["steel.1", "steel.5"], "density": 0.05, "seed": 14212},
+      {"op": "rect", "rect": [0, 0, 16, 1], "colour": "brass.4"},
+      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "steel.1"},
+      {"op": "rect", "rect": [0, 7, 16, 1], "colour": "steel.1"},
+      {"op": "rect", "rect": [0, 8, 16, 1], "colour": "steel.5"},
+      {"op": "rivets", "at": [[1, 1], [13, 1], [1, 10], [13, 10]], "ramp": ["brass.3", "brass.5", "brass.6"], "rust": "rust.1"},
+      {"op": "grime", "colours": ["rust.0", "rust.1", "dust.0"], "density": 0.3, "seed": 14213}
+    ]},
+    "block/company_furnace_front": {"kind": "opaque", "layers": [
+      {"op": "include", "recipe": "block/company_furnace_plate"},
+      {"op": "pixels", "at": [1, 6], "legend": {"o": "brass.5", "d": "brass.2", "e": "enamel.3", "n": "signal.3"}, "rows": [
+        ".o.", "ono", ".d."]}
+    ]},
+    "block/company_furnace_door": {"kind": "opaque", "layers": [
+      {"op": "fill", "colour": "iron.3"},
+      {"op": "noise", "ramp": ["iron.2", "iron.3", "iron.4"], "seed": 14214, "cell": 4, "octaves": 1, "dither": 0.5},
+      {"op": "bevel", "rect": [3, 3, 10, 6], "light": "brass.5", "dark": "brass.2"},
+      {"op": "rect", "rect": [4, 4, 8, 1], "colour": "void"},
+      {"op": "rect", "rect": [4, 6, 8, 1], "colour": "void"},
+      {"op": "rect", "rect": [4, 7, 8, 1], "colour": "iron.1"},
+      {"op": "pixels", "at": [12, 5], "legend": {"k": "brass.6"}, "rows": ["k"]}
+    ]},
+    "block/company_furnace_door_glow": {"kind": "cutout", "glow": {"over": "block/company_furnace_door"}, "layers": [
+      {"op": "pixels", "at": [4, 4], "legend": {"a": "lavaglow.3", "b": "lavaglow.4", "c": "lavaglow.5", "r": "lavaglow.2"}, "rows": [
+        "bcbccbcb", "rrrrrrrr", "cbcbbcbc", "abbabbab"]}
+    ]},
+    "block/company_furnace_skid": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["rubber.0", "rubber.1", "steel.1"], "seed": 14215, "cell": 4, "octaves": 1, "dither": 0.5},
+      {"op": "rect", "rect": [0, 0, 16, 1], "colour": "steel.3"},
+      {"op": "grime", "colours": ["regolith.2", "dust.0"], "density": 0.5, "seed": 14216}
+    ]},
+    "block/company_furnace_flue": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["iron.0", "iron.1", "iron.1", "iron.2"], "seed": 14217, "cell": 4, "octaves": 2, "dither": 0.6},
+      {"op": "speckle", "colours": ["void", "iron.3"], "density": 0.08, "seed": 14218},
+      {"op": "rect", "rect": [0, 4, 16, 1], "colour": "rust.1"},
+      {"op": "rect", "rect": [0, 11, 16, 1], "colour": "rust.1"}
+    ]},
+    "block/company_brass": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["brass.3", "brass.4", "brass.4", "brass.5"], "seed": 14219, "cell": 4, "octaves": 1, "dither": 0.5},
+      {"op": "speckle", "colours": ["brass.2", "brass.6"], "density": 0.06, "seed": 14220},
+      {"op": "grime", "colours": ["brass.1", "rust.1"], "density": 0.3, "seed": 14221}
+    ]},
+    "block/supply_crate_panel": {"kind": "opaque", "layers": [
+      {"op": "fill", "colour": "steel.2"},
+      {"op": "pixels", "at": [0, 0], "legend": {"l": "steel.3", "m": "steel.2", "d": "steel.1"}, "rows": [
+        "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl",
+        "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl",
+        "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl",
+        "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl", "lmdlmdlmdlmdlmdl"]},
+      {"op": "speckle", "colours": ["steel.0", "rust.1"], "density": 0.05, "seed": 14222},
+      {"op": "grime", "colours": ["rust.1", "rust.2", "dust.0"], "density": 0.3, "seed": 14223}
+    ]},
+    "block/supply_crate_stencil": {"kind": "opaque", "layers": [
+      {"op": "include", "recipe": "block/supply_crate_panel"},
+      {"op": "rect", "rect": [2, 3, 12, 1], "colour": "company.2"},
+      {"op": "pixels", "at": [2, 5], "legend": {"p": "paper.3"}, "rows": [
+        "..p.....p..", ".ppp...ppp.", "ppppp.ppppp", "..p.....p..", "..p.....p.."]}
+    ]},
+    "block/supply_crate_frame": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["steel.3", "steel.4", "steel.4", "steel.5"], "seed": 14224, "cell": 4, "octaves": 1, "dither": 0.5},
+      {"op": "rect", "rect": [0, 0, 16, 1], "colour": "steel.6"},
+      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "steel.1"},
+      {"op": "speckle", "colours": ["rust.2", "steel.2"], "density": 0.06, "seed": 14225}
+    ]},
+    "block/supply_crate_casting": {"kind": "opaque", "layers": [
+      {"op": "fill", "colour": "steel.4"},
+      {"op": "bevel", "rect": [0, 0, 16, 16], "light": "steel.6", "dark": "steel.2"},
+      {"op": "rect", "rect": [5, 4, 6, 8], "colour": "steel.0"},
+      {"op": "rect", "rect": [6, 5, 4, 6], "colour": "void"},
+      {"op": "speckle", "colours": ["rust.2"], "density": 0.05, "seed": 14226}
+    ]},
+    "block/supply_crate_door": {"kind": "opaque", "layers": [
+      {"op": "include", "recipe": "block/supply_crate_panel"},
+      {"op": "rect", "rect": [12, 0, 2, 16], "colour": "brass.3"},
+      {"op": "rect", "rect": [12, 0, 1, 16], "colour": "brass.5"},
+      {"op": "pixels", "at": [11, 7], "legend": {"h": "brass.4", "d": "brass.1"}, "rows": ["hhh", "d.d"]},
+      {"op": "pixels", "at": [2, 2], "legend": {"e": "enamel.2", "f": "enamel.1", "r": "company.2"}, "rows": [
+        "eeeee", "errre", "eeeee", "ffff."]}
+    ]},
+    "block/supply_crate_inside": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["void", "steel.0", "steel.0", "steel.1"], "seed": 14227, "cell": 4, "octaves": 1, "dither": 0.5}
+    ]},
+    "block/supply_crate_cargo": {"kind": "opaque", "layers": [
+      {"op": "noise", "ramp": ["ochre.0", "ochre.1", "ochre.2", "ochre.1"], "seed": 14228, "cell": 2, "octaves": 2, "dither": 0.6},
+      {"op": "rect", "rect": [0, 5, 16, 1], "colour": "rust.1"},
+      {"op": "rect", "rect": [7, 0, 1, 16], "colour": "rust.1"}
+    ]}
+  }
+}

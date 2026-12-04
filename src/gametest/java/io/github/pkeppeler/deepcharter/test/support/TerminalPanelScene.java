@@ -15,6 +15,8 @@ import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -81,6 +83,8 @@ public final class TerminalPanelScene {
         pod.setPos(here.getX() + 0.5, here.getY(), here.getZ() + 5.5);
         server.overworld().addFreshEntity(pod);
         PodComponents.register(pod, charter.id());
+        // The crafted tier 1 hull, so the upgrade terminal has a tier 2 to sell over it (#1610).
+        PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter.id()));
         pod.setHull(pod.maxHull() - 35);
         pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
         pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.PLATINIUM));
@@ -101,7 +105,10 @@ public final class TerminalPanelScene {
         return terminal;
     }
 
-    /** In a world where the player is on a charter and nobody has repaired anything: an ore processor, which opens the generic terminal screen offline. Returns it. */
+    /**
+     * In a world where the player is on a charter and nobody has repaired anything: an ore processor, which opens its
+     * repair screen. Returns it.
+     */
     public static BlockPos setUpOffline(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), "Riggs and Sons").isEmpty(), "founding should succeed");

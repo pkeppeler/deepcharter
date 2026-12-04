@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -24,9 +26,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -68,6 +72,10 @@ public class SalvageBootstrapTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final String YARD = "deepcharter:salvage_yard";
     private static final int MAX_TICKS = 12_000;
+    /** Phrases that place a crate in the colony; the yard's inner radius keeps crates out of it (ADR 0047). */
+    private static final Pattern IN_TOWN = Pattern.compile("\\b(round|around|about|in|at) (the )?(town|colony)\\b");
+    /** The end of a sentence, so {@link #IN_TOWN} reads only the sentence that names the crate. */
+    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?])\\s+");
     /** The survey covers the chunks within this many of the origin, a little past the yard so that its edge shows. */
     private static final int SURVEY_CHUNKS = 12;
     /** A crate stands up to the 4 blocks of its patch's spread, and the biome that decides the yard is read in cells of 4, past the radius. */
@@ -165,8 +173,9 @@ public class SalvageBootstrapTest {
         return stalks.stream().filter(pos -> !all.contains(pos.below())).toList();
     }
 
-    /** The id of the biome at a position, generating its chunk. */
+    /** The id of the biome at a position, in a chunk that the caller waited for. */
     private static String biomeAt(ServerLevel level, BlockPos pos) {
+        // sync-load: every caller waited for the chunk with FarChunks.whenBlocksLoaded
         level.getChunkAt(pos);
         return level.getBiome(pos).unwrapKey().orElseThrow().identifier().toString();
     }
@@ -525,14 +534,13 @@ public class SalvageBootstrapTest {
                         for (int crate = 0; crate < CRATES_FOR_FIRST_GOALS; crate++) {
                             drops(level, block("salvage_crate"), crate + 1).forEach(bag::add);
                         }
-                        Set<String> done = new LinkedHashSet<>();
-                        List<String> chapterOne = Objects.requireNonNull(
-                                HandbookChaptersOneToFiveTest.PINNED.get("deepcharter:welcome"),
-                                "the welcome chapter is pinned");
+                        // Founding the charter is the first step (#1585).
+                        Set<String> done = new LinkedHashSet<>(
+                                Set.of(HandbookChaptersOneToFiveTest.directive("welcome", "join_charter")));
 
-                        // Wood: a crate's planks complete the first directive on their own.
+                        // Wood: a crate's planks complete the wood directive on their own.
                         HandbookChaptersOneToFiveTest.give(player, Items.OAK_PLANKS);
-                        done.add(chapterOne.get(0));
+                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood"));
                         HandbookChaptersOneToFiveTest.expectCompleted(
                                 helper, server, "a crate's planks", List.of(player), done);
 
@@ -554,7 +562,7 @@ public class SalvageBootstrapTest {
                                 item("stalk_planks"),
                                 item("stalk_planks"));
                         HandbookChaptersOneToFiveTest.give(player, Items.CRAFTING_TABLE);
-                        done.add(chapterOne.get(1));
+                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "craft_crafting_table"));
 
                         Item rock = item("regolith_rock");
                         Item stick = Items.STICK;
@@ -589,27 +597,31 @@ public class SalvageBootstrapTest {
                             }
                         }
                         HandbookChaptersOneToFiveTest.give(player, Items.STONE_PICKAXE);
-                        done.add(chapterOne.get(2));
+                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "craft_stone_tools"));
 
                         bag.craft(helper, "a furnace", 3, 3, rock, rock, rock, rock, Items.AIR, rock, rock, rock, rock);
 
-                        // Scrap: the crates' metal, melted down. The first goals ask for 5 iron and 4 copper.
-                        HandbookChaptersOneToFiveTest.give(player, item("scrap_iron"));
-                        done.add(chapterOne.get(3));
-                        bag.smelt(helper, "melting scrap iron", item("scrap_iron"), IRON_FOR_FIRST_GOALS);
-                        bag.smelt(helper, "melting scrap copper", item("scrap_copper"), COPPER_FOR_FIRST_GOALS);
-                        HandbookChaptersOneToFiveTest.give(player, Items.IRON_INGOT);
-                        done.add(chapterOne.get(4));
-                        HandbookChaptersOneToFiveTest.expectCompleted(
-                                helper, server, "chapter 1 from salvage and stalks", List.of(player), done);
-
-                        // Light: a stalk, burnt to charcoal, makes a torch; the iron makes a lantern round it.
+                        // Charcoal: a stalk, burnt in the furnace. It lights the torch below.
                         bag.smelt(helper, "charring a stalk", item("fungal_stalk"), 1);
                         if (bag.count(Items.CHARCOAL) != 1) {
                             throw helper.assertionException(
                                     "a charred stalk should be one charcoal, the bag holds %s",
                                     bag.count(Items.CHARCOAL));
                         }
+                        HandbookChaptersOneToFiveTest.give(player, Items.CHARCOAL);
+                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "smelt_charcoal"));
+
+                        // Scrap: the crates' metal, melted down. The first goals ask for 5 iron and 4 copper.
+                        HandbookChaptersOneToFiveTest.give(player, item("scrap_iron"));
+                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "gather_scrap"));
+                        bag.smelt(helper, "melting scrap iron", item("scrap_iron"), IRON_FOR_FIRST_GOALS);
+                        bag.smelt(helper, "melting scrap copper", item("scrap_copper"), COPPER_FOR_FIRST_GOALS);
+                        HandbookChaptersOneToFiveTest.give(player, Items.IRON_INGOT);
+                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "smelt_iron"));
+                        HandbookChaptersOneToFiveTest.expectCompleted(
+                                helper, server, "chapter 1 from salvage and stalks", List.of(player), done);
+
+                        // Light: the charcoal makes a torch; the iron makes a lantern round it.
                         bag.craft(helper, "a torch", 1, 2, Items.CHARCOAL, stick);
                         bag.craft(helper, "iron nuggets", 1, 1, Items.IRON_INGOT);
                         bag.craft(
@@ -632,7 +644,7 @@ public class SalvageBootstrapTest {
                                     "the path should end in one lantern, the bag holds %s", bag.count(Items.LANTERN));
                         }
                         HandbookChaptersOneToFiveTest.give(player, Items.LANTERN);
-                        done.add(chapterOne.get(6));
+                        done.add(HandbookChaptersOneToFiveTest.directive("welcome", "make_light"));
                         HandbookChaptersOneToFiveTest.expectCompleted(
                                 helper, server, "a lantern from a stalk and iron", List.of(player), done);
 
@@ -745,7 +757,7 @@ public class SalvageBootstrapTest {
     }
 
     @GameTest
-    public void aStalkAloneCompletesTheFirstDirectiveOfTheHandbook(GameTestHelper helper) {
+    public void aStalkAloneCompletesTheWoodDirectiveOfTheHandbook(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(helper, "Woodcutter");
         try {
@@ -756,10 +768,32 @@ public class SalvageBootstrapTest {
                     server,
                     "a stalk plank",
                     List.of(mock.player()),
-                    Set.of(HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood")));
+                    Set.of(
+                            HandbookChaptersOneToFiveTest.directive("welcome", "join_charter"),
+                            HandbookChaptersOneToFiveTest.directive("welcome", "gather_wood")));
             helper.succeed();
         } finally {
             mock.leave();
         }
+    }
+
+    /**
+     * The crates lie in the yard, past the colony (#1415), so no sentence of the language file that names a crate puts
+     * it in town.
+     */
+    @GameTest
+    public void theLanguageFilePutsNoCrateInTheColony(GameTestHelper helper) {
+        JsonObject lang = HandbookChaptersOneToFiveTest.lang();
+        for (String key : lang.keySet()) {
+            SENTENCE_END
+                    .splitAsStream(lang.get(key).getAsString().toLowerCase(Locale.ROOT))
+                    .filter(sentence -> sentence.contains("crate")
+                            && IN_TOWN.matcher(sentence).find())
+                    .findFirst()
+                    .ifPresent(sentence -> {
+                        throw failure(helper, "%s puts a crate in the colony: %s", key, sentence);
+                    });
+        }
+        helper.succeed();
     }
 }

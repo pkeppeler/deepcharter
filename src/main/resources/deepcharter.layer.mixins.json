@@ -4,10 +4,21 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ChunkMapMixin",
+    "ChunkTaskPriorityQueueMixin",
+    "EntitySeamAccess",
     "EnvironmentAttributeSystemBuilderMixin",
     "EnvironmentAttributeSystemInvoker",
+    "NoiseBasedChunkGeneratorMixin",
+    "BlockStateBaseMixin",
     "PlayerChunkSenderMixin",
-    "ServerChunkCacheMixin"
+    "ServerChunkCacheMixin",
+    "ServerPlayerGameModeMixin",
+    "ServerPlayerSeamAccess",
+    "TrackedEntityMixin",
+    "RepairItemRecipeMixin",
+    "AnvilMenuMixin",
+    "ItemCombinerMenuAccess",
+    "GrindstoneMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1

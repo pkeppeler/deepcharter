@@ -156,6 +156,9 @@ public final class PodSonar {
         Result result = player.getVehicle() instanceof PodEntity pod && PodSeat.isNavigator(pod, player)
                 ? ping(pod)
                 : Result.NOT_NAVIGATOR;
+        // action-bar: deepcharter.pod.sonar.not_navigator deepcharter.pod.sonar.no_power
+        // action-bar: deepcharter.pod.sonar.low_power deepcharter.pod.sonar.cooling_down
+        // action-bar: deepcharter.pod.sonar.unreadable
         result.message().ifPresent(player::sendOverlayMessage);
         return result;
     }
@@ -273,6 +276,8 @@ public final class PodSonar {
         MarkResult result = player.getVehicle() instanceof PodEntity pod && PodSeat.isNavigator(pod, player)
                 ? mark(pod, pos)
                 : MarkResult.NOT_NAVIGATOR;
+        // action-bar: deepcharter.pod.sonar.not_navigator deepcharter.pod.sonar.no_echo
+        // action-bar: deepcharter.pod.sonar.unreadable
         result.message().ifPresent(player::sendOverlayMessage);
         return result;
     }

@@ -15,14 +15,11 @@ import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes.Pocket;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,13 +34,12 @@ public class SuitTracksScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int HOLD_FRAMES = 8;
     private static final int TYPING_FRAMES = 45;
-    private static final Identifier FIRST_BONUS = Identifier.fromNamespaceAndPath("deepcharter", "t05");
     private static final int OUTSIDE_X = 8000;
     private static final float FACE_NORTH = 180f;
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
     private static final int SETTLE_RADIUS = 16;
-    /** The first suit row: after the three repair rows and REPAIR ALL, so the stills show REPAIR ALL and the three tracks. */
-    private static final int FIRST_LIST_ROW = 3;
+    /** The first suit row: the SUPPLIES tab opens with the three tracks (#1617). */
+    private static final int FIRST_LIST_ROW = 0;
     /** How many times a still waits for the gauge to read its target second before it takes it as it is. */
     private static final int ATTEMPTS = 6;
 
@@ -57,13 +53,10 @@ public class SuitTracksScenario extends EvidenceScenario {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40);
             Scene scene = singleplayer.getServer().computeOnServer(RepairStationClientTest::setUp);
-            // The layer 2 breach pays the Company's first bonus when the scenario drops into the unbuilt depth. It is
-            // marked fired now, so
-            // the balance the stills show stays the one the purchases leave.
             singleplayer
                     .getServer()
-                    .runOnServer(server -> TransmissionData.get(server)
-                            .fire(scene.charter().id(), TransmissionCatalog.require(FIRST_BONUS)));
+                    .runOnServer(
+                            server -> markBonusesFired(server, scene.charter().id()));
             ClientWait.until(
                     context,
                     "the charter's balance",
@@ -91,8 +84,8 @@ public class SuitTracksScenario extends EvidenceScenario {
             screenshot(context, "suit-tracks-2-heat-tier-1-bought");
             context.setScreen(() -> null);
 
-            // A stock suit in the unbuilt depth: 180 suit-seconds at 5.5 a second is 0:33, short 5 on heat and
-            // pressure.
+            // A stock suit in the unbuilt depth: 180 suit-seconds at 5.5 a second is 0:33, short 5 on heat
+            // and pressure.
             singleplayer.getServer().runOnServer(server -> {
                 first(server).setPermanentlyInvulnerable(true);
                 SuitScenes.setTracks(first(server), SuitTracks.STOCK);
@@ -162,8 +155,11 @@ public class SuitTracksScenario extends EvidenceScenario {
     }
 
     private static void scrollSuitRowsIntoView(ClientGameTestContext context) {
-        context.runOnClient(client ->
-                ScreenScroll.scrollTo(ClientSession.screen(client, RepairStationScreen.class), FIRST_LIST_ROW));
+        context.runOnClient(client -> {
+            RepairStationScreen screen = ClientSession.screen(client, RepairStationScreen.class);
+            screen.showTab(RepairStationScreen.Tab.SUPPLIES);
+            ScreenScroll.scrollTo(screen, FIRST_LIST_ROW);
+        });
     }
 
     private static void settle(ClientGameTestContext context) {

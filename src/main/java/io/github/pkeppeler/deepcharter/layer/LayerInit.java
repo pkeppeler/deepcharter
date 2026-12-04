@@ -14,12 +14,13 @@ public final class LayerInit {
         SeamStreaming.init();
         SeamSender.init();
         BreachPayload.init();
-        LayerRock.init();
+        HandBreak.init();
         LayerReadouts.init();
         Zones.init();
         LayerStructures.init();
         LavaHazard.init();
         GrainedCrust.init();
+        Overgrowth.init();
         CaveIns.init();
         LightSync.init();
     }

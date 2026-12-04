@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for the lampless figure's natural spawn in the campaign world (#799), in {@code deepcharter:campaign_sample}. A figure
  * keys on the band at its Y: it appears in a layer's band when a player is in that band, with a cap for each band, and never in the surface
- * band, whatever Y the game's spawner picks under a player on the surface. Columns 24000 to 24999 are this class's.
+ * band, whatever Y the game's spawner picks under a player on the surface.
  */
 public class BandFiguresTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
@@ -102,8 +102,8 @@ public class BandFiguresTest {
             if (ready[0] < 3) {
                 return;
             }
-            // The light engine runs behind the carve: the light of the ore the room replaced is read until it catches
-            // up.
+            // The light engine runs behind the carve: the light of the ore the room replaced is read until it
+            // catches up.
             boolean dark = Stream.of(one, two, surface)
                     .allMatch(room -> level.getBrightness(LightLayer.BLOCK, room) < TUNING.litBlockLight());
             deadline.await(helper, level, dark, () -> "the light of the old rock did not leave the rooms");
@@ -157,6 +157,7 @@ public class BandFiguresTest {
     /** Each band holds its own cap of natural figures, and the rail's figure of Prospector's Run is held back by neither. */
     @GameTest(environment = CampaignEnvironments.B, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void eachBandHasItsOwnCapOfFigures(GameTestHelper helper) {
+        // cap-shared: the figures are made, counted and discarded in one callback, so no other test sees the full band.
         ServerLevel level = helper.getLevel();
         int x = 24128;
         BlockPos one = new BlockPos(x, ONE.minY() + 80, Z);
@@ -174,6 +175,7 @@ public class BandFiguresTest {
             // Made and counted in one tick: a figure with no player near it despawns on the next.
             List<LamplessFigure> placed = new ArrayList<>();
             for (int i = 0; i < TUNING.maxPerBand(); i++) {
+                // Counted and discarded in this callback, before the figure's first tick (#1237).
                 LamplessFigure figure = TestEntities.create(CreatureRegistry.LAMPLESS_FIGURE, level);
                 figure.markNatural();
                 figure.setNoAi(true);

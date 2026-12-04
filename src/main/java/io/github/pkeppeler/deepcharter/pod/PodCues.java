@@ -32,12 +32,18 @@ public final class PodCues {
      * @param burst the particles at the pod's middle, with their count
      */
     public static void hurtHull(
-            PodEntity pod, float damage, String messageKey, DeepSound sound, ParticleOptions burst, int burstCount) {
+            PodEntity pod,
+            HullCause cause,
+            float damage,
+            String messageKey,
+            DeepSound sound,
+            ParticleOptions burst,
+            int burstCount) {
         if (!(pod.level() instanceof ServerLevel level)) {
             throw new IllegalStateException("pod cues are the server's, this pod is on a client");
         }
         List<Entity> riders = List.copyOf(pod.getPassengers());
-        pod.damageHull(damage);
+        HullLosses.take(pod, cause, damage);
         int shown = Math.round(damage);
         if (shown < 1) {
             return;
@@ -45,6 +51,7 @@ public final class PodCues {
         Component message = Component.translatable(messageKey, shown);
         for (Entity rider : riders) {
             if (rider instanceof ServerPlayer player) {
+                // action-bar: deepcharter.pod.hard_landing deepcharter.ore.gas_blast
                 player.sendOverlayMessage(message);
             }
         }
@@ -59,9 +66,9 @@ public final class PodCues {
             return;
         }
         Input input = pilot.getLastClientInput();
-        // The same lift as PodMovement.tick: the engine power that cargo and PodEvents.extraMass leave.
-        float usable = PodStats.of(pod).enginePower() - PodEvents.extraMass(pod);
-        if (!input.jump() || usable - pod.cargoMass() > 0f) {
+        // The same load as PodMovement.tick: a held rotor that cannot climb is a failed lift.
+        PodLoad load = PodLoad.of(pod);
+        if (!input.jump() || !load.cannotClimb()) {
             LAST_CUE.remove(pod);
             return;
         }
@@ -71,10 +78,15 @@ public final class PodCues {
             return;
         }
         LAST_CUE.put(pod, now);
-        // Dumping cargo only helps when the engine could lift something without it: towing alone can take all the lift.
-        boolean dumpHelps = pod.cargoMass() > 0f && usable > 0f;
         pilot.sendOverlayMessage(
-                Component.translatable(dumpHelps ? "deepcharter.pod.overloaded" : "deepcharter.pod.overloaded_load"));
+                PodLooseOre.overloadedByLoose(pod)
+                        ? Component.translatable("deepcharter.pod.overloaded_loose", Component.keybind("key.inventory"))
+                        : PodDump.overloadedByCargo(pod)
+                                ? Component.translatable(
+                                        "deepcharter.pod.overloaded",
+                                        Component.keybind("key.inventory"),
+                                        Component.keybind("key.drop"))
+                                : Component.translatable("deepcharter.pod.overloaded_load"));
         ((ServerLevel) pod.level()).playSound(null, pod, DeepSound.CARGO_FULL.event(), SoundSource.NEUTRAL, 1f, 1f);
     }
 }

@@ -67,6 +67,9 @@ public class ParkedPodChoiceClientTest implements FabricClientGameTest {
 
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.station())));
             ClientWait.screen(context, RepairStationScreen.class);
+            // The hull line is on the REPAIRS tab (#1617), and another test may have left the station on SUPPLIES.
+            context.runOnClient(client ->
+                    ClientSession.screen(client, RepairStationScreen.class).showTab(RepairStationScreen.Tab.REPAIRS));
             requireOwnPodShown(context, scene.own().hull(), scene.unowned().hull(), "station");
             context.setScreen(() -> null);
         }

@@ -9,16 +9,20 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
+import io.github.pkeppeler.deepcharter.terminal.TerminalNotices;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -38,7 +42,10 @@ import net.minecraft.world.level.Level;
  * credit went through, so a refused credit (a full account) leaves the ore where it was. The terminal has already checked the player's range, the charter and the repair state.
  */
 public final class OreProcessor {
-    /** Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}). */
+    /**
+     * Sells the cargo of every pod the player may access parked at the processor ({@link Terminals#parkedPods}), which
+     * {@link #notices} names.
+     */
     public static final Identifier SELL_CARGO = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "sell_cargo");
     /** Sells every ore the player carries. */
     public static final Identifier SELL_INVENTORY =
@@ -56,6 +63,9 @@ public final class OreProcessor {
     public static final String ORE_KEY = "ore";
     /** The argument of {@link #WITHDRAW_ORE} that says how many: at least 1. */
     public static final String COUNT_KEY = "count";
+
+    /** How many pods the processor's notice names; it counts the rest. */
+    private static final int NAMED_PODS = 2;
 
     /** Pods whose unreadable cargo was logged, so each is logged once. */
     private static final Set<PodEntity> SKIPPED_LOGGED = Collections.newSetFromMap(new WeakHashMap<>());
@@ -171,20 +181,38 @@ public final class OreProcessor {
                 .findFirst();
     }
 
-    /** The processor's view: the work orders, and the ore in the cargo of the readable pods parked here that the player may use. Never throws on unreadable saved data. */
+    /**
+     * The processor's view: the work orders, the ore in the cargo of the readable pods parked here that the player
+     * may use, and the slag brick in their racks beside the brick in the player's pack. Never throws on unreadable
+     * saved data.
+     */
     public static ProcessorView view(
             MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
         List<ProcessorView.Hold> cargo = new ArrayList<>();
-        List<PodEntity> pods = Terminals.parkedPods(player.level(), pos, charter).stream()
-                .filter(pod -> pod.cargo().isReadable())
-                .toList();
-        for (OreType type : OreType.values()) {
+        List<PodEntity> parked = Terminals.parkedPods(player.level(), pos, charter);
+        List<PodEntity> pods =
+                parked.stream().filter(pod -> pod.cargo().isReadable()).toList();
+        for (OreType type : OreType.byPrice()) {
             int count = pods.stream().mapToInt(pod -> pod.cargo().count(type)).sum();
             if (count > 0) {
                 cargo.add(new ProcessorView.Hold(type, count));
             }
         }
-        return new ProcessorView(WorkOrders.view(server, player, charter, pos), cargo);
+        return new ProcessorView(WorkOrders.view(server, player, charter, pos), cargo, bricks(player, parked));
+    }
+
+    /** The racked brick of the parked pods whose lining can be read, and the brick in the player's pack. */
+    private static ProcessorView.Bricks bricks(ServerPlayer player, List<PodEntity> parked) {
+        int racked = 0;
+        int rackSize = 0;
+        for (PodEntity pod : parked) {
+            Optional<PodLining.State> state = PodLining.readable(pod);
+            if (state.isPresent()) {
+                racked += state.get().bricks();
+                rackSize += PodLiningTuning.DEFAULT.brickCapacity();
+            }
+        }
+        return new ProcessorView.Bricks(racked, rackSize, player.getInventory().countItem(SlagBrick.item()));
     }
 
     /** What the fuse does for one pod: the bricks it can make from the pod's spoil, and where each goes. */
@@ -345,6 +373,37 @@ public final class OreProcessor {
 
     private static long value(Level level, int y, ItemStack stack) {
         return OutpostRates.orePrice(level, y, OreRegistry.typeOf(stack).orElseThrow());
+    }
+
+    /**
+     * At the processor, with two or more pods parked that the player may use, which they are (#1657): unlike the pod
+     * terminals, every sale, fuse, press and withdrawal here works all their holds, so the screen names them. Nothing
+     * for one pod or none, or for a player with no charter, whom the actions refuse.
+     */
+    static List<Component> notices(
+            MinecraftServer server, ServerPlayer player, Optional<Charter> charter, BlockPos pos) {
+        if (charter.isEmpty() || !player.level().getBlockState(pos).is(TerminalTypes.ORE_PROCESSOR.block())) {
+            return List.of();
+        }
+        List<PodEntity> pods = Terminals.parkedPods(player.level(), pos, charter);
+        if (pods.size() < 2) {
+            return List.of();
+        }
+        List<Component> named = pods.stream()
+                .limit(NAMED_PODS)
+                .map(pod -> PodComponents.registration(pod)
+                        .<Component>map(registration ->
+                                Component.literal(registration.serial().toUpperCase(Locale.ROOT)))
+                        .orElseGet(() -> Component.translatable("screen.deepcharter.terminal.pod_unregistered")))
+                .toList();
+        return List.of(TerminalNotices.good(
+                pods.size() == NAMED_PODS
+                        ? Component.translatable("deepcharter.market.notice.pods", named.get(0), named.get(1))
+                        : Component.translatable(
+                                "deepcharter.market.notice.pods_more",
+                                named.get(0),
+                                named.get(1),
+                                pods.size() - NAMED_PODS)));
     }
 
     private static List<PodEntity> podsAt(TerminalAction.Context context, Charter charter) {

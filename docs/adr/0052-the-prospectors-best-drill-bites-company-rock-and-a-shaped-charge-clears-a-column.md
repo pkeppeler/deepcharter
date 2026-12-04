@@ -6,6 +6,16 @@ status: accepted
 
 Amends [ADR 0050](0050-company-rock-can-be-blasted-and-the-drill-still-refuses-it.md). Issue #526. The user (2026-10-11) said enough upgrades, tools or purchases must resolve Company rock. ADR 0050 built the first rung, the blasting charge, and kept the drill refusing. This ADR builds the other two rungs.
 
+Amended by [ADR 0069](0069-a-hand-tool-can-brute-force-a-pod-only-block-at-a-ruinous-cost.md): a hand tool can brute-force Company rock at a ruinous cost. The bite and the shaped charge stand.
+
+Amended again by [ADR 0131](0131-hand-tools-slow-through-layer-one-stop-at-layer-two-and-dear-drills-go-deeper.md): no hand tool breaks Company rock at all; the brute force of ADR 0069 is gone.
+
+Amended by [ADR 0121](0121-a-charge-is-set-on-the-face-ahead-of-the-pod-as-well-as-under-it.md): the shaped charge also works sideways, along the facing, at most 8 slabs.
+
+Amended by [ADR 0126](0126-explosives-drop-from-a-flying-pod-and-charges-are-set-by-hand-on-foot.md): the shaped charge also drops from a flying pod and is set by hand on foot, with the same runs and refusals.
+
+Retuned 2026-11-26 (#1458, [mechanics.md](../design/mechanics.md#explosive-tiers-1458-a)): the blasting charge clears 4 rows for $60 and the shaped charge 12 rows for $160. The decision stands; only the numbers moved.
+
 ## Decision
 
 - **The drill bites Company rock from tier 3, as the chassis' cap leaves it** (`PodRockBite`, `PodRockBiteTuning.minTier`). A pod whose `effectiveTier(DRILL)` is 3 or more bores a slab with Company rock in it. Below that the drill still refuses, as ADR 0050 says. The tier is a number in one record, so the design log's earlier "tier 5 or 6" is a tuning change, not a rewrite.

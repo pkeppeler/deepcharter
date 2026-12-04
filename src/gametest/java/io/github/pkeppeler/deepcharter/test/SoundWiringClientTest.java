@@ -12,9 +12,12 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.pod.SignalDecay;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -58,9 +61,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for #71: a listener on the sound manager confirms that each wired event plays. The pod loops, the
- * low-fuel beep, the terminal music, the typewriter, the sale, the purchase, the error and the music of every layer, and (#249) the Lamp
- * Hymn on founding a charter and the drone bed of every layer, which the client starts by itself from the biome's {@code ambient_sounds}.
- * Event ids are literals on purpose: they are what the private audio pack is keyed by.
+ * low-fuel buzzer and the critical klaxon, the terminal music, the typewriter, the sale, the purchase, the error and
+ * the music of every layer, and (#249) the Lamp Hymn on founding a charter and the drone bed of every layer, which the
+ * client starts by itself from the biome's {@code ambient_sounds}. Event ids are literals on purpose: they are what the
+ * private audio pack is keyed by.
  */
 public class SoundWiringClientTest implements FabricClientGameTest {
     private static final int SETTLE_TICKS = 60;
@@ -115,7 +119,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     /** A mock pilot's pod: the real client hears its engine, rotor and drill, once each while the state lasts. */
     private static void podLoops(ClientGameTestContext context, Heard heard) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
-            int podId = two.server().computeOnServer(server -> {
+            Vec3 at = new Vec3(X, FLOOR_Y, Z - 1);
+            two.server().runOnServer(server -> {
                 ServerLevel level = server.overworld();
                 for (int x = X - 4; x <= X + 5; x++) {
                     for (int z = Z - 4; z <= Z + 4; z++) {
@@ -133,8 +138,11 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                         .findFirst()
                         .orElseThrow();
                 real.teleportTo(level, X + 3.5, FLOOR_Y, Z - 3.5, Set.of(), 0, 0, true);
-                Vec3 at = new Vec3(X, FLOOR_Y, Z - 1);
                 two.mock().teleportTo(level, at, 0, 0);
+            });
+            ClientWait.arrived(context, two.server());
+            int podId = two.server().computeOnServer(server -> {
+                ServerLevel level = server.overworld();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(at);
                 level.addFreshEntity(pod);
@@ -146,8 +154,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     "the pod in the client's level",
                     client -> ClientLight.clientLevel(client).getEntity(podId) != null);
 
-            // The client loads the pod a few times while the teleported player's chunks settle; count from the settled
-            // pod.
+            // The client loads the pod a few times while the teleported player's chunks settle; count from the
+            // settled pod.
             ClientWait.until(
                     context,
                     "the pod idling with its engine sound heard",
@@ -274,21 +282,84 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             // Founding the charter (setUp) is the arrival at the colony: the hymn plays, once, to the founder.
             await(context, heard, "hymn.colony on founding the charter", client -> heard.count("hymn.colony") == 1);
 
-            // Riding a nearly empty pod beeps.
+            // Riding a pod below the urgent fuel level sounds the klaxon.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 require(
                         player.startRiding(TestEntities.require(server.overworld(), scene.podId())),
                         "the player could not mount the pod");
             });
+            await(context, heard, "alarm.fuel_critical", client -> heard.count("alarm.fuel_critical") > 0);
+            // Above the urgent level but still low, the slower buzzer sounds instead.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
+                            .setFuel(15f));
             await(context, heard, "fuel.low", client -> heard.count("fuel.low") > 0);
+            // Exactly at the urgent level counts as urgent: the klaxon sounds again.
+            long klaxons = heard.count("alarm.fuel_critical");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
+                            .setFuel(PodTuning.DEFAULT.fuel().urgentFuelPercent()));
+            await(
+                    context,
+                    heard,
+                    "alarm.fuel_critical at the urgent level",
+                    client -> heard.count("alarm.fuel_critical") > klaxons);
+
+            // #1664: the hull alarm. The pod's hull has been full since the pilot sat down, and the alarm sounds on
+            // the first tick of a low hull, so none has sounded yet.
+            require(heard.count("alarm.hull_critical") == 0, "a full hull sounded the hull alarm");
+            // Under the low fraction, on the surface, far from any layer floor (no signal decay), it sounds.
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+                pod.setHull(pod.maxHull() * 0.2f);
+            });
+            await(
+                    context,
+                    heard,
+                    "alarm.hull_critical at a fifth of the hull, away from any floor",
+                    client -> client.player != null
+                            && client.player.getVehicle() instanceof PodEntity pod
+                            && SignalDecay.intensity(pod) == 0
+                            && heard.count("alarm.hull_critical") > 0);
+            // A lower hull whoops more often: count the whoops over one window nearly empty and one just under the
+            // line (HullAlarmTest pins the pace and the edge at the low fraction).
+            long nearlyEmpty = whoopsOver(context, singleplayer, scene, heard, 0.01f);
+            long justUnder = whoopsOver(context, singleplayer, scene, heard, 0.29f);
+            require(
+                    nearlyEmpty > justUnder && justUnder > 0,
+                    "over " + WHOOP_WINDOW_TICKS + " ticks the hull alarm whooped " + nearlyEmpty
+                            + " times nearly empty and " + justUnder + " times just under the line");
+            // A restored hull silences it.
+            setHull(context, singleplayer, scene, 1f);
+            requireSilent(context, heard, "the hull restored");
+            // So does leaving the seat with the hull still low.
+            setHull(context, singleplayer, scene, 0.1f);
+            long beforeLeaving = heard.count("alarm.hull_critical");
+            await(
+                    context,
+                    heard,
+                    "alarm.hull_critical at a tenth of the hull",
+                    client -> heard.count("alarm.hull_critical") > beforeLeaving);
             singleplayer
                     .getServer()
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().stopRiding());
+            await(
+                    context,
+                    heard,
+                    "the pilot out of the seat",
+                    client -> client.player != null && client.player.getVehicle() == null);
+            requireSilent(context, heard, "the pilot out of the seat at a tenth of the hull");
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+                pod.setHull(pod.maxHull());
+            });
 
-            // A terminal: music while it is open, letters while it types, and a sound for a sale, an error and a
-            // purchase.
+            // A terminal: music while it is open, letters while it types, and a sound for a sale, an error and
+            // a purchase.
             open(context, scene.processor());
             await(
                     context,
@@ -410,6 +481,46 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                 context.runOnClient(client -> client.getMusicManager().stopPlaying());
             }
         }
+    }
+
+    /** Long enough for a few whoops at the slowest pace and more at the fastest. */
+    private static final int WHOOP_WINDOW_TICKS = 120;
+    /** Longer than the slowest pace, so a whoop that should not play would. */
+    private static final int SILENT_TICKS = HullAlarm.SLOW_TICKS + 8;
+
+    /** Sets the pod's hull to {@code share} of its most and waits until the client reads it. */
+    private static void setHull(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, Scene scene, float share) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
+            pod.setHull(pod.maxHull() * share);
+        });
+        ClientWait.until(
+                context,
+                "the client reads the hull at " + share,
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && Math.abs(pod.hull() - pod.maxHull() * share) < 0.01f);
+    }
+
+    /** The hull alarm's whoops over {@link #WHOOP_WINDOW_TICKS}, once the client reads the hull at {@code share}. */
+    private static long whoopsOver(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            Scene scene,
+            Heard heard,
+            float share) {
+        setHull(context, singleplayer, scene, share);
+        long before = heard.count("alarm.hull_critical");
+        context.waitTicks(WHOOP_WINDOW_TICKS); // tick-wait: a pace is whoops per fixed span, so the span is waited out
+        return heard.count("alarm.hull_critical") - before;
+    }
+
+    private static void requireSilent(ClientGameTestContext context, Heard heard, String when) {
+        long before = heard.count("alarm.hull_critical");
+        context.waitTicks(SILENT_TICKS); // tick-wait: an absence has nothing to await, so it is given time to fail
+        long after = heard.count("alarm.hull_critical");
+        require(after == before, "the hull alarm whooped " + (after - before) + " times with " + when);
     }
 
     private record Scene(BlockPos processor, BlockPos pump, int podId) {}

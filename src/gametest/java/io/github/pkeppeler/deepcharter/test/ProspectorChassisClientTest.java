@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -40,6 +41,13 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
     private static final int ROOM_RADIUS = 6;
     private static final int ROOM_HEIGHT = 8;
     private static final int POD_CELLS = 3;
+    /**
+     * The scanner fitted: tier 2, as tier 1 reaches only 2 up (#1507) and a 3-cell Prospector would fill it to the top,
+     * leaving no cell above to check.
+     */
+    private static final int TIER = 2;
+
+    private static final ScanArea AREA = ScannerTuning.DEFAULT.area(TIER);
     private static final int RGB = 0xFFFFFF;
 
     @Override
@@ -81,8 +89,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                     ridingTogether,
                     "The client should see itself as the navigator of a two-seat Prospector piloted by the mock player");
 
-            ScannerHudTest.HudShot navigator =
-                    ScannerHudTest.HudShot.take(context, "prospector-navigator", ScannerHudTest.TIER_ONE);
+            ScannerHudTest.HudShot navigator = ScannerHudTest.HudShot.take(context, "prospector-navigator", AREA);
             for (int up = 0; up < POD_CELLS; up++) {
                 expectPixel(
                         navigator,
@@ -108,8 +115,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                             && pod.getPassengers().size() == 1);
             context.waitTicks(2);
-            ScannerHudTest.HudShot pilot =
-                    ScannerHudTest.HudShot.take(context, "prospector-pilot", ScannerHudTest.TIER_ONE);
+            ScannerHudTest.HudShot pilot = ScannerHudTest.HudShot.take(context, "prospector-pilot", AREA);
             require(
                     hullBarPixels(pilot) != 0,
                     "With the pilot gone the client takes the controls and should see the Ribbon's lit hull bar");
@@ -129,7 +135,10 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         two.mock().teleportTo(level, new Vec3(X + 0.5, FLOOR_Y, Z + 0.5), 0f, 0f);
     }
 
-    /** Seats the mock first and the real player second in a new Prospector with a tier 1 scanner owned by the real player. Returns the pod's id. */
+    /**
+     * Seats the mock first and the real player second in a new Prospector with a tier {@value #TIER} scanner owned by
+     * the real player. Returns the pod's id.
+     */
     private static int board(ServerLevel level, TwoPlayerServer two) {
         ServerPlayer real = level.getServer().getPlayerList().getPlayers().stream()
                 .filter(player -> player != two.mock().player())
@@ -144,7 +153,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                 "Both players should board the Prospector");
         // Since scanner tiers, only a fitted scanner draws the panel. It is fitted after boarding: a registered pod
         // admits its crew only.
-        ScannerPods.fit(level.getServer(), real, pod, 1);
+        ScannerPods.fit(level.getServer(), real, pod, TIER);
         return pod.getId();
     }
 

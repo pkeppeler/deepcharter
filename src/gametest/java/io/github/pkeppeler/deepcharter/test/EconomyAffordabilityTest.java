@@ -4,7 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
-import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -63,22 +62,26 @@ public class EconomyAffordabilityTest {
     private static final int HEAT_SHIELD_TIER_THREE_RUNS = 2;
     /** The radiator matters from layer 3 on, and its first purchase, tier 2 now that tier 1 is crafted, costs what the others' tier 3 does: this many layer 2 runs of a Mole with tier 2 parts, at most. */
     private static final int RADIATOR_RUNS = 5;
-    /** The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. */
+    /**
+     * The Prospector restore takes this many runs of a Mole with tier 2 parts in layer 2, at least and at most. The
+     * user's $2,500 (#1679) is 5.5 runs of $452, at the top of the band: the restore is the onboarding's last and
+     * dearest buy.
+     */
     private static final int RESTORE_RUNS_MIN = 3;
 
     private static final int RESTORE_RUNS_MAX = 6;
     /**
-     * Cicatrium sells for $1,500. What a run finds of it in the deepest zone is at most this share of the run's other income (it is
-     * about a fifth today). Half is room for a retune of the ore and still a stop for one that makes selling it the main income.
+     * Cicatrium is the dearest ore (#1445, user decision). What a layer 2 run finds of it in the deepest zone, sold, is
+     * at most this share of the run's other income (38% at $2,500, so a seller reaches that zone's bands up to a
+     * quarter sooner, accepted as the windfall's intent). Half is room for a retune and still a stop for a price that
+     * makes the rare find the reason to dig (mechanics.md, Ore prices and their order).
      */
-    private static final double CATALYST_SALE_SHARE = 0.5;
-    /** A straight layer 1 shaft, paid in blasting charges, costs this many stock layer 1 runs at most (#509). */
-    private static final int STRAIGHT_SHAFT_RUNS = 2;
-    /** A later charter's first refurbished Mole, with no pod yet, and its second one. */
-    private static final int REFURBISHED_FIRST_RUNS = 2;
-
-    private static final int REFURBISHED_SECOND_RUNS = 3;
-
+    private static final double CICATRIUM_SALE_SHARE = 0.5;
+    /**
+     * A straight layer 1 shaft, paid in blasting charges, costs this many stock layer 1 runs at most: two at #509, three since the explosives became a
+     * deliberate spend (#1458).
+     */
+    private static final int STRAIGHT_SHAFT_RUNS = 3;
     /**
      * Each repair station item against the run of the layer where it starts to matter (the transmitter, a layer 3 item, is measured in
      * layer 2 runs), as a band of that run's net. See {@link Consumable} for the scale.
@@ -91,7 +94,8 @@ public class EconomyAffordabilityTest {
             Map.entry(Consumable.QUANTUM_TELEPORTER, new Target(true, 1.5, 2)),
             Map.entry(Consumable.PLASTIC_EXPLOSIVES, new Target(true, 0.25, 1)),
             Map.entry(Consumable.BLASTING_CHARGE, new Target(false, 0.25, 1)),
-            Map.entry(Consumable.SHAPED_CHARGE, new Target(false, 0.25, 1)),
+            // A layer 2 and 3 tool (#526), so a layer 2 run's band since #1458 raised it past a layer 1 run.
+            Map.entry(Consumable.SHAPED_CHARGE, new Target(true, 0.25, 1)),
             Map.entry(Consumable.HULL_NANOBOTS, new Target(true, 0.25, 1)),
             Map.entry(Consumable.MATTER_TRANSMITTER, new Target(true, 3.5, 4)),
             // The thrown kit (#985) is a round, not a tool: a flare a tenth of a layer 1 run, a decoy a fifth, a charge
@@ -103,9 +107,13 @@ public class EconomyAffordabilityTest {
             // On foot (#987): the driver is about two fifths of a layer 2 run, a pack of bolts a twentieth.
             Map.entry(Consumable.BOLT_DRIVER, new Target(true, 0.25, 1)),
             Map.entry(Consumable.BOLT, new Target(true, 0.02, 0.25)),
-            // A layer 3 item (#1194), about a third of a Mole layer 2 run: a minute of suit that a trip below layer 2
-            // buys.
-            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.25, 0.5)));
+            // A layer 3 item (#1194), about a third of a Mole layer 2 run: a minute of suit that a trip below layer
+            // 2 buys.
+            Map.entry(Consumable.AIR_CANISTER, new Target(true, 0.25, 0.5)),
+            // The hand tool ladder below layer 1 (#1647, ADR 0131): very dear, so the Mole stays the way down. The hand
+            // drill is about 5.5 Mole layer 2 runs, the rock drill about 28.
+            Map.entry(Consumable.HAND_DRILL, new Target(true, 4.5, 7)),
+            Map.entry(Consumable.ROCK_DRILL, new Target(true, 22, 34)));
 
     private static Run stockRunInLayerOne() {
         return EarlyRunModel.run(Zone.load("topsoil_claims"), PodStats.base(), 0);
@@ -510,19 +518,21 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * Tank refills that a one-way bore of all of layer 1 takes, for a Mole whose tank is of tier 0 to 6, in the deepest zone (it
-     * changes drill time per slab through the ore's hardness, so it is the dearest). Literals: a change to the tank ladder, the burn
-     * rates (#963 cut them to about a seventh, so a bore is 20 L and the tank ladder buys it in 3 refills or fewer), the drill or layer 1's height moves them.
+     * Tank refills that a one-way bore of all of layer 1 takes, for a Mole whose tank is of tier 0 to 6, in the deepest
+     * zone (it changes drill time per slab through the ore's hardness, so it is the dearest). Literals: a change to the
+     * tank ladder, the burn rates (#963 cut them to about a seventh and #1596 raised them by 1 / 0.7, so a bore is 29 L
+     * and the tank ladder of 10, 13, 17, 22, 30, 45 and 65 L buys it in 3 refills or fewer), the drill or layer 1's
+     * height moves them.
      */
-    private static final int[] BORE_TANKS_BY_TANK_TIER = {3, 2, 1, 1, 1, 1, 1};
+    private static final int[] BORE_TANKS_BY_TANK_TIER = {3, 3, 2, 2, 1, 1, 1};
 
-    private static final int BORE_LITRES = 20;
+    private static final int BORE_LITRES = 29;
     /** Litres (in tenths) of a braked drive down layer 1's 192 blocks at 0.6 blocks per tick: 16 s, the rotor on half of it. */
-    private static final int DRIVE_DOWN_DECILITRES = 3;
+    private static final int DRIVE_DOWN_DECILITRES = 4;
     /** The terminal sink speed of a pod in blocks per tick: gravity 0.08 times drag 0.98 over the 0.02 the drag removes. */
     private static final double FREE_FALL_TERMINAL_SINK = 3.92;
 
-    private static final int PROSPECTOR_RUNS = 4;
+    private static final int PROSPECTOR_RUNS = 6;
 
     @GameTest
     public void aOneWayBoreOfLayerOneTakesTheTanksThatTheLadderGives(GameTestHelper helper) {
@@ -587,9 +597,9 @@ public class EconomyAffordabilityTest {
     /** The slabs and the net dollars of a Mole with tier 2 parts in `upper_levels`, from the outpost (#320) and, as before, from the surface. Literals: a change to the fuel, the drill, the ore or the outpost's terms moves them. */
     private static final int OUTPOST_RUN_SLABS = 48;
 
-    private static final int OUTPOST_RUN_NET = 455;
+    private static final int OUTPOST_RUN_NET = 452;
     private static final int SURFACE_START_RUN_SLABS = 31;
-    private static final int SURFACE_START_RUN_NET = 370;
+    private static final int SURFACE_START_RUN_NET = 368;
     /** What the outpost's prices take from a layer 2 run, as a share of what the same run nets at the colony's prices, at least and at most. */
     private static final double OUTPOST_TERMS_SHARE_MIN = 0.15;
 
@@ -726,80 +736,92 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
-    /** The invariant of issue 209: the Company's advance covers the restore's Cicatrium, so the ore never gates the Prospector. */
+    /**
+     * #1679: the Prospector restore takes Einsteinium, not Cicatrium, and no advance. A Mole crew mines too little of
+     * it in layer 2 (Prospector's Run is the only zone that holds it), so each wreck bay's locker holds the restore's
+     * Einsteinium (LootTableDropsTest). This pins the price and logs the ore's pace beside the money's.
+     */
     @GameTest
-    public void theCompanyAdvanceIsAtLeastTheCicatriumTheProspectorRestoreTakes(GameTestHelper helper) {
+    public void theProspectorRestoreTakesOneEinsteiniumAndNoCicatrium(GameTestHelper helper) {
         HangarTuning.RestoreCost cost = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR);
-        Run run = EarlyRunModel.layerTwoRun(Zone.load("prospectors_run"), EarlyRunModel.mole(2, 2, 2));
+        HangarTuning.Catalyst catalyst =
+                cost.catalyst().orElseThrow(() -> failure(helper, "the Prospector restore takes no catalyst"));
+        Zone deepest = Zone.load("prospectors_run");
+        Run run = EarlyRunModel.layerTwoRun(deepest, EarlyRunModel.mole(2, 2, 2));
+        double perRun = run.ores() * deepest.chances().getOrDefault(OreType.EINSTEINIUM, 0.0) / deepest.oreChance();
         LOGGER.info(
-                "[economy] Prospector restore: {} Cicatrium, {} advanced; from ore alone, at {} per run in the deepest zone, it would take {} runs",
-                cost.catalysts(),
-                cost.advance(),
-                run.catalysts(),
-                Math.ceil(cost.catalysts() / run.catalysts()));
-        if (cost.advance() < cost.catalysts()) {
+                "[economy] Prospector restore: ${} ({} runs) and {} {}; from the ore alone, at {} per run in prospectors_run, {} runs",
+                cost.money(),
+                upgradedRunInLayerTwo().toAfford(cost.money()),
+                catalyst.count(),
+                catalyst.ore().itemId(),
+                perRun,
+                Math.ceil(catalyst.count() / perRun));
+        // The repair station sells more (CatalystShop): above the ore's sale value, so selling the locker's Einsteinium
+        // and buying it back loses money.
+        if (catalyst.price() <= catalyst.ore().value()) {
             throw failure(
                     helper,
-                    "the Prospector restore takes %d Cicatrium but the Company advances only %d, so the ore gates it again",
-                    cost.catalysts(),
-                    cost.advance());
+                    "the station sells %s for $%d, not above its $%d sale value",
+                    catalyst.ore().itemId(),
+                    catalyst.price(),
+                    catalyst.ore().value());
+        }
+        if (catalyst.ore() != OreType.EINSTEINIUM || catalyst.count() != 1 || cost.money() != 2_500) {
+            throw failure(
+                    helper,
+                    "the Prospector restore costs $%d and %d %s, the user set $2,500 and 1 Einsteinium",
+                    cost.money(),
+                    catalyst.count(),
+                    catalyst.ore().itemId());
         }
         helper.succeed();
     }
 
+    /**
+     * #1445: Cicatrium sells for more than any other ore, and one find is worth at least the Prospector restore's
+     * money, so a crew that digs one up has a windfall to spend; but it is rare enough that its expected sale stays a
+     * minor share of a run's income.
+     */
     @GameTest
-    public void cicatriumFoundInTheOreIsNotAnIncomeStream(GameTestHelper helper) {
+    public void cicatriumIsTheDearestOreAndStillNotAnIncomeStream(GameTestHelper helper) {
         Zone deepest = Zone.load("prospectors_run");
         Run run = EarlyRunModel.layerTwoRun(deepest, EarlyRunModel.mole(2, 2, 2));
-        double sold = run.catalysts() * OreType.CICATRIUM.value();
+        double sold = run.cicatrium() * OreType.CICATRIUM.value();
         LOGGER.info(
-                "[economy] a layer 2 run in prospectors_run: {} Cicatrium, ${} if sold, against ${} of other ore",
-                run.catalysts(),
+                "[economy] a layer 2 run in prospectors_run: {} Cicatrium, ${} if sold, against ${} of other ore;"
+                        + " one find is worth {} such runs",
+                run.cicatrium(),
                 Math.round(sold),
-                Math.round(run.net()));
-        if (sold > CATALYST_SALE_SHARE * run.net()) {
+                Math.round(run.net()),
+                OreType.CICATRIUM.value() / run.net());
+        for (OreType ore : OreType.values()) {
+            if (ore != OreType.CICATRIUM && ore.value() >= OreType.CICATRIUM.value()) {
+                throw failure(
+                        helper,
+                        "%s sells for $%d, at or above Cicatrium's $%d: the user made Cicatrium the dearest ore",
+                        ore.itemId(),
+                        ore.value(),
+                        OreType.CICATRIUM.value());
+            }
+        }
+        long restore = HangarTuning.DEFAULT.restoreCost(Chassis.PROSPECTOR).money();
+        if (OreType.CICATRIUM.value() < restore) {
+            throw failure(
+                    helper,
+                    "Cicatrium sells for $%d, under the Prospector restore's $%d: one find should pay for it",
+                    OreType.CICATRIUM.value(),
+                    restore);
+        }
+        if (sold > CICATRIUM_SALE_SHARE * run.net()) {
             throw failure(
                     helper,
                     "Cicatrium sells for $%d, so a run's %.3f of it is $%.0f, over %.0f%% of the $%.0f that its other ore nets",
                     OreType.CICATRIUM.value(),
-                    run.catalysts(),
+                    run.cicatrium(),
                     sold,
-                    CATALYST_SALE_SHARE * 100,
+                    CICATRIUM_SALE_SHARE * 100,
                     run.net());
-        }
-        helper.succeed();
-    }
-
-    @GameTest
-    public void aRefurbishedMoleIsModestForALaterCharter(GameTestHelper helper) {
-        Run run = stockRunInLayerOne();
-        long first = HangarTuning.DEFAULT.refurbishedPrice(0);
-        long second = HangarTuning.DEFAULT.refurbishedPrice(1);
-        int firstRuns = run.toAfford(first);
-        int secondRuns = run.toAfford(second);
-        LOGGER.info(
-                "[economy] refurbished Mole: ${} for the first pod ({} runs), ${} for the second ({} runs)",
-                first,
-                firstRuns,
-                second,
-                secondRuns);
-        if (firstRuns > REFURBISHED_FIRST_RUNS) {
-            throw failure(
-                    helper,
-                    "a first refurbished Mole costs $%d, which is %d runs of $%.0f; at most %d are allowed",
-                    first,
-                    firstRuns,
-                    run.net(),
-                    REFURBISHED_FIRST_RUNS);
-        }
-        if (secondRuns > REFURBISHED_SECOND_RUNS) {
-            throw failure(
-                    helper,
-                    "a second refurbished Mole costs $%d, which is %d runs of $%.0f; at most %d are allowed",
-                    second,
-                    secondRuns,
-                    run.net(),
-                    REFURBISHED_SECOND_RUNS);
         }
         helper.succeed();
     }
@@ -862,6 +884,26 @@ public class EconomyAffordabilityTest {
         helper.succeed();
     }
 
+    /**
+     * (A) A hand drill costs at least twice the Mole's tier 3 pod drill, and the rock drill more than its tier 4: a
+     * hand going deeper is never the cheap way down (#1647).
+     */
+    @GameTest
+    public void theHandDrillsCostMoreThanThePodDrillsThatDoTheSameJob(GameTestHelper helper) {
+        long tierThree = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 3);
+        long tierFour = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 4);
+        if (Consumable.HAND_DRILL.price() < 2 * tierThree || Consumable.ROCK_DRILL.price() <= tierFour) {
+            throw failure(
+                    helper,
+                    "the hand drill costs $%d (tier 3 pod drill $%d) and the rock drill $%d (tier 4 $%d)",
+                    Consumable.HAND_DRILL.price(),
+                    tierThree,
+                    Consumable.ROCK_DRILL.price(),
+                    tierFour);
+        }
+        helper.succeed();
+    }
+
     @GameTest
     public void theDearerItemOfEachPairCostsMore(GameTestHelper helper) {
         if (Consumable.DYNAMITE.price() >= Consumable.PLASTIC_EXPLOSIVES.price()) {
@@ -882,12 +924,13 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * The blasting charge (#509) is the price of a straight shaft. A straight layer 1 bore needs one charge for each slab the drill refuses (one charge clears 2
-     * slab rows, so a refusal under a hole already blasted costs nothing more; the bore bot measured 5.3 a bore against the 5.4 counted here). The whole shaft must cost a
-     * few stock layer 1 runs at most: a shaft is a one-off the charter keeps, but a price that no run could pay for would make the answer a joke.
+     * The blasting charge (#509) is the price of a straight shaft. A straight layer 1 bore needs one charge for each refused stretch of 2 rows the drill meets, less
+     * those that a charge already blasted: a charge clears {@code chargeDepth} rows, so after one the next {@code chargeDepth / 2 - 1} stretches cost nothing. The
+     * bore bot measured 5.0 a bore at 2 rows and 4.5 at 4 (#1458), against the 5.4 and 5.0 counted here, which reach the crust as no measured bore did. The whole
+     * shaft must cost a few stock layer 1 runs at most: a shaft is a one-off the charter keeps, but a price that no run could pay for would make the answer a joke.
      */
     @GameTest
-    public void aStraightLayerOneShaftCostsAtMostTwoStockRunsInCharges(GameTestHelper helper) {
+    public void aStraightLayerOneShaftCostsAtMostThreeStockRunsInCharges(GameTestHelper helper) {
         int height = EarlyRunModel.layerOneBlocks();
         double slabCells = Chassis.MOLE.slabCells();
         double refusedSlabs = 0;
@@ -897,7 +940,9 @@ public class EconomyAffordabilityTest {
             // Layer 1's crust (3 blocks) is bored by hand through the breach, not blasted.
             int blocks = span.size() - (zone == Zones.COUNT - 1 ? 3 : 0);
             double slabs = blocks / 2.0;
-            refusedSlabs += slabs * (1 - Math.pow(1 - EarlyRunModel.companyRockChance(name), slabCells));
+            double refused = 1 - Math.pow(1 - EarlyRunModel.companyRockChance(name), slabCells);
+            // A renewal count: each charge also clears the stretches under the refused one.
+            refusedSlabs += slabs * refused / (1 + (RepairTuning.DEFAULT.chargeDepth() / 2.0 - 1) * refused);
         }
         double cost = refusedSlabs * Consumable.BLASTING_CHARGE.price();
         Run run = stockRunInLayerOne();
@@ -965,9 +1010,8 @@ public class EconomyAffordabilityTest {
         double depth = EarlyRunModel.layerOneBlocks() + 50;
         EarlyRunModel.Bite bite = EarlyRunModel.biteSlab(drill, depth);
         double chargePerSlab = (double) Consumable.BLASTING_CHARGE.price() / RepairTuning.DEFAULT.chargeDepth();
-        double stoneSeconds = PodDrill.drillTicks(
-                        drill, Blocks.STONE.defaultDestroyTime(), (int) (depth * LayerTuning.DEFAULT.feetPerBlock()))
-                / 20.0;
+        double stoneSeconds =
+                PodDrill.drillTicks(drill, Blocks.STONE.defaultDestroyTime(), (int) Math.round(depth)) / 20.0;
         long price = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, tier);
         Run layerTwo = upgradedRunInLayerTwo();
         LOGGER.info(

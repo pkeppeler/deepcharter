@@ -11,5 +11,6 @@ public final class TerminalInit {
         TerminalRegistry.register();
         TerminalActivity.init();
         TerminalReadout.init();
+        PodPick.init();
     }
 }

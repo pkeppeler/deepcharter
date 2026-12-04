@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.pod.HullCause;
+import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
@@ -88,8 +90,8 @@ public final class SporeClouds {
             if (age % PUFF_EVERY_TICKS == 0) {
                 // Green dust filling the ball of the damage radius, so the player sees where the gas ends; the standard
                 // deviation is a
-                // third of the radius, so nearly all of it is inside. The game sends it to players within 32 blocks
-                // only.
+                // third of the radius, so nearly all of it is inside. The game sends it to players within 32
+                // blocks only.
                 level.sendParticles(
                         GAS,
                         cloud.center().x,
@@ -132,7 +134,7 @@ public final class SporeClouds {
                     || pod.getBoundingBox().distanceToSqr(cloud.center()) > radius * radius) {
                 continue;
             }
-            pod.damageHull(DrifterTuning.DEFAULT.hullPerTick());
+            HullLosses.take(pod, HullCause.SPORES, DrifterTuning.DEFAULT.hullPerTick());
             if (cloud.warned().add(pod.getUUID()) && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
                 pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.spores"));
             }

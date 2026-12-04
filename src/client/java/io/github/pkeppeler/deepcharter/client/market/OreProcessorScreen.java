@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
@@ -37,7 +38,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
 /**
- * The online screen of the ore processor: the price of each ore, the charter's account, the two "sell all" buttons and, at the foot of the price column, the two buttons that use a pod's spoil: slag brick and salvage crates. A button
+ * The online screen of the ore processor: the price of each ore, the charter's account, the two "sell all" buttons
+ * and, at the foot of the price column, the two buttons that use a pod's spoil: slag brick and salvage crates. Where
+ * the slag brick is (the parked pods' racks and the pack) sits on the title's row, so the result of MAKE SLAG BRICK
+ * stays on screen. A button
  * only asks the server; the server decides, and the account shown is the one it last synced, so it changes when a sale goes through.
  *
  * <p>WITHDRAW ORE swaps the sheet for a list of the ores the parked pods hold, each with buttons that move 1, 10 or all of it into the pack (#536). BACK returns to the sheet.
@@ -47,12 +51,14 @@ import net.minecraft.world.level.Level;
  */
 public final class OreProcessorScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
-    private static final int BUTTON_WIDTH = 200;
+    private static final int BUTTON_WIDTH = OrderRowButton.WIDTH;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 6;
     private static final int CLOSE_WIDTH = 90;
     /** The width of each of the three amount buttons of an ore row, which sit at the right edge with the ore's name and count to their left. */
     private static final int AMOUNT_WIDTH = 56;
+    /** The amount buttons' width with their short wording, for a row whose ore and count need the room. */
+    private static final int AMOUNT_SHORT_WIDTH = 36;
 
     private static final int PAGER_WIDTH = 24;
     /** The space kept between the order rows and what is above and below them. */
@@ -78,6 +84,9 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private final List<ProcessorView.Hold> listedHolds = new ArrayList<>();
 
     private final List<Integer> holdRows = new ArrayList<>();
+    /** The key of the withdraw rows' ore and count line, as the last layout chose it to fit. */
+    private String rowKey = "screen.deepcharter.processor.withdraw_row";
+
     private final ScrollList holds = new ScrollList(
             "screen.deepcharter.processor.withdraw_scroll",
             () -> cargo().size(),
@@ -109,6 +118,30 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     @Override
     public Typewriter typewriter() {
         return typewriter;
+    }
+
+    /**
+     * Where the slag brick is, as the server last sent it: the parked pods' racks against their size, and the pack.
+     * MAKE SLAG BRICK changes it, so the result stays on screen after the passing line (#1649). The long form names
+     * the brick; on a screen too narrow for it beside the title, the short form.
+     */
+    public String bricksLine() {
+        ProcessorView.Bricks bricks =
+                view.feature(ProcessorView.class).map(ProcessorView::bricks).orElse(new ProcessorView.Bricks(0, 0, 0));
+        String full = bricksLine(bricks, "");
+        int room = contentWidth(MARGIN) - CrtText.width(font, title.getString().toUpperCase(Locale.ROOT)) - GAP;
+        return CrtText.width(font, full) <= room ? full : bricksLine(bricks, "_short");
+    }
+
+    private static String bricksLine(ProcessorView.Bricks bricks, String form) {
+        Component line = bricks.rackSize() > 0
+                ? Component.translatable(
+                        "screen.deepcharter.processor.bricks" + form,
+                        bricks.racked(),
+                        bricks.rackSize(),
+                        bricks.carried())
+                : Component.translatable("screen.deepcharter.processor.bricks_no_pod" + form, bricks.carried());
+        return line.getString().toUpperCase(Locale.ROOT);
     }
 
     /** The text of the account line, empty when the player is on no charter. */
@@ -165,8 +198,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.fuse"),
                 button -> sell(OreProcessor.FUSE_SPOIL)));
-        // On the close button's row, between the two: the right column above it holds the prices, the heading and the
-        // pager.
+        // On the close button's row, between the two: the right column above it holds the prices, the heading and
+        // the pager.
         int pressLeft = left + CLOSE_WIDTH + GAP;
         addRenderableWidget(new CrtButton(
                 pressLeft,
@@ -196,6 +229,24 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         rebuildWidgets();
     }
 
+    /** The price list as drawn, top to bottom: each ore and what this terminal pays for one, dearest first (#1445). */
+    public List<String> priceLines() {
+        // The server pays the price of the band the terminal stands in, in the level that is the client's own.
+        Level level = Objects.requireNonNull(
+                Objects.requireNonNull(minecraft, "a screen draws once it is open").level,
+                "a processor screen opens in a world");
+        return OreType.byPrice().stream()
+                .map(ore -> Component.translatable(
+                                "screen.deepcharter.processor.price",
+                                Component.translatable(OreRegistry.item(ore).getDescriptionId())
+                                        .getString()
+                                        .toUpperCase(Locale.ROOT),
+                                OrePriceTooltip.dollars(
+                                        OutpostRates.orePrice(level, view.pos().getY(), ore)))
+                        .getString())
+                .toList();
+    }
+
     /** The ore in the cargo of the pods parked here, as the server last sent it. */
     public List<ProcessorView.Hold> cargo() {
         return view.feature(ProcessorView.class).map(ProcessorView::cargo).orElse(List.of());
@@ -221,9 +272,67 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return Math.max(1, (contentBottom(MARGIN) - BUTTON_HEIGHT - GAP - holdsTop()) / (BUTTON_HEIGHT + GAP));
     }
 
-    /** The y of the first ore row, under the heading and the one line that says what the list does. */
+    /** The y of the first ore row, under the heading that says what the list does, however many lines it wraps to. */
     private int holdsTop() {
-        return underHeader() + 2 * (font.lineHeight + CrtTuning.current().lineSpacing()) + GAP;
+        int headingLines = CrtText.wrap(
+                        font,
+                        Component.translatable("screen.deepcharter.processor.withdraw_heading")
+                                .getString(),
+                        contentWidth(MARGIN))
+                .size();
+        return underHeader()
+                + headingLines * (font.lineHeight + CrtTuning.current().lineSpacing())
+                + GAP;
+    }
+
+    /** The wording of every row: the amount buttons' width and label keys, and the key of the ore and count line. */
+    private record Amounts(int width, String one, String ten, String all, String row) {
+        static final List<Amounts> WIDEST_FIRST = List.of(
+                new Amounts(
+                        AMOUNT_WIDTH,
+                        "screen.deepcharter.processor.withdraw_one",
+                        "screen.deepcharter.processor.withdraw_ten",
+                        "screen.deepcharter.processor.withdraw_all",
+                        "screen.deepcharter.processor.withdraw_row"),
+                new Amounts(
+                        AMOUNT_SHORT_WIDTH,
+                        "screen.deepcharter.processor.withdraw_one_short",
+                        "screen.deepcharter.processor.withdraw_ten_short",
+                        "screen.deepcharter.processor.withdraw_all_short",
+                        "screen.deepcharter.processor.withdraw_row"),
+                new Amounts(
+                        AMOUNT_SHORT_WIDTH,
+                        "screen.deepcharter.processor.withdraw_one_short",
+                        "screen.deepcharter.processor.withdraw_ten_short",
+                        "screen.deepcharter.processor.withdraw_all_short",
+                        "screen.deepcharter.processor.withdraw_row_short"));
+    }
+
+    /**
+     * The first wording, longest first, under which the ore and count of every row in the list fit left of the
+     * buttons: the count is what the player reads the row for. Long buttons (TAKE ONE), then short ones (ONE), then
+     * also the row without "IN CARGO", which the heading already says. The last is used even if a row still does not
+     * fit.
+     */
+    private Amounts amounts(List<ProcessorView.Hold> rows, int right) {
+        for (Amounts wording : Amounts.WIDEST_FIRST) {
+            int room = right - 3 * wording.width() - 2 * GAP - GAP - contentLeft(MARGIN);
+            if (rows.stream().allMatch(hold -> CrtText.width(font, rowLabel(hold, wording.row())) <= room)) {
+                return wording;
+            }
+        }
+        return Amounts.WIDEST_FIRST.getLast();
+    }
+
+    /** A row's ore and its count in the cargo, as drawn left of its buttons, in the wording {@code key}. */
+    private static String rowLabel(ProcessorView.Hold hold, String key) {
+        return Component.translatable(
+                        key,
+                        Component.translatable(OreRegistry.item(hold.ore()).getDescriptionId())
+                                .getString()
+                                .toUpperCase(Locale.ROOT),
+                        hold.count())
+                .getString();
     }
 
     /** The withdraw list: a row for each ore the parked pods hold, with the three amounts, and BACK. */
@@ -242,32 +351,40 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         holds.beginLayout();
         List<ProcessorView.Hold> all = cargo();
         int shown = Math.min(holdsPerPage(), all.size() - holds.first());
+        // A list that scrolls keeps the room for its bar at the right of the rows (#1616).
+        int barWidth = CrtTuning.current().scrollBarWidth();
+        int barRoom = holds.scrolls() ? barWidth + GAP : 0;
+        holds.placeBar(contentRight(MARGIN) - barWidth, holdsTop(), holdsTop() + shown * (BUTTON_HEIGHT + GAP) - GAP);
+        // Chosen over every row, not the ones shown, so the wording holds still while the list scrolls.
+        Amounts amounts = amounts(all, contentRight(MARGIN) - barRoom);
+        rowKey = amounts.row();
+        int width = amounts.width();
         for (int row = 0; row < shown; row++) {
             ProcessorView.Hold hold = all.get(holds.first() + row);
             int y = holdsTop() + row * (BUTTON_HEIGHT + GAP);
             listedHolds.add(hold);
             holdRows.add(y);
-            int x = contentRight(MARGIN) - 3 * AMOUNT_WIDTH - 2 * GAP;
+            int x = contentRight(MARGIN) - barRoom - 3 * width - 2 * GAP;
             addRenderableWidget(holds.shown(new CrtButton(
                     x,
                     y,
-                    AMOUNT_WIDTH,
+                    width,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.processor.withdraw_one"),
+                    Component.translatable(amounts.one()),
                     button -> withdraw(hold.ore(), 1))));
             addRenderableWidget(new CrtButton(
-                    x + AMOUNT_WIDTH + GAP,
+                    x + width + GAP,
                     y,
-                    AMOUNT_WIDTH,
+                    width,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.processor.withdraw_ten"),
+                    Component.translatable(amounts.ten()),
                     button -> withdraw(hold.ore(), 10)));
             addRenderableWidget(new CrtButton(
-                    x + 2 * (AMOUNT_WIDTH + GAP),
+                    x + 2 * (width + GAP),
                     y,
-                    AMOUNT_WIDTH,
+                    width,
                     BUTTON_HEIGHT,
-                    Component.translatable("screen.deepcharter.processor.withdraw_all"),
+                    Component.translatable(amounts.all()),
                     button -> withdraw(hold.ore(), hold.count())));
         }
     }
@@ -289,13 +406,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                     .getString());
         }
         for (ProcessorView.Hold hold : listedHolds) {
-            lines.add(Component.translatable(
-                            "screen.deepcharter.processor.withdraw_row",
-                            Component.translatable(OreRegistry.item(hold.ore()).getDescriptionId())
-                                    .getString()
-                                    .toUpperCase(Locale.ROOT),
-                            hold.count())
-                    .getString());
+            lines.add(rowLabel(hold, rowKey));
         }
         return lines;
     }
@@ -308,6 +419,11 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return (withdrawing() && holds.mouseScrolled(scrollY)) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    protected Optional<ScrollList> scrolledList() {
+        return withdrawing() ? Optional.of(holds) : Optional.empty();
     }
 
     @Override
@@ -383,7 +499,6 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             OrderRowButton row = new OrderRowButton(
                     contentLeft(MARGIN),
                     rowY,
-                    BUTTON_WIDTH,
                     deliver,
                     Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT),
                     progressLine(entry),
@@ -588,24 +703,21 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             return;
         }
         TerminalNoticeLine.draw(graphics, font, view, contentLeft(MARGIN), contentTop(MARGIN), contentWidth(MARGIN));
+        String bricks = bricksLine();
+        CrtDraw.glowText(
+                graphics,
+                font,
+                bricks,
+                contentRight(MARGIN) - CrtText.width(font, bricks),
+                contentTop(MARGIN),
+                tuning.phosphorColor());
         drawTypewriter(graphics, typewriter, contentLeft(MARGIN), underHeader() + noticeHeight(), contentWidth(MARGIN));
         int top = accountTop();
         CrtDraw.glowText(graphics, font, accountLine(), contentLeft(MARGIN), top, tuning.phosphorColor());
         if (typewriter.done()) {
             int y = top;
             int x = rightColumn();
-            // The server pays the price of the band the terminal stands in, in the level that is the client's own.
-            Level level = Objects.requireNonNull(
-                    Objects.requireNonNull(minecraft, "a screen draws once it is open").level,
-                    "a processor screen opens in a world");
-            for (OreType ore : OreType.values()) {
-                String price = Component.translatable(
-                                "screen.deepcharter.processor.price",
-                                Component.translatable(OreRegistry.item(ore).getDescriptionId())
-                                        .getString()
-                                        .toUpperCase(Locale.ROOT),
-                                OutpostRates.orePrice(level, view.pos().getY(), ore))
-                        .getString();
+            for (String price : priceLines()) {
                 CrtDraw.glowText(graphics, font, price, x, y, PanelLook.dimText(tuning.dimColor()));
                 y += priceStep();
             }

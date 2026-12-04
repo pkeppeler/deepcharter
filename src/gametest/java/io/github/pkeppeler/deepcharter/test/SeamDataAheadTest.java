@@ -1,24 +1,29 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.SeamSite.HOLD_HEIGHT;
 import static io.github.pkeppeler.deepcharter.test.support.SeamSite.MAX_TICKS;
 
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.SeamChunkPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamDiscardPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamMissedPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamPreparePayload;
 import io.github.pkeppeler.deepcharter.layer.SeamSender;
+import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.SeamSite.Run;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -26,6 +31,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeManager;
@@ -622,15 +628,31 @@ public class SeamDataAheadTest {
         });
     }
 
-    /** A report that comes after the window the server keeps the skipped chunks for sends nothing. */
+    /**
+     * A report that comes after the window the server keeps the skipped chunks for sends nothing. The count is of the
+     * seam's own resends only: a chunk packet over the report may also come from {@code LightSync}, which marks a
+     * chunk pending again when a hold ends for a player who came into view during it (the swapped-in rider, once the
+     * window has dropped its skipped chunks), and a hold ends in wall time, not in ticks (#1242). So the count starts
+     * when {@code LightSync} has nothing left to settle for the area and the mock has nothing pending, on two ticks
+     * running (the mock reads a tick late). The wait fails at {@link #QUIET_CAP_TICKS}, naming what is still busy.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void aMissedReportAfterTheWindowResendsNothing(GameTestHelper helper) {
         int[] reportedAt = {-1};
+        int[] quietTicks = {0};
         Map<ChunkPos, Integer> before = new HashMap<>();
         crossingScenario(helper, FIRST_INDEX + 11, "seam-data-late", run -> {}, (run, mock, ticks) -> {
             ResourceKey<Level> two = run.site().two().dimension();
             if (reportedAt[0] < 0) {
                 if (ticks >= LayerTuning.DEFAULT.seamMissedWindowTicks() + SETTLE_TICKS) {
+                    quietTicks[0] =
+                            lightIsQuiet(run.site().two(), mock, area(run.site().centre())) ? quietTicks[0] + 1 : 0;
+                }
+                if (quietTicks[0] < 2 && ticks >= QUIET_CAP_TICKS) {
+                    throw failBusy(
+                            helper, run.site().two(), mock, area(run.site().centre()), ticks);
+                }
+                if (quietTicks[0] >= 2) {
                     area(run.site().centre()).forEach(pos -> before.put(pos, mock.timesSentIn(two, pos)));
                     mock.send(new SeamMissedPayload(two));
                     reportedAt[0] = ticks;
@@ -649,6 +671,190 @@ public class SeamDataAheadTest {
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * A chunk the crossing skipped is not sent again when vanilla offers it as it comes to tick (#1694), which under
+     * load can be long after the crossing and past the missed window: the area's ticket can lapse before the player's
+     * own take over. A chunk that changed since it was sent is sent. The offers are made on demand, as vanilla makes
+     * them.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aSkippedChunkOfferedAsItComesToTickIsNotSentAgain(GameTestHelper helper) {
+        ChunkPos[] chosen = new ChunkPos[2];
+        int[] offeredAt = {-1};
+        crossingScenario(helper, FIRST_INDEX + 12, "seam-data-ready", run -> {}, (run, mock, ticks) -> {
+            ServerLevel two = run.site().two();
+            ResourceKey<Level> dimension = two.dimension();
+            if (ticks < SETTLE_TICKS) {
+                return;
+            }
+            if (offeredAt[0] < 0) {
+                List<ChunkPos> held = area(run.site().centre()).stream()
+                        .filter(pos -> mock.timesSentIn(dimension, pos) == 0 && SeamSender.holds(mock.player(), pos))
+                        .sorted(Comparator.comparingLong(ChunkPos::pack))
+                        .toList();
+                expect(helper, !held.isEmpty(), "the rider holds none of the chunks the crossing skipped");
+                chosen[0] = held.getFirst();
+                chosen[1] = held.stream()
+                        .filter(pos -> pos.getChessboardDistance(chosen[0]) >= 2)
+                        .findFirst()
+                        .orElseThrow(() -> failure(helper, "no two held chunks are two apart: %s", held));
+                BlockPos changed = new BlockPos(
+                        chosen[1].getMiddleBlockX(), mock.player().getBlockY() - 6, chosen[1].getMiddleBlockZ());
+                two.setBlock(
+                        changed,
+                        two.getBlockState(changed).is(Blocks.COBBLESTONE)
+                                ? Blocks.STONE.defaultBlockState()
+                                : Blocks.COBBLESTONE.defaultBlockState(),
+                        Block.UPDATE_ALL);
+                expect(
+                        helper,
+                        !SeamSender.holds(mock.player(), chosen[1]),
+                        "a block changed in %s left the rider holding it",
+                        chosen[1]);
+                ChunkMapAccess chunkMap = (ChunkMapAccess) two.getChunkSource().chunkMap;
+                for (ChunkPos pos : chosen) {
+                    chunkMap.deepcharter$onChunkReadyToSend(
+                            Objects.requireNonNull(chunkMap.deepcharter$visibleHolder(pos.pack())),
+                            Objects.requireNonNull(two.getChunkSource().getChunkNow(pos.x(), pos.z())));
+                }
+                offeredAt[0] = ticks;
+                return;
+            }
+            expect(
+                    helper,
+                    mock.timesSentIn(dimension, chosen[0]) == 0 && !isPending(mock, chosen[0]),
+                    "the held chunk %s was sent again when it was offered",
+                    chosen[0]);
+            if (mock.timesSentIn(dimension, chosen[1]) == 0) {
+                expect(
+                        helper,
+                        ticks - offeredAt[0] <= SETTLE_TICKS,
+                        "the changed chunk %s was not sent when it was offered",
+                        chosen[1]);
+                return;
+            }
+            expect(
+                    helper,
+                    !SeamSender.holds(mock.player(), chosen[0]),
+                    "the held chunk %s is still held after its offer: a later offer would be skipped too",
+                    chosen[0]);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A rider that reports the seam missing holds none of the chunks its crossing skipped (#1770): a chunk that did
+     * not tick at the report reaches it when vanilla offers it as it comes to tick, so no chunk is left out.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aMissedReportLetsTheLaterOfferThrough(GameTestHelper helper) {
+        ChunkPos[] chosen = new ChunkPos[1];
+        int[] phase = {0};
+        int[] since = {0};
+        crossingScenario(helper, FIRST_INDEX + 13, "seam-data-missed-held", run -> {}, (run, mock, ticks) -> {
+            ServerLevel two = run.site().two();
+            ResourceKey<Level> dimension = two.dimension();
+            if (ticks < SETTLE_TICKS) {
+                return;
+            }
+            if (phase[0] == 0) {
+                chosen[0] = area(run.site().centre()).stream()
+                        .filter(pos -> mock.timesSentIn(dimension, pos) == 0 && SeamSender.holds(mock.player(), pos))
+                        .min(Comparator.comparingLong(ChunkPos::pack))
+                        .orElseThrow(() -> failure(helper, "the rider holds none of the chunks the crossing skipped"));
+                mock.send(new SeamMissedPayload(dimension));
+                phase[0] = 1;
+                return;
+            }
+            int sent = mock.timesSentIn(dimension, chosen[0]);
+            if (phase[0] == 1) {
+                if (sent == 0 || isPending(mock, chosen[0])) {
+                    expect(helper, ++since[0] <= SETTLE_TICKS, "the report did not resend %s", chosen[0]);
+                    return;
+                }
+                expect(helper, !SeamSender.holds(mock.player(), chosen[0]), "the report left %s held", chosen[0]);
+                ChunkMapAccess chunkMap = (ChunkMapAccess) two.getChunkSource().chunkMap;
+                chunkMap.deepcharter$onChunkReadyToSend(
+                        Objects.requireNonNull(chunkMap.deepcharter$visibleHolder(chosen[0].pack())),
+                        Objects.requireNonNull(two.getChunkSource().getChunkNow(chosen[0].x(), chosen[0].z())));
+                since[0] = 0;
+                phase[0] = 2;
+                return;
+            }
+            if (sent < 2) {
+                expect(
+                        helper,
+                        ++since[0] <= SETTLE_TICKS,
+                        "after the report, %s was not sent when vanilla offered it",
+                        chosen[0]);
+                return;
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A held chunk the rider's client is told to forget is no longer held (#1770): a later offer of it must reach the
+     * client. The drop is made on demand, as vanilla makes it when the chunk leaves the view.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aHeldChunkThatLeavesTheViewIsNoLongerHeld(GameTestHelper helper) {
+        crossingScenario(helper, FIRST_INDEX + 14, "seam-data-dropped", run -> {}, (run, mock, ticks) -> {
+            if (ticks < SETTLE_TICKS) {
+                return;
+            }
+            List<ChunkPos> held = area(run.site().centre()).stream()
+                    .filter(pos -> SeamSender.holds(mock.player(), pos))
+                    .sorted(Comparator.comparingLong(ChunkPos::pack))
+                    .toList();
+            expect(helper, held.size() >= 2, "the rider holds %d of the chunks the crossing skipped", held.size());
+            ChunkMapAccess.deepcharter$dropChunk(mock.player(), held.getFirst());
+            expect(
+                    helper,
+                    !SeamSender.holds(mock.player(), held.getFirst()),
+                    "%s was dropped from the view and is still held: a later offer would be skipped",
+                    held.getFirst());
+            expect(
+                    helper,
+                    SeamSender.holds(mock.player(), held.get(1)),
+                    "a drop of one chunk let go of %s",
+                    held.get(1));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Ticks the late-report test waits for the light to go quiet before it fails with the busy state. A hold ends at
+     * the latest at {@code LightSync}'s 600-tick stuck limit, and the chunk's net watch closes 100 ticks after the last
+     * hold (checked every 10), so a normal run is quiet by about tick 140 + 600 + 100 + 10 = 850. The cap leaves more
+     * than twice that, and sits far under {@code MAX_TICKS}, so the diagnostic always fires before the generic timeout.
+     */
+    private static final int QUIET_CAP_TICKS = 2_000;
+
+    private static RuntimeException failBusy(
+            GameTestHelper helper, ServerLevel level, MockPlayer mock, Set<ChunkPos> chunks, int ticks) {
+        List<ChunkPos> watching =
+                chunks.stream().filter(pos -> LightSync.watching(level, pos)).toList();
+        List<ChunkPos> pending =
+                chunks.stream().filter(pos -> isPending(mock, pos)).toList();
+        return failure(
+                helper,
+                "light still busy at tick %d: watching %s, pending on the sender %s, held %s",
+                ticks,
+                watching,
+                pending,
+                LightSync.heldChunks());
+    }
+
+    /** Whether {@code LightSync} settles none of the chunks and the player has none of them waiting to be sent. */
+    private static boolean lightIsQuiet(ServerLevel level, MockPlayer mock, Set<ChunkPos> chunks) {
+        return chunks.stream().noneMatch(pos -> LightSync.watching(level, pos) || isPending(mock, pos));
+    }
+
+    private static boolean isPending(MockPlayer mock, ChunkPos pos) {
+        return mock.player().connection.chunkSender.isPending(pos.pack());
     }
 
     /**

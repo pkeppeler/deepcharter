@@ -43,7 +43,8 @@ public class ScannerTexturesClientTest implements FabricClientGameTest {
             OreBlocks.of(OreType.SILVERIUM),
             OreBlocks.of(OreType.GOLDIUM));
 
-    private static final int FIRST = 1;
+    /** The row starts behind the pod: tier 1 reaches 6 each way (#1507), and the row and its stone are 8 cells. */
+    private static final int FIRST = -5;
     /** A plain vanilla stone cell after the row: the test packs restyle stone. */
     private static final int STONE_AHEAD = FIRST + BLOCKS.size();
 
@@ -69,8 +70,8 @@ public class ScannerTexturesClientTest implements FabricClientGameTest {
             ScannerHudTest.placeBesidePod(server, STONE_AHEAD, ROW, Blocks.STONE);
             context.waitTicks(2 * TUNING.rescanTicks() + 2);
 
-            // Each block is its own texture, and a texture keeps its grain: more than one colour in a cell, not their
-            // average.
+            // Each block is its own texture, and a texture keeps its grain: more than one colour in a cell, not
+            // their average.
             HudShot textured = shot(context, "scanner-textures");
             Set<List<Integer>> seen = new HashSet<>();
             for (int i = 0; i < BLOCKS.size(); i++) {

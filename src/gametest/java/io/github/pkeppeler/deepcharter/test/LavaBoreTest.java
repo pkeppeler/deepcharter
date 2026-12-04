@@ -287,19 +287,24 @@ public class LavaBoreTest {
     /** The tier that marks lava (#300). The pod keeps its tier 1 scanner; the harness also reads what a scanner of this tier would show, from the same spot. */
     private static final int THERMAL_TIER = ScannerTuning.DEFAULT.lavaTier();
     /**
-     * Lava counts as shown in time when it was in the scanner's view at least this many slabs before the pod touched it:
-     * a quarter of the tier 1 scanner's reach below the pod, which at the measured 36 pod ticks a slab (24 ticks of stone at the surface, slower with depth, plus the bot's sidesteps) is about 15 seconds of warning.
+     * Lava counts as shown in time when it was in the scanner's view at least this many slabs before the pod touched
+     * it: a quarter of the tier 1 scanner's reach below the pod before #1507 (32), which at the measured 36 pod ticks a
+     * slab (24 ticks of stone at the surface, slower with depth, plus the bot's sidesteps) is about 15 seconds of
+     * warning. It stays 8 so the logged rates compare with the earlier runs in mechanics.md.
      */
-    private static final int IN_TIME_SLABS = ScannerTuning.DEFAULT.tierOneArea().down() / 4;
+    private static final int IN_TIME_SLABS = 8;
 
-    /** Far from every other test's columns. Each bore has a chunk of its own, two chunks apart from the next. */
+    /** The tier 1 scanner's area before #1507, which tier 2 now has: the pacing row's baseline. */
+    private static final ScanArea TIER_ONE_BEFORE = new ScanArea(24, 8, 32);
+
+    /** Each bore has a chunk of its own, two chunks apart from the next. */
     private static final int FIRST_CHUNK_X = 2500;
 
-    private static final int CHUNK_Z = 2500;
+    private static final int CHUNK_Z = 2600;
     private static final int CHUNK_SPACING = 2;
     private static final int PILOT_WAIT_Y = TestLayers.worldY(1, 150);
 
-    /** The chassis the bot drives, the Mole. Its footprint is as {@code PodFootprint} (package private in the main code) reads it: the bore square. */
+    /** The chassis the bot drives, the Mole. Its footprint is as {@code PodFootprint} reads it: the bore square. */
     private static final Chassis CHASSIS = Chassis.MOLE;
 
     private static final int FOOTPRINT_WIDTH = CHASSIS.boreWidth();
@@ -549,6 +554,19 @@ public class LavaBoreTest {
         final Map<BlockPos, Integer> shownAt = new HashMap<>();
         /** As {@link #shownAt}, for the cells a thermal tier scanner marks as lava. */
         final Map<BlockPos, Integer> thermalShownAt = new HashMap<>();
+
+        /**
+         * Slabs read on the way down, and of them those with an ore in view, in the pod's tier 1 slice and in main's
+         * (#1507).
+         */
+        int slabsScanned;
+
+        int slabsOreInView;
+        int slabsOreInViewBefore;
+        /** The ore blocks the tier 1 slice showed on the way down, and those main's tier 1 area would have (#1507). */
+        final Set<BlockPos> oreSeen = new HashSet<>();
+
+        final Set<BlockPos> oreSeenBefore = new HashSet<>();
 
         final List<Encounter> encounters = new ArrayList<>();
 
@@ -964,6 +982,7 @@ public class LavaBoreTest {
         if (bore.phase == Phase.DOWN && !Objects.equals(pod.blockPosition(), bore.lastScanned)) {
             bore.lastScanned = pod.blockPosition();
             ScanSlice thermal = noteLavaInView(level, pod, bore, feetY);
+            noteOreInView(level, pod, bore);
             bore.wantLining = bore.lookahead > 0 && bore.scannerReadable && lavaWithin(thermal, bore.lookahead);
             bore.wantAvoid = bore.sounderTier > 0
                     ? bore.plateReadable && soundsPocket(pod, bore.sounderTier)
@@ -1086,8 +1105,8 @@ public class LavaBoreTest {
      * and sprints again when the part is done. Returns whether the bot is holding back. With an empty bay it drills on.
      */
     private static boolean braceIfAsked(Bore bore, PodEntity pod) {
-        // A pilot already letting go waits through a dark plate; one who has not let go acts only on a prompt it can
-        // read.
+        // A pilot already letting go waits through a dark plate; one who has not let go acts only on a prompt it
+        // can read.
         boolean asked = PodBrace.status(pod, true).patching() == PodBrace.Patching.WORKING
                 && (bore.bracing || bore.plateReadable);
         if (asked && bore.phase == Phase.DOWN && pod.onGround()) {
@@ -1461,6 +1480,7 @@ public class LavaBoreTest {
         bore.sideStart = side.along(pod);
         bore.lastAlong = bore.sideStart;
         bore.idleTicks = 0;
+        side.face(pod);
         bore.pilot.setInput(side.input);
     }
 
@@ -1545,6 +1565,59 @@ public class LavaBoreTest {
         bore.endPilotHealth = bore.pilot.player().getHealth();
         bore.endBricks = PodLining.of(pod).bricks();
         bore.endPack = bore.pilot.player().isAlive() ? packBricks(bore.pilot.player()) : bore.lastPack;
+    }
+
+    // ---- ore ----
+
+    /**
+     * Counts the ore blocks in the tier 1 slice and in main's tier 1 area before #1507 ({@link #TIER_ONE_BEFORE}, the
+     * new tier 2's) from the same spot, for the pacing row of the tier 1 change.
+     */
+    private static void noteOreInView(ServerLevel level, PodEntity pod, Bore bore) {
+        bore.slabsScanned++;
+        if (oreIn(level, pod, ScannerTuning.DEFAULT.area(SCANNER_TIER), bore.oreSeen)) {
+            bore.slabsOreInView++;
+        }
+        if (oreIn(level, pod, TIER_ONE_BEFORE, bore.oreSeenBefore)) {
+            bore.slabsOreInViewBefore++;
+        }
+    }
+
+    /**
+     * Adds each ore block of {@code area} round the pod, in its facing plane, to {@code seen}; true when there is one.
+     */
+    private static boolean oreIn(ServerLevel level, PodEntity pod, ScanArea area, Set<BlockPos> seen) {
+        boolean any = false;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int up = area.up(); up >= -area.down(); up--) {
+            for (int ahead = -area.halfWidth(); ahead <= area.halfWidth(); ahead++) {
+                pos.set(pod.blockPosition()).move(pod.getDirection(), ahead).move(Direction.UP, up);
+                if (level.isLoaded(pos) && level.getBlockState(pos).is(ScanSlice.ORES)) {
+                    seen.add(pos.immutable());
+                    any = true;
+                }
+            }
+        }
+        return any;
+    }
+
+    private static void reportOre(List<Bore> bores) {
+        int slabs = bores.stream().mapToInt(b -> b.slabsScanned).sum();
+        int now = bores.stream().mapToInt(b -> b.slabsOreInView).sum();
+        int before = bores.stream().mapToInt(b -> b.slabsOreInViewBefore).sum();
+        LOGGER.info(
+                "[lava-bore] ore in view on the way down (#1507): tier 1 {} of {} slabs ({}), main's tier 1 area {} ({})",
+                now,
+                slabs,
+                percent(now, slabs),
+                before,
+                percent(before, slabs));
+        LOGGER.info(
+                "[lava-bore] ore blocks seen per bore, tier 1:          {}",
+                distribution(bores, b -> b.oreSeen.size()));
+        LOGGER.info(
+                "[lava-bore] ore blocks seen per bore, main's tier 1:   {}",
+                distribution(bores, b -> b.oreSeenBefore.size()));
     }
 
     // ---- lava ----
@@ -1677,6 +1750,7 @@ public class LavaBoreTest {
                 bores.stream().filter(b -> b.outcome == Outcome.TURNED_BACK).count(),
                 touched,
                 percent(touched, n));
+        reportOre(bores);
         reportLining(bores);
         reportLiner(bores);
         reportCrust(bores);
@@ -2214,8 +2288,8 @@ public class LavaBoreTest {
         // above the pod. A touched
         // block may be level with the top row of the pod's box, which is POD_HEIGHT - 1 above its feet, so the lead may
         // exceed the scanner's reach by that.
-        int reach = ScannerTuning.DEFAULT.tierOneArea().down()
-                + ScannerTuning.DEFAULT.tierOneArea().up()
+        int reach = ScannerTuning.DEFAULT.area(SCANNER_TIER).down()
+                + ScannerTuning.DEFAULT.area(SCANNER_TIER).up()
                 + POD_HEIGHT
                 - 1;
         int thermalReach = ScannerTuning.DEFAULT.area(THERMAL_TIER).down()
@@ -2233,8 +2307,8 @@ public class LavaBoreTest {
                         "bore " + bore.index + ": the thermal scanner showed lava from farther than its reach of "
                                 + thermalReach + " slabs, so the lead is mismeasured"));
             }
-            // The thermal tier's slice contains the tier 1 slice, so it marks every block that tier 1 shows as open
-            // space.
+            // The thermal tier's slice contains the tier 1 slice, so it marks every block that tier 1 shows as
+            // open space.
             if (bore.encounters.stream()
                     .anyMatch(e -> e.thermalContactCellsShownAhead() < e.contactCellsShownAhead())) {
                 throw helper.assertionException(

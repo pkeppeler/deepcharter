@@ -30,7 +30,7 @@ import net.minecraft.resources.Identifier;
 public class SkinAssetsTest {
     @GameTest
     public void everyPodLookHasItsFiles(GameTestHelper helper) throws IOException {
-        for (Chassis chassis : Chassis.all()) {
+        for (Chassis chassis : Chassis.drawn()) {
             PodLook look = PodGeoModelTest.look(helper, chassis);
             String model = "/assets/%s/%s"
                     .formatted(look.model().getNamespace(), look.modelFile().getPath());

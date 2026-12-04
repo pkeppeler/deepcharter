@@ -4,14 +4,13 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.theme.BeamLook;
 import io.github.pkeppeler.deepcharter.client.theme.BeamStyle;
 import io.github.pkeppeler.deepcharter.client.theme.BreachLook;
-import io.github.pkeppeler.deepcharter.client.theme.CargoLook;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.client.theme.ContinuityLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
@@ -23,7 +22,10 @@ import io.github.pkeppeler.deepcharter.client.theme.TowChainLook;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.test.support.Colours;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
 import io.github.pkeppeler.deepcharter.theme.ThemeData.Layer;
 import java.awt.image.BufferedImage;
@@ -35,7 +37,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -48,6 +49,15 @@ import org.jspecify.annotations.Nullable;
  * {@code of} factories, which are plain Java, so no client is needed.
  */
 public class ThemeLooksTest {
+    /** The least CIE76 distance between two shipped paints in full light. */
+    private static final double PAINTS_APART = 25;
+    /** The least distance at {@link #DARK_LIGHT} of the light. */
+    private static final double PAINTS_APART_DARK = 15;
+    /** The share of light a pod in the dark layers is seen in, under another pod's lamp. */
+    private static final double DARK_LIGHT = 0.25;
+    /** WCAG's least contrast for a graphic that carries meaning. */
+    private static final double CHIP_CONTRAST = 3.0;
+
     private static final String AREA_DIR = "/assets/deepcharter/theme/";
 
     /** The default file of an area, then {@code override} on top of it as a pack would be. */
@@ -70,8 +80,8 @@ public class ThemeLooksTest {
         }
     }
 
-    // The expected values below are the literals the Java held before #226, written out. Do not read them from the
-    // files.
+    // The expected values below are the literals the Java held before #226, written out, and the values added since
+    // (#1265 added the ghost veil, 0xA8050A06; #1616 the scroll bar's width, 7). Do not read them from the files.
 
     @GameTest
     public void theDefaultCrtLookIsTheOldOne(GameTestHelper helper) {
@@ -91,11 +101,13 @@ public class ThemeLooksTest {
                         0xFF2E7A45,
                         0xFF123D20,
                         0xFFFFB000,
+                        0xA8050A06,
                         6,
                         2,
                         1,
                         6,
-                        4),
+                        4,
+                        7),
                 CrtTuning.of(area("crt", null)));
         helper.succeed();
     }
@@ -149,6 +161,8 @@ public class ThemeLooksTest {
                         4,
                         0xFFFFFFFF,
                         0xFF101820,
+                        0xFF0A0F14,
+                        0xFF1A2631,
                         0xFF5C5248,
                         0xFFE8E8F0,
                         0xFFFFD21E,
@@ -182,7 +196,32 @@ public class ThemeLooksTest {
                                 OreType.EINSTEINIUM,
                                 0xFFDCCCFF,
                                 OreType.CICATRIUM,
-                                0xFFFFC8E4)),
+                                0xFFFFC8E4),
+                        5,
+                        10,
+                        20,
+                        2,
+                        4,
+                        5,
+                        0xC0C8D4E0,
+                        0xFFE0E8F0,
+                        0xC0101820,
+                        0xFF38F06E,
+                        6,
+                        new ScannerLook.Locator(
+                                15,
+                                2,
+                                3,
+                                // #1625: 8 to 14, so the panel hangs under the gauge tabs, which grew a value row.
+                                14,
+                                0xC0081018,
+                                0xFF000000,
+                                0xFF7CE0FF,
+                                0xFFE0E8F0,
+                                0xFF9FB0AB,
+                                0x60FFFFFF,
+                                0xFF38F06E,
+                                0xFFFF6A4A)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,
@@ -197,10 +236,12 @@ public class ThemeLooksTest {
                         0xFFC9B8F0,
                         0xFFE060E0,
                         0xFFFFB020,
+                        0xFF7FE8FF,
                         4,
                         0xFFFFFFFF,
                         4,
-                        0.5,
+                        // #1642: lowered from 0.5, between vanilla's subtitle and action bar.
+                        0.645,
                         0xFF7CFC9A),
                 HudLook.of(area("hud", null)));
         expect(
@@ -209,7 +250,6 @@ public class ThemeLooksTest {
                 new TransmissionLook(0xEA050A06, 0xFF7CFC9A, 0xFF7CFC9A, 0xFFFFC857, 0xFFFF5A4F, 320, 16, 0.4, 6, 100),
                 TransmissionLook.of(area("transmission", null)));
         expect(helper, "breach", new BreachLook(20, 8, 4, 10, 3, 0xFF000000), BreachLook.of(area("breach", null)));
-        expect(helper, "cargo", new CargoLook(0xFF404040), CargoLook.of(area("cargo", null)));
         expect(helper, "tow", new TowChainLook(0.28, 0.2, 1.35, 0xFFFFFFFF, 7), TowChainLook.of(area("tow", null)));
         expect(
                 helper,
@@ -223,7 +263,7 @@ public class ThemeLooksTest {
         expect(
                 helper,
                 "readout",
-                new ReadoutLook(14, 2, 1.0, 0xFF7CFC9A, 0xFFE8C170, 4, 6, 2),
+                new ReadoutLook(77, 2, 1.0, 0xFF7CFC9A, 0xFFE8C170, 4, 6, 2),
                 ReadoutLook.of(area("readout", null)));
         expect(
                 helper,
@@ -253,52 +293,51 @@ public class ThemeLooksTest {
                 "suit",
                 new SuitLook(6, 20, 96, 5, 16, 1, 2, 0xFF7CFC9A, 0xFFFFB000, 0xFFFF4A3A, 0xFF2E7A45, 5),
                 SuitLook.of(area("suit", null)));
+        expect(
+                helper,
+                "continuity",
+                new ContinuityLook(
+                        0.35,
+                        0.45,
+                        0.3,
+                        0.88,
+                        3,
+                        0.94,
+                        0.08,
+                        0.8,
+                        0.12,
+                        3.0,
+                        0.5,
+                        0.4,
+                        47,
+                        0.92,
+                        0.57,
+                        1.75,
+                        0.35,
+                        16,
+                        0.06,
+                        4,
+                        1,
+                        0x0C7CFC9A,
+                        0.5,
+                        9,
+                        14,
+                        0.5,
+                        0.03,
+                        90,
+                        40,
+                        0x1C7CFC9A,
+                        0xFF53A967,
+                        0x592E7A45,
+                        0xFF2E7A45,
+                        120,
+                        20,
+                        72,
+                        14,
+                        8,
+                        10.0),
+                ContinuityLook.of(area("continuity", null)));
         helper.succeed();
-    }
-
-    @GameTest
-    public void theCargoSpritesAreTheOldPanelAndSlot(GameTestHelper helper) throws IOException {
-        sprite(helper, "panel", 0xFF373737, 0xFFC6C6C6);
-        sprite(helper, "slot", 0xFF373737, 0xFF8B8B8B);
-        helper.succeed();
-    }
-
-    private static void sprite(GameTestHelper helper, String name, int edge, int fill) throws IOException {
-        String base = "/assets/deepcharter/textures/gui/sprites/cargo/" + name + ".png";
-        BufferedImage image;
-        try (InputStream stream = ThemeLooksTest.class.getResourceAsStream(base)) {
-            image = ImageIO.read(stream);
-        }
-        if (image.getWidth() != 3 || image.getHeight() != 3) {
-            throw failure(helper, "%s sprite should be 3 x 3, is %s x %s", name, image.getWidth(), image.getHeight());
-        }
-        for (int y = 0; y < 3; y++) {
-            for (int x = 0; x < 3; x++) {
-                int expected = x == 1 && y == 1 ? fill : edge;
-                if (image.getRGB(x, y) != expected) {
-                    throw failure(
-                            helper,
-                            "%s sprite pixel %d,%d should be 0x%08X, is 0x%08X",
-                            name,
-                            x,
-                            y,
-                            expected,
-                            image.getRGB(x, y));
-                }
-            }
-        }
-        try (InputStream stream = ThemeLooksTest.class.getResourceAsStream(base + ".mcmeta")) {
-            JsonObject scaling = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8))
-                    .getAsJsonObject()
-                    .getAsJsonObject("gui")
-                    .getAsJsonObject("scaling");
-            if (!scaling.get("type").getAsString().equals("nine_slice")
-                    || scaling.get("border").getAsInt() != 1
-                    || scaling.get("width").getAsInt() != 3
-                    || scaling.get("height").getAsInt() != 3) {
-                throw failure(helper, "%s sprite should be a 3 x 3 nine-slice with border 1, is %s", name, scaling);
-            }
-        }
     }
 
     @GameTest
@@ -313,35 +352,82 @@ public class ThemeLooksTest {
         helper.succeed();
     }
 
-    /** The pods' paint palette (#383): six colours, written out; a pack adds one by raising the count; a charter's slot is a function of its id alone. */
+    /**
+     * The pods' paints (#383, #1601): one colour per {@link HullPaint}, written out, keyed by the paint's id; a pack
+     * recolours one by its key and keeps the rest.
+     */
     @GameTest
-    public void thePodPaintPaletteIsPinnedAndACharterKeepsItsSlot(GameTestHelper helper) {
+    public void thePodPaintPaletteIsPinnedAndKeyedByPaint(GameTestHelper helper) {
         PodPaintLook look = PodPaintLook.of(area("pod", null));
-        List<Integer> expected = List.of(0xFFBAAC8E, 0xFFB5503C, 0xFF4A6FA5, 0xFF6E8B4E, 0xFFD2A03A, 0xFF7A6A9A);
+        List<Integer> expected = List.of(0xFFBAAC8E, 0xFF9E4634, 0xFF4D74AC, 0xFF7E9F59, 0xFFD2A03A, 0xFF874F79);
         if (!look.paints().equals(expected)) {
             throw failure(helper, "the default paint palette should be %s, is %s", expected, look.paints());
         }
-        CharterId charter = new CharterId(new UUID(0L, 8L));
-        if (look.slotOf(charter) != 2 || look.paintOf(charter) != expected.get(2)) {
+        if (look.colorOf(HullPaint.COBALT) != 0xFF4D74AC || look.swatchBorderColor() != 0xFFB4B4B4) {
             throw failure(
                     helper,
-                    "a charter's slot is its id's hash modulo the palette: expected slot 2 for 8 mod 6, got %s",
-                    look.slotOf(charter));
+                    "cobalt and the swatch border are read from their own keys, got %s and %s",
+                    Integer.toHexString(look.colorOf(HullPaint.COBALT)),
+                    Integer.toHexString(look.swatchBorderColor()));
         }
-        if (look.slotOf(new CharterId(new UUID(0L, 1L << 31))) < 0) {
-            throw failure(helper, "a slot is never negative, even for an id whose hash is");
-        }
-        PodPaintLook seven = PodPaintLook.of(area("pod", "{ \"paintCount\": 7, \"paint6\": \"#102030\" }"));
-        if (seven.paints().size() != 7 || seven.paints().get(6) != 0xFF102030) {
+        PodPaintLook restyled = PodPaintLook.of(area("pod", "{ \"plum\": \"#102030\" }"));
+        if (restyled.colorOf(HullPaint.PLUM) != 0xFF102030 || restyled.colorOf(HullPaint.SAND) != 0xFFBAAC8E) {
             throw failure(
-                    helper, "a pack adds a colour by raising the count and naming the key, got %s", seven.paints());
+                    helper, "a pack recolours one paint by its key and keeps the rest, got %s", restyled.paints());
         }
-        rejected(helper, () -> PodPaintLook.of(area("pod", "{ \"paintCount\": 0 }")), "paintCount");
-        try {
-            PodPaintLook.of(area("pod", "{ \"paintCount\": 7 }"));
-            throw failure(helper, "a count of 7 with no key paint6 should be refused");
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            requireContains(helper, String.valueOf(e.getMessage()), "paint6");
+        rejected(helper, () -> PodPaintLook.of(area("pod", "{ \"plum\": \"#12\" }")), "plum");
+        helper.succeed();
+    }
+
+    /**
+     * The shipped paints read apart (#1601): every pair is at least {@value #PAINTS_APART} apart in CIE76 Lab, lit, and
+     * {@value #PAINTS_APART_DARK} apart at a quarter of the light, as a pod under another's lamp in the dark layers is;
+     * for a deuteranope and a protanope (Machado 2009, severity 1), at least {@value #PAINTS_APART_DARK} lit, the
+     * margin normal sight keeps in the dark; and each swatch stands off the terminal's glass by the 3:1 that WCAG asks
+     * of a graphic beside text.
+     */
+    @GameTest
+    public void theShippedPaintsReadApartAndAgainstTheGlass(GameTestHelper helper) {
+        PodPaintLook look = PodPaintLook.of(area("pod", null));
+        CrtTuning crt = CrtTuning.of(area("crt", null));
+        HullPaint[] paints = HullPaint.values();
+        for (int a = 0; a < paints.length; a++) {
+            double contrast = Colours.contrast(look.colorOf(paints[a]), crt.backgroundColor());
+            if (contrast < CHIP_CONTRAST) {
+                throw failure(
+                        helper, "%s stands %.2f:1 off the CRT glass, needs %s:1", paints[a], contrast, CHIP_CONTRAST);
+            }
+            for (int b = a + 1; b < paints.length; b++) {
+                double lit = Colours.deltaE(look.colorOf(paints[a]), look.colorOf(paints[b]), 1.0);
+                double dark = Colours.deltaE(look.colorOf(paints[a]), look.colorOf(paints[b]), DARK_LIGHT);
+                for (Colours.Deficiency deficiency : Colours.Deficiency.values()) {
+                    double seen = Colours.deltaE(
+                            deficiency.simulate(look.colorOf(paints[a])),
+                            deficiency.simulate(look.colorOf(paints[b])),
+                            1.0);
+                    if (seen < PAINTS_APART_DARK) {
+                        throw failure(
+                                helper,
+                                "%s and %s are %.1f apart for a %s eye, needs %s",
+                                paints[a],
+                                paints[b],
+                                seen,
+                                deficiency,
+                                PAINTS_APART_DARK);
+                    }
+                }
+                if (lit < PAINTS_APART || dark < PAINTS_APART_DARK) {
+                    throw failure(
+                            helper,
+                            "%s and %s are too alike: %.1f apart lit (needs %s), %.1f in the dark (needs %s)",
+                            paints[a],
+                            paints[b],
+                            lit,
+                            PAINTS_APART,
+                            dark,
+                            PAINTS_APART_DARK);
+                }
+            }
         }
         helper.succeed();
     }
@@ -479,7 +565,8 @@ public class ThemeLooksTest {
             if (topLeft != expected || bottomRight != expected) {
                 throw failure(
                         helper,
-                        "the porthole's row %s is %s in at the top left and %s at the bottom right, but glassRadius %s says %s",
+                        "the porthole's row %s is %s in at the top left and %s at the bottom right, but glassRadius %s"
+                                + " says %s",
                         row,
                         topLeft,
                         bottomRight,
@@ -503,8 +590,9 @@ public class ThemeLooksTest {
     @GameTest
     public void aPackRestylesThePanelKeyByKeyAndAnchorsDecals(GameTestHelper helper) {
         PanelLook look = PanelLook.of(area("panel", """
-				{ "enabled": 1, "insetTop": 18, "nameplateW": 70, "nameplateH": 14, "nameplateAnchorX": 2, "nameplateAnchorY": 0, "nameplateX": 6, "nameplateY": 0,
-				  "dressAW": 30, "dressAH": 20, "dressAAnchorX": 1, "dressAAnchorY": 2, "dressAX": -10, "dressAY": 3 }"""));
+            { "enabled": 1, "insetTop": 18, "nameplateW": 70, "nameplateH": 14, "nameplateAnchorX": 2, "nameplateAnchorY": 0, "nameplateX": 6, "nameplateY": 0,
+              "dressAW": 30, "dressAH": 20, "dressAAnchorX": 1, "dressAAnchorY": 2, "dressAX": -10, "dressAY": 3 }\
+            """));
         if (!look.enabled() || look.content().top() != 18 || look.content().left() != 52) {
             throw failure(helper, "a pack names a key and keeps the rest, got %s", look);
         }
@@ -596,6 +684,59 @@ public class ThemeLooksTest {
         helper.succeed();
     }
 
+    /**
+     * The altimeter's pixel digits (#1539): the shipped theme gives 3 x 5 glyphs a pixel apart, a glyph's sheet column
+     * follows the wide glyphs and then the narrow ones, a space takes a narrow glyph's room and draws nothing, the
+     * width has no gap after the last glyph, and a character with no glyph is refused. The gauges' values (#1625) add
+     * the wide glyphs of their units after the altimeter's: a slash, L, H, P, a percent sign and s.
+     */
+    @GameTest
+    public void theAltimetersDigitsAreLaidOutOnTheirSheet(GameTestHelper helper) {
+        CockpitLook.Digits digits = CockpitLook.of(area("cockpit", null)).digits();
+        if (digits.width() != 3 || digits.height() != 5 || digits.gap() != 1 || digits.narrowWidth() != 1) {
+            throw failure(
+                    helper, "the shipped digits are 3 x 5 with a gap of 1 and narrow glyphs of 1, got %s", digits);
+        }
+        if (PixelDigits.width("", digits) != 0 || PixelDigits.width("7", digits) != 3) {
+            throw failure(helper, "no text is 0 wide and one digit is as wide as a digit");
+        }
+        // "-1,2 m": the minus, the 1, the comma, the 2, a space, the m, each a gap apart.
+        List<PixelDigits.Cell> cells = PixelDigits.layout("-1,2 m", digits);
+        List<PixelDigits.Cell> expected = List.of(
+                new PixelDigits.Cell(0, 10 * 3, 3),
+                new PixelDigits.Cell(4, 1 * 3, 3),
+                new PixelDigits.Cell(8, 18 * 3, 1),
+                new PixelDigits.Cell(10, 2 * 3, 3),
+                new PixelDigits.Cell(16, 11 * 3, 3));
+        if (!cells.equals(expected)) {
+            throw failure(helper, "\"-1,2 m\" is laid out as %s, not %s", cells, expected);
+        }
+        if (PixelDigits.width("-1,2 m", digits) != 19) {
+            throw failure(helper, "\"-1,2 m\" is 19 wide, got %s", PixelDigits.width("-1,2 m", digits));
+        }
+        // The longest reading is 31 wide: 7 wide glyphs, 2 narrow ones and 8 gaps (#1604: metres).
+        if (!PixelDigits.LONGEST_READING.equals("-12,345 m") || PixelDigits.width("-12,345 m", digits) != 31) {
+            throw failure(helper, "the longest reading is -12,345 m, 31 wide, got %s", PixelDigits.LONGEST_READING);
+        }
+        // "2.83/10L": the full stop after the wide glyphs, the slash and the L after the m.
+        List<PixelDigits.Cell> fuel = PixelDigits.layout("2.83/10L", digits);
+        if (!fuel.get(1).equals(new PixelDigits.Cell(4, 18 * 3 + 1, 1))
+                || !fuel.get(4).equals(new PixelDigits.Cell(14, 12 * 3, 3))
+                || !fuel.get(7).equals(new PixelDigits.Cell(26, 13 * 3, 3))
+                || PixelDigits.width("100/120HP", digits) != 35
+                || PixelDigits.width("12m/s", digits) != 19
+                || PixelDigits.width("45%", digits) != 11) {
+            throw failure(helper, "the gauges' values are laid out on the sheet's unit glyphs, got %s", fuel);
+        }
+        try {
+            PixelDigits.layout("12 ft", digits);
+            throw failure(helper, "a letter with no glyph must be refused, not drawn blank");
+        } catch (IllegalArgumentException expectedRefusal) {
+            // the refusal is the pass
+        }
+        helper.succeed();
+    }
+
     /** The Ribbon names its five gauges, its lamps and a scanner window that holds the slices of tiers 1 to 3, and finds the sprite of a slot by name. */
     @GameTest
     public void theRibbonHasItsGaugesLampsAndAScannerWindow(GameTestHelper helper) {
@@ -659,7 +800,6 @@ public class ThemeLooksTest {
                 "hud",
                 "transmission",
                 "breach",
-                "cargo",
                 "pod",
                 "panel",
                 "cockpit",
@@ -668,7 +808,8 @@ public class ThemeLooksTest {
                 "catalogue",
                 "readout",
                 "sonar",
-                "suit")) {
+                "suit",
+                "continuity")) {
             areas.put(name, area(name, null));
         }
         return areas;
@@ -681,6 +822,40 @@ public class ThemeLooksTest {
         rejected(helper, () -> CrtTuning.of(area("crt", "{ \"lettersPerSecond\": 0 }")), "lettersPerSecond");
         rejected(helper, () -> CrtTuning.of(area("crt", "{ \"lettersPerSecond\": -5 }")), "lettersPerSecond");
         rejected(helper, () -> CrtTuning.of(area("crt", "{ \"scanlineSpacing\": 0 }")), "scanlineSpacing");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theContinuityEventKeepsItsBounds(GameTestHelper helper) {
+        rejected(helper, () -> ContinuityLook.of(area("continuity", "{ \"rows\": 4 }")), "rows");
+        rejected(helper, () -> ContinuityLook.of(area("continuity", "{ \"skipPasses\": 9 }")), "skipPasses");
+        rejected(helper, () -> ContinuityLook.of(area("continuity", "{ \"boneColor\": 5 }")), "boneColor");
+        rejected(helper, () -> ContinuityLook.of(area("continuity", "{ \"cellAspect\": 3 }")), "cellAspect");
+        rejected(helper, () -> ContinuityLook.of(area("continuity", "{ \"jawSteps\": 0 }")), "jawSteps");
+        rejected(helper, () -> ContinuityLook.of(area("continuity", "{ \"bodySolidTicks\": 21 }")), "bodySolidTicks");
+        // Gson reads a bare NaN or Infinity leniently as a string, which the number check refuses: a timing that is not
+        // a number would hold the button.
+        rejected(helper, () -> ContinuityLook.of(area("continuity", "{ \"cutSeconds\": NaN }")), "cutSeconds");
+        rejected(
+                helper,
+                () -> ContinuityLook.of(area("continuity", "{ \"skipPeriodSeconds\": Infinity }")),
+                "skipPeriodSeconds");
+        rejected(
+                helper,
+                () -> ContinuityLook.of(
+                        area("continuity", "{ \"skipPeriodSeconds\": 0.1, \"skipOverlapSeconds\": 0.2 }")),
+                "skipOverlapSeconds");
+        // The last pass is the shortest: 0.3 s shrunk by half four times is under 0.02 s, shorter than the overlap.
+        rejected(
+                helper,
+                () -> ContinuityLook.of(area(
+                        "continuity",
+                        "{ \"skipPeriodSeconds\": 0.3, \"skipShrink\": 0.5, \"skipPasses\": 5,"
+                                + " \"skipOverlapSeconds\": 0.08 }")),
+                "skipShrink");
+        // With no pass to overlap, the overlap is never used.
+        Object _ = ContinuityLook.of(
+                area("continuity", "{ \"skipPeriodSeconds\": 0.1, \"skipPasses\": 0, \"skipOverlapSeconds\": 0.2 }"));
         helper.succeed();
     }
 
@@ -717,6 +892,11 @@ public class ThemeLooksTest {
     @GameTest
     public void theBlockReadoutStaysWithinItsBounds(GameTestHelper helper) {
         rejected(helper, () -> ReadoutLook.of(area("readout", "{ \"scale\": 3 }")), "scale");
+        rejected(
+                helper,
+                () -> ReadoutLook.of(
+                        area("readout", "{ \"bottomOffset\": " + (ReadoutLook.CLEAR_OF_VANILLA - 1) + " }")),
+                "bottomOffset");
         rejected(helper, () -> ReadoutLook.of(area("readout", "{ \"fadeInTicks\": 0 }")), "fadeInTicks");
         rejected(helper, () -> ReadoutLook.of(area("readout", "{ \"fadeOutTicks\": 41 }")), "fadeOutTicks");
         rejected(helper, () -> ReadoutLook.of(area("readout", "{ \"settleTicks\": -1 }")), "settleTicks");

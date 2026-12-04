@@ -87,7 +87,7 @@ public class ProspectorChassisScenario extends EvidenceScenario {
 
     /**
      * A charter restores PROSPECTOR-0002 at the hangar console, in a sealed room: the pod keeps its number and its name tag.
-     * SHORTCUT: the hangar is marked founded, and the charter is granted $1,390 and 3 Cicatrium, as if earned elsewhere.
+     * SHORTCUT: the hangar is marked founded, and the charter is granted $2,500 and 1 Einsteinium (#1679), as if found.
      */
     private void restore(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
@@ -109,10 +109,19 @@ public class ProspectorChassisScenario extends EvidenceScenario {
                         Z + SLAB_RADIUS,
                         Blocks.AIR);
                 level.setBlock(console, HangarTerminal.TYPE.block().defaultBlockState(), 3);
+            });
+            ClientWait.lightSettled(context, singleplayer.getServer(), TestLayers.SURFACE, X, Z, SLAB_RADIUS);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel level = server.overworld();
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setPermanentlyInvulnerable(true);
                 player.getInventory().clearContent();
                 player.teleportTo(level, X + 0.5, FLOOR_Y, Z - 4.5, Set.of(), 0f, 10f, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel level = server.overworld();
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level);
                 pod.setPos(X + 0.5, FLOOR_Y, Z + 0.5);
                 pod.setHull(0f);
@@ -127,10 +136,8 @@ public class ProspectorChassisScenario extends EvidenceScenario {
                         Charters.charterOfOrThrow(server, player.getUUID())
                                 .orElseThrow()
                                 .id(),
-                        1_390);
-                for (int i = 0; i < 3; i++) {
-                    player.getInventory().add(OreRegistry.stack(OreType.CICATRIUM));
-                }
+                        2_500);
+                player.getInventory().add(OreRegistry.stack(OreType.EINSTEINIUM));
             });
             ClientWait.until(
                     context,

@@ -7,7 +7,6 @@ import java.util.Arrays;
  * {@link #DEFAULT}; read it as {@code LayerTuning.DEFAULT.thing()}.
  *
  * @param seaLevel       the Y of depth 0 on the surface
- * @param feetPerBlock   the altimeter's feet per block
  * @param crustThickness blocks of breach crust at the floor of each layer; the layer JSONs stack this many
  * @param pocketRadius   a crossing carves a pocket this many blocks out from the arrival column on each side
  * @param pocketHeight   blocks of air in that pocket; an entity arrives at its bottom, so this is also how far
@@ -35,10 +34,12 @@ import java.util.Arrays;
  * @param seamRecentreChunks chunks (Chebyshev) a vehicle must be from the arrival area's centre before the area moves to it: one area per vehicle
  * @param seamBytesPerTick  estimated bytes of arrival-area chunks the server sends a rider each tick (#1185); at least one chunk goes each tick
  * @param seamMissedWindowTicks ticks after a crossing that the server keeps the chunks it skipped, for a client that reports them missing
+ * @param seamSwapRadius    chunks out from the arrival chunk that a rider must hold before the crossing may be a swap
+ *     (#1229); at most the chunks the server can send ahead, {@code seamRadius} less 1
+ * @param handBreak       how hand tools fare against rock with depth: the slowdown and the drills (#1647, ADR 0131)
  */
 public record LayerTuning(
         int seaLevel,
-        double feetPerBlock,
         int crustThickness,
         int pocketRadius,
         int pocketHeight,
@@ -62,10 +63,37 @@ public record LayerTuning(
         int seamTicketTimeout,
         int seamRecentreChunks,
         int seamBytesPerTick,
-        int seamMissedWindowTicks) {
+        int seamMissedWindowTicks,
+        int seamSwapRadius,
+        HandBreakTuning handBreak) {
     public static final LayerTuning DEFAULT = new LayerTuning(
-            63, 3.28, 3, 2, 4, 384, 24, 56, 10f, 15, 100, 5f, 4f, 4f, 1.0 / 3, 6, 0.32, 160, 10, 3.9, 4, 20, 100, 2,
-            49_152, 100);
+            63,
+            3,
+            2,
+            4,
+            384,
+            24,
+            56,
+            10f,
+            15,
+            100,
+            5f,
+            4f,
+            4f,
+            1.0 / 3,
+            6,
+            0.32,
+            160,
+            10,
+            3.9,
+            4,
+            20,
+            100,
+            2,
+            49_152,
+            100,
+            3,
+            HandBreakTuning.DEFAULT);
 
     public LayerTuning {
         if (glowcapLight < 0 || glowcapLight > 15) {
@@ -81,6 +109,10 @@ public record LayerTuning(
         if (seamMissedWindowTicks < 20) {
             throw new IllegalArgumentException(
                     "seamMissedWindowTicks must be at least 20, got " + seamMissedWindowTicks);
+        }
+        if (seamSwapRadius < 1 || seamSwapRadius > seamRadius - 1) {
+            throw new IllegalArgumentException("seamSwapRadius must be from 1 to the send radius " + (seamRadius - 1)
+                    + " (seamRadius less 1), got " + seamSwapRadius);
         }
         if (seamRecentreChunks < 1) {
             throw new IllegalArgumentException("seamRecentreChunks must be at least 1, got " + seamRecentreChunks);

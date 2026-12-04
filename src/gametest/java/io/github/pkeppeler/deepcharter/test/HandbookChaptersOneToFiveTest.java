@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
@@ -40,6 +41,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import java.io.IOException;
@@ -66,6 +68,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -73,10 +76,14 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -90,18 +97,23 @@ public class HandbookChaptersOneToFiveTest {
     private static final BlockPos TERMINAL = new BlockPos(0, 1, 0);
 
     /**
-     * The permanent ids: a world's saved progress names these directives. The one change since they were pinned is chapter 1's {@code mine_iron_ore},
-     * now {@code gather_scrap} (#245, ADR 0047); {@link HandbookProgressData} reads the old id as the new one.
+     * The permanent ids: a world's saved progress names these directives. The one rename since they were pinned is
+     * chapter 1's {@code mine_iron_ore}, now {@code gather_scrap} (#245, ADR 0047); {@link HandbookProgressData} reads
+     * the old id as the new one. Chapter 1's {@code smelt_charcoal} was added later (#1423); a store saved before it
+     * counts a finished chapter 1 as having done it. Chapter 1's {@code join_charter} came first later still (#1585): a
+     * charter has always done it, so a store needs no carry for it. Chapter 1's {@code craft_scanner} moved to
+     * chapter 6, before the fitting, and kept its id (#1431, ADR 0133): see {@link HandbookChaptersSixToNineTest}.
      */
     static final Map<String, List<String>> PINNED = Map.of(
             "deepcharter:welcome",
                     List.of(
+                            "deepcharter:handbook/welcome/join_charter",
                             "deepcharter:handbook/welcome/gather_wood",
                             "deepcharter:handbook/welcome/craft_crafting_table",
                             "deepcharter:handbook/welcome/craft_stone_tools",
                             "deepcharter:handbook/welcome/gather_scrap",
+                            "deepcharter:handbook/welcome/smelt_charcoal",
                             "deepcharter:handbook/welcome/smelt_iron",
-                            "deepcharter:handbook/welcome/craft_scanner",
                             "deepcharter:handbook/welcome/make_light"),
             "deepcharter:back_online",
                     List.of(
@@ -124,6 +136,18 @@ public class HandbookChaptersOneToFiveTest {
                             "deepcharter:handbook/every_sale_counts/sell_ore",
                             "deepcharter:handbook/every_sale_counts/buy_component",
                             "deepcharter:handbook/every_sale_counts/install_component"));
+
+    /** Chapter 1's pinned directives, in order. */
+    static List<String> chapterOne() {
+        return Objects.requireNonNull(PINNED.get("deepcharter:welcome"), "chapter 1 is pinned");
+    }
+
+    /** Chapter 1's steps that ask for an item: all but the first, founding or joining a charter (#1585). */
+    static List<String> chapterOneItemSteps() {
+        return chapterOne().stream()
+                .filter(directive -> !directive.equals(directive("welcome", "join_charter")))
+                .toList();
+    }
 
     static final List<String> ORDER = List.of(
             "deepcharter:welcome",
@@ -167,6 +191,158 @@ public class HandbookChaptersOneToFiveTest {
         helper.succeed();
     }
 
+    /**
+     * A version 1 store, saved before #1423, holds a charter that finished chapter 1 without the charcoal step: it has
+     * done that step too, so the new step does not reopen the chapter. A charter that lacks any one of the chapter's
+     * earlier steps has not, so the carry asks for exactly those.
+     */
+    @GameTest
+    public void aVersionOneCharterThatFinishedChapterOneHasDoneTheCharcoalStep(GameTestHelper helper) {
+        Identifier charcoal = id(directive("welcome", "smelt_charcoal"));
+        List<Identifier> before = chapterOneBeforeCharcoal();
+        CharterId finished = new CharterId(UUID.randomUUID());
+        Map<Identifier, CharterId> lacking = new LinkedHashMap<>();
+        HandbookProgressData saved = new HandbookProgressData();
+        before.forEach(directive -> saved.complete(finished, directive));
+        for (Identifier missing : before) {
+            CharterId charter = new CharterId(UUID.randomUUID());
+            lacking.put(missing, charter);
+            before.stream()
+                    .filter(directive -> !directive.equals(missing))
+                    .forEach(directive -> saved.complete(charter, directive));
+        }
+        HandbookProgressData loaded = reloadAsVersionOne(saved);
+        if (!loaded.completed(finished).contains(charcoal)) {
+            throw helper.assertionException(
+                    "a charter that finished chapter 1 should have done %s, got %s",
+                    charcoal, loaded.completed(finished));
+        }
+        lacking.forEach((missing, charter) -> {
+            if (loaded.completed(charter).contains(charcoal)) {
+                throw helper.assertionException(
+                        "a charter without %s is still on chapter 1 and should not have done %s", missing, charcoal);
+            }
+        });
+        helper.succeed();
+    }
+
+    /** The carry runs once: a store of this version that lacks the charcoal step still lacks it after a reload. */
+    @GameTest
+    public void aCurrentCharterThatSkippedTheCharcoalStepStillLacksItAfterAReload(GameTestHelper helper) {
+        Identifier charcoal = id(directive("welcome", "smelt_charcoal"));
+        CharterId charter = new CharterId(UUID.randomUUID());
+        HandbookProgressData saved = new HandbookProgressData();
+        chapterOneBeforeCharcoal().forEach(directive -> saved.complete(charter, directive));
+        Tag tag = HandbookProgressData.CODEC.encodeStart(NbtOps.INSTANCE, saved).getOrThrow();
+        if (!(tag instanceof CompoundTag compound)
+                || compound.getIntOr(Versioned.VERSION_KEY, -1) != HandbookProgressData.VERSION) {
+            throw helper.assertionException(
+                    "the store should save as version %s, got %s", HandbookProgressData.VERSION, tag);
+        }
+        HandbookProgressData loaded =
+                HandbookProgressData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+        if (loaded.completed(charter).contains(charcoal)) {
+            throw helper.assertionException("a reload should not give %s, got %s", charcoal, loaded.completed(charter));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A store saved before #245 holds {@code mine_iron_ore}: it reads as {@code gather_scrap}, and then as the charcoal
+     * step.
+     */
+    @GameTest
+    public void aCharterSavedBeforeTheScrapRenameGetsBothTheRenameAndTheCharcoalStep(GameTestHelper helper) {
+        Identifier scrap = id(directive("welcome", "gather_scrap"));
+        Identifier old = id(directive("welcome", "mine_iron_ore"));
+        CharterId charter = new CharterId(UUID.randomUUID());
+        HandbookProgressData saved = new HandbookProgressData();
+        chapterOneBeforeCharcoal().stream()
+                .map(directive -> directive.equals(scrap) ? old : directive)
+                .forEach(directive -> saved.complete(charter, directive));
+        Set<Identifier> completed = reloadAsVersionOne(saved).completed(charter);
+        if (!completed.contains(scrap) || !completed.contains(id(directive("welcome", "smelt_charcoal")))) {
+            throw helper.assertionException(
+                    "a pre-#245 charter should read as having done gather_scrap and smelt_charcoal, got %s", completed);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Chapter 1's item steps as stores saved before #1431 knew them, with the scanner step after the iron: older
+     * carries ({@code DirectiveCarry}) name the chapter as it was.
+     */
+    static List<String> chapterOneItemStepsBeforeTheScannerMoved() {
+        List<String> steps = new ArrayList<>(chapterOneItemSteps());
+        steps.add(steps.indexOf(directive("welcome", "smelt_iron")) + 1, directive("welcome", "craft_scanner"));
+        return List.copyOf(steps);
+    }
+
+    /** Chapter 1's pinned directives as they were before the charcoal step, and so before the charter step too. */
+    static List<Identifier> chapterOneBeforeCharcoal() {
+        return chapterOneItemStepsBeforeTheScannerMoved().stream()
+                .filter(directive -> !directive.equals(directive("welcome", "smelt_charcoal")))
+                .map(HandbookChaptersOneToFiveTest::id)
+                .toList();
+    }
+
+    /** {@code saved} written, its version set to 1 (the shape before #1423 is the same), and read back. */
+    private static HandbookProgressData reloadAsVersionOne(HandbookProgressData saved) {
+        CompoundTag tag = (CompoundTag)
+                HandbookProgressData.CODEC.encodeStart(NbtOps.INSTANCE, saved).getOrThrow();
+        tag.putInt(Versioned.VERSION_KEY, 1);
+        return HandbookProgressData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+    }
+
+    /**
+     * A fungal stalk smelted in a real furnace, fuelled by another stalk, completes chapter 1's charcoal step once the
+     * player takes the charcoal out of the furnace (#1423).
+     */
+    @GameTest(maxTicks = 600)
+    public void smeltingAFungalStalkIntoCharcoalCompletesItsDirective(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Identifier charcoal = id(directive("welcome", "smelt_charcoal"));
+        MockPlayer burner = MockPlayers.join(helper, "Burner");
+        foundCharter(helper, server, burner);
+        ServerPlayer player = burner.player();
+        BlockPos at = helper.absolutePos(TERMINAL);
+        helper.getLevel().setBlock(at, Blocks.FURNACE.defaultBlockState(), 3);
+        if (!(helper.getLevel().getBlockEntity(at) instanceof FurnaceBlockEntity furnace)) {
+            throw helper.assertionException("no furnace at %s", at);
+        }
+        furnace.setItem(FURNACE_INPUT, new ItemStack(ours("fungal_stalk")));
+        furnace.setItem(FURNACE_FUEL, new ItemStack(ours("fungal_stalk")));
+        boolean[] taken = {false};
+        helper.succeedWhen(() -> {
+            if (!taken[0]) {
+                if (!furnace.getItem(FURNACE_RESULT).is(Items.CHARCOAL)) {
+                    throw helper.assertionException("waiting for the stalk to smelt");
+                }
+                if (completed(server, player).contains(charcoal)) {
+                    throw helper.assertionException("the step completed before the charcoal was taken");
+                }
+                player.openMenu(furnace);
+                player.containerMenu.clicked(FURNACE_RESULT, 0, ContainerInput.QUICK_MOVE, player);
+                taken[0] = true;
+            }
+            if (!player.getInventory().contains(new ItemStack(Items.CHARCOAL))) {
+                throw helper.assertionException(
+                        "the charcoal should be in the player's pack; the furnace's output holds %s, the open menu is %s",
+                        furnace.getItem(FURNACE_RESULT), player.containerMenu);
+            }
+            if (!completed(server, player).contains(charcoal)) {
+                throw helper.assertionException(
+                        "taking the charcoal should complete %s, got %s", charcoal, completed(server, player));
+            }
+        });
+    }
+
+    /** The slots of a furnace, which are also its menu's first three slots. */
+    private static final int FURNACE_INPUT = 0;
+
+    private static final int FURNACE_FUEL = 1;
+    private static final int FURNACE_RESULT = 2;
+
     @GameTest
     public void chaptersOneToFiveAndTheirDirectivesArePinnedInOrder(GameTestHelper helper) {
         Map<String, HandbookChapter> chapters = shipped(helper.getLevel().getServer());
@@ -189,72 +365,186 @@ public class HandbookChaptersOneToFiveTest {
         helper.succeed();
     }
 
+    /** The triggers of a directive's advancement that complete it on obtaining or crafting an item (#1260). */
+    private static final Set<String> ITEM_TRIGGERS =
+            Set.of("minecraft:inventory_changed", "minecraft:recipe_crafted", "minecraft:crafter_recipe_crafted");
+
     /**
-     * A directive may list the items its step needs, for the quest map's index card (#847). Every need of a shipped directive is a
-     * registered item with a positive count, and the scanner directive needs exactly what the scanner unit's recipe takes.
+     * Every directive whose advancement completes on an obtained or crafted item names what the step asks for in
+     * {@code targets} (not its ingredients), so its index card shows it and a click opens the shown item's recipe
+     * (#1260). Every item or {@code any_of} choice is real and accepted by the advancement, and every item or tag the
+     * advancement accepts is covered by some slot, so the card neither shows what the step does not ask for nor leaves
+     * out what finishes it. A new directive of that kind that names no item fails here. Directives that a
+     * {@code deepcharter:directive} trigger completes name no item, so they are out of scope.
      */
     @GameTest
-    public void everyNeedOfAShippedDirectiveIsARealItemAndTheScannerDirectiveNeedsItsRecipe(GameTestHelper helper) {
-        Map<Identifier, Integer> scannerNeeds = new LinkedHashMap<>();
+    public void everyItemDirectiveNamesTheRealItemsItAsksFor(GameTestHelper helper) {
+        int itemDirectives = 0;
         for (HandbookChapter chapter : shipped(helper.getLevel().getServer()).values()) {
             for (HandbookChapter.Entry entry : chapter.directives()) {
-                for (HandbookChapter.Need need : entry.needs()) {
-                    if (BuiltInRegistries.ITEM.getOptional(need.item()).isEmpty() || need.count() < 1) {
-                        throw helper.assertionException(
-                                "directive %s needs %s x%s, which is not a registered item or not a count",
-                                entry.id(), need.item(), need.count());
+                List<String> accepted = acceptedItems(entry.id());
+                if (accepted.isEmpty()) {
+                    continue;
+                }
+                itemDirectives++;
+                if (entry.targets().isEmpty()) {
+                    throw helper.assertionException(
+                            "directive %s is completed by an item but names no target item", entry.id());
+                }
+                Set<String> covered = new HashSet<>();
+                for (HandbookChapter.TargetSlot slot : entry.targets()) {
+                    List<HandbookChapter.Choice> choices = switch (slot) {
+                        case HandbookChapter.Target target -> List.of(new HandbookChapter.Choice(target.item(), false));
+                        case HandbookChapter.AnyOf any -> any.choices();
+                    };
+                    for (HandbookChapter.Choice choice : choices) {
+                        String written = (choice.tag() ? "#" : "") + choice.id();
+                        if (choice.items().isEmpty()) {
+                            throw helper.assertionException(
+                                    "directive %s names %s, which is no registered item or a tag with none",
+                                    entry.id(), written);
+                        }
+                        if (choice.tag()
+                                ? !accepted.contains(written)
+                                : accepted.stream()
+                                        .noneMatch(predicate -> accepts(
+                                                predicate, choice.items().getFirst()))) {
+                            throw helper.assertionException(
+                                    "directive %s names %s, which its advancement does not ask for (%s)",
+                                    entry.id(), written, accepted);
+                        }
+                        covered.add(written);
                     }
-                    if (entry.id().toString().equals(directive("welcome", "craft_scanner"))) {
-                        scannerNeeds.put(need.item(), need.count());
+                }
+                for (String predicate : accepted) {
+                    if (!covered.contains(predicate)) {
+                        throw helper.assertionException(
+                                "directive %s is finished by %s, but no target covers it (%s)",
+                                entry.id(), predicate, covered);
                     }
                 }
             }
         }
-        Map<Identifier, Integer> recipe = new LinkedHashMap<>();
-        try (InputStream stream =
-                HandbookChaptersOneToFiveTest.class.getResourceAsStream("/data/deepcharter/recipe/scanner_unit.json")) {
+        if (itemDirectives < chapterOneItemSteps().size()) {
+            throw helper.assertionException(
+                    "the shipped chapters should hold at least the %s item directives of chapter 1, found %s",
+                    chapterOneItemSteps().size(), itemDirectives);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * How many directives the shipped chapter {@code chapter} (its id's path) has, read from its data file, for a test
+     * that has no server to ask.
+     */
+    static int shippedSteps(String chapter) {
+        String path =
+                "/data/" + DeepCharter.MOD_ID + "/" + DeepCharter.MOD_ID + "/handbook_chapter/" + chapter + ".json";
+        try (InputStream stream = HandbookChaptersOneToFiveTest.class.getResourceAsStream(path)) {
+            return JsonParser.parseReader(new InputStreamReader(
+                            Objects.requireNonNull(stream, () -> "no chapter " + path), StandardCharsets.UTF_8))
+                    .getAsJsonObject()
+                    .getAsJsonArray("directives")
+                    .size();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Whether an advancement's item predicate, an item id or a {@code #tag}, takes {@code item}. */
+    private static boolean accepts(String predicate, Item item) {
+        return predicate.startsWith("#")
+                ? new ItemStack(item).is(TagKey.create(Registries.ITEM, Identifier.parse(predicate.substring(1))))
+                : BuiltInRegistries.ITEM.getKey(item).equals(Identifier.parse(predicate));
+    }
+
+    /**
+     * The item predicates of the item triggers of the advancement a directive shares its id with; empty when it has
+     * none.
+     */
+    private static List<String> acceptedItems(Identifier directive) {
+        String path = "/data/" + directive.getNamespace() + "/advancement/" + directive.getPath() + ".json";
+        List<String> accepted = new ArrayList<>();
+        try (InputStream stream = HandbookChaptersOneToFiveTest.class.getResourceAsStream(path)) {
             JsonObject json = JsonParser.parseReader(new InputStreamReader(
-                            Objects.requireNonNull(stream, "no scanner recipe"), StandardCharsets.UTF_8))
+                            Objects.requireNonNull(stream, () -> "no advancement " + path), StandardCharsets.UTF_8))
                     .getAsJsonObject();
-            JsonObject key = json.getAsJsonObject("key");
-            for (var row : json.getAsJsonArray("pattern")) {
-                for (char symbol : row.getAsString().toCharArray()) {
-                    if (symbol != ' ') {
-                        recipe.merge(
-                                Identifier.parse(key.get(String.valueOf(symbol)).getAsString()), 1, Integer::sum);
+            for (var criterion : json.getAsJsonObject("criteria").asMap().values()) {
+                JsonObject trigger = criterion.getAsJsonObject();
+                if (!ITEM_TRIGGERS.contains(trigger.get("trigger").getAsString())) {
+                    continue;
+                }
+                var conditions = trigger.getAsJsonObject("conditions");
+                if (conditions == null || !conditions.has("items")) {
+                    throw new IllegalStateException(path + " has an item trigger with no items to match");
+                }
+                for (var predicate : conditions.getAsJsonArray("items")) {
+                    var items = predicate.getAsJsonObject().get("items");
+                    if (items.isJsonArray()) {
+                        items.getAsJsonArray().forEach(item -> accepted.add(item.getAsString()));
+                    } else {
+                        accepted.add(items.getAsString());
                     }
                 }
             }
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        if (!scannerNeeds.equals(recipe)) {
-            throw helper.assertionException(
-                    "the craft_scanner directive should need what the scanner unit recipe takes, %s, got %s",
-                    recipe, scannerNeeds);
+        return accepted;
+    }
+
+    /** A target is one item or an {@code any_of} of items and tags with one count; any other shape is refused. */
+    @GameTest
+    public void aTargetIsOneItemOrAnyOfSeveralAndNothingElse(GameTestHelper helper) {
+        JsonObject any = JsonParser.parseString(
+                        "{\"any_of\": [\"minecraft:torch\", \"#minecraft:logs\"], \"count\": 2}")
+                .getAsJsonObject();
+        HandbookChapter.TargetSlot slot = HandbookChapter.TargetSlot.CODEC
+                .parse(com.mojang.serialization.JsonOps.INSTANCE, any)
+                .getOrThrow();
+        if (!(slot instanceof HandbookChapter.AnyOf anyOf)
+                || anyOf.count() != 2
+                || anyOf.choices().size() != 2
+                || !anyOf.choices().get(1).tag()
+                || !anyOf.items().contains(Items.TORCH)
+                || !anyOf.items().contains(Items.OAK_LOG)) {
+            throw helper.assertionException("any_of should read as a torch or any log with count 2, got %s", slot);
+        }
+        for (String bad : List.of(
+                "{\"item\": \"minecraft:torch\", \"any_of\": [\"minecraft:stick\"], \"count\": 1}",
+                "{\"count\": 1}",
+                "{\"any_of\": [], \"count\": 1}")) {
+            if (HandbookChapter.TargetSlot.CODEC
+                    .parse(com.mojang.serialization.JsonOps.INSTANCE, JsonParser.parseString(bad))
+                    .result()
+                    .isPresent()) {
+                throw helper.assertionException("the target %s should be refused", bad);
+            }
         }
         helper.succeed();
     }
 
-    /** A directive without {@code needs} needs nothing, and a need with no items is refused when the chapter loads. */
+    /**
+     * A directive without {@code targets} targets nothing, and a target of count 0 is refused when the chapter loads.
+     */
     @GameTest
-    public void needsAreOptionalAndACountOfZeroIsRefused(GameTestHelper helper) {
+    public void targetsAreOptionalAndACountOfZeroIsRefused(GameTestHelper helper) {
         JsonObject bare = JsonParser.parseString("{\"id\": \"deepcharter:x\", \"text\": \"x\"}")
                 .getAsJsonObject();
         HandbookChapter.Entry entry = HandbookChapter.Entry.CODEC
                 .parse(com.mojang.serialization.JsonOps.INSTANCE, bare)
                 .getOrThrow();
-        if (!entry.needs().isEmpty()) {
-            throw helper.assertionException("an entry without needs should need nothing, got %s", entry.needs());
+        if (!entry.targets().isEmpty()) {
+            throw helper.assertionException("an entry without targets should target nothing, got %s", entry.targets());
         }
         JsonObject zero = JsonParser.parseString(
-                        "{\"id\": \"deepcharter:x\", \"text\": \"x\", \"needs\": [{\"item\": \"minecraft:stick\", \"count\": 0}]}")
+                        "{\"id\": \"deepcharter:x\", \"text\": \"x\", \"targets\": [{\"item\": \"minecraft:stick\", \"count\": 0}]}")
                 .getAsJsonObject();
         if (HandbookChapter.Entry.CODEC
                 .parse(com.mojang.serialization.JsonOps.INSTANCE, zero)
                 .result()
                 .isPresent()) {
-            throw helper.assertionException("a need of count 0 should be refused");
+            throw helper.assertionException("a target of count 0 should be refused");
         }
         helper.succeed();
     }
@@ -489,13 +779,17 @@ public class HandbookChaptersOneToFiveTest {
                         BlockPos terminal = helper.absolutePos(TERMINAL);
                         stand(helper, director, terminal);
                         stand(helper, crew, terminal);
-                        expectCompleted(helper, server, "joining", both, Set.of());
+                        expectCompleted(helper, server, "joining", both, Set.of(directive("welcome", "join_charter")));
                         expectRoadAt(helper, server, first, 0);
 
                         // Chapter 1: bootstrap crafting, shared between the two.
                         give(first, ours("fungal_stalk"));
                         expectCompleted(
-                                helper, server, "cutting a stalk", both, Set.of(directive("welcome", "gather_wood")));
+                                helper,
+                                server,
+                                "cutting a stalk",
+                                both,
+                                Set.of(directive("welcome", "join_charter"), directive("welcome", "gather_wood")));
                         give(second, Items.CRAFTING_TABLE);
                         give(second, Items.STONE_AXE);
                         give(first, ours("scrap_iron"));
@@ -505,11 +799,25 @@ public class HandbookChaptersOneToFiveTest {
                                 "gathering scrap",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
                                         directive("welcome", "gather_scrap")));
                         expectRoadAt(helper, server, second, 0);
+                        give(first, Items.CHARCOAL);
+                        expectCompleted(
+                                helper,
+                                server,
+                                "smelting a stalk",
+                                both,
+                                Set.of(
+                                        directive("welcome", "join_charter"),
+                                        directive("welcome", "gather_wood"),
+                                        directive("welcome", "craft_crafting_table"),
+                                        directive("welcome", "craft_stone_tools"),
+                                        directive("welcome", "gather_scrap"),
+                                        directive("welcome", "smelt_charcoal")));
                         give(second, Items.IRON_INGOT);
                         expectCompleted(
                                 helper,
@@ -517,24 +825,13 @@ public class HandbookChaptersOneToFiveTest {
                                 "smelting scrap",
                                 both,
                                 Set.of(
+                                        directive("welcome", "join_charter"),
                                         directive("welcome", "gather_wood"),
                                         directive("welcome", "craft_crafting_table"),
                                         directive("welcome", "craft_stone_tools"),
                                         directive("welcome", "gather_scrap"),
+                                        directive("welcome", "smelt_charcoal"),
                                         directive("welcome", "smelt_iron")));
-                        give(first, ours("scanner_unit"));
-                        expectCompleted(
-                                helper,
-                                server,
-                                "a scanner unit, before any light",
-                                both,
-                                Set.of(
-                                        directive("welcome", "gather_wood"),
-                                        directive("welcome", "craft_crafting_table"),
-                                        directive("welcome", "craft_stone_tools"),
-                                        directive("welcome", "gather_scrap"),
-                                        directive("welcome", "smelt_iron"),
-                                        directive("welcome", "craft_scanner")));
                         expectRoadAt(helper, server, first, 0);
                         give(second, Items.TORCH);
                         expectCompleted(helper, server, "chapter 1", both, through(1));
@@ -581,8 +878,8 @@ public class HandbookChaptersOneToFiveTest {
                         expectCompleted(helper, server, "chapter 3", both, through(3));
                         expectRoadAt(helper, server, first, 3);
 
-                        // Chapter 4: fuel, flight, a ten block bore, and home again. Returning counts only after the
-                        // bore.
+                        // Chapter 4: fuel, flight, a ten block bore, and home again. Returning counts only after
+                        // the bore.
                         first.stopRiding();
                         stand(helper, director, terminal);
                         helper.getLevel()
@@ -707,6 +1004,8 @@ public class HandbookChaptersOneToFiveTest {
                         CompoundTag args = new CompoundTag();
                         args.putString(UpgradeTerminal.TRACK_KEY, ComponentTrack.HULL.id());
                         args.putInt(UpgradeTerminal.TIER_KEY, 2); // tier 1 is crafted and not sold (#536)
+                        // Tier 2 is sold over the crafted tier 1 (#1610).
+                        PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.HULL, 1, charter));
                         expectDone(helper, Terminals.act(first, terminal, UpgradeTerminal.BUY, args), "buying a hull");
                         expectCompleted(helper, server, "chapter 5", both, through(5));
                         expectRoadAt(helper, server, second, 5);
@@ -747,6 +1046,16 @@ public class HandbookChaptersOneToFiveTest {
             directive("back_online", "repair_ore_processor"),
             directive("back_online", "repair_upgrade_terminal"));
 
+    /**
+     * Chapter 1's first step, founding or joining a charter (#1585), which every charter has done, and {@code more}.
+     */
+    static Set<String> signedOn(Set<String> more) {
+        Set<String> directives = new LinkedHashSet<>();
+        directives.add(directive("welcome", "join_charter"));
+        directives.addAll(more);
+        return directives;
+    }
+
     static Set<Identifier> completed(MinecraftServer server, ServerPlayer player) {
         return HandbookProgress.completedFor(server, player.getUUID());
     }
@@ -759,9 +1068,10 @@ public class HandbookChaptersOneToFiveTest {
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         try {
             foundCharter(helper, server, late);
-            expectCompleted(helper, server, "founding before any credit", List.of(late.player()), Set.of());
+            expectCompleted(helper, server, "founding before any credit", List.of(late.player()), signedOn(Set.of()));
             withTheTerminalsRepaired(server, () -> HandbookTriggers.creditRepairs(server, late.player()));
-            expectCompleted(helper, server, "founding after the repairs", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(
+                    helper, server, "founding after the repairs", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (RepairState.get(server) != world) {
                 throw helper.assertionException(
                         "the world's own repair state should be back in place after the credit");
@@ -799,7 +1109,7 @@ public class HandbookChaptersOneToFiveTest {
                             completed(server, late.player()), once);
                 }
             });
-            expectCompleted(helper, server, "two credits", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(helper, server, "two credits", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (!bystanderBefore.equals(completed(server, bystander.player()))) {
                 throw helper.assertionException(
                         "another charter should be untouched, got %s from %s",
@@ -812,9 +1122,12 @@ public class HandbookChaptersOneToFiveTest {
         }
     }
 
-    /** A pilot and a terminal user on no charter earn only their own credit, nothing for the charter (#843), and nothing throws. */
+    /**
+     * A pilot and a terminal user on no charter complete nothing, for the charter (#843) or for themselves: founding or
+     * joining a charter is the first step (#1585). Nothing throws.
+     */
     @GameTest
-    public void aPilotAndATerminalUserOnNoCharterCompleteNothingForTheCharter(GameTestHelper helper) {
+    public void aPilotAndATerminalUserOnNoCharterCompleteNothing(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer member = MockPlayers.join(helper, "Member");
         MockPlayer drifter = MockPlayers.join(helper, "Drifter");
@@ -837,7 +1150,7 @@ public class HandbookChaptersOneToFiveTest {
                         OreProcessor.SELL_CARGO,
                         OreProcessor.SELL_INVENTORY,
                         UpgradeTerminal.BUY,
-                        HangarTerminal.BUY_MOLE)) {
+                        HangarTerminal.ASSEMBLE_MOLE)) {
                     TerminalEvents.ACTED.invoker().onActed(server, type, drifter.player(), action);
                 }
             }
@@ -847,22 +1160,12 @@ public class HandbookChaptersOneToFiveTest {
             }
             pod.tickCount = 0;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
-            Set<Identifier> drifterOwn = Set.of(
-                    id(directive("back_online", "repair_upgrade_terminal")),
-                    id(directive("back_online", "repair_fuel_pump")),
-                    id(directive("back_online", "repair_ore_processor")),
-                    id(directive("fuel_is_life", "refuel_mole")),
-                    id(directive("every_sale_counts", "install_component")),
-                    id(directive("every_sale_counts", "sell_ore")),
-                    id(directive("every_sale_counts", "buy_component")),
-                    id(directive("meet_the_mole", "board_mole")),
-                    id(directive("meet_the_mole", "repair_mole")));
             Set<Identifier> memberNew = new java.util.HashSet<>(completed(server, member.player()));
             memberNew.removeAll(memberBefore);
-            if (!drifterOwn.equals(completed(server, drifter.player())) || !memberNew.isEmpty()) {
+            if (!completed(server, drifter.player()).isEmpty() || !memberNew.isEmpty()) {
                 throw helper.assertionException(
-                        "the drifter earns only their own credit %s, has %s; the member has %s new",
-                        drifterOwn, completed(server, drifter.player()), memberNew);
+                        "the drifter completes nothing, has %s; the member has %s new",
+                        completed(server, drifter.player()), memberNew);
             }
             helper.succeed();
         } finally {
@@ -899,7 +1202,7 @@ public class HandbookChaptersOneToFiveTest {
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
             pod.tickCount = interval + 1;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
-            expectCompleted(helper, server, "ticks between polls", List.of(pilot.player()), Set.of());
+            expectCompleted(helper, server, "ticks between polls", List.of(pilot.player()), signedOn(Set.of()));
             pod.tickCount = interval;
             PodEvents.AFTER_TICK.invoker().afterTick(pod);
             expectCompleted(
@@ -907,7 +1210,7 @@ public class HandbookChaptersOneToFiveTest {
                     server,
                     "a poll tick",
                     List.of(pilot.player()),
-                    Set.of(directive("meet_the_mole", "board_mole")));
+                    signedOn(Set.of(directive("meet_the_mole", "board_mole"))));
             helper.succeed();
         } finally {
             if (pod != null) {
@@ -958,7 +1261,7 @@ public class HandbookChaptersOneToFiveTest {
                             OreProcessor.SELL_CARGO,
                             OreProcessor.SELL_INVENTORY,
                             UpgradeTerminal.BUY,
-                            HangarTerminal.BUY_MOLE)) {
+                            HangarTerminal.ASSEMBLE_MOLE)) {
                         TerminalEvents.ACTED.invoker().onActed(server, type, pilot.player(), action);
                     }
                 }
@@ -979,7 +1282,7 @@ public class HandbookChaptersOneToFiveTest {
             if (CharterData.get(server) != charters || HandbookProgressData.get(server) != progress) {
                 throw helper.assertionException("the saved data should be back in place");
             }
-            expectCompleted(helper, server, "unreadable data", List.of(pilot.player()), Set.of());
+            expectCompleted(helper, server, "unreadable data", List.of(pilot.player()), signedOn(Set.of()));
             helper.succeed();
         } finally {
             if (pod != null) {
@@ -1043,10 +1346,10 @@ public class HandbookChaptersOneToFiveTest {
         RepairState world = RepairState.get(server);
         MockPlayer late = MockPlayers.join(helper, "Latecomer");
         foundCharter(helper, server, late);
-        expectCompleted(helper, server, "founding before the poll", List.of(late.player()), Set.of());
+        expectCompleted(helper, server, "founding before the poll", List.of(late.player()), signedOn(Set.of()));
         ARMED_UNTIL.set(server.getTickCount() + HandbookTuning.DEFAULT.triggerPollTicks());
         helper.succeedWhen(() -> {
-            expectCompleted(helper, server, "a poll tick", List.of(late.player()), THREE_REPAIRS);
+            expectCompleted(helper, server, "a poll tick", List.of(late.player()), signedOn(THREE_REPAIRS));
             if (RepairState.get(server) != world || worldsRepairs != null) {
                 throw helper.assertionException(
                         "the world's own repair state should be back in place after the poll tick");
@@ -1064,11 +1367,11 @@ public class HandbookChaptersOneToFiveTest {
     }
 
     /**
-     * A charter that came after the founding charter repairs no Mole: it buys a refurbished one at the hangar, and the purchase
-     * completes "Repair the Mole".
+     * A charter that came after the founding charter repairs no Mole: it assembles one at the hangar from four parts,
+     * and the assembly completes "Repair the Mole".
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
-    public void aLateCharterCompletesRepairTheMoleByBuyingOneAtTheHangar(GameTestHelper helper) {
+    public void aLateCharterCompletesRepairTheMoleByAssemblingOneAtTheHangar(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
                 .orElseThrow(() -> helper.assertionException("the colony was not built when the server started"));
@@ -1098,23 +1401,26 @@ public class HandbookChaptersOneToFiveTest {
                             }
                             for (Item part : HangarTerminal.TYPE.parts()) {
                                 RepairState.get(server).insert(HangarTerminal.TYPE, part);
+                                buyer.player().getInventory().add(new ItemStack(part));
                             }
                             BlockPos console = helper.absolutePos(TERMINAL);
                             helper.getLevel()
                                     .setBlock(
                                             console, HangarTerminal.TYPE.block().defaultBlockState(), 3);
                             stand(helper, buyer, console);
-                            expectCompleted(helper, server, "joining late", List.of(buyer.player()), Set.of());
+                            expectCompleted(
+                                    helper, server, "joining late", List.of(buyer.player()), signedOn(Set.of()));
                             expectDone(
                                     helper,
-                                    Terminals.act(buyer.player(), console, HangarTerminal.BUY_MOLE, new CompoundTag()),
-                                    "buying a Mole");
+                                    Terminals.act(
+                                            buyer.player(), console, HangarTerminal.ASSEMBLE_MOLE, new CompoundTag()),
+                                    "assembling a Mole");
                             expectCompleted(
                                     helper,
                                     server,
-                                    "buying a Mole",
+                                    "assembling a Mole",
                                     List.of(buyer.player()),
-                                    Set.of(directive("meet_the_mole", "repair_mole")));
+                                    signedOn(Set.of(directive("meet_the_mole", "repair_mole"))));
                             helper.succeed();
                         } finally {
                             server.overworld().getEntitiesOfClass(PodEntity.class, bay).stream()

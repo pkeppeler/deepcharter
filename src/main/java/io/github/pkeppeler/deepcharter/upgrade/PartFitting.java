@@ -36,6 +36,8 @@ public final class PartFitting {
         CHARTERS_UNREADABLE,
         /** The player is on no charter, so a part would be stamped for nobody. */
         NO_CHARTER,
+        /** The pod is a rescue tug, which takes a fuel tank and no other part (#1627). */
+        TUG_TANK_ONLY,
         /** The pod has no owner: a part in it would be void. */
         NOT_REGISTERED,
         /** The pod belongs to another charter. */
@@ -72,12 +74,13 @@ public final class PartFitting {
         ComponentTrack track = unit.get();
         Optional<Refusal> refusal = check(serverPlayer, pod, track);
         if (refusal.isPresent()) {
+            // action-bar: message.deepcharter.upgrade.fitting.refusal.*
             serverPlayer.sendOverlayMessage(refusal.get().message(track));
             return InteractionResult.FAIL;
         }
         // The unit goes first: a listener that throws after the fit must not leave a fitted pod and a kept unit.
         stack.consume(1, player);
-        install(serverPlayer, pod, track);
+        fit(serverPlayer, pod, track);
         serverPlayer.sendOverlayMessage(Component.translatable(
                 "message.deepcharter.upgrade.fitting.fitted",
                 Component.translatable("item.deepcharter.part_" + track.id())));
@@ -85,7 +88,7 @@ public final class PartFitting {
     }
 
     /** Why a unit of {@code track} would not fit {@code pod} for {@code player}, if it would not. Server only; changes nothing. */
-    private static Optional<Refusal> check(ServerPlayer player, PodEntity pod, ComponentTrack track) {
+    public static Optional<Refusal> check(ServerPlayer player, PodEntity pod, ComponentTrack track) {
         MinecraftServer server = player.level().getServer();
         if (!Charters.isReadable(server)) {
             return Optional.of(Refusal.CHARTERS_UNREADABLE);
@@ -93,6 +96,9 @@ public final class PartFitting {
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         if (charter.isEmpty()) {
             return Optional.of(Refusal.NO_CHARTER);
+        }
+        if (!pod.chassis().takes(track)) {
+            return Optional.of(Refusal.TUG_TANK_ONLY);
         }
         Optional<PodComponents.Registration> registration = PodComponents.registration(pod);
         if (registration.isEmpty()) {
@@ -113,8 +119,13 @@ public final class PartFitting {
         return Optional.empty();
     }
 
-    /** Only after {@link #check}. Fires {@link UpgradeEvents#FITTED} after the change. A replaced part (a void one of another charter, say) drops as an item. */
-    private static void install(ServerPlayer player, PodEntity pod, ComponentTrack track) {
+    /**
+     * Fits a tier 1 part of {@code track}, for a unit the caller has already taken from the player; only after {@link
+     * #check}. The pod screen ({@code PodMenu}) and the right-click shortcut both fit through here. Fires {@link
+     * UpgradeEvents#FITTED} after the change. The only part {@link #check} lets it replace is a void one of another
+     * charter: that drops as an item, because it is that charter's property, not a trade-in (#1661).
+     */
+    public static void fit(ServerPlayer player, PodEntity pod, ComponentTrack track) {
         MinecraftServer server = player.level().getServer();
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()

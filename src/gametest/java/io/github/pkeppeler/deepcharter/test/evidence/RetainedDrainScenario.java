@@ -100,6 +100,9 @@ public class RetainedDrainScenario extends EvidenceScenario {
 
         private void setUp() {
             chamber.enterLayer(
+                    LENGTH,
+                    HALF_WIDTH,
+                    HEIGHT,
                     RetainedChamber.FLOOR.getX() + POD_X,
                     RetainedChamber.FLOOR.getY() + 3,
                     RetainedChamber.FLOOR.getZ() + POD_Z,
@@ -107,7 +110,6 @@ public class RetainedDrainScenario extends EvidenceScenario {
                     12f);
             chamber.serverDo(server -> {
                 ServerLevel level = RetainedChamber.layer(server);
-                RetainedChamber.buildChamber(level, LENGTH, HALF_WIDTH, HEIGHT);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 Charters.found(server, player.getUUID(), "Demo Charter");
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
@@ -115,6 +117,7 @@ public class RetainedDrainScenario extends EvidenceScenario {
                 pod.setYRot(DOWN_THE_CHAMBER);
                 level.addFreshEntity(pod);
                 podId = pod.getId();
+                // arrived-ok: onto the spot enterLayer already brought the player to and waited at
                 player.teleportTo(level, pod.getX(), pod.getY(), pod.getZ(), Set.of(), DOWN_THE_CHAMBER, 12f, true);
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");
@@ -159,6 +162,7 @@ public class RetainedDrainScenario extends EvidenceScenario {
         }
 
         private void sendFigure() {
+            chamber.awaitEntityTicking(RetainedChamber.at(FIGURE_X, 1, FIGURE_Z));
             chamber.serverDo(server -> {
                 ServerLevel level = RetainedChamber.layer(server);
                 LamplessFigure figure = TestEntities.create(CreatureRegistry.LAMPLESS_FIGURE, level);

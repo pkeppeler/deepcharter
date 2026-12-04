@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -16,12 +17,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.AABB;
 
 /**
- * What each item does (SPEC sections 10 and 11). All of them but the thrown kit work on the pod the player is piloting, and
- * on no other: an item used on foot, or in a wreck, is refused and kept. The thrown kit (#985) is the other way round: it is
- * thrown on foot and refused from a seat, and {@link ThrownKit} does it. The air canister (#1194) is neither: it tops up the suit,
- * on foot or in a seat that does not refill it.
+ * What each item does (SPEC sections 10 and 11). All of them but the thrown kit work on the pod the player is piloting,
+ * and on no other: an item used on foot, or in a wreck, is refused and kept. The explosives are the exception (ADR
+ * 0126): on foot they are set by hand on a floor or a wall ({@link LooseCharges}, through the item's use on a block),
+ * so one used at nothing is refused with a line saying where to aim; from the seat of a flying pod they drop. The
+ * thrown kit (#985) is the other way round: it is thrown on foot and refused from a seat, and {@link ThrownKit} does
+ * it. The air canister (#1194) is neither: it tops up the suit, on foot or in a seat that does not refill it.
  */
 final class Consumables {
     private Consumables() {}
@@ -38,7 +42,8 @@ final class Consumables {
 
     private static Optional<Component> pilot(ServerPlayer player, Consumable consumable) {
         if (!(player.getVehicle() instanceof PodEntity pod) || pod.getControllingPassenger() != player) {
-            return refusal("not_piloting");
+            return refusal(
+                    !player.isPassenger() && LooseCharges.isLoose(consumable) ? "charge_hand_aim" : "not_piloting");
         }
         if (pod.hull() <= 0f || Wrecks.isWreck(pod)) {
             return refusal("wreck");
@@ -47,14 +52,31 @@ final class Consumables {
         return switch (consumable) {
             case RESERVE_FUEL_TANK -> refuel(pod, tuning);
             case HULL_NANOBOTS -> nanobots(pod, tuning);
+            // In flight each explosive drops and goes off where it lands (#1644); at rest it works on the pod's slab.
+            case DYNAMITE, PLASTIC_EXPLOSIVES, BLASTING_CHARGE, SHAPED_CHARGE ->
+                pod.onGround() ? atRest(pod, tuning, consumable) : LooseCharges.drop(pod, player, consumable);
+            case QUANTUM_TELEPORTER -> Teleports.send(pod, tuning.quantumScatter());
+            case MATTER_TRANSMITTER -> Teleports.send(pod, 0.0);
+            case THROWN_FLARE,
+                    THROWN_DECOY,
+                    THROWN_CHARGE,
+                    TETHER,
+                    BOLT_DRIVER,
+                    BOLT,
+                    AIR_CANISTER,
+                    HAND_DRILL,
+                    ROCK_DRILL -> throw new IllegalStateException(consumable + " is not used from the pilot's seat");
+        };
+    }
+
+    private static Optional<Component> atRest(PodEntity pod, RepairTuning tuning, Consumable explosive) {
+        return switch (explosive) {
             case DYNAMITE -> blast(pod, tuning.dynamiteRadius(), DeepSound.DRILL_DYNAMITE);
             case PLASTIC_EXPLOSIVES -> blast(pod, tuning.plasticRadius(), DeepSound.DRILL_PLASTIC);
             case BLASTING_CHARGE -> PodCharge.set(pod, tuning, PodCharge.Kind.BLASTING);
             case SHAPED_CHARGE -> PodCharge.set(pod, tuning, PodCharge.Kind.SHAPED);
-            case QUANTUM_TELEPORTER -> Teleports.send(pod, tuning.quantumScatter());
-            case MATTER_TRANSMITTER -> Teleports.send(pod, 0.0);
-            case THROWN_FLARE, THROWN_DECOY, THROWN_CHARGE, TETHER, BOLT_DRIVER, BOLT, AIR_CANISTER ->
-                throw new IllegalStateException(consumable + " is not used from the pilot's seat");
+            // enum-default: only the four explosives reach here, from pilot's switch; any other is a bug
+            default -> throw new IllegalStateException(explosive + " is not an explosive");
         };
     }
 
@@ -83,23 +105,32 @@ final class Consumables {
         return Optional.empty();
     }
 
-    /** Clears the natural rock within {@code radius} of the pod's middle on each axis, as a gas blast does. Company rock, lava and anything built stay. */
+    /**
+     * Clears the natural rock within {@code radius} of the pod's feet on each axis, as a gas blast does. Company rock, lava and anything built
+     * stay. The cube sits on the row the pod's feet are in, not on the middle of its box (#1478): a pod is 2.9 blocks tall, so a cube round its
+     * middle reached no row under it, and the slab under the pod is what a pilot spends a stick on (a gas pocket the sounder marks, a slab the
+     * drill refuses). So it clears {@code radius} slabs under the pod and {@code radius} rows up from its feet row, short of the roof over a
+     * 3-row cab, which stands. Across, the cube is centred on the footprint's middle cell; a 2-wide Mole has no middle cell, so its extra
+     * column is always on the +x and +z side, whichever way the pod sits within the drill's alignment slack.
+     */
     private static Optional<Component> blast(PodEntity pod, int radius, DeepSound sound) {
         ServerLevel level = (ServerLevel) pod.level();
-        BlockPos middle = BlockPos.containing(pod.getBoundingBox().getCenter());
-        for (BlockPos cell : BlockPos.betweenClosed(
-                middle.offset(-radius, -radius, -radius), middle.offset(radius, radius, radius))) {
+        PodFootprint foot = PodFootprint.of(pod);
+        BlockPos middle = foot.feetMiddle();
+        BlockPos low = middle.offset(-radius, -radius, -radius);
+        BlockPos high = middle.offset(radius, radius, radius);
+        for (BlockPos cell : BlockPos.betweenClosed(low, high)) {
             if (level.getBlockState(cell).is(HazardBlocks.NATURAL_ROCK)) {
                 level.destroyBlock(cell.immutable(), false);
             }
         }
         play(pod, sound);
-        // The blast shakes the roof over anyone on foot near it (#987).
-        CaveIns.blasted(level, pod.getBoundingBox().getCenter(), PodCharge.blasterOf(pod));
+        // The blast shakes the roof over anyone on foot near the cube it cleared, from its edge (#987, #1458).
+        CaveIns.blasted(level, AABB.encapsulatingFullBlocks(low, high), PodCharge.blasterOf(pod));
         return Optional.empty();
     }
 
-    private static void play(PodEntity pod, DeepSound sound) {
+    static void play(PodEntity pod, DeepSound sound) {
         pod.level().playSound(null, pod.getX(), pod.getY(), pod.getZ(), sound.event(), SoundSource.PLAYERS);
     }
 }

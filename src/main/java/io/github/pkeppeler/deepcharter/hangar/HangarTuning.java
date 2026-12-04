@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.hangar;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.Identifier;
@@ -11,58 +13,95 @@ import net.minecraft.resources.Identifier;
  * Tunables for the hangar feature, read as {@code HangarTuning.DEFAULT.thing()}. Money is in dollars, and every price is
  * invented; the SPEC (section 7) says only "a modest fee". Why each is what it is (EconomyAffordabilityTest has the income):
  * <ul>
- * <li>The refurbished Mole, $150 plus $75 for each pod: one or two early runs of a stock Mole for a charter's first extra pod,
- * and the fee still grows with every pod.
- * <li>A Mole wreck's restore, $100: cheaper than a refurbished Mole, as before, for the tow it takes.
- * <li>The Prospector's restore, $1,390: about four layer 2 runs of a Mole with tier 2 parts (a run pays for the braked drive down the shaft first, #319), which is what is left to earn after
- * the onboarding's other buys, so it ends the onboarding as the SPEC intends. The three Cicatrium are the longer wait
- * in the ore (about 50 runs in the deepest zone), so the Company advances them, once per charter, against its contract.
+ * <li>A crafted Mole pays no fee: its price is the four parts ({@link HangarParts}), and each member has one (ADR
+ * 0117).
+ * <li>A Mole wreck's restore, $100 and no catalyst: the Mole is exempt from the catalyst rule (SPEC section 4, #1609),
+ * so a crew that loses its Mole before layer 2 can always restore it.
+ * <li>The Prospector's restore, $2,500 and 1 Einsteinium (the user's price, #1679): about five and a half layer 2 runs
+ * of a Mole with tier 2 parts, the onboarding's last and dearest buy. A Mole finds one Einsteinium in about 91 runs,
+ * so each wreck bay's locker holds the one its Prospector needs ({@code loot_table/chests/wreck_locker.json}), and the
+ * repair station sells more at $3,000, above its $2,000 sale value ({@link CatalystShop}).
+ * <li>A write-off, $2,000: with no catalyst, so a member who cannot reach a Mole's wreck pays twenty Mole restores, and
+ * no member writes a wreck off to skip the way home. It takes one in-game day, so a free place never comes sooner than
+ * a rescue could.
+ * <li>A rescue tug, $100 (#1627): what a Mole restore costs, so a crew that can afford to restore its wreck can afford
+ * to fetch it, and a solo recovery, tug and restore, is $200. The tug is used up when it docks.
+ * <li>A repaint, $25 (#1601): a pod's first coat is free, and changing it after costs a quarter of a Mole restore, a
+ * small fee (the user's word) that a pilot pays from one layer 1 run without thinking twice, so paint stays a choice of
+ * look and not of money.
  * </ul>
  *
- * @param refurbishedMole   what a refurbished Mole costs before the registration fee
- * @param registrationFee   the fee for each pod the charter already has, added to the price of a refurbished Mole
  * @param restoreCosts      what the hangar charges to restore a wreck, by chassis id
- * @param catalyst          the ore that restoring a wreck uses up
  * @param wreckRadius       the hangar restores the nearest wreck this many blocks from the console, at most
  * @param bayRadius         a new Mole stands in a free place in the bay, this many blocks from the hangar anchor at most
  * @param slotGap           the places of the bay are a pod's bore width plus this many blocks apart, so two parked pods of any chassis leave a block between them
+ * @param writeOffCost     what filing a write-off at the console costs, in dollars
+ * @param writeOffTicks    the game ticks from filing a write-off to its taking effect: one in-game day
+ * @param tugPrice         what a rescue tug costs at the console, in dollars
+ * @param repaintPrice     what painting a pod costs at the console after its free first coat, in dollars
  */
 public record HangarTuning(
-        long refurbishedMole,
-        long registrationFee,
         Map<String, RestoreCost> restoreCosts,
-        OreType catalyst,
         double wreckRadius,
         int bayRadius,
-        int slotGap) {
+        int slotGap,
+        long writeOffCost,
+        long writeOffTicks,
+        long tugPrice,
+        long repaintPrice) {
     public static final HangarTuning DEFAULT = new HangarTuning(
-            150,
-            75,
             Map.of(
                     "mole",
-                    new RestoreCost(100, 1, 0, Optional.empty()),
+                    new RestoreCost(100, Optional.empty(), Optional.empty()),
                     "prospector",
                     new RestoreCost(
-                            1_390, 3, 3, Optional.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t17")))),
-            OreType.CICATRIUM,
+                            2_500,
+                            Optional.of(new Catalyst(OreType.EINSTEINIUM, 1, 3_000)),
+                            Optional.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t17")))),
             24,
             6,
-            1);
+            1,
+            2_000,
+            24_000,
+            100,
+            25);
+
+    /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
+    public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
 
     /**
-     * The dollars and the catalysts that restoring a wreck takes, the catalysts that the Company advances to each charter against
-     * its contract for this restore (once per charter, spent only by a restore, never held in a pack, so it cannot be sold), and the
-     * transmission it fires for the charter, if it fires one. An advance below the catalysts would gate the restore on ore again.
+     * A rare ore that a restore uses up from the restoring player's pack: {@code count} of {@code ore}, at least 1. The
+     * repair station sells one for {@code price} ({@link CatalystShop}), above what the ore sells for, so selling a
+     * catalyst and buying it back always loses money.
      */
-    public record RestoreCost(long money, int catalysts, int advance, Optional<Identifier> transmission) {}
+    public record Catalyst(OreType ore, int count, long price) {
+        public Catalyst {
+            if (count < 1) {
+                throw new IllegalArgumentException("a catalyst takes at least 1 ore, got " + count);
+            }
+            if (price <= ore.value()) {
+                throw new IllegalArgumentException(
+                        "the Company sells " + ore.itemId() + " for $" + price + ", not above its sale value");
+            }
+        }
+    }
 
     public HangarTuning {
         restoreCosts = Map.copyOf(restoreCosts);
-    }
-
-    /** The price of a refurbished Mole for a charter that has {@code pods} pods. */
-    public long refurbishedPrice(int pods) {
-        return refurbishedMole + registrationFee * pods;
+        if (!restoreCosts.containsKey(Chassis.PROSPECTOR.id())
+                || restoreCosts.get(Chassis.PROSPECTOR.id()).catalyst().isEmpty()) {
+            throw new IllegalArgumentException("the Prospector restore needs a catalyst (SPEC section 4)");
+        }
+        if (writeOffTicks <= 0) {
+            throw new IllegalArgumentException("a write-off needs a positive wait, got " + writeOffTicks);
+        }
+        if (repaintPrice <= 0) {
+            throw new IllegalArgumentException(
+                    "a repaint after the free first coat is a real cost, got $" + repaintPrice);
+        }
+        if (tugPrice <= 0) {
+            throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);
+        }
     }
 
     /** What restoring a wreck of {@code chassis} costs. A chassis with no price is a bug, so it throws. */
@@ -72,5 +111,19 @@ public record HangarTuning(
             throw new IllegalArgumentException("no restore price for chassis " + chassis.id());
         }
         return cost;
+    }
+
+    /** The Prospector restore's catalyst: every chassis after the Mole takes one, so it always has one. */
+    public Catalyst prospectorCatalyst() {
+        return restoreCost(Chassis.PROSPECTOR).catalyst().orElseThrow();
+    }
+
+    /** The catalyst of every restore that takes one, each ore once: what the repair station sells. */
+    public List<Catalyst> catalysts() {
+        Map<OreType, Catalyst> byOre = new EnumMap<>(OreType.class);
+        restoreCosts
+                .values()
+                .forEach(cost -> cost.catalyst().ifPresent(found -> byOre.putIfAbsent(found.ore(), found)));
+        return List.copyOf(byOre.values());
     }
 }

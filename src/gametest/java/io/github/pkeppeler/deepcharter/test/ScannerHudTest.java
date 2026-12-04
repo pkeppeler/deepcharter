@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
+import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
@@ -25,6 +26,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Set;
+import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -48,8 +50,11 @@ public class ScannerHudTest implements FabricClientGameTest {
     /** How many brightness levels (of 255) an ore cell must be above a stone cell: the contrast the old flat colours gave was far above it. */
     private static final int MIN_ORE_LIFT = 20;
 
-    /** The ore sits this many blocks ahead of the pod and this many below its feet; the facing is the pod's. */
-    public static final int GOLD_AHEAD = 5;
+    /**
+     * The ore sits this many blocks ahead of the pod and this many below its feet; the facing is the pod's. The row
+     * round it reaches 2 past it, inside tier 1's 6 (#1507).
+     */
+    public static final int GOLD_AHEAD = 3;
 
     public static final int GOLD_UP = -4;
 
@@ -83,6 +88,7 @@ public class ScannerHudTest implements FabricClientGameTest {
     }
 
     /** Mounts the first player on a new pod with a scanner of {@code scannerTier}, or with none for 0. */
+    // seats-pod: adds the pod and seats the first player in it
     public static void mountFirstPlayer(TestServerContext server, int scannerTier) {
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayers().getFirst();
@@ -103,6 +109,7 @@ public class ScannerHudTest implements FabricClientGameTest {
      * ahead 4 and 6, gold ahead 5, stone ahead 7, all {@link #GOLD_UP} blocks below the pod's feet.
      * Returns once the client has the ore in its chunk data and the HUD has had time to rescan.
      */
+    // seats-pod: mounts the first player through mountFirstPlayer
     public static void rideWithGoldAhead(ClientGameTestContext context, TestServerContext server, int scannerTier) {
         mountFirstPlayer(server, scannerTier);
         ClientWait.until(
@@ -208,7 +215,10 @@ public class ScannerHudTest implements FabricClientGameTest {
                     * scale;
         }
 
-        /** The RGB of every screen pixel of the HUD cell {@code ahead} and {@code up} from the pod. */
+        /**
+         * The RGB of every screen pixel of the HUD cell {@code ahead} and {@code up} from the pod that shows: a cell
+         * the cockpit window cuts at its edge (#1507) is read inside the window only.
+         */
         public int[] cellPixels(int ahead, int up) {
             int size = cellSize();
             int left = (window == null
@@ -219,13 +229,23 @@ public class ScannerHudTest implements FabricClientGameTest {
                             ? ScannerHud.cellTop(guiWidth, guiHeight, area, up)
                             : ScannerHud.windowCellTop(guiHeight, window, area, up))
                     * scale;
-            int[] pixels = new int[size * size];
-            for (int y = 0; y < size; y++) {
-                for (int x = 0; x < size; x++) {
-                    pixels[y * size + x] = image.getRGB(left + x, top + y) & RGB;
+            int minX = window == null ? 0 : window.left(guiWidth) * scale;
+            int minY = window == null ? 0 : window.top(guiHeight) * scale;
+            int maxX = window == null ? image.getWidth() : (window.left(guiWidth) + window.width()) * scale;
+            int maxY = window == null ? image.getHeight() : (window.top(guiHeight) + window.height()) * scale;
+            IntStream.Builder pixels = IntStream.builder();
+            for (int y = Math.max(top, minY); y < Math.min(top + size, maxY); y++) {
+                for (int x = Math.max(left, minX); x < Math.min(left + size, maxX); x++) {
+                    pixels.add(image.getRGB(x, y) & RGB);
                 }
             }
-            return pixels;
+            int[] shown = pixels.build().toArray();
+            if (shown.length == 0) {
+                // An empty cell would pass every allMatch, isOpenSpace included: a cut-away cell is a test's mistake.
+                throw new AssertionError(
+                        "cell (ahead %d, up %d) is cut away by the window: no pixel of it shows".formatted(ahead, up));
+            }
+            return shown;
         }
 
         /** Whether every pixel of the cell is the colour of open space. */
@@ -363,11 +383,13 @@ public class ScannerHudTest implements FabricClientGameTest {
     }
 
     /**
-     * At the default GUI the panel's left edge stays right of the altimeter. It is centred at 213 and "-12,345 ft." is 66 pixels
-     * wide, so it ends at 246.
+     * At the default GUI the panel's left edge stays right of the altimeter. The longest reading is centred on the GUI in the
+     * cockpit's pixel digits (#1539), so it ends half its width past the middle.
      */
     private static void expectPanelClearsAltimeter() {
-        int altimeterRight = 246;
+        int readingWidth = PixelDigits.width(
+                PixelDigits.LONGEST_READING, CockpitLook.current().digits());
+        int altimeterRight = (427 + readingWidth) / 2;
         for (int tier = 1; tier <= ComponentTrack.SCANNER.maxTier(); tier++) {
             ScanArea area = TUNING.area(tier);
             int panelLeft = ScannerHud.cellLeft(427, 240, area, -area.halfWidth()) - 1;
