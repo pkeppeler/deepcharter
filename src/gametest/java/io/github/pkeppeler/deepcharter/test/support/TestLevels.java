@@ -7,7 +7,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
-/** The lookup of a {@code deepcharter:<path>} dimension, such as the test data pack's {@code campaign_sample}, by its path. */
+/** Looks up a {@code deepcharter:<path>} dimension, such as the test pack's {@code campaign_sample}, by its path. */
 public final class TestLevels {
     private TestLevels() {}
 
