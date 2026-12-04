@@ -134,7 +134,8 @@ public class PodListeningTest {
         MinecraftServer server = helper.getLevel().getServer();
         UUID pilot = arena.pilot().player().getUUID();
         if (Charters.charterOfOrThrow(server, pilot).isEmpty()
-                && Charters.found(server, pilot, "Listening " + CHARTERS.incrementAndGet()).isPresent()) {
+                && Charters.found(server, pilot, "Listening " + CHARTERS.incrementAndGet())
+                        .isPresent()) {
             throw failure(helper, "the pilot could not found a charter");
         }
         ScannerPods.fit(server, arena.pilot().player(), arena.pod(), ComponentTrack.LISTENER, 1);
