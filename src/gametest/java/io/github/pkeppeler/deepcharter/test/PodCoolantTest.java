@@ -82,9 +82,9 @@ public class PodCoolantTest {
                 Math.max(tier, 1));
     }
 
-    /** A stone floor at Y 1 from X 0 to 8 and Z 0 to {@code lastZ}. */
+    /** A stone floor at Y 1 from X 0 to 7 and Z 0 to {@code lastZ}, inside the test's 8 by 8 structure. */
     private static void stoneFloor(GameTestHelper helper, int lastZ) {
-        for (int x = 0; x <= 8; x++) {
+        for (int x = 0; x <= 7; x++) {
             for (int z = 0; z <= lastZ; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
             }
@@ -212,8 +212,8 @@ public class PodCoolantTest {
     }
 
     private static void drillThroughLava(GameTestHelper helper, int tier, boolean dry) {
-        for (int x = 0; x <= 8; x++) {
-            for (int z = 0; z <= 8; z++) {
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
                 for (int y = 1; y <= 4; y++) {
                     helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
                 }
@@ -388,7 +388,7 @@ public class PodCoolantTest {
 
     private static PumpScene pumpScene(GameTestHelper helper, long balance, int tier) {
         MinecraftServer server = helper.getLevel().getServer();
-        stoneFloor(helper, 8);
+        stoneFloor(helper, 7);
         BlockPos pump = helper.absolutePos(new BlockPos(1, 2, 1));
         helper.getLevel().setBlock(pump, TerminalTypes.FUEL_PUMP.block().defaultBlockState(), 3);
         MockPlayer mock = MockPlayers.join(helper, "coolant-buyer-" + OWNERS.incrementAndGet());
