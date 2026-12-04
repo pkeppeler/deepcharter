@@ -1,6 +1,6 @@
 {
   "type": "minecraft:chest",
-  "random_sequence": "deepcharter:crates/layer_2",
+  "random_sequence": "deepcharter:crates/deep_layer_1",
   "pools": [
     {
       "rolls": {
@@ -12,14 +12,14 @@
         {
           "type": "minecraft:item",
           "name": "deepcharter:scrap_iron",
-          "weight": 3,
+          "weight": 4,
           "modifier": [
             {
               "type": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 2,
-                "max": 3
+                "min": 1,
+                "max": 2
               }
             }
           ]
@@ -33,38 +33,28 @@
               "type": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 2,
-                "max": 3
+                "min": 1,
+                "max": 2
               }
             }
           ]
         },
         {
           "type": "minecraft:item",
-          "name": "minecraft:redstone",
-          "weight": 2,
-          "modifier": [
-            {
-              "type": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 3
-              }
-            }
-          ]
+          "name": "deepcharter:salvage_cloth",
+          "weight": 2
         },
         {
           "type": "minecraft:item",
           "name": "deepcharter:thrown_flare",
-          "weight": 2,
+          "weight": 3,
           "modifier": [
             {
               "type": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 3,
-                "max": 5
+                "min": 2,
+                "max": 4
               }
             }
           ]
@@ -78,20 +68,15 @@
               "type": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 2,
-                "max": 3
+                "min": 1,
+                "max": 2
               }
             }
           ]
         },
         {
           "type": "minecraft:item",
-          "name": "deepcharter:shaped_charge",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "deepcharter:hull_nanobots",
+          "name": "deepcharter:company_ration",
           "weight": 1
         }
       ]
@@ -100,7 +85,7 @@
       "rolls": 1,
       "condition": {
         "type": "minecraft:random_chance",
-        "chance": 0.4
+        "chance": 0.35
       },
       "entries": [
         {
@@ -113,80 +98,32 @@
       "rolls": 1,
       "condition": {
         "type": "minecraft:random_chance",
-        "chance": 0.08
+        "chance": 0.06
       },
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "deepcharter:drill_unit",
-          "modifier": [
-            {
-              "type": "minecraft:set_components",
-              "components": {
-                "deepcharter:unit_tier": 2
-              }
-            }
-          ]
+          "name": "deepcharter:drill_unit"
         },
         {
           "type": "minecraft:item",
-          "name": "deepcharter:hull_unit",
-          "modifier": [
-            {
-              "type": "minecraft:set_components",
-              "components": {
-                "deepcharter:unit_tier": 2
-              }
-            }
-          ]
+          "name": "deepcharter:hull_unit"
         },
         {
           "type": "minecraft:item",
-          "name": "deepcharter:engine_unit",
-          "modifier": [
-            {
-              "type": "minecraft:set_components",
-              "components": {
-                "deepcharter:unit_tier": 2
-              }
-            }
-          ]
+          "name": "deepcharter:engine_unit"
         },
         {
           "type": "minecraft:item",
-          "name": "deepcharter:fuel_tank_unit",
-          "modifier": [
-            {
-              "type": "minecraft:set_components",
-              "components": {
-                "deepcharter:unit_tier": 2
-              }
-            }
-          ]
+          "name": "deepcharter:fuel_tank_unit"
         },
         {
           "type": "minecraft:item",
-          "name": "deepcharter:cargo_bay_unit",
-          "modifier": [
-            {
-              "type": "minecraft:set_components",
-              "components": {
-                "deepcharter:unit_tier": 2
-              }
-            }
-          ]
+          "name": "deepcharter:cargo_bay_unit"
         },
         {
           "type": "minecraft:item",
-          "name": "deepcharter:scanner_unit",
-          "modifier": [
-            {
-              "type": "minecraft:set_components",
-              "components": {
-                "deepcharter:unit_tier": 2
-              }
-            }
-          ]
+          "name": "deepcharter:scanner_unit"
         }
       ]
     },

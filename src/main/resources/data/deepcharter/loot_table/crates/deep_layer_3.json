@@ -1,6 +1,6 @@
 {
   "type": "minecraft:chest",
-  "random_sequence": "deepcharter:crates/layer_3",
+  "random_sequence": "deepcharter:crates/deep_layer_3",
   "pools": [
     {
       "rolls": {

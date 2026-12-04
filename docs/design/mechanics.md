@@ -140,7 +140,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Crate caves (A).** A crate cave is a small cave, 7 to 9 blocks across and 5 high in layers 1 and 2 (5 to 7 across and 3 high in layer 3), carved only where all its box and a block round it are solid ground: the layer's rock and what the zone fill put in it, never air, a flowing fluid or a placed block. So it never opens onto a shaft, a cave or the Conduit (24 blocks clear of its line), and stays sealed until a pod bores to it; lava and gas the fill left in its shell are sealed to rock first. Two or three deep crates stand on its floor. One feature (`crate_caves`) serves every layer, listed last in decoration step 10, so no feature already there is reseeded (`CampaignDecorationStepsTest`). Half the chunks of layers 1 and 2 try for one, up to 4 places each; layer 3, mostly cavern (20 to 28% rock), tries each zone apart, with more places, so the Garden and the Spore Fields hold caves too. Measured in the campaign world (`OrePlacementTest`, 36 chunks a zone): 9 to 21 deep crates a zone in layer 1, 10 to 20 in layer 2, 18 to 34 in layer 3. Layer 3's caves are cut after the hollows' lining, so their walls are plain basalt, not columns: a sealed room, not a cavern. The scanner glints at its crates from tier 2, as at a find, and names it "Crate cave" from tier 3; the cave itself reads as open space at every tier.
 
-**What a deep crate holds**, from its layer's table (`loot_table/crates/layer_<n>.json`), so value scales by layer:
+**What a deep crate holds**, from its layer's table (`loot_table/crates/deep_layer_<n>.json`), so value scales by layer:
 
 | | Layer 1 | Layer 2 | Layer 3 |
 |---|---|---|---|
@@ -155,7 +155,7 @@ A crate is worth opening before any scanner: a slip works at every tier.
 
 **Tiered units (A).** "Free part units at the layer's tier": units were tier 1 only, so a unit now carries an optional `deepcharter:unit_tier`, which its tooltip shows ("Tier 2 unit: fits over a tier 1 part"). A tier 2 or 3 unit fits over a working part of the tier below it, within the chassis's cap, and trades that part in, as the terminal sells the tier. Fitted with nothing under it, it is refused as "Fit the tier below first"; above the cap, as "This pod's chassis takes no Drill that good". A crate's unit is one of the drill, hull, engine, fuel tank, cargo bay or scanner, the tracks whose ladders reach tier 3.
 
-**The same tables underground.** The wreck locker (#1678's barrel, in layer 2's wreck bays) holds its Einsteinium and a layer 2 deep crate's roll, in place of its old scrap and cylinder pools. A salvage crate below the surface (layer 1's caches) adds a layer 1 deep crate's roll to its own; one on the surface does not.
+**The same tables underground.** The wreck locker (#1678's barrel, in layer 2's wreck bays) holds its Einsteinium and a layer 2 deep crate's roll, in place of its old scrap and cylinder pools, so a locker's cylinder is now the deep crate's 8% (it was 30%) and a survey slip or a tier 2 unit can be in it. A salvage crate below the surface (layer 1's caches) adds a layer 1 deep crate's roll to its own; one on the surface does not.
 
 **Out of this bundle.** Catalysts and crate-only consumables. Notes stay placed in the world.
 

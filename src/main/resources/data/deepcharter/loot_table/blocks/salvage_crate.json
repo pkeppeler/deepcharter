@@ -292,7 +292,7 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "deepcharter:crates/layer_1"
+          "value": "deepcharter:crates/deep_layer_1"
         }
       ]
     }

@@ -128,7 +128,7 @@ public class LootTableDropsTest {
         }
         covered.add("blocks/cave_crate");
         for (int layer = 1; layer <= 3; layer++) {
-            covered.add("crates/layer_" + layer);
+            covered.add("crates/deep_layer_" + layer);
         }
         if (!shipped.equals(covered)) {
             throw helper.assertionException("the mod ships loot tables %s and this test covers %s", shipped, covered);
@@ -499,7 +499,7 @@ public class LootTableDropsTest {
             int slips = 0;
             int units = 0;
             for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
-                List<ItemStack> loot = crateLoot(level, "crates/layer_" + layer, seed, Vec3.ZERO);
+                List<ItemStack> loot = crateLoot(level, "crates/deep_layer_" + layer, seed, Vec3.ZERO);
                 for (ItemStack stack : loot) {
                     if (!crateItemsOf(layer).contains(id(stack))) {
                         throw helper.assertionException("a layer %d crate on seed %d holds %s", layer, seed, id(stack));

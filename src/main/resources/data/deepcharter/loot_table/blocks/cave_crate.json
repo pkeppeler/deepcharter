@@ -22,7 +22,7 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "deepcharter:crates/layer_1"
+          "value": "deepcharter:crates/deep_layer_1"
         }
       ]
     },
@@ -46,7 +46,7 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "deepcharter:crates/layer_2"
+          "value": "deepcharter:crates/deep_layer_2"
         }
       ]
     },
@@ -70,7 +70,7 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "deepcharter:crates/layer_3"
+          "value": "deepcharter:crates/deep_layer_3"
         }
       ]
     }

@@ -16,7 +16,7 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "deepcharter:crates/layer_2"
+          "value": "deepcharter:crates/deep_layer_2"
         }
       ]
     }
