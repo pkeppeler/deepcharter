@@ -52,10 +52,16 @@ public final class OreProcessor {
     public static final Identifier SELL_INVENTORY =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "sell_inventory");
 
-    /** Fuses the spoil of every pod the player may access parked at the processor into slag brick, at a price for each brick. */
+    /**
+     * Fuses the spoil of every pod the player may access parked at the processor into slag brick, at a price for each
+     * brick.
+     */
     public static final Identifier FUSE_SPOIL = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fuse_spoil");
 
-    /** Presses the spoil of every pod the player may access parked at the processor into salvage crates, at no price but the spoil (#470). */
+    /**
+     * Presses the spoil of every pod the player may access parked at the processor into salvage crates, at no price but
+     * the spoil (#470).
+     */
     public static final Identifier PRESS_CRATES = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "press_crates");
 
     /** Moves ore from the cargo of the pods parked at the processor into the player's pack, for no money (#536). */
@@ -368,7 +374,10 @@ public final class OreProcessor {
         return room;
     }
 
-    /** Credits {@code total} dollars for {@code count} ore and {@code finds} finds and tells the player, or returns why not. */
+    /**
+     * Credits {@code total} dollars for {@code count} ore and {@code finds} finds and tells the player, or returns why
+     * not.
+     */
     private static Optional<Component> credit(
             TerminalAction.Context context, Charter charter, long total, int count, int finds, int skipped) {
         if (count + finds == 0) {

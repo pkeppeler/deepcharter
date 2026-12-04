@@ -95,7 +95,9 @@ public final class FindRegistry {
         return stack.getItem() instanceof FindItem item ? Optional.of(item.find()) : Optional.empty();
     }
 
-    /** One of {@code kind}'s finds at random, as a block of it gives when it is drilled (its loot table gives the same). */
+    /**
+     * One of {@code kind}'s finds at random, as a block of it gives when it is drilled (its loot table gives the same).
+     */
     public static ItemStack roll(FindKind kind, RandomSource random) {
         List<Find> finds = Find.of(kind);
         return stack(finds.get(random.nextInt(finds.size())));

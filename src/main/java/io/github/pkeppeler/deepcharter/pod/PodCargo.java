@@ -145,8 +145,8 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts one drilled find (#1659) in a free slot, if the hold has one, as {@link #tryAdd} does an ore. It
-     * weighs its {@link io.github.pkeppeler.deepcharter.ore.CargoWeight}. Anything but a find throws.
+     * Server only: puts one drilled find (#1659) in a free slot, if the hold has one, as {@link #tryAdd} does an ore.
+     * It weighs its {@link io.github.pkeppeler.deepcharter.ore.CargoWeight}. Anything but a find throws.
      */
     public void tryAddFind(PodEntity pod, ItemStack find) {
         if (FindRegistry.findOf(find).isEmpty()) {
@@ -168,7 +168,9 @@ public final class PodCargo {
                 .toList();
     }
 
-    /** Server only: takes every find out of the hold, leaving what else it holds, and returns how many slots it emptied. */
+    /**
+     * Server only: takes every find out of the hold, leaving what else it holds, and returns how many slots it emptied.
+     */
     public int dumpFinds(PodEntity pod) {
         requireOwnServerPod(pod);
         requireReadable(pod);

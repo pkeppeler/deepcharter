@@ -17,7 +17,10 @@ import net.minecraft.world.level.Level;
 public final class OutpostRates {
     private OutpostRates() {}
 
-    /** The layer that {@code y} in {@code level} is in, or empty on the surface (the colony's level) and in any other dimension. */
+    /**
+     * The layer that {@code y} in {@code level} is in, or empty on the surface (the colony's level) and in any other
+     * dimension.
+     */
     public static OptionalInt layerOf(Level level, int y) {
         return LayerChain.layerAt(level, y).stream().mapToInt(Band::layer).findFirst();
     }
@@ -36,7 +39,10 @@ public final class OutpostRates {
         return atDepth(level, y) ? colony * OutpostTuning.DEFAULT.fuelPriceFactor() : colony;
     }
 
-    /** Dollars one {@code ore} sells for at a sell terminal at height {@code y} in {@code level}: a whole number, rounded down. */
+    /**
+     * Dollars one {@code ore} sells for at a sell terminal at height {@code y} in {@code level}: a whole number,
+     * rounded down.
+     */
     public static long orePrice(Level level, int y, OreType ore) {
         return atDepth(level, y) ? outpostOrePrice(ore) : colonyOrePrice(ore);
     }
@@ -51,7 +57,10 @@ public final class OutpostRates {
         return colonyOrePrice(ore) * OutpostTuning.DEFAULT.sellPercent() / 100;
     }
 
-    /** Dollars one find of {@code kind} sells for at a sell terminal at height {@code y} in {@code level}, as ore does (#1659). */
+    /**
+     * Dollars one find of {@code kind} sells for at a sell terminal at height {@code y} in {@code level}, as ore does
+     * (#1659).
+     */
     public static long findPrice(Level level, int y, FindKind kind) {
         return atDepth(level, y) ? outpostFindPrice(kind) : colonyFindPrice(kind);
     }

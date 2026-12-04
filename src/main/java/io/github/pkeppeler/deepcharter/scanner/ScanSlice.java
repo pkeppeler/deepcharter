@@ -87,7 +87,10 @@ public final class ScanSlice {
         return false;
     }
 
-    /** Reads the slice of a scanner of {@code tier} (1 or more) around {@code origin}, the feet of a pod of {@code chassis}, whose bore sets how far beside the plane lava counts. */
+    /**
+     * Reads the slice of a scanner of {@code tier} (1 or more) around {@code origin}, the feet of a pod of {@code
+     * chassis}, whose bore sets how far beside the plane lava counts.
+     */
     public static ScanSlice scan(BlockGetter level, BlockPos origin, Direction facing, int tier, Chassis chassis) {
         if (facing.getAxis().isVertical()) {
             throw new IllegalArgumentException("a slice runs along a horizontal facing, not " + facing);
@@ -244,13 +247,18 @@ public final class ScanSlice {
          */
         record Air() implements Cell {}
 
-        /** Solid, and not ore. Below {@link ScannerTuning#gasTier()} this includes gas pockets, which look like stone. */
+        /**
+         * Solid, and not ore. Below {@link ScannerTuning#gasTier()} this includes gas pockets, which look like stone.
+         */
         record Rock() implements Cell {}
 
         /** A cell with lava in it, seen by a scanner of {@link ScannerTuning#lavaTier()} or better. */
         record Lava() implements Cell {}
 
-        /** A cell with no lava in it but lava within {@link ScannerTuning#lavaSpread(Chassis)} blocks beside the plane, seen by a scanner of {@link ScannerTuning#lavaTier()} or better. */
+        /**
+         * A cell with no lava in it but lava within {@link ScannerTuning#lavaSpread(Chassis)} blocks beside the plane,
+         * seen by a scanner of {@link ScannerTuning#lavaTier()} or better.
+         */
         record LavaNear() implements Cell {}
 
         /** A gas pocket, seen by a scanner of {@link ScannerTuning#gasTier()} or better. */
@@ -258,10 +266,15 @@ public final class ScanSlice {
 
         record Ore(Block block) implements Cell {}
 
-        /** A find (#1659) on a scanner of {@link ScannerTuning#findGlintTier()} that does not name it: "something's here". */
+        /**
+         * A find (#1659) on a scanner of {@link ScannerTuning#findGlintTier()} that does not name it: "something's
+         * here".
+         */
         record FindGlint() implements Cell {}
 
-        /** A find, its kind named, on a scanner of {@link ScannerTuning#findKindTier()} or better: drawn as an ore is. */
+        /**
+         * A find, its kind named, on a scanner of {@link ScannerTuning#findKindTier()} or better: drawn as an ore is.
+         */
         record Find(Block block) implements Cell {}
     }
 }

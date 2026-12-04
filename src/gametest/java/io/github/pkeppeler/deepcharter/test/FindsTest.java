@@ -29,7 +29,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Server GameTests for the finds (#1659): their kinds and finds, their worth and weight, and how a scanner shows one. */
+/**
+ * Server GameTests for the finds (#1659): their kinds and finds, their worth and weight, and how a scanner shows one.
+ */
 public class FindsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(FindsTest.class);
 
@@ -80,8 +82,8 @@ public class FindsTest {
     }
 
     /**
-     * A find sells for about one run's net at its layer (#1659), so a detour to one pays like an extra run, and weighs what
-     * the dearest sale ore its layer places does (Cicatrium apart), so it costs that much hold space.
+     * A find sells for about one run's net at its layer (#1659), so a detour to one pays like an extra run, and weighs
+     * what the dearest sale ore its layer places does (Cicatrium apart), so it costs that much hold space.
      */
     @GameTest
     public void aFindIsWorthAboutOneRunAtItsLayerAndWeighsItsDearestOre(GameTestHelper helper) {
@@ -129,8 +131,8 @@ public class FindsTest {
     }
 
     /**
-     * The dearest sale ore any zone of {@code layer} places. Cicatrium is left out: it is the invented ore off the ladder,
-     * light for its price (mass 2), so a find weighs what the ladder's top ore of its layer does.
+     * The dearest sale ore any zone of {@code layer} places. Cicatrium is left out: it is the invented ore off the
+     * ladder, light for its price (mass 2), so a find weighs what the ladder's top ore of its layer does.
      */
     private static OreType dearestOreOf(int layer) {
         OreType dearest = OreType.IRONIUM;

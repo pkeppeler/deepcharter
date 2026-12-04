@@ -110,7 +110,10 @@ public class OrePlacementTest {
         }
     }
 
-    /** A census counted once per batch: a second test that arrives while it is counting waits for it instead of counting too. */
+    /**
+     * A census counted once per batch: a second test that arrives while it is counting waits for it instead of counting
+     * too.
+     */
     private static final class CachedCensus {
         Census @Nullable [] value;
         boolean pending;
@@ -120,7 +123,10 @@ public class OrePlacementTest {
 
     private static final String CAMPAIGN = "deepcharter:campaign_sample";
 
-    /** The tables in the campaign world (#743): the zone fill runs in each layer's band, so each of its six zones holds the ore of the same rows. */
+    /**
+     * The tables in the campaign world (#743): the zone fill runs in each layer's band, so each of its six zones holds
+     * the ore of the same rows.
+     */
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void oreAndHazardFrequenciesMatchTheTablesPerZone(GameTestHelper helper) {
         sample(helper, sample -> {
@@ -269,10 +275,10 @@ public class OrePlacementTest {
     private static final double FINDS_PER_REACH_MAX = 2;
 
     /**
-     * #1659: about one find within scanner reach per run, in every zone, measured in the world. A run's reach is the plane
-     * a tier 2 scanner (the one that first glints at a find) sweeps as the pod bores the run's slabs: its columns times its
-     * rows plus the slabs. The run is the one that prices the layer's find ({@code FindsTest}). Each zone places finds of its
-     * layer's kind and no other.
+     * #1659: about one find within scanner reach per run, in every zone, measured in the world. A run's reach is the
+     * plane a tier 2 scanner (the one that first glints at a find) sweeps as the pod bores the run's slabs: its columns
+     * times its rows plus the slabs. The run is the one that prices the layer's find ({@code FindsTest}). Each zone
+     * places finds of its layer's kind and no other.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void eachZoneHoldsAboutOneFindPerRunsScannerReach(GameTestHelper helper) {
@@ -319,7 +325,10 @@ public class OrePlacementTest {
         });
     }
 
-    /** Zones whose lava may be less than the zone above it, by zone name, each with its reason. A name that is no longer an exception fails too. */
+    /**
+     * Zones whose lava may be less than the zone above it, by zone name, each with its reason. A name that is no longer
+     * an exception fails too.
+     */
     private static final Map<String, String> LAVA_DEPTH_EXCEPTIONS = Map.of();
 
     /** Zone names top to bottom through {@code layers} layers of the chain. */
@@ -349,7 +358,10 @@ public class OrePlacementTest {
         return lava.orElse(0);
     }
 
-    /** Lava rarity rises with depth (#232, #717): every zone, top to bottom through the chain, has at least the lava of the one above. */
+    /**
+     * Lava rarity rises with depth (#232, #717): every zone, top to bottom through the chain, has at least the lava of
+     * the one above.
+     */
     @GameTest
     public void lavaNeverFallsWithDepth(GameTestHelper helper) {
         List<String> names =
@@ -784,7 +796,10 @@ public class OrePlacementTest {
         });
     }
 
-    /** Gas vents when it is mined (see {@code GasHazard}): by hand here, by a drill in {@code aPodDrillingIntoGasPaysTheBlast}. */
+    /**
+     * Gas vents when it is mined (see {@code GasHazard}): by hand here, by a drill in {@code
+     * aPodDrillingIntoGasPaysTheBlast}.
+     */
     @GameTest
     public void handBreakingAGasPocketVentsIt(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -1018,7 +1033,10 @@ public class OrePlacementTest {
         return counters;
     }
 
-    /** Blocks that a zone fill may have decided: the layer's rock, what it puts in it, and lava sources (flowing lava is not its). */
+    /**
+     * Blocks that a zone fill may have decided: the layer's rock, what it puts in it, and lava sources (flowing lava is
+     * not its).
+     */
     private static boolean isCandidate(BlockState state) {
         if (state.is(Blocks.LAVA)) {
             return state.getFluidState().isSource();
