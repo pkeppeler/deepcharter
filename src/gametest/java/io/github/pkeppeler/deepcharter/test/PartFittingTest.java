@@ -36,6 +36,8 @@ import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -501,6 +503,23 @@ public class PartFittingTest {
                             .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
                     "a sensor on a Mole is refused with %s",
                     PartFitting.check(scene.player(), mole, ComponentTrack.FOSSIL_SENSOR, 1));
+            // The listener, the other navigator's part, is refused for the same cause, and the line names it.
+            expect(
+                    helper,
+                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1)
+                            .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
+                    "a listener on a Mole is refused with %s",
+                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1));
+            Component line = PartFitting.Refusal.NO_NAVIGATOR_SEAT.message(ComponentTrack.LISTENER, 1);
+            expect(
+                    helper,
+                    line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("message.deepcharter.upgrade.fitting.refusal.no_navigator_seat")
+                            && contents.getArgs()[0] instanceof Component name
+                            && name.getContents() instanceof TranslatableContents part
+                            && part.getKey().equals("item.deepcharter.part_listener"),
+                    "the listener's refusal does not name the listener: %s",
+                    line);
             useUnit(scene, mole, ComponentTrack.FOSSIL_SENSOR);
             expect(
                     helper,

@@ -182,7 +182,7 @@ message.deepcharter.outpost.unreadable
 # Part fitting
 message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator | 6
 message.deepcharter.upgrade.fitting.refusal.*  @item.deepcharter.part_locator
-message.deepcharter.upgrade.fitting.refusal.no_navigator_seat
+message.deepcharter.upgrade.fitting.refusal.no_navigator_seat  @item.deepcharter.part_listener
 message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
 message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3
 
