@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
@@ -182,7 +183,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             return;
         }
         UpgradeView.Pod pod = shownPod.get();
-        if (!TrackOffer.of(pod, selected).takes()) {
+        if (pod.tug() && !TrackOffer.of(pod, selected).takes()) {
             // A rescue tug takes a fuel tank only (#1627): its screen opens on the tank.
             selected = ComponentTrack.FUEL_TANK;
         }
@@ -205,8 +206,9 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                             label,
                             pressed -> select(track))
                     .marked(track == selected)));
-            // It is dimmed too: it can never be chosen.
-            trackButton.active = TrackOffer.of(pod, track).takes();
+            // On a tug it is dimmed too: it can never be chosen. Elsewhere a track the pod cannot take (the passive
+            // listener on a Mole, #1028) can be chosen, so its column says why and offers nothing.
+            trackButton.active = TrackOffer.of(pod, track).takes() || !pod.tug();
         }
         TrackOffer offer = TrackOffer.of(pod, selected);
         Column column = column(offer, tierWidth);
@@ -241,7 +243,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             row += PITCH;
         }
         int noteY = row;
-        for (String line : note(selected)) {
+        for (String line : note(offer)) {
             texts.add(new Text(line, tierX, noteY));
             noteY += font.lineHeight;
         }
@@ -264,8 +266,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         offer.nextLine().ifPresent(next -> lines.addAll(wrap(next, tierWidth)));
         int rows = offer.rows().size() + (offer.lockLine().isPresent() ? 1 : 0);
         int rowsTop = listTop() + lines.size() * lineStep() + TEXT_GAP;
-        return new Column(
-                lines, rowsTop, rowsTop + rows * PITCH + note(offer.track()).size() * font.lineHeight);
+        return new Column(lines, rowsTop, rowsTop + rows * PITCH + note(offer).size() * font.lineHeight);
     }
 
     /**
@@ -486,16 +487,23 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
-    /** What the chosen track's top tier does that its price does not say, one string for each line; none for a track with no note (#712: the heat shield's pack-first order). */
-    private static List<String> note(ComponentTrack track) {
-        String key = "screen.deepcharter.upgrade.note." + track.id();
-        if (!Language.getInstance().has(key)) {
+    /**
+     * What the chosen track's top tier does that its price does not say, one string for each line; none for a track
+     * with no note (#712: the heat shield's pack-first order), and none for a pod that cannot take the track, since it
+     * speaks of a part this pod cannot have (#1028).
+     */
+    private static List<String> note(TrackOffer offer) {
+        String key = "screen.deepcharter.upgrade.note." + offer.track().id();
+        if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
-        // A note may name the scanner's full view key, as bound (#1507); the other notes take no argument.
+        // A note may name the scanner's full view key, as bound (#1507), and the coolant's the cells a canister
+        // quenches (#1666); the other notes take no argument.
         String viewKey =
                 ScannerViewKeys.OPEN.getTranslatedKeyMessage().getString().toUpperCase(Locale.ROOT);
-        return List.of(Component.translatable(key, viewKey).getString().split("\n"));
+        return List.of(Component.translatable(key, viewKey, PodCoolantTuning.DEFAULT.quenchesPerCanister())
+                .getString()
+                .split("\n"));
     }
 
     /** The pod, its tier cap and the account, or why there is no pod. */

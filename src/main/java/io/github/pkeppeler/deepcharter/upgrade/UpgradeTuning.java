@@ -11,8 +11,8 @@ import java.util.Objects;
  * @param tracks       for each {@link ComponentTrack}, what each tier is worth and costs
  * @param tradeInShare the share of the old part's worth a purchase takes off the new part's price, for the part it
  *                     trades in (#1661: a quarter, the user's call of 2026-11-28, so trading in is not pure loss)
- * @param craftedWorth for each {@link ComponentTrack}, what its crafted tier 1 is worth in a trade-in, in dollars: it
- *                     has no price, since it is not sold, so this stands in for one
+ * @param craftedWorth for each {@link ComponentTrack#crafted} track, what its crafted tier 1 is worth in a trade-in, in
+ *                     dollars: it has no price, since it is not sold, so this stands in for one
  */
 public record UpgradeTuning(
         Map<ComponentTrack, Tiers> tracks, double tradeInShare, Map<ComponentTrack, Long> craftedWorth) {
@@ -40,8 +40,12 @@ public record UpgradeTuning(
         craftedWorth = Map.copyOf(craftedWorth);
         for (ComponentTrack track : ComponentTrack.values()) {
             Long worth = craftedWorth.get(track);
-            if (worth == null || worth < 0) {
+            if (track.crafted() && (worth == null || worth < 0)) {
                 throw new IllegalArgumentException("track " + track.id() + " needs a crafted worth of 0 or more");
+            }
+            if (!track.crafted() && worth != null) {
+                throw new IllegalArgumentException(
+                        "track " + track.id() + " is sold, so its tier 1 has a price, not a crafted worth");
             }
         }
         if (!(tradeInShare >= 0 && tradeInShare < 1)) {
@@ -77,7 +81,7 @@ public record UpgradeTuning(
      * {@link #craftedWorth}. Tier 0 (the stock part or none) is worth nothing.
      */
     public long worth(ComponentTrack track, int tier) {
-        if (tier == 1) {
+        if (tier == 1 && track.crafted()) {
             return Objects.requireNonNull(
                     craftedWorth.get(track), () -> "track " + track.id() + " has no crafted worth");
         }
@@ -144,6 +148,7 @@ public record UpgradeTuning(
         worth.put(ComponentTrack.LINER, 500L);
         worth.put(ComponentTrack.SOUNDER, 400L);
         worth.put(ComponentTrack.HEAT_SHIELD, 750L);
+        worth.put(ComponentTrack.COOLANT, 400L);
         return worth;
     }
 
@@ -211,6 +216,10 @@ public record UpgradeTuning(
         // a Prospector
         // with tier 3 parts, about two Prospector restores (EconomyAffordabilityTest).
         tracks.put(ComponentTrack.HEAT_SHIELD, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 0L, 1250L, 2500L)));
+        // Invented (#1666): the coolant system has no stock part. Its value is the tier number; what each tier does is
+        // in PodCoolantTuning, and its canisters are the pump's. Tier 1 is crafted (worth $400, a Deep Claim buy like
+        // the sounder); tiers 2 and 3 take the standard ladder's $500 and $1,250 (EconomyAffordabilityTest).
+        tracks.put(ComponentTrack.COOLANT, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 0L, 500L, 1250L)));
         // Invented (#502): every pod ships with the stock console (tier 0). Its value is the share of the signal
         // decay's distance from the floor that is left
         // (SignalDecayTuning): 1 is the stock reach, 0 is none, so the top tier is immune and a Mole (cap 2) cannot
@@ -222,6 +231,11 @@ public record UpgradeTuning(
         // what it finds are in WreckTuning. Tier 1 is crafted; tier 2, which finds any charter's wreck, is $750,
         // between the tier 2 scanner ($500) and the sounder's tier 2 ($1,000): one salvaged hold pays it back.
         tracks.put(ComponentTrack.LOCATOR, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 0L, 750L)));
+        // Invented (#1028): the passive listener has no stock part, one tier, 1 for "fitted"; what it hears is in
+        // ListeningTuning. It is the one track whose tier 1 is sold (the user's decision of 2026-12-04), and it is a
+        // layer 3 buy for a Prospector crew, so its price is held by EconomyAffordabilityTest to a band of the run of a
+        // Prospector with tier 3 parts, the pod that has the navigator seat it needs.
+        tracks.put(ComponentTrack.LISTENER, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
         return tracks;
     }
 }

@@ -9,11 +9,15 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands.Band;
+import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -256,10 +260,10 @@ public class CampaignTerrainTest {
         for (BlockPos column : sampledColumns()) {
             for (int y = worldMinY(); y < worldTopExclusive(); y++) {
                 String block = idAt(level, column.atY(y));
-                if (block.equals("minecraft:air")) {
+                if (block.equals("minecraft:air") || isCrateOfItsLayer(level.getBlockState(column.atY(y)), y)) {
                     continue;
                 }
-                if (!isCrustRow(y) && !(isInLayer(y) && isZoneFill(block))) {
+                if (!isCrustRow(y) && !(isInLayer(y) && (isZoneFill(block) || isFindOfItsLayer(block, y)))) {
                     found.computeIfAbsent(bandOf(y).name(), name -> new TreeSet<>())
                             .add(block);
                 }
@@ -620,6 +624,21 @@ public class CampaignTerrainTest {
                 || block == HazardBlocks.COMPANY_ROCK
                 || block == HazardBlocks.GAS_POCKET
                 || block == Blocks.LAVA;
+    }
+
+    /** A find (#1659) the zone fill placed, of the kind of the layer at {@code y}; another layer's kind is judged. */
+    private static boolean isFindOfItsLayer(String id, int y) {
+        Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
+        int layer = CampaignBands.LAYERS.indexOf(bandOf(y)) + 1;
+        return FindRegistry.kindOf(block)
+                .filter(kind -> FindBlocks.layerOf(kind) == layer)
+                .isPresent();
+    }
+
+    /** A crate cave's deep crate (#1653) standing in the layer its state names; one of another layer is judged. */
+    private static boolean isCrateOfItsLayer(BlockState state, int y) {
+        return state.is(LayerBlocks.CAVE_CRATE)
+                && state.getValue(CaveCrateBlock.LAYER) == CampaignBands.LAYERS.indexOf(bandOf(y)) + 1;
     }
 
     /** The zone fill works on the layers' rows only: the surface and the unbuilt depth hold none of it. */

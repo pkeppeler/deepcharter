@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import java.util.List;
@@ -35,7 +36,7 @@ public class OreMassTooltipTest {
     /** One ironium drilled at a mass that is not its own, with a fraction. */
     private static final float DRILLED_IRONIUM = 7.4f;
 
-    /** What each ore weighs in pod units, as the spec says: its original mass of 1, 1, 1, 2, 3, 4 and 2 times 5. */
+    /** What each ore weighs in pod units, as the spec says: its reference mass times 5. */
     private static final Map<OreType, String> SHOWN = Map.of(
             OreType.IRONIUM, "5",
             OreType.BRONZIUM, "5",
@@ -43,7 +44,10 @@ public class OreMassTooltipTest {
             OreType.GOLDIUM, "10",
             OreType.PLATINIUM, "15",
             OreType.EINSTEINIUM, "20",
-            OreType.CICATRIUM, "10");
+            OreType.CICATRIUM, "10",
+            OreType.COBALTIUM, "15",
+            OreType.FERMIUM, "20",
+            OreType.MENDELEVIUM, "25");
 
     private static List<Component> lines(GameTestHelper helper, ItemStack stack) {
         return stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL);
@@ -91,7 +95,7 @@ public class OreMassTooltipTest {
         try {
             expect(
                     helper,
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
+                    HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
                     "the bay refused the drilled ironium");
             String shown = shownMass(helper, pod.cargo().stackAt(0));
             expect(helper, shown.equals("7.4"), "ironium drilled at 7.4 should show 7.4, shows %s", shown);
@@ -119,11 +123,11 @@ public class OreMassTooltipTest {
         try {
             List<OreType> held = List.of(OreType.GOLDIUM, OreType.PLATINIUM, OreType.EINSTEINIUM, OreType.CICATRIUM);
             for (OreType type : held) {
-                expect(helper, pod.cargo().tryAdd(pod, OreRegistry.stack(type)), "the bay refused %s", type);
+                expect(helper, HoldLoads.add(pod, OreRegistry.stack(type)), "the bay refused %s", type);
             }
             expect(
                     helper,
-                    pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
+                    HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM), DRILLED_IRONIUM),
                     "the bay refused the drilled ironium");
             int summed = 0;
             for (int slot = 0; slot < held.size() + 1; slot++) {

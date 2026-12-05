@@ -314,6 +314,68 @@ public class UpgradeTerminalTest {
     }
 
     /**
+     * #1028: the passive listener is the one part whose tier 1 is sold, not crafted (the user's decision of
+     * 2026-12-04). A Prospector buys it at its price over nothing and works it; a Mole, which has no navigator seat,
+     * is refused with the reason, charged nothing and fitted nothing. The view tells the screen which pod has the seat.
+     */
+    @GameTest
+    public void aProspectorBuysThePassiveListenerAtTierOneAndAMoleIsRefusedIt(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            MinecraftServer server = helper.getLevel().getServer();
+            long price = UpgradeTuning.DEFAULT.price(ComponentTrack.LISTENER, 1);
+            Scene mole = scene(helper, 50_000);
+            try {
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, mole.player(), mole.terminal(), ComponentTrack.LISTENER, 1),
+                        Optional.of(UpgradeRefusal.NO_NAVIGATOR_SEAT.message()),
+                        "a passive listener on a Mole");
+                expectEqual(helper, "nothing was charged the Mole", 50_000, balance(helper, mole));
+                expectEqual(
+                        helper,
+                        "nothing fitted on the Mole",
+                        0,
+                        PodComponents.partOf(mole.pod(), ComponentTrack.LISTENER)
+                                .map(PartLabel::tier)
+                                .orElse(0));
+                UpgradeView.Pod view = UpgradeTerminal.view(
+                                server,
+                                mole.player(),
+                                Charters.readableCharterOf(server, mole.player().getUUID()),
+                                mole.terminal())
+                        .pod()
+                        .orElseThrow();
+                expect(helper, !view.navigatorSeat(), "a Mole's view says it has no navigator seat");
+            } finally {
+                clean(helper, mole);
+            }
+            Scene prospector = scene(helper, 50_000, PodRegistry.PROSPECTOR);
+            try {
+                expectDone(
+                        helper,
+                        buy(prospector, ComponentTrack.LISTENER, 1),
+                        "buying a passive listener for a Prospector");
+                expectEqual(helper, "the listener's price was charged", 50_000 - price, balance(helper, prospector));
+                expectEqual(
+                        helper,
+                        "the Prospector works the listener",
+                        1,
+                        PodComponents.effectiveTier(prospector.pod(), ComponentTrack.LISTENER));
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(
+                                server, prospector.player(), prospector.terminal(), ComponentTrack.LISTENER, 1),
+                        Optional.of(Component.translatable("deepcharter.upgrade.refusal.not_an_upgrade")),
+                        "a second listener");
+                expectEqual(helper, "the second was not charged", 50_000 - price, balance(helper, prospector));
+                helper.succeed();
+            } finally {
+                clean(helper, prospector);
+            }
+        });
+    }
+
+    /**
      * #1627: on a rescue tug the terminal sells the fuel tank ladder at the Mole's prices and nothing else. A part of
      * any other track is refused with no money spent and nothing fitted; tier 2 and 3 tanks are fitted and hold the
      * tug's share of a Mole's litres. The view tells the screen the pod is a tug.
@@ -574,6 +636,10 @@ public class UpgradeTerminalTest {
             Scene scene = scene(helper, 10_000);
             try {
                 for (ComponentTrack track : ComponentTrack.values()) {
+                    if (!track.crafted()) {
+                        // The passive listener's tier 1 is sold (#1028): its own test buys it.
+                        continue;
+                    }
                     expectEqual(
                             helper,
                             track + ": the price table has no price for the crafted tier",
@@ -629,7 +695,7 @@ public class UpgradeTerminalTest {
                     expectEqual(helper, track + " at its price", 100_000 - spent, balance(helper, scene));
                     expectEqual(helper, track + " works as tier 2", 2, PodComponents.effectiveTier(scene.pod(), track));
                 }
-                expectEqual(helper, "the tracks with a tier 2", 13, tracks);
+                expectEqual(helper, "the tracks with a tier 2", 14, tracks);
                 if (!drops(helper, scene).isEmpty()) {
                     throw failure(helper, "every tier 1 was traded in, but %s dropped", drops(helper, scene));
                 }
@@ -720,11 +786,11 @@ public class UpgradeTerminalTest {
                         buy(scene, ComponentTrack.ENGINE, 2),
                         "tier 2 over a void tier 2");
                 expectEqual(helper, "nothing charged", 10_000, balance(helper, scene));
-                if (PartFitting.check(scene.player(), scene.pod(), ComponentTrack.ENGINE)
+                if (PartFitting.check(scene.player(), scene.pod(), ComponentTrack.ENGINE, 1)
                         .isPresent()) {
                     throw failure(helper, "the unit should fit over the void part");
                 }
-                PartFitting.fit(scene.player(), scene.pod(), ComponentTrack.ENGINE);
+                PartFitting.fit(scene.player(), scene.pod(), ComponentTrack.ENGINE, 1);
                 expectDone(helper, buy(scene, ComponentTrack.ENGINE, 2), "buying tier 2 over the fitted unit");
                 expectEqual(
                         helper,
@@ -1081,6 +1147,7 @@ public class UpgradeTerminalTest {
                         "MOLE-0001",
                         2,
                         true,
+                        false,
                         List.of(
                                 new UpgradeView.Slot(ComponentTrack.HULL, 4, 2),
                                 new UpgradeView.Slot(ComponentTrack.LIGHTS, 0, 0)))),
@@ -1164,10 +1231,13 @@ public class UpgradeTerminalTest {
 
     private static void clean(GameTestHelper helper, Scene scene) {
         scene.pod().discard();
+        // Only the parts, as drops() counts them: the box reaches the tests beside this one, and taking their items
+        // fails them (#1889).
         helper.getLevel()
                 .getEntitiesOfClass(
                         ItemEntity.class,
-                        new AABB(Vec3.atCenterOf(scene.terminal()), Vec3.atCenterOf(scene.terminal())).inflate(60))
+                        new AABB(Vec3.atCenterOf(scene.terminal()), Vec3.atCenterOf(scene.terminal())).inflate(60),
+                        item -> ComponentItems.labelOf(item.getItem()).isPresent())
                 .forEach(ItemEntity::discard);
         scene.mock().leave();
     }

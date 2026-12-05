@@ -2,11 +2,19 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.Recording;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import it.unimi.dsi.fastutil.HashCommon;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -17,6 +25,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -25,6 +34,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -43,9 +53,12 @@ public class LootTableDropsTest {
             Map.entry("basalt_outcrop", "basalt_outcrop"),
             Map.entry("bronzium_ore", "bronzium"),
             Map.entry("cicatrium_ore", "cicatrium"),
+            Map.entry("cobaltium_ore", "cobaltium"),
             Map.entry("einsteinium_ore", "einsteinium"),
+            Map.entry("fermium_ore", "fermium"),
             Map.entry("fungal_stalk", "fungal_stalk"),
             Map.entry("goldium_ore", "goldium"),
+            Map.entry("mendelevium_ore", "mendelevium"),
             Map.entry("great_stalk", "fungal_stalk"),
             Map.entry("great_stalk_cap", "fungal_stalk"),
             Map.entry("ironium_ore", "ironium"),
@@ -112,6 +125,13 @@ public class LootTableDropsTest {
         SINGLE_DROP.keySet().forEach(path -> covered.add("blocks/" + path));
         covered.add("blocks/salvage_crate");
         covered.add("chests/wreck_locker");
+        for (FindKind kind : FindKind.values()) {
+            covered.add("blocks/" + kind.blockId().getPath());
+        }
+        covered.add("blocks/cave_crate");
+        for (int layer = 1; layer <= 3; layer++) {
+            covered.add("crates/deep_layer_" + layer);
+        }
         if (!shipped.equals(covered)) {
             throw helper.assertionException("the mod ships loot tables %s and this test covers %s", shipped, covered);
         }
@@ -134,7 +154,37 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
-    /** {@code survives_explosion} keeps a drop with the chance of 1 over the blast radius: a radius of 1 keeps it always, a far blast loses it. */
+    /** #1659: a find block drops one find of its kind on every seed, and its six between them. */
+    @GameTest
+    public void aFindBlockDropsOneFindOfItsKind(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (FindKind kind : FindKind.values()) {
+            Set<String> seen = new TreeSet<>();
+            for (long seed = 1; seed <= SEEDS * 4; seed++) {
+                List<ItemStack> drops = roll(level, kind.blockId().getPath(), seed, null);
+                boolean ofKind = drops.size() == 1
+                        && drops.getFirst().getCount() == 1
+                        && FindRegistry.findOf(drops.getFirst())
+                                .map(find -> find.kind() == kind)
+                                .orElse(false);
+                if (!ofKind) {
+                    throw helper.assertionException("a %s block dropped %s on seed %d", kind, names(drops), seed);
+                }
+                seen.addAll(names(drops));
+            }
+            Set<String> six = new TreeSet<>();
+            Find.of(kind).forEach(find -> six.add(find.itemId().toString()));
+            if (!seen.equals(six)) {
+                throw helper.assertionException("a %s block dropped only %s of %s", kind, seen, six);
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * {@code survives_explosion} keeps a drop with the chance of 1 over the blast radius: a radius of 1 keeps it
+     * always, a far blast loses it.
+     */
     @GameTest
     public void aBlastAtTheBlockKeepsTheDropAndAFarBlastLosesIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -236,7 +286,10 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
-    /** The two recordings that are the colony's alone (LORE guardrail 6: a child's rhyme is not for the deep): in no loot table. */
+    /**
+     * The two recordings that are the colony's alone (LORE guardrail 6: a child's rhyme is not for the deep): in no
+     * loot table.
+     */
     private static final Set<Recording> COLONY_ONLY = Set.of(Recording.EDISON_DOLL, Recording.VOLTA_NURSERY_RHYME);
 
     /** The recordings a wreck locker or a salvage crate can hold: every one but the colony's own. */
@@ -270,19 +323,17 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
-    /** The wreck's locker: scrap, and a cylinder in about three bays in ten. */
+    /**
+     * The wreck's locker (#1678's barrel, #1653): its Einsteinium, its own cylinder in 30% of bays as before, and a
+     * layer 2 deep crate's roll, whose 8% cylinder can make a second. So 0.38 cylinders a bay.
+     */
     @GameTest(maxTicks = 400)
-    public void aWreckLockerHoldsScrapAndNowAndThenOneWaxCylinder(GameTestHelper helper) {
+    public void aWreckLockerHoldsItsCylinderAndADeepCratesRoll(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Set<String> allowed = Set.of(
-                "deepcharter:scrap_iron",
-                "deepcharter:scrap_copper",
-                "deepcharter:salvage_cloth",
-                "minecraft:redstone",
-                "deepcharter:wax_cylinder",
-                "deepcharter:einsteinium");
+        Set<String> allowed = new TreeSet<>(crateItemsOf(2));
+        allowed.add("deepcharter:einsteinium");
         Map<Recording, Integer> found = new TreeMap<>();
-        int lockers = 0;
+        int held = 0;
         for (long seed = 1; seed <= RARE_SEEDS; seed++) {
             List<ItemStack> loot = lockerLoot(level, seed);
             if (loot.isEmpty()) {
@@ -294,16 +345,16 @@ public class LootTableDropsTest {
                 }
             }
             List<ItemStack> cylinders = cylinders(loot);
-            if (cylinders.size() > 1) {
+            if (cylinders.size() > 2) {
                 throw helper.assertionException(
                         "the wreck locker on seed %s holds %s cylinders", seed, cylinders.size());
             }
             for (ItemStack cylinder : cylinders) {
-                lockers++;
+                held++;
                 found.merge(recording(helper, cylinder), 1, Integer::sum);
             }
         }
-        expectRare(helper, "wreck_locker", lockers, RARE_SEEDS, 0.26, 0.34, found);
+        expectRare(helper, "wreck_locker", held, RARE_SEEDS, 0.34, 0.42, found);
         helper.succeed();
     }
 
@@ -366,7 +417,9 @@ public class LootTableDropsTest {
         }
     }
 
-    /** The cylinders among drops; any of them carries one recording of the cylinders' own set and nothing else on it. */
+    /**
+     * The cylinders among drops; any of them carries one recording of the cylinders' own set and nothing else on it.
+     */
     private static List<ItemStack> cylinders(List<ItemStack> drops) {
         return drops.stream()
                 .filter(stack -> stack.is(PhonographRegistry.WAX_CYLINDER))
@@ -383,6 +436,229 @@ public class LootTableDropsTest {
         return recording;
     }
 
+    /** What each layer's deep crate table (#1653) can hold, by item id. */
+    private static final Map<Integer, Set<String>> CRATE_ITEMS = Map.of(
+            1,
+            crateItems(
+                    "deepcharter:scrap_iron",
+                    "deepcharter:scrap_copper",
+                    "deepcharter:salvage_cloth",
+                    "deepcharter:thrown_flare",
+                    "deepcharter:blasting_charge",
+                    "deepcharter:company_ration"),
+            2,
+            crateItems(
+                    "deepcharter:scrap_iron",
+                    "deepcharter:scrap_copper",
+                    "minecraft:redstone",
+                    "deepcharter:thrown_flare",
+                    "deepcharter:blasting_charge",
+                    "deepcharter:shaped_charge",
+                    "deepcharter:hull_nanobots"),
+            3,
+            crateItems(
+                    "deepcharter:scrap_iron",
+                    "deepcharter:scrap_copper",
+                    "deepcharter:air_canister",
+                    "deepcharter:shaped_charge",
+                    "deepcharter:hull_nanobots",
+                    "deepcharter:thrown_decoy",
+                    "deepcharter:bolt"));
+
+    /** A layer's filler, and what every crate table can add: a survey slip, a part unit and a wax cylinder. */
+    private static Set<String> crateItems(String... filler) {
+        Set<String> items = new TreeSet<>(List.of(filler));
+        items.add("deepcharter:survey_slip");
+        items.add("deepcharter:wax_cylinder");
+        for (String unit : List.of("drill", "hull", "engine", "fuel_tank", "cargo_bay", "scanner")) {
+            items.add("deepcharter:" + unit + "_unit");
+        }
+        return items;
+    }
+
+    /** The share of a layer's crates that hold a survey slip, and one that holds a part unit, as the tables say. */
+    private static final Map<Integer, double[]> CRATE_SHARES =
+            Map.of(1, new double[] {0.35, 0.06}, 2, new double[] {0.4, 0.08}, 3, new double[] {0.45, 0.1});
+
+    private static final int CRATE_SEEDS = 3000;
+
+    private static Set<String> crateItemsOf(int layer) {
+        return Objects.requireNonNull(CRATE_ITEMS.get(layer), () -> "no crate table for layer " + layer);
+    }
+
+    private static double[] sharesOf(int layer) {
+        return Objects.requireNonNull(CRATE_SHARES.get(layer), () -> "no crate shares for layer " + layer);
+    }
+
+    /**
+     * #1653: each layer's deep crate holds its layer's filler, a survey slip in about its share of crates, a part unit
+     * in a rarer share, and the unit is of the layer's tier.
+     */
+    @GameTest(maxTicks = 400)
+    public void eachLayersCrateHoldsItsFillerSlipsAndUnitsOfItsTier(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int layer = 1; layer <= 3; layer++) {
+            int slips = 0;
+            int units = 0;
+            for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
+                List<ItemStack> loot = crateLoot(level, "crates/deep_layer_" + layer, seed, Vec3.ZERO);
+                for (ItemStack stack : loot) {
+                    if (!crateItemsOf(layer).contains(id(stack))) {
+                        throw helper.assertionException("a layer %d crate on seed %d holds %s", layer, seed, id(stack));
+                    }
+                    if (stack.is(ScannerRegistry.SURVEY_SLIP)) {
+                        slips++;
+                    }
+                    if (PartUnits.trackOf(stack).isPresent()) {
+                        units++;
+                        if (PartUnits.tierOf(stack) != layer) {
+                            throw helper.assertionException(
+                                    "a layer %d crate holds a tier %d unit", layer, PartUnits.tierOf(stack));
+                        }
+                        // The tier shows in the inventory, not only in the tooltip.
+                        String name = stack.getHoverName().getString();
+                        if (layer > 1 && !name.endsWith("Tier " + layer)) {
+                            throw helper.assertionException("a tier %d unit is named '%s'", layer, name);
+                        }
+                    }
+                }
+            }
+            double[] shares = sharesOf(layer);
+            expectShare(helper, "survey slips in layer " + layer + " crates", slips, shares[0], 0.04);
+            expectShare(helper, "part units in layer " + layer + " crates", units, shares[1], 0.025);
+        }
+        helper.succeed();
+    }
+
+    /** #1653: a deep crate rolls the table of the layer its state names, so a crate cave's crates follow its layer. */
+    @GameTest
+    public void aDeepCrateRollsTheTableOfItsLayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (int layer = 1; layer <= 3; layer++) {
+            BlockState crate = LayerBlocks.CAVE_CRATE.in(layer, Direction.NORTH);
+            for (long seed = 1; seed <= SEEDS; seed++) {
+                LootParams params = new LootParams.Builder(level)
+                        .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                        .withParameter(LootContextParams.BLOCK_STATE, crate)
+                        .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
+                        .create(LootContextParamSets.BLOCK);
+                List<ItemStack> loot = level
+                        .getServer()
+                        .reloadableRegistries()
+                        .getLootTable(LayerBlocks.CAVE_CRATE.getLootTable().orElseThrow())
+                        .getRandomItems(params, seed)
+                        .stream()
+                        .filter(stack -> !stack.isEmpty())
+                        .toList();
+                if (loot.isEmpty()) {
+                    throw helper.assertionException("a layer %d deep crate on seed %d is empty", layer, seed);
+                }
+                for (ItemStack stack : loot) {
+                    if (!crateItemsOf(layer).contains(id(stack))) {
+                        throw helper.assertionException(
+                                "a layer %d deep crate on seed %d holds %s", layer, seed, id(stack));
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #1653: a salvage crate a claim shaft leaves in a cache (its cache state, the shaft band's layer) also rolls that
+     * layer's deep crate: its items, its units' tier and its slip share. A pressed crate a player places, even at the
+     * same depth, has cache 0 and does not, so deep loot cannot be farmed from spoil.
+     */
+    @GameTest(maxTicks = 600)
+    public void aCachedSalvageCrateAlsoRollsItsLayersCrate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Vec3 deep = new Vec3(0, -100, 0);
+        BlockState placed = SurfaceBlocks.SALVAGE_CRATE.defaultBlockState();
+        Set<String> ownItems = new TreeSet<>();
+        int pressed = 0;
+        for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
+            List<ItemStack> loot = crateLoot(level, "blocks/salvage_crate", seed, deep, placed);
+            pressed += slips(loot);
+            loot.forEach(stack -> ownItems.add(id(stack)));
+        }
+        if (pressed != 0) {
+            throw helper.assertionException("a placed salvage crate held %d survey slips", pressed);
+        }
+        for (int layer = 1; layer <= 3; layer++) {
+            BlockState cached = placed.setValue(SurfaceBlocks.CACHE, layer);
+            Set<String> allowed = new TreeSet<>(ownItems);
+            allowed.addAll(crateItemsOf(layer));
+            int slips = 0;
+            int units = 0;
+            for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
+                for (ItemStack stack : crateLoot(level, "blocks/salvage_crate", seed, deep, cached)) {
+                    if (!allowed.contains(id(stack))) {
+                        throw helper.assertionException(
+                                "a cache %d salvage crate on seed %d holds %s", layer, seed, id(stack));
+                    }
+                    if (stack.is(ScannerRegistry.SURVEY_SLIP)) {
+                        slips++;
+                    }
+                    if (PartUnits.trackOf(stack).isPresent()) {
+                        units++;
+                        if (PartUnits.tierOf(stack) != layer) {
+                            throw helper.assertionException(
+                                    "a cache %d salvage crate holds a tier %d unit", layer, PartUnits.tierOf(stack));
+                        }
+                    }
+                }
+            }
+            if (units == 0) {
+                throw helper.assertionException("no cache %d salvage crate held its layer's unit", layer);
+            }
+            expectShare(helper, "survey slips in cache " + layer + " salvage crates", slips, sharesOf(layer)[0], 0.04);
+        }
+        helper.succeed();
+    }
+
+    private static int slips(List<ItemStack> loot) {
+        return (int) loot.stream()
+                .filter(stack -> stack.is(ScannerRegistry.SURVEY_SLIP))
+                .count();
+    }
+
+    private static void expectShare(GameTestHelper helper, String what, int count, double share, double tolerance) {
+        double measured = (double) count / CRATE_SEEDS;
+        if (Math.abs(measured - share) > tolerance) {
+            throw helper.assertionException(
+                    "%s: %d in %d rolls (%.3f), expected %.3f +- %.3f",
+                    what, count, CRATE_SEEDS, measured, share, tolerance);
+        }
+    }
+
+    /** A table of ours rolled at {@code origin}: a block table with its block's default state, any other as a chest. */
+    private static List<ItemStack> crateLoot(ServerLevel level, String path, long seed, Vec3 origin) {
+        return crateLoot(level, path, seed, origin, null);
+    }
+
+    /** As {@link #crateLoot(ServerLevel, String, long, Vec3)}, a block table with {@code state} when it is given. */
+    private static List<ItemStack> crateLoot(
+            ServerLevel level, String path, long seed, Vec3 origin, @Nullable BlockState state) {
+        ResourceKey<LootTable> key =
+                ResourceKey.create(Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
+        LootTable table = level.getServer().reloadableRegistries().getLootTable(key);
+        LootParams.Builder builder = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, origin);
+        LootParams params;
+        if (path.startsWith("blocks/")) {
+            var block = BuiltInRegistries.BLOCK.getValue(
+                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path.substring("blocks/".length())));
+            params = builder.withParameter(
+                            LootContextParams.BLOCK_STATE, state == null ? block.defaultBlockState() : state)
+                    .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
+                    .create(LootContextParamSets.BLOCK);
+        } else {
+            params = builder.create(LootContextParamSets.CHEST);
+        }
+        return table.getRandomItems(params, seed).stream()
+                .filter(stack -> !stack.isEmpty())
+                .toList();
+    }
+
     private static List<ItemStack> lockerLoot(ServerLevel level, long seed) {
         ResourceKey<LootTable> key = ResourceKey.create(
                 Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "chests/wreck_locker"));
@@ -390,7 +666,9 @@ public class LootTableDropsTest {
         LootParams params = new LootParams.Builder(level)
                 .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
                 .create(LootContextParamSets.CHEST);
-        return table.getRandomItems(params, seed).stream()
+        // Mixed, not the bare seed: neighbouring seeds' first draws are close, and the locker's cylinder pool is its
+        // first draw (45% of 12000 neighbouring seeds held one against its 30%).
+        return table.getRandomItems(params, HashCommon.mix(seed)).stream()
                 .filter(stack -> !stack.isEmpty())
                 .toList();
     }
@@ -401,6 +679,9 @@ public class LootTableDropsTest {
         ServerLevel level = helper.getLevel();
         List<String> paths = new ArrayList<>(SINGLE_DROP.keySet());
         paths.add("salvage_crate");
+        for (FindKind kind : FindKind.values()) {
+            paths.add(kind.blockId().getPath());
+        }
         for (String path : paths) {
             for (long seed = 1; seed <= 20; seed++) {
                 List<String> bare = names(roll(level, path, seed, null));

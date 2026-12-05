@@ -5,17 +5,14 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceWrites;
-import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.TestLevels;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -147,8 +144,8 @@ public class SurfaceWritesTest {
     @GameTest(maxTicks = 2400)
     public void aGeneratedLayerOneChunkTakesTheFastPathAndMatchesVanilla(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        ServerLevel window = layer(server, "campaign_layer_1");
-        ServerLevel campaign = layer(server, "campaign_sample");
+        ServerLevel window = TestLevels.deepcharter(server, "campaign_layer_1");
+        ServerLevel campaign = TestLevels.deepcharter(server, "campaign_sample");
         // The campaign world's chunk first, with the path off, then the window's with it on, watching only that
         // position: the count is of one chunk position, so another test's worldgen cannot move it. The toggle is
         // flipped only while this test waits on the one chunk.
@@ -208,11 +205,6 @@ public class SurfaceWritesTest {
             }
         }
         helper.succeed();
-    }
-
-    private static ServerLevel layer(MinecraftServer server, String path) {
-        return ClientLight.serverLevel(
-                server, ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", path)));
     }
 
     private static void compare(GameTestHelper helper, ChunkStatus status, int chunkX) {

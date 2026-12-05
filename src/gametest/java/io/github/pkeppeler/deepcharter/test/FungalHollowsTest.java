@@ -26,6 +26,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +66,9 @@ import org.slf4j.LoggerFactory;
  * {@link CampaignTerrainTest}'s, which judges every layer of the band table.
  */
 public class FungalHollowsTest {
+    /** CrateCaveFeature.EDGE, by its formula: how far a crate cave's air keeps from its chunk's sides. */
+    private static final int CRATE_CAVE_EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(FungalHollowsTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 6000;
@@ -127,6 +132,7 @@ public class FungalHollowsTest {
             ServerLevel level = TestLayers.level(helper, LAYER);
             LayerChain.Band band = TestLayers.band(level, LAYER);
             int depth = lining().get("depth").getAsInt();
+            CrateCavePockets pockets = new CrateCavePockets(level);
             int columns = 0;
             int cores = 0;
             for (BlockPos column : columns()) {
@@ -137,30 +143,52 @@ public class FungalHollowsTest {
                         columns++;
                         expect(
                                 helper,
-                                nearOpen(level, pos, depth),
+                                nearOpen(level, pockets, pos, depth),
                                 "a column at %s faces no cavern",
                                 pos.toShortString());
                     } else if (state.is(Blocks.LAVA)) {
                         expect(
                                 helper,
-                                !nearOpen(level, pos, depth + AirFaceLiningFeature.SEAL_MARGIN),
+                                !nearOpen(level, pockets, pos, depth + AirFaceLiningFeature.SEAL_MARGIN),
                                 "the lava at %s lights a cavern",
                                 pos.toShortString());
                     } else if (state.is(LayerBlocks.BASALT_CORE)) {
                         cores++;
                         expect(
                                 helper,
-                                !nearOpen(level, pos, depth),
+                                !nearOpen(level, pockets, pos, depth),
                                 "the core at %s faces a cavern within %s blocks and is not lined",
                                 pos.toShortString(),
                                 depth);
                     }
                 }
             }
-            LOGGER.info("[fungal-hollows] {} columns and {} core blocks in the sample", columns, cores);
+            LOGGER.info(
+                    "[fungal-hollows] {} columns and {} core blocks in the sample, {} crate cave pockets passed over",
+                    columns,
+                    cores,
+                    pockets.caves());
             expect(helper, columns > 0 && cores > 0, "the sample has %s columns and %s core blocks", columns, cores);
             helper.succeed();
         });
+    }
+
+    /**
+     * A crate cave keeps its air {@code CrateCaveFeature.EDGE} blocks from its chunk's sides, past the lining's
+     * depth and its seals' margin, so a neighbour chunk lines the same cells whichever generates first (#1653). EDGE
+     * is private to a worldgen class; this holds it against the lining's shipped depth.
+     */
+    @GameTest
+    public void theCrateCaveEdgeOutreachesTheLining(GameTestHelper helper) {
+        int reach = lining().get("depth").getAsInt() + AirFaceLiningFeature.SEAL_MARGIN;
+        expect(
+                helper,
+                reach <= CRATE_CAVE_EDGE,
+                "the lining reaches %s blocks past an open face, past a crate cave's edge of %s: raise the 1 (the"
+                        + " lining depth) in CrateCaveFeature.EDGE's formula with it",
+                reach,
+                CRATE_CAVE_EDGE);
+        helper.succeed();
     }
 
     /**
@@ -188,8 +216,30 @@ public class FungalHollowsTest {
                     }
                 });
         BlockPos origin = new BlockPos((SAMPLE_CHUNK + 1) << 4, 0, (SAMPLE_CHUNK + 1) << 4);
-        boolean changed = feature.place(counting, level.getChunkSource().getGenerator(), level.getRandom(), origin);
-        expect(helper, !changed, "lining a chunk that is lined already changed it");
+        LayerChain.Band band = TestLayers.band(level, LAYER);
+        // sync-load: the lining below reads this chunk and its neighbours through the level anyway
+        var chunk = level.getChunk(origin);
+        Map<BlockPos, BlockState> before = new TreeMap<>();
+        for (int y = band.minY(); y < band.minY() + band.height(); y++) {
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    BlockPos pos = new BlockPos(origin.getX() + x, y, origin.getZ() + z);
+                    before.put(pos, chunk.getBlockState(pos));
+                }
+            }
+        }
+        feature.place(counting, level.getChunkSource().getGenerator(), level.getRandom(), origin);
+        int reach = feature.depth() + AirFaceLiningFeature.SEAL_MARGIN;
+        CrateCavePockets pockets = new CrateCavePockets(level);
+        // A crate cave (#1653) is cut after the lining, so lining again lines its walls; any other change is a fault.
+        List<String> changed = new ArrayList<>();
+        before.forEach((pos, was) -> {
+            if (chunk.getBlockState(pos) != was && !nearCrateCave(level, pockets, pos, reach) && changed.size() < 8) {
+                changed.add(pos.toShortString());
+            }
+        });
+        expect(helper, changed.isEmpty(), "lining a chunk that is lined already changed it at %s", changed);
+        LOGGER.info("[fungal-hollows] re-lining passed over {} crate cave pockets", pockets.caves());
         expect(
                 helper,
                 blockReads[0] == 0,
@@ -555,15 +605,100 @@ public class FungalHollowsTest {
                 || (state.is(Blocks.LAVA) && state.getFluidState().isSource());
     }
 
-    private static boolean nearOpen(ServerLevel level, BlockPos pos, int depth) {
+    private static boolean nearOpen(ServerLevel level, CrateCavePockets pockets, BlockPos pos, int depth) {
         for (Direction direction : Direction.values()) {
             for (int step = 1; step <= depth; step++) {
-                if (AirFaceLiningFeature.isOpen(state(level, pos.relative(direction, step)))) {
+                BlockPos cell = pos.relative(direction, step);
+                if (AirFaceLiningFeature.isOpen(state(level, cell)) && !pockets.isCrateCave(cell)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /** Whether {@code pos} is within {@code reach} of a crate cave's air, straight along an axis. */
+    private static boolean nearCrateCave(ServerLevel level, CrateCavePockets pockets, BlockPos pos, int reach) {
+        for (Direction direction : Direction.values()) {
+            for (int step = 1; step <= reach; step++) {
+                BlockPos cell = pos.relative(direction, step);
+                if (AirFaceLiningFeature.isOpen(state(level, cell)) && pockets.isCrateCave(cell)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Which open cells are a crate cave's air (#1653): a sealed pocket no bigger than a crate cave, with a deep crate
+     * in it. A crate cave is cut after the lining, by design, so its walls stay plain rock; it is no cavern. Each
+     * pocket is flooded once, and its answer kept for all its cells. A pocket is read only through loaded chunks; one
+     * that reaches an unloaded chunk counts as a cavern.
+     */
+    private static final class CrateCavePockets {
+        /** More open cells than the biggest crate cave holds (9 x 9 x 5): a pocket this big is a cavern. */
+        private static final int CRATE_CAVE_CELLS = 9 * 9 * 5;
+
+        private final ServerLevel level;
+        private final Map<BlockPos, Boolean> known = new HashMap<>();
+        private int caves;
+
+        CrateCavePockets(ServerLevel level) {
+            this.level = level;
+        }
+
+        /** How many crate cave pockets were met. */
+        int caves() {
+            return caves;
+        }
+
+        boolean isCrateCave(BlockPos pos) {
+            Boolean answer = known.get(pos);
+            if (answer != null) {
+                return answer;
+            }
+            Set<BlockPos> seen = new HashSet<>();
+            boolean cave = flood(pos.immutable(), seen);
+            if (cave) {
+                caves++;
+            }
+            for (BlockPos cell : seen) {
+                known.put(cell, cave);
+            }
+            return cave;
+        }
+
+        /** Floods the pocket from {@code start} into {@code seen}: whether it is a crate cave's. */
+        private boolean flood(BlockPos start, Set<BlockPos> seen) {
+            List<BlockPos> next = new ArrayList<>(List.of(start));
+            seen.add(start);
+            boolean crate = false;
+            while (!next.isEmpty()) {
+                BlockPos at = next.removeLast();
+                for (Direction direction : Direction.values()) {
+                    BlockPos side = at.relative(direction);
+                    if (seen.contains(side)) {
+                        continue;
+                    }
+                    var chunk = level.getChunkSource().getChunkNow(side.getX() >> 4, side.getZ() >> 4);
+                    if (chunk == null) {
+                        return false;
+                    }
+                    BlockState state = chunk.getBlockState(side);
+                    if (state.is(LayerBlocks.CAVE_CRATE)) {
+                        crate = true;
+                    } else if (AirFaceLiningFeature.isOpen(state)) {
+                        seen.add(side);
+                        if (seen.size() > CRATE_CAVE_CELLS) {
+                            return false;
+                        }
+                        next.add(side);
+                    }
+                }
+            }
+            return crate;
+        }
     }
 
     /** One column in three each way of the sample: enough cells for the shape, few enough reads for one tick. */

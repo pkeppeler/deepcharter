@@ -544,7 +544,8 @@ public class FuelPumpTest {
         try {
             pod.setFuel(60f);
             expectEqual(helper, "stock litres", 6f, litres(pod));
-            if (!ReserveTank.install(pod)) {
+            ReserveTank.install(pod);
+            if (!ReserveTank.isInstalled(pod)) {
                 throw failure(helper, "a reserve tank should install into a pod without one");
             }
             expectEqual(
@@ -557,9 +558,8 @@ public class FuelPumpTest {
             if (TUNING.reserveLitres() != 25f) {
                 throw failure(helper, "the reserve adds 25 litres, not %s", TUNING.reserveLitres());
             }
-            if (ReserveTank.install(pod)) {
-                throw failure(helper, "a pod takes one reserve tank");
-            }
+            ReserveTank.install(pod);
+            expectEqual(helper, "a pod takes one reserve tank: litres after a second install", 6f, litres(pod));
             expectEqual(
                     helper,
                     "tank litres after a second install",

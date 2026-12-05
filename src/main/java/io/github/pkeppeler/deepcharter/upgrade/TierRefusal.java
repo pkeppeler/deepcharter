@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
     /** The rules, in the order {@link #of} checks them. */
     public enum Kind {
-        /** Tier 1 is a crafted unit, not sold (SPEC section 7, ADR 0053). */
+        /** Tier 1 of a {@link ComponentTrack#crafted} track is a crafted unit, not sold (SPEC section 7, ADR 0053). */
         CRAFTED,
         /** The pod has the charter's part of this tier or a better one. */
         NOT_AN_UPGRADE,
@@ -41,7 +41,7 @@ public record TierRefusal(Kind kind, ComponentTrack track, int tier, int cap) {
     public static Optional<TierRefusal> of(ComponentTrack track, int tier, int held, int cap) {
         track.requirePartTier(tier);
         Kind kind;
-        if (tier == 1) {
+        if (tier < track.firstSoldTier()) {
             kind = Kind.CRAFTED;
         } else if (held >= tier) {
             kind = Kind.NOT_AN_UPGRADE;

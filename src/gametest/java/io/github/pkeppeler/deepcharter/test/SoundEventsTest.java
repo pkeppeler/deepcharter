@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonElement;
@@ -7,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.DreadLevel;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import io.github.pkeppeler.deepcharter.sound.phonograph.Recording;
 import java.io.IOException;
@@ -55,6 +57,11 @@ public class SoundEventsTest {
             "continuity.laugh",
             "continuity.needle",
             "continuity.lamp_out",
+            "creature.tally_click",
+            "creature.tally_clamp",
+            "creature.tally_break",
+            "creature.tally_take",
+            "creature.retained_dread",
             "pod.engine_idle",
             "pod.engine_drive",
             "pod.engine_drill_side",
@@ -190,6 +197,8 @@ public class SoundEventsTest {
      * The drone beds, the Lamp Hymn (#249), the cave-in (#1293), the wax cylinders' recordings (#864, made by tools/sounds/first_sounds.py) and the ambience's
      * fragments (#866, tools/sounds/ambience.py) and the two variants of "Au clair de la lune" (#861, {@code song.*}, made by first_sounds.py) and the Continuity Event's laugh, needle and lamp (#1337, {@code continuity.*}) are ours alone: the original game has nothing to map them to.
      * So is the chord of a machine coming online (#1267), the one terminal sound with no original.
+     * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a
+     * grip.
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -200,6 +209,8 @@ public class SoundEventsTest {
                 || path.startsWith("song.")
                 || path.startsWith("ambience.")
                 || path.equals("terminal.online")
+                || path.equals("creature.tally_take")
+                || path.equals("creature.retained_dread")
                 || path.startsWith("continuity.");
     }
 
@@ -407,5 +418,81 @@ public class SoundEventsTest {
             }
         }
         return ids;
+    }
+
+    // The Retained's dread bed's level and the drone's duck (#1450), tick by tick on the shipped tuning. Pure
+    // arithmetic, kept in this sound class because the server shards have no room for a class of its own (#1574).
+    // DreadBedClientTest plays them in the real client.
+    private static final SoundTuning DREAD_TUNING = SoundTuning.DEFAULT;
+    private static final float DREAD_EPSILON = 1e-4f;
+
+    /** A grip raises the bed to full within its fade-in, and letting go brings it to silence within its fade-out. */
+    @GameTest
+    public void aGripRaisesTheBedAndLettingGoSilencesIt(GameTestHelper helper) {
+        float level = 0f;
+        int held = 0;
+        for (int t = 0; t < DREAD_TUNING.dreadFadeInTicks(); t++) {
+            level = DreadLevel.next(DREAD_TUNING, level, ++held);
+        }
+        expect(helper, dreadNear(level, 1f), "the bed at %s after its fade-in, expected full", level);
+        for (int t = 0; t < DREAD_TUNING.dreadFadeOutTicks(); t++) {
+            level = DreadLevel.next(DREAD_TUNING, level, 0);
+        }
+        expect(helper, dreadNear(level, 0f), "the bed at %s after its fade-out, expected silent", level);
+        helper.succeed();
+    }
+
+    /**
+     * A long grip settles the bed to its settle level, not to silence, and a new grip after it is let go rises to full
+     * again: the settle belongs to one grip.
+     */
+    @GameTest
+    public void aLongGripSettlesTheBedAndANewGripRisesToFull(GameTestHelper helper) {
+        float level = 0f;
+        int held = 0;
+        int settled = DREAD_TUNING.dreadSettleTicks() + DREAD_TUNING.dreadFadeOutTicks();
+        for (int t = 0; t < settled; t++) {
+            level = DreadLevel.next(DREAD_TUNING, level, ++held);
+        }
+        expect(
+                helper,
+                dreadNear(level, DREAD_TUNING.dreadSettleLevel()),
+                "the bed at %s after %s ticks of one grip, expected settled at %s",
+                level,
+                settled,
+                DREAD_TUNING.dreadSettleLevel());
+        level = DreadLevel.next(DREAD_TUNING, level, 0);
+        held = 0;
+        for (int t = 0; t < DREAD_TUNING.dreadFadeInTicks(); t++) {
+            level = DreadLevel.next(DREAD_TUNING, level, ++held);
+        }
+        expect(helper, dreadNear(level, 1f), "a new grip raised the bed to %s, expected full", level);
+        helper.succeed();
+    }
+
+    /**
+     * The drone keeps its duck share under a full bed heard at full, all of itself with no bed, and all of itself when
+     * the player hears none of the bed (Hostile Creatures or master at 0), so it never dips with no cause.
+     */
+    @GameTest
+    public void theDroneDucksOnlyAsMuchAsTheBedIsHeard(GameTestHelper helper) {
+        float duck = DREAD_TUNING.droneDuck();
+        float full = DreadLevel.droneGain(DREAD_TUNING, 1f, 1f);
+        expect(helper, dreadNear(full, duck), "the drone keeps %s under a full bed, expected %s", full, duck);
+        float none = DreadLevel.droneGain(DREAD_TUNING, 0f, 1f);
+        expect(helper, dreadNear(none, 1f), "the drone keeps %s with no bed, expected all of it", none);
+        float muted = DreadLevel.droneGain(DREAD_TUNING, 1f, 0f);
+        expect(helper, dreadNear(muted, 1f), "the drone keeps %s under a muted bed, expected all of it", muted);
+        float half = DreadLevel.droneGain(DREAD_TUNING, 1f, 0.5f);
+        expect(
+                helper,
+                dreadNear(half, 1f - (1f - duck) / 2),
+                "the drone keeps %s under a bed heard at half, expected half the duck",
+                half);
+        helper.succeed();
+    }
+
+    private static boolean dreadNear(float a, float b) {
+        return Math.abs(a - b) < DREAD_EPSILON;
     }
 }

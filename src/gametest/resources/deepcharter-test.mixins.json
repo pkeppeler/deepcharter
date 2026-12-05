@@ -11,6 +11,7 @@
     "ChunkTaskPriorityQueueAccess",
     "ForceSendProbeMixin",
     "GameTestBatchFactoryMixin",
+    "GameTestHelperBoundsMixin",
     "GameTestInfoMixin",
     "GameTestTickerMixin",
     "LightEngineGateMixin",

@@ -187,7 +187,7 @@ public class ColonyPhonographTest {
             pinned(level, 30 * period + midnight, () -> {
                 expect(
                         helper,
-                        !ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
+                        !autoPlays(level, phonograph, roll(true)),
                         "it started with nobody to hear it: %s",
                         level.players().stream()
                                 .map(p -> p.getName().getString() + "@" + p.position())
@@ -199,63 +199,57 @@ public class ColonyPhonographTest {
             });
             visitor.teleportTo(level, outsideTheRoomWithinEarshot(pos), 0f, 0f);
             pinned(level, 31 * period + midnight, () -> {
-                expect(helper, !ColonyPhonograph.autoPlay(level, phonograph, roll(false)), "a failed roll started it");
+                expect(helper, !autoPlays(level, phonograph, roll(false)), "a failed roll started it");
                 expect(helper, !phonograph.isPlaying(), "a failed roll left it playing");
-                expect(
-                        helper,
-                        ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
-                        "a won roll at night did not start it");
+                expect(helper, autoPlays(level, phonograph, roll(true)), "a won roll at night did not start it");
                 expect(
                         helper,
                         phonograph.isPlaying() && phonograph.listenerCount() == 1,
                         "it is not playing to the visitor");
                 phonograph.stop();
-                expect(
-                        helper,
-                        !ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
-                        "it started a second time on the same night");
+                expect(helper, !autoPlays(level, phonograph, roll(true)), "it started a second time on the same night");
             });
             pinned(level, 32 * period + midnight, () -> {
+                expect(helper, autoPlays(level, phonograph, roll(true)), "the next night did not start it");
+                // A start over the playback would move the rack on to the next recording.
+                Optional<Recording> going = phonograph.playing();
+                ColonyPhonograph.autoPlay(level, phonograph, roll(true));
                 expect(
                         helper,
-                        ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
-                        "the next night did not start it");
-                expect(
-                        helper,
-                        !ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
-                        "it started on top of a playback that was going");
+                        phonograph.playing().equals(going),
+                        "it started on top of a playback that was going: %s, then %s",
+                        going,
+                        phonograph.playing());
                 phonograph.stop();
             });
             pinned(level, 33 * period, () -> {
-                expect(helper, !ColonyPhonograph.autoPlay(level, phonograph, roll(true)), "it started by day");
+                expect(helper, !autoPlays(level, phonograph, roll(true)), "it started by day");
                 expect(helper, !phonograph.isPlaying(), "it plays by day");
             });
             long edge = midnight + ColonyTuning.DEFAULT.phonographNightHalfWidth();
             pinned(
                     level,
                     34 * period + edge + 1,
-                    () -> expect(
-                            helper,
-                            !ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
-                            "it started just past the night"));
+                    () -> expect(helper, !autoPlays(level, phonograph, roll(true)), "it started just past the night"));
             pinned(level, 35 * period + edge, () -> {
-                expect(
-                        helper,
-                        ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
-                        "it did not start at the night's last tick");
+                expect(helper, autoPlays(level, phonograph, roll(true)), "it did not start at the night's last tick");
                 phonograph.stop();
             });
             // Someone in the room keeps it quiet.
             visitor.teleportTo(level, Vec3.atBottomCenterOf(pos), 0f, 0f);
             pinned(level, 36 * period + midnight, () -> {
-                expect(
-                        helper,
-                        !ColonyPhonograph.autoPlay(level, phonograph, roll(true)),
-                        "it started with a player in the room");
+                expect(helper, !autoPlays(level, phonograph, roll(true)), "it started with a player in the room");
                 expect(helper, !phonograph.isPlaying(), "it plays with a player in the room");
             });
             helper.succeed();
         });
+    }
+
+    /** One auto-play check; whether it started the phonograph, read from the block as a listener hears it. */
+    private static boolean autoPlays(ServerLevel level, PhonographBlockEntity phonograph, RandomSource random) {
+        boolean wasPlaying = phonograph.isPlaying();
+        ColonyPhonograph.autoPlay(level, phonograph, random);
+        return !wasPlaying && phonograph.isPlaying();
     }
 
     /** More than the quiet radius from the phonograph and less than its range: outside the room, inside earshot. */

@@ -85,12 +85,13 @@ Moloch's, drawn to the dark. Built ([ADR 0046](adr/0046-the-retained-are-a-monst
 - **Pod:** clings to a dark pod and drains fuel down to 5 per cent until it is killed.
 - **On foot** (built, [#916](https://github.com/pkeppeler/deepcharter/issues/916), [mechanics.md](design/mechanics.md#the-retained-on-foot-916-a)): comes to a person in the dark (no light in either hand and block light under 3 where they stand; later, a suit lamp that is off). It clings, slows them to a crawl as if they carried ore, and drains hunger down to a floor until struck off. It never deals damage.
 - **Counters:** lights (pod) and a light in hand (on foot) keep one away, but never free a pod or person already held. The cutter or any blow ends a grip.
+- **Heard while it holds** (built, [#1450](https://github.com/pkeppeler/deepcharter/issues/1450), [ADR 0109](adr/0109-a-retaineds-grip-plays-a-dread-bed-to-those-held-and-ducks-the-drone-through-one-mixin.md)): a low dread bed rises and the layer's drone sinks under it, for everyone aboard the held pod or the person held, one bed however many hold on. It settles to half after 30 seconds of one grip, and fades when the grip ends; a light does not end it, since a light frees no one.
 
 #### Tallies
 
 Moloch's: brass Company counting drones from the Boom. They ride the Conduit's casing wherever it runs and click over ore.
 
-- **Sensed:** clicking; an echo as ore; a small amber eye.
+- **Sensed:** clicking; an echo as ore; a small amber eye. Its take has its own cue ([#1450](https://github.com/pkeppeler/deepcharter/issues/1450)): a counter ticks over, a receipt is stamped, a small bell rings, at the hatch or the pack, and anyone near hears it.
 - **Pod:** one that trails a pod for about 30 seconds clamps to the cargo hatch and takes an ore as a "quality sample". The cutter bites it there.
 - **On foot:** takes an ore you carry. One blow breaks it. A light in hand keeps one off, but doesn't free a person it has already clamped.
 - **Act 3:** a Tally that sees an unauthorised pod calls the Recovery units. In act 3 the Conduit, your landmark all game, is watched.
@@ -338,7 +339,7 @@ SPEC section 10's rule stays: hazards never delete player-built blocks. Creature
 
 ### The shell
 
-A creature can break only what it can reach. A block is **exposed** when it touches open space a creature can reach from outside; the outer layer of a building is its **shell**. Unrated blocks inside a closed, rated shell are safe, so decoration and colony materials inside are fine. A gap in the shell, or an open door, exposes everything behind it. Doors count as shell when closed and rated.
+A creature can break only what it can reach. A block is **exposed** when it touches open space a creature can reach from outside: a pocket of air too big to be a room (more than 32 blocks along any way, or more than 4,096 blocks of air), or one that runs off into the unknown ([ADR 0135](adr/0135-a-shell-is-exposed-where-it-faces-a-pocket-of-open-air-too-big-to-be-a-room.md)). The outer layer of a building is its **shell**. Unrated blocks inside a closed, rated shell are safe, so decoration and colony materials inside are fine. A gap in the shell, or an open door, exposes everything behind it. Doors count as shell when closed and rated.
 
 Terminals and pads are never broken (principle 8). Pods and wrecks are never touched while nobody is near.
 

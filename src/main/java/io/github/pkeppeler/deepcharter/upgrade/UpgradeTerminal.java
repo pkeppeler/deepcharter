@@ -99,7 +99,8 @@ public final class UpgradeTerminal {
             case Parked.Ours ours -> pod = ours.pod();
         }
         if (!pod.chassis().takes(track)) {
-            return Optional.of(UpgradeRefusal.TUG_TANK_ONLY.message());
+            return Optional.of((pod.chassis().isTug() ? UpgradeRefusal.TUG_TANK_ONLY : UpgradeRefusal.NO_NAVIGATOR_SEAT)
+                    .message());
         }
         if (PodComponents.registration(pod).isEmpty()) {
             // A part there would be void, and the refill would make the purchase a repair.
@@ -154,8 +155,10 @@ public final class UpgradeTerminal {
                     SOUNDER,
                     BRACE,
                     HEAT_SHIELD,
+                    COOLANT,
                     CONSOLE,
-                    LOCATOR -> {}
+                    LOCATOR,
+                    LISTENER -> {}
         }
     }
 
@@ -193,7 +196,11 @@ public final class UpgradeTerminal {
                         .orElse("");
                 yield new UpgradeView(
                         Optional.of(new UpgradeView.Pod(
-                                serial, pod.chassis().tierCap(), pod.chassis().isTug(), slots)),
+                                serial,
+                                pod.chassis().tierCap(),
+                                pod.chassis().isTug(),
+                                pod.chassis().hasNavigatorSeat(),
+                                slots)),
                         false);
             }
         };

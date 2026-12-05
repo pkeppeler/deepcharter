@@ -92,12 +92,10 @@ public final class PodFuelItems {
         return fuel == null ? 0f : fuel.soot();
     }
 
-    /** Logs an ERROR for each of {@code fuelItems} with no litres entry, and returns those items: they are not fuel. */
-    public static List<Item> checkLitresFor(Collection<Item> fuelItems) {
-        List<Item> missing = new ArrayList<>();
+    /** Logs an ERROR for each of {@code fuelItems} with no litres entry: they are not fuel. */
+    public static void checkLitresFor(Collection<Item> fuelItems) {
         for (Item item : fuelItems) {
             if (!table.containsKey(item)) {
-                missing.add(item);
                 Identifier id = BuiltInRegistries.ITEM.getKey(item);
                 DeepCharter.LOGGER.error(
                         "Item {} is in the #{} tag but has no litres entry, so it is not pod fuel: add data/{}/{}/{}.json",
@@ -108,7 +106,6 @@ public final class PodFuelItems {
                         id.getPath());
             }
         }
-        return missing;
     }
 
     private static void checkTableCoversTag() {

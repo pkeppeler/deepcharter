@@ -322,9 +322,9 @@ final class TestSiteTable {
 
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
-        claim("OreHostTest", 1, 7399, 7408, 3007, 3009);
-        claim("OreHostTest", 2, 7399, 7408, 3015, 3017);
-        claim("OreHostTest", 3, 7399, 7408, 3023, 3025);
+        claim("OreHostTest", 1, 7399, 7412, 3007, 3009);
+        claim("OreHostTest", 2, 7399, 7412, 3015, 3017);
+        claim("OreHostTest", 3, 7399, 7412, 3023, 3025);
         claim("OreHostTest", 1, 7024, 7135, 7040, 7135);
 
         claim("OrePlacementTest", 1, 7088, 7103, 2992, 3007);
@@ -356,6 +356,7 @@ final class TestSiteTable {
 
         claim("OutpostSettlingTest", 1, 9291, 9309, 9491, 9509);
         row("OutpostSettlingTest", 1, 9649, 9679, 64, 10, 9585, 9615);
+        row("OutpostSettlingTest", 1, 10865, 10895, 64, 4, 9585, 9615);
 
         row("OutpostTest", 1, 7991, 8009, 100, 4, 7191, 7209);
         claim("OutpostTest", 1, 8331, 8349, 7191, 7209);
@@ -377,6 +378,7 @@ final class TestSiteTable {
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);
 
         claim("PodCoatTest", 1, 1898, 1902, 1898, 1902);
+        row("PodCoolantTest", 1, 47995, 48006, 48, 2, 48411, 48421);
         claim("PodCoatTest", 2, 1898, 1902, 1898, 1902);
 
         claim("PodBraceTest", 1, 4095, 4105, 3795, 3805);
@@ -393,6 +395,8 @@ final class TestSiteTable {
         claim("PodDrillTest", 1, 3059, 3070, 2995, 3005);
         claim("PodDrillTest", 1, 3379, 3390, 2995, 3005);
         claim("PodDrillTest", 1, 3443, 3454, 2995, 3005);
+        claim("PodDrillTest", 1, 3419, 3430, 2995, 3005);
+        claim("PodDrillTest", 1, 3459, 3470, 2995, 3005);
         row("PodDrillTest", 1, 3635, 3646, 64, 5, 2995, 3005);
         row("PodDrillTest", 1, 4019, 4030, 64, 3, 2995, 3005);
         claim("PodDrillTest", 1, 3509, 3515, 2997, 3003);
@@ -444,6 +448,12 @@ final class TestSiteTable {
         row("PodLiningDrillTest", 1, 3695, 3706, 64, 4, 3295, 3305);
 
         row("PodNearLethalLandingTest", 1, 22000, 22014, 64, 6, 22000, 22008);
+
+        // The Drifter arenas from slot 16 (DrifterArenas.slot).
+        claim("PodListeningTest", 0, 9216, 9232, 10240, 10256);
+        claim("PodListeningTest", 0, 9216, 9232, 10304, 10320);
+        claim("PodListeningTest", 0, 9216, 9232, 10368, 10384);
+        claim("PodListeningTest", 0, 9216, 9232, 10432, 10448);
 
         row("PodSonarTest", 1, 6973, 7027, 64, 19, 6973, 7027);
         claim("PodSonarTest", 1, 8189, 8243, 6973, 7027);
@@ -645,6 +655,7 @@ final class TestSiteTable {
         exempt("PencilPathsTest", spawn);
         exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
+        exempt("ServiceApronTest", spawn);
         String structure =
                 "stages at its own GameTest structure, which the runner places at a different spot of the world per run";
         exempt("FlueScrapeTest", structure);

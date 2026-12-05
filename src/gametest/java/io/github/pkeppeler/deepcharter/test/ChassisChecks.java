@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -470,8 +471,8 @@ final class ChassisChecks {
                 level.setBlock(
                         new BlockPos(x + offsets[i], FLOOR - 1, Z + 3 + 2 * i), Blocks.LAVA.defaultBlockState(), 3);
             }
-            ScanSlice slice =
-                    ScanSlice.scan(level, pod).orElseThrow(() -> failure(helper, "the pod has a working scanner"));
+            ScanSlice slice = ScanSlice.scan(level, pod, Set.of())
+                    .orElseThrow(() -> failure(helper, "the pod has a working scanner"));
             for (int i = 0; i < offsets.length; i++) {
                 Cell got = slice.cell(3 + 2 * i, -1);
                 expect(

@@ -48,6 +48,7 @@ hint.deepcharter.beyond_every_drill
 hint.deepcharter.beyond_drill
 hint.deepcharter.too_hard_by_hand
 hint.deepcharter.pod_drill_only
+deepcharter.find.lost_hold_full  @item.deepcharter.fossil_hind_limb
 deepcharter.ore.company_rock_cutter_hot
 deepcharter.ore.company_rock_refused
 deepcharter.ore.gas_blast  180
@@ -178,8 +179,10 @@ message.deepcharter.outpost.overlaps
 message.deepcharter.outpost.unreadable
 
 # Part fitting
-message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator
+message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator | 6
 message.deepcharter.upgrade.fitting.refusal.*  @item.deepcharter.part_locator
+message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
+message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3
 
 # Terminals: their refusals, and the lines their actions send
 deepcharter.terminal.refusal.*
@@ -223,6 +226,8 @@ message.deepcharter.suit.tracks_unreadable
 message.deepcharter.suit.unknown_track
 message.deepcharter.fuel.bad_amount
 message.deepcharter.fuel.cannot_pay  180
+message.deepcharter.fuel.coolant_full
+message.deepcharter.fuel.no_coolant_system
 message.deepcharter.fuel.no_pod
 message.deepcharter.fuel.no_room  90
 message.deepcharter.fuel.tank_full
@@ -240,5 +245,11 @@ deepcharter.market.order_completed  @deepcharter.market.work_order.founders_hand
 deepcharter.market.order_delivered  64 | @item.deepcharter.einsteinium | 64
 deepcharter.market.pressed  64 | 999
 deepcharter.market.sold  9999 | 999999
+deepcharter.market.sold_finds  9999 | 99 | 999999
+deepcharter.market.sold_finds_skipped  9999 | 99 | 999999 | 3
 deepcharter.market.sold_skipped  9999 | 999999 | 3
 deepcharter.market.withdrawn  64 | @item.deepcharter.einsteinium
+# Survey slips (#1653)
+deepcharter.scanner.survey_slip.full  16
+deepcharter.scanner.survey_slip.none  64
+deepcharter.scanner.survey_slip.unreadable

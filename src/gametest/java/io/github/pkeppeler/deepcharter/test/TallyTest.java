@@ -11,6 +11,8 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Tallies;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.creature.TallyTuning;
+import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -22,7 +24,9 @@ import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TallyTimings;
@@ -37,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -45,10 +50,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -64,10 +72,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for #917, the Tallies. A pod or a person who holds ore draws one; one that trails for about 30 s clamps to the cargo hatch
- * or the pack and takes one ore; the cutter breaks it on the hatch and one blow breaks it on foot; it drops nothing and breaks no block; a
- * scanner reads it as ore. The numbers the tuning rests on are logged as {@code [tally]} lines and go in {@code docs/design/mechanics.md}; the
- * pacing that follows from them is {@code TallyEconomyTest}. Each test builds a closed arena in a far chunk of the test world.
+ * Server GameTests for #917, the Tallies. A pod or a person who holds ore draws one; one that trails for about 30 s
+ * clamps to the cargo hatch or the pack and takes one ore, with a cue of its own that the person robbed hears beside
+ * them (#1450, on both paths, and never from a Tally that took nothing); the cutter breaks it on the hatch and one blow
+ * breaks it on foot; it drops nothing and breaks no block; a scanner reads it as ore. The numbers the tuning rests on
+ * are logged as {@code [tally]} lines and go in {@code docs/design/mechanics.md}; the pacing that follows from them is
+ * {@code TallyEconomyTest}. Each test builds a closed arena in a far chunk of the test world.
  */
 public class TallyTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(TallyTest.class);
@@ -107,6 +117,13 @@ public class TallyTest {
     private static final String BITTEN_KEY = "creature.deepcharter.tally_bitten";
     private static final String BROKEN_KEY = "creature.deepcharter.tally_broken";
     private static final String SAMPLE_KEY = "creature.deepcharter.tally_sample";
+    private static final Identifier TAKE_CUE =
+            DeepSound.CREATURE_TALLY_TAKE.event().location();
+    /**
+     * (#1450) How far from the person robbed the take is heard to play: the hatch is beside the pod, the pack at their
+     * back.
+     */
+    private static final double TAKE_REACH = 3;
 
     /** A closed arena with a Tally at its west end, and either a pod with a pilot at its east end or a person on foot there. */
     private record Arena(
@@ -145,10 +162,12 @@ public class TallyTest {
                     origin.east(podRide ? HALF - 1 : -HALF + 1).north(podRide ? 0 : 3)));
             level.addFreshEntity(pod);
             if (podRide) {
+                // A find (#1659) is not ore, and a Tally leaves it.
+                pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.CLAIM_LANTERN));
                 // The dear ore goes in first: the sample is the cheapest, not the oldest.
                 pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
-                    if (!pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM))) {
+                    if (!HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM))) {
                         throw failure(helper, "the bay took no ore number %s", i);
                     }
                 }
@@ -158,6 +177,7 @@ public class TallyTest {
                 }
             } else {
                 holder.teleportTo(level, Vec3.atBottomCenterOf(origin.east(HALF - 1)), 90f, 0f);
+                holder.player().getInventory().add(FindRegistry.stack(Find.CLAIM_LANTERN));
                 holder.player().getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
                     holder.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
@@ -198,11 +218,42 @@ public class TallyTest {
                     .count();
         }
 
+        /** The finds the hold or the pack holds (#1659): a Tally takes ore only. */
+        int finds() {
+            return podRide
+                    ? pod.cargo().finds().size()
+                    : holder.player().getInventory().countItem(FindRegistry.item(Find.CLAIM_LANTERN));
+        }
+
         /** The dear ore the person or the bay holds: a skim never takes it. */
         int dear() {
             return podRide
                     ? pod.cargo().count(OreType.GOLDIUM)
                     : holder.player().getInventory().countItem(OreRegistry.item(OreType.GOLDIUM));
+        }
+
+        /**
+         * (#1450) Where the take's cue played, each time the holder heard it in this arena (a sound packet at a place).
+         */
+        List<Vec3> takeCues() {
+            AABB box = new AABB(origin).inflate(HALF + 2);
+            return holder.soundsHeardAtPlaces().stream()
+                    .filter(sound -> sound.id().equals(TAKE_CUE) && box.contains(sound.at()))
+                    .map(MockPlayer.PlacedSound::at)
+                    .toList();
+        }
+
+        /** (#1450) The person robbed heard the take's cue once, played beside them, at the hatch or the pack. */
+        void expectOneTakeCue(GameTestHelper helper) {
+            List<Vec3> cues = takeCues();
+            if (cues.size() != 1 || cues.getFirst().distanceTo(holder.player().position()) > TAKE_REACH) {
+                throw failure(
+                        helper,
+                        "the person robbed should hear the take's cue once, within %s blocks of them at %s; heard it at %s",
+                        TAKE_REACH,
+                        holder.player().position(),
+                        cues);
+            }
         }
 
         int droppedItems() {
@@ -264,12 +315,13 @@ public class TallyTest {
                 LOGGER.info(
                         "[tally] pod: the sample was taken and the Tally gone {} ticks after the clamp",
                         goneAt[0] - clampedAt[0]);
-                if (arena.ore() != ORES - 1 || arena.dear() != 1) {
+                if (arena.ore() != ORES - 1 || arena.dear() != 1 || arena.finds() != 1) {
                     throw failure(
                             helper,
-                            "the bay holds %s cheap and %s dear ore after the skim, not %s and 1",
+                            "the bay holds %s cheap and %s dear ore and %s finds after the skim, not %s, 1 and 1",
                             arena.ore(),
                             arena.dear(),
+                            arena.finds(),
                             ORES - 1);
                 }
                 if (arena.pod.hull() != hull[0]) {
@@ -290,6 +342,7 @@ public class TallyTest {
                             "the pilot was not told once each of the approach, the clamp and the sample: %s",
                             arena.holder.actionBarMessages());
                 }
+                arena.expectOneTakeCue(helper);
                 arena.clear();
                 helper.succeed();
             } else if (arena.age(helper) - clampedAt[0] > SAMPLE_BUDGET_TICKS) {
@@ -355,6 +408,9 @@ public class TallyTest {
                 if (arena.droppedItems() != 0) {
                     throw failure(helper, "the broken Tally dropped %s items", arena.droppedItems());
                 }
+                if (!arena.takeCues().isEmpty()) {
+                    throw failure(helper, "a Tally that took nothing played the take's cue: %s", arena.takeCues());
+                }
                 if (arena.told(BITTEN_KEY) != 1 || arena.told(BROKEN_KEY) != 1) {
                     // The mock pilot's lines reach it a tick after the server sends them: look again next tick.
                     if (arena.age(helper) - brokeAt[0] < 4) {
@@ -413,12 +469,13 @@ public class TallyTest {
                 LOGGER.info(
                         "[tally] foot: the sample was taken {} ticks after the clamp",
                         arena.age(helper) - clampedAt[0]);
-                if (arena.ore() != ORES - 1 || arena.dear() != 1) {
+                if (arena.ore() != ORES - 1 || arena.dear() != 1 || arena.finds() != 1) {
                     throw failure(
                             helper,
-                            "the person carries %s cheap and %s dear ore after the skim, not %s and 1",
+                            "the person carries %s cheap and %s dear ore and %s finds after the skim, not %s, 1 and 1",
                             arena.ore(),
                             arena.dear(),
+                            arena.finds(),
                             ORES - 1);
                 }
                 if (arena.holder.player().getHealth() != arena.holder.player().getMaxHealth()) {
@@ -433,6 +490,7 @@ public class TallyTest {
                             "the person was not told once each of the clamp and the sample: %s",
                             arena.holder.actionBarMessages());
                 }
+                arena.expectOneTakeCue(helper);
                 arena.clear();
                 helper.succeed();
             } else if (arena.age(helper) - clampedAt[0] > SAMPLE_BUDGET_TICKS) {
@@ -585,6 +643,15 @@ public class TallyTest {
         FarChunks.awaitEntityTicking(helper, level, origin, () -> made[0] = Arena.build(helper, level, origin, true));
     }
 
+    /** One check of {@code mark}; the Tally it sent, read from the level. */
+    private static Optional<Tally> checkMark(ServerLevel level, Entity mark, double chance, RandomSource random) {
+        List<Tally> before = new ArrayList<>(level.getEntities(CreatureRegistry.TALLY, tally -> true));
+        Tallies.checkMark(level, mark, chance, random);
+        return level.getEntities(CreatureRegistry.TALLY, tally -> !before.contains(tally)).stream()
+                .findFirst()
+                .map(tally -> tally);
+    }
+
     private static void lightFlare(ServerLevel level, BlockPos pos, long burnsOutAt) {
         // room-carver: a flare block in this test's own arena
         level.setBlock(pos, RepairRegistry.FLARE_LIGHT.defaultBlockState(), 3);
@@ -691,7 +758,7 @@ public class TallyTest {
             }
             // Only the chunk the test forces ticks, and a place may fall in a neighbour: the check looks again, as the
             // next one would.
-            Optional<Tally> sent = Tallies.checkMark(level, pod[0], 1.0, level.getRandom());
+            Optional<Tally> sent = checkMark(level, pod[0], 1.0, level.getRandom());
             if (sent.isEmpty()) {
                 if (++attempts[0] > SEND_ATTEMPT_TICKS) {
                     throw failure(helper, "%s checks that passed in open dark air sent no Tally", SEND_ATTEMPT_TICKS);
@@ -707,7 +774,7 @@ public class TallyTest {
                         TUNING.spawnMinBlocks(),
                         TUNING.spawnMaxBlocks());
             }
-            if (Tallies.checkMark(level, pod[0], 1.0, level.getRandom()).isPresent()) {
+            if (checkMark(level, pod[0], 1.0, level.getRandom()).isPresent()) {
                 throw failure(helper, "a second Tally was sent to a mark that has one near");
             }
             sent.get().discard();
@@ -718,7 +785,7 @@ public class TallyTest {
             PodEntity made = TestEntities.create(PodRegistry.POD, level);
             made.setPos(Vec3.atBottomCenterOf(origin.above(40)));
             level.addFreshEntity(made);
-            if (Tallies.checkMark(level, made, 0.0, level.getRandom()).isPresent()) {
+            if (checkMark(level, made, 0.0, level.getRandom()).isPresent()) {
                 throw failure(helper, "a check with no chance sent a Tally");
             }
             pod[0] = made;
@@ -765,7 +832,8 @@ public class TallyTest {
             tally.setNoAi(true);
             tally.setPos(Vec3.atBottomCenterOf(at.east(2)));
             level.addFreshEntity(tally);
-            ScanSlice with = ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE);
+            ScanSlice with =
+                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
             if (!(with.cell(2, 0) instanceof ScanSlice.Cell.Ore)) {
                 throw failure(helper, "the Tally's cell reads as %s, not ore", with.cell(2, 0));
             }
@@ -773,7 +841,8 @@ public class TallyTest {
                 throw failure(helper, "the cell beside the Tally reads as %s, not air", with.cell(3, 0));
             }
             tally.discard();
-            ScanSlice without = ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE);
+            ScanSlice without =
+                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
             if (!(without.cell(2, 0) instanceof ScanSlice.Cell.Air)) {
                 throw failure(helper, "with no Tally the cell reads as %s, not air", without.cell(2, 0));
             }

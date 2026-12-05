@@ -18,6 +18,8 @@ public enum UpgradeRefusal {
     NOT_REGISTERED,
     /** The pod is a rescue tug, which takes a fuel tank and no other part (#1627). */
     TUG_TANK_ONLY,
+    /** The part is the navigator's (the passive listener, #1028) and the pod has no navigator seat: a Mole. */
+    NO_NAVIGATOR_SEAT,
     /** The world's saved serials are of a version this build cannot read, so no part can be minted. */
     SERIALS_UNREADABLE;
 

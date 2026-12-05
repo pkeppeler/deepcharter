@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -128,16 +129,16 @@ public class RescueTugTest {
             PodComponents.register(tug, charter);
             expect(
                     helper,
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL)
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL, 1)
                             .equals(Optional.of(PartFitting.Refusal.TUG_TANK_ONLY)),
                     "a drill unit is refused on a tug, got %s",
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL));
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.DRILL, 1));
             expect(
                     helper,
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK)
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK, 1)
                             .isEmpty(),
                     "a fuel tank unit fits a tug, got %s",
-                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK));
+                    PartFitting.check(pilot.player(), tug, ComponentTrack.FUEL_TANK, 1));
             helper.succeed();
         } finally {
             pilot.leave();
@@ -284,7 +285,7 @@ public class RescueTugTest {
             CharterId charter = foundCharter(helper, pilot);
             PodComponents.register(tug, charter);
             PodFuelSlot.container(tug).setItem(0, new ItemStack(Items.COAL, 5));
-            expect(helper, tug.cargo().tryAdd(tug, OreRegistry.stack(ore)), "the tug's hold takes an ore");
+            expect(helper, HoldLoads.add(tug, OreRegistry.stack(ore)), "the tug's hold takes an ore");
             expect(helper, pilot.player().startRiding(tug, true, false), "the pilot boards the tug");
             tug.damageHull(tug.maxHull());
             expect(helper, !PodTowing.isTowed(wreck), "the wreck it towed is off the cable");

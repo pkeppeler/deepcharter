@@ -438,9 +438,15 @@ public class ObtainableItemsTest {
         for (String ore : List.of(
                 "bronzium_ore",
                 "cicatrium_ore",
+                "claim_tools_find",
+                "cobaltium_ore",
+                "colony_relics_find",
                 "einsteinium_ore",
+                "fermium_ore",
+                "fossils_find",
                 "goldium_ore",
                 "ironium_ore",
+                "mendelevium_ore",
                 "platinium_ore",
                 "silverium_ore")) {
             why.put(ore, ORE_BLOCK);
@@ -452,6 +458,7 @@ public class ObtainableItemsTest {
         why.put("great_stalk_cap", "a giant fungus cap: it breaks to fungal stalk");
         why.put("note", "a Note is read where it lies (N01 to N10) and has no loot table");
         why.put("salvage_heap", "a broken store's leftovers: breaking it drops its contents, never the heap");
+        why.put("cave_crate", "a deep crate (#1653): breaking it rolls its layer's crate table, never the crate");
         return Map.copyOf(why);
     }
 
@@ -483,7 +490,8 @@ public class ObtainableItemsTest {
         }
         if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (track.maxTier() > 1) {
+                // The terminal sells tier 2 and up, and the one tier of a track whose tier 1 is sold (#1028).
+                if (track.maxTier() > 1 || !track.crafted()) {
                     items.add(ComponentItems.item(track));
                 }
             }
@@ -653,6 +661,9 @@ public class ObtainableItemsTest {
             List.of(),
             // Grows giants of our own blocks only (parasols, spires, great stalks).
             "deepcharter:giant_fungus",
+            List.of(),
+            // Carves a crate cave and sets our deep crates on its floor (#1653).
+            "deepcharter:crate_cave",
             List.of());
 
     /**
@@ -1065,7 +1076,7 @@ public class ObtainableItemsTest {
         /** A crafted unit fitted to a pod becomes a tier 1 part, which the pod's screen gives up as an item. */
         private void fitParts() {
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (obtainable.contains(PartUnits.unit(track))) {
+                if (track.crafted() && obtainable.contains(PartUnits.unit(track))) {
                     obtainable.add(ComponentItems.item(track));
                 }
             }

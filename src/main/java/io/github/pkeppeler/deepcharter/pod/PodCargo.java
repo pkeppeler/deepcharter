@@ -8,6 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.command.FeatureCommands;
 import io.github.pkeppeler.deepcharter.ore.DrilledMass;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -117,11 +118,10 @@ public final class PodCargo {
     private boolean discardLogged;
 
     /**
-     * Server only: puts one ore at its real mass in a free slot, if the hold has one, and returns whether it did.
-     * Anything but ore throws.
+     * Server only: puts one ore at its real mass in a free slot, if the hold has one. Anything but ore throws.
      */
-    public boolean tryAdd(PodEntity pod, ItemStack ore) {
-        return tryAdd(
+    public void tryAdd(PodEntity pod, ItemStack ore) {
+        tryAdd(
                 pod,
                 ore,
                 OreRegistry.typeOf(ore)
@@ -130,19 +130,62 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts one ore at the given mass (not negative) in a free slot, if the hold has one, and returns
-     * whether it did. A mass other than the ore's own goes on the stack ({@link DrilledMass}).
+     * Server only: puts one ore at the given mass (not negative) in a free slot, if the hold has one. A mass other
+     * than the ore's own goes on the stack ({@link DrilledMass}).
      */
-    public boolean tryAdd(PodEntity pod, ItemStack ore, float mass) {
+    public void tryAdd(PodEntity pod, ItemStack ore, float mass) {
         requireOwnServerPod(pod);
         requireReadable(pod);
         Entry entry = new Entry(ore, mass);
         if (occupied() >= PodStats.of(pod).cargoSlots()) {
-            return false;
+            return;
         }
         put(firstFree(), DrilledMass.at(entry.stack(), mass));
         sync(pod);
+    }
+
+    /**
+     * Server only: puts one drilled find (#1659) in a free slot, if the hold has one, as {@link #tryAdd} does an ore,
+     * and returns whether it went in. It weighs its {@link io.github.pkeppeler.deepcharter.ore.CargoWeight}. Anything
+     * but a find throws.
+     */
+    public boolean tryAddFind(PodEntity pod, ItemStack find) {
+        if (FindRegistry.findOf(find).isEmpty()) {
+            throw new IllegalArgumentException("only a find goes in by this way, not " + find);
+        }
+        requireOwnServerPod(pod);
+        requireReadable(pod);
+        if (occupied() >= PodStats.of(pod).cargoSlots()) {
+            return false;
+        }
+        put(firstFree(), find.copy());
+        sync(pod);
         return true;
+    }
+
+    /** The finds in the hold (#1659), in slot order, each slot's stack a copy; empty while the cargo is unreadable. */
+    public List<ItemStack> finds() {
+        return held().filter(stack -> FindRegistry.findOf(stack).isPresent())
+                .map(ItemStack::copy)
+                .toList();
+    }
+
+    /**
+     * Server only: takes every find out of the hold, leaving what else it holds, and returns how many slots it emptied.
+     */
+    public int dumpFinds(PodEntity pod) {
+        requireOwnServerPod(pod);
+        requireReadable(pod);
+        int dumped = 0;
+        for (int i = 0; i < slots.size(); i++) {
+            if (FindRegistry.findOf(slots.get(i)).isPresent()) {
+                slots.set(i, ItemStack.EMPTY);
+                dumped++;
+            }
+        }
+        trim();
+        sync(pod);
+        return dumped;
     }
 
     /** How many of {@code ore} the hold has; 0 while the saved cargo is unreadable. */

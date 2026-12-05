@@ -14,9 +14,12 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -52,6 +55,9 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
     private final Typewriter typewriter;
     private final List<CrtButton> buyButtons = new ArrayList<>();
     private @Nullable CrtButton fillButton;
+    private @Nullable CrtButton coolantButton;
+    /** Where the coolant line was last drawn, so a test can hold its tip rect to it; -1 before the first frame. */
+    private int coolantLineY = -1;
 
     public FuelPumpScreen(TerminalView view) {
         super(Component.translatable(typeOf(view).block().getDescriptionId()));
@@ -121,6 +127,15 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.terminal.close"),
                 button -> onClose()));
+        // The coolant row (#1666) shares the close row: the canisters are a second, smaller purchase.
+        coolantButton = addRenderableWidget(new CrtButton(
+                        contentLeft(MARGIN) + buttonWidth + GAP,
+                        closeY,
+                        2 * buttonWidth + GAP,
+                        BUTTON_HEIGHT,
+                        Component.translatable("screen.deepcharter.fuel_pump.load_coolant"),
+                        button -> loadCoolant())
+                .about(TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
         int rowY = closeY - GAP - BUTTON_HEIGHT;
         Component buyAbout = TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(FuelPump.BUY));
         int x = contentLeft(MARGIN);
@@ -151,6 +166,10 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelPump.BUY, args));
     }
 
+    private void loadCoolant() {
+        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), CoolantPump.LOAD, new CompoundTag()));
+    }
+
     private void fill() {
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), FuelPump.FILL, new CompoundTag()));
     }
@@ -179,6 +198,39 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         }
         CrtButton fill = Objects.requireNonNull(fillButton, "FILL UP button is built by layout() in init()");
         fill.active = room > 0.001f && balance() >= price;
+        CrtButton coolant = Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
+        Optional<String> greyed = coolantGreyed(pod);
+        coolant.active = greyed.isEmpty();
+        // A greyed button says why in its tip (#1666): no part, a full rack or too poor.
+        coolant.about(greyed.<Component>map(Component::translatable)
+                .orElseGet(() -> TerminalWares.about(TerminalTypes.FUEL_PUMP, FuelPump.ware(CoolantPump.LOAD))));
+    }
+
+    /**
+     * Why LOAD COOLANT would certainly be refused, as the lang key of its greyed tip, or empty when it would not. No
+     * pod reads as no part: the pod switch and the tank line already say there is none.
+     */
+    public Optional<String> coolantGreyed(Optional<PodEntity> pod) {
+        String key = "screen.deepcharter.fuel_pump.coolant_greyed.";
+        if (pod.isEmpty() || PodCoolant.tier(pod.get()) == 0) {
+            return Optional.of(key + "no_part");
+        }
+        if (CoolantPump.room(pod.get()) <= 0) {
+            return Optional.of(key + "full");
+        }
+        return balance() < CoolantPump.price(1) ? Optional.of(key + "poor") : Optional.empty();
+    }
+
+    /** The Y the coolant line was last drawn at, -1 before the first frame. */
+    // test-seam: FuelPumpClientTest holds the tip's readout rect to the line as drawn, which only the frame knows
+    public int coolantLineY() {
+        return coolantLineY;
+    }
+
+    /** The LOAD COOLANT button, for a test that reads its place and state. */
+    // test-seam: FuelPumpClientTest pins the button's bounds against CLOSE, which a label lookup cannot give
+    public CrtButton coolantButton() {
+        return Objects.requireNonNull(coolantButton, "LOAD COOLANT button is built by layout() in init()");
     }
 
     /** The content area, which a row's tip stays inside. */
@@ -210,9 +262,29 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size(), 1);
         int account = contentTop(MARGIN) + font.lineHeight + 14 + noticeHeight() + introLines * step + GAP;
         int tank = account + font.lineHeight + GAP;
+        int coolant = tank + font.lineHeight + GAP;
         return List.of(
                 new AboutTip.Rect(contentLeft(MARGIN), account, contentWidth(MARGIN), font.lineHeight),
-                new AboutTip.Rect(contentLeft(MARGIN), tank, contentWidth(MARGIN), font.lineHeight));
+                new AboutTip.Rect(contentLeft(MARGIN), tank, contentWidth(MARGIN), font.lineHeight),
+                new AboutTip.Rect(contentLeft(MARGIN), coolant, contentWidth(MARGIN), font.lineHeight));
+    }
+
+    /** The coolant rack of the pod at the pump (#1666), or that it has no coolant system; nothing with no pod. */
+    public static String coolantLine(Optional<PodEntity> pod) {
+        if (pod.isEmpty()) {
+            return "";
+        }
+        if (PodCoolant.tier(pod.get()) == 0) {
+            return Component.translatable("screen.deepcharter.fuel_pump.no_coolant")
+                    .getString();
+        }
+        int perCanister = PodCoolantTuning.DEFAULT.quenchesPerCanister();
+        return Component.translatable(
+                        "screen.deepcharter.fuel_pump.coolant",
+                        String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod.get())),
+                        PodCoolant.capacity(pod.get()) / perCanister,
+                        PodCoolantTuning.DEFAULT.canisterPrice())
+                .getString();
     }
 
     @Override
@@ -257,6 +329,9 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                 .orElseGet(() -> Component.translatable("screen.deepcharter.fuel_pump.no_pod")
                         .getString());
         CrtDraw.glowText(graphics, font, tank, contentLeft(MARGIN), y, tuning.phosphorColor());
+        y += font.lineHeight + GAP;
+        CrtDraw.glowText(graphics, font, coolantLine(pod), contentLeft(MARGIN), y, tuning.phosphorColor());
+        coolantLineY = y;
         refreshButtons(pod);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         AboutTip.draw(graphics, font, this, tipBounds(), tipReadouts(), mouseX, mouseY);

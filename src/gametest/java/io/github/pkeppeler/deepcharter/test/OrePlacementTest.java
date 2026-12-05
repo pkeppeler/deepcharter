@@ -7,10 +7,13 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -19,11 +22,14 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.scanner.ScanArea;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks.At;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
@@ -35,6 +41,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,8 +76,17 @@ public class OrePlacementTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 1000;
     private static final int Z = 3000;
 
-    /** Zone names top to bottom, layer 1 then layer 2: the six sampled zones in order. */
-    private static final String[] ZONE_NAMES = zoneNames(2).toArray(String[]::new);
+    /**
+     * The layers the census counts: every built layer of the campaign (#1881 review), layers 1 and 2 against the
+     * original's rows and the rest against their fill tables, so a new layer's fill is counted as soon as its band is.
+     */
+    private static final int SAMPLED_LAYERS = CampaignBands.lastLayer();
+
+    /** Zone names top to bottom through the sampled layers: the zones in order. */
+    private static final String[] ZONE_NAMES = zoneNames(SAMPLED_LAYERS).toArray(String[]::new);
+
+    /** The zones of layers 1 and 2, which the original's rows ({@link #ROWS}) cover. */
+    private static final int ROW_ZONES = 6;
 
     /**
      * The original's rows for each zone, inclusive (REFERENCE.md section 4): layer 1 is rows 6 to 65 and layer 2 rows 65
@@ -93,14 +109,20 @@ public class OrePlacementTest {
     private static final int SIDE = 6;
     private static final int FIRST_CHUNK = 400;
 
-    /** Blocks counted in one zone: the layer's rock, our ore, our hazards and lava sources. */
-    private record Census(int candidates, Map<Block, Integer> found) {
+    /**
+     * Blocks counted in one zone: every block of its rows, and the ones its fill decided (the layer's rock, our ore,
+     * our hazards and lava sources) with what each of those is.
+     */
+    private record Census(int blocks, int candidates, Map<Block, Integer> found, List<String> mislayered) {
         int of(Block block) {
             return found.getOrDefault(block, 0);
         }
     }
 
-    /** A census counted once per batch: a second test that arrives while it is counting waits for it instead of counting too. */
+    /**
+     * A census counted once per batch: a second test that arrives while it is counting waits for it instead of counting
+     * too.
+     */
     private static final class CachedCensus {
         Census @Nullable [] value;
         boolean pending;
@@ -110,7 +132,10 @@ public class OrePlacementTest {
 
     private static final String CAMPAIGN = "deepcharter:campaign_sample";
 
-    /** The tables in the campaign world (#743): the zone fill runs in each layer's band, so each of its six zones holds the ore of the same rows. */
+    /**
+     * The tables in the campaign world (#743): the zone fill runs in each layer's band, so each of its six zones holds
+     * the ore of the same rows.
+     */
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void oreAndHazardFrequenciesMatchTheTablesPerZone(GameTestHelper helper) {
         sample(helper, sample -> {
@@ -120,7 +145,7 @@ public class OrePlacementTest {
     }
 
     private static void expectTables(GameTestHelper helper, Census[] sample) {
-        for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
+        for (int zone = 0; zone < ROW_ZONES; zone++) {
             Census counted = sample[zone];
             double oreTotal = 0;
             for (Block block : placedBlocks()) {
@@ -137,9 +162,259 @@ public class OrePlacementTest {
             expectFrequency(helper, zone, counted, Blocks.LAVA, bare * lavaChance(helper, name, zone));
             expectFrequency(helper, zone, counted, HazardBlocks.GAS_POCKET, bare * gas);
         }
+        // The layers past the original's rows (#1881 review): each ore at its fill's chance, in the world. Hazards are
+        // left out here: layer 3's lining turns rock beside the caverns into columns after the fill.
+        for (int zone = ROW_ZONES; zone < ZONE_NAMES.length; zone++) {
+            EarlyRunModel.Zone table = EarlyRunModel.Zone.load(ZONE_NAMES[zone]);
+            for (OreType type : OreType.values()) {
+                double chance = type == OreType.CICATRIUM
+                        ? table.cicatriumChance()
+                        : table.chances().getOrDefault(type, 0.0);
+                expectFrequency(helper, zone, sample[zone], OreBlocks.of(type), chance);
+            }
+        }
     }
 
-    /** Zones whose lava may be less than the zone above it, by zone name, each with its reason. A name that is no longer an exception fails too. */
+    /** A zone holds at most this many sale ores (#1685, ADR 0143), Cicatrium counted. */
+    private static final int WINDOW_MAX = 7;
+
+    /** From this zone down (Shift Change, the first with enough of the ladder above it), a zone holds at least this. */
+    private static final int WINDOW_MIN = 6;
+
+    private static final int WINDOW_MIN_FROM_ZONE = 4;
+
+    /**
+     * The sliding window, measured (#1685): each sampled zone places the sale ores its fill names and no other, six or
+     * seven of them from Shift Change down, at most seven anywhere. The ladder ores of a zone are a run of the price
+     * ladder with no gap, and its cheapest is never cheaper than the zone above's, so the cheapest ores thin out with
+     * depth.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
+    public void eachZoneHoldsASlidingWindowOfSaleOres(GameTestHelper helper) {
+        sample(helper, sample -> {
+            int cheapestAbove = 0;
+            for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
+                String name = ZONE_NAMES[zone];
+                EarlyRunModel.Zone table = EarlyRunModel.Zone.load(name);
+                List<OreType> placed = new ArrayList<>();
+                for (OreType type : OreType.values()) {
+                    boolean named = table.chances().containsKey(type)
+                            || (type == OreType.CICATRIUM && table.cicatriumChance() > 0);
+                    int count = sample[zone].of(OreBlocks.of(type));
+                    if (named != (count > 0)) {
+                        throw failure(
+                                helper,
+                                "%s has %d of %s, but its fill %s it",
+                                name,
+                                count,
+                                type.itemId(),
+                                named ? "names" : "does not name");
+                    }
+                    if (count > 0) {
+                        placed.add(type);
+                    }
+                }
+                LOGGER.info("{} places {} sale ores: {}", name, placed.size(), placed);
+                if (placed.size() > WINDOW_MAX || (zone >= WINDOW_MIN_FROM_ZONE && placed.size() < WINDOW_MIN)) {
+                    throw failure(
+                            helper,
+                            "%s places %d sale ores %s; a zone holds at most %d, and from %s down at least %d",
+                            name,
+                            placed.size(),
+                            placed,
+                            WINDOW_MAX,
+                            ZONE_NAMES[WINDOW_MIN_FROM_ZONE],
+                            WINDOW_MIN);
+                }
+                List<Integer> indices = placed.stream()
+                        .filter(LADDER::contains)
+                        .map(LADDER::indexOf)
+                        .sorted()
+                        .toList();
+                int cheapest = indices.getFirst();
+                if (indices.getLast() - cheapest != indices.size() - 1) {
+                    throw failure(helper, "%s skips a rung of the ladder: %s", name, placed);
+                }
+                if (cheapest < cheapestAbove) {
+                    throw failure(
+                            helper,
+                            "%s places %s, cheaper than the cheapest ore of the zone above it",
+                            name,
+                            LADDER.get(cheapest).itemId());
+                }
+                cheapestAbove = cheapest;
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Each new ore of the ladder (#1685, ADR 0143) takes its chance in a zone's fill from its neighbours there: the
+     * geometric mean of the ore below it and the original's ore above it, or half the one below where nothing above it
+     * places, so a dearer ore is always the rarer. Layers 1 and 2 are also held to the original's rows by {@link
+     * #ladderChance}; this covers every fill, layer 3's too, from the tables alone.
+     */
+    @GameTest
+    public void everyNewOreTakesItsChanceFromItsNeighbours(GameTestHelper helper) {
+        for (String name : zoneNames(SAMPLED_LAYERS)) {
+            Map<OreType, Double> chances = EarlyRunModel.Zone.load(name).chances();
+            for (int index = 1; index < LADDER.size(); index++) {
+                OreType type = LADDER.get(index);
+                Double chance = chances.get(type);
+                if (ORIGINAL_TIER.containsKey(type) || chance == null) {
+                    continue;
+                }
+                double below = chances.getOrDefault(LADDER.get(index - 1), 0.0);
+                double above = 0;
+                for (int next = index + 1; next < LADDER.size(); next++) {
+                    if (ORIGINAL_TIER.containsKey(LADDER.get(next))) {
+                        above = chances.getOrDefault(LADDER.get(next), 0.0);
+                        break;
+                    }
+                }
+                double expected = above > 0 ? Math.sqrt(below * above) : below / 2;
+                if (below == 0 || Math.abs(chance - expected) > 1e-3 * expected) {
+                    throw failure(
+                            helper,
+                            "%s gives %s a chance of %s; from its neighbours (%s below, %s above) it is %s",
+                            name,
+                            type.itemId(),
+                            chance,
+                            below,
+                            above,
+                            expected);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A zone holds at least this many deep crates (#1653) in the sampled chunks: a crate cave holds 2 or 3. */
+    private static final int MIN_CRATES_PER_ZONE = 4;
+
+    /**
+     * #1653: crate caves place in every zone of every built layer, measured in the world, and each crate rolls the
+     * table of the layer it stands in.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
+    public void crateCavesPlaceInEveryZoneWithTheirLayersCrates(GameTestHelper helper) {
+        sample(helper, sample -> {
+            List<String> few = new ArrayList<>();
+            for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
+                int crates = sample[zone].of(LayerBlocks.CAVE_CRATE);
+                LOGGER.info("[crates] {}: {} deep crates in {} chunks", ZONE_NAMES[zone], crates, SIDE * SIDE);
+                if (crates < MIN_CRATES_PER_ZONE) {
+                    few.add(ZONE_NAMES[zone] + " " + crates);
+                }
+            }
+            if (!few.isEmpty()) {
+                throw failure(
+                        helper,
+                        "crate caves place in every zone, at least %d deep crates in %d chunks: %s",
+                        MIN_CRATES_PER_ZONE,
+                        SIDE * SIDE,
+                        String.join(", ", few));
+            }
+            List<String> mislayered = Arrays.stream(sample)
+                    .flatMap(census -> census.mislayered().stream())
+                    .distinct()
+                    .toList();
+            if (!mislayered.isEmpty()) {
+                throw failure(helper, "deep crates name another layer than their own at %s", mislayered);
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A zone holds between these many finds (#1659) in what one run's tier 2 scanner sweeps: "about one a run". Tight
+     * enough that halving or doubling a zone's find chance fails.
+     */
+    private static final double FINDS_PER_REACH_MIN = 0.7;
+
+    private static final double FINDS_PER_REACH_MAX = 1.5;
+
+    /** The most of a run's reach its 2 x 2 bore may take: the share of evenly spread finds crossed (mechanics.md). */
+    private static final double BORE_SHARE_MAX = 0.10;
+
+    /** The pod's bore: its 2 x 2 footprint, one slab a row. */
+    private static final int BORE_FOOTPRINT = 4;
+
+    /**
+     * #1659: about one find within scanner reach per run, in every zone, measured in the world. A run's reach is the
+     * plane a tier 2 scanner (the one that first glints at a find) sweeps as the pod bores the run's slabs: its columns
+     * times its rows plus the slabs, of which only the zone's solid share holds rock (cave and shaft air hold no
+     * finds). The run is the one that prices the layer's find ({@code FindsTest}). Each zone places finds of its
+     * layer's kind and no other. The test also logs how many finds a run's own straight bore crosses, the share a
+     * pilot meets without a detour.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
+    public void eachZoneHoldsAboutOneFindPerRunsScannerReach(GameTestHelper helper) {
+        sample(helper, sample -> {
+            ScanArea area = ScannerTuning.DEFAULT.area(ScannerTuning.DEFAULT.findGlintTier());
+            List<String> off = new ArrayList<>();
+            for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
+                int layer = zone / Zones.COUNT + 1;
+                Census counted = sample[zone];
+                int finds = 0;
+                for (FindKind kind : FindKind.values()) {
+                    int count = counted.of(FindBlocks.of(kind));
+                    if (FindBlocks.layerOf(kind) != layer && count > 0) {
+                        throw failure(
+                                helper,
+                                "%s holds %d %s finds, a kind of layer %d",
+                                ZONE_NAMES[zone],
+                                count,
+                                kind,
+                                FindBlocks.layerOf(kind));
+                    }
+                    finds += count;
+                }
+                int slabs = FindsTest.runAt(layer).slabs();
+                double reach = (double) area.columns() * (area.rows() + slabs);
+                double solid = (double) counted.candidates() / counted.blocks();
+                // Finds per block of the zone, air counted: the plane's solid share is already in it.
+                double perBlock = (double) finds / counted.blocks();
+                double perReach = reach * perBlock;
+                double perBore = BORE_FOOTPRINT * slabs * perBlock;
+                // perBore / perReach, as cells: a zone with no finds still has a share.
+                double boreShare = BORE_FOOTPRINT * slabs / reach;
+                LOGGER.info(
+                        "[finds] {}: {} finds in {} blocks ({} solid), {} in a run's reach of {} cells, {} in its bore"
+                                + " ({} of the reach's)",
+                        ZONE_NAMES[zone],
+                        finds,
+                        counted.blocks(),
+                        String.format("%.2f", solid),
+                        String.format("%.2f", perReach),
+                        Math.round(reach),
+                        String.format("%.3f", perBore),
+                        String.format("%.3f", boreShare));
+                if (boreShare > BORE_SHARE_MAX) {
+                    off.add("%s: a run's bore crosses %.3f of its reach's finds, over %.2f"
+                            .formatted(ZONE_NAMES[zone], boreShare, BORE_SHARE_MAX));
+                }
+                if (perReach < FINDS_PER_REACH_MIN || perReach > FINDS_PER_REACH_MAX) {
+                    off.add("%s %.2f (%d finds in %d blocks, %.2f solid)"
+                            .formatted(ZONE_NAMES[zone], perReach, finds, counted.blocks(), solid));
+                }
+            }
+            if (!off.isEmpty()) {
+                throw failure(
+                        helper,
+                        "finds in a run's scanner reach, %.1f to %.1f is about one, and its bore's share: %s",
+                        FINDS_PER_REACH_MIN,
+                        FINDS_PER_REACH_MAX,
+                        String.join("; ", off));
+            }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Zones whose lava may be less than the zone above it, by zone name, each with its reason. A name that is no longer
+     * an exception fails too.
+     */
     private static final Map<String, String> LAVA_DEPTH_EXCEPTIONS = Map.of();
 
     /** Zone names top to bottom through {@code layers} layers of the chain. */
@@ -169,7 +444,10 @@ public class OrePlacementTest {
         return lava.orElse(0);
     }
 
-    /** Lava rarity rises with depth (#232, #717): every zone, top to bottom through the chain, has at least the lava of the one above. */
+    /**
+     * Lava rarity rises with depth (#232, #717): every zone, top to bottom through the chain, has at least the lava of
+     * the one above.
+     */
     @GameTest
     public void lavaNeverFallsWithDepth(GameTestHelper helper) {
         List<String> names =
@@ -212,7 +490,7 @@ public class OrePlacementTest {
     @GameTest(environment = CampaignEnvironments.C, dimension = CAMPAIGN, maxTicks = MAX_TICKS)
     public void hazardsStartWhereTheIssueSaysAndCicatriumIsDeep(GameTestHelper helper) {
         sample(helper, sample -> {
-            for (int zone = 0; zone < ZONE_NAMES.length; zone++) {
+            for (int zone = 0; zone < ROW_ZONES; zone++) {
                 boolean rock = zone >= 1;
                 boolean lavaAndGas = zone >= 2;
                 expectPresence(helper, zone, sample[zone], HazardBlocks.COMPANY_ROCK, rock);
@@ -604,7 +882,10 @@ public class OrePlacementTest {
         });
     }
 
-    /** Gas vents when it is mined (see {@code GasHazard}): by hand here, by a drill in {@code aPodDrillingIntoGasPaysTheBlast}. */
+    /**
+     * Gas vents when it is mined (see {@code GasHazard}): by hand here, by a drill in {@code
+     * aPodDrillingIntoGasPaysTheBlast}.
+     */
     @GameTest
     public void handBreakingAGasPocketVentsIt(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -765,7 +1046,12 @@ public class OrePlacementTest {
     private record Rows(ServerLevel level, int minY, int height) {}
 
     private static void count(GameTestHelper helper, IntFunction<Rows> rowsOf, Consumer<Census[]> then) {
-        Rows[] rows = {rowsOf.apply(1), rowsOf.apply(2)};
+        Rows[] rows = new Rows[SAMPLED_LAYERS];
+        List<Map<Block, Integer>[]> found = new ArrayList<>();
+        for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
+            rows[layer] = rowsOf.apply(layer + 1);
+            found.add(newCounters(Zones.COUNT));
+        }
         List<FarChunks.At> chunks = new ArrayList<>();
         for (Rows layer : rows) {
             for (int cx = FIRST_CHUNK; cx < FIRST_CHUNK + SIDE; cx++) {
@@ -775,8 +1061,13 @@ public class OrePlacementTest {
             }
         }
         Census[] result = new Census[ZONE_NAMES.length];
-        List<Map<Block, Integer>[]> found = List.of(newCounters(3), newCounters(3));
-        int[][] candidates = new int[2][3];
+        int[][] blocks = new int[SAMPLED_LAYERS][Zones.COUNT];
+        int[][] candidates = new int[SAMPLED_LAYERS][Zones.COUNT];
+        // Deep crates (#1653) whose state names another layer than the one they stand in, by layer: none should.
+        List<List<String>> mislayered = new ArrayList<>();
+        for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
+            mislayered.add(new ArrayList<>());
+        }
         int[] next = {0};
         long[] start = {0};
         FarChunks.whenBlocksLoaded(helper, chunks, () -> {
@@ -785,21 +1076,32 @@ public class OrePlacementTest {
                     .thenWaitUntil(() -> {
                         At at = chunks.get(next[0]);
                         int layer = next[0] / (SIDE * SIDE);
-                        countChunk(rows[layer], at, candidates[layer], found.get(layer));
+                        countChunk(
+                                rows[layer],
+                                layer + 1,
+                                at,
+                                blocks[layer],
+                                candidates[layer],
+                                found.get(layer),
+                                mislayered.get(layer));
                         if (++next[0] < chunks.size()) {
                             throw helper.assertionException("counted %s of %s chunks", next[0], chunks.size());
                         }
                     })
                     .thenExecute(() -> {
                         LOGGER.info(
-                                "Sampled {} chunks of 2 layers, one a tick, in {} ms",
+                                "Sampled {} chunks of {} layers, one a tick, in {} ms",
                                 chunks.size(),
+                                SAMPLED_LAYERS,
                                 Math.round((System.nanoTime() - start[0]) / 1e6));
-                        for (int layer = 0; layer < 2; layer++) {
-                            for (int index = 0; index < 3; index++) {
+                        for (int layer = 0; layer < SAMPLED_LAYERS; layer++) {
+                            for (int index = 0; index < Zones.COUNT; index++) {
                                 // Zone 0 of a layer is its top third.
-                                result[layer * 3 + index] =
-                                        new Census(candidates[layer][index], found.get(layer)[index]);
+                                result[layer * Zones.COUNT + index] = new Census(
+                                        blocks[layer][index],
+                                        candidates[layer][index],
+                                        found.get(layer)[index],
+                                        List.copyOf(mislayered.get(layer)));
                             }
                         }
                         then.accept(result);
@@ -807,15 +1109,26 @@ public class OrePlacementTest {
         });
     }
 
-    private static void countChunk(Rows rows, FarChunks.At at, int[] candidates, Map<Block, Integer>[] found) {
+    private static void countChunk(
+            Rows rows,
+            int layer,
+            FarChunks.At at,
+            int[] blocks,
+            int[] candidates,
+            Map<Block, Integer>[] found,
+            List<String> mislayered) {
         ServerLevel level = rows.level();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = at.chunkX() << 4; x < (at.chunkX() << 4) + 16; x++) {
             for (int z = at.chunkZ() << 4; z < (at.chunkZ() << 4) + 16; z++) {
                 for (int y = rows.minY(); y < rows.minY() + rows.height(); y++) {
                     BlockState state = level.getBlockState(pos.set(x, y, z));
+                    int zone = Zones.index(rows.minY(), rows.height(), y);
+                    blocks[zone]++;
+                    if (state.is(LayerBlocks.CAVE_CRATE) && state.getValue(CaveCrateBlock.LAYER) != layer) {
+                        mislayered.add(pos.toShortString());
+                    }
                     if (isCandidate(state)) {
-                        int zone = Zones.index(rows.minY(), rows.height(), y);
                         candidates[zone]++;
                         found[zone].merge(state.getBlock(), 1, Integer::sum);
                     }
@@ -833,12 +1146,19 @@ public class OrePlacementTest {
         return counters;
     }
 
-    /** Blocks that a zone fill may have decided: the layer's rock, what it puts in it, and lava sources (flowing lava is not its). */
+    /**
+     * Blocks that a zone fill may have decided: the layer's rock, what it puts in it, and lava sources (flowing lava is
+     * not its).
+     */
     private static boolean isCandidate(BlockState state) {
         if (state.is(Blocks.LAVA)) {
             return state.getFluidState().isSource();
         }
+        // Columnar basalt is layer 3's rock that its lining turned (#972) after the fill rolled it.
         return state.is(LayerBlocks.GROUND)
+                || state.is(FindRegistry.FINDS)
+                || state.is(LayerBlocks.COLUMNAR_BASALT)
+                || state.is(LayerBlocks.CAVE_CRATE)
                 || state.is(HazardBlocks.COMPANY_ROCK)
                 || state.is(HazardBlocks.GAS_POCKET)
                 || OreRegistry.typeOf(state.getBlock()).isPresent();
@@ -854,7 +1174,64 @@ public class OrePlacementTest {
         if (type == OreType.CICATRIUM) {
             return CICATRIUM[zone];
         }
-        int tier = 6 + type.ordinal();
+        return ladderChance(LADDER.indexOf(type), zone);
+    }
+
+    /**
+     * The sale ores by price, Cicatrium apart (#1685, ADR 0143). The original's ores (up to Einsteinium) keep its
+     * tiers; an ore it does not have takes its chance from its neighbours ({@link #ladderChance}).
+     */
+    private static final List<OreType> LADDER = OreType.byPrice().reversed().stream()
+            .filter(type -> type != OreType.CICATRIUM)
+            .toList();
+
+    /** The original's tier of each of its ores: Ironium is tier 6, as its generator counts them. */
+    private static final Map<OreType, Integer> ORIGINAL_TIER = Map.of(
+            OreType.IRONIUM, 6,
+            OreType.BRONZIUM, 7,
+            OreType.SILVERIUM, 8,
+            OreType.GOLDIUM, 9,
+            OreType.PLATINIUM, 10,
+            OreType.EINSTEINIUM, 11);
+
+    /**
+     * The sliding window (#1685, ADR 0143): the cheapest ore of the ladder each zone of layers 1 and 2 still places, by
+     * its index in {@link #LADDER}. Prospector's Run drops Ironium, so the zone holds seven sale ores.
+     */
+    private static final int[] CHEAPEST = {0, 0, 0, 0, 0, 1};
+
+    /** The zone, in {@link #ZONE_NAMES}, where each new ore first places: its home zone (ADR 0143). */
+    private static final Map<OreType, Integer> FIRST_ZONE =
+            Map.of(OreType.COBALTIUM, 4, OreType.FERMIUM, 7, OreType.MENDELEVIUM, 8);
+
+    /**
+     * The chance of the ore at {@code index} of {@link #LADDER} in a zone of layers 1 and 2. Below the zone's window it
+     * is none. An ore of the original takes the original's chance over the zone's rows; a new ore takes the geometric
+     * mean of the ore below it and the original's ore above it, or half the one below where nothing above it places
+     * there.
+     */
+    private static double ladderChance(int index, int zone) {
+        OreType type = LADDER.get(index);
+        if (index < CHEAPEST[zone] || zone < FIRST_ZONE.getOrDefault(type, 0)) {
+            return 0;
+        }
+        Integer tier = ORIGINAL_TIER.get(type);
+        if (tier != null) {
+            return originalChance(tier, zone);
+        }
+        double below = ladderChance(index - 1, zone);
+        for (int above = index + 1; above < LADDER.size(); above++) {
+            Integer aboveTier = ORIGINAL_TIER.get(LADDER.get(above));
+            if (aboveTier != null) {
+                double chance = originalChance(aboveTier, zone);
+                return chance > 0 ? Math.sqrt(below * chance) : below / 2;
+            }
+        }
+        return below / 2;
+    }
+
+    /** The original's chance for its ore of {@code tier} on one tile of the zone, as {@link #oreChance} says. */
+    private static double originalChance(int tier, int zone) {
         double sum = 0;
         int rows = 0;
         for (int row = ROWS[zone][0]; row <= ROWS[zone][1]; row++) {
@@ -875,7 +1252,8 @@ public class OrePlacementTest {
     /**
      * Each block is an independent roll, so a count is binomial: it must be within five standard deviations of
      * {@code candidates x chance}, plus one block for a chance so small that the count is mostly 0 or 1. Five sigma is a
-     * failure about once in two million per check, and the zone tables have 54 of them. A chance of 0 must give a count of 0.
+     * failure about once in two million per check, and the zone tables have about a hundred of them. A chance of 0
+     * must give a count of 0.
      */
     private static void expectFrequency(GameTestHelper helper, int zone, Census counted, Block block, double chance) {
         int n = counted.candidates();

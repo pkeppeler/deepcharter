@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import java.util.ArrayList;
@@ -208,6 +209,11 @@ public record ClaimShaftFeature(int layer, int minDepth, int maxDepth) implement
         }
         Shaft shaft = new Shaft(chunk, band, placed, random);
         shaft.seal(bounds);
+        // No find in the shaft's wall (#1659): a find is a detour, not something a climber passes.
+        FindClearance.clear(
+                chunk,
+                new BlockPos(bounds.minX(), bounds.minY(), bounds.minZ()),
+                new BlockPos(bounds.maxX(), bounds.maxY(), bounds.maxZ()));
         shaft.carve(mouth);
         shaft.dress(mouth);
         return true;
@@ -376,7 +382,7 @@ public record ClaimShaftFeature(int layer, int minDepth, int maxDepth) implement
                         x + drift.getStepX() * corner - side.getStepX(),
                         bottom,
                         z + drift.getStepZ() * corner - side.getStepZ(),
-                        facing(SurfaceBlocks.SALVAGE_CRATE, drift));
+                        facing(SurfaceBlocks.SALVAGE_CRATE, drift).setValue(SurfaceBlocks.CACHE, band.layer()));
             }
         }
 

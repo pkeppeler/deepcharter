@@ -17,8 +17,11 @@ import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
@@ -78,6 +81,16 @@ import net.minecraft.world.phys.Vec3;
 public class SpecSheetsTest {
     /** Ticks to let the tick that reads the crafted count, and the mock that records what the server sent, run. */
     private static final int SETTLE = 4;
+
+    /**
+     * Offers {@code player} the sheet of {@code item}; whether it was sent, read from the seen mark the offer sets as
+     * it sends.
+     */
+    static boolean offered(ServerPlayer player, Item item) {
+        boolean seen = ReadMarks.isRead(player, SpecSheetPopups.markOf(item));
+        SpecSheetPopups.offer(player, item);
+        return !seen && ReadMarks.isRead(player, SpecSheetPopups.markOf(item));
+    }
 
     /** Read when a test runs, never in a static field: the class can load before the mod has registered its items. */
     private static Item item(String path) {
@@ -197,13 +210,10 @@ public class SpecSheetsTest {
         helper.startSequence()
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
+                    expect(helper, !offered(hearing.player(), Items.OAK_PLANKS), "a stock item has no pop-up");
                     expect(
                             helper,
-                            !SpecSheetPopups.offer(hearing.player(), Items.OAK_PLANKS),
-                            "a stock item has no pop-up");
-                    expect(
-                            helper,
-                            !SpecSheetPopups.offer(deaf.player(), item("stalk_planks")),
+                            !offered(deaf.player(), item("stalk_planks")),
                             "a client that cannot receive the payload is not sent one");
                     expect(
                             helper,
@@ -211,12 +221,9 @@ public class SpecSheetsTest {
                             "and the sheet is not marked as seen, so it shows when it can");
                     expect(
                             helper,
-                            SpecSheetPopups.offer(hearing.player(), item("stalk_planks")),
+                            offered(hearing.player(), item("stalk_planks")),
                             "a Company item is offered to a client that can receive it");
-                    expect(
-                            helper,
-                            !SpecSheetPopups.offer(hearing.player(), item("stalk_planks")),
-                            "and only the first time");
+                    expect(helper, !offered(hearing.player(), item("stalk_planks")), "and only the first time");
                     deaf.leave();
                     hearing.leave();
                 })
@@ -513,6 +520,18 @@ public class SpecSheetsTest {
                 "nanobots show the hull they repair");
         expect(
                 helper,
+                argsOf(row(helper, SpecSheets.of(RepairRegistry.item(Consumable.HULL_NANOBOTS_MK2)), "rating.repairs")
+                                        .value())
+                                .equals(List.of(figure(tuning.nanobotMk2Hp())))
+                        && argsOf(row(
+                                                helper,
+                                                SpecSheets.of(RepairRegistry.item(Consumable.HULL_NANOBOTS_MK3)),
+                                                "rating.repairs")
+                                        .value())
+                                .equals(List.of(figure(tuning.nanobotMk3Share() * 100f))),
+                "MK 2 nanobots show their hull and MK 3 their share of the max hull");
+        expect(
+                helper,
                 argsOf(row(helper, SpecSheets.of(RepairRegistry.item(Consumable.DYNAMITE)), "rating.clears")
                                 .value())
                         .equals(List.of("3 x 3 x 3")),
@@ -645,7 +664,11 @@ public class SpecSheetsTest {
                     case BRACE -> List.of(figure(PodBraceTuning.DEFAULT.hullPerOre()));
                     case HEAT_SHIELD ->
                         List.of(figure(PodHeatShieldTuning.DEFAULT.tier(fitted).hullPerBrick()));
+                    case COOLANT ->
+                        List.of(Integer.toString(
+                                PodCoolant.capacity(pod) / PodCoolantTuning.DEFAULT.quenchesPerCanister()));
                     case LOCATOR -> List.of(Integer.toString(WreckLocator.reach(pod)));
+                    case LISTENER -> List.of(Integer.toString(ListeningTuning.DEFAULT.rangeBlocks()));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(

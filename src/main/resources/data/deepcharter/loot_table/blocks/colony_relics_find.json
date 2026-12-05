@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "deepcharter:blocks/colony_relics_find",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:headframe_leg",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:headframe_brace",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:winding_wheel",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:cable_drum",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:pit_bell",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:colony_nameplate",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

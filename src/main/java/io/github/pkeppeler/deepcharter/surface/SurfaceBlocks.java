@@ -14,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntProviders;
 
 /**
@@ -22,6 +23,13 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ContextIntPr
  * looks are blockstate variants in the resource pack: how many textures a block has is data, not code.
  */
 public final class SurfaceBlocks {
+    /**
+     * A salvage crate's cache (#1653): 0 for one on the surface or placed by a player, else the layer whose deep crate
+     * table it adds to its roll. Worldgen sets it where it leaves a crate underground (layer 1's caches and claim
+     * shafts).
+     */
+    public static final IntegerProperty CACHE = IntegerProperty.create("cache", 0, 3);
+
     /** Loose plains topsoil: it falls like sand when nothing holds it (#836). The packed layer and the rock under it do not. */
     public static final Block REGOLITH = registerRegolith("regolith", 0x94482F);
 

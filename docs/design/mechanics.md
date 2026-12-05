@@ -47,7 +47,121 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **Rejected.** $5,000 or more, a step like the original's ladder: one find would be 11 runs and its expected sale about three quarters of a layer 2 run's income, which moves every band that counts in runs. Just over $2,000: "most valuable" by a rounding error, and no windfall.
 
-**Knobs.** `OreType.CICATRIUM` value. `EconomyAffordabilityTest.CICATRIUM_SALE_SHARE` (0.5) caps it; the same test fails if another ore sells for as much or if one find stops paying for a Prospector restore.
+**Knobs.** `OreType.CICATRIUM` value. `EconomyAffordabilityTest.CICATRIUM_SALE_SHARE` (0.5) caps it; the same test fails if another ore of layers 1 and 2 sells for as much or if one find stops paying for a Prospector restore.
+
+**Since #1685** the ladder runs on past Einsteinium, and Fermium and Mendelevium (layer 3) sell for more than Cicatrium, which keeps its price: it is the dearest ore above layer 3, and the test holds it to that. Prospector's Run now nets $542 a Mole run (it drops Ironium and gains Cobaltium), so the Cicatrium share is 39%.
+
+## The ore ladder (#1685, ADR 0143)
+
+**Problem.** The ladder stopped at Einsteinium, which players already find in layer 2 (user decision, 2026-11-28): layer 3 paid in the same ores as layer 2, and a deep hold was full of Ironium. Ores are the steady income; finds (#1659) are lump money and a collection, and crates (#1653) hold what money cannot buy.
+
+**The ladder (user decisions, 2026-12-04).** Two new sale ores a layer: one in the middle zone and one at the floor (in the four-zone layers 4 and 7, the third zone and the floor). Each price is about 1.6 times the one below; Amazonite, the last, jumps 2x as the jackpot. Einsteinium's line goes on with real heavy elements, and layer 5 has the gems. Layer 8 gets no new sale ore. Cicatrium stays as it is.
+
+| Layer | Zone | Ore | Price | Mass | Status |
+|---|---|---|---|---|---|
+| 1 | Topsoil Claims | Ironium | 30 | 1 | built |
+| 1 | Topsoil Claims | Bronzium | 60 | 1 | built |
+| 1 | Stone Benches | Silverium | 100 | 1 | built |
+| 1 | Stone Benches | Goldium | 250 | 2 | built |
+| 1 | Deep Claim | Platinium | 750 | 3 | built |
+| 2 | Shift Change | Cobaltium | 1,200 | 3 | built |
+| 2 | Prospector's Run | Einsteinium | 2,000 | 4 | built |
+| 2 | Shift Change down | Cicatrium | 2,500 | 2 | built |
+| 3 | Spore Fields | Fermium | 3,200 | 4 | built |
+| 3 | the Quiet | Mendelevium | 5,000 | 5 | built |
+| 4 | Black Water | Nobelium | 8,000 | 5 | with layer 4 |
+| 4 | the Basin | Lawrencium | 12,500 | 6 | with layer 4 |
+| 5 | Singing Halls | Emerald | 20,000 | 6 | with layer 5 |
+| 5 | the Switchboard | Ruby | 32,000 | 7 | with layer 5 |
+| 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
+| 6 | Checkpoint | Dubnium | 80,000 | 9 | with layer 6 |
+| 7 | the Watching Wall | Seaborgium | 125,000 | 10 | with layer 7 |
+| 7 | Floor of Bones | Amazonite | 250,000 | 12 | with layer 7 |
+
+The zone is where an ore first places. The looks of all of them are approved; the later layers' wait in [ore-looks/](ore-looks/README.md). Amazonite is a cluster of turquoise octahedra (option B, the user's pick).
+
+**The sliding window.** Each zone holds 6 to 7 sale ores (Cicatrium counted), so the cheapest thin out with depth. Layer 1 and the Upper Levels hold every ore that exists at their depth, 4 or 5, which is the window's ceiling there: the window is held to 6 or 7 from Shift Change down, and to at most 7 everywhere. Built today:
+
+| Zone | Sale ores |
+|---|---|
+| Topsoil Claims, Stone Benches | Ironium to Goldium |
+| Deep Claim, Upper Levels | Ironium to Platinium |
+| Shift Change | Ironium to Cobaltium, Cicatrium |
+| Prospector's Run | Bronzium to Einsteinium, Cicatrium |
+| the Garden | Bronzium to Einsteinium, Cicatrium |
+| the Spore Fields | Silverium to Fermium, Cicatrium |
+| the Quiet | Goldium to Mendelevium, Cicatrium |
+
+A dropped ore's chance is not handed on: the zone's rock simply holds less of the cheap ore, and the deep zone's haul is dearer per ore and lighter in count.
+
+**Placement (A).** The original's ores keep ADR 0015's chances, from the original's rows. A new ore takes its chance in a zone from its neighbours there: the geometric mean of the ore below it and the original's ore above it, or half the ore below where nothing above it places (its home zone, the top of the window). So a dearer ore is always the rarer: Cobaltium is 0.025% of a block in Shift Change, 0.027% in Prospector's Run, 0.094% in the Garden and the Spore Fields and 0.23% in the Quiet; Fermium 0.019% in the Spore Fields and 0.049% in the Quiet; Mendelevium 0.024% in the Quiet. `OrePlacementTest` holds every fill to the rule and counts the window in the world.
+
+**The layer 3 bound (measured, `EconomyAffordabilityTest`).** The rule layer 2 uses for its tier 3s: a tier 4 part ($5,000) takes at most 4 layer 3 runs of a Prospector with tier 3 parts, from the outpost on the layer 1 floor (the pod drives down layer 2's shaft, bores layer 3 and climbs back; no outpost stands deeper yet). Measured: 3 runs in the Garden ($1,829 a run), 3 in the Spore Fields ($1,933) and 2 in the Quiet ($3,367); each zone is pinned at its measured count as a floor, so a retune that doubled layer 3's income fails. #1856's rule holds: every cost stays reachable from the layers above it, because no part, restore or recipe asks for a new ore.
+
+**Looks.** Every ore has a shape of its own ([ores.md](ores.md)); value reads in the art, ore pixels and glints rising with price. The scanner draws a flat mark of the ore's colour in cells under 6 screen pixels (`oreMarkBelowPixels`, 4 before), where the shrunk texture under the ore lift washed every ore out.
+
+**The processor's price list.** It lists every ore of the ladder, dearest first. At the default window the ten lines sit in the right column at the font's own pitch, with the work order heading and its pager under them, clear of the bottom row (#1685). The left column keeps its standard width, narrowed only as far as the right column needs and no narrower than its own widest label. Where the list does not fit there (the smallest GUI, a notice line taking the room, or the eight later ores), a PRICES button takes its place and opens the list as a sheet of its own, in as many columns as the width holds, with BACK (A, #1885). `OreProcessorScreen.layoutFits`, checked by `OreProcessorClientTest` at the default window, GUI scale 4 and 320 x 240, fails when a label outgrows its button, a price the right column, or the heading the room above the bottom row.
+
+**Trade-offs.** A deep hold is worth more per ore and fills more slowly: the Quiet's run carries 6 ores where the Garden's carries 11. The new ores are heavy (mass 3 to 5), so a full bay of them slows the climb as Einsteinium does.
+
+**Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`; `EconomyAffordabilityTest.LAYER_THREE_TIER_FOUR_RUNS` (4) and `LAYER_THREE_MEASURED_RUNS`, the per-zone floor that catches a jump in layer 3's income.
+
+**Open.** The layers 4 to 7 ores ship with their layers, each with the same rule. Catalysts are out of this bundle.
+
+## Finds (#1659)
+
+**Problem.** Playtesters asked for good things in the rock that stand out on the scanner, so that boring sideways pays (user decision, 2026-11-27; examples: fossil bones, relics, caves of crates). A straight bore never leaves its 2-block column, and ore alone gives no reason to. Ores are the steady income; a find is lump money and a piece of a collection (#1878); crates (#1653) hold what money cannot buy.
+
+**The finds (user decisions, 2026-12-04).** One kind per layer: claim-era tools in layer 1, first-colony relics in layer 2, fossils in layer 3; each later layer brings its own. Each kind has six finds, the parts of what its set builds at the colony (#1878):
+
+| Layer | Kind | Finds | Colony price | Outpost price | Mass |
+|---|---|---|---|---|---|
+| 1 | Claim-era tools | Rig Tripod Legs, Rig Crank Wheel, Rig Drill Rod, Star Drill Bit, Claim Lantern, Claim Stake | $125 | $100 | 3 (Platinium's) |
+| 2 | First-colony relics | Headframe Leg, Headframe Brace, Winding Wheel, Cable Drum, Pit Bell, Colony Nameplate | $560 | $448 | 4 (Einsteinium's) |
+| 3 | Fossils | Fossil Skull, Neck, Ribcage, Forelimbs, Hind Limbs, Tail | $2,300 | $1,840 | 5 (Mendelevium's) |
+
+**A find is cargo with mass.** It sells at a terminal (the ore processor at the colony, or an outpost's sell terminal at the outpost's share, 80%) for about one run's net income at its layer, priced at the terminal where that layer's runs end (A, #1883 review): layer 1's runs start and sell at the colony, layer 2's and 3's at the outpost on the layer 1 floor. `FindsTest` holds each to 0.8 to 1.25 of the run the economy bands use: a stock Mole in layer 1 from the colony ($123 net; a find $125 there), a Mole with tier 2 parts in layer 2 from the outpost ($452; a relic $448 there), a Prospector with tier 3 parts in layer 3 from the outpost ($1,829; a fossil $1,840 there). The colony pays more, as it does for ore. A detour to one pays like an extra run. It weighs what its layer's dearest ore does, so it costs that much hold space and lift. The processor's SELL ALL POD CARGO and SELL ALL CARRIED CARGO sell finds with the ore, and say how many. Its price list shows ore only: a find's prices are on its tooltip and on the tier 3 scanner. WITHDRAW ORE moves ore only; a find stays in the hold until it is sold, or taken out on the pod screen. A Tally takes ore only, so it leaves finds alone, and a wreck's salvage hands a find over with the rest of the hold.
+
+**Placement (A).** A find block (Buried Tools, Buried Relic, Fossil Bed) is an ore block that sits in its host rock, placed by the zone fill from its ore list, in every zone of its layer. Each zone's chance is set so about one find lies in what a run's tier 2 scanner sweeps (its 49 columns by its 41 rows plus the run's slabs), counting only the rock: cave and shaft air hold none. Measured in the world in every zone (`OrePlacementTest`, 0.7 to 1.5 a run, so halving or doubling a chance fails); the deep zones of layer 3 are mostly cavern, so their chance per block of rock is the highest. Drilled, a find goes to the hold as an ore does, one of its kind's six at random; a full hold loses it, and the pilot is told which find was lost. Broken by hand, it drops one. Finds are not one of a kind: another shaft turns up another, and duplicates happen. A duplicate sells like any find.
+
+**Away from the shaft: a stated deviation.** The issue asks for finds "always away from the shaft". A shaft a pilot bores cannot be known when the rock is made, so finds roll per block of rock, as ore does, and a run's own straight bore crosses some. Measured (`OrePlacementTest`, logged per zone): a run's 2 x 2 bore crosses about 0.02 finds in layer 1, 0.04 to 0.05 in layer 2 and 0.04 in layer 3, that is 2 to 5% of the finds in its scanner reach, so one run in 20 to 45 meets a find without a detour. What the game itself cuts is cleared (`FindClearance`): no find is left within 2 blocks of a claim shaft, an outpost's hall or the Conduit; one there goes back to its rock.
+
+**The scanner.** Tier 1 shows a find as the rock it sits in. Tier 2, the first one bought, glints at it: the host rock under a strong violet tint and a white frame, a hue no ore has, "Something's here" in the full view. Tier 3 names the kind: the find block drawn as an ore is, framed, with its kind's name in the full view, and under the pointer's line what it pays at the colony and at an outpost, and its mass. Under 6 px a glint is a flat white mark and a named find a flat mark in its kind's colour; `test_scanner_marks` keeps every find and ore mark apart. The handbook's Seeing Below is the scanner's legend: "A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them". This gives the first scanner purchase a reason, and the next a choice of which detour pays. `ScannerTuning.findGlintTier` (2) and `findKindTier` (3).
+
+**Trade-offs.** A detour costs the fuel and minutes of a sideways bore, and a find takes the hold slot and lift of a dear ore. Selling now pays a run's worth; keeping it fills a set (#1878).
+
+**Knobs.** `FindKind` prices and masses; the find chances in the fill JSONs; `FindClearance.BLOCKS`; `ScannerTuning.findGlintTier` and `findKindTier`; the theme's `findGlintTintColor`, `findGlintColor` and the kind marks.
+
+**Open.** The later layers' kinds come with their layers. Crate caves (#1653) and survey slips mark finds too.
+
+## Crate caves and survey slips (#1653)
+
+**Problem.** A playtester in a large cave near layer 1's floor asked for deep caves to hold different crates from the surface ones, so exploring a cave pays (user decision, 2026-11-27). Ores are the steady income and finds lump money; crates hold what money cannot buy (user decisions, 2026-12-04).
+
+**Crate caves (A).** A crate cave is a small cave, 7 to 9 blocks across and 5 high in layers 1 and 2 (5 to 7 across and 3 high in layer 3), carved only where all its box and a block round it are solid ground: the layer's rock and what the zone fill put in it, never air, a flowing fluid or a placed block. So it never opens onto a shaft or another cave, and stays sealed until a pod bores to it; lava and gas the fill left in its shell are sealed to rock first. The Conduit is the exception: its line is saved data, which a worldgen thread must not read, so the cave keeps no clearance from it, and the Conduit lays its casing when the chunk loads, after worldgen, in every cell of its columns. A cave on the Conduit's axis is cut by the casing pillar, and one beside it has the casing for a wall, with no rock between. #1899 adds a ring of clearance round the Conduit at chunk load. Two or three deep crates stand on its floor. One feature (`crate_caves`) serves every layer, listed last in decoration step 10, so no feature already there is reseeded (`CampaignDecorationStepsTest`). Half the chunks of layers 1 and 2 try for one, up to 4 places each; layer 3, mostly cavern (20 to 28% rock), tries each zone apart, with more places, so the Garden and the Spore Fields hold caves too. Measured in the campaign world (`OrePlacementTest`, 36 chunks a zone): Topsoil Claims 6 deep crates, Stone Benches 13, Deep Claim 20, Upper Levels 16, Shift Change 14, Prospector's Run 17, the Garden 11, the Spore Fields 14, the Quiet 27. At two or three crates a cave, that is a cave in every 4 to 15 chunks of layers 1 and 2, and one in every 3 to 8 of layer 3. A cave's air keeps 3 blocks from its chunk's sides, past layer 3's lining and seals, so a neighbour chunk reads the same rock whichever generates first; each cave entry draws its own random from the world seed and the chunk, so a cost window carves the caves the whole world does. Layer 3's caves are cut after the hollows' lining, so their walls are plain basalt, not columns: a sealed room, not a cavern. The scanner glints at its crates from tier 2 in a glint of their own (pale cyan, framed in the same cyan as the crate cave's mark, "A hollow in the rock"), not the find's violet in white, and names it "Crate cave" from tier 3; the cave itself reads as open space at every tier.
+
+**What a deep crate holds**, from its layer's table (`loot_table/crates/deep_layer_<n>.json`), so value scales by layer:
+
+| | Layer 1 | Layer 2 | Layer 3 |
+|---|---|---|---|
+| Filler (2 to 3 rolls) | scrap, cloth, flares, blasting charges, a ration | scrap, redstone, flares, blasting and shaped charges, nanobots | scrap, air canisters, shaped charges, nanobots, decoys, bolts |
+| Survey slip | 35% | 40% | 45% |
+| A free part unit at the layer's tier, named for it ("Drill Unit, Tier 2") | 6%, tier 1 | 8%, tier 2 | 10%, tier 3 |
+| A wax cylinder | 8% | 8% | 8% |
+
+The cylinder share is flat on purpose: a recording is lore, not value, so a deeper crate pays in units and slips, not in songs.
+
+A crate is worth opening before any scanner: a slip works at every tier.
+
+**Survey slips.** Read (a right click), a slip marks the nearest find within 64 blocks along each axis that its reader's slips have not marked. That find then shows on the reader's scanner as the find it is, at any tier, until it is dug. The slip names the find's kind, not the find (the mark shows where), and says in chat how far and which way from the pod the reader rides (or the reader, on foot), as the scanner's ruler counts it and in the scanner's words: "Survey slip: Fossil. 30 M ahead, 2 M left, 12 M down. Your scanner shows it until it is dug." Ahead and behind follow the way the pod or the reader faces. It is used up. With no find in reach it says so on the action bar and is kept. The marks belong to the player who read the slip (`SurveyMarks`, kept on death, sent to that player alone), at most 16, since a mark lasts until its find is dug: at 16 a read is refused ("Your scanner holds 16 marks. Dig one, then read this. Kept.") and the slip kept. A dug find's mark is dropped when a slip is read, before the count: only marks in loaded chunks of the reader's level are checked, so a mark in another layer stays until its reader reads a slip there. The search reads only loaded chunks, and skips a chunk section whose palette holds no find.
+
+**Tiered units (A).** "Free part units at the layer's tier": units were tier 1 only, so a unit now carries an optional `deepcharter:unit_tier`, which its tooltip shows ("Tier 2 unit: fits over a tier 1 part"). A tier 2 or 3 unit fits over a working part of the tier below it, within the chassis's cap, and trades that part in, as the terminal sells the tier. Fitted with nothing under it, it is refused as "Fit a tier 1 Drill part first: this unit goes over it"; above the cap, as "Tier 3 Drill part: fit it to a bigger chassis". A crate's unit is one of the drill, hull, engine, fuel tank, cargo bay or scanner, the tracks whose ladders reach tier 3, and its name carries its tier, so a tier 2 unit reads as one in a chest.
+
+**The same tables underground.** The wreck locker (#1678's barrel, only in layer 2's wreck bays) holds its Einsteinium, its own cylinder in 30% of bays as before, and a layer 2 deep crate's roll in place of its old scrap, so a survey slip or a tier 2 unit can be in it, and now and then a second cylinder. A salvage crate a claim shaft stands below the surface (layer 1's caches) carries its layer in a `cache` state and adds that layer's deep crate roll to its own; one on the surface, or one a player places, has cache 0 and does not, so a pressed crate set underground is no slip farm.
+
+**Out of this bundle.** Catalysts and crate-only consumables. Notes stay placed in the world.
+
+**Knobs.** The crate tables; `feature/crate_caves.json` (each layer's rows, size, crates, chance and tries); `SurveySlipItem.REACH`; `SurveyMarks.MAX`.
 
 ## Lava and the bore (#231, #232, #288)
 
@@ -370,7 +484,7 @@ Read from the code, not invented. The pilot's whole counterplay to seeing a pock
 | Scanner, tier 3 and up | `ScannerTuning.java:23` (`gasTier` 3), `ScanSlice.java:85,120`, `ScannerHud.java:140` | Shows a pocket as a magenta cell in the slice (one block thick, in the pod's facing plane). Below tier 3 a pocket reads as rock. Price $1,250. **A Mole cannot fit it:** the Mole takes parts to tier 2 (`UpgradeTuning.java:14`), so the Mole sees no gas in layers 1 and 2. A Prospector (cap 3) can. |
 | Radiator | `PodComponents.java:177`, `UpgradeTuning.java:91` | Gas and lava both read it. A Mole's best is tier 2: gas costs 0.75 of the hull ($500 for 0.9, $1,250 for 0.75). |
 | Hull part | `PodComponents.java:133`, `UpgradeTuning.java:88` | More hull to spend; a soak, not an answer. |
-| Hull nanobots | `Consumable.java:22`, `RepairTuning.java:18` | +30 hull for $345, from the seat, once per use. A soak. |
+| Hull nanobots | `Consumable.java:22`, `RepairTuning.java:18` | +30 hull for $345, from the seat, once per use. A soak. MK 2 (+80, $690) and MK 3 (half the max hull, $1,250) since #1671. |
 | Dynamite, plastic explosives | `Consumables.pilot`, `Consumables.blast` | Clear natural rock, gas pockets included, within 1 (dynamite, $120 since #1458) or 2 (plastic, $400) of the row the pod's feet are in, with no blast, because they remove the block instead of mining it. So dynamite clears the slab under the pod and plastic the two slabs under it, for every chassis, and both leave the roof over a 3-row cab standing. Before [#1478](https://github.com/pkeppeler/deepcharter/issues/1478) the cube sat round the middle of the pod's box, which is a row above the feet of a 2.9-tall pod, so dynamite cleared no row under it. It works blind without a sounder: a Mole sees no pocket to aim at. |
 | Handbook | `handbook.json:133,138` | "Hazards that can't be seen with the eye will show on higher-tier scanners"; "gas pockets you can't [see]". It names the danger and points at the scanner; it names no other counterplay. |
 
@@ -1282,6 +1396,96 @@ A full rack of 24 buys about 10 s of lava at tier 1, 14 s at tier 2 and 19 s at 
 **Reading.** Tier 2 beats tier 1 on both bars of the issue: 10 lava deaths against 11, and 10.2 glaze bricks a bore against 10.7. Tier 3 (measured on a Mole bore, not a Prospector's 3 x 3) adds one more death saved and 9.7 bricks. The gains are small because 23 bores touch lava with the shield or without, and the trapped ones need more bricks than any rack holds (see tier 1). What the tiers buy is time: the median hull lost in a contact falls from 66.4 to 25.4 and 22.0. Tier 3's pack-first order does not show in the bore figures (the bot's pack mostly outlasts the contact); it shows in `PodHeatShieldTest`.
 
 **The pick (A).** 6 and 8 hull a brick and $1,250 for tier 2, as the issue proposed. (A) Tier 3 costs $2,500, not the issue's $5,000: $5,000 was 3.6 Prospector restores for one death fewer in 100. (A) The terminal says what tier 3 does that the price does not: under its tiers a note reads "tier 3 burns the pack's bricks first, so the rack stays for lining". The HUD panel is unchanged. The default build is no harder than main: the tiers are new buys and change nothing for a pod without them.
+
+## Coolant (#1666, A)
+
+**Problem.** The user asked (2026-11-27, at the friends playtest) for an upgrade with a tier ladder that clears lava round the pod so it does not burn. Every lava counter before it is a brick route (hand lining, the liner, the heat shield's glaze) that needs the spoil hopper and the processor loop first, or a flat cut (the radiator). None clears lava that already touches the pod. The user then decided (2026-11-28) that coolant comes in canisters bought at the pump, apart from fuel, so lava defence and fuel time do not compete.
+
+**The part.** A track of its own, `coolant`, three tiers. Tier 1 is crafted (`CSC` `IRI`: copper, Silverium, iron, redstone) and fitted by use; tiers 2 and 3 are on the standard ladder. A track of its own and not a radiator extension (A): the radiator is a flat cut that spends nothing, and gas reads it too, so folding a consumable into it would make every radiator tier a coolant tier and tie the gas counter to the pump.
+
+| Tier | Rack | Prime (burn a contact still costs) | Quenches ahead of the drill | Price | Who takes it |
+|---|---|---|---|---|---|
+| 1 | 1 canister | 10 ticks, 5 hull | none | crafted | any chassis |
+| 2 | 2 canisters | 5 ticks, 2.5 hull | the slab it bores | $500 | the best a Mole takes |
+| 3 | 3 canisters | none | the slab it bores and the 2 past it | $1,250 | Prospector |
+
+**The mechanic.**
+- **At the hull.** Once lava has touched the pod for the tier's prime, the nozzles fire: lava in the pod's own cells boils off to air, and lava in the cells round its box (one block out on every side, above and below too, so a flood from the shaft above is capped) sets to the layer's own rock (`PodCoolant.rockAt`: packed shale in layer 1, green shale in layer 2, basalt in layer 3 and below), which the drill bores like any. Never a deeper layer's rock: basalt is rated for layer 3 outpost shells, so quenching layer 1 lava must not mint it. A quenched cell is waste rock like the rest, so a pod with a hopper keeps a spoil from it. Each lava cell quenched spends one quench; a canister holds 8 (`quenchesPerCanister`). The nozzles fire as far as the rack goes; with the rack dry the lava burns as before. The prime is the tier's cost in hull: a contact costs 5 hull at tier 1 against the 100 of a stock Mole that keeps boring. It is shown, not hidden: the upgrade terminal lists it (`PRIME 0.5 -> 0.25 S`), the pump's tip and the handbook name it, and while the hull burns with coolant in the rack the HUD says `COOLANT PRIMING: NOZZLES FIRE SOON`.
+- **Ahead of the drill (tiers 2 and 3).** While the pod drills, every 10 ticks (`aheadEveryTicks`) it looks at the tier's slabs of the bore ahead, the one it bores first, each with the ring of cells round it across the bore, and sets their lava to the layer's rock before the drill opens it. A cell ahead costs `aheadCost` quenches (1). It reads only loaded cells, nearest slab first.
+- **Canisters at the pump.** The fuel pump has a LOAD COOLANT button beside CLOSE and a COOLANT line under the tank. It fills the rack of the pod parked there, at $30 a canister; a part-used canister is topped up for its share (the quenches loaded times $30 / 8, rounded up to the dollar), and an account that cannot pay for a full rack loads what it pays for. A pod with no coolant system is refused. A greyed LOAD COOLANT says why in its tip: no coolant system, a full rack, or an account that cannot pay for a quench. The $30 is tuned, not derived: a canister is held to a quarter of a stock layer 1 run, within the band of 0.15 to 0.35 runs that `EconomyAffordabilityTest` pins. The price is flat at every pump (A): the depth rates are fuel's, and a second price ladder would be one more number to explain for little.
+- **Readout.** The status HUD shows `COOLANT 1.5 / 2 CANISTERS` while the part is fitted; under one canister left it reads `COOLANT LOW 0.5 / 2 CANISTERS`, an alert in the burning colour that lights the fourth lamp, before lava touches. While lava touches it shows `COOLANT PRIMING` (coolant in the rack, the nozzles waiting out the prime) or `COOLANT DRY: REFILL AT THE PUMP` (an empty rack). The upgrade terminal's note says a canister quenches 8 lava cells, and the pump's tip says the same. Each firing plays a sound of its own (`pod.coolant_quench`, the recipe `pod/coolant_quench` in `tools/sounds`: a valve, a cold spray dying and the new rock ticking, higher and shorter than the lava's roar it counters). The rack is a synced pod attachment (`pod_coolant`, version 1), whose disk and wire codecs refuse a count outside 0 to the biggest rack, so a bad save is unreadable, not a rack bigger than any part.
+- **An unreadable rack** (a save from another version) quenches nothing, and the pump refuses to load it ("This pod has data from another version of the mod"); the HUD then shows no coolant line at all, so it never says DRY over a rack the pump will not fill. The pilot gets a pod with no coolant until the rack reads again.
+- **Exposure (accepted).** A pod quenches any lava within its footprint plus one cell, and ahead of the drill by tier, as the liner and hand lining change blocks, with no check of who owns the ground: it only turns lava to the layer's rock or to air in the pod's own cells, never removes a block that is not lava.
+- A wreck quenches nothing. A part traded down keeps no more quenches than its rack holds.
+
+### Coolant vs. the ladder: measured
+
+`LavaBoreTest`, 100 bores, seed 0, a Mole with the tier 2 seep sounder, the `leave` pilot (it climbs out after half a second of contact; see [the heat shield](#the-heat-shield-vs-the-ladder-measured)) unless the row says it never reacts. New switch: `DEEPCHARTER_LAVA_BORES_COOLANT=<tier>`, with one full rack for the whole bore (a trip from the pump; the bot's free fuel top-ups do not refill it). Tier 3 rides `OddPods.DEEP_MOLE`, the Mole's frame with a Prospector's cap, so it bores a Mole's 2 x 2. The liner rows have the default rack of 24 bricks and no pack. All rows measured on this branch, by hand: the table is a manual run of `DEEPCHARTER_LAVA_BORES=100 DEEPCHARTER_LAVA_BORES_SOUNDER=2 DEEPCHARTER_LAVA_BORES_PILOT=<leave|ignore> [DEEPCHARTER_LAVA_BORES_COOLANT=<t>] [DEEPCHARTER_LAVA_BORES_LINER=2] tools/gametest.sh 'lava_bore_test*'` at the PR's head, and `LavaBoreTest` only logs it. The key claim is pinned on a staged bore instead (Pins, below).
+
+| 100 bores, tier 2 sounder | Reach | Touched lava | Contacts a bore | Ticks in lava a bore | Hull lost to lava a bore | Lava deaths | Turned back | Quenches a bore (canisters, $) | Rack ran dry |
+|---|---|---|---|---|---|---|---|---|---|
+| No part | 0 | 99 | 1.09 | 58.4 | 29.2 | 25 | 74 | none | none |
+| Coolant 1 | 0 | 99 | 1.78 | 38.0 | 19.4 | 21 | 74 | 3.0 (0.38, $12) | 23 |
+| **Coolant 2** | 39 | 89 | 2.96 | 23.2 | 11.6 | 13 | 21 | 13.0 (1.63, $49) | 45 |
+| Coolant 2, never reacts | 39 | 89 | 2.96 | 45.2 | 22.5 | 34 | 0 | 13.0 (1.63, $49) | 45 |
+| Coolant 3 (Mole bore) | 62 | 9 | 0.11 | 3.9 | 2.0 | 5 | 4 | 17.1 (2.13, $64) | 18 |
+| Liner 2 | 37 | 37 | 0.39 | 36.7 | 18.3 | 23 | 14 | none | none |
+| **Liner 2 + coolant 2** | 63 | 14 | 0.34 | 1.9 | 0.9 | 1 | 0 | 4.7 (0.59, $18) | 2 |
+
+**Reading.**
+- **Tier 1 buys hull, not reach.** It stops no contact (the bot still turns back from 74 bores, since its prime is as long as the bot's half second of reaction), but it cuts the hull lost to lava a bore from 29.2 to 19.4 and lava deaths from 25 to 21, for $12 of coolant a bore. It is the cheap rung for a pilot who has not built the brick loop.
+- **Tier 2 is the liner's peer, not its replacement.** It reaches layer 2 in 39 bores to the liner's 37 and loses fewer to lava (13 to 23), but it spends $49 of canisters a bore and its rack runs dry in 45 of them; the liner spends bricks the drill made. Together they reach 63 and lose 1 bore to lava, and the liner cuts the coolant to $18 a bore: lining is what keeps the coolant cheap, and the coolant is what catches the lava the liner's view missed.
+- **Reacting still matters.** The same tier 2 with a pilot that never leaves lava reaches as far (39) but loses 34 bores to lava, as many as no part: with the rack dry, lava burns as before.
+- **Tier 3 is mastery, on a Prospector.** Looking 3 slabs ahead it keeps lava off in all but 9 bores, for $64 a bore; it is the rung where lining becomes optional for a pilot who pays for it every trip.
+- **Gas and the crust now end most bores** that coolant saves from lava (15 and 5 at tier 2): reach past this point is the sounder's and the brace's job.
+
+**Tuning: what was tried (A).** The first cut (racks of 2, 3 and 4 canisters, tier 2 quenching the slab it bores and the one past it) gave tier 2 a reach of 65 and 1 lava death for $57 a bore: lava solved for a sixth of a layer 2 run, and the liner left with no job. Charging 2 quenches a cell ahead swung it the other way: the rack ran dry in 79 bores, reach fell to 14 and lava deaths rose to 32, more than no part, because the pod went deeper on coolant it no longer had. The pick narrows tier 2 to the slab it bores, charges 1 a cell, and halves the racks to 1, 2 and 3, so a tier 2 rack runs dry in about half the bores: the canisters are a resource to manage, as the issue asked. The default build is no harder than main: the part is a new buy and changes nothing for a pod without it.
+
+**Trade-offs.** Coolant costs money every run; bricks cost spoil the drill made anyway. It is reactive: it quenches what is there now, and lava that flows in later from beyond the ring meets it again and spends again, where a lined ring holds for good and for the whole charter. Tiers 2 and 3 quench lava ahead that might never have reached the shaft, so they spend more for the hull they save (3.0 quenches a bore at tier 1, 13.0 at tier 2). And the rock it leaves is a patch, not a lined shaft: the next bore through it opens whatever lies behind.
+
+**The lava ladder now.**
+
+| Rung | What it does | Pays in | What it cannot do |
+|---|---|---|---|
+| Thermal scanner (tier 2) | Shows lava in the rock ahead | $500 once | Stop anything |
+| Hand lining | Bricks over lava beside and below the slab, a lid first if from above | Spoil bricks, time standing still | Keep up with a drilling pod |
+| Liner | Lines a ring every few slabs as the pod drills | Spoil bricks, a little drill speed | Line lava beyond its view, or a dry rack |
+| Coolant system | Quenches lava at the hull, and by tier ahead of the drill | $30 a canister at the pump, every run | Hold a shaft for good; outlast a flood bigger than its rack |
+| Heat shield | Burns brick in place of hull while lava touches | Spoil bricks (the liner's) | Keep lava out |
+| Radiator | Cuts lava (and gas) damage by a share | Money once | Keep lava out |
+| Lava watch | Caps a shaft from above when hand lining | 4 bricks | Warn (it draws no line since #1663) |
+
+Each keeps a job: lining is the free and lasting answer, the shield turns spare bricks into seconds, the radiator also answers gas, and coolant is the one that needs no brick loop and acts at once, for money.
+
+**Tuning knobs.** `PodCoolantTuning`: `quenchesPerCanister` (8), `canisterPrice` ($30), `aheadEveryTicks` (10), `aheadCost` (1), and per tier `canisters`, `primeTicks` and `slabsAhead`. `UpgradeTuning` `COOLANT` (prices). The sound `pod.coolant_quench` (our recipe; the private pack maps it to the original's refuel sound, not the lava's). Skins: the part's and the unit's item icons, the lang keys, the two HUD lines.
+
+**Pins.** `PodCoolantTest`: a tier 1 pod in lava loses its prime's hull and no more, the lava in its cell boils to air and the lava beside it sets to the layer's rock, 2 quenches for 2 cells; on the liner's staged shaft (lava poured into an open column beside the bore at 5, 9 and 12 slabs down, 12 slabs drilled), a tier 2 rack spends 3 quenches and loses no hull, and with a liner 2 beside it 0 quenches; a dry rack lets the lava burn; tier 2 primes faster; a part traded down keeps its rack's worth; a tier 2 pod drilling down quenches the lava beside the slab it bores before the slab opens and never burns, where a tier 1 meets the same lava at the hull; the cells ahead are each slab and its ring; the pump loads a full rack of $30 canisters without touching the fuel, refuses a full rack, tops up half a canister for half its price, and refuses a pod with no coolant system and an empty account; an unreadable rack never throws and quenches nothing. `EconomyAffordabilityTest` bands the prices.
+
+## Stronger hull nanobots (#1671, A)
+
+**Problem.** Hull Nanobots (now MK 1, renamed from "Hull Repair Nanobots" so the three read as one family) add 30 hull for $345, from the seat. That was the original's number for a 100 point hull. A Mole in layer 2 runs a tier 2 hull of 300, and the hull parts climb to 500, 800 and beyond, so +30 barely dents a big hull: the operator, deep in layer 2 with low hull, asked for "ones that are stronger" (2026-11-27). The user decided (2026-11-28): stronger nanobot tiers only, for example +30, +80, then +50% of max hull, each priced for the layer it serves, and no slow-repair part, because losing hull stays the real risk of a dive.
+
+**The decision recorded.** No regen part, beside the consumable or in its place. The hull ladder stays: the repair station at the colony ($1 a hull point, the cheap way, between dives), the breach brace (ore into hull at the crust, never dearer a point than MK 1), and the nanobots as the dear mid-dive answer, now in three tiers.
+
+| Item | Adds | Price | Runs | A hull point, on the hull it serves | Who it is for |
+|---|---|---|---|---|---|
+| Hull Nanobots MK 1 | 30 | $345 | 0.76 Mole layer 2 runs | $11.50 | layer 2 on a stock or tier 1 hull |
+| Hull Nanobots MK 2 | 80 | $690 | 1.53 Mole layer 2 runs | $8.63 | deep layer 2 and layer 3, a tier 2 or 3 hull |
+| Hull Nanobots MK 3 | half the max hull | $1,250 | 2.76 Mole layer 2 runs, 0.72 Prospector runs | $5.00 on a tier 3 hull (250), $3.13 on a tier 4 (400) | the Prospector era's big hulls |
+
+The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run, a Prospector with tier 3 parts $1,725. They are prices in runs, not dollars, so new ore in layers 2 and 3 that raises the income keeps them in proportion when the bands are re-read.
+
+**Why these numbers (A).**
+- MK 2 at 80 is 27% of a tier 2 hull's 300, about the share MK 1's 30 is of a stock 100: it does for a layer 2 hull what MK 1 did for the first one.
+- MK 3 is a share of the max hull, not a number, so it grows with the hull part and never needs another tier for the next hull. Half a hull, not a full repair: a full repair from the seat would make the colony's station a convenience and the dive's hull loss a bill, not a risk.
+- Each tier costs less a hull point on the hull it serves, so buying up is the better deal for a pilot who has the hull for it. On a stock hull MK 3 adds 50 for $1,250, a poor buy, and the spec sheet says "Worth it on a big hull".
+- All three refuse a full hull and keep the item, cap at the max, and do nothing for a wreck, as MK 1 did.
+
+**Trade-offs.** Every tier is money spent on the dive, not on the pod: $690 is one and a half Mole runs, and the station does the same 80 for $80 at home. The dearer tiers carry weight in the pack like any item. The brace's cap stays MK 1's price a point, so the brace is still a discount on the cheapest nanobots and never a dearer way to the same hull.
+
+**Tuning knobs.** `RepairTuning.nanobotHp` (30), `nanobotMk2Hp` (80), `nanobotMk3Share` (0.5); the prices in `Consumable`. `EconomyAffordabilityTest` bands each against the runs above and checks the price a hull point falls with the tier. Skins: two item sprites (`tools/textures/recipes/items.json`), the lang names and spec lines.
+
+**Pins.** `RepairStationTest.theStrongerNanobotsRepairEightyAndHalfTheMaxHull`: on a Mole with a tier 2 hull (300), MK 2 adds 80 and MK 3 half the max (150); MK 3 caps at the max; both are kept on a full hull. `EconomyAffordabilityTest` (the bands and the falling price a point), `SpecSheetsTest` (the sheets read 80 HP and 50% of max hull), `RepairStationTest` (the shop prices).
 
 ## The tow line (#425, A)
 
@@ -2379,7 +2583,7 @@ A default build is not harder than on main: nothing changes for a pod with no na
 - `sonar_echoes`: real things, the Sleeper's creatures and gnawers. An echo at the creature's block, **moved** when it goes faster than 1 block a second, else a still contact (an ore return: a body standing still is a dense return). A creature on the ground is judged by its horizontal speed, so gravity does not make a standing mob read as moving. It ships empty: no Sleeper creature is built yet (Drifters #918, gnawers #936); its first member is a line here.
 - `sonar_ore`: Company machines, an ore echo at any speed, as the pilot's scanner reads them. Tallies.
 - `sonar_hollow`: Moloch's things, no echo. The Retained (`lampless_figure`); masks join when built. It wins over the two tags above, so a type in a broad tag can still be silenced.
-- `sonar_cave`: things that read as an empty cave at any speed (CREATURES.md's Drifters: "sonar reads one as empty cave"). It ships empty.
+- `sonar_cave`: things that read as an empty cave at any speed (CREATURES.md's Drifters: "sonar reads one as empty cave"). The Drifter, since #1028 (it had been named in an old tag the sonar did not read).
 - `sonar_hears`: creatures a ping draws. It ships empty, for the same reason.
 
 The tags map to kinds in one table (`SonarTags`), the first match deciding: hollow, ore, cave, echoes. A creature that joins a tag brings the attribute the tag needs: for `sonar_hears`, a follow range of at least the noise radius (checked by a test over the shipped tag).
@@ -2542,7 +2746,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 - **Cadence and caps.** A *source* is a drilling pod with a person aboard, **once however many sit in it**, plus one for the people on foot who make a noise, together, however many they are. Each source looks every 5 seconds and places a drifter at the chance of its zone: top 0.25 a minute, middle 0.33, bottom 0.5. One source may have 1 alive in its zone (2 under the alarm), so two pods hold two; the zone holds at most **2, 3 and 4** (top, middle, bottom), whatever the sources. No packs, no farming (a kill pays nothing and raises the alarm), no experience, no loot.
 - **Forms (#1204).** Each placement draws one of three forms, a jellyfish, a spore sac or a chain, by weight (equal thirds, `DrifterTuning.Spawn.variantWeights`) from the same seeded source of chance as the place, rolled after it, so the weights never move where a drifter appears (the roll takes one draw, so later rolls in the same tick do shift). The form is synced and changes only the look; the hitbox, the gas and every number above are the same for all three until the sizes follow the drawn bodies (#1203).
 - **The game's switches.** The mod places drifters itself, so it honours `spawn_mobs` and Peaceful: nothing is placed while the rule is off or on Peaceful, and a drifter on Peaceful removes itself. A place is in the source's own zone and in the world's bounds.
-- **Sonar.** Sonar does not exist yet. The entity type tag `deepcharter:sonar_echo/empty_cave` names the drifter as the thing sonar reads as empty cave; the sonar work (#924) reads the tag.
+- **Sonar.** (Superseded, #1028: the drifter is in `sonar_cave`, which the sonar reads, and the old tag is gone.) Sonar does not exist yet. The entity type tag `deepcharter:sonar_echo/empty_cave` names the drifter as the thing sonar reads as empty cave; the sonar work (#924) reads the tag.
 
 **Counterplay, on the ladder.**
 1. **By hand: stop.** Stop drilling and the drifter loses the noise, drifts on, and bursts at nothing. A pilot who stops for a few seconds costs the run a few seconds. A person stands still or sneaks.
@@ -2618,6 +2822,29 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 **Knobs.** `SettlingTuning`: `windowTicks` 1200, `sweepIntervalTicks` 100, `nearBlocks` 48, the reach (8 out, 8 up, 2 down), `maxWindowsPerSweep` 2000, `pendingCap` 10000, `fuelShare` 0.25, `maxFuelItemsPerVisit` 16, `maxOrePerVisit` 4, `maxBlocksPerVisit` 3, and the per-layer rates (Retained 2 and 6 a day; the Sleeper's and the Recovery 0 until #1005 and #1006).
 
 **Open questions.** Whether "dark" should count the whole hall rather than any dark corner (a hall with one dead lamp is dark enough now). Whether outposts should have numbers of their own, so the alert does not name a layer. The incident report is read by the first member to return, so the rest of the charter never sees it; a shared log may be better. The salvage heap's art is the crate's.
+
+## The shell's exposure rule (#1239, A)
+
+**Problem.** [ADR 0072](../adr/0072-creatures-break-exposed-unrated-blocks-even-while-nobody-is-near.md) lets creatures break only what they can reach, and away settling counted every block of the zone as reachable. Underground there is no sky to be "outside" under: a cave, a shaft and a hall are all air. Rule: [ADR 0135](../adr/0135-a-shell-is-exposed-where-it-faces-a-pocket-of-open-air-too-big-to-be-a-room.md).
+
+**The rule.** A pocket of open air (air, fluid, anything with no collision, a door left open) is a room while it is small: at most 32 blocks along any axis and 4,096 cells, all in loaded chunks. Past any of those it is outside. A block with a face on outside air is reached. The Sleeper's break reached blocks the depth does not rate; the Retained take only from reached storage. Natural rock (`#wild`) is never broken.
+
+**What the player sees.**
+- The placement readout gains SHELTERED, "Safe while the shell stays closed", for a block that would not hold on its own but stands where every way in is walled by blocks that do.
+- The hall's fuel pump gains an unattended risk line: "UNATTENDED: SEALED AND QUIET", or each risk with its fix: how many blocks a visit can reach, how many gaps to the deep the hall's shell has ("close the hatch and walls"), and whether the hall is dark ("light it"). The ore processor has no room under its header for it. The handbook's Staying Safe chapter gains a page that says what outside, a gap and exposed mean, and that an open hatch exposes storage.
+
+**The ladder.**
+1. **By hand: close it.** Shut the door, block the hatch. Any closed shell keeps the Retained out, whatever it is made of, and stops reach.
+2. **Rate the outside.** Line the shell with what the depth holds (slag brick, green shale, the kit's plate); unrated decoration inside is then SHELTERED.
+3. **Mastery (#926 slice B, #1005):** damping and the Sleeper's noise, so a closed, rated, damped outpost draws nothing at all.
+
+**Trade-offs.** A sealed hall is a door to open on every trip, and the hatch the pod comes down is the first gap. Rated blocks cost slag or the Company's plate. A short pocket (an airlock, a closet under 32 blocks) counts as a room, so a cheap baffle works, but a long drive or the pod's shaft does not.
+
+**Harder or easier.** Easier than main for storage in a closed hall, which the Retained took before. Harder for nothing yet: the Sleeper's rate is still 0 in every built layer, so no block breaks until #1005 sets one.
+
+**Knobs.** `ShellTuning`: `openSpan` 32, `pocketCap` 4,096. The survey runs at `SettlingTuning.sweepIntervalTicks` and is skipped where the Sleeper's rate is 0 and nothing is stored.
+
+**Open questions.** No sound marks a shell sealing or opening yet; slice B of #926 decides whether it needs one. Whether an open trapdoor in a floor should count as open (it does: a creature can climb through it). Whether a pocket under water should be a room (it is, under the same limits). Whether the risk line should name the gaps' places, not only their count.
 
 ## The bolt driver and the cave-in (#987, A)
 
@@ -3273,3 +3500,47 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **Knobs.** `HangarTuning.repaintPrice`; the colours in `theme/pod.json`.
 
 **Open questions.** Chat and action-bar lines name pods in plain text, since the server does not know the theme's colours; a pack-independent tint would need the colours on the server.
+
+## Passive listening (#1028, A)
+
+**Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.
+
+**The part.** A pod part on its own track, the passive listener (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  LISTENING 12 m` (or `SONAR  LISTENING OFF: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the listener's 12 blocks, is drawn in the heard colour while it hears.
+
+**What it hears, and what it does not.**
+- What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the listener hears the one that is coming.
+- Nothing that stands still, and nothing hollow (the Retained, masks): Moloch's things are as silent to it as to a ping.
+- No ore, gas or caves: that is still the ping's.
+- It is silent. It costs no fuel (it needs the pod powered, and says OFF: NO POWER on the scope when it is not), plays no sound and fires no `SonarEvents.PINGED`, so nothing that answers a ping answers it.
+
+**Who it is for (A).** The navigator: the part needs a navigator seat (ADR 0145), so the terminal refuses it for a Mole and says why, and a Prospector takes it. A Mole's slot for it in the pod screen names the terminal.
+
+**A shop part (user decision, 2026-12-04, on #1028).** Passive listening is core counterplay, so it is a normal layer 3 shop part, not a find reward, and the one track whose tier 1 is bought, not crafted ([ADR 0145](../adr/0145-the-passive-listener-is-the-one-part-whose-tier-1-is-sold-and-it-needs-a-navigator-seat.md), which partly supersedes ADR 0053). It has no crafted unit. The price is held by `EconomyAffordabilityTest` to 1 to 2 layer 2 runs of a Prospector with tier 3 parts, the pod that has the seat: a layer 3 price, bought on reaching layer 3, not saved for.
+
+**Ladder.**
+1. By hand: ping, and pay for what you see in who comes.
+2. This part: hear what comes, quietly, close, and only what moves. The ping is still how you see the rest.
+3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The listener's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the listener's workings. Its longer range will need the listener to hear farther with the sensor fitted, which #1878 adds.
+
+**Trade-offs.** The price, and a part that shows less than a ping: no kind on the scope, no ore, nothing still, and half the reach (12 blocks against 24). It never replaces the ping; it tells the navigator when not to ping.
+
+**Pacing, in player units.** Asserted in `PodListeningTest` (server) and `PodListeningClientTest` (the scope). The handbook's Staying Safe chapter names the part and where it is sold. *Measured*: read off the running game. *Modelled*: worked out, not run.
+
+| Row | Value | |
+|---|---|---|
+| How far it hears | a mover 10.00 and 11.66 blocks out is heard, 12.21 is not; a still one and a hollow one that moves are not | measured |
+| How soon | within one listen, half a second, of a mover coming in range, or of power coming back | measured |
+| The hold | a contact that stopped was dropped 2.0 s later | measured |
+| What it costs to run | no fuel, no ping; it needs the pod powered | measured |
+| A Drifter drawn by the drill, from 15 blocks | heard 11.7 blocks out (its contact carries its type for #1878; the scope shows no kind), and a ping at that moment read it as an empty cave; it reached the hull 24.7 s later, of a Prospector drilling down that bored 18 blocks in that time | measured (one Drifter, one Prospector, a stone bore) |
+| The same Drifter, at a pod that has stopped | about 6 s from 11.7 blocks to the hull, at its drawn 1.6 blocks a second over the 9 or so blocks to the hull's side | modelled |
+| A walker at a player's walking pace (4.3 blocks a second) | under 3 s from 12 blocks to the hull | modelled |
+| Price | $2,500: 1.45 layer 2 runs of a Prospector with tier 3 parts ($1,725 a run), in a band of 1 to 2; the heat shield's tier 3 and the suit tracks' tier 3, the other Prospector buys for layer 3, cost the same | measured (`EconomyAffordabilityTest`, from `EarlyRunModel`) |
+
+A default build is not harder than on main: the part is new, and nothing else changed. The Drifter now pings as an empty cave, which CREATURES.md always said and the build had missed (its tag was one the sonar did not read); a ping at a Drifter returned nothing before.
+
+**Knobs.** `ListeningTuning`: `rangeBlocks` (12, less than a ping's 24, which its constructor checks), `intervalTicks` (10), `holdTicks` (40), `maxContacts` (16). The price in `UpgradeTuning` (`LISTENER`). The look in `theme/sonar.json` (`heardColor`). What it hears is `SonarTags.isHeard`: any signature but the hollow.
+
+**Open questions.**
+- A sound to the navigator when a new contact is first heard (a soft tick, the navigator's ears only) would make the cue land at the moment without the eyes on the scope. It needs a sound of our own, so it is not built here.
+- Should the pilot see heard contacts on a solo Prospector, with nobody in the navigator seat? Not now: it is the navigator's part, as the ping is.

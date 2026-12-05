@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "deepcharter:claim_tools_find",
+    "deepcharter:colony_relics_find",
+    "deepcharter:fossils_find"
+  ]
+}

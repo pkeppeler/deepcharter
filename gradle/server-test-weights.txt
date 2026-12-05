@@ -127,6 +127,7 @@ OutpostRiskLineTest 7
 OutpostSettlingReloadTest 2
 OutpostSettlingSweepTest 3
 OutpostSettlingTest 22
+OutpostShellTest 1
 OutpostTest 55
 OverburdenedTest 2
 PartFittingTest 2
@@ -233,3 +234,6 @@ WorkOrdersTest 3
 WorldFormatTest 3
 WreckPhonographTest 5
 WreckTest 8
+# YBandFunctionTest: not yet measured in CI (#1367). Three default-environment tests, about 1 s together in a local
+# run; refresh from CI.
+YBandFunctionTest 1

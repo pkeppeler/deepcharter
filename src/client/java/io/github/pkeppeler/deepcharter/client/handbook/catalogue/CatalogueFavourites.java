@@ -73,10 +73,10 @@ public final class CatalogueFavourites {
     }
 
     /**
-     * Stars {@code item} for {@code player}, or takes the star off; returns whether it is a favourite now. The file is read again first, so
+     * Stars {@code item} for {@code player}, or takes the star off. The file is read again first, so
      * another client on the same machine that starred something meanwhile keeps its star.
      */
-    public synchronized boolean toggle(UUID player, Item item) {
+    public synchronized void toggle(UUID player, Item item) {
         if (writable) {
             players.clear();
             load();
@@ -88,7 +88,6 @@ public final class CatalogueFavourites {
             ids.add(id);
         }
         save();
-        return starred;
     }
 
     private void load() {

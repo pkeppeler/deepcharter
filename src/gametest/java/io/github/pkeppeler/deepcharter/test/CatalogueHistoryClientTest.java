@@ -79,10 +79,17 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
                 what + ": expected " + item + " " + mode + ", got " + now);
     }
 
+    /** Presses Back, as the console does when {@link CatalogueState#canGoBack} lights it; whether it was lit. */
+    private static boolean back(CatalogueState state) {
+        boolean lit = state.canGoBack();
+        state.back();
+        return lit;
+    }
+
     private static void backWalksTheHistoryNewestFirst() {
         PartsCatalogue catalogue = PartsCatalogue.of(CatalogueFixtures.book(), ContextMap.EMPTY);
         CatalogueState state = new CatalogueState();
-        require(!state.canGoBack() && !state.back(), "a new catalogue has nothing to go back to");
+        require(!back(state), "a new catalogue has nothing to go back to");
         state.look(catalogue, DRILL, Mode.RECIPES);
         // R again on the item shown steps to its next recipe: the same page, not a new one.
         state.look(catalogue, DRILL, Mode.RECIPES);
@@ -94,18 +101,18 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         state.clear();
         state.look(catalogue, Items.REDSTONE, Mode.USES);
 
-        require(state.back(), "back goes to the recipe put away");
+        require(back(state), "back goes to the recipe put away");
         requireAt(state, IRON, Mode.USES, "the first back");
-        require(state.back(), "back again");
+        require(back(state), "back again");
         requireAt(state, HUB, Mode.USES, "back across a switch from recipes to uses");
-        require(state.back(), "back again");
+        require(back(state), "back again");
         requireAt(state, HUB, Mode.RECIPES, "the hub's recipes");
-        require(state.back(), "back again");
+        require(back(state), "back again");
         requireAt(state, DRILL, Mode.RECIPES, "the oldest");
         require(
                 Objects.requireNonNull(state.lookup()).index() == 1,
                 "back returns to the recipe that was shown, the drill head's second");
-        require(!state.canGoBack() && !state.back(), "the oldest is the end of the history");
+        require(!back(state), "the oldest is the end of the history");
         requireAt(state, DRILL, Mode.RECIPES, "a back with nothing left changes nothing");
     }
 
@@ -116,9 +123,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         alone.look(catalogue, DRILL, Mode.RECIPES);
         alone.clear();
         alone.look(catalogue, DRILL, Mode.RECIPES);
-        require(
-                !alone.canGoBack() && !alone.back(),
-                "the only page in the history is the one shown, so there is nothing to go back to");
+        require(!back(alone), "the only page in the history is the one shown, so there is nothing to go back to");
         requireAt(alone, DRILL, Mode.RECIPES, "a back with only the page shown changes nothing");
 
         CatalogueState state = new CatalogueState();
@@ -126,7 +131,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         state.look(catalogue, DRILL, Mode.RECIPES);
         state.clear();
         state.look(catalogue, DRILL, Mode.RECIPES);
-        require(state.canGoBack() && state.back(), "the hub is still there to go back to");
+        require(back(state), "the hub is still there to go back to");
         requireAt(state, HUB, Mode.RECIPES, "back steps over the drill head, which is shown already");
     }
 
@@ -144,7 +149,7 @@ public class CatalogueHistoryClientTest implements FabricClientGameTest {
         }
         items.forEach(item -> state.look(catalogue, item, Mode.RECIPES));
         int backs = 0;
-        while (state.back()) {
+        while (back(state)) {
             backs++;
         }
         require(

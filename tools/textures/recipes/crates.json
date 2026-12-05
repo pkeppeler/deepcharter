@@ -1,0 +1,227 @@
+{
+  "recipes": {
+    "block/cave_crate_side": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "noise",
+          "ramp": [
+            "steel.2",
+            "steel.3",
+            "steel.3",
+            "steel.4"
+          ],
+          "seed": 1653,
+          "cell": 8,
+          "octaves": 2,
+          "dither": 0.6
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "rust.2",
+            "rust.3"
+          ],
+          "density": 0.08,
+          "seed": 1654
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "colour": "steel.5"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            14,
+            16,
+            2
+          ],
+          "colour": "steel.1"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "colour": "steel.4"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            14,
+            0,
+            2,
+            16
+          ],
+          "colour": "steel.4"
+        },
+        {
+          "op": "bevel",
+          "rect": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "light": "steel.6",
+          "dark": "steel.0"
+        },
+        {
+          "op": "stripes",
+          "rect": [
+            3,
+            6,
+            10,
+            3
+          ],
+          "colours": [
+            "brass.5",
+            "ink.0"
+          ],
+          "period": 4
+        },
+        {
+          "op": "pixels",
+          "legend": {
+            "n": "steel.6",
+            "s": "steel.1"
+          },
+          "rows": [
+            "",
+            "..n..........n",
+            ".",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "..n..........n",
+            "..s..........s"
+          ]
+        }
+      ]
+    },
+    "block/cave_crate_top": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "noise",
+          "ramp": [
+            "steel.3",
+            "steel.3",
+            "steel.4"
+          ],
+          "seed": 1655,
+          "cell": 8,
+          "octaves": 2,
+          "dither": 0.6
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "rust.2",
+            "rust.4"
+          ],
+          "density": 0.06,
+          "seed": 1656
+        },
+        {
+          "op": "rect",
+          "rect": [
+            0,
+            7,
+            16,
+            2
+          ],
+          "colour": "steel.1"
+        },
+        {
+          "op": "rect",
+          "rect": [
+            7,
+            0,
+            2,
+            16
+          ],
+          "colour": "steel.1"
+        },
+        {
+          "op": "bevel",
+          "rect": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "light": "steel.6",
+          "dark": "steel.0"
+        },
+        {
+          "op": "pixels",
+          "legend": {
+            "n": "steel.6"
+          },
+          "rows": [
+            "",
+            ".n............n",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ".n............n"
+          ]
+        }
+      ]
+    },
+    "item/survey_slip": {
+      "template": "sprite",
+      "args": {
+        "legend": {
+          "p": "enamel.3",
+          "q": "enamel.2",
+          "Q": "enamel.1",
+          "i": "ink.1",
+          "r": "company.3"
+        },
+        "rows": [
+          "",
+          "",
+          "...pppppppppp",
+          "..pqqqqqqqqqqp",
+          "..pq.iiii..rqp",
+          "..pq......rrqp",
+          "..pq.iii...rqp",
+          "..pq........qp",
+          "..pq.iiiii..qp",
+          "..pq........qp",
+          "..pq.ii.iii.qp",
+          "..pqqqqqqqqqqp",
+          "...QQQQQQQQQQ"
+        ]
+      }
+    }
+  }
+}

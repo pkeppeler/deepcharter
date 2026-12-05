@@ -28,3 +28,4 @@ A pod too heavy to lift had no way out but driving to a terminal ([#1456](https:
 
 - A pilot driving over loose ore no longer vacuums it into the pack; they step out to pick it up.
 - ADR 0102's "ore stays in the hold until a terminal takes it" becomes "ore leaves the hold for a terminal or the ground".
+- Dumped ore picked up on foot boards again in the pack, past the bay's size ([#1468](https://github.com/pkeppeler/deepcharter/issues/1468)). The counter is [ADR 0110](0110-ore-moves-freely-between-hold-and-pack-and-loose-ore-costs-the-pod.md)'s price, not a refusal: pack ore aboard is loose ore.

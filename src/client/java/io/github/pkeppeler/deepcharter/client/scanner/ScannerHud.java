@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -129,7 +130,8 @@ public final class ScannerHud {
             ticksUntilScan--;
             return;
         }
-        slice = ScanSlice.scan(EchoedBlocks.ofTallies(client.level, pod), pod).orElse(null);
+        slice = ScanSlice.scan(EchoedBlocks.ofTallies(client.level, pod), pod, SurveyMarks.of(client.player))
+                .orElse(null);
         ticksUntilScan = TUNING.rescanTicks() - 1;
     }
 

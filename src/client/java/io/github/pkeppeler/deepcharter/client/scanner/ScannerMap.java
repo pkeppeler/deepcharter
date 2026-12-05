@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
@@ -191,6 +192,10 @@ final class ScannerMap {
                     fillTile(image, x, y, pixels, 0);
                 } else if (small && found instanceof Cell.Ore ore) {
                     fillTile(image, x, y, pixels, oreMark(look, ore));
+                } else if (small && found instanceof Cell.FindGlint glint) {
+                    fillTile(image, x, y, pixels, glintColor(look, glint));
+                } else if (small && found instanceof Cell.Find find) {
+                    fillTile(image, x, y, pixels, findMark(look, find));
                 } else {
                     // The scanner draws a rock as the world does: the neutral texture times the colour of its depth.
                     int tint = ScannerTint.quantise(
@@ -277,12 +282,36 @@ final class ScannerMap {
             case Cell.LavaNear near -> look.lavaNearShadeColor();
             case Cell.Gas gas -> look.gasTintColor();
             case Cell.Ore ore -> isGold(ore) ? look.goldOreLiftColor() : look.oreLiftColor();
+            case Cell.FindGlint glint ->
+                glint.cave() ? look.finds().caveGlintTintColor() : look.finds().glintTintColor();
+            case Cell.Find find -> look.oreLiftColor();
         };
     }
 
     /** The colour of the one-pixel frame round a cell; transparent for a cell that has none. */
     private static int outline(ScannerLook look, Cell cell) {
-        return cell instanceof Cell.Ore ore ? (isGold(ore) ? look.goldOreOutlineColor() : look.oreOutlineColor()) : 0;
+        return switch (cell) {
+            case Cell.Ore ore -> isGold(ore) ? look.goldOreOutlineColor() : look.oreOutlineColor();
+            case Cell.FindGlint glint -> glintColor(look, glint);
+            case Cell.Find _ -> look.finds().glintColor();
+            case Cell.Air _, Cell.Rock _, Cell.Lava _, Cell.LavaNear _, Cell.Gas _ -> 0;
+        };
+    }
+
+    /** A glint's frame and small-cell mark: a crate cave's (#1653) its own, so it does not read as a find's. */
+    private static int glintColor(ScannerLook look, Cell.FindGlint glint) {
+        return glint.cave() ? look.finds().crateMarkColor() : look.finds().glintColor();
+    }
+
+    /** The flat mark of a named find in a small cell: its kind's colour (#1659). */
+    private static int findMark(ScannerLook look, Cell.Find find) {
+        // A deep crate (#1653) has no kind: its mark is the crate cave's.
+        return FindRegistry.kindOf(find.block())
+                .map(kind -> Objects.requireNonNull(
+                        look.finds().kindMarkColors().get(kind),
+                        () -> "ScannerLook.Finds.of gives every FindKind a mark colour, so " + kind
+                                + " has none only in a hand-built look"))
+                .orElse(look.finds().crateMarkColor());
     }
 
     /** The flat mark an ore cell is drawn as when cells are too small to read a texture: the mod's ore in its own colour, any other ore in the generic ore colours. */
@@ -308,6 +337,8 @@ final class ScannerMap {
             case Cell.LavaNear near -> look.lavaNearColor();
             case Cell.Gas gas -> look.gasColor();
             case Cell.Ore ore -> isGold(ore) ? look.goldOreColor() : look.oreColor();
+            case Cell.FindGlint glint -> glintColor(look, glint);
+            case Cell.Find find -> look.finds().glintColor();
         };
     }
 

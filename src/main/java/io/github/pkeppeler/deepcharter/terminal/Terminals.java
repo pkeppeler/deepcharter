@@ -39,6 +39,7 @@ public final class Terminals {
      * TerminalView}; an unrepaired one opens its {@link RepairMenu}, where the parts go in. The upper half of a
      * terminal opens its lower half.
      */
+    // test-seam: the refusal is the typed outcome; refuse() tells the player a tick later
     public static Optional<TerminalRefusal> open(ServerPlayer player, BlockPos clicked) {
         BlockPos pos = TerminalBlock.lowerHalf(player.level(), clicked);
         return switch (access(player, pos)) {
@@ -60,6 +61,7 @@ public final class Terminals {
      * Runs {@code action} at the terminal at {@code pos} for {@code player}: it needs a repaired terminal and a handler
      * from {@link TerminalActions#register}.
      */
+    // test-seam: as open
     public static Optional<TerminalRefusal> act(
             ServerPlayer player, BlockPos pos, Identifier action, CompoundTag args) {
         return switch (access(player, pos)) {
@@ -282,7 +284,8 @@ public final class Terminals {
             // action-bar: message.deepcharter.suit.top_tier message.deepcharter.suit.not_next
             // action-bar: message.deepcharter.fuel.bad_amount message.deepcharter.fuel.no_pod
             // action-bar: message.deepcharter.fuel.tank_full message.deepcharter.fuel.no_room
-            // action-bar: message.deepcharter.fuel.cannot_pay
+            // action-bar: message.deepcharter.fuel.cannot_pay message.deepcharter.fuel.no_coolant_system
+            // action-bar: message.deepcharter.fuel.coolant_full
             player.sendOverlayMessage(refusal.get());
             return Optional.of(TerminalRefusal.ACTION_REFUSED);
         }

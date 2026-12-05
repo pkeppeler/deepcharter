@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,layer=1": {
+      "model": "deepcharter:block/cave_crate"
+    },
+    "facing=east,layer=1": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 90
+    },
+    "facing=south,layer=1": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 180
+    },
+    "facing=west,layer=1": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 270
+    },
+    "facing=north,layer=2": {
+      "model": "deepcharter:block/cave_crate"
+    },
+    "facing=east,layer=2": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 90
+    },
+    "facing=south,layer=2": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 180
+    },
+    "facing=west,layer=2": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 270
+    },
+    "facing=north,layer=3": {
+      "model": "deepcharter:block/cave_crate"
+    },
+    "facing=east,layer=3": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 90
+    },
+    "facing=south,layer=3": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 180
+    },
+    "facing=west,layer=3": {
+      "model": "deepcharter:block/cave_crate",
+      "y": 270
+    }
+  }
+}

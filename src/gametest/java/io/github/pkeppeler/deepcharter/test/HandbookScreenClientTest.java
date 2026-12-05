@@ -823,19 +823,20 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
 
             singleplayer.getServer().runOnServer(server -> {
                 var player = server.getPlayerList().getPlayers().getFirst();
+                HandbookReadPayload.handle(server, player, NO_SUCH_CHAPTER);
                 require(
-                        !HandbookReadPayload.handle(server, player, NO_SUCH_CHAPTER),
-                        "the server refuses a chapter that does not exist");
-                require(!ReadMarks.isRead(player, NO_SUCH_CHAPTER), "a chapter that does not exist is not marked");
+                        !ReadMarks.isRead(player, NO_SUCH_CHAPTER),
+                        "the server refuses a chapter that does not exist: it is not marked");
                 require(
                         HandbookReadPayload.viewableFor(server, player.getUUID(), SAMPLE_CHAPTER),
                         "the first chapter is viewable");
                 require(
                         !HandbookReadPayload.viewableFor(server, player.getUUID(), SAMPLE_SLEEP),
                         "a directive id is not a chapter");
+                HandbookReadPayload.handle(server, player, SAMPLE_CHAPTER);
                 require(
-                        HandbookReadPayload.handle(server, player, SAMPLE_CHAPTER),
-                        "viewing a chapter again is accepted and changes nothing");
+                        ReadMarks.isRead(player, SAMPLE_CHAPTER),
+                        "viewing a chapter again is accepted and leaves it marked");
             });
 
             // The viewed chapter stays marked for the owner.

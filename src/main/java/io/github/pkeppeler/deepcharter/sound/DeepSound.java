@@ -5,11 +5,22 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * Every Deep Charter sound event. The path is also the key in {@code sounds.json} and the id
- * in {@code tools/audio-pack-map.txt}; add a constant, a map line and a sound together
- * ({@code SoundEventsTest} fails if they drift apart). A sound the original game has no counterpart of (the drone beds {@code ambient.*} and the Lamp
- * Hymn {@code hymn.*}, #249, the cave-in {@code cave_in.*}, #1293, the chord of a machine coming online {@code terminal.online}, #1267, the wax cylinders' recordings {@code phonograph.*}, #864, and the two variants of "Au clair de la lune" {@code song.*}, #861, and the Continuity Event's {@code continuity.*}, #1337) has no map line: the private audio pack leaves
- * it alone ({@code SoundEventsTest} names those prefixes).
+ * Every Deep Charter sound event. The path is also the key in {@code sounds.json} and the id in
+ * {@code tools/audio-pack-map.txt}; add a constant, a map line and a sound together ({@code SoundEventsTest} fails if
+ * they drift apart). A sound the original game has no counterpart of has no map line, and the private audio pack
+ * leaves it alone ({@code SoundEventsTest} names them):
+ *
+ * <ul>
+ *   <li>the drone beds, {@code ambient.*}
+ *   <li>the Lamp Hymn, {@code hymn.*} (#249)
+ *   <li>the cave-in, {@code cave_in.*} (#1293)
+ *   <li>the chord of a machine coming online, {@code terminal.online} (#1267)
+ *   <li>the wax cylinders' recordings, {@code phonograph.*} (#864)
+ *   <li>the two variants of "Au clair de la lune", {@code song.*} (#861)
+ *   <li>the Continuity Event's sounds, {@code continuity.*} (#1337)
+ *   <li>the Tally's take and the Retained's dread bed, {@code creature.tally_take} and
+ *       {@code creature.retained_dread} (#1450)
+ * </ul>
  */
 public enum DeepSound {
     POD_ENGINE_IDLE("pod.engine_idle"),
@@ -24,6 +35,7 @@ public enum DeepSound {
     POD_HULL_BURNING("pod.hull_burning"),
     POD_LINING_PLACE("pod.lining_place"),
     POD_GLAZE_BURN("pod.glaze_burn"),
+    POD_COOLANT_QUENCH("pod.coolant_quench"),
     POD_SEEP_HISS("pod.seep_hiss"),
     POD_SIGNAL_CRACKLE("pod.signal_crackle"),
     POD_SIGNAL_LOST("pod.signal_lost"),
@@ -36,6 +48,8 @@ public enum DeepSound {
     CREATURE_TALLY_CLICK("creature.tally_click"),
     CREATURE_TALLY_CLAMP("creature.tally_clamp"),
     CREATURE_TALLY_BREAK("creature.tally_break"),
+    CREATURE_TALLY_TAKE("creature.tally_take"),
+    CREATURE_RETAINED_DREAD("creature.retained_dread"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
     DRILL_LAVA("drill.lava"),

@@ -11,10 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -221,10 +219,7 @@ public final class ColumnCost {
 
     private static boolean everyWorldIsUnloaded(GameTestHelper helper, List<String> allWorlds) {
         for (String world : allWorlds) {
-            ServerLevel level = helper.getLevel()
-                    .getServer()
-                    .getLevel(ResourceKey.create(
-                            Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", world)));
+            ServerLevel level = helper.getLevel().getServer().getLevel(TestLevels.key(world));
             if (level != null && level.getChunkSource().getLoadedChunksCount() > UNLOADED_CHUNKS) {
                 return false;
             }
@@ -300,8 +295,7 @@ public final class ColumnCost {
         }
 
         void begin(GameTestHelper helper) {
-            ResourceKey<Level> key =
-                    ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", world));
+            ResourceKey<Level> key = TestLevels.key(world);
             ServerLevel found = helper.getLevel().getServer().getLevel(key);
             if (found == null) {
                 throw helper.assertionException(Component.literal("no dimension " + key.identifier()));

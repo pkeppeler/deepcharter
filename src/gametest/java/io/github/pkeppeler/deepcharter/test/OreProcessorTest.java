@@ -7,6 +7,9 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
+import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -44,6 +47,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -234,6 +238,62 @@ public class OreProcessorTest {
             } finally {
                 near.discard();
                 far.discard();
+            }
+        });
+        helper.succeed();
+    }
+
+    /**
+     * #1659: a find sells at the processor as ore does, from the hold with the cargo and from the pack with the carried
+     * ore, for its kind's price; the pod's other finds go, and nothing else the pack holds.
+     */
+    @GameTest
+    public void aFindSellsFromTheHoldAndThePackForItsKindsPrice(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        withProcessorOnline(server, () -> {
+            MockPlayer mock = player(helper, "Find seller", true);
+            ServerPlayer player = mock.player();
+            BlockPos processor = processorFor(helper, mock);
+            PodEntity pod = podAt(helper, beside(processor, 4), OreType.IRONIUM);
+            pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.PIT_BELL));
+            player.getInventory().add(FindRegistry.stack(Find.FOSSIL_SKULL));
+            player.getInventory().add(new ItemStack(Items.STICK));
+            try {
+                long before = balance(server, player);
+                expectDone(
+                        helper,
+                        Terminals.act(player, processor, OreProcessor.SELL_CARGO, new CompoundTag()),
+                        "selling the cargo with a find in it");
+                long cargo = worth(OreType.IRONIUM) + FindKind.COLONY_RELICS.value();
+                if (balance(server, player) != before + cargo
+                        || !pod.cargo().finds().isEmpty()) {
+                    throw failure(
+                            helper,
+                            "the hold's ore and find should sell for %s: balance %s -> %s, finds left %s",
+                            cargo,
+                            before,
+                            balance(server, player),
+                            pod.cargo().finds());
+                }
+                expectDone(
+                        helper,
+                        Terminals.act(player, processor, OreProcessor.SELL_INVENTORY, new CompoundTag()),
+                        "selling a carried find");
+                long carried = FindKind.FOSSILS.value();
+                boolean stickKept = player.getInventory().contains(new ItemStack(Items.STICK));
+                boolean skullGone = !player.getInventory().contains(FindRegistry.stack(Find.FOSSIL_SKULL));
+                if (balance(server, player) != before + cargo + carried || !stickKept || !skullGone) {
+                    throw failure(
+                            helper,
+                            "the carried find should sell for %s and the stick stay: balance %s, stick kept %s, skull"
+                                    + " gone %s",
+                            carried,
+                            balance(server, player),
+                            stickKept,
+                            skullGone);
+                }
+            } finally {
+                pod.discard();
             }
         });
         helper.succeed();

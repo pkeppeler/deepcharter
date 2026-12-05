@@ -421,19 +421,18 @@ public final class PodTowing {
     }
 
     /**
-     * Server only: takes the cable off {@code towed}. Returns false, and changes nothing, when it had none. Throws on an unreadable
-     * state, naming the attachment, so the saved data is never overwritten.
+     * Server only: takes the cable off {@code towed}. Changes nothing when it had none. Throws on an unreadable state,
+     * naming the attachment, so the saved data is never overwritten.
      */
-    public static boolean detach(PodEntity towed) {
+    public static void detach(PodEntity towed) {
         requireServer(towed);
         if (Versioned.orThrow(towed, STATE).tower().isEmpty()) {
-            return false;
+            return;
         }
         Optional<Vec3> toward = tower(towed).map(PodEntity::position);
         Versioned.modifyOrThrow(towed, STATE, state -> State.EMPTY);
         LINES.remove(towed);
         leaveRock(towed, toward);
-        return true;
     }
 
     /** The pods on a cable from {@code tower} within its reach: what a tug docking brings home. Never throws. */

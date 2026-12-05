@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
+import io.github.pkeppeler.deepcharter.scanner.SurveySlipItem;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,6 +16,9 @@ public final class ScannerClientInit {
         ScannerClientRegistry.register();
         ScannerHud.init();
         ScannerViewKeys.register();
+        // What a survey slip does when read (#1653), after its spec line.
+        ItemTooltipCallback.EVENT.register(
+                (stack, context, flag, lines) -> SurveySlipItem.tooltip(stack).ifPresent(lines::add));
         // Release once the level is gone: a last frame would re-create the texture after a queued release.
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level == null) {

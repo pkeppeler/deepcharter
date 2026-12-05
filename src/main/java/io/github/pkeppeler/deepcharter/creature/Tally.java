@@ -342,7 +342,7 @@ public final class Tally extends PathfinderMob {
     private void sample(Entity held) {
         Component name = held instanceof PodEntity pod ? takeFromBay(pod) : takeFromPack((Player) held);
         if (name != null) {
-            level().playSound(null, getX(), getY(), getZ(), DeepSound.CARGO_JETTISON.event(), SoundSource.HOSTILE);
+            level().playSound(null, getX(), getY(), getZ(), DeepSound.CREATURE_TALLY_TAKE.event(), SoundSource.HOSTILE);
             tell(held, Component.translatable("creature.deepcharter.tally_sample", name));
         }
         unclamp();

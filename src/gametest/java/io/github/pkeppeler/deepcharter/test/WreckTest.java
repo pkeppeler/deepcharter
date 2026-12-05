@@ -13,6 +13,8 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -324,6 +326,18 @@ public class WreckTest {
                 .filter(message -> message.getContents() instanceof TranslatableContents contents
                         && contents.getKey().startsWith("deepcharter.wreck.report."))
                 .count();
+    }
+
+    /** Fails unless {@code mock} was told once that salvage moved {@code stacks} stacks. */
+    private static void expectSalvaged(GameTestHelper helper, MockPlayer mock, int stacks) {
+        List<List<Object>> told = mock.chatMessages().stream()
+                .filter(message -> message.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("deepcharter.wreck.salvage.success"))
+                .map(message -> List.of(((TranslatableContents) message.getContents()).getArgs()))
+                .toList();
+        if (!told.equals(List.of(List.of(stacks)))) {
+            throw failure(helper, "salvage should tell the player it moved %d stacks, told %s", stacks, told);
+        }
     }
 
     /** Runs {@code check} after the mocks have read the chat the wreck sent, then cleans up. */
@@ -862,26 +876,24 @@ public class WreckTest {
                 mock.player().getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
             }
             wreck(pod);
-            int moved = Wrecks.salvage(mock.player(), pod);
-            if (moved != 2
-                    || oreInInventory(mock) != 0
-                    || nearOre(mock.player()).size() != 2) {
+            Wrecks.salvage(mock.player(), pod);
+            if (oreInInventory(mock) != 0 || nearOre(mock.player()).size() != 2) {
                 throw failure(
                         helper,
-                        "2 ore should drop at the player: moved %d, held %d, dropped %d",
-                        moved,
+                        "2 ore should drop at the player: held %d, dropped %d",
                         oreInInventory(mock),
                         nearOre(mock.player()).size());
             }
             if (!pod.cargo().entries().isEmpty()) {
                 throw failure(helper, "the bay should be empty");
             }
-            helper.succeed();
-        } finally {
+        } catch (RuntimeException e) {
             mock.leave();
             pod.discard();
             clearFloor(helper);
+            throw e;
         }
+        afterReports(helper, pod, List.of(mock), () -> expectSalvaged(helper, mock, 2));
     }
 
     @GameTest
@@ -891,27 +903,32 @@ public class WreckTest {
         try {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
             pod.cargo().setAt(pod, 1, new ItemStack(Items.TORCH, 10));
+            // A find (#1659) is cargo too: salvage hands it over with the rest.
+            pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.PIT_BELL));
             wreck(pod);
-            int moved = Wrecks.salvage(mock.player(), pod);
+            Wrecks.salvage(mock.player(), pod);
             int torches = mock.player().getInventory().countItem(Items.TORCH);
-            if (moved != 2
-                    || oreInInventory(mock) != 1
+            int finds = mock.player().getInventory().countItem(FindRegistry.item(Find.PIT_BELL));
+            if (oreInInventory(mock) != 1
                     || torches != 10
+                    || finds != 1
                     || pod.cargo().occupied() != 0) {
                 throw failure(
                         helper,
-                        "salvage takes the ore and the torches: moved %d, %d ore and %d torches held, %d slots left",
-                        moved,
+                        "salvage takes the ore, the torches and the find: %d ore, %d torches and %d finds held, %d"
+                                + " slots left",
                         oreInInventory(mock),
                         torches,
+                        finds,
                         pod.cargo().occupied());
             }
-            helper.succeed();
-        } finally {
+        } catch (RuntimeException e) {
             mock.leave();
             pod.discard();
             clearFloor(helper);
+            throw e;
         }
+        afterReports(helper, pod, List.of(mock), () -> expectSalvaged(helper, mock, 3));
     }
 
     @GameTest
@@ -920,7 +937,8 @@ public class WreckTest {
         MockPlayer mock = joinLoaded(helper, "wreck-empty", pod.position().add(2, 0, 0));
         try {
             wreck(pod);
-            if (Wrecks.salvage(mock.player(), pod) != 0 || oreInInventory(mock) != 0) {
+            Wrecks.salvage(mock.player(), pod);
+            if (oreInInventory(mock) != 0) {
                 throw failure(helper, "an empty wreck gives nothing");
             }
             if (!UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod)
@@ -950,7 +968,8 @@ public class WreckTest {
                 throw failure(helper, "setup: the cargo should be unreadable");
             }
             wreck(pod);
-            if (Wrecks.salvage(mock.player(), pod) != 0 || oreInInventory(mock) != 0) {
+            Wrecks.salvage(mock.player(), pod);
+            if (oreInInventory(mock) != 0) {
                 throw failure(helper, "unreadable cargo gives nothing");
             }
             UseEntity.on(mock.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
