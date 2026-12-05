@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.BedBlock;
@@ -93,18 +95,19 @@ public final class TourShots {
     }
 
     /**
-     * The close-ups, which the tour shoots after its orbit, each from the open side of its building (the square for the
-     * terminals, the street for the doors).
+     * The close-ups, which the tour shoots after its orbit, each from the open side of its building (the side a
+     * terminal faces, as {@code layout} stands it, the street for the doors).
      */
-    public static List<Shot> closeUps(ColonySite.Placed colony) {
+    public static List<Shot> closeUps(ColonySite.Placed colony, ColonyLayout layout) {
         List<Shot> shots = new ArrayList<>();
         for (TerminalType type : TerminalTypes.all()) {
             Optional<ColonyAnchor> anchor = ColonyAnchor.forTerminal(type);
             if (anchor.isPresent()) {
                 Vec3 terminal = rel(colony, anchor.get(), 0, 0, 0);
+                Direction facing = layout.facing(anchor.get());
                 shots.add(new Shot(
                         "terminal-" + type.id().getPath().replace('_', '-'),
-                        terminal.add(0, 2.0, 4.5),
+                        terminal.add(facing.getStepX() * 4.5, 2.0, facing.getStepZ() * 4.5),
                         terminal.add(0, 0.5, 0),
                         20,
                         new Subject("the " + type.id().getPath() + " terminal", state -> state.is(type.block()), 1.5)));
