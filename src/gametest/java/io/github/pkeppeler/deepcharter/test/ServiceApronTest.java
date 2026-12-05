@@ -91,7 +91,8 @@ public class ServiceApronTest {
         // The near face of the stop line, the row in front of the processor.
         double stopLineZ = processor.getZ() + 2;
         // The Mole starts and ends in the middle of the west road, in front of the apron's mouth.
-        Vec3 street = TestColony.roadMouth(colony, ColonyLayout.read(server).roads().getFirst());
+        Vec3 street =
+                TestColony.roadMouth(colony, ColonyLayout.read(server).roads().getFirst());
 
         MockPlayer pilot = MockPlayers.join(helper, "apron-pilot");
         pilot.player().setGameMode(GameType.SURVIVAL);
