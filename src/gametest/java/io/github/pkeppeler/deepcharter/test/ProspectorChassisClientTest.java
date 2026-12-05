@@ -60,9 +60,6 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID mockId = two.mock().player().getUUID();
             two.server().runOnServer(server -> buildRoom(server.overworld(), two));
-            // Without it the pod can tick once on the teleport's one-tick ticket, which writes its seats (PodSeats),
-            // and then stop ticking when that ticket expires before the player's own lands (#1345). The seat change
-            // below would then reach the client with no seat sync behind it until the server catches up.
             ClientWait.arrived(context, two.server());
             // The client must have the room before the players board, or the boarding reaches it before the pod does.
             ClientWait.until(
@@ -117,9 +114,8 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                             + " pixels of lit hull bar are on screen");
 
             two.server().runOnServer(server -> two.mock().player().stopRiding());
-            // The Ribbon's gauges draw only in the pilot's seat (CockpitHud.showsReadout). The client reads its
-            // seat from the seat list (PodSeats) that the pod's own tick writes, not from the passenger list: wait
-            // for the seat.
+            // The client reads its seat from the seat list (PodSeats) the pod's own tick writes, not from the
+            // passenger list, so the passenger count alone does not mean it is the pilot yet.
             ClientWait.until(
                     context,
                     "the client alone in the pod, in the pilot's seat, with a Ribbon that fits the GUI",
