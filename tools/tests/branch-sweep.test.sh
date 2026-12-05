@@ -172,7 +172,6 @@ printed "lib: both refused is a warning naming git's reason" "warning: could not
 printed "lib: and never fails the caller" "rc=0"
 kept "lib: the branch stays" 16-no-pr
 
-
 # --- #1912: the delete push under push.negotiate=true (the cloud containers' /root/.gitconfig sets it) ---
 # A git wrapper logs the push.negotiate value each delete push runs with. With $ST/http_403 it answers a delete as the
 # cloud proxy does (HTTP 403 on the push), git's negotiate noise first when negotiation is on, as real git prints it.
@@ -214,6 +213,11 @@ out=$(delete_remote_branch 16-no-pr "$s16" 2>&1)
 printed "proxy 403: the warning names the HTTP refusal, not git's noise" "warning: could not delete branch 16-no-pr: error: RPC failed; HTTP 403"
 not_printed "proxy 403: no negotiate line in the warning" "negotiat"
 kept "proxy 403: the branch stays" 16-no-pr
+# The reason is one line under the caller's pipefail (this file sets it), even when the output runs long past it:
+# a `grep -m1` reading a pipe exits early, its writer dies of SIGPIPE, and a `|| fallback` printed a second line.
+long=$(printf '%s\n' "error: RPC failed; HTTP 403 curl 22 The requested URL returned error: 403"; seq 1 20000 | sed 's/^/fatal: the remote end hung up /')
+why=$(_bd_why "$long")
+if [[ $why == "error: RPC failed; HTTP 403 curl 22 The requested URL returned error: 403" ]]; then pass "pipefail: a long output gives one reason line"; else fail "pipefail: a long output gives one reason line ($(wc -l <<<"$why") lines: ${why:0:200})"; fi
 rm -f "$ST/http_403" "$ST/rest_deny" "$work/bin/git"
 hash -r
 git config --unset push.negotiate
