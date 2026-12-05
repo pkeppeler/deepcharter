@@ -859,12 +859,12 @@ public class EconomyAffordabilityTest {
     }
 
     /**
-     * #1445: Cicatrium sells for more than any other ore, and one find is worth at least the Prospector restore's
-     * money, so a crew that digs one up has a windfall to spend; but it is rare enough that its expected sale stays a
-     * minor share of a run's income.
+     * #1445: Cicatrium sells for more than any other ore of the layers above layer 3 (#1685 put dearer ores in layer
+     * 3), and one find is worth at least the Prospector restore's money, so a crew that digs one up has a windfall to
+     * spend; but it is rare enough that its expected sale stays a minor share of a run's income.
      */
     @GameTest
-    public void cicatriumIsTheDearestOreAndStillNotAnIncomeStream(GameTestHelper helper) {
+    public void cicatriumIsLayerTwosDearestOreAndStillNotAnIncomeStream(GameTestHelper helper) {
         Zone deepest = Zone.load("prospectors_run");
         Run run = EarlyRunModel.layerTwoRun(deepest, EarlyRunModel.mole(2, 2, 2));
         double sold = run.cicatrium() * OreType.CICATRIUM.value();
@@ -875,11 +875,12 @@ public class EconomyAffordabilityTest {
                 Math.round(sold),
                 Math.round(run.net()),
                 OreType.CICATRIUM.value() / run.net());
-        for (OreType ore : OreType.values()) {
+        for (OreType ore : EarlyRunModel.oresOfLayers(2)) {
             if (ore != OreType.CICATRIUM && ore.value() >= OreType.CICATRIUM.value()) {
                 throw failure(
                         helper,
-                        "%s sells for $%d, at or above Cicatrium's $%d: the user made Cicatrium the dearest ore",
+                        "%s, a layer 1 or 2 ore, sells for $%d, at or above Cicatrium's $%d: the user made Cicatrium the"
+                                + " dearest ore above layer 3",
                         ore.itemId(),
                         ore.value(),
                         OreType.CICATRIUM.value());
@@ -902,6 +903,47 @@ public class EconomyAffordabilityTest {
                     sold,
                     CICATRIUM_SALE_SHARE * 100,
                     run.net());
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The layer 3 bound (#1685), the rule layer 2 keeps for its tier 3s: a tier 4 part ($5,000, the standard ladder's)
+     * takes at most {@value #LAYER_THREE_TIER_FOUR_RUNS} layer 3 runs of a Prospector with tier 3 parts, from the
+     * outpost, in each zone of layer 3. Each zone is also pinned at the runs it measures, so a jump in layer 3's income
+     * (a chance or a price retuned) fails here rather than passing under the ceiling.
+     */
+    private static final int LAYER_THREE_TIER_FOUR_RUNS = 4;
+
+    /** The runs each layer 3 zone measures for a tier 4 part: the floor a richer table would fall through. */
+    private static final Map<String, Integer> LAYER_THREE_MEASURED_RUNS =
+            Map.of("garden", 3, "spore_fields", 3, "quiet", 2);
+
+    @GameTest
+    public void aTierFourPartTakesAtMostFourLayerThreeRunsOfAProspector(GameTestHelper helper) {
+        long tierFour = UpgradeTuning.DEFAULT.price(ComponentTrack.DRILL, 4);
+        if (tierFour != 5000L) {
+            throw failure(helper, "a tier 4 part of the standard ladder costs $5000, found $%d", tierFour);
+        }
+        for (String name : EarlyRunModel.zoneNames(3)) {
+            Run run = EarlyRunModel.layerThreeRun(Chassis.PROSPECTOR, Zone.load(name), EarlyRunModel.mole(3, 3, 3), 0f);
+            int runs = run.toAfford(tierFour);
+            LOGGER.info(
+                    "[economy] a tier 4 part ${}: {} Prospector layer 3 runs in {} of {}", tierFour, runs, name, run);
+            int measured = Objects.requireNonNull(
+                    LAYER_THREE_MEASURED_RUNS.get(name), () -> name + " has no measured runs; add it");
+            if (runs > LAYER_THREE_TIER_FOUR_RUNS || runs < measured) {
+                throw failure(
+                        helper,
+                        "a tier 4 part costs $%d, which is %d Prospector layer 3 runs of $%.0f in %s; at most %d are"
+                                + " allowed, and %d were measured (a richer zone falls under it: retune or re-measure)",
+                        tierFour,
+                        runs,
+                        run.net(),
+                        name,
+                        LAYER_THREE_TIER_FOUR_RUNS,
+                        measured);
+            }
         }
         helper.succeed();
     }

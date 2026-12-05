@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.PanelButton;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
@@ -31,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -55,12 +57,19 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 6;
     private static final int CLOSE_WIDTH = 90;
-    /** The width of each of the three amount buttons of an ore row, which sit at the right edge with the ore's name and count to their left. */
+    /**
+     * The width of each of the three amount buttons of an ore row, which sit at the right edge with the ore's name and
+     * count to their left.
+     */
     private static final int AMOUNT_WIDTH = 56;
     /** The amount buttons' width with their short wording, for a row whose ore and count need the room. */
     private static final int AMOUNT_SHORT_WIDTH = 36;
 
     private static final int PAGER_WIDTH = 24;
+    /** The pixels kept between the pager and the bottom row of buttons. */
+    private static final int ROW_CLEARANCE = 2;
+    /** The room a button keeps round its label, on each side. */
+    private static final int LABEL_PAD = 4;
     /** The space kept between the order rows and what is above and below them. */
     private static final int ORDER_GAP = 3;
 
@@ -76,10 +85,18 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private int pages = 1;
     /** True while the sheet is the list of ores to withdraw. */
     private boolean withdrawing;
-    /** True while the sheet is the work orders alone, opened from the heading when no row fits under the account line. */
+    /**
+     * True while the sheet is the work orders alone, opened from the heading when no row fits under the account line.
+     */
     private boolean showingOrders;
     /** True when the last layout made the work order heading a button, so the heading is not drawn as text under it. */
     private boolean headingIsButton;
+    /** True while the sheet is the price list alone, opened from PRICES when the list does not fit the right column. */
+    private boolean showingPrices;
+    /** The main sheet's left column width, as the last layout chose it ({@link #layout}). */
+    private int leftWidth = BUTTON_WIDTH;
+    /** Whether the last layout drew the price list in the right column, rather than a PRICES button to its sheet. */
+    private boolean pricesInline = true;
     /** The ores listed by the last layout of the withdraw list and the y of each, for the text beside its buttons. */
     private final List<ProcessorView.Hold> listedHolds = new ArrayList<>();
 
@@ -164,12 +181,22 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             layoutOrderSheet();
             return;
         }
+        if (showingPrices()) {
+            layoutPriceSheet();
+            return;
+        }
+        chooseColumns();
         int left = contentLeft(MARGIN);
         int closeY = contentBottom(MARGIN) - BUTTON_HEIGHT;
+        // CLOSE gives up width before PRESS CRATE does, down to its own label, so a narrow left column keeps both.
+        int pressNeed = labelWidth("screen.deepcharter.processor.press") + 2 * LABEL_PAD;
+        int closeWidth = Math.max(
+                labelWidth("screen.deepcharter.processor.close") + 2 * LABEL_PAD,
+                Math.min(CLOSE_WIDTH, leftWidth - GAP - pressNeed));
         addRenderableWidget(new CrtButton(
                 left,
                 closeY,
-                CLOSE_WIDTH,
+                closeWidth,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.close"),
                 button -> onClose()));
@@ -177,7 +204,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         addRenderableWidget(new CrtButton(
                 left,
                 inventoryY,
-                BUTTON_WIDTH,
+                leftWidth,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.sell_inventory"),
                 button -> sell(OreProcessor.SELL_INVENTORY)));
@@ -185,7 +212,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         addRenderableWidget(new CrtButton(
                 left,
                 cargoY,
-                BUTTON_WIDTH,
+                leftWidth,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.sell_cargo"),
                 button -> sell(OreProcessor.SELL_CARGO)));
@@ -194,13 +221,13 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         addRenderableWidget(new CrtButton(
                 rightColumn(),
                 closeY,
-                Math.min(BUTTON_WIDTH, contentRight(MARGIN) - rightColumn()),
+                contentRight(MARGIN) - rightColumn(),
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.fuse"),
                 button -> sell(OreProcessor.FUSE_SPOIL)));
         // On the close button's row, between the two: the right column above it holds the prices, the heading and
         // the pager.
-        int pressLeft = left + CLOSE_WIDTH + GAP;
+        int pressLeft = left + closeWidth + GAP;
         addRenderableWidget(new CrtButton(
                 pressLeft,
                 closeY,
@@ -208,11 +235,20 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.press"),
                 button -> sell(OreProcessor.PRESS_CRATES)));
+        if (!pricesInline) {
+            addRenderableWidget(new CrtButton(
+                    rightColumn(),
+                    accountTop(),
+                    contentRight(MARGIN) - rightColumn(),
+                    BUTTON_HEIGHT,
+                    Component.translatable("screen.deepcharter.processor.prices"),
+                    button -> showPrices(true)));
+        }
         int withdrawY = cargoY - GAP - BUTTON_HEIGHT;
         addRenderableWidget(new CrtButton(
                 left,
                 withdrawY,
-                BUTTON_WIDTH,
+                leftWidth,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.withdraw"),
                 button -> startWithdrawing()));
@@ -247,6 +283,34 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 .toList();
     }
 
+    /**
+     * Whether the main sheet fits its screen (#1685, #1885): every button's label inside its button, the price list
+     * (when it is drawn there) inside the right column's width, and the work order heading with its pager above the
+     * bottom row and inside the right edge. {@code OreProcessorClientTest} asserts it at each window size it opens, so
+     * a ladder or a label that outgrows the screen fails there, before it reaches a player.
+     */
+    // test-seam: OreProcessorClientTest asserts the layout, whose geometry is private to this screen
+    public boolean layoutFits() {
+        for (var child : children()) {
+            if (child instanceof PanelButton button
+                    && child instanceof AbstractWidget widget
+                    && button.panelLabelWidth(font) + 2 * LABEL_PAD > widget.getWidth()) {
+                return false;
+            }
+        }
+        // The pager is there only when the orders take more than a page; the heading's text always is.
+        int headingRight =
+                rightColumn() + CrtText.width(font, orderHeading()) + (pages > 1 ? 3 * GAP + 2 * PAGER_WIDTH : 0);
+        boolean heading = headingRowBottom(headingTop()) <= priceRoomBottom() && headingRight <= contentRight(MARGIN);
+        return heading && (!pricesInline || rightColumn() + widestPrice() <= contentRight(MARGIN));
+    }
+
+    /** Whether the last layout drew the price list in the right column, rather than PRICES and its sheet. */
+    // test-seam: OreProcessorClientTest asserts the list is on the sheet at the default window
+    public boolean pricesInline() {
+        return pricesInline;
+    }
+
     /** The ore in the cargo of the pods parked here, as the server last sent it. */
     public List<ProcessorView.Hold> cargo() {
         return view.feature(ProcessorView.class).map(ProcessorView::cargo).orElse(List.of());
@@ -265,6 +329,130 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     private void showOrders(boolean shown) {
         showingOrders = shown;
         rebuildWidgets();
+    }
+
+    /** True while the sheet is the price list alone. */
+    public boolean showingPrices() {
+        return showingPrices;
+    }
+
+    private void showPrices(boolean shown) {
+        showingPrices = shown;
+        rebuildWidgets();
+    }
+
+    /**
+     * Chooses the main sheet's columns (#1685, #1885). The left column takes the standard button width, narrowed only
+     * as far as the right column needs for the price list and the work order heading with its pager, and no narrower
+     * than its own widest label. The price list is drawn in the right column when it fits there, across and down to the
+     * heading above the bottom row; otherwise PRICES stands in its place and opens the list as a sheet of its own.
+     */
+    private void chooseColumns() {
+        int heading = CrtText.width(font, widestHeading()) + 3 * GAP + 2 * PAGER_WIDTH;
+        int leftNeed = leftLabelsWidth();
+        int inlineLeft = contentWidth(MARGIN) - 2 * GAP - Math.max(widestPrice(), heading);
+        leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, inlineLeft));
+        pricesInline = inlineLeft >= leftNeed && headingRowBottom(pricesBottom() + GAP) <= priceRoomBottom();
+        if (!pricesInline) {
+            leftWidth = Math.max(leftNeed, Math.min(BUTTON_WIDTH, contentWidth(MARGIN) - 2 * GAP - heading));
+        }
+    }
+
+    /** The widest label the left column's buttons and order rows draw, with the room round it. */
+    private int leftLabelsWidth() {
+        int widest = 0;
+        for (String key : List.of(
+                "screen.deepcharter.processor.sell_inventory",
+                "screen.deepcharter.processor.sell_cargo",
+                "screen.deepcharter.processor.withdraw")) {
+            widest = Math.max(widest, labelWidth(key) + 2 * LABEL_PAD);
+        }
+        for (WorkOrdersView.Entry entry : listedOrders()) {
+            String title =
+                    Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT);
+            int text = Math.max(CrtText.width(font, title), CrtText.width(font, progressLine(entry)));
+            widest = Math.max(widest, text + 2 * LABEL_PAD);
+        }
+        return widest;
+    }
+
+    private int labelWidth(String key) {
+        return CrtText.width(font, Component.translatable(key).getString());
+    }
+
+    private int widestPrice() {
+        return priceLines().stream()
+                .mapToInt(line -> CrtText.width(font, line))
+                .max()
+                .orElse(0);
+    }
+
+    /** The heading at its widest: with a page count of two digits each. */
+    private String widestHeading() {
+        return Component.translatable("screen.deepcharter.processor.orders_page", 99, 99)
+                .getString();
+    }
+
+    /** The bottom of the work order heading's row when its line is at {@code top}: the pager, centred on the line. */
+    private int headingRowBottom(int top) {
+        return top + (font.lineHeight - BUTTON_HEIGHT) / 2 + BUTTON_HEIGHT;
+    }
+
+    /** How low the right column's prices and heading (its pager) may reach: just clear of the bottom row of buttons. */
+    private int priceRoomBottom() {
+        return contentBottom(MARGIN) - BUTTON_HEIGHT - ROW_CLEARANCE;
+    }
+
+    /** The price sheet: what the list says, the list in as many columns as the width holds, and BACK. */
+    private void layoutPriceSheet() {
+        addRenderableWidget(new CrtButton(
+                contentLeft(MARGIN),
+                contentBottom(MARGIN) - BUTTON_HEIGHT,
+                CLOSE_WIDTH,
+                BUTTON_HEIGHT,
+                Component.translatable("screen.deepcharter.processor.back"),
+                button -> showPrices(false)));
+    }
+
+    /** Draws the price sheet's list, column by column, dearest first. */
+    private void extractPriceSheet(GuiGraphicsExtractor graphics, CrtTuning tuning) {
+        CrtDraw.glowText(
+                graphics,
+                font,
+                Component.translatable("screen.deepcharter.processor.prices_heading")
+                        .getString(),
+                contentLeft(MARGIN),
+                underHeader(),
+                tuning.phosphorColor());
+        List<String> lines = priceLines();
+        for (int i = 0; i < lines.size(); i++) {
+            int[] at = sheetRowAt(i, lines.size());
+            // The bright phosphor, as the heading: the dim green reads weakly over the scanlines at 320 x 240.
+            CrtDraw.glowText(graphics, font, lines.get(i), at[0], at[1], tuning.phosphorColor());
+        }
+    }
+
+    /** Where the price sheet draws row {@code i} of {@code rows}: column by column, as many as the width holds. */
+    private int[] sheetRowAt(int i, int rows) {
+        int column = widestPrice() + 3 * GAP;
+        int columns = Math.max(1, contentWidth(MARGIN) / column);
+        int perColumn = (rows + columns - 1) / columns;
+        return new int[] {contentLeft(MARGIN) + (i / perColumn) * column, sheetRowsTop() + (i % perColumn) * priceStep()
+        };
+    }
+
+    // test-seam: OreProcessorClientTest asserts the price sheet's geometry, which is private to this screen
+    public boolean priceSheetFits() {
+        List<String> lines = priceLines();
+        int right = contentLeft(MARGIN) + contentWidth(MARGIN);
+        int backTop = contentBottom(MARGIN) - BUTTON_HEIGHT;
+        for (int i = 0; i < lines.size(); i++) {
+            int[] at = sheetRowAt(i, lines.size());
+            if (at[0] + font.width(lines.get(i)) > right || at[1] + font.lineHeight > backTop) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** How many ore rows fit between the heading and the back button. */
@@ -396,7 +584,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), OreProcessor.WITHDRAW_ORE, args));
     }
 
-    /** The text of the withdraw list: what it does, then the ore and its count in the cargo of each row shown, or the line that says there is none. */
+    /**
+     * The text of the withdraw list: what it does, then the ore and its count in the cargo of each row shown, or the
+     * line that says there is none.
+     */
     public List<String> withdrawLines() {
         List<String> lines = new ArrayList<>();
         lines.add(Component.translatable("screen.deepcharter.processor.withdraw_heading")
@@ -446,7 +637,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                 addRenderableWidget(new CrtButton(
                         rightColumn(),
                         headingTop() + (font.lineHeight - BUTTON_HEIGHT) / 2,
-                        Math.min(BUTTON_WIDTH, contentRight(MARGIN) - rightColumn()),
+                        contentRight(MARGIN) - rightColumn(),
                         BUTTON_HEIGHT,
                         Component.translatable("screen.deepcharter.processor.orders"),
                         button -> showOrders(true)));
@@ -471,7 +662,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         layoutOrderPage(sheetRowsTop(), perPage);
     }
 
-    /** The y of the first line under the header: the intro (after the notice), the order sheet's heading, the withdraw list's text. */
+    /**
+     * The y of the first line under the header: the intro (after the notice), the order sheet's heading, the withdraw
+     * list's text.
+     */
     private int underHeader() {
         return contentTop(MARGIN) + font.lineHeight + 14;
     }
@@ -485,7 +679,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         return Math.max(0, (room + ORDER_ROW_GAP) / ORDER_ROW_PITCH);
     }
 
-    /** The order rows of the page on screen, {@code perPage} to a page from {@code rowsTop} down, and the pager when there is more than one page. */
+    /**
+     * The order rows of the page on screen, {@code perPage} to a page from {@code rowsTop} down, and the pager when
+     * there is more than one page.
+     */
     private void layoutOrderPage(int rowsTop, int perPage) {
         List<WorkOrdersView.Entry> listed = listedOrders();
         pages = Math.max(1, (listed.size() + perPage - 1) / perPage);
@@ -499,6 +696,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             OrderRowButton row = new OrderRowButton(
                     contentLeft(MARGIN),
                     rowY,
+                    showingOrders() ? BUTTON_WIDTH : leftWidth,
                     deliver,
                     Component.translatable(entry.order().titleKey()).getString().toUpperCase(Locale.ROOT),
                     progressLine(entry),
@@ -538,7 +736,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         rebuildWidgets();
     }
 
-    /** The y of the account line, which is below the intro in full. Fixed, so that the rows do not move while the intro types. */
+    /**
+     * The y of the account line, which is below the intro in full. Fixed, so that the rows do not move while the intro
+     * types.
+     */
     private int accountTop() {
         int introLines =
                 CrtText.wrap(font, typewriter.text(), contentWidth(MARGIN)).size();
@@ -554,23 +755,24 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     }
 
     private int rightColumn() {
-        return contentLeft(MARGIN) + BUTTON_WIDTH + 2 * GAP;
+        return contentLeft(MARGIN) + leftWidth + 2 * GAP;
     }
 
     private int pricesBottom() {
         return accountTop() + OreType.values().length * priceStep();
     }
 
-    /** The pitch of the price lines: a risk line takes room from the right column, which has none to spare, so they close up by a pixel. */
+    /**
+     * The pitch of the price lines: the font's own line, which keeps a pixel between rows. Since #1685 the column holds
+     * every ore of the ladder, which no longer fits at the looser pitch above the work order heading.
+     */
     private int priceStep() {
-        return font.lineHeight + (noticeHeight() > 0 ? 1 : 2);
+        return font.lineHeight;
     }
 
-    /** The y of the work order heading, under the prices. */
+    /** The y of the work order heading: under the prices, or under PRICES when the list is a sheet of its own. */
     private int headingTop() {
-        // A risk line pushes the right column down, which has no room to spare: the heading closes up under the prices
-        // by what the line took.
-        return pricesBottom() + (noticeHeight() > 0 ? GAP : GAP * 2);
+        return pricesInline ? pricesBottom() + GAP : accountTop() + BUTTON_HEIGHT + GAP;
     }
 
     private Optional<WorkOrdersView> orders() {
@@ -623,7 +825,10 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), WorkOrders.DELIVER, args));
     }
 
-    /** The lines of the work order block: its heading, then a title line and a progress line for each row on this page, or one line saying they are unavailable. */
+    /**
+     * The lines of the work order block: its heading, then a title line and a progress line for each row on this page,
+     * or one line saying they are unavailable.
+     */
     public List<String> orderLines() {
         Optional<WorkOrdersView> orders = orders();
         if (orders.isEmpty()) {
@@ -693,6 +898,11 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
             return;
         }
+        if (showingPrices()) {
+            extractPriceSheet(graphics, tuning);
+            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            return;
+        }
         if (showingOrders()) {
             List<String> lines = orderLines();
             if (!lines.isEmpty()) {
@@ -717,7 +927,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
         if (typewriter.done()) {
             int y = top;
             int x = rightColumn();
-            for (String price : priceLines()) {
+            for (String price : pricesInline ? priceLines() : List.<String>of()) {
                 CrtDraw.glowText(graphics, font, price, x, y, PanelLook.dimText(tuning.dimColor()));
                 y += priceStep();
             }

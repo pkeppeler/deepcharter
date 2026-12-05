@@ -16,7 +16,10 @@
     "silverium_ore",
     "goldium_ore",
     "platinium_ore",
+    "cobaltium_ore",
     "einsteinium_ore",
+    "fermium_ore",
+    "mendelevium_ore",
     "cicatrium_ore"
   ]
 }

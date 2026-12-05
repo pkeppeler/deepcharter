@@ -24,6 +24,10 @@
       "chance": 0.0005
     },
     {
+      "block": "deepcharter:cobaltium_ore",
+      "chance": 0.00025
+    },
+    {
       "block": "deepcharter:cicatrium_ore",
       "chance": 0.0002
     }
