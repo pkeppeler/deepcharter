@@ -39,7 +39,7 @@ public final class FindSetData extends SavedData {
     public static final int VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "find_sets");
 
-    /** A find by its {@link Find#id}: an id this build does not know fails the decode, and the data reads unreadable. */
+    /** A find by its {@link Find#id}: an id this build does not know fails the decode; the data reads unreadable. */
     static final Codec<Find> FIND = Codec.STRING.comapFlatMap(
             id -> Find.byId(id).map(DataResult::success).orElseGet(() -> DataResult.error(() -> "no find " + id)),
             Find::id);
