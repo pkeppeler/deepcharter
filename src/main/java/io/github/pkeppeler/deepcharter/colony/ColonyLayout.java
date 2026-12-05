@@ -72,8 +72,8 @@ public record ColonyLayout(
     }
 
     /**
-     * The dig yard (#1908): a box of the pad's columns, from {@code from} to {@code to} (colony X and Z, both inclusive),
-     * where nothing is built and the regolith stays bare for a crew to dig its hole down.
+     * The dig yard (#1908): a box of the pad's columns, from {@code from} to {@code to} (colony X and Z, both
+     * inclusive), where nothing is built and the regolith stays bare for a crew to dig its hole down.
      */
     public record DigYard(List<Integer> from, List<Integer> to) {
         private static final Codec<DigYard> CODEC = RecordCodecBuilder.create(instance -> instance.group(

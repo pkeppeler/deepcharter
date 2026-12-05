@@ -45,9 +45,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTest for #1435 and #1908: on the colony the world built, a Mole drives north off the west road into the
- * service apron, stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station from
- * the seat without moving, and backs out to the road, and never touches a block on the way in or out. Driven with the
- * pilot's keys, not flown: #1432 makes flight touchy.
+ * service apron, stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station
+ * from the seat without moving, and backs out to the road, and never touches a block on the way in or out. Driven with
+ * the pilot's keys, not flown: #1432 makes flight touchy.
  *
  * <p>The apron is not an anchor: its lane runs midway between the pump and the repair station, which face each other
  * across it, and its stop line is the row in front of the ore processor at its back (tools/colony/town.py, APRON).

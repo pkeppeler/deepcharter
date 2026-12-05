@@ -8,10 +8,11 @@ import net.minecraft.core.Direction;
 /**
  * A road out of the colony (#1908, ADR 0146): it leaves the pad's edge {@code out}, as wide as the street it continues
  * ({@code across}, the colony X or Z it spans, both inclusive), and {@link ColonyBuilder} lays it past the edge on the
- * graded ground. It is full paving for {@code full} blocks past the edge, then wears out: cracked and missing plates (the
- * packed regolith bed shows where a plate is gone, the edges go first) to {@code cracked}, scattered plates on bare ground
- * to {@code scattered}, a stray plate now and then to {@code length}, and nothing past it. Which column holds what is a
- * pure function of the world seed and the column ({@link #kind}), so the same world always builds the same road.
+ * graded ground. It is full paving for {@code full} blocks past the edge, then wears out: cracked and missing plates
+ * (the packed regolith bed shows where a plate is gone, the edges go first) to {@code cracked}, scattered plates on
+ * bare ground to {@code scattered}, a stray plate now and then to {@code length}, and nothing past it. Which column
+ * holds what is a pure function of the world seed and the column ({@link #kind}), so the same world always builds the
+ * same road.
  */
 public record ColonyRoad(Direction out, List<Integer> across, int full, int cracked, int scattered, int length) {
     public static final Codec<ColonyRoad> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -77,9 +78,9 @@ public record ColonyRoad(Direction out, List<Integer> across, int full, int crac
     }
 
     /**
-     * What the road holds at the world column {@code worldX}, {@code worldZ}, which is {@code beyond} blocks past the pad's
-     * edge (1 is the first column off the pad) and at {@code at} across the road. The road reaches one column past each of
-     * its edges, where a plate strays now and then once the full paving ends.
+     * What the road holds at the world column {@code worldX}, {@code worldZ}, which is {@code beyond} blocks past the
+     * pad's edge (1 is the first column off the pad) and at {@code at} across the road. The road reaches one column
+     * past each of its edges, where a plate strays now and then once the full paving ends.
      */
     public Kind kind(long seed, int worldX, int worldZ, int beyond, int at) {
         if (beyond < 1 || beyond > length || at < low() - 1 || at > high() + 1) {

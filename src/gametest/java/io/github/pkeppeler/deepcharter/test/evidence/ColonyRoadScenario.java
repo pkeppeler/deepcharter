@@ -30,12 +30,12 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "colony-road" for #1908, in the design tour's world: stills of the town as the West gate lays it out
- * (the square's north-west corner the apron gave back, from the views of the round 2 mock-ups' "today" stills, then the
- * apron off the west road, the dig yard, the gate, the road out over the graded ring and a pilot coming home along it),
- * then a Mole that drives from the apron's mouth west along the road, through the gate and out to the end of the full
- * paving, with the pilot's keys and the chase camera. The stills are lit with night vision so the road reads under the
- * held night sky; the drive is not. ColonyRoadTest asserts the same drive.
+ * Evidence scenario "colony-road" for #1908, in the design tour's world: stills of the town as the West gate lays it
+ * out (the square's north-west corner the apron gave back, from the views of the round 2 mock-ups' "today" stills, then
+ * the apron off the west road, the dig yard, the gate, the road out over the graded ring and a pilot coming home along
+ * it), then a Mole that drives from the apron's mouth west along the road, through the gate and out to the end of the
+ * full paving, with the pilot's keys and the chase camera. The stills are lit with night vision so the road reads under
+ * the held night sky; the drive is not. ColonyRoadTest asserts the same drive.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
     private static final float WEST = 90f;

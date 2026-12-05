@@ -253,11 +253,11 @@ public final class ColonyBuilder {
     }
 
     /**
-     * Lays a road past the pad's edge (#1908, ADR 0146): each column {@link ColonyRoad#kind} gives a plate or a bed has its
-     * ground block replaced, so the road lies on the graded ground, or on the natural ground past the margin, and never
-     * floats. A column whose surface is fluid, or whose ground is not the surface's own (a crate, a stalk's footing,
-     * anything a player or a feature put there), is left as it is. Laying it again, as a build that stopped half way does,
-     * sets the same blocks.
+     * Lays a road past the pad's edge (#1908, ADR 0146): each column {@link ColonyRoad#kind} gives a plate or a bed has
+     * its ground block replaced, so the road lies on the graded ground, or on the natural ground past the margin, and
+     * never floats. A column whose surface is fluid, or whose ground is not the surface's own (a crate, a stalk's
+     * footing, anything a player or a feature put there), is left as it is. Laying it again, as a build that stopped
+     * half way does, sets the same blocks.
      */
     private void road(ColonyRoad road) {
         int pad = ColonyTuning.DEFAULT.padSize();

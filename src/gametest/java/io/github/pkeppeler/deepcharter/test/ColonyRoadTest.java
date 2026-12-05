@@ -41,9 +41,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1908 on the colony the world built: the road out of town lies on the ground past the pad and thins
- * out by its length, a Mole drives from the apron's mouth along it out of town, the dig yard is bare diggable regolith, and
- * a world whose colony was built under the layout before the road keeps its town.
+ * Server GameTests for #1908 on the colony the world built: the road out of town lies on the ground past the pad and
+ * thins out by its length, a Mole drives from the apron's mouth along it out of town, the dig yard is bare diggable
+ * regolith, and a world whose colony was built under the layout before the road keeps its town.
  */
 public class ColonyRoadTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
@@ -81,7 +81,7 @@ public class ColonyRoadTest {
 
     /**
      * Every plate past the pad's edge is where the road holds one and lies on the ground, every column the road holds a
-     * plate on has one unless it is not the surface's ground, and the plates thin out band by band to none past the road.
+     * plate on has one unless it is not the surface's ground, and the plates thin out band by band to none past it.
      */
     private static void checkRoad(GameTestHelper helper, ServerLevel level, BlockPos centre, ColonyRoad road, int pad) {
         long seed = level.getSeed();
