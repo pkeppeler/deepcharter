@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -22,7 +23,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -31,6 +31,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -64,6 +65,9 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     /** Far enough from the colony and the player that no chunk of the room is in the client's view before the test
      * sends it. */
     private static final int FAR = 1_600;
+    /** The colony piece {@code colonyPieceReplaced} wipes and places again: one that holds opaque blocks (#1890). */
+    private static final Identifier REPLACED_PIECE =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/lamp_and_pick");
     /** The first spacing cell of the layer structures this test draws, far from the colony's Conduit. */
     private static final int CELL = 3;
     /**
@@ -278,8 +282,7 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     private void colonyPieceReplaced(ClientGameTestContext context, TestServerContext server) {
         ColonySite.Placed colony = server.computeOnServer(s -> Colony.placed(s).orElseThrow());
         arrive(context, server, Level.OVERWORLD, colony.center().above(3));
-        ColonyLayout.Piece piece =
-                server.computeOnServer(s -> nearestPiece(s, colony, player(s).blockPosition()));
+        ColonyLayout.Piece piece = server.computeOnServer(s -> piece(s, REPLACED_PIECE));
         Box box = server.computeOnServer(s -> pieceBox(s, colony, piece));
         // The wipe is judged by a light packet that follows it: the client must hold the piece's chunks and neither
         // side may be behind.
@@ -498,10 +501,10 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
                         template.getSize().getZ() - 1));
     }
 
-    private static ColonyLayout.Piece nearestPiece(MinecraftServer server, ColonySite.Placed colony, BlockPos near) {
+    private static ColonyLayout.Piece piece(MinecraftServer server, Identifier structure) {
         return ColonyLayout.read(server).pieces().stream()
-                .min(Comparator.comparingDouble(
-                        piece -> pieceBox(server, colony, piece).min().distSqr(near)))
-                .orElseThrow();
+                .filter(piece -> piece.structure().equals(structure))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("the colony's layout holds no piece " + structure));
     }
 }
