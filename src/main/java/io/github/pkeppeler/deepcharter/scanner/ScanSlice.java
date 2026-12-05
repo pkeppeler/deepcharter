@@ -128,9 +128,9 @@ public final class ScanSlice {
     }
 
     /**
-     * Whether {@link #scan(BlockGetter, PodEntity, Set, FindReach)} would show an ore: the same tier, area and facing, but it only
-     * asks each block whether it is an ore, and stops at the first. False when the pod has no working scanner. Never
-     * throws on unreadable pod state.
+     * Whether {@link #scan(BlockGetter, PodEntity, Set, FindReach)} would show an ore: the same tier, area and facing,
+     * but it only asks each block whether it is an ore, and stops at the first. False when the pod has no working
+     * scanner. Never throws on unreadable pod state.
      */
     public static boolean hasOre(BlockGetter level, PodEntity pod) {
         int tier = PodComponents.effectiveTier(pod, ComponentTrack.SCANNER);
