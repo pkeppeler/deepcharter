@@ -2,12 +2,15 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -22,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,6 +60,9 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID mockId = two.mock().player().getUUID();
             two.server().runOnServer(server -> buildRoom(server.overworld(), two));
+            // Without it the pod lands in a chunk that does not tick entities yet: it never ticks, so the seat sync
+            // (PodSeats) is never written and the seat change below would test the client's fallback, not the sync.
+            ClientWait.arrived(context, two.server());
             // The client must have the room before the players board, or the boarding reaches it before the pod does.
             ClientWait.until(
                     context,
@@ -109,12 +116,17 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                             + " pixels of lit hull bar are on screen");
 
             two.server().runOnServer(server -> two.mock().player().stopRiding());
+            // The Ribbon's gauges draw only for the pilot's seat (CockpitHud.showsReadout), which the client reads
+            // from the server's synced seat list (PodSeats). The server sends the one-passenger list in its chunk
+            // tick and the new seat list in the pod's own tick after it, so a server that stalls between the two
+            // leaves the client a navigator of a one-seat pod for as long as the stall lasts.
             ClientWait.until(
                     context,
-                    "the pod with one passenger",
+                    "the client alone in the pod and in the pilot's seat",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                            && pod.getPassengers().size() == 1);
-            context.waitTicks(2);
+                            && pod.getPassengers().size() == 1
+                            && CockpitHud.showsReadout(client),
+                    ProspectorChassisClientTest::seats);
             ScannerHudTest.HudShot pilot = ScannerHudTest.HudShot.take(context, "prospector-pilot", AREA);
             require(
                     hullBarPixels(pilot) != 0,
@@ -155,6 +167,15 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         // admits its crew only.
         ScannerPods.fit(level.getServer(), real, pod, TIER);
         return pod.getId();
+    }
+
+    /** The client's passengers, seat and synced seat list, for the seat wait's failure message. */
+    private static String seats(Minecraft client) {
+        if (!(ClientSession.player(client).getVehicle() instanceof PodEntity pod)) {
+            return "the client rides no pod: " + ClientWait.describe(client);
+        }
+        return pod.getPassengers().size() + " passengers, the client's seat "
+                + PodSeat.find(pod, ClientSession.player(client)) + ", synced seats " + pod.getAttached(PodSeats.STATE);
     }
 
     private static void fill(ServerLevel level, int yFrom, int yTo, Block block) {
