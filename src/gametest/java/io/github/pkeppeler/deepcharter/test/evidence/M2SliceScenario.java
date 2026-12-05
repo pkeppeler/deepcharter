@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
@@ -38,6 +39,8 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -1139,6 +1142,61 @@ public class M2SliceScenario extends EvidenceScenario {
                     + ") within " + edge + " blocks of the hangar's row " + hangarZ);
         }
 
+        /**
+         * Chapter 7's lava loop (#1667): the hopper fitted, a slag brick made at the real processor, and one brick lined
+         * with the real lining key. The chapter has listed these three steps since #1820; the slice did none of them, so
+         * the chapter never closed (#1887).
+         */
+        private void lavaLoop() {
+            say("15. Handbook chapter 7, the lava loop. SHORTCUT: a spoil hopper unit is used on the Mole, and its bay"
+                    + " is given the spoil a bore would have kept. The real processor makes slag brick of it, and the"
+                    + " pilot lines one brick with the real lining key.");
+            int bricks = 2;
+            onServer(server -> {
+                ServerPlayer real = real(server);
+                PodEntity fitting = pod(server, mole.get());
+                // The unit is put in the hand for the use, and what the hand held comes back.
+                ItemStack held = real.getItemInHand(InteractionHand.MAIN_HAND);
+                real.setItemInHand(
+                        InteractionHand.MAIN_HAND,
+                        ComponentItems.mint(server, ComponentTrack.SPOIL_HOPPER, 1, charter.get()));
+                InteractionResult used = UseEntity.on(real, fitting.level(), InteractionHand.MAIN_HAND, fitting);
+                real.setItemInHand(InteractionHand.MAIN_HAND, held);
+                if (!used.consumesAction()) {
+                    throw new AssertionError("the spoil hopper unit should fit the Mole");
+                }
+                PodLining.modify(fitting, state -> state.withSpoil(bricks * PodLiningTuning.DEFAULT.spoilPerBrick()));
+                return null;
+            });
+            awaitServer(server -> directiveDone(server, "staying_safe/fit_hopper"));
+            BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
+            stand(pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ), Vec3.atCenterOf(processor));
+            ctx.waitTicks(30);
+            useKey();
+            ClientWait.screen(ctx, OreProcessorScreen.class);
+            OreProcessorScreen screen =
+                    ctx.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+            recordUntilTyped(screen.typewriter()::done, 45);
+            click("MAKE SLAG BRICK");
+            awaitServer(server -> directiveDone(server, "staying_safe/fuse_brick"));
+            snap(HOLD_FRAMES);
+            still("43a-slag-brick-made");
+            ctx.setScreen(() -> null);
+            board(mole.get());
+            awaitServer(server -> PodLining.of(pod(server, mole.get())).bricks() == bricks);
+            ctx.getInput().pressKey(LiningKeys.LINE);
+            awaitServer(server -> PodLining.of(pod(server, mole.get())).used() > 0);
+            // One brick shows the step; a second press stops the ring before it runs the rack dry.
+            if (onServer(server -> PodLining.working(pod(server, mole.get())))) {
+                ctx.getInput().pressKey(LiningKeys.LINE);
+            }
+            awaitServer(server ->
+                    directiveDone(server, "staying_safe/line_slab") && !PodLining.working(pod(server, mole.get())));
+            snap(HOLD_FRAMES);
+            still("43b-one-brick-lined");
+            dismount();
+        }
+
         private void repairHullAndRestore() {
             say("15. Handbook chapter 7. The crust cost the Mole hull. SHORTCUT: the Mole is moved by hand to the"
                     + " repair station.");
@@ -1162,6 +1220,7 @@ public class M2SliceScenario extends EvidenceScenario {
             snap(HOLD_FRAMES);
             still("43-hull-repaired");
             ctx.setScreen(() -> null);
+            lavaLoop();
             awaitServer(server -> chapterDone(server, "staying_safe") && chapterDone(server, "first_breach"));
             readHandbook("staying_safe", "44-handbook-chapter-7-staying-safe");
             readHandbook("first_breach", "45-handbook-chapter-8-first-breach");
