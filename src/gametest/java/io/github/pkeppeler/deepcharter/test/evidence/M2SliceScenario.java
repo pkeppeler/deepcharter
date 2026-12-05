@@ -139,6 +139,8 @@ public class M2SliceScenario extends EvidenceScenario {
 
     /** A player stands here, 2.5 blocks south of the upgrade terminal, to use a terminal. */
     private static final double VIEW_DZ = -5.5;
+    /** The Mole is set this far east of where the player stands at the upgrade terminal: parked, and out of the view. */
+    private static final double UPGRADE_PARK_DX = 3.5;
     /** The real drill bores this far down before the rest of the way to the floor of the world is skipped. */
     private static final int BORE_SHOWN_BLOCKS = 14;
     /** The tow starts this far west of the pad's edge, and the Mole is driven until the wreck is inside the pad, which it is by this much. */
@@ -411,7 +413,8 @@ public class M2SliceScenario extends EvidenceScenario {
                 return null;
             });
             BlockPos pump = TestColony.anchor(site.colony(), ColonyAnchor.FUEL_PUMP);
-            openTerminal(TestColony.apronMouthBeside(site.colony(), ColonyAnchor.FUEL_PUMP), pump, FuelPumpScreen.class);
+            openTerminal(
+                    TestColony.apronMouthBeside(site.colony(), ColonyAnchor.FUEL_PUMP), pump, FuelPumpScreen.class);
             snap(HOLD_FRAMES);
             still("12-pump-before-fuel");
             click("FILL UP");
@@ -670,11 +673,23 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void fitScannerBuyLights() {
-            say("8. Handbook chapters 5 and 6. SHORTCUT: $400 and a scanner unit are handed over. The unit is used on"
-                    + " the Mole, and the lights are bought on the real upgrade screen.");
+            say("8. Handbook chapters 5 and 6. SHORTCUT: $400 and a scanner unit are handed over, and the Mole is set"
+                    + " beside the upgrade terminal, which is off the service apron. The unit is used on the Mole, and"
+                    + " the lights are bought on the real upgrade screen.");
             onServer(server -> {
                 Charters.deposit(server, charter.get(), 400);
                 stash(real(server), new ItemStack(ScannerRegistry.SCANNER_UNIT));
+                // The terminal sells only to a pod parked within its radius, and the apron park is out of it (#1911).
+                Vec3 beside = pad(UPGRADE_PARK_DX, VIEW_DZ);
+                int ground = server.overworld()
+                        .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(beside.x), (int)
+                                Math.floor(beside.z));
+                if (ground != (int) site.pad().y) {
+                    throw new AssertionError("the ground beside the upgrade terminal at " + beside + " is at " + ground
+                            + ", not the pad's " + site.pad().y);
+                }
+                pod(server, mole.get())
+                        .teleportTo(server.overworld(), beside.x, beside.y, beside.z, Set.of(), 0f, 0f, true);
                 return null;
             });
             awaitServer(server -> directiveDone(server, "welcome/craft_scanner"));
