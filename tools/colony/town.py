@@ -45,8 +45,6 @@ TERMINALS = {
 # so nobody drives through it to reach anything. APRON_PARK is where a Mole's middle then stands: its 1.9-block box within the
 # terminals' reach of all three, its middle within their parking radius. It is #1435's U-bay turned a quarter, every distance kept.
 APRON = (-24, -13, -21, -9)
-# The step a facing makes in X and Z.
-FACING_STEP = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 APRON_PARK = (-22.0, -11.0)
 # The road out of town (#1908): a street from the west street to the pad's west edge (WEST_ROAD, low X, low Z, high X, high Z),
 # then ROADS past the edge, which ColonyBuilder lays on the graded ground after the build: full paving for `full` blocks past the
@@ -146,10 +144,9 @@ def hands() -> Piece:
 
 def terminals() -> Piece:
     """The Conduit's end of the processor's pipe: brass, out of the casing's south face and down to the ground, where it goes in
-    (the ground block it goes in by is the streets', CONDUIT_PIPE_DOWN). Its other end rises behind the ore processor at the
-    apron's back (apron); the run between them lies under the pad, not built (#1908 took the processor off the square, out of
-    the pipe's reach above ground). A piece of its own, of pipe alone above the ground, as it was before the apron moved:
-    StaleClientLightCases wipes the piece nearest the square, and wiping an opaque block or the ground row would meet #1890."""
+    (the ground block it goes in by is the streets', CONDUIT_PIPE_DOWN). Its other end rises behind the ore processor (apron);
+    the run between them lies under the pad, not built. A piece of its own, of pipe alone above the ground: StaleClientLightCases
+    wipes the piece nearest the square, and wiping an opaque block or the ground row would meet #1890."""
     p = Piece("terminals")
     x, z = CONDUIT_PIPE_DOWN
     p.set(x, 2, z - 1, state("pipe_brass", axis="z"))
@@ -175,10 +172,11 @@ def apron() -> Piece:
         for z in (z0, z1):
             p.set(x, 1, z, state("steel_beam", axis="y"))
     (px, py, pz), facing = TERMINALS["ore_processor"]
-    bx, bz = px - FACING_STEP[facing][0], pz - FACING_STEP[facing][1]
+    step_x, step_z = parts.FACING_DIR[facing]
+    bx, bz = px - step_x, pz - step_z
     for y in (0, py):
         p.set(bx, y, bz, state("pipe_brass", axis="y"))
-    p.set(bx, py + 1, bz, state("pipe_brass", axis="x" if FACING_STEP[facing][1] == 0 else "z"))
+    p.set(bx, py + 1, bz, state("pipe_brass", axis="x" if step_z == 0 else "z"))
     return p
 
 

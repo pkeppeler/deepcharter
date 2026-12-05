@@ -36,8 +36,8 @@ import net.minecraft.world.phys.Vec3;
  * the apron off the west road, the dig yard, the gate, the road out over the graded ring and a pilot coming home along
  * it), then a Mole that drives from the apron's mouth west along the road, through the gate and out along the full
  * paving until it ends or the graded ground rises a block (a pod has no step-up), with the pilot's keys and the chase
- * camera. The stills are lit with night vision so the road reads under
- * the held night sky; the drive is not. ColonyRoadTest asserts the same drive.
+ * camera. The stills are lit with night vision so the road reads under the held night sky; the drive is not.
+ * ColonyRoadTest asserts the same drive.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
     private static final float WEST = 90f;
@@ -78,12 +78,10 @@ public class ColonyRoadScenario extends EvidenceScenario {
             BlockPos centre = colony.center();
             Vec3 mid = Vec3.atBottomCenterOf(centre).add(0, 1, 0);
             BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
-            BlockPos station = TestColony.anchor(colony, ColonyAnchor.REPAIR_STATION);
             int pad = ColonyTuning.DEFAULT.padSize();
-            double laneX = (pump.getX() + station.getX() + 1) / 2.0;
-            double roadZ = centre.getZ() + (road.low() + road.high() + 1) / 2.0;
-            Vec3 park = new Vec3(laneX, mid.y, pump.getZ() + 0.5);
-            Vec3 gate = new Vec3(centre.getX() + road.x(pad, 0, 0) + 0.5, mid.y, roadZ);
+            Vec3 start = TestColony.roadMouth(colony, road);
+            Vec3 park = new Vec3(start.x, mid.y, pump.getZ() + 0.5);
+            Vec3 gate = new Vec3(centre.getX() + road.x(pad, 0, 0) + 0.5, mid.y, start.z);
 
             // The rises and drops of the ground along the road's middle, for the PR: a pod has no step-up.
             singleplayer.getServer().runOnServer(server -> logLedges(server.overworld(), centre, road, pad));
@@ -101,7 +99,6 @@ public class ColonyRoadScenario extends EvidenceScenario {
             });
 
             // The drive: from the road at the apron's mouth, west through the gate to the end of the full paving.
-            Vec3 start = new Vec3(laneX, mid.y, roadZ);
             double end = centre.getX() + road.x(pad, road.full(), 0) + 0.5;
             singleplayer
                     .getServer()
@@ -129,7 +126,6 @@ public class ColonyRoadScenario extends EvidenceScenario {
             context.getInput().holdKey(options -> options.keyUp);
             // A pod has no step-up: where the graded ring rises a block, the Mole stops, and a pilot lifts over it with
             // the rotor, as anywhere on the plain. The drive ends at the end of the full paving or at the first rise.
-            double gateX = gate.x;
             double[] last = {start.x};
             int stalled = 0;
             boolean reached = false;
@@ -144,8 +140,8 @@ public class ColonyRoadScenario extends EvidenceScenario {
                 last[0] = Math.min(last[0], x);
             }
             context.getInput().releaseKey(options -> options.keyUp);
-            if (last[0] > gateX) {
-                throw new AssertionError("the Mole stopped at x " + last[0] + " before the gate at " + gateX);
+            if (last[0] > gate.x) {
+                throw new AssertionError("the Mole stopped at x " + last[0] + " before the gate at " + gate.x);
             }
             hold(context);
             screenshot(context, "drive-out-of-town");

@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
-import io.github.pkeppeler.deepcharter.colony.ColonyRoad;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -86,16 +85,13 @@ public class ServiceApronTest {
         ServerLevel level = server.overworld();
         ColonySite.Placed colony = Colony.placed(server)
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
-        BlockPos centre = colony.center();
         BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
         BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
         BlockPos station = TestColony.anchor(colony, ColonyAnchor.REPAIR_STATION);
-        double laneX = (pump.getX() + station.getX() + 1) / 2.0;
         // The near face of the stop line, the row in front of the processor.
         double stopLineZ = processor.getZ() + 2;
-        ColonyRoad road = ColonyLayout.read(server).roads().getFirst();
         // The Mole starts and ends in the middle of the west road, in front of the apron's mouth.
-        Vec3 street = new Vec3(laneX, centre.getY() + 1, centre.getZ() + (road.low() + road.high() + 1) / 2.0);
+        Vec3 street = TestColony.roadMouth(colony, ColonyLayout.read(server).roads().getFirst());
 
         MockPlayer pilot = MockPlayers.join(helper, "apron-pilot");
         pilot.player().setGameMode(GameType.SURVIVAL);

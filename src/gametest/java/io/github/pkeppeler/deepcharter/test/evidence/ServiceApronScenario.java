@@ -67,20 +67,18 @@ public class ServiceApronScenario extends EvidenceScenario {
                     .getServer()
                     .computeOnServer(server ->
                             Colony.placed(server).orElseThrow(() -> new AssertionError("the colony was not built")));
-            BlockPos centre = colony.center();
             BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
             BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
             BlockPos station = TestColony.anchor(colony, ColonyAnchor.REPAIR_STATION);
-            double laneX = (pump.getX() + station.getX() + 1) / 2.0;
             // The near face of the stop line, the row in front of the processor.
             double stopLineZ = processor.getZ() + 2;
             ColonyRoad road = singleplayer
                     .getServer()
                     .computeOnServer(server -> ColonyLayout.read(server).roads().getFirst());
             // The drive starts and ends in the middle of the west road, in front of the apron's mouth.
-            Vec3 street = new Vec3(laneX, centre.getY() + 1, centre.getZ() + (road.low() + road.high() + 1) / 2.0);
+            Vec3 street = TestColony.roadMouth(colony, road);
             // Where a Mole parked on the stop line stands: its nose, half its width ahead of its middle, on the line.
-            Vec3 parked = new Vec3(laneX, street.y, stopLineZ + MOLE_HALF_WIDTH + PARK_GAP);
+            Vec3 parked = new Vec3(street.x, street.y, stopLineZ + MOLE_HALF_WIDTH + PARK_GAP);
             Vec3 middle = Vec3.atCenterOf(pump)
                     .add(Vec3.atCenterOf(processor))
                     .add(Vec3.atCenterOf(station))

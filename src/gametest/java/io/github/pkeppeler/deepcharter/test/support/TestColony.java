@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyRoad;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
@@ -23,6 +24,15 @@ public final class TestColony {
         return middle(anchor(colony, ColonyAnchor.FUEL_PUMP))
                 .add(middle(anchor(colony, ColonyAnchor.REPAIR_STATION)))
                 .scale(0.5);
+    }
+
+    /**
+     * Where a Mole starts and ends a drive on the west road (#1908): in the middle of the road's width, in front of the
+     * apron's mouth, one block over the ground.
+     */
+    public static Vec3 roadMouth(ColonySite.Placed colony, ColonyRoad road) {
+        BlockPos centre = colony.center();
+        return new Vec3(apronPark(colony).x, centre.getY() + 1, centre.getZ() + (road.low() + road.high() + 1) / 2.0);
     }
 
     /**

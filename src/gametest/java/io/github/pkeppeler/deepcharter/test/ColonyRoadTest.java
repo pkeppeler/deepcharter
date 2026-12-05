@@ -7,7 +7,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -107,9 +106,8 @@ public class ColonyRoadTest {
                     level.getBlockState(edge));
         }
         // The plates the road holds over its middle, band by band (full, cracked, scattered, stray, past), from its
-        // pattern:
-        // the test world is flat sandstone past the graded margin, which the road leaves as it is, so the far bands are
-        // judged on the pattern and the world on every column of surface ground.
+        // pattern: the test world is flat sandstone past the graded margin, which the road leaves as it is, so the far
+        // bands are judged on the pattern and the world on every column of surface ground.
         int[] plates = new int[5];
         int[] columns = new int[5];
         for (int beyond = 1; beyond <= road.length() + PAST; beyond++) {
@@ -173,10 +171,7 @@ public class ColonyRoadTest {
         BlockPos centre = colony.center();
         ColonyRoad road = road(helper);
         int pad = ColonyTuning.DEFAULT.padSize();
-        BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
-        BlockPos station = TestColony.anchor(colony, ColonyAnchor.REPAIR_STATION);
-        double middle = (road.low() + road.high() + 1) / 2.0;
-        Vec3 start = new Vec3((pump.getX() + station.getX() + 1) / 2.0, centre.getY() + 1, centre.getZ() + middle);
+        Vec3 start = TestColony.roadMouth(colony, road);
         double end = centre.getX() + road.x(pad, road.full(), 0) + 0.5;
 
         MockPlayer pilot = MockPlayers.join(helper, "road-pilot");
