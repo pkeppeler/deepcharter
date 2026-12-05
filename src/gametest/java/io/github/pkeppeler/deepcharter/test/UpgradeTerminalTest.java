@@ -63,7 +63,8 @@ import net.minecraft.world.phys.Vec3;
  * are sold in order, over the crafted tier 1 (#1610); a refused purchase changes nothing.
  *
  * <p>Every purchase goes through {@link Terminals#act}, so the checks of the terminal framework apply. The world's repair
- * state is swapped for one with the upgrade terminal repaired for the length of a test, which does all its work in its first tick.
+ * state is swapped for one with the upgrade terminal repaired for the length of a test, which does all its work in its
+ * first tick.
  */
 public class UpgradeTerminalTest {
     private static final AtomicInteger CHARTERS = new AtomicInteger();
@@ -650,7 +651,12 @@ public class UpgradeTerminalTest {
                             helper,
                             UpgradeTerminal.buy(
                                     helper.getLevel().getServer(), scene.player(), scene.terminal(), track, 1),
-                            Optional.of(Component.translatable("deepcharter.upgrade.refusal.crafted")),
+                            // A part the pod cannot take at all (the fossil sensor on the scene's Mole, #1878)
+                            // is refused for that first, before its tier.
+                            Optional.of(Component.translatable(
+                                    scene.pod().chassis().takes(track)
+                                            ? "deepcharter.upgrade.refusal.crafted"
+                                            : "deepcharter.upgrade.refusal.no_navigator_seat")),
                             "the reason for " + track);
                     expectEqual(helper, "the account", 10_000, balance(helper, scene));
                     if (PodComponents.partOf(scene.pod(), track).isPresent()) {

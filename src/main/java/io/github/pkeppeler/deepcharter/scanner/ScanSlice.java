@@ -94,9 +94,9 @@ public final class ScanSlice {
     }
 
     /**
-     * Something the scanner points at that may lie beyond its cells (#1878): a find the layer 1 set's perk found, or the
-     * first colony's vault. {@code ahead} and {@code up} are counted as a cell's are but are not bounded by the area:
-     * the map draws a mark beyond its edge at the edge, pointing the way.
+     * Something the scanner points at that may lie beyond its cells (#1878): a find the layer 1 set's perk found, or
+     * the first colony's vault. {@code ahead} and {@code up} are counted as a cell's are but are not bounded by the
+     * area: the map draws a mark beyond its edge at the edge, pointing the way.
      *
      * @param ahead blocks along the facing
      * @param up    blocks above the pod's feet
@@ -115,9 +115,9 @@ public final class ScanSlice {
     }
 
     /**
-     * What the pod's scanner sees, or empty when the pod has no working scanner (none fitted, another charter's, or a pod
-     * whose parts are unreadable), each find at a position in {@code marked} (a survey slip's, #1653, as
-     * {@link BlockPos#asLong}) shown as the find it is, whatever the tier. Never throws on unreadable pod state.
+     * What the pod's scanner sees, or empty when the pod has no working scanner (none fitted, another charter's, or a
+     * pod whose parts are unreadable), each find at a position in {@code marked} (a survey slip's, #1653, as {@link
+     * BlockPos#asLong}) shown as the find it is, whatever the tier. Never throws on unreadable pod state.
      */
     public static Optional<ScanSlice> scan(BlockGetter level, PodEntity pod, Set<Long> marked) {
         return scan(level, pod, marked, FindReach.NONE);
@@ -304,9 +304,9 @@ public final class ScanSlice {
     }
 
     /**
-     * The block state in a cell, whatever the cell reads as: the client draws a rock or ore cell with this state's own texture (an ore in green shale
-     * draws green shale). For a lava cell it is
-     * the lava, or air for lava only beside the plane, and for water or a plant on a scanner that reads them as open space it is that block.
+     * The block state in a cell, whatever the cell reads as: the client draws a rock or ore cell with this state's own
+     * texture (an ore in green shale draws green shale). For a lava cell it is the lava, or air for lava only beside
+     * the plane, and for water or a plant on a scanner that reads them as open space it is that block.
      */
     public BlockState state(int ahead, int up) {
         if (!area.contains(ahead, up)) {
@@ -351,9 +351,9 @@ public final class ScanSlice {
     }
 
     /**
-     * {@link Cell#LAVA} when the block at {@code pos} is lava, {@link Cell#LAVA_NEAR} when only a block within {@link ScannerTuning#lavaSpread(Chassis)}
-     * blocks either side of the plane at that spot is, and null for neither. The pod's bore is wider than the one-block plane, and lava beside
-     * the plane is lava the pod can touch.
+     * {@link Cell#LAVA} when the block at {@code pos} is lava, {@link Cell#LAVA_NEAR} when only a block within {@link
+     * ScannerTuning#lavaSpread(Chassis)} blocks either side of the plane at that spot is, and null for neither. The
+     * pod's bore is wider than the one-block plane, and lava beside the plane is lava the pod can touch.
      */
     private static @Nullable Cell lavaReading(BlockGetter level, BlockPos pos, Direction facing, int lavaSpread) {
         if (level.getFluidState(pos).is(FluidTags.LAVA)) {
@@ -380,8 +380,9 @@ public final class ScanSlice {
         Cell CAVE_GLINT = new FindGlint(true);
 
         /**
-         * Anything without a collision shape, and any fluid: air, water, plants, and lava on a scanner below {@link ScannerTuning#lavaTier()}.
-         * Water reads as open space at every tier: there is no water hazard (docs/BLOCKERS.md).
+         * Anything without a collision shape, and any fluid: air, water, plants, and lava on a scanner below {@link
+         * ScannerTuning#lavaTier()}. Water reads as open space at every tier: there is no water hazard
+         * (docs/BLOCKERS.md).
          */
         record Air() implements Cell {}
 

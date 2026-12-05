@@ -86,9 +86,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #84: chapters 6 to 9 and their directives are pinned, their text is the lore canon word for word, and a
- * scripted run by a two-player charter completes the four chapters in order, the directives fired from the events of the game.
- * Each trigger has its negatives: the wrong actor, the wrong charter, no charter, and the wrong thing done.
+ * Server GameTests for #84: chapters 6 to 9 and their directives are pinned, their text is the lore canon word for
+ * word, and a scripted run by a two-player charter completes the four chapters in order, the directives fired from the
+ * events of the game. Each trigger has its negatives: the wrong actor, the wrong charter, no charter, and the wrong
+ * thing done.
  */
 public class HandbookChaptersSixToNineTest {
     /** The column the layer 1 and layer 2 parts stage at; {@code TestSiteTable} claims it. */
@@ -138,7 +139,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(base + "seeing_below.title", "Seeing Below");
         CANON.put(
                 base + "seeing_below.text.1",
-                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them; dig sideways for them and sell them at the ore processor. Small sealed caves hold Company deep crates; a tier 2 scanner glints cyan at them. Dig to one, and break the crate open; slips and spare units lie inside. A survey slip from a deep crate marks a find on your scanner, whatever its tier.");
+                "Your scanner shows a slice of the ground around your pod, so you can find ore before you dig for it. Better scanners see farther and show more. The cockpit window shows the middle of the wider scans; the full view shows all of a scan. Tiers 4 and 5 wait for a pod not yet found. Hazards that can't be seen with the eye will show on higher-tier scanners. You can craft your first scanner unit before you reach this chapter, so your early runs need not be blind. Where the cells are small, each ore shows as a dot of its own colour. A tier 2 scanner glints at finds buried in the rock, and a tier 3 names them; dig sideways for them and sell them at the ore processor, or keep them for their set. Stand a plinth on the colony's pad and place one of each of a layer's six finds on it, for good: the whole charter shares it, and a whole set pays a reward the handbook's Notes describe. Small sealed caves hold Company deep crates; a tier 2 scanner glints cyan at them. Dig to one, and break the crate open; slips and spare units lie inside. A survey slip from a deep crate marks a find on your scanner, whatever its tier.");
         CANON.put(base + "seeing_below.margin", "If a shape on the scanner moves, it isn't ore. —R.");
         CANON.put(
                 "deepcharter.handbook.directive.welcome.craft_scanner",
@@ -239,8 +240,9 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * The credit for towing the Prospector home, with the reason when it is missing (#669: it was missing twice on CI and never
-     * locally). It names each condition of {@code HandbookTriggers.towedProspector} that is false, then the values behind them.
+     * The credit for towing the Prospector home, with the reason when it is missing (#669: it was missing twice on CI
+     * and never locally). It names each condition of {@code HandbookTriggers.towedProspector} that is false, then the
+     * values behind them.
      */
     private static void expectTowCredited(
             GameTestHelper helper,
@@ -392,8 +394,8 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * The margin note that teaches the warning in the dark (#861) is beside the Prospector's paragraph, on the page a player reads once the
-     * breach into the Old Workings is made, which is where the wrecks are, and not before.
+     * The margin note that teaches the warning in the dark (#861) is beside the Prospector's paragraph, on the page a
+     * player reads once the breach into the Old Workings is made, which is where the wrecks are, and not before.
      */
     @GameTest
     public void theSongsMarginNoteOpensWithTheProspectorsChapterAfterTheBreachAndNotBefore(GameTestHelper helper) {
@@ -467,10 +469,11 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * The scripted run: two players on one charter do what each chapter asks, and the chapters complete one after the other, for both
-     * of them at each step. The scanner is fitted from the unit chapter 1 crafted and the hull repaired at the repair station, through the
-     * real terminal actions; the breach crossing and the restore are the events those features fire (a real crossing is
-     * {@code BreachCrossingTest}'s, a real restore is the next test's), and the pods and the players are really in the layers.
+     * The scripted run: two players on one charter do what each chapter asks, and the chapters complete one after the
+     * other, for both of them at each step. The scanner is fitted from the unit chapter 1 crafted and the hull repaired
+     * at the repair station, through the real terminal actions; the breach crossing and the restore are the events
+     * those features fire (a real crossing is {@code BreachCrossingTest}'s, a real restore is the next test's), and the
+     * pods and the players are really in the layers.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aTwoPlayerCharterCompletesChaptersSixToNineInOrder(GameTestHelper helper) {
@@ -868,9 +871,9 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * The handbook credits a tow from the towed pod's position before {@code PodTowing.follow} moves it (#679). Here the pod sits
-     * on the pad's edge with its tower away at the test site, so one {@code follow} drags it off the pad: the credit exists only if the
-     * handbook's listener ran first.
+     * The handbook credits a tow from the towed pod's position before {@code PodTowing.follow} moves it (#679). Here
+     * the pod sits on the pad's edge with its tower away at the test site, so one {@code follow} drags it off the pad:
+     * the credit exists only if the handbook's listener ran first.
      */
     @GameTest
     public void aTowAtTheEdgeOfThePadIsCreditedBeforeTheLineDragsThePodOffIt(GameTestHelper helper) {
@@ -1024,8 +1027,9 @@ public class HandbookChaptersSixToNineTest {
     }
 
     /**
-     * The ore check reads loaded chunks only: with a gold ore in a chunk that is not loaded, the pod's scanner sees none, the directive
-     * stays open, and the check does not load the chunk. The chunk is forced for one tick to put the ore in it, and then let go.
+     * The ore check reads loaded chunks only: with a gold ore in a chunk that is not loaded, the pod's scanner sees
+     * none, the directive stays open, and the check does not load the chunk. The chunk is forced for one tick to put
+     * the ore in it, and then let go.
      */
     @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 1200)
     public void theOreCheckNeverLoadsAChunkAndReadsAnUnloadedOneAsAir(GameTestHelper helper) {

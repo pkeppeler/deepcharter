@@ -48,8 +48,8 @@ import org.jspecify.annotations.Nullable;
  * and its rod spins, the bell swings on the headframe, the skull's jaw settles shut.
  *
  * <p>The part models are made by {@code tools/find_set_models.py} in plinth space: the plinth's top at y = -16 and its
- * middle at x = z = 8, facing north. They are drawn two blocks above the plinth's corner, turned to the plinth's facing,
- * and the fossils each shifted along the build by their block in {@link #OFFSETS}.
+ * middle at x = z = 8, facing north. They are drawn two blocks above the plinth's corner, turned to the plinth's
+ * facing, and the fossils each shifted along the build by their block in {@link #OFFSETS}.
  */
 public final class PlinthRenderer implements BlockEntityRenderer<PlinthBlockEntity, PlinthRenderer.State> {
     private static final Map<Find, ExtraModelKey<BlockStateModel>> PARTS = new EnumMap<>(Find.class);

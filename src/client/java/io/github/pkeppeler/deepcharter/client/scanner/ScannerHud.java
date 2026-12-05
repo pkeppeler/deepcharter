@@ -33,12 +33,13 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Side-view minimap of the ridden pod's surroundings, top right. Pod facing runs left to right. Drawn only while the pod has a
- * working scanner; its reach and detail follow the scanner's tier ({@link ScanSlice}).
+ * Side-view minimap of the ridden pod's surroundings, top right. Pod facing runs left to right. Drawn only while the
+ * pod has a working scanner; its reach and detail follow the scanner's tier ({@link ScanSlice}).
  *
  * <p>Draws the cells as the blocks' own textures (see {@link ScannerMap}) and everything else with fill() and text(), in the
- * fixed colours of {@link ScannerLook}: none of it reads world light, so the map is as readable in the dark of a deep layer as on the surface. It reads the
- * client's own chunk data and rescans every {@link ScannerTuning#rescanTicks()} ticks.
+ * fixed colours of {@link ScannerLook}: none of it reads world light, so the map is as readable in the dark of a deep
+ * layer as on the surface. It reads the client's own chunk data and rescans every {@link ScannerTuning#rescanTicks()}
+ * ticks.
  */
 public final class ScannerHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scanner");
@@ -62,8 +63,8 @@ public final class ScannerHud {
     }
 
     /**
-     * The plain panel's frame on a GUI {@code guiWidth} x {@code guiHeight}, top right: the cells, their frame and the title above them.
-     * What is drawn and what is kept clear are this one box.
+     * The plain panel's frame on a GUI {@code guiWidth} x {@code guiHeight}, top right: the cells, their frame and the
+     * title above them. What is drawn and what is kept clear are this one box.
      */
     private static HudKeepClear.Rect frame(int guiWidth, int guiHeight, ScanArea area) {
         int cell = cellSize(guiWidth, guiHeight, area);
@@ -90,9 +91,9 @@ public final class ScannerHud {
     }
 
     /**
-     * GUI pixels per cell: the tuned size when the panel fits the GUI and keeps right of the altimeter, otherwise the largest
-     * that does, down to 1. Below that the panel clips or touches the altimeter; a tier 1 panel's 41 rows need a GUI about
-     * 60 pixels tall.
+     * GUI pixels per cell: the tuned size when the panel fits the GUI and keeps right of the altimeter, otherwise the
+     * largest that does, down to 1. Below that the panel clips or touches the altimeter; a tier 1 panel's 41 rows need
+     * a GUI about 60 pixels tall.
      */
     public static int cellSize(int guiWidth, int guiHeight, ScanArea area) {
         ScannerLook look = ScannerLook.current();

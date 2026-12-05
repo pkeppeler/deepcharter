@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
@@ -33,8 +34,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The find sets (#1878, ADR 0144): each layer's six finds make one set, and a charter that places a whole set on its
@@ -76,6 +79,31 @@ public final class FindSets {
             return true;
         });
         WreckEvents.WRECKED.register(FindSets::sendStrongboxHome);
+        BlockReadouts.SHARED.addHint(FindSets::hint);
+    }
+
+    /** The readout's hint (#859) for a plinth, by how far its set has come, and for the vault's door. */
+    private static Optional<Component> hint(BlockState state, Level level, BlockPos pos, Player viewer) {
+        if (state.is(PlinthRegistry.VAULT)) {
+            return Optional.of(Component.translatable(
+                    state.getValue(VaultBlock.OPEN)
+                            ? "deepcharter.find_set.hint.vault_open"
+                            : "deepcharter.find_set.hint.vault"));
+        }
+        if (!state.is(PlinthRegistry.PLINTH)) {
+            return Optional.empty();
+        }
+        if (!(level.getBlockEntity(pos) instanceof PlinthBlockEntity plinth)
+                || plinth.kind().isEmpty()) {
+            return Optional.of(Component.translatable("deepcharter.find_set.hint.plinth"));
+        }
+        return Optional.of(
+                plinth.complete()
+                        ? Component.translatable("deepcharter.find_set.hint.whole")
+                        : Component.translatable(
+                                "deepcharter.find_set.hint.progress",
+                                plinth.placed().size(),
+                                Find.of(plinth.kind().get()).size()));
     }
 
     /** The world's readable find sets, or empty (logged once) while they or the charters cannot be read. */

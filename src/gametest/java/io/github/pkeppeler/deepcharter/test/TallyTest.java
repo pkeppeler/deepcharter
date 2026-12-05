@@ -276,8 +276,9 @@ public class TallyTest {
     }
 
     /**
-     * (#917) The skim: a Tally trails a pod that holds ore for about 30 s, clamps to the hatch, and after the hold takes exactly one ore and goes.
-     * It hurts neither hull nor pilot, breaks no block, and drops nothing. The ticks to the clamp are the measured trail.
+     * (#917) The skim: a Tally trails a pod that holds ore for about 30 s, clamps to the hatch, and after the hold
+     * takes exactly one ore and goes. It hurts neither hull nor pilot, breaks no block, and drops nothing. The ticks to
+     * the clamp are the measured trail.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CLAMP_BUDGET_TICKS + SAMPLE_BUDGET_TICKS + 60)
     public void aTallyThatTrailsAPodForAboutThirtySecondsClampsAndTakesOneOre(GameTestHelper helper) {
@@ -368,8 +369,9 @@ public class TallyTest {
     }
 
     /**
-     * (#917) The cutter: the pilot drills the moment the Tally clamps, and the cutter breaks it before it can take its sample. It dies in
-     * {@link TallyTimings#cutterBreakTicks} and a margin, the bay keeps all its ore, and it drops nothing.
+     * (#917) The cutter: the pilot drills the moment the Tally clamps, and the cutter breaks it before it can take its
+     * sample. It dies in {@link TallyTimings#cutterBreakTicks} and a margin, the bay keeps all its ore, and it drops
+     * nothing.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CLAMP_BUDGET_TICKS + 200)
     public void theCutterBreaksAClampedTallyBeforeItTakesTheSample(GameTestHelper helper) {
@@ -675,8 +677,8 @@ public class TallyTest {
     }
 
     /**
-     * (#1003) A burning flare keeps a Tally off a dark pod as it keeps the Retained off (ADR 0078): the pod inside its reach draws none, and
-     * draws one again once the flare has burnt out and its block is gone.
+     * (#1003) A burning flare keeps a Tally off a dark pod as it keeps the Retained off (ADR 0078): the pod inside its
+     * reach draws none, and draws one again once the flare has burnt out and its block is gone.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + SETTLE_TICKS + FLARE_BURN_TICKS + 60)
     public void aBurningFlareKeepsATallyOffADarkPodUntilItIsOut(GameTestHelper helper) {
@@ -714,8 +716,8 @@ public class TallyTest {
     }
 
     /**
-     * (#1003) A Tally that trails a pod drops it when a flare lights the pod, and takes it up again once the flare is out: the pilot is told
-     * of the approach a second time.
+     * (#1003) A Tally that trails a pod drops it when a flare lights the pod, and takes it up again once the flare is
+     * out: the pilot is told of the approach a second time.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + APPROACH_TICKS_MAX + FLARE_BURN_TICKS + 400)
     public void aTallyTrailingAPodDropsItWhenAFlareLightsIt(GameTestHelper helper) {
@@ -754,8 +756,8 @@ public class TallyTest {
     }
 
     /**
-     * (#917) The spawner: a check that passes puts one Tally in dark open air between {@code spawnMinBlocks} and {@code spawnMaxBlocks} of the
-     * mark, a second finds one near and sends none, and a check that does not pass sends none.
+     * (#917) The spawner: a check that passes puts one Tally in dark open air between {@code spawnMinBlocks} and {@code
+     * spawnMaxBlocks} of the mark, a second finds one near and sends none, and a check that does not pass sends none.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + SEND_ATTEMPT_TICKS + 40)
     public void aPassingCheckSendsOneTallyAndNotASecond(GameTestHelper helper) {
@@ -903,8 +905,8 @@ public class TallyTest {
     }
 
     /**
-     * (#917) A light does not free a clamped Tally (it only keeps one off): the pod is lit the tick the Tally clamps, and the sample is still
-     * taken. A lit pod, from the start, draws nothing.
+     * (#917) A light does not free a clamped Tally (it only keeps one off): the pod is lit the tick the Tally clamps,
+     * and the sample is still taken. A lit pod, from the start, draws nothing.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CLAMP_BUDGET_TICKS + SAMPLE_BUDGET_TICKS + 60)
     public void aLitPodDrawsNothingAndALightDoesNotFreeAClampedTally(GameTestHelper helper) {
@@ -1040,8 +1042,8 @@ public class TallyTest {
     }
 
     /**
-     * (#917, m2-rules) A pod whose saved cargo this build cannot read draws no Tally, and a Tally already clamped to it takes nothing and leaves
-     * the saved cargo as it was. No path of the Tally throws on it.
+     * (#917, m2-rules) A pod whose saved cargo this build cannot read draws no Tally, and a Tally already clamped to it
+     * takes nothing and leaves the saved cargo as it was. No path of the Tally throws on it.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + CLAMP_BUDGET_TICKS + SAMPLE_BUDGET_TICKS + 60)
     public void anUnreadableBayDrawsNothingAndLosesNothing(GameTestHelper helper) {

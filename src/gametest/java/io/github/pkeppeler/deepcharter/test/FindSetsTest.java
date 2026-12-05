@@ -90,10 +90,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for the find sets (#1878, ADR 0144): a plinth takes its set's finds for good, for the whole
- * charter; a whole set files its Note and switches its reward on for every member; and each reward works: the layer 1
- * scanner perk, the layer 2 vault (its place, its payroll and its strongbox), the strongbox's Tally and wreck rules, and
- * the layer 3 fossil sensor with the passive listener. The record survives a save and a load, and unreadable data never
+ * Server GameTests for the find sets (#1878, ADR 0144): a plinth takes its set's finds for good, for the whole charter;
+ * a whole set files its Note and switches its reward on for every member; and each reward works: the layer 1 scanner
+ * perk, the layer 2 vault (its place, its payroll and its strongbox), the strongbox's Tally and wreck rules, and the
+ * layer 3 fossil sensor with the passive listener. The record survives a save and a load, and unreadable data never
  * throws.
  */
 public class FindSetsTest {
@@ -458,9 +458,9 @@ public class FindSetsTest {
     }
 
     /**
-     * The claim tools' perk (#1878): a tier 1 scanner, which shows a find as rock without it, glints at one with it, and
-     * marks a find twice the tier's reach ahead (and one a block beside the plane, which the plane misses); one block
-     * past that reach is not marked. The vault is a mark wherever it is.
+     * The claim tools' perk (#1878): a tier 1 scanner, which shows a find as rock without it, glints at one with it,
+     * and marks a find twice the tier's reach ahead (and one a block beside the plane, which the plane misses); one
+     * block past that reach is not marked. The vault is a mark wherever it is.
      */
     @GameTest
     public void theClaimToolsPerkGlintsFromTierOneAndMarksFindsTwiceAsFar(GameTestHelper helper) {
@@ -508,9 +508,9 @@ public class FindSetsTest {
     }
 
     /**
-     * The first colony's vault (#1878): its door lies 96 to 192 blocks across from the colony, halfway up layer 2; built
-     * in a loaded chunk it stands sealed in its room; it opens once, for its own charter, paying about five layer 2
-     * runs into the account and handing over the strongbox; another charter's member finds it sealed.
+     * The first colony's vault (#1878): its door lies 96 to 192 blocks across from the colony, halfway up layer 2;
+     * built in a loaded chunk it stands sealed in its room; it opens once, for its own charter, paying about five layer
+     * 2 runs into the account and handing over the strongbox; another charter's member finds it sealed.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void theVaultLiesInLayerTwoAndOpensOnceForItsCharter(GameTestHelper helper) {
@@ -696,8 +696,8 @@ public class FindSetsTest {
 
     /**
      * The fossil sensor (#1878): beside the passive listener it hears {@code sensorRangeBlocks}, not the listener's own
-     * range, and the scanner shows what it hears; alone it does nothing. The whole fossil set's plinth hands each member
-     * one sensor, and not a second while they carry one.
+     * range, and the scanner shows what it hears; alone it does nothing. The whole fossil set's plinth hands each
+     * member one sensor, and not a second while they carry one.
      */
     @GameTest
     public void theFossilSensorHearsFartherBesideTheListenerAndThePlinthHandsOneToEachMember(GameTestHelper helper) {

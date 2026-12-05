@@ -46,9 +46,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for #226. The default theme files hold exactly the look the UI had when its values were constants in Java, and the
- * range checks that keep a pack from stalling or blacking out the HUD name the pack that broke them. Written against the records'
- * {@code of} factories, which are plain Java, so no client is needed.
+ * Server GameTests for #226. The default theme files hold exactly the look the UI had when its values were constants in
+ * Java, and the range checks that keep a pack from stalling or blacking out the HUD name the pack that broke them.
+ * Written against the records' {@code of} factories, which are plain Java, so no client is needed.
  */
 public class ThemeLooksTest {
     /** The least CIE76 distance between two shipped paints in full light. */
@@ -498,9 +498,9 @@ public class ThemeLooksTest {
     }
 
     /**
-     * The glass is cut to the corner of the frame's porthole (#907): the mod ships radius 18, a pack can name another, and a radius out of range is
-     * refused. The inset table is the one {@code tools/tests/test_terminal_concepts.py} reads off the frame sprite's own porthole, so the scanlines
-     * end where the bezel's curve does.
+     * The glass is cut to the corner of the frame's porthole (#907): the mod ships radius 18, a pack can name another,
+     * and a radius out of range is refused. The inset table is the one {@code tools/tests/test_terminal_concepts.py}
+     * reads off the frame sprite's own porthole, so the scanlines end where the bezel's curve does.
      */
     @GameTest
     public void theGlassCornerHasTheBezelsRadius(GameTestHelper helper) {
@@ -553,9 +553,9 @@ public class ThemeLooksTest {
     }
 
     /**
-     * The mod's own three values agree (#907): {@code glassRadius} is at most the border of the glass sprite's nine-slice, which holds the whole arc, and
-     * it is the radius of the frame's porthole, read off the frame's pixels at the top-left and bottom-right corners. A pack's own mismatch is
-     * documented in skins.md.
+     * The mod's own three values agree (#907): {@code glassRadius} is at most the border of the glass sprite's
+     * nine-slice, which holds the whole arc, and it is the radius of the frame's porthole, read off the frame's pixels
+     * at the top-left and bottom-right corners. A pack's own mismatch is documented in skins.md.
      */
     @GameTest
     public void theGlassRadiusMatchesTheShippedSprites(GameTestHelper helper) throws IOException {
@@ -646,8 +646,8 @@ public class ThemeLooksTest {
     }
 
     /**
-     * A label has room for its pip when it would not then run past the edge. A screen draws pips on all its buttons or on none, so the label
-     * starts after the pip when the screen has them and at the pad when it has not.
+     * A label has room for its pip when it would not then run past the edge. A screen draws pips on all its buttons or
+     * on none, so the label starts after the pip when the screen has them and at the pad when it has not.
      */
     @GameTest
     public void aLabelFitsBesideItsPipOrTheScreenDrawsNone(GameTestHelper helper) {
