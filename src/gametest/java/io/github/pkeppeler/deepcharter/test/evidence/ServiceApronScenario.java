@@ -31,7 +31,8 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "service-apron" for #1435: first a still from above of the apron with a Mole parked on its stop
  * line, to set beside mock-up A; then a Mole drives north off the west road (#1908) into the service apron, stops with
  * its nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there, and
- * backs out to the street. Driven with the pilot's keys and the chase camera, in the design tour's world.
+ * backs out to the street. The stills from the mouth and at the stop show the bay's hazard-striped bollards and the
+ * action bar's in-reach cue the moment the Mole comes to rest (#1880). Driven with the pilot's keys and the chase camera, in the design tour's world.
  * ServiceApronTest asserts the same drive.
  */
 public class ServiceApronScenario extends EvidenceScenario {
@@ -141,6 +142,8 @@ public class ServiceApronScenario extends EvidenceScenario {
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             hold(context);
+            // From the apron's mouth, where the pilot decides where to stop (#1880).
+            screenshot(context, "apron-mouth");
 
             context.getInput().holdKey(options -> options.keyUp);
             drive(context, singleplayer, podId, pod -> pod.getBoundingBox().minZ <= stopLineZ, "to the stop line");
