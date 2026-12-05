@@ -15,6 +15,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Server GameTests for #1889's guard ({@link HelperBounds}): a helper {@code setBlock} one cell past the test's
@@ -39,8 +40,8 @@ public class HelperBoundsTest {
 
     /**
      * {@code placeAt} places through the item, not {@code setBlock}, so the guard checks it on its own: a click on the
-     * last cell's face that would place one past the structure is refused before the item is used, and nothing lands
-     * there. Caught: a guard that covers only {@code setBlock}.
+     * last cell's face that would place one past the structure is refused before the item is used, and the cell
+     * there is left as it was. Caught: a guard that covers only {@code setBlock}.
      */
     @GameTest
     public void aHelperPlaceAtPastTheStructureFails(GameTestHelper helper) {
@@ -51,9 +52,16 @@ public class HelperBoundsTest {
         try {
             ItemStack stone = new ItemStack(Items.STONE);
             mock.player().setItemInHand(InteractionHand.MAIN_HAND, stone);
+            BlockState before = helper.getBlockState(past);
             expectRefused(
                     helper, "placeAt", past, () -> helper.placeAt(mock.player(), stone, lastInside, Direction.EAST));
-            expect(helper, helper.getBlockState(past).isAir(), "the refused placeAt still placed a block at %s", past);
+            expect(
+                    helper,
+                    helper.getBlockState(past) == before,
+                    "the refused placeAt changed %s from %s to %s",
+                    past,
+                    before,
+                    helper.getBlockState(past));
         } finally {
             mock.leave();
         }
