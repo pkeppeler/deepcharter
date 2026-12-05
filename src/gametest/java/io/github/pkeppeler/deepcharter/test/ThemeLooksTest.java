@@ -313,11 +313,7 @@ public class ThemeLooksTest {
                         9,
                         14),
                 SonarLook.of(area("sonar", null)));
-        expect(
-                helper,
-                "plinth",
-                new PlinthLook(0xFFF0D184, 0xFFFFF4C8, 0.0104),
-                PlinthLook.of(area("plinth", null)));
+        expect(helper, "plinth", new PlinthLook(0xFFF0D184, 0xFFFFF4C8, 0.0104), PlinthLook.of(area("plinth", null)));
         expect(
                 helper,
                 "suit",

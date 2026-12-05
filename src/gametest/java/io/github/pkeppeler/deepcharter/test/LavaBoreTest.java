@@ -93,56 +93,71 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Measures how often lava ends a bore (issue 231): a stock Mole with a tier 1 scanner drills from the top of layer 1's rock to the
- * breach into layer 2, over the real worldgen, with the real drill, fuel, hull, lava and breach code. It reports how many bores
- * survive, the hull and pilot health that lava costs, and how far ahead the scanner had the lava in its view.
+ * Measures how often lava ends a bore (issue 231): a stock Mole with a tier 1 scanner drills from the top of layer 1's
+ * rock to the breach into layer 2, over the real worldgen, with the real drill, fuel, hull, lava and breach code. It
+ * reports how many bores survive, the hull and pilot health that lava costs, and how far ahead the scanner had the lava
+ * in its view.
  *
  * <p>The default run is a smoke case of {@link #SMOKE_BORES} bores: a control through the crust, a bore that meets a lava block
- * placed in its path, and the same bore with the lining bot (#313), which must pass the block dry. It proves the harness in seconds.
- * The measurement is the same test with {@value #BORES_ENV}{@code =<n>} in the environment, for example {@code DEEPCHARTER_LAVA_BORES=100 tools/gametest.sh 'lava_bore_test*'}: n full bores side by side,
- * in chunks of one world seed, printing the lines that start with {@code [lava-bore]}. The pod shields its seated pilot from lava (#288),
- * so lava ends a bore through hull loss, not pilot death.
+ * placed in its path, and the same bore with the lining bot (#313), which must pass the block dry. It proves the
+ * harness in seconds. The measurement is the same test with {@value #BORES_ENV}{@code =<n>} in the environment, for
+ * example {@code DEEPCHARTER_LAVA_BORES=100 tools/gametest.sh 'lava_bore_test*'}: n full bores side by side, in chunks
+ * of one world seed, printing the lines that start with {@code [lava-bore]}. The pod shields its seated pilot from lava
+ * (#288), so lava ends a bore through hull loss, not pilot death.
  *
  * <p>The pilot is a bot with no reaction: it holds sprint, and so bores straight down until the pod is dead, the pilot is dead or
- * the pod is through. Layer 1's rock is full of company rock, which the drill refuses (a clean 2 x 2 column over the whole layer is
- * about one in ten thousand), so when a slab is refused the bot sidesteps two blocks, alternating east and west, and carries on
- * down. It brakes in a fall, as a pilot does: it holds the rotor on while the pod sinks faster than {@code EarlyRunModel.DRIVE_DOWN_SINK}, so a drop through open cave is not a hard landing (set {@value #BRAKING_ENV}{@code =off} for the bot that does not). Gas pockets hurt the pod either way. It never turns back and never reads the scanner: the scanner figures say what a pilot could have seen, not what
- * this bot did. The tank is topped up whenever it runs low and the tanks used are counted, because one tank does not last a layer.
+ * the pod is through. Layer 1's rock is full of company rock, which the drill refuses (a clean 2 x 2 column over the
+ * whole layer is about one in ten thousand), so when a slab is refused the bot sidesteps two blocks, alternating east
+ * and west, and carries on down. It brakes in a fall, as a pilot does: it holds the rotor on while the pod sinks faster
+ * than {@code EarlyRunModel.DRIVE_DOWN_SINK}, so a drop through open cave is not a hard landing (set {@value
+ * #BRAKING_ENV}{@code =off} for the bot that does not). Gas pockets hurt the pod either way. It never turns back and
+ * never reads the scanner: the scanner figures say what a pilot could have seen, not what this bot did. The tank is
+ * topped up whenever it runs low and the tanks used are counted, because one tank does not last a layer.
  *
  * <p>With {@value #LINING_ENV}{@code =<n>} the bot lines (#313): each time the pod reaches a new slab and a thermal tier scanner would
- * mark lava within {@code n} slabs below it (and within the thermal tier's spread across), it presses the lining key, as a pilot
- * does, and waits for the pod to finish before it bores on. Its pod has the spoil hopper; a pod without one keeps no spoil. The bot
- * lines only on the way down and only while the pod rests on its slab: it never flies, so it cannot stop in a fall. The rack starts with {@value #BRICKS_ENV} bricks (the rack's size by
- * default); the bot never fuses more, because a pilot cannot reach the processor mid-dive. The run prints a {@code [lava-bore] lining}
- * block with the bricks and the time it cost, to read against the same run without lining.
+ * mark lava within {@code n} slabs below it (and within the thermal tier's spread across), it presses the lining key,
+ * as a pilot does, and waits for the pod to finish before it bores on. Its pod has the spoil hopper; a pod without one
+ * keeps no spoil. The bot lines only on the way down and only while the pod rests on its slab: it never flies, so it
+ * cannot stop in a fall. The rack starts with {@value #BRICKS_ENV} bricks (the rack's size by default); the bot never
+ * fuses more, because a pilot cannot reach the processor mid-dive. The run prints a {@code [lava-bore] lining} block
+ * with the bricks and the time it cost, to read against the same run without lining.
  *
  * <p>With {@value #CHARGES_ENV}{@code =1} (#509) the bot blasts instead of sidestepping when the slab under it holds Company rock: it sets a blasting charge from the seat (the real item, through
- * the real use path), holds the rotor to hover {@code chargeReach} above where it was so the blast does not touch the hull, and drills on when the fuse has run out. It carries as many charges as it
- * needs and counts them, so the run prints a {@code [lava-bore] charges} block with the charges, their cost and the share of bores that never left their column. A refusal that is not Company rock below
- * (there is none today) still sidesteps. The straight-column figure is printed for every run, to read the other modes against.
+ * the real use path), holds the rotor to hover {@code chargeReach} above where it was so the blast does not touch the
+ * hull, and drills on when the fuse has run out. It carries as many charges as it needs and counts them, so the run
+ * prints a {@code [lava-bore] charges} block with the charges, their cost and the share of bores that never left their
+ * column. A refusal that is not Company rock below (there is none today) still sidesteps. The straight-column figure is
+ * printed for every run, to read the other modes against.
  *
  * <p>With {@value #LINER_ENV}{@code =<tier>} the pod carries a liner part (#339) of that tier and a rack of {@value #BRICKS_ENV} bricks, and the bot does
- * nothing more: the liner lines its ring by itself as the pod drills and falls. The run prints a {@code [lava-bore] liner} block with the rings
- * and bricks it cost. It is measured alone, not together with the hand lining bot.
+ * nothing more: the liner lines its ring by itself as the pod drills and falls. The run prints a {@code [lava-bore]
+ * liner} block with the rings and bricks it cost. It is measured alone, not together with the hand lining bot.
  *
  * <p>With {@value #GAS_ENV}{@code =avoid} (#368) the bot steers round gas pockets with the information a pilot has: the slice of a scanner of the
- * gas tier (the pod keeps its tier 1 scanner, as for the thermal reading), which is one block thick and shows only the pocket in the footprint
- * column under the plane. When the next slab holds a visible pocket and the pod rests, it steps two blocks to a side instead of drilling it. The default,
- * {@code ignore}, bores straight through, so the earlier numbers reproduce. {@code sounder1} and {@code sounder} are design bounds, not a counterplay the game has: with
- * {@code sounder1} the bot knows every pocket in its footprint in the 2 slabs below and takes the side it would have taken anyway; with {@code sounder} it also knows
- * the cells of the step and tries all four sides. They are what a sounder part of tier 1 and tier 2 (mechanics.md) would tell a pilot.
+ * gas tier (the pod keeps its tier 1 scanner, as for the thermal reading), which is one block thick and shows only the
+ * pocket in the footprint column under the plane. When the next slab holds a visible pocket and the pod rests, it steps
+ * two blocks to a side instead of drilling it. The default, {@code ignore}, bores straight through, so the earlier
+ * numbers reproduce. {@code sounder1} and {@code sounder} are design bounds, not a counterplay the game has: with
+ * {@code sounder1} the bot knows every pocket in its footprint in the 2 slabs below and takes the side it would have
+ * taken anyway; with {@code sounder} it also knows the cells of the step and tries all four sides. They are what a
+ * sounder part of tier 1 and tier 2 (mechanics.md) would tell a pilot.
  *
  * <p>With {@value #SOUNDER_ENV}{@code =<tier>} (#373) the pod carries the real seep sounder part of that tier, and the bot reacts only to what the part tells it: the
- * HUD state ({@code PodSounder.reading}), which is the slabs down to the nearest pocket of the footprint and, at tier 2, the sides a sidestep would meet one on. Tier 1
- * steps aside (to the side it would have taken anyway) when the part marks a pocket; tier 2 steps aside when the pocket is in the next slab, to the first side the part
- * does not mark, and otherwise drills on, which the part bleeds. It is an error together with a {@value #GAS_ENV} other than {@code ignore}.
+ * HUD state ({@code PodSounder.reading}), which is the slabs down to the nearest pocket of the footprint and, at tier
+ * 2, the sides a sidestep would meet one on. Tier 1 steps aside (to the side it would have taken anyway) when the part
+ * marks a pocket; tier 2 steps aside when the pocket is in the next slab, to the first side the part does not mark, and
+ * otherwise drills on, which the part bleeds. It is an error together with a {@value #GAS_ENV} other than {@code
+ * ignore}.
  *
  * <p>With {@value #SHIELD_ENV}{@code =1} (#482) the pod carries the heat shield part, a rack of {@value #BRICKS_ENV} bricks and the pack of {@value #PACK_ENV}: the shield burns them in
- * place of the hull while lava touches the pod. With {@value #PILOT_ENV}{@code =leave} the pilot reacts to lava as a person would, {@value #REACTION_TICKS} ticks after the first
- * contact: it climbs out with the rotor until it has been clear of lava for {@value #CLEAR_TICKS} ticks and {@value #FLEE_RISE} slabs above the contact, and turns back: the bore ends alive
- * with what hull is left, as a pilot who will not push through lava does (the lava stays in the shaft, and no ground is left to bore sideways from). A pod with a heat shield runs
- * in the same way: the glaze pays for the climb. A pilot that has not got clear after {@value #FLEE_GIVE_UP_TICKS} ticks is trapped (the pod has sidestepped, and rock is over it): it lets go
- * of the rotor, presses the lining key as it would by hand, waits for the lining to finish, and drills on from there as the bot that never reacts.
+ * place of the hull while lava touches the pod. With {@value #PILOT_ENV}{@code =leave} the pilot reacts to lava as a
+ * person would, {@value #REACTION_TICKS} ticks after the first contact: it climbs out with the rotor until it has been
+ * clear of lava for {@value #CLEAR_TICKS} ticks and {@value #FLEE_RISE} slabs above the contact, and turns back: the
+ * bore ends alive with what hull is left, as a pilot who will not push through lava does (the lava stays in the shaft,
+ * and no ground is left to bore sideways from). A pod with a heat shield runs in the same way: the glaze pays for the
+ * climb. A pilot that has not got clear after {@value #FLEE_GIVE_UP_TICKS} ticks is trapped (the pod has sidestepped,
+ * and rock is over it): it lets go of the rotor, presses the lining key as it would by hand, waits for the lining to
+ * finish, and drills on from there as the bot that never reacts.
  */
 public class LavaBoreTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(LavaBoreTest.class);
@@ -195,9 +210,10 @@ public class LavaBoreTest {
     private static final double LANDING_SINK = PodTuning.DEFAULT.movement().hardLandingSpeed();
 
     /**
-     * What took hull: lava (the pod touched it), a gas blast (a gas pocket in range was mined this tick), a hard landing, the breach crust (a loss
-     * with the pod at the foot of the layer, #378), or the rest.
-     * A tick takes one cause, in that order of priority (a charge's blast, #509, comes after gas): a tick with lava contact and a gas blast books all its hull to lava, which undercounts gas.
+     * What took hull: lava (the pod touched it), a gas blast (a gas pocket in range was mined this tick), a hard
+     * landing, the breach crust (a loss with the pod at the foot of the layer, #378), or the rest. A tick takes one
+     * cause, in that order of priority (a charge's blast, #509, comes after gas): a tick with lava contact and a gas
+     * blast books all its hull to lava, which undercounts gas.
      */
     private enum Cause {
         LAVA,
@@ -275,16 +291,18 @@ public class LavaBoreTest {
     /** The smoke bore that lines. */
     private static final int SMOKE_LINING_BORE = 2;
     /**
-     * The smoke case starts its pods low, in a shaft cut with RoomCarver from the top of the rock, so that a bore is a thousand ticks
-     * and not the six thousand of the whole layer. The control starts on the crust and must get through; the other starts in Deep Claim.
+     * The smoke case starts its pods low, in a shaft cut with RoomCarver from the top of the rock, so that a bore is a
+     * thousand ticks and not the six thousand of the whole layer. The control starts on the crust and must get through;
+     * the other starts in Deep Claim.
      */
     private static final int SMOKE_CROSSING_Y = TestLayers.worldY(1, 3);
 
     private static final int SMOKE_LAVA_Y = TestLayers.worldY(1, 24);
     /**
-     * The lava block the smoke bore must meet first, 3 slabs below its start: above any lava the world seed put in the shaft's way, and in the scanner's view from the first scan.
-     * The height was picked for the game test world's seed 0, so a different seed may need a different value.
-     * It is in the scan plane (the pod faces south, so the plane is the pod's x) and in the pod's footprint.
+     * The lava block the smoke bore must meet first, 3 slabs below its start: above any lava the world seed put in the
+     * shaft's way, and in the scanner's view from the first scan. The height was picked for the game test world's seed
+     * 0, so a different seed may need a different value. It is in the scan plane (the pod faces south, so the plane is
+     * the pod's x) and in the pod's footprint.
      */
     private static final int SMOKE_LAVA_BLOCK_Y = TestLayers.worldY(1, 21);
 
@@ -378,8 +396,9 @@ public class LavaBoreTest {
         }
 
         /**
-         * Slabs between any block of the connected body of lava being in the scanner's view and the pod touching it; -1 when the scanner
-         * never had any. This is an upper bound on what a pilot could use: the body may be seen by a cell far from the one that burns.
+         * Slabs between any block of the connected body of lava being in the scanner's view and the pod touching it; -1
+         * when the scanner never had any. This is an upper bound on what a pilot could use: the body may be seen by a
+         * cell far from the one that burns.
          */
         int slabsShownAhead() {
             return slabsShownAhead;
@@ -530,8 +549,9 @@ public class LavaBoreTest {
         final int[] bigHitsBy = new int[Cause.values().length];
         Cause lastCause = Cause.OTHER;
         /**
-         * The hull the pod had when the crust first took hull (#378), and what each earlier cause had cost it by then ({@link #hullBy} at that moment, in {@link #broughtBy});
-         * {@link #NO_CRUST} for a bore that never lost hull to the crust.
+         * The hull the pod had when the crust first took hull (#378), and what each earlier cause had cost it by then
+         * ({@link #hullBy} at that moment, in {@link #broughtBy}); {@link #NO_CRUST} for a bore that never lost hull to
+         * the crust.
          */
         float hullAtCrust = NO_CRUST;
 
@@ -623,8 +643,8 @@ public class LavaBoreTest {
     }
 
     /**
-     * A stock Mole from the top of layer 1 to layer 2. The bores run side by side in chunks of their own and the test ends when
-     * every one has an outcome, so a bore that cannot be finished must still end as stalled and not hang.
+     * A stock Mole from the top of layer 1 to layer 2. The bores run side by side in chunks of their own and the test
+     * ends when every one has an outcome, so a bore that cannot be finished must still end as stalled and not hang.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + BORE_TICK_BUDGET + 2000)
     public void aStockMoleBoresFromTheTopOfLayerOneToLayerTwoAndTheLavaIsCounted(GameTestHelper helper) {
@@ -1057,9 +1077,10 @@ public class LavaBoreTest {
     }
 
     /**
-     * What the cab shows the pilot on this tick under the signal decay (#502), judged by the same function and cell the client draws with: the plate (the sounder's line, the
-     * brace's prompt, the crust warning) and the scanner's window (the lava the lining bot looks for). A glance at a dark or jumping instrument reads nothing. The hull lamp
-     * and the burning lamp are never dark, so the pilot that leaves lava is not touched by the decay.
+     * What the cab shows the pilot on this tick under the signal decay (#502), judged by the same function and cell the
+     * client draws with: the plate (the sounder's line, the brace's prompt, the crust warning) and the scanner's window
+     * (the lava the lining bot looks for). A glance at a dark or jumping instrument reads nothing. The hull lamp and
+     * the burning lamp are never dark, so the pilot that leaves lava is not touched by the decay.
      */
     private static void noteDecay(Bore bore, PodEntity pod, ServerLevel level) {
         bore.plateReadable = true;
@@ -1141,8 +1162,9 @@ public class LavaBoreTest {
     }
 
     /**
-     * The brace bot (#378): when the HUD says the brace waits for the drill or works, and the pod rests, lets go of the drill so the part can burn ore for hull,
-     * and sprints again when the part is done. Returns whether the bot is holding back. With an empty bay it drills on.
+     * The brace bot (#378): when the HUD says the brace waits for the drill or works, and the pod rests, lets go of the
+     * drill so the part can burn ore for hull, and sprints again when the part is done. Returns whether the bot is
+     * holding back. With an empty bay it drills on.
      */
     private static boolean braceIfAsked(Bore bore, PodEntity pod) {
         // A pilot already letting go waits through a dark plate; one who has not let go acts only on a prompt it
@@ -1166,10 +1188,11 @@ public class LavaBoreTest {
     }
 
     /**
-     * The pilot that runs from lava (#482). It reacts {@link #REACTION_TICKS} ticks into a contact: with the rotor it climbs until it has been clear of lava for
-     * {@link #CLEAR_TICKS} ticks and is {@link #FLEE_RISE} slabs above the contact, and then turns back: the bore ends alive. A shielded pod runs in the same way, with the
-     * glaze paying for the climb. A pilot still in lava after {@link #FLEE_GIVE_UP_TICKS} ticks of climbing is trapped: it lines, as by hand, and drills on. Returns whether the pilot is
-     * climbing, lining or has turned back.
+     * The pilot that runs from lava (#482). It reacts {@link #REACTION_TICKS} ticks into a contact: with the rotor it
+     * climbs until it has been clear of lava for {@link #CLEAR_TICKS} ticks and is {@link #FLEE_RISE} slabs above the
+     * contact, and then turns back: the bore ends alive. A shielded pod runs in the same way, with the glaze paying for
+     * the climb. A pilot still in lava after {@link #FLEE_GIVE_UP_TICKS} ticks of climbing is trapped: it lines, as by
+     * hand, and drills on. Returns whether the pilot is climbing, lining or has turned back.
      */
     private static boolean leaveLava(Bore bore, PodEntity pod) {
         if (bore.liningOut) {
@@ -1299,8 +1322,9 @@ public class LavaBoreTest {
     }
 
     /**
-     * The lining bot: when the last scan asked for lining and the pod rests on its slab, presses the lining key once. Returns whether the
-     * pod is lining, in which case the bot waits and does not count the stillness as a refused slab.
+     * The lining bot: when the last scan asked for lining and the pod rests on its slab, presses the lining key once.
+     * Returns whether the pod is lining, in which case the bot waits and does not count the stillness as a refused
+     * slab.
      */
     private static boolean lineIfAsked(Bore bore, PodEntity pod) {
         if (!PodLining.working(pod) && bore.wantLining && pod.onGround()) {
@@ -1321,8 +1345,9 @@ public class LavaBoreTest {
     }
 
     /**
-     * What the pilot reads off the sounder part's HUD line (#373): tier 1 steps aside when it shows a pocket at all (the part reaches 2 slabs down), tier 2 when the
-     * pocket is in the next slab, since its reach is 4 and a pocket that far down needs no step yet.
+     * What the pilot reads off the sounder part's HUD line (#373): tier 1 steps aside when it shows a pocket at all
+     * (the part reaches 2 slabs down), tier 2 when the pocket is in the next slab, since its reach is 4 and a pocket
+     * that far down needs no step yet.
      */
     private static boolean soundsPocket(PodEntity pod, int tier) {
         int down = PodSounder.reading(pod).map(PodSounder.State::down).orElse(0);
@@ -1330,8 +1355,9 @@ public class LavaBoreTest {
     }
 
     /**
-     * What the pilot sees on a scanner of the gas tier: true when the slice (one block thick, in the pod's facing plane) shows a gas pocket in a cell
-     * of the slab the drill bores next. A pocket in the footprint's other column is out of the plane and unseen, as it is for a player.
+     * What the pilot sees on a scanner of the gas tier: true when the slice (one block thick, in the pod's facing
+     * plane) shows a gas pocket in a cell of the slab the drill bores next. A pocket in the footprint's other column is
+     * out of the plane and unseen, as it is for a player.
      */
     private static boolean gasInNextSlab(ServerLevel level, PodEntity pod) {
         ScanSlice gas = ScanSlice.scan(
@@ -1489,8 +1515,9 @@ public class LavaBoreTest {
     }
 
     /**
-     * The bot holds the rotor while it is under {@code chargeReach} (and a margin) above the charge, and lets go above it, until the fuse has run out and the
-     * blast has gone. Returns whether it is still hovering; once it is not, the bot drills on and brakes in the drop as it always does.
+     * The bot holds the rotor while it is under {@code chargeReach} (and a margin) above the charge, and lets go above
+     * it, until the fuse has run out and the blast has gone. Returns whether it is still hovering; once it is not, the
+     * bot drills on and brakes in the drop as it always does.
      */
     private static boolean hoverClearOfCharge(Bore bore, PodEntity pod) {
         if (!chargeBurning(bore, pod)) {
@@ -1531,10 +1558,10 @@ public class LavaBoreTest {
     }
 
     /**
-     * The side to step to: at a new depth the one the bot did not take last time; at the depth of the last sidestep, where the column
-     * it reached is refused too, on in the same direction, then to the sides, then back. Never a side that takes the pod
-     * more than {@link #MAX_DRIFT} blocks from its first column, and never one already refused from here. If every side is refused
-     * the answer is one that is, and the caller gives up this attempt.
+     * The side to step to: at a new depth the one the bot did not take last time; at the depth of the last sidestep,
+     * where the column it reached is refused too, on in the same direction, then to the sides, then back. Never a side
+     * that takes the pod more than {@link #MAX_DRIFT} blocks from its first column, and never one already refused from
+     * here. If every side is refused the answer is one that is, and the caller gives up this attempt.
      */
     private static Side firstSide(Bore bore, PodEntity pod, boolean sameDepth) {
         Side last = bore.lastSide;
@@ -1669,8 +1696,9 @@ public class LavaBoreTest {
     // ---- lava ----
 
     /**
-     * Reads the scanner as the game does and notes each lava block it shows as open space, with how high the pod was when it first did.
-     * Then reads a scanner of the thermal tier from the same spot, notes each lava block it marks as lava, and returns that reading.
+     * Reads the scanner as the game does and notes each lava block it shows as open space, with how high the pod was
+     * when it first did. Then reads a scanner of the thermal tier from the same spot, notes each lava block it marks as
+     * lava, and returns that reading.
      */
     private static ScanSlice noteLavaInView(ServerLevel level, PodEntity pod, Bore bore, int feetY) {
         ScanSlice thermal = ScanSlice.scan(
@@ -2066,9 +2094,10 @@ public class LavaBoreTest {
     }
 
     /**
-     * The breach crust (#378): for each bore the crust hurt, the hull the pod brought to its first crust slab and the hull the crust took, and for the bores
-     * it ended, what the brought hull had already lost to each cause. The crust costs {@code thickness x crustHullDamage} in all (a slab each), so a pod that
-     * brings less than that cannot cross it on the drill's hits alone.
+     * The breach crust (#378): for each bore the crust hurt, the hull the pod brought to its first crust slab and the
+     * hull the crust took, and for the bores it ended, what the brought hull had already lost to each cause. The crust
+     * costs {@code thickness x crustHullDamage} in all (a slab each), so a pod that brings less than that cannot cross
+     * it on the drill's hits alone.
      */
     private static void reportCrust(List<Bore> bores) {
         float row = PodTuning.DEFAULT.drill().crustHullDamage();
@@ -2120,9 +2149,11 @@ public class LavaBoreTest {
     }
 
     /**
-     * One line of the figures every column of a design table reads (#482): reach, bores that touched lava, lava contacts and the ticks in lava for each bore, hull lost to lava
-     * for each bore, deaths by their last cause, and the bricks used. Bricks are the rack and the pack that were spent, by the liner and the glaze together; the glaze's
-     * share is the bricks that went on a tick touching lava or the one after, which counts a liner ring laid in lava as the glaze's (rare).
+     * One line of the figures every column of a design table reads (#482): reach, bores that touched lava, lava
+     * contacts and the ticks in lava for each bore, hull lost to lava for each bore, deaths by their last cause, and
+     * the bricks used. Bricks are the rack and the pack that were spent, by the liner and the glaze together; the
+     * glaze's share is the bricks that went on a tick touching lava or the one after, which counts a liner ring laid in
+     * lava as the glaze's (rare).
      */
     private static void reportSummary(List<Bore> bores) {
         int n = bores.size();
@@ -2195,8 +2226,9 @@ public class LavaBoreTest {
     }
 
     /**
-     * What the signal decay did to the bores (#502), when it is modelled: the console tier, how deep the bores got (the lowest feet Y over all bores, 0 is the floor), the
-     * bores that went into the decay band and died or turned back in it, and the share of the band's ticks in which the plate was dark or jumping.
+     * What the signal decay did to the bores (#502), when it is modelled: the console tier, how deep the bores got (the
+     * lowest feet Y over all bores, 0 is the floor), the bores that went into the decay band and died or turned back in
+     * it, and the share of the band's ticks in which the plate was dark or jumping.
      */
     private static void reportDecay(List<Bore> bores) {
         if (!DECAY) {
@@ -2347,12 +2379,13 @@ public class LavaBoreTest {
     }
 
     /**
-     * What the test asserts: the harness measured something. A measurement run asserts no rate. The smoke case asserts that no bore got
-     * stuck (a bore the bot cannot finish says nothing about lava), that the bore with a placed lava block records it as an encounter the
-     * scanner had in view, and that the control crossed. The game test world has a fixed seed (vanilla's GameTestServer uses 0, and the
-     * same columns gave the same start heights and first lava on every run). The smoke case leans on it in one place: {@link #SMOKE_LAVA_BLOCK_Y}
-     * was picked for seed 0 (above any lava that seed puts in the shaft). Otherwise the lava is placed, and the control bores only the
-     * crust under a shaft cut through whatever the seed made.
+     * What the test asserts: the harness measured something. A measurement run asserts no rate. The smoke case asserts
+     * that no bore got stuck (a bore the bot cannot finish says nothing about lava), that the bore with a placed lava
+     * block records it as an encounter the scanner had in view, and that the control crossed. The game test world has a
+     * fixed seed (vanilla's GameTestServer uses 0, and the same columns gave the same start heights and first lava on
+     * every run). The smoke case leans on it in one place: {@link #SMOKE_LAVA_BLOCK_Y} was picked for seed 0 (above any
+     * lava that seed puts in the shaft). Otherwise the lava is placed, and the control bores only the crust under a
+     * shaft cut through whatever the seed made.
      */
     private static void check(GameTestHelper helper, List<Bore> bores, boolean smoke) {
         // The lead is read for the lava the pod touched, not the whole body it belongs to, which can stretch any way

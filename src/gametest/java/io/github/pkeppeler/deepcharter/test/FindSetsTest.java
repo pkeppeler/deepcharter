@@ -168,9 +168,11 @@ public class FindSetsTest {
         return player.getItemInHand(InteractionHand.MAIN_HAND);
     }
 
-    /** {@code player} uses {@code plinth} with an empty hand. */
+    /**
+     * {@code player} uses {@code plinth} with an empty hand: the block's use without an item, as the game calls it once
+     * the hand holds nothing it uses on the block. What the hand holds is left alone: a take puts its stacks there.
+     */
     private static void useEmpty(GameTestHelper helper, ServerPlayer player, PlinthBlockEntity plinth) {
-        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         BlockPos pos = plinth.getBlockPos();
         helper.getLevel().getBlockState(pos).useWithoutItem(helper.getLevel(), player, hit(pos));
     }

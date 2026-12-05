@@ -209,9 +209,10 @@ public class ScannerTiersTest {
     }
 
     /**
-     * The slice is one block thick, but a bore is two wide, so the thermal tier marks a cell when lava is in the plane (bright) or within
-     * {@link ScannerTuning#lavaSpread(Chassis)} blocks to either side of it (near). Tier 1 reads only the plane, and as open space. PR 287 measured
-     * that the plane alone shows only 1 in 7 of the lava a pod touches.
+     * The slice is one block thick, but a bore is two wide, so the thermal tier marks a cell when lava is in the plane
+     * (bright) or within {@link ScannerTuning#lavaSpread(Chassis)} blocks to either side of it (near). Tier 1 reads
+     * only the plane, and as open space. PR 287 measured that the plane alone shows only 1 in 7 of the lava a pod
+     * touches.
      */
     @GameTest
     public void theThermalTierMarksLavaInThePlaneAndNearLavaBesideItAndTierOneDoesNot(GameTestHelper helper) {

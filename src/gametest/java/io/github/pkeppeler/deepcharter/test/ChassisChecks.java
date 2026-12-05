@@ -51,10 +51,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The checks of #399, written once for any chassis: nothing about a pod's size may be assumed, so {@link OddChassisTest} (3.9 wide, 2.9
- * tall: a 4-wide, 3-tall bore) and {@link TallChassisTest} (1.9 wide, 3.9 tall: a 2-wide, 4-tall bore) run each on a test-only chassis
- * ({@code OddPods}). Each expectation is written from the chassis ({@link Chassis#boreWidth}, {@link Chassis#boreHeight}), never as a
- * literal. The pod's width and depth are one number, so the two shapes differ in width against height.
+ * The checks of #399, written once for any chassis: nothing about a pod's size may be assumed, so {@link
+ * OddChassisTest} (3.9 wide, 2.9 tall: a 4-wide, 3-tall bore) and {@link TallChassisTest} (1.9 wide, 3.9 tall: a
+ * 2-wide, 4-tall bore) run each on a test-only chassis ({@code OddPods}). Each expectation is written from the chassis
+ * ({@link Chassis#boreWidth}, {@link Chassis#boreHeight}), never as a literal. The pod's width and depth are one
+ * number, so the two shapes differ in width against height.
  *
  * <p>A pod of an even bore width stands on a block corner and one of an odd width on a block's middle ({@code middle}), as the drill
  * centres it, so the Prospector's 3-wide bore runs the same checks as the Mole's 2-wide one (#400).
@@ -313,9 +314,10 @@ final class ChassisChecks {
     }
 
     /**
-     * The liner of a chassis of any size lines the whole ring that lava can reach and nothing when none can: the flood and the view are
-     * measured from the footprint (#432), not from the Mole's box. The ring is the {@code 4 x width x height} cells of an open room round the
-     * pod. With no lava in the room the first ring lays nothing; lava 3 blocks beside the ring, in the room, floods all of it.
+     * The liner of a chassis of any size lines the whole ring that lava can reach and nothing when none can: the flood
+     * and the view are measured from the footprint (#432), not from the Mole's box. The ring is the {@code 4 x width x
+     * height} cells of an open room round the pod. With no lava in the room the first ring lays nothing; lava 3 blocks
+     * beside the ring, in the room, floods all of it.
      */
     void linerLinesTheWholeRingLavaCanReachAndNothingElse(GameTestHelper helper) {
         int x = 9480 + shift;
@@ -602,8 +604,8 @@ final class ChassisChecks {
     // ---- wrecks ----
 
     /**
-     * A wreck keeps its chassis' box, so the bay parks the next pod clear of it: the place that {@link Hangar#freeSlot} gives is a bore
-     * width and the gap from the wreck's, and its box does not meet the wreck's.
+     * A wreck keeps its chassis' box, so the bay parks the next pod clear of it: the place that {@link Hangar#freeSlot}
+     * gives is a bore width and the gap from the wreck's, and its box does not meet the wreck's.
      */
     void wreckKeepsItsBoxAndTheBayParksClearOfIt(GameTestHelper helper) {
         int x = 9432 + shift;
@@ -648,8 +650,9 @@ final class ChassisChecks {
     // ---- the hangar ----
 
     /**
-     * The bay's places are a bore width and the gap apart, so a pod of any chassis has a place its own size, and two pods never share one.
-     * Run on an open site: the colony's hangar is a hall 13 blocks across that holds one 4-wide pod beside the derelict at best.
+     * The bay's places are a bore width and the gap apart, so a pod of any chassis has a place its own size, and two
+     * pods never share one. Run on an open site: the colony's hangar is a hall 13 blocks across that holds one 4-wide
+     * pod beside the derelict at best.
      */
     void parksInBayPlacesThatFitAndNeverOverlap(GameTestHelper helper) {
         int x = 9384 + shift;

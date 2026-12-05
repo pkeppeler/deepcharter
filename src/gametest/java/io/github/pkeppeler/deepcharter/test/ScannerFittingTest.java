@@ -39,9 +39,10 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 
 /**
- * Server GameTests for #483: the tier 1 scanner is a unit the player crafts from the bootstrap's metal and fits by using it on the pod of
- * their own charter. It is stamped for the charter like a bought part, and a refused use changes nothing. The terminal's side of the rule
- * (tier 1 is not sold, tier 2 needs it) is in {@link UpgradeTerminalTest}, and the cost of the recipe in {@link ScannerCostTest}.
+ * Server GameTests for #483: the tier 1 scanner is a unit the player crafts from the bootstrap's metal and fits by
+ * using it on the pod of their own charter. It is stamped for the charter like a bought part, and a refused use changes
+ * nothing. The terminal's side of the rule (tier 1 is not sold, tier 2 needs it) is in {@link UpgradeTerminalTest}, and
+ * the cost of the recipe in {@link ScannerCostTest}.
  */
 public class ScannerFittingTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
