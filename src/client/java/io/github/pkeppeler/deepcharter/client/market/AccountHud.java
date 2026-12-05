@@ -21,8 +21,8 @@ import net.minecraft.resources.Identifier;
 /**
  * The charter's name and balance at the left edge, in the row under chat's lowest line (#1919): chat never reaches it,
  * closed or open (the open chat's input box is lower still), and vanilla's status rows start right of it, at the
- * hotbar's left edge. On a GUI too narrow for even the balance there (213 x 120), it goes up to {@code accountY},
- * above the status rows. Shown while on a charter, in the same spot on foot and in the pilot's seat (#1642), so the
+ * hotbar's left edge. On a GUI narrower than vanilla's narrowest (213 x 120), it goes up to {@code accountY}, above
+ * the status rows. Shown while on a charter, in the same spot on foot and in the pilot's seat (#1642), so the
  * money never moves.
  */
 public final class AccountHud {
@@ -44,6 +44,12 @@ public final class AccountHud {
     /** Half vanilla's hotbar; its status rows start at the hotbar's left edge. */
     private static final int VANILLA_HOTBAR_HALF = 91;
 
+    /**
+     * The balance the row is laid out for, $9,999,999: on the narrowest GUI (320 wide) it fits under chat left of the
+     * status rows, and a GUI too narrow for it puts the line above them instead.
+     */
+    private static final long WIDEST_LAID_OUT = 9_999_999;
+
     /** Vanilla's crosshair sprite, this many GUI pixels square in the middle of the GUI. */
     private static final int CROSSHAIR = 15;
 
@@ -58,19 +64,25 @@ public final class AccountHud {
     }
 
     /**
-     * Where the line goes on a GUI {@code guiWidth} x {@code guiHeight}, and in which form: {@code full}, the charter's
-     * name and balance, or {@code money}, the balance alone, where the whole line would run into vanilla's status rows
-     * or one of {@code covered} (the cockpit, the crosshair). The row is under chat's lowest line wherever the balance
-     * fits there left of the status rows, which is every GUI of 320 or more wide, and otherwise {@code accountY} down,
-     * above them. The row is chosen by the balance alone, never by what {@code covered} holds, so the line keeps its
-     * spot on foot and seated (#1642).
+     * Where the line goes on a GUI {@code guiWidth} x {@code guiHeight}, and in which form.
+     *
+     * <p>The row is the GUI's alone: under chat's lowest line wherever a balance of {@link #WIDEST_LAID_OUT} fits there
+     * left of vanilla's status rows, which is every GUI of 320 or more wide, and otherwise {@code accountY} down, above
+     * them. Neither the balance nor the pose moves it, so the money never moves (#1642) and never lands on chat
+     * (#1919).
+     *
+     * <p>The form is {@code full}, the charter's name and balance, while the whole line fits left of the status rows and
+     * clear of {@code covered} (the cockpit, the crosshair), and {@code money}, the balance alone, otherwise. The status
+     * rows count seated too, where the cockpit hides them, so getting in or out never changes the form; a growing
+     * balance or a longer name can. The balance always shows in full: one wider than the room runs on toward the
+     * status rows, never up onto chat.
      */
     public static Placed place(
             Font font, Component full, Component money, int guiWidth, int guiHeight, List<HudKeepClear.Rect> covered) {
         HudLook look = HudLook.current();
         HudKeepClear.Rect status = statusRows(guiWidth, guiHeight);
         int underChat = ChatKeepsClear.bottom(guiHeight) + look.accountChatGap();
-        int top = line(font, money, underChat).overlaps(status)
+        int top = line(font, money(WIDEST_LAID_OUT), underChat).overlaps(status)
                 ? Math.min((int) (guiHeight * look.accountY()), guiHeight - VANILLA_STATUS_TOP - font.lineHeight - 1)
                 : underChat;
         HudKeepClear.Rect whole = line(font, full, top);
