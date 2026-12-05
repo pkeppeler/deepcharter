@@ -29,7 +29,7 @@ mkdir -p "$base_path"
 for c in sed sort head bash; do ln -s "$(command -v "$c")" "$base_path/$c"; done
 run() {
   local status=0
-  jdk25_home=unset
+  jdk25_home='unset'
   PATH="$1:$base_path" GRADLE_USER_HOME="$2" find_jdk25 2>"$work/err" || status=$?
   echo "$status:$jdk25_home"
 }
