@@ -562,7 +562,7 @@ Swap **(c)** `BreachHud.java:27` (colour), `:36-43` (position).
 
 ### Account HUD
 
-Left, below the middle (`accountY` 0.645, between vanilla's subtitle and action bar): the charter name and balance ("Design Tour Co.  $5000") in CRT green, in the same spot on foot and in the pilot's seat
+Left, in the row under chat's lowest line (#1919: `accountChatGap` 2 below it, so chat closed or open never covers it and its input box is lower still; `accountY` 0.645 only on a GUI too narrow for it there, such as 213 x 120): the charter name and balance ("Design Tour Co.  $5000") in CRT green, in the same spot on foot and in the pilot's seat
 (#1642: it is no longer a row of the cockpit's plate). Where the whole line would run into the cockpit on a narrow GUI, it shows the balance alone. Source `client/market/AccountHud.java`. It is in the pod HUD stills above. Vanilla: **no**. Swap **(c)** `AccountHud.java:41`.
 
 ### Transmission overlay

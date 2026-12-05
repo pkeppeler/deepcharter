@@ -12,6 +12,7 @@
   "altimeterMargin": 4,
   "altimeterColor": "#FFFFFF",
   "accountMargin": 4,
+  "accountChatGap": 2,
   "accountY": 0.645,
   "accountColor": "#7CFC9A"
 }
