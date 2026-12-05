@@ -1,7 +1,8 @@
 """#1881 review: every ore's scanner mark (theme/scanner.json, <ore>OreMarkColor) is told apart from every other's.
 
 #1883 review: so are the finds' small-cell marks, the tier 2 glint (findGlintColor) and each kind's mark
-(<kind>_findMarkColor): a find under 6 px must not read as an ore, nor one kind as another.
+(<kind>_findMarkColor): a find under 6 px must not read as an ore, nor one kind as another. #1893 review: nor does
+the crate cave's mark, and no mark reads as the pod's green.
 
 A cell under the theme's oreMarkBelowPixels is one flat mark of its ore's colour, so two marks closer than MIN_MARK_DISTANCE
 read as the same ore. ScannerLegibilityClientTest holds the four ores of its row to the same distance in a real render; this
@@ -40,7 +41,13 @@ class ScannerMarksTest(unittest.TestCase):
         for kind in kinds:
             marks[f"{kind} find"] = rgb(theme[f"{kind}_findMarkColor"])
         marks["find glint"] = rgb(theme["findGlintColor"])
+        marks["crate cave"] = rgb(theme["caveCrateMarkColor"])
+        # The pod's own cell and its ruler mark are green; no mark may read as the pod (#1893 review).
+        marks["pod"] = rgb(theme["podColor"])
+        marks["pod ruler mark"] = rgb(theme["rulerPodMarkColor"])
         for a, b in itertools.combinations(sorted(marks), 2):
+            if {a, b} == {"pod", "pod ruler mark"}:
+                continue
             with self.subTest(pair=(a, b)):
                 self.assertGreaterEqual(math.dist(marks[a], marks[b]), MIN_MARK_DISTANCE)
 

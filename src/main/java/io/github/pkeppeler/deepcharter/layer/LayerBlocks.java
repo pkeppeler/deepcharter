@@ -142,6 +142,14 @@ public final class LayerBlocks {
                     .noCollision()
                     .noOcclusion()
                     .lightLevel(state -> LayerTuning.DEFAULT.glowcapLight())));
+    /** A deep crate (#1653), on the floor of a crate cave in the rock of a layer. */
+    public static final CaveCrateBlock CAVE_CRATE = (CaveCrateBlock) registerBlock(
+            id("cave_crate"),
+            key -> new CaveCrateBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(1.5F, 3.0F)
+                    .sound(SoundType.METAL)));
+
     /**
      * A first-generation miner's lunch pail (#1277), left at the foot of an abandoned shaft of layer 1. It breaks by
      * hand into itself.

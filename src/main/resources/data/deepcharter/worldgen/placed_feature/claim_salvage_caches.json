@@ -1,5 +1,5 @@
 {
-  "feature": "deepcharter:salvage_crate",
+  "feature": "deepcharter:salvage_cache_crate",
   "placement": [
     {
       "type": "minecraft:count",

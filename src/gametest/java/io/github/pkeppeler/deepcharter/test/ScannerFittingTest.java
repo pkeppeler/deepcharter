@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -143,7 +144,7 @@ public class ScannerFittingTest {
         try {
             CharterId charter = charterOf(helper, scene.player());
             PodEntity pod = pod(helper, scene, Optional.of(charter));
-            if (ScanSlice.scan(helper.getLevel(), pod).isPresent()) {
+            if (ScanSlice.scan(helper.getLevel(), pod, Set.of()).isPresent()) {
                 throw failure(helper, "a Mole shows no scanner until one is fitted");
             }
             InteractionResult result = useUnit(scene, pod);
@@ -161,7 +162,7 @@ public class ScannerFittingTest {
                         part);
             }
             if (PodComponents.effectiveTier(pod, ComponentTrack.SCANNER) != 1
-                    || ScanSlice.scan(helper.getLevel(), pod).isEmpty()) {
+                    || ScanSlice.scan(helper.getLevel(), pod, Set.of()).isEmpty()) {
                 throw failure(helper, "the fitted scanner should work and scan");
             }
             if (!scene.player().getMainHandItem().isEmpty()) {

@@ -44,13 +44,27 @@ public final class PartFitting {
         NOT_YOUR_POD,
         /** The pod has a part of this track that works for the charter; a unit is tier 1 and replaces nothing. */
         ALREADY_FITTED,
+        /** A unit of tier 2 or more (#1653) goes over the tier below it, which the pod does not have. */
+        NEEDS_TIER_BELOW,
+        /** A unit of a tier above what the pod's chassis takes. */
+        OVER_CHASSIS_CAP,
         /** The world's saved serials are of a version this build cannot read, so no part can be numbered. */
         SERIALS_UNREADABLE;
 
         public Component message(ComponentTrack track) {
+            return message(track, 1);
+        }
+
+        /**
+         * The line for a unit of {@code tier}: the part, the tier below and the unit's tier, so a refusal of a tiered
+         * unit (#1653) names the tier it needs and how to fit it.
+         */
+        public Component message(ComponentTrack track, int tier) {
             return Component.translatable(
                     "message.deepcharter.upgrade.fitting.refusal." + name().toLowerCase(Locale.ROOT),
-                    Component.translatable("item.deepcharter.part_" + track.id()));
+                    Component.translatable("item.deepcharter.part_" + track.id()),
+                    tier - 1,
+                    tier);
         }
     }
 
@@ -72,23 +86,29 @@ public final class PartFitting {
             return InteractionResult.SUCCESS;
         }
         ComponentTrack track = unit.get();
-        Optional<Refusal> refusal = check(serverPlayer, pod, track);
+        int tier = PartUnits.tierOf(stack);
+        Optional<Refusal> refusal = check(serverPlayer, pod, track, tier);
         if (refusal.isPresent()) {
             // action-bar: message.deepcharter.upgrade.fitting.refusal.*
-            serverPlayer.sendOverlayMessage(refusal.get().message(track));
+            serverPlayer.sendOverlayMessage(refusal.get().message(track, tier));
             return InteractionResult.FAIL;
         }
         // The unit goes first: a listener that throws after the fit must not leave a fitted pod and a kept unit.
         stack.consume(1, player);
-        fit(serverPlayer, pod, track);
+        fit(serverPlayer, pod, track, tier);
         serverPlayer.sendOverlayMessage(Component.translatable(
                 "message.deepcharter.upgrade.fitting.fitted",
-                Component.translatable("item.deepcharter.part_" + track.id())));
+                Component.translatable("item.deepcharter.part_" + track.id()),
+                tier));
         return InteractionResult.SUCCESS;
     }
 
-    /** Why a unit of {@code track} would not fit {@code pod} for {@code player}, if it would not. Server only; changes nothing. */
-    public static Optional<Refusal> check(ServerPlayer player, PodEntity pod, ComponentTrack track) {
+    /**
+     * Why a unit of {@code track} and {@code tier} would not fit {@code pod} for {@code player}, if it would not. A
+     * tier 1 unit fits where the pod has no working part of the track; a unit of tier 2 or more (#1653) fits over a
+     * working part of the tier below it, within the chassis's cap. Server only; changes nothing.
+     */
+    public static Optional<Refusal> check(ServerPlayer player, PodEntity pod, ComponentTrack track, int tier) {
         MinecraftServer server = player.level().getServer();
         if (!Charters.isReadable(server)) {
             return Optional.of(Refusal.CHARTERS_UNREADABLE);
@@ -110,8 +130,21 @@ public final class PartFitting {
         if (!registration.get().owner().equals(charter.get().id())) {
             return Optional.of(Refusal.NOT_YOUR_POD);
         }
-        if (PodComponents.partOf(pod, track, charter.get().id()).isPresent()) {
+        Optional<PartLabel> fitted =
+                PodComponents.partOf(pod, track, charter.get().id());
+        if (tier == 1 && fitted.isPresent()) {
             return Optional.of(Refusal.ALREADY_FITTED);
+        }
+        if (tier > 1) {
+            if (tier > Math.min(track.maxTier(), pod.chassis().tierCap())) {
+                return Optional.of(Refusal.OVER_CHASSIS_CAP);
+            }
+            if (fitted.map(part -> part.tier() >= tier).orElse(false)) {
+                return Optional.of(Refusal.ALREADY_FITTED);
+            }
+            if (fitted.map(part -> part.tier() != tier - 1).orElse(true)) {
+                return Optional.of(Refusal.NEEDS_TIER_BELOW);
+            }
         }
         if (!Serials.get(server).isReadable()) {
             return Optional.of(Refusal.SERIALS_UNREADABLE);
@@ -120,18 +153,24 @@ public final class PartFitting {
     }
 
     /**
-     * Fits a tier 1 part of {@code track}, for a unit the caller has already taken from the player; only after {@link
-     * #check}. The pod screen ({@code PodMenu}) and the right-click shortcut both fit through here. Fires {@link
-     * UpgradeEvents#FITTED} after the change. The only part {@link #check} lets it replace is a void one of another
-     * charter: that drops as an item, because it is that charter's property, not a trade-in (#1661).
+     * Fits a part of {@code track} and {@code tier}, for a unit the caller has already taken from the player; only
+     * after {@link #check}. The pod screen ({@code PodMenu}) and the right-click shortcut both fit through here. Fires
+     * {@link UpgradeEvents#FITTED} after the change. The only part {@link #check} lets it replace is a void one of
+     * another charter: that drops as an item, because it is that charter's property, not a trade-in (#1661).
      */
-    public static void fit(ServerPlayer player, PodEntity pod, ComponentTrack track) {
+    public static void fit(ServerPlayer player, PodEntity pod, ComponentTrack track, int tier) {
         MinecraftServer server = player.level().getServer();
         CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                 .orElseThrow()
                 .id();
-        PodComponents.installAndDropReplaced(pod, ComponentItems.mint(server, track, 1, charter));
+        ItemStack part = ComponentItems.mint(server, track, tier, charter);
+        if (tier == 1) {
+            PodComponents.installAndDropReplaced(pod, part);
+        } else {
+            // A unit over the tier below trades that part in, as the terminal's sale does (#1653).
+            PodComponents.install(pod, part);
+        }
         UpgradeTerminal.refill(pod, track);
-        UpgradeEvents.FITTED.invoker().onFitted(server, player, pod, track, 1);
+        UpgradeEvents.FITTED.invoker().onFitted(server, player, pod, track, tier);
     }
 }

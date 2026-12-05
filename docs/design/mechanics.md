@@ -134,6 +134,35 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Open.** The later layers' kinds come with their layers. Crate caves (#1653) and survey slips mark finds too.
 
+## Crate caves and survey slips (#1653)
+
+**Problem.** A playtester in a large cave near layer 1's floor asked for deep caves to hold different crates from the surface ones, so exploring a cave pays (user decision, 2026-11-27). Ores are the steady income and finds lump money; crates hold what money cannot buy (user decisions, 2026-12-04).
+
+**Crate caves (A).** A crate cave is a small cave, 7 to 9 blocks across and 5 high in layers 1 and 2 (5 to 7 across and 3 high in layer 3), carved only where all its box and a block round it are solid ground: the layer's rock and what the zone fill put in it, never air, a flowing fluid or a placed block. So it never opens onto a shaft or another cave, and stays sealed until a pod bores to it; lava and gas the fill left in its shell are sealed to rock first. The Conduit is the exception: its line is saved data, which a worldgen thread must not read, so the cave keeps no clearance from it, and the Conduit lays its casing when the chunk loads, after worldgen, in every cell of its columns. A cave on the Conduit's axis is cut by the casing pillar, and one beside it has the casing for a wall, with no rock between. #1899 adds a ring of clearance round the Conduit at chunk load. Two or three deep crates stand on its floor. One feature (`crate_caves`) serves every layer, listed last in decoration step 10, so no feature already there is reseeded (`CampaignDecorationStepsTest`). Half the chunks of layers 1 and 2 try for one, up to 4 places each; layer 3, mostly cavern (20 to 28% rock), tries each zone apart, with more places, so the Garden and the Spore Fields hold caves too. Measured in the campaign world (`OrePlacementTest`, 36 chunks a zone): Topsoil Claims 6 deep crates, Stone Benches 13, Deep Claim 20, Upper Levels 16, Shift Change 14, Prospector's Run 17, the Garden 11, the Spore Fields 14, the Quiet 27. At two or three crates a cave, that is a cave in every 4 to 15 chunks of layers 1 and 2, and one in every 3 to 8 of layer 3. A cave's air keeps 3 blocks from its chunk's sides, past layer 3's lining and seals, so a neighbour chunk reads the same rock whichever generates first; each cave entry draws its own random from the world seed and the chunk, so a cost window carves the caves the whole world does. Layer 3's caves are cut after the hollows' lining, so their walls are plain basalt, not columns: a sealed room, not a cavern. The scanner glints at its crates from tier 2 in a glint of their own (pale cyan, framed in the same cyan as the crate cave's mark, "A hollow in the rock"), not the find's violet in white, and names it "Crate cave" from tier 3; the cave itself reads as open space at every tier.
+
+**What a deep crate holds**, from its layer's table (`loot_table/crates/deep_layer_<n>.json`), so value scales by layer:
+
+| | Layer 1 | Layer 2 | Layer 3 |
+|---|---|---|---|
+| Filler (2 to 3 rolls) | scrap, cloth, flares, blasting charges, a ration | scrap, redstone, flares, blasting and shaped charges, nanobots | scrap, air canisters, shaped charges, nanobots, decoys, bolts |
+| Survey slip | 35% | 40% | 45% |
+| A free part unit at the layer's tier, named for it ("Drill Unit, Tier 2") | 6%, tier 1 | 8%, tier 2 | 10%, tier 3 |
+| A wax cylinder | 8% | 8% | 8% |
+
+The cylinder share is flat on purpose: a recording is lore, not value, so a deeper crate pays in units and slips, not in songs.
+
+A crate is worth opening before any scanner: a slip works at every tier.
+
+**Survey slips.** Read (a right click), a slip marks the nearest find within 64 blocks along each axis that its reader's slips have not marked. That find then shows on the reader's scanner as the find it is, at any tier, until it is dug. The slip names the find's kind, not the find (the mark shows where), and says in chat how far and which way from the pod the reader rides (or the reader, on foot), as the scanner's ruler counts it and in the scanner's words: "Survey slip: Fossil. 30 M ahead, 2 M left, 12 M down. Your scanner shows it until it is dug." Ahead and behind follow the way the pod or the reader faces. It is used up. With no find in reach it says so on the action bar and is kept. The marks belong to the player who read the slip (`SurveyMarks`, kept on death, sent to that player alone), at most 16, since a mark lasts until its find is dug: at 16 a read is refused ("Your scanner holds 16 marks. Dig one, then read this. Kept.") and the slip kept. A dug find's mark is dropped when a slip is read, before the count: only marks in loaded chunks of the reader's level are checked, so a mark in another layer stays until its reader reads a slip there. The search reads only loaded chunks, and skips a chunk section whose palette holds no find.
+
+**Tiered units (A).** "Free part units at the layer's tier": units were tier 1 only, so a unit now carries an optional `deepcharter:unit_tier`, which its tooltip shows ("Tier 2 unit: fits over a tier 1 part"). A tier 2 or 3 unit fits over a working part of the tier below it, within the chassis's cap, and trades that part in, as the terminal sells the tier. Fitted with nothing under it, it is refused as "Fit a tier 1 Drill part first: this unit goes over it"; above the cap, as "Tier 3 Drill part: fit it to a bigger chassis". A crate's unit is one of the drill, hull, engine, fuel tank, cargo bay or scanner, the tracks whose ladders reach tier 3, and its name carries its tier, so a tier 2 unit reads as one in a chest.
+
+**The same tables underground.** The wreck locker (#1678's barrel, only in layer 2's wreck bays) holds its Einsteinium, its own cylinder in 30% of bays as before, and a layer 2 deep crate's roll in place of its old scrap, so a survey slip or a tier 2 unit can be in it, and now and then a second cylinder. A salvage crate a claim shaft stands below the surface (layer 1's caches) carries its layer in a `cache` state and adds that layer's deep crate roll to its own; one on the surface, or one a player places, has cache 0 and does not, so a pressed crate set underground is no slip farm.
+
+**Out of this bundle.** Catalysts and crate-only consumables. Notes stay placed in the world.
+
+**Knobs.** The crate tables; `feature/crate_caves.json` (each layer's rows, size, crates, chance and tries); `SurveySlipItem.REACH`; `SurveyMarks.MAX`.
+
 ## Lava and the bore (#231, #232, #288)
 
 **Problem.** Lava floods a bore through layer rock. Deep Claim holds 1.25% lava per stone block (the data value now; the 1.67% in #231 is layer 2's Upper Levels), and a bore opens the cells beside it, so lava runs into the shaft. Pod damage is 10 hull per second (`lavaHullPerSecond`).

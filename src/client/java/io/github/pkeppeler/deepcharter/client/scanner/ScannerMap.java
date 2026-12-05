@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
-import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
@@ -193,8 +192,8 @@ final class ScannerMap {
                     fillTile(image, x, y, pixels, 0);
                 } else if (small && found instanceof Cell.Ore ore) {
                     fillTile(image, x, y, pixels, oreMark(look, ore));
-                } else if (small && found instanceof Cell.FindGlint) {
-                    fillTile(image, x, y, pixels, look.finds().glintColor());
+                } else if (small && found instanceof Cell.FindGlint glint) {
+                    fillTile(image, x, y, pixels, glintColor(look, glint));
                 } else if (small && found instanceof Cell.Find find) {
                     fillTile(image, x, y, pixels, findMark(look, find));
                 } else {
@@ -283,7 +282,8 @@ final class ScannerMap {
             case Cell.LavaNear near -> look.lavaNearShadeColor();
             case Cell.Gas gas -> look.gasTintColor();
             case Cell.Ore ore -> isGold(ore) ? look.goldOreLiftColor() : look.oreLiftColor();
-            case Cell.FindGlint glint -> look.finds().glintTintColor();
+            case Cell.FindGlint glint ->
+                glint.cave() ? look.finds().caveGlintTintColor() : look.finds().glintTintColor();
             case Cell.Find find -> look.oreLiftColor();
         };
     }
@@ -292,19 +292,26 @@ final class ScannerMap {
     private static int outline(ScannerLook look, Cell cell) {
         return switch (cell) {
             case Cell.Ore ore -> isGold(ore) ? look.goldOreOutlineColor() : look.oreOutlineColor();
-            case Cell.FindGlint _, Cell.Find _ -> look.finds().glintColor();
+            case Cell.FindGlint glint -> glintColor(look, glint);
+            case Cell.Find _ -> look.finds().glintColor();
             case Cell.Air _, Cell.Rock _, Cell.Lava _, Cell.LavaNear _, Cell.Gas _ -> 0;
         };
     }
 
+    /** A glint's frame and small-cell mark: a crate cave's (#1653) its own, so it does not read as a find's. */
+    private static int glintColor(ScannerLook look, Cell.FindGlint glint) {
+        return glint.cave() ? look.finds().crateMarkColor() : look.finds().glintColor();
+    }
+
     /** The flat mark of a named find in a small cell: its kind's colour (#1659). */
     private static int findMark(ScannerLook look, Cell.Find find) {
-        FindKind kind = FindRegistry.kindOf(find.block())
-                .orElseThrow(() -> new IllegalStateException(find.block() + " is in #finds but is no find block"));
-        return Objects.requireNonNull(
-                look.finds().kindMarkColors().get(kind),
-                () -> "ScannerLook.Finds.of gives every FindKind a mark colour, so " + kind
-                        + " has none only in a hand-built look");
+        // A deep crate (#1653) has no kind: its mark is the crate cave's.
+        return FindRegistry.kindOf(find.block())
+                .map(kind -> Objects.requireNonNull(
+                        look.finds().kindMarkColors().get(kind),
+                        () -> "ScannerLook.Finds.of gives every FindKind a mark colour, so " + kind
+                                + " has none only in a hand-built look"))
+                .orElse(look.finds().crateMarkColor());
     }
 
     /** The flat mark an ore cell is drawn as when cells are too small to read a texture: the mod's ore in its own colour, any other ore in the generic ore colours. */
@@ -330,7 +337,7 @@ final class ScannerMap {
             case Cell.LavaNear near -> look.lavaNearColor();
             case Cell.Gas gas -> look.gasColor();
             case Cell.Ore ore -> isGold(ore) ? look.goldOreColor() : look.oreColor();
-            case Cell.FindGlint glint -> look.rockColor();
+            case Cell.FindGlint glint -> glintColor(look, glint);
             case Cell.Find find -> look.finds().glintColor();
         };
     }

@@ -9,6 +9,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands.Band;
+import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -258,7 +260,7 @@ public class CampaignTerrainTest {
         for (BlockPos column : sampledColumns()) {
             for (int y = worldMinY(); y < worldTopExclusive(); y++) {
                 String block = idAt(level, column.atY(y));
-                if (block.equals("minecraft:air")) {
+                if (block.equals("minecraft:air") || isCrateOfItsLayer(level.getBlockState(column.atY(y)), y)) {
                     continue;
                 }
                 if (!isCrustRow(y) && !(isInLayer(y) && (isZoneFill(block) || isFindOfItsLayer(block, y)))) {
@@ -631,6 +633,12 @@ public class CampaignTerrainTest {
         return FindRegistry.kindOf(block)
                 .filter(kind -> FindBlocks.layerOf(kind) == layer)
                 .isPresent();
+    }
+
+    /** A crate cave's deep crate (#1653) standing in the layer its state names; one of another layer is judged. */
+    private static boolean isCrateOfItsLayer(BlockState state, int y) {
+        return state.is(LayerBlocks.CAVE_CRATE)
+                && state.getValue(CaveCrateBlock.LAYER) == CampaignBands.LAYERS.indexOf(bandOf(y)) + 1;
     }
 
     /** The zone fill works on the layers' rows only: the surface and the unbuilt depth hold none of it. */
