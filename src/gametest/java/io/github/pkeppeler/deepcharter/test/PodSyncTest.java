@@ -37,8 +37,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class PodSyncTest {
     /**
-     * The structure, 25 by 25, so the floor the pod drives on, {@link #FLOOR_RADIUS} each side of its start, fits it
-     * (#1895).
+     * The structure, 25 by 25, so the floor the pod drives on, {@link #FLOOR_RADIUS} each side of its start, fits it.
      */
     private static final String STRUCTURE = "deepcharter-test:pod_sync";
 

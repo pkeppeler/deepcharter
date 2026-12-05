@@ -49,7 +49,7 @@ import net.minecraft.world.phys.Vec3;
  * Cells are given relative to the test, like the helper takes them.
  */
 public class PodLiningTest {
-    /** The structure, 10 by 10, so the block of rock round the bore fits it (#1895). */
+    /** The structure, 10 by 10, so the block of rock round the bore fits it. */
     private static final String STRUCTURE = "deepcharter-test:pod_lining";
 
     private static final int ROCK = 10;

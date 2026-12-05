@@ -54,7 +54,7 @@ import org.slf4j.LoggerFactory;
 public class PodLightsTest {
     /**
      * The structure, 27 by 17, so six floors {@link #SLOT_SPACING} apart fit it, for the tests that use more than the
-     * first (#1895).
+     * first.
      */
     private static final String STRUCTURE = "deepcharter-test:pod_lights";
 
