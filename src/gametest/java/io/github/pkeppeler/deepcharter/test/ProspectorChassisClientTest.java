@@ -122,7 +122,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
             // for the seat.
             ClientWait.until(
                     context,
-                    "the client alone in the pod and in the pilot's seat",
+                    "the client alone in the pod, in the pilot's seat, with a Ribbon that fits the GUI",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                             && pod.getPassengers().size() == 1
                             && CockpitHud.showsReadout(client),
@@ -169,13 +169,19 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         return pod.getId();
     }
 
-    /** The client's passengers, seat and synced seat list, for the seat wait's failure message. */
+    /**
+     * The client's passengers, seat and synced seat list, and whether the Ribbon fits the GUI, for the seat wait's
+     * failure message: {@link CockpitHud#showsReadout} needs both the pilot's seat and a Ribbon that fits.
+     */
     private static String seats(Minecraft client) {
         if (!(ClientSession.player(client).getVehicle() instanceof PodEntity pod)) {
             return "the client rides no pod: " + ClientWait.describe(client);
         }
         return pod.getPassengers().size() + " passengers, the client's seat "
-                + PodSeat.find(pod, ClientSession.player(client)) + ", synced seats " + pod.getAttached(PodSeats.STATE);
+                + PodSeat.find(pod, ClientSession.player(client)) + ", synced seats " + pod.getAttached(PodSeats.STATE)
+                + ", the Ribbon " + (CockpitHud.seated(client).isPresent() ? "fits" : "does not fit") + " the GUI "
+                + client.getWindow().getGuiScaledWidth() + "x"
+                + client.getWindow().getGuiScaledHeight();
     }
 
     private static void fill(ServerLevel level, int yFrom, int yTo, Block block) {
