@@ -139,6 +139,19 @@ def hands() -> Piece:
     return p
 
 
+def terminals() -> Piece:
+    """The processor's pipe: brass, out of the Conduit's casing on its south face and down into the pad, where it runs under
+    the town to the ore processor at the apron's back (#1908 took the processor off the square, out of the pipe's reach above
+    ground). A piece of its own and of pipe alone, as it was before the apron moved: StaleClientLightCases wipes the piece
+    nearest the square, and a piece of opaque blocks would meet #1890."""
+    p = Piece("terminals")
+    x = (CONDUIT[0] + CONDUIT[2]) // 2
+    p.set(x, 2, CONDUIT[3] + 1, state("pipe_brass", axis="z"))
+    p.set(x, 2, CONDUIT[3] + 2, state("pipe_brass", axis="z"))
+    p.set(x, 1, CONDUIT[3] + 2, state("pipe_brass", axis="y"))
+    return p
+
+
 def apron() -> Piece:
     """The service apron the pump, the processor and the repair station face (APRON): a pad of footing concrete banded with
     hazard paint on its long sides, a brass stop line across its back (its north end), and a steel bollard at each corner,
@@ -485,6 +498,7 @@ def build() -> Town:
     doors: list[Door] = []
     built = [
         ("square", square()),
+        ("terminals", terminals()),
         ("apron", apron()),
         ("headframe", headframe(BIN_Y)),
         ("works", works(doors)),
