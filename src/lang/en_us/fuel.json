@@ -30,7 +30,7 @@
   "notice.deepcharter.fuel.solid_first": "%s STILL IN THE TANK BURNS FIRST: %s L",
   "notice.deepcharter.fuel.sooted": "ENGINE SOOTED: SERVICE AT THE REPAIR STATION",
   "screen.deepcharter.fuel_pump.about.buy": "Fuel for the pod parked here, by the litre. Cheaper than a tow.",
-  "screen.deepcharter.fuel_pump.about.coolant": "Canisters, apart from fuel. Each quenches 8 lava cells, after the part's prime.",
+  "screen.deepcharter.fuel_pump.about.coolant": "Canisters, apart from fuel. Each quenches %s lava cells, after the part's prime.",
   "screen.deepcharter.fuel_pump.about.fill": "Fills the tank to the brim, or as far as your account reaches.",
   "screen.deepcharter.fuel_pump.buy": "BUY %s L",
   "screen.deepcharter.fuel_pump.coolant": "COOLANT %s / %s CANISTERS  $%s EACH",
