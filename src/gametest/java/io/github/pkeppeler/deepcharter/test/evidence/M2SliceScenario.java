@@ -66,6 +66,7 @@ import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -1158,8 +1159,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 // The unit is put in the hand for the use, and what the hand held comes back.
                 ItemStack held = real.getItemInHand(InteractionHand.MAIN_HAND);
                 real.setItemInHand(
-                        InteractionHand.MAIN_HAND,
-                        ComponentItems.mint(server, ComponentTrack.SPOIL_HOPPER, 1, charter.get()));
+                        InteractionHand.MAIN_HAND, new ItemStack(PartUnits.unit(ComponentTrack.SPOIL_HOPPER)));
                 InteractionResult used = UseEntity.on(real, fitting.level(), InteractionHand.MAIN_HAND, fitting);
                 real.setItemInHand(InteractionHand.MAIN_HAND, held);
                 if (!used.consumesAction()) {
