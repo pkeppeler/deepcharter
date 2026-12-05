@@ -467,7 +467,7 @@ public class ObtainableItemsTest {
      * a sale that is no longer registered stops counting: the consumables and restore catalysts the repair station has
      * a buy row for, the parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code
      * Derivation}), the crates the ore processor presses from spoil, and the handbook each player is given on join
-     * ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}).
+     * ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}), and the find sets' reward units.
      */
     private static Set<Item> codeSources() {
         Set<Item> items = new LinkedHashSet<>();
@@ -500,6 +500,10 @@ public class ObtainableItemsTest {
             items.add(SurfaceBlocks.SALVAGE_CRATE.asItem());
         }
         items.add(HandbookRegistry.HANDBOOK);
+        // The find sets' reward units (#1878): the first colony's vault hands the strongbox, the whole fossil set's
+        // plinth the sensor (FindSetsTest).
+        items.add(PartUnits.unit(ComponentTrack.STRONGBOX));
+        items.add(PartUnits.unit(ComponentTrack.FOSSIL_SENSOR));
         return items;
     }
 
