@@ -1149,9 +1149,9 @@ public class M2SliceScenario extends EvidenceScenario {
          * did none of them, so the chapter never closed (#1887).
          */
         private void lavaLoop() {
-            say("15. Handbook chapter 7, the lava loop. SHORTCUT: a spoil hopper unit is used on the Mole, and its bay"
-                    + " is given the spoil a bore would have kept. The real processor makes slag brick of it, and the"
-                    + " pilot lines one brick with the real lining key.");
+            say("15. Chapter 7, the lava loop. SHORTCUT: a spoil hopper unit is handed over and used on the Mole, and"
+                    + " its bay gets the spoil a bore would keep. The real processor makes slag brick. The step counts"
+                    + " any lined brick, lava or not: the pilot lines one with the real key.");
             int bricks = 2;
             onServer(server -> {
                 ServerPlayer real = real(server);
