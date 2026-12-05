@@ -144,7 +144,8 @@ public class ScannerFittingTest {
         try {
             CharterId charter = charterOf(helper, scene.player());
             PodEntity pod = pod(helper, scene, Optional.of(charter));
-            if (ScanSlice.scan(helper.getLevel(), pod, Set.of()).isPresent()) {
+            if (ScanSlice.scan(helper.getLevel(), pod, Set.of(), ScanSlice.FindReach.NONE)
+                    .isPresent()) {
                 throw failure(helper, "a Mole shows no scanner until one is fitted");
             }
             InteractionResult result = useUnit(scene, pod);
@@ -162,7 +163,8 @@ public class ScannerFittingTest {
                         part);
             }
             if (PodComponents.effectiveTier(pod, ComponentTrack.SCANNER) != 1
-                    || ScanSlice.scan(helper.getLevel(), pod, Set.of()).isEmpty()) {
+                    || ScanSlice.scan(helper.getLevel(), pod, Set.of(), ScanSlice.FindReach.NONE)
+                            .isEmpty()) {
                 throw failure(helper, "the fitted scanner should work and scan");
             }
             if (!scene.player().getMainHandItem().isEmpty()) {

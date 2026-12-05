@@ -842,13 +842,7 @@ public final class PodMenu extends SlottedMenu {
      * attachment's own; a click that changes it in place (a merge) is written back by {@link #setChanged}. While the
      * box cannot be read it shows nothing and takes nothing.
      */
-    private static final class StrongboxView implements Container {
-        private final PodEntity owner;
-
-        StrongboxView(PodEntity owner) {
-            this.owner = owner;
-        }
-
+    private record StrongboxView(PodEntity owner) implements Container {
         private Optional<PodStrongbox> box() {
             return owner.isRemoved() ? Optional.empty() : PodStrongbox.readable(owner);
         }

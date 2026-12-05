@@ -25,6 +25,9 @@ public final class ClientFindSets {
     /** What the scanner adds in {@code level}: the perk, and the vault when it is in this level. */
     public static ScanSlice.FindReach reach(ClientLevel level) {
         FindSetsSyncPayload now = last;
+        if (now.equals(FindSetsSyncPayload.NONE)) {
+            return ScanSlice.FindReach.NONE;
+        }
         return new ScanSlice.FindReach(
                 now.complete().contains(FindKind.CLAIM_TOOLS) ? FindSetTuning.DEFAULT.perkRangeFactor() : 0,
                 now.vault()

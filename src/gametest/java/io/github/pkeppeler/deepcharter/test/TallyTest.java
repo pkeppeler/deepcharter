@@ -845,8 +845,14 @@ public class TallyTest {
             tally.setNoAi(true);
             tally.setPos(Vec3.atBottomCenterOf(at.east(2)));
             level.addFreshEntity(tally);
-            ScanSlice with =
-                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice with = ScanSlice.scan(
+                    EchoedBlocks.ofTallies(level, pod),
+                    at,
+                    Direction.EAST,
+                    1,
+                    Chassis.MOLE,
+                    Set.of(),
+                    ScanSlice.FindReach.NONE);
             if (!(with.cell(2, 0) instanceof ScanSlice.Cell.Ore)) {
                 throw failure(helper, "the Tally's cell reads as %s, not ore", with.cell(2, 0));
             }
@@ -854,8 +860,14 @@ public class TallyTest {
                 throw failure(helper, "the cell beside the Tally reads as %s, not air", with.cell(3, 0));
             }
             tally.discard();
-            ScanSlice without =
-                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice without = ScanSlice.scan(
+                    EchoedBlocks.ofTallies(level, pod),
+                    at,
+                    Direction.EAST,
+                    1,
+                    Chassis.MOLE,
+                    Set.of(),
+                    ScanSlice.FindReach.NONE);
             if (!(without.cell(2, 0) instanceof ScanSlice.Cell.Air)) {
                 throw failure(helper, "with no Tally the cell reads as %s, not air", without.cell(2, 0));
             }

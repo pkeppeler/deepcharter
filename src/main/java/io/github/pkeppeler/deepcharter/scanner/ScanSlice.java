@@ -117,13 +117,9 @@ public final class ScanSlice {
     /**
      * What the pod's scanner sees, or empty when the pod has no working scanner (none fitted, another charter's, or a
      * pod whose parts are unreadable), each find at a position in {@code marked} (a survey slip's, #1653, as {@link
-     * BlockPos#asLong}) shown as the find it is, whatever the tier. Never throws on unreadable pod state.
+     * BlockPos#asLong}) shown as the find it is, whatever the tier, with what the pod's charter's find sets add
+     * ({@code reach}, #1878). Never throws on unreadable pod state.
      */
-    public static Optional<ScanSlice> scan(BlockGetter level, PodEntity pod, Set<Long> marked) {
-        return scan(level, pod, marked, FindReach.NONE);
-    }
-
-    /** {@link #scan(BlockGetter, PodEntity, Set)} with what the pod's charter's find sets add (#1878). */
     public static Optional<ScanSlice> scan(BlockGetter level, PodEntity pod, Set<Long> marked, FindReach reach) {
         int tier = PodComponents.effectiveTier(pod, ComponentTrack.SCANNER);
         return tier == 0
@@ -132,7 +128,7 @@ public final class ScanSlice {
     }
 
     /**
-     * Whether {@link #scan(BlockGetter, PodEntity, Set)} would show an ore: the same tier, area and facing, but it only
+     * Whether {@link #scan(BlockGetter, PodEntity, Set, FindReach)} would show an ore: the same tier, area and facing, but it only
      * asks each block whether it is an ore, and stops at the first. False when the pod has no working scanner. Never
      * throws on unreadable pod state.
      */
@@ -159,15 +155,7 @@ public final class ScanSlice {
     /**
      * Reads the slice of a scanner of {@code tier} (1 or more) around {@code origin}, the feet of a pod of {@code
      * chassis}, whose bore sets how far beside the plane lava counts, with a survey slip's marks (#1653) shown as their
-     * finds at any tier.
-     */
-    public static ScanSlice scan(
-            BlockGetter level, BlockPos origin, Direction facing, int tier, Chassis chassis, Set<Long> marked) {
-        return scan(level, origin, facing, tier, chassis, marked, FindReach.NONE);
-    }
-
-    /**
-     * {@link #scan(BlockGetter, BlockPos, Direction, int, Chassis, Set)} with what a charter's find sets add (#1878):
+     * finds at any tier, and what a charter's find sets add ({@code reach}, #1878, {@link FindReach#NONE} for none):
      * with the layer 1 perk a find glints from tier 1, and one within the perk's reach of the slice, in the plane or
      * within the bore's spread beside it, is a {@link Mark} even beyond the cells; the vault is a mark wherever it is.
      */

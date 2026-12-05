@@ -298,7 +298,7 @@ public class FindSetsTest {
         for (int i = 0; i < finds.size(); i++) {
             offer(helper, i % 2 == 0 ? director : crew, plinth, finds.get(i));
         }
-        expect(helper, FindSets.complete(server, charter, FindKind.CLAIM_TOOLS), "the record is not whole");
+        expect(helper, FindSetData.get(server).complete(charter, FindKind.CLAIM_TOOLS), "the record is not whole");
         expect(helper, plinth.completedAt() != PlinthBlockEntity.NEVER, "the plinth did not start its moment");
         for (ServerPlayer member : List.of(director, crew)) {
             expect(
@@ -468,14 +468,22 @@ public class FindSetsTest {
                 BuiltInRegistries.BLOCK.getValue(FindKind.CLAIM_TOOLS.blockId()).defaultBlockState();
         BlockPos origin = BlockPos.ZERO;
         int reach = 2
-                * ScanSlice.scan(new Blocks(Map.of()), origin, Direction.EAST, 1, Chassis.MOLE, Set.of())
+                * ScanSlice.scan(
+                                new Blocks(Map.of()),
+                                origin,
+                                Direction.EAST,
+                                1,
+                                Chassis.MOLE,
+                                Set.of(),
+                                ScanSlice.FindReach.NONE)
                         .area()
                         .halfWidth();
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         blocks.put(origin.east(2), find);
         blocks.put(origin.east(reach).south(1), find);
         blocks.put(origin.west(reach + 1), find);
-        ScanSlice plain = ScanSlice.scan(new Blocks(blocks), origin, Direction.EAST, 1, Chassis.MOLE, Set.of());
+        ScanSlice plain = ScanSlice.scan(
+                new Blocks(blocks), origin, Direction.EAST, 1, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
         expect(helper, plain.cell(2, 0) instanceof Cell.Rock, "tier 1 without the perk shows %s", plain.cell(2, 0));
         expect(helper, plain.marks().isEmpty(), "tier 1 without the perk marks %s", plain.marks());
         BlockPos vault = origin.west(300).below(40);
@@ -679,8 +687,6 @@ public class FindSetsTest {
                     PodStrongbox.readable(pod).orElseThrow().held().isEmpty(),
                     "the wreck's strongbox kept %s",
                     PodStrongbox.readable(pod).orElseThrow().held());
-            List<ItemStack> home = FindSetData.get(server).returns(charter);
-            expect(helper, home.size() == 1 && ItemStack.matches(home.getFirst(), ore), "home came %s", home);
             int before = count(pilot, ore);
             useEmpty(helper, pilot, bell);
             expect(
@@ -688,7 +694,8 @@ public class FindSetsTest {
                     count(pilot, ore) - before == 3,
                     "the pit bell handed over %s ore",
                     count(pilot, ore) - before);
-            expect(helper, FindSetData.get(server).returns(charter).isEmpty(), "the pit bell kept what it handed over");
+            useEmpty(helper, pilot, bell);
+            expect(helper, count(pilot, ore) - before == 3, "the pit bell handed the ore over twice");
             pod.discard();
         });
         helper.succeed();

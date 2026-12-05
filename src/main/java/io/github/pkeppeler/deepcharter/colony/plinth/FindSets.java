@@ -114,14 +114,6 @@ public final class FindSets {
         return Optional.of(FindSetData.get(server)).filter(FindSetData::isReadable);
     }
 
-    /**
-     * Whether {@code charter} has completed {@code kind}'s set: false while the sets cannot be read. Never throws, so a
-     * tick or a client sync may ask.
-     */
-    public static boolean complete(MinecraftServer server, CharterId charter, FindKind kind) {
-        return readable(server).map(data -> data.complete(charter, kind)).orElse(false);
-    }
-
     /** The sets {@code player}'s charter has completed, none for a player on no charter. Never throws. */
     static Set<FindKind> completedFor(MinecraftServer server, UUID player) {
         Set<FindKind> done = EnumSet.noneOf(FindKind.class);

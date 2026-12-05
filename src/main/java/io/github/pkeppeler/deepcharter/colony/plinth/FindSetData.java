@@ -217,14 +217,6 @@ public final class FindSetData extends SavedData {
         setDirty();
     }
 
-    /** What has come home from the charter's wrecked strongboxes and waits at the pit bell, each a copy. */
-    public List<ItemStack> returns(CharterId charter) {
-        Sets sets = state.orThrow().get(charter);
-        return sets == null
-                ? List.of()
-                : sets.returns.stream().map(ItemStack::copy).toList();
-    }
-
     void addReturns(CharterId charter, List<ItemStack> stacks) {
         List<ItemStack> into = state.orThrow().computeIfAbsent(charter, ignored -> new Sets()).returns;
         stacks.stream().filter(stack -> !stack.isEmpty()).forEach(stack -> into.add(stack.copy()));
