@@ -423,6 +423,38 @@ class TownTest(unittest.TestCase):
                     self.assertTrue(self.free(x, y, z) and self.free(x, y + 1, z), f"{name} is not open at {(x, y, z)}")
                     self.assertIn((x, y - 1, z), self.cells, f"{name} has no floor")
 
+    def test_the_service_apron_serves_a_parked_mole_from_all_three_terminals(self):
+        """#1435: a Mole parked on the apron is in reach of the pump, the processor and the repair station, each faces it, and
+        the lane from the west street to the parking spot is clear for its box. Measured as Terminals.inReach does: from the
+        pod's box to the terminal block's middle, and from the pod's middle. ApronDriveTest drives a real Mole through it."""
+        reach, parked = (float(v) for v in re.search(
+            r"DEFAULT = new TerminalTuning\(([\d.]+), ([\d.]+)\)",
+            (ROOT / "src/main/java/io/github/pkeppeler/deepcharter/terminal/TerminalTuning.java").read_text()).groups())
+        width = float(re.search(r'MOLE = new Chassis\("mole", \d+, \d+, ([\d.]+)f',
+                                (ROOT / "src/main/java/io/github/pkeppeler/deepcharter/pod/Chassis.java").read_text()).group(1))
+        px, pz = town.APRON_PARK
+        half = width / 2
+        for name in ("fuel_pump", "ore_processor", "repair_station"):
+            with self.subTest(terminal=name):
+                (x, y, z), facing = town.TERMINALS[name]
+                cx, cz = x + 0.5, z + 0.5
+                dx = max(abs(cx - px) - half, 0.0)
+                dz = max(abs(cz - pz) - half, 0.0)
+                # The terminal's middle is 0.5 over the ground, inside the box's height: only X and Z count for the box.
+                self.assertLessEqual(math.hypot(dx, dz), reach, "out of reach of the box")
+                self.assertLessEqual(math.hypot(cx - px, y - 0.5, cz - pz), parked, "the pod is not parked at it")
+                fx, fz = FACING[facing]
+                self.assertGreater(fx * (px - cx) + fz * (pz - cz), 0, f"{name} faces {facing}, away from the apron")
+        # The lane: every cell the box sweeps from the west street to the parking spot, its height up, is open over ground.
+        x0, z0, x1, z1 = town.APRON
+        for x in range(-15, x1 + 1):
+            for z in range(int(math.floor(pz - half)), int(math.floor(pz + half)) + 1):
+                with self.subTest(cell=(x, z)):
+                    self.assertIn((x, 0, z), self.cells, "no ground under the lane")
+                    for y in (1, 2, 3):
+                        self.assertTrue(self.free(x, y, z), f"the lane is blocked at {(x, y, z)}")
+        self.assertLess(px + half, x1 + 1, "the parked Mole's nose is past the stop line")
+
     def test_the_four_notes_lie_at_their_buildings(self):
         notes = {int(s[1]["note"]): pos for pos, s in self.cells.items() if s[0] == "deepcharter:note"}
         self.assertEqual(set(notes), {1, 2, 3, 4})

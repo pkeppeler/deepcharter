@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.colony;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -12,6 +13,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -20,12 +22,17 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
- * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with the
- * structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is placed, which
- * pieces wait for a work order, and where each {@link ColonyAnchor} is. Every offset is from the pad's centre, which is at ground
- * level; X is east and Z is south. It is read each time the colony is built or a piece is placed, so a data pack replaces it.
+ * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with
+ * the structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is
+ * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, and which way each terminal faces.
+ * Every offset is from the pad's centre, which is at ground level; X is east and Z is south. It is read each time the
+ * colony is built or a piece is placed, so a data pack replaces it.
  */
-public record ColonyLayout(List<Piece> pieces, List<Piece> later, Map<ColonyAnchor, BlockPos> anchors) {
+public record ColonyLayout(
+        List<Piece> pieces,
+        List<Piece> later,
+        Map<ColonyAnchor, BlockPos> anchors,
+        Map<ColonyAnchor, Direction> facings) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
     public static final Identifier HOST_HANDS =
@@ -60,12 +67,20 @@ public record ColonyLayout(List<Piece> pieces, List<Piece> later, Map<ColonyAnch
         }
     }
 
-    private static final Codec<ColonyLayout> CODEC = RecordCodecBuilder.<ColonyLayout>create(instance -> instance.group(
+    /**
+     * The layout file's codec. Its decode throws {@link IllegalArgumentException} for a layout that lacks an anchor or
+     * faces a terminal up or down.
+     */
+    public static final Codec<ColonyLayout> CODEC = RecordCodecBuilder.<ColonyLayout>create(instance -> instance.group(
                     Piece.CODEC.listOf().fieldOf("pieces").forGetter(ColonyLayout::pieces),
                     Piece.CODEC.listOf().fieldOf("later").forGetter(ColonyLayout::later),
                     Codec.unboundedMap(ColonyAnchor.CODEC, BlockPos.CODEC)
                             .fieldOf("anchors")
-                            .forGetter(ColonyLayout::anchors))
+                            .forGetter(ColonyLayout::anchors),
+                    // Optional, so a data pack's layout from before #1435 still reads: its terminals face south.
+                    Codec.unboundedMap(ColonyAnchor.CODEC, Direction.CODEC)
+                            .optionalFieldOf("facings", Map.of())
+                            .forGetter(ColonyLayout::facings))
             .apply(instance, ColonyLayout::new));
 
     public ColonyLayout {
@@ -75,9 +90,23 @@ public record ColonyLayout(List<Piece> pieces, List<Piece> later, Map<ColonyAnch
             throw new IllegalArgumentException(
                     "the colony's layout names the anchors " + sorted.keySet() + ", not every anchor");
         }
+        facings.forEach((anchor, facing) -> {
+            if (!facing.getAxis().isHorizontal()) {
+                throw new IllegalArgumentException(
+                        "the colony's layout faces " + anchor.getSerializedName() + " " + facing + ", not a side");
+            }
+        });
         pieces = List.copyOf(pieces);
         later = List.copyOf(later);
         anchors = Map.copyOf(sorted);
+        facings = Map.copyOf(facings);
+    }
+
+    /**
+     * Which way the terminal at {@code anchor} faces: the layout's, or south, toward the square, when it names none.
+     */
+    public Direction facing(ColonyAnchor anchor) {
+        return facings.getOrDefault(anchor, Direction.SOUTH);
     }
 
     /**
@@ -87,11 +116,15 @@ public record ColonyLayout(List<Piece> pieces, List<Piece> later, Map<ColonyAnch
      */
     public static ColonyLayout read(MinecraftServer server) {
         try (Reader reader = server.getResourceManager().getResourceOrThrow(ID).openAsReader()) {
-            return CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader))
-                    .getOrThrow(message -> new IllegalStateException("the colony's layout " + ID + ": " + message));
+            return decode(JsonParser.parseReader(reader));
         } catch (IOException e) {
             throw new UncheckedIOException("the colony's layout " + ID + " cannot be read", e);
         }
+    }
+
+    private static ColonyLayout decode(JsonElement json) {
+        return CODEC.parse(JsonOps.INSTANCE, json)
+                .getOrThrow(message -> new IllegalStateException("the colony's layout " + ID + ": " + message));
     }
 
     /** Every anchor's position when the pad's centre is at {@code centre}. */

@@ -83,12 +83,12 @@ public class CraftedPartsScenario extends EvidenceScenario {
     /** The Bronzium a dig left in the pod's cargo: the lights unit takes one. */
     private static final int ORE_IN_CARGO = 3;
     /**
-     * The colony's ore processor is used from the pad south of it, with the pod parked to the west of the player
-     * (the fuel pump's side).
+     * The colony's ore processor is used from just south of it, with the pod parked on the service apron in front of
+     * it, to the west of the player (#1435): clear of the pump, the repair station and the apron's bollards.
      */
-    private static final Vec3i PLAYER_FROM_PROCESSOR = new Vec3i(0, 0, 4);
+    private static final Vec3i PLAYER_FROM_PROCESSOR = new Vec3i(0, 0, 2);
 
-    private static final Vec3i POD_FROM_PROCESSOR = new Vec3i(-3, 0, 3);
+    private static final Vec3i POD_FROM_PROCESSOR = new Vec3i(-3, 0, 1);
 
     private static final int TYPING_FRAMES = 40;
 

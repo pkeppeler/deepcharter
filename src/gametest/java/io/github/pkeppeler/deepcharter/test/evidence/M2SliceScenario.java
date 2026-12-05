@@ -133,17 +133,27 @@ public class M2SliceScenario extends EvidenceScenario {
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
 
-    /** Offsets from the pad's centre, in blocks: a Mole parked here is within the pump's, the processor's and the upgrade terminal's parking radius (8). */
+    /**
+     * Offsets from the pad's centre, in blocks: the service apron's parking spot (#1435), within the parking radius (8)
+     * of the pump, the processor, the repair station and the upgrade terminal.
+     */
     private static final double PARK_DX = -6;
 
-    private static final double PARK_DZ = -4;
-    /** A player stands here, 2.5 blocks south of the terminals' row, to use one. */
+    private static final double PARK_DZ = -6;
+    /** A player stands here, 2.5 blocks south of the upgrade terminal, to use a terminal. */
     private static final double VIEW_DZ = -5.5;
+    /** A player stands here, in the apron's mouth beside the parked Mole, to use the repair station. */
+    private static final double STATION_VIEW_DX = -9.5;
+
+    private static final double STATION_VIEW_DZ = -6.5;
     /**
-     * The Mole bores under the park and crosses back up through it, and the breach carves a pocket round the crossing that reaches 2
-     * blocks each way: x -8 to -3 and z -6 to -1. The processor is used from beside that pocket, not from inside it.
+     * A player stands here to use the ore processor, which faces west onto the apron (#1435): on the apron in front of
+     * its face, north of the parked Mole's box (z -6.95 to -5.05) and south of the pump's row, so the processor's
+     * screen is in view.
      */
-    private static final double PROCESSOR_VIEW_DX = -2.5;
+    private static final double PROCESSOR_VIEW_DX = -6.0;
+
+    private static final double PROCESSOR_VIEW_DZ = -7.5;
 
     /** The real drill bores this far down before the rest of the way to the floor of the world is skipped. */
     private static final int BORE_SHOWN_BLOCKS = 14;
@@ -657,7 +667,7 @@ public class M2SliceScenario extends EvidenceScenario {
         private void sellOre() {
             say("7. Handbook chapter 5. The ore the drill brought up is sold at the real ore processor.");
             BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
-            stand(pad(PROCESSOR_VIEW_DX, VIEW_DZ), Vec3.atCenterOf(processor));
+            stand(pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ), Vec3.atCenterOf(processor));
             ctx.waitTicks(30);
             snap(2);
             still("21a-at-the-processor");
@@ -1140,11 +1150,11 @@ public class M2SliceScenario extends EvidenceScenario {
                 if (tower.hull() >= tower.maxHull()) {
                     throw new AssertionError("the Mole should have lost hull on the crust, it has " + tower.hull());
                 }
-                Vec3 beside = pad(6.5, -3.5);
+                Vec3 beside = pad(PARK_DX, PARK_DZ);
                 tower.teleportTo(server.overworld(), beside.x, beside.y, beside.z, Set.of(), 0f, 0f, true);
                 return null;
             });
-            openTerminal(pad(4, VIEW_DZ), station, RepairStationScreen.class);
+            openTerminal(pad(STATION_VIEW_DX, STATION_VIEW_DZ), station, RepairStationScreen.class);
             snap(HOLD_FRAMES);
             still("42-repair-station");
             click("REPAIR ALL");
@@ -1217,7 +1227,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 return null;
             });
             BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
-            Vec3 viewpoint = pad(PROCESSOR_VIEW_DX, VIEW_DZ);
+            Vec3 viewpoint = pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ);
             stand(viewpoint, Vec3.atCenterOf(processor));
             ctx.waitTicks(30);
             useKey();
@@ -1355,7 +1365,13 @@ public class M2SliceScenario extends EvidenceScenario {
         private void repairTerminal(
                 TerminalType type, ColonyAnchor anchor, Class<? extends Screen> online, String name) {
             BlockPos pos = TestColony.anchor(site.colony(), anchor);
-            openTerminal(new Vec3(pos.getX() + 0.5, site.pad().y, pos.getZ() + 2.5), pos, RepairScreen.class);
+            // Two blocks out from the side the terminal faces, its screen in view (the apron's three face it, #1435).
+            Direction facing = onServer(
+                    server -> server.overworld().getBlockState(pos).getValue(BlockStateProperties.HORIZONTAL_FACING));
+            openTerminal(
+                    Vec3.atBottomCenterOf(pos).add(facing.getStepX() * 2, 0, facing.getStepZ() * 2),
+                    pos,
+                    RepairScreen.class);
             snap(HOLD_FRAMES);
             insertParts(type.parts());
             ClientWait.screen(ctx, online);
