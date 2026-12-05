@@ -99,7 +99,7 @@ public final class SeatedTerminals {
      * The terminals in reach of {@code player} among the block entities of the loaded chunks under {@code around}. A
      * terminal's block entity sits in its lower half, so each terminal is found once.
      */
-    private static List<BlockPos> inReach(ServerPlayer player, AABB around) {
+    static List<BlockPos> inReach(ServerPlayer player, AABB around) {
         ServerLevel level = player.level();
         List<BlockPos> found = new ArrayList<>();
         for (int chunkX = SectionPos.posToSectionCoord(around.minX);

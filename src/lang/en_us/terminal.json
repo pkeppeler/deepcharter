@@ -18,6 +18,12 @@
   "deepcharter.terminal.refusal.too_far": "You are too far from the terminal",
   "deepcharter.terminal.refusal.unrepaired": "The terminal is offline",
   "deepcharter.terminal.refusal.wrong_slot": "That part goes in another slot",
+  "deepcharter.terminal.short.contract_terminal": "Contract Terminal",
+  "deepcharter.terminal.short.fuel_pump": "Fuel Pump",
+  "deepcharter.terminal.short.hangar_console": "Hangar Console",
+  "deepcharter.terminal.short.ore_processor": "Ore Processor",
+  "deepcharter.terminal.short.repair_station": "Repair Station",
+  "deepcharter.terminal.short.upgrade_terminal": "Upgrade Terminal",
   "hint.deepcharter.right_click_use": "Right-click to use",
   "item.deepcharter.crusher_gear": "Crusher Gear",
   "item.deepcharter.fuel_valve": "Fuel Valve",
@@ -29,6 +35,8 @@
   "item.deepcharter.socket_array": "Socket Array",
   "item.deepcharter.upgrade_board": "Upgrade Board",
   "item.deepcharter.welding_arm": "Welding Arm",
+  "message.deepcharter.terminal.in_reach": "In reach: %s",
+  "message.deepcharter.terminal.in_reach.how": "From the seat, face a terminal and press %s with an empty hand to open it.",
   "screen.deepcharter.terminal.account": "ACCOUNT $%s",
   "screen.deepcharter.terminal.close": "CLOSE",
   "screen.deepcharter.terminal.offline": "TERMINAL OFFLINE. INSERT EVERY PART INTO ITS SLOT TO BRING IT BACK ONLINE.",
@@ -37,6 +45,6 @@
   "screen.deepcharter.terminal.pod": "%s",
   "screen.deepcharter.terminal.pod_switch": "%s  %s/%s >",
   "screen.deepcharter.terminal.pod_switch_short": "%s >",
-  "screen.deepcharter.terminal.pod_unregistered": "POD UNREGISTERED",
-  "screen.deepcharter.terminal.pod_unpainted": "POD %s"
+  "screen.deepcharter.terminal.pod_unpainted": "POD %s",
+  "screen.deepcharter.terminal.pod_unregistered": "POD UNREGISTERED"
 }

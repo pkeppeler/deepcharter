@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.SeatedTerminalPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
@@ -35,6 +36,8 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -45,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTest for #1435 and #1908: on the colony the world built, a Mole drives north off the west road into the
  * service apron, stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station
- * from the seat without moving, and backs out to the road, and never touches a block on the way in or out. Driven with
+ * from the seat without moving, is told the moment it comes to rest that all three are in reach (#1880), and backs out to the road, and never touches a block on the way in or out. Driven with
  * the pilot's keys, not flown: #1432 makes flight touchy.
  *
  * <p>The apron is not an anchor: its lane runs midway between the pump and the repair station, which face each other
@@ -58,6 +61,8 @@ public class ServiceApronTest {
     private static final double STILL = 1e-3;
     private static final float NORTH = 180f;
     private static final int EMPTY_SLOT = 8;
+    private static final String IN_REACH = "message.deepcharter.terminal.in_reach";
+    private static final String IN_REACH_HOW = "message.deepcharter.terminal.in_reach.how";
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
 
     /** A service terminal of the apron and where the colony stands it. */
@@ -76,6 +81,7 @@ public class ServiceApronTest {
     private enum Phase {
         DRIVE_IN,
         SETTLE,
+        CUED,
         BACK_OUT
     }
 
@@ -153,6 +159,11 @@ public class ServiceApronTest {
                                         new Service(TerminalTypes.FUEL_PUMP, pump),
                                         new Service(TerminalTypes.ORE_PROCESSOR, processor),
                                         new Service(TerminalTypes.REPAIR_STATION, station)));
+                        phase[0] = Phase.CUED;
+                    }
+                }
+                case CUED -> {
+                    if (cued(helper, pilot)) {
                         pilot.setInput(BACK);
                         phase[0] = Phase.BACK_OUT;
                     }
@@ -160,6 +171,11 @@ public class ServiceApronTest {
                 case BACK_OUT -> {
                     if (now.z >= street.z) {
                         pilot.releaseInput();
+                        expect(
+                                helper,
+                                told(pilot.actionBarMessages(), IN_REACH) == 1,
+                                "the pilot should be told once what is in reach, was told %s",
+                                pilot.actionBarMessages());
                         pod.ejectPassengers();
                         pod.discard();
                         helper.succeed();
@@ -228,6 +244,49 @@ public class ServiceApronTest {
             }
         });
         pilot.player().setYRot(NORTH);
+    }
+
+    /**
+     * Whether the cue of #1880 has come: the moment the Mole came to rest the action bar named the three service
+     * terminals left to right as the pilot sees them, the confirm tone played, and chat said how to open one. False
+     * until the action bar line arrives; the chat and the tone lag it by a tick.
+     */
+    private static boolean cued(GameTestHelper helper, MockPlayer pilot) {
+        List<Component> lines = pilot.actionBarMessages().stream()
+                .filter(line -> keyOf(line).equals(IN_REACH))
+                .toList();
+        if (lines.isEmpty() || told(pilot.chatMessages(), IN_REACH_HOW) == 0) {
+            return false;
+        }
+        TranslatableContents line = (TranslatableContents) lines.getFirst().getContents();
+        List<String> names = line.getArgs().length == 1 && line.getArgs()[0] instanceof Component list
+                ? list.getSiblings().stream()
+                        .map(ServiceApronTest::keyOf)
+                        .filter(key -> !key.isEmpty())
+                        .toList()
+                : List.of();
+        expect(
+                helper,
+                names.equals(List.of(
+                        "deepcharter.terminal.short.fuel_pump",
+                        "deepcharter.terminal.short.ore_processor",
+                        "deepcharter.terminal.short.repair_station")),
+                "the cue should name the pump, the processor and the repair station left to right, named %s",
+                names);
+        expect(
+                helper,
+                pilot.soundsHeard().contains(DeepSound.UI_CONFIRM.event().location()),
+                "the cue should play the confirm tone, heard %s",
+                pilot.soundsHeard());
+        return true;
+    }
+
+    private static String keyOf(Component line) {
+        return line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
+    }
+
+    private static long told(List<Component> lines, String key) {
+        return lines.stream().filter(line -> keyOf(line).equals(key)).count();
     }
 
     private static List<Opened> openedBy(MockPlayer pilot) {

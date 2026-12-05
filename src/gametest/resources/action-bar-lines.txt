@@ -188,6 +188,7 @@ message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.
 
 # Terminals: their refusals, and the lines their actions send
 deepcharter.terminal.refusal.*
+message.deepcharter.terminal.in_reach  Fuel Pump, Ore Processor, Repair Station
 deepcharter.charter.refusal.*
 deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500

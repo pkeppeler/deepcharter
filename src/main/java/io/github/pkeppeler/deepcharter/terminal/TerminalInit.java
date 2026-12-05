@@ -12,5 +12,6 @@ public final class TerminalInit {
         TerminalActivity.init();
         TerminalReadout.init();
         PodPick.init();
+        InReachCue.init();
     }
 }
