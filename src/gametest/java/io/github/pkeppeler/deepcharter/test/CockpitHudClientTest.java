@@ -361,7 +361,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
 
     /**
      * Seated with the cockpit up, the account line is drawn where and as it is on foot (#1642): the left edge, under
-     * chat's lowest line (#1919), one line of the font, the same box, so the same form. The pod's charter is founded by {@link ScannerPods#fit}.
+     * chat's lowest line (#1919), one line of the font, the same box, so the same form. The pod's charter is founded
+     * by {@link ScannerPods#fit}.
      */
     private static void expectTheAccountLineKeepsItsSpotSeated(ClientGameTestContext context) {
         ClientWait.until(
