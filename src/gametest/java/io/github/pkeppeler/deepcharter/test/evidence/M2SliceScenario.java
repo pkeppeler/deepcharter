@@ -711,14 +711,7 @@ public class M2SliceScenario extends EvidenceScenario {
             onServer(server -> {
                 ServerPlayer real = real(server);
                 PodEntity fitting = pod(server, mole.get());
-                // The unit stashed in the pack is moved to the hand for the use, and what the hand held comes back.
-                ItemStack held = real.getItemInHand(InteractionHand.MAIN_HAND);
-                real.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
-                InteractionResult used = UseEntity.on(real, fitting.level(), InteractionHand.MAIN_HAND, fitting);
-                real.setItemInHand(InteractionHand.MAIN_HAND, held);
-                if (!used.consumesAction()) {
-                    throw new AssertionError("the scanner unit should fit the Mole");
-                }
+                fitUnit(real, fitting, new ItemStack(ScannerRegistry.SCANNER_UNIT), "scanner unit");
                 // The crafted tier 1 lights too, which the tier 2 bought below is sold over (#1610).
                 PodComponents.install(
                         fitting,
@@ -1156,24 +1149,13 @@ public class M2SliceScenario extends EvidenceScenario {
             onServer(server -> {
                 ServerPlayer real = real(server);
                 PodEntity fitting = pod(server, mole.get());
-                // The unit is put in the hand for the use, and what the hand held comes back.
-                ItemStack held = real.getItemInHand(InteractionHand.MAIN_HAND);
-                real.setItemInHand(
-                        InteractionHand.MAIN_HAND, new ItemStack(PartUnits.unit(ComponentTrack.SPOIL_HOPPER)));
-                InteractionResult used = UseEntity.on(real, fitting.level(), InteractionHand.MAIN_HAND, fitting);
-                real.setItemInHand(InteractionHand.MAIN_HAND, held);
-                if (!used.consumesAction()) {
-                    throw new AssertionError("the spoil hopper unit should fit the Mole");
-                }
+                fitUnit(real, fitting, new ItemStack(PartUnits.unit(ComponentTrack.SPOIL_HOPPER)), "spoil hopper unit");
                 PodLining.modify(fitting, state -> state.withSpoil(bricks * PodLiningTuning.DEFAULT.spoilPerBrick()));
                 return null;
             });
             awaitServer(server -> directiveDone(server, "staying_safe/fit_hopper"));
             BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
-            stand(pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ), Vec3.atCenterOf(processor));
-            ctx.waitTicks(30);
-            useKey();
-            ClientWait.screen(ctx, OreProcessorScreen.class);
+            openTerminal(pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ), processor, OreProcessorScreen.class);
             OreProcessorScreen screen =
                     ctx.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
             recordUntilTyped(screen.typewriter()::done, 45);
@@ -1795,6 +1777,17 @@ public class M2SliceScenario extends EvidenceScenario {
                 }
             }
             throw new AssertionError("the main inventory is full");
+        }
+
+        /** Moves {@code unit} to the hand for the use on the pod, and what the hand held comes back. */
+        private static void fitUnit(ServerPlayer real, PodEntity pod, ItemStack unit, String what) {
+            ItemStack held = real.getItemInHand(InteractionHand.MAIN_HAND);
+            real.setItemInHand(InteractionHand.MAIN_HAND, unit);
+            InteractionResult used = UseEntity.on(real, pod.level(), InteractionHand.MAIN_HAND, pod);
+            real.setItemInHand(InteractionHand.MAIN_HAND, held);
+            if (!used.consumesAction()) {
+                throw new AssertionError("the " + what + " should fit the Mole");
+            }
         }
 
         /** Stands the real player on the overworld at {@code feet}, looking at {@code target}. */
