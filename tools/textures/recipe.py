@@ -12,6 +12,7 @@ from math import ceil, isqrt, sqrt
 from pathlib import Path
 from typing import Callable
 
+import ore_shapes
 import pngio
 from canvas import BAYER, CLEAR, Canvas, Colour, Rng, value_noise
 
@@ -909,6 +910,28 @@ def op_frames(canvas: Canvas, layer: dict, ctx: Context) -> None:
         ctx.book.draw(canvas, layer["layers"], ctx)
 
 
+def _shape_op(shape: str) -> Callable[[Canvas, dict, Context], None]:
+    """An op that draws one ore look of ore_shapes (#1685). It fails on any pixel but a vein's on the block edge, the rule every
+    ore overlay keeps (docs/design/ores.md)."""
+
+    def op(canvas: Canvas, layer: dict, ctx: Context) -> None:
+        ctx.need(layer, "seed", "variant", "ramp", "dark", "shadow")
+        ramp = ctx.ramp(layer["ramp"])
+        if len(ramp) != 6:
+            raise RecipeError(f"{ctx.where}: a {shape} ramp has 6 shades, dark to light and the glint last, got {len(ramp)}")
+        rust = ctx.colour(layer["rust"]) if "rust" in layer else ramp[1]
+        look = ore_shapes.draw(shape, ramp, layer["seed"], layer["variant"], ctx.colour(layer["dark"]),
+                               ctx.colour(layer["shadow"]), rust)
+        bad = look.edge_violations()
+        if bad:
+            raise RecipeError(f"{ctx.where}: the {shape} look puts a pixel that is not a vein on the block edge at {sorted(bad)}")
+        for (x, y), colour in look.export().items():
+            canvas.put(x, y, colour)
+
+    op.__doc__ = f"The {shape} ore look (ore_shapes.{ore_shapes.SHAPES[shape].__name__})."
+    return op
+
+
 OPS: dict[str, Callable[[Canvas, dict, Context], None]] = {
     "fill": op_fill,
     "noise": op_noise,
@@ -937,4 +960,5 @@ OPS: dict[str, Callable[[Canvas, dict, Context], None]] = {
     "frames": op_frames,
     "source": op_source,
     "trace": op_trace,
+    **{shape: _shape_op(shape) for shape in ore_shapes.SHAPES},
 }

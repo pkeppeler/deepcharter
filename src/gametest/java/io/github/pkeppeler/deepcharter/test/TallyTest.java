@@ -11,6 +11,8 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.Tallies;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.creature.TallyTuning;
+import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -159,6 +161,8 @@ public class TallyTest {
                     origin.east(podRide ? HALF - 1 : -HALF + 1).north(podRide ? 0 : 3)));
             level.addFreshEntity(pod);
             if (podRide) {
+                // A find (#1659) is not ore, and a Tally leaves it.
+                pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.CLAIM_LANTERN));
                 // The dear ore goes in first: the sample is the cheapest, not the oldest.
                 pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
@@ -172,6 +176,7 @@ public class TallyTest {
                 }
             } else {
                 holder.teleportTo(level, Vec3.atBottomCenterOf(origin.east(HALF - 1)), 90f, 0f);
+                holder.player().getInventory().add(FindRegistry.stack(Find.CLAIM_LANTERN));
                 holder.player().getInventory().add(OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
                     holder.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
@@ -210,6 +215,13 @@ public class TallyTest {
                     .filter(message -> message.getContents() instanceof TranslatableContents contents
                             && contents.getKey().equals(key))
                     .count();
+        }
+
+        /** The finds the hold or the pack holds (#1659): a Tally takes ore only. */
+        int finds() {
+            return podRide
+                    ? pod.cargo().finds().size()
+                    : holder.player().getInventory().countItem(FindRegistry.item(Find.CLAIM_LANTERN));
         }
 
         /** The dear ore the person or the bay holds: a skim never takes it. */
@@ -302,12 +314,13 @@ public class TallyTest {
                 LOGGER.info(
                         "[tally] pod: the sample was taken and the Tally gone {} ticks after the clamp",
                         goneAt[0] - clampedAt[0]);
-                if (arena.ore() != ORES - 1 || arena.dear() != 1) {
+                if (arena.ore() != ORES - 1 || arena.dear() != 1 || arena.finds() != 1) {
                     throw failure(
                             helper,
-                            "the bay holds %s cheap and %s dear ore after the skim, not %s and 1",
+                            "the bay holds %s cheap and %s dear ore and %s finds after the skim, not %s, 1 and 1",
                             arena.ore(),
                             arena.dear(),
+                            arena.finds(),
                             ORES - 1);
                 }
                 if (arena.pod.hull() != hull[0]) {
@@ -455,12 +468,13 @@ public class TallyTest {
                 LOGGER.info(
                         "[tally] foot: the sample was taken {} ticks after the clamp",
                         arena.age(helper) - clampedAt[0]);
-                if (arena.ore() != ORES - 1 || arena.dear() != 1) {
+                if (arena.ore() != ORES - 1 || arena.dear() != 1 || arena.finds() != 1) {
                     throw failure(
                             helper,
-                            "the person carries %s cheap and %s dear ore after the skim, not %s and 1",
+                            "the person carries %s cheap and %s dear ore and %s finds after the skim, not %s, 1 and 1",
                             arena.ore(),
                             arena.dear(),
+                            arena.finds(),
                             ORES - 1);
                 }
                 if (arena.holder.player().getHealth() != arena.holder.player().getMaxHealth()) {

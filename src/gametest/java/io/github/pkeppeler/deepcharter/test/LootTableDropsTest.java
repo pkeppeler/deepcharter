@@ -2,6 +2,9 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -43,9 +46,12 @@ public class LootTableDropsTest {
             Map.entry("basalt_outcrop", "basalt_outcrop"),
             Map.entry("bronzium_ore", "bronzium"),
             Map.entry("cicatrium_ore", "cicatrium"),
+            Map.entry("cobaltium_ore", "cobaltium"),
             Map.entry("einsteinium_ore", "einsteinium"),
+            Map.entry("fermium_ore", "fermium"),
             Map.entry("fungal_stalk", "fungal_stalk"),
             Map.entry("goldium_ore", "goldium"),
+            Map.entry("mendelevium_ore", "mendelevium"),
             Map.entry("great_stalk", "fungal_stalk"),
             Map.entry("great_stalk_cap", "fungal_stalk"),
             Map.entry("ironium_ore", "ironium"),
@@ -112,6 +118,9 @@ public class LootTableDropsTest {
         SINGLE_DROP.keySet().forEach(path -> covered.add("blocks/" + path));
         covered.add("blocks/salvage_crate");
         covered.add("chests/wreck_locker");
+        for (FindKind kind : FindKind.values()) {
+            covered.add("blocks/" + kind.blockId().getPath());
+        }
         if (!shipped.equals(covered)) {
             throw helper.assertionException("the mod ships loot tables %s and this test covers %s", shipped, covered);
         }
@@ -131,6 +140,33 @@ public class LootTableDropsTest {
                 }
             }
         });
+        helper.succeed();
+    }
+
+    /** #1659: a find block drops one find of its kind on every seed, and its six between them. */
+    @GameTest
+    public void aFindBlockDropsOneFindOfItsKind(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (FindKind kind : FindKind.values()) {
+            Set<String> seen = new TreeSet<>();
+            for (long seed = 1; seed <= SEEDS * 4; seed++) {
+                List<ItemStack> drops = roll(level, kind.blockId().getPath(), seed, null);
+                boolean ofKind = drops.size() == 1
+                        && drops.getFirst().getCount() == 1
+                        && FindRegistry.findOf(drops.getFirst())
+                                .map(find -> find.kind() == kind)
+                                .orElse(false);
+                if (!ofKind) {
+                    throw helper.assertionException("a %s block dropped %s on seed %d", kind, names(drops), seed);
+                }
+                seen.addAll(names(drops));
+            }
+            Set<String> six = new TreeSet<>();
+            Find.of(kind).forEach(find -> six.add(find.itemId().toString()));
+            if (!seen.equals(six)) {
+                throw helper.assertionException("a %s block dropped only %s of %s", kind, seen, six);
+            }
+        }
         helper.succeed();
     }
 
@@ -401,6 +437,9 @@ public class LootTableDropsTest {
         ServerLevel level = helper.getLevel();
         List<String> paths = new ArrayList<>(SINGLE_DROP.keySet());
         paths.add("salvage_crate");
+        for (FindKind kind : FindKind.values()) {
+            paths.add(kind.blockId().getPath());
+        }
         for (String path : paths) {
             for (long seed = 1; seed <= 20; seed++) {
                 List<String> bare = names(roll(level, path, seed, null));

@@ -13,6 +13,8 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.Find;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -901,15 +903,23 @@ public class WreckTest {
         try {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
             pod.cargo().setAt(pod, 1, new ItemStack(Items.TORCH, 10));
+            // A find (#1659) is cargo too: salvage hands it over with the rest.
+            pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.PIT_BELL));
             wreck(pod);
             Wrecks.salvage(mock.player(), pod);
             int torches = mock.player().getInventory().countItem(Items.TORCH);
-            if (oreInInventory(mock) != 1 || torches != 10 || pod.cargo().occupied() != 0) {
+            int finds = mock.player().getInventory().countItem(FindRegistry.item(Find.PIT_BELL));
+            if (oreInInventory(mock) != 1
+                    || torches != 10
+                    || finds != 1
+                    || pod.cargo().occupied() != 0) {
                 throw failure(
                         helper,
-                        "salvage takes the ore and the torches: %d ore and %d torches held, %d slots left",
+                        "salvage takes the ore, the torches and the find: %d ore, %d torches and %d finds held, %d"
+                                + " slots left",
                         oreInInventory(mock),
                         torches,
+                        finds,
                         pod.cargo().occupied());
             }
         } catch (RuntimeException e) {
@@ -918,7 +928,7 @@ public class WreckTest {
             clearFloor(helper);
             throw e;
         }
-        afterReports(helper, pod, List.of(mock), () -> expectSalvaged(helper, mock, 2));
+        afterReports(helper, pod, List.of(mock), () -> expectSalvaged(helper, mock, 3));
     }
 
     @GameTest

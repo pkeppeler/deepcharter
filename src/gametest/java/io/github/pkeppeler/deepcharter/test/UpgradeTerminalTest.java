@@ -1231,10 +1231,13 @@ public class UpgradeTerminalTest {
 
     private static void clean(GameTestHelper helper, Scene scene) {
         scene.pod().discard();
+        // Only the parts, as drops() counts them: the box reaches the tests beside this one, and taking their items
+        // fails them (#1889).
         helper.getLevel()
                 .getEntitiesOfClass(
                         ItemEntity.class,
-                        new AABB(Vec3.atCenterOf(scene.terminal()), Vec3.atCenterOf(scene.terminal())).inflate(60))
+                        new AABB(Vec3.atCenterOf(scene.terminal()), Vec3.atCenterOf(scene.terminal())).inflate(60),
+                        item -> ComponentItems.labelOf(item.getItem()).isPresent())
                 .forEach(ItemEntity::discard);
         scene.mock().leave();
     }

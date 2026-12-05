@@ -11,8 +11,11 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -26,6 +29,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -44,10 +48,13 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -519,6 +526,96 @@ public class PodDrillTest {
             throw failure(helper, "crust must drill slower than stone");
         }
         helper.succeed();
+    }
+
+    /** A drilling room with a find of claim-era tools under the pod's footprint. */
+    private static void roomWithClaimToolsFind(ServerLevel level, int x, int floor) {
+        room(level, x, floor, 4);
+        level.setBlock(
+                new BlockPos(x, floor - 1, Z),
+                FindBlocks.of(FindKind.CLAIM_TOOLS).defaultBlockState(),
+                3);
+    }
+
+    /** #1659: a drilled find rides home in the hold, one of its kind's six, weighing what its kind does. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDrilledFindGoesToTheHold(GameTestHelper helper) {
+        int x = 3424;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        roomWithClaimToolsFind(level, x, floor);
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-find", SPRINT);
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
+                return;
+            }
+            rig.pilot.releaseInput();
+            List<ItemStack> finds = pod.cargo().finds();
+            if (finds.size() != 1
+                    || FindRegistry.findOf(finds.getFirst())
+                            .map(find -> find.kind() != FindKind.CLAIM_TOOLS)
+                            .orElse(true)) {
+                throw failure(helper, "the hold should hold one find of claim-era tools, it holds %s", finds);
+            }
+            float mass = OreEncumbrance.massOf(finds.getFirst());
+            if (Math.abs(mass - FindKind.CLAIM_TOOLS.mass()) > 1e-4f) {
+                throw failure(helper, "the find weighs %s, its kind %s", mass, FindKind.CLAIM_TOOLS.mass());
+            }
+            pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Ticks a line the server sends takes to reach a mock pilot, and some. */
+    private static final int TOLD_TICKS = 20;
+
+    /** #1659: a full hold loses a drilled find, as it does an ore, and the pilot is told which find was lost. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFullHoldLosesADrilledFindAndTellsThePilot(GameTestHelper helper) {
+        int x = 3464;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        roomWithClaimToolsFind(level, x, floor);
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-find-full", SPRINT, pod -> {
+            // Weightless gear fills every slot, so the pod still drills.
+            for (int slot = 0; slot < PodStats.of(pod).cargoSlots(); slot++) {
+                pod.cargo().setAt(pod, slot, new ItemStack(Items.TORCH));
+            }
+        });
+        long[] boredAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (boredAt[0] < 0) {
+                if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
+                    return;
+                }
+                boredAt[0] = helper.getTick();
+                rig.pilot.releaseInput();
+                if (!pod.cargo().finds().isEmpty()) {
+                    throw failure(
+                            helper, "a full hold took a find: %s", pod.cargo().finds());
+                }
+            }
+            boolean told = rig.pilot.actionBarMessages().stream()
+                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("deepcharter.find.lost_hold_full"));
+            if (!told) {
+                // The line reaches the mock pilot's connection a few ticks after the bore.
+                if (helper.getTick() - boredAt[0] < TOLD_TICKS) {
+                    return;
+                }
+                throw failure(helper, "the pilot was not told the find was lost: %s", rig.pilot.actionBarMessages());
+            }
+            pod.discard();
+            helper.succeed();
+        });
     }
 
     @GameTest(maxTicks = MAX_TICKS)

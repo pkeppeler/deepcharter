@@ -142,7 +142,7 @@ public class OutpostClientTest implements FabricClientGameTest {
                     client -> ClientSession.screen(client, OreProcessorScreen.class)
                             .typewriter()
                             .done());
-            context.clickScreenButton("SELL ALL CARRIED ORE");
+            context.clickScreenButton("SELL ALL CARRIED CARGO");
             long afterSale = afterFill + 3L * IRONIUM_AT_OUTPOST;
             ClientWait.until(
                     context,

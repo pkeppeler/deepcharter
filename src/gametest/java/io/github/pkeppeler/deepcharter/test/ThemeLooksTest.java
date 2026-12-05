@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.test.support.Colours;
@@ -180,23 +181,30 @@ public class ThemeLooksTest {
                         0x99E040E0,
                         0xFF38F06E,
                         0xFF000000,
-                        4,
+                        // #1685: flat marks below 6 px cells, where 4 was.
+                        6,
                         0x50000000,
                         Map.of(
                                 OreType.IRONIUM,
-                                0xFFF2F2FF,
+                                0xFF7C8594,
                                 OreType.BRONZIUM,
-                                0xFFFFE4C8,
+                                0xFFC2702C,
                                 OreType.SILVERIUM,
-                                0xFFC8ECFF,
+                                0xFFB4C0D0,
                                 OreType.GOLDIUM,
-                                0xFFFFF070,
+                                0xFFFFD21E,
                                 OreType.PLATINIUM,
-                                0xFFC8FFE8,
+                                0xFFD8C0FF,
                                 OreType.EINSTEINIUM,
-                                0xFFDCCCFF,
+                                0xFF2EF0C8,
                                 OreType.CICATRIUM,
-                                0xFFFFC8E4),
+                                0xFFC8243E,
+                                OreType.COBALTIUM,
+                                0xFF4A7CFF,
+                                OreType.FERMIUM,
+                                0xFFFF58B4,
+                                OreType.MENDELEVIUM,
+                                0xFFC4FF3A),
                         5,
                         10,
                         20,
@@ -221,7 +229,17 @@ public class ThemeLooksTest {
                                 0xFF9FB0AB,
                                 0x60FFFFFF,
                                 0xFF38F06E,
-                                0xFFFF6A4A)),
+                                0xFFFF6A4A),
+                        new ScannerLook.Finds(
+                                0xA09B30FF,
+                                0xFFFFFFFF,
+                                Map.of(
+                                        FindKind.CLAIM_TOOLS,
+                                        0xFF5FBF8F,
+                                        FindKind.COLONY_RELICS,
+                                        0xFFA060C0,
+                                        FindKind.FOSSILS,
+                                        0xFFF0E6D0))),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,

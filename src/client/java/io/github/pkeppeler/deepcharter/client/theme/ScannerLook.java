@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.theme;
 
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
 import java.util.EnumMap;
@@ -53,6 +54,7 @@ import java.util.Map;
  *     The cell's mean colour does not move, so bands of rock and ore marks keep their contrast; kept small so the grain
  *     reads as texture, not as a mark; {@code 0} turns it off
  * @param locator the wreck locator's panel beside the scanner (#1676)
+ * @param finds how the scanner draws a find (#1659)
  */
 public record ScannerLook(
         int cellPixels,
@@ -92,7 +94,32 @@ public record ScannerLook(
         int rulerLabelBackColor,
         int rulerPodMarkColor,
         int rockGrainLevels,
-        Locator locator) {
+        Locator locator,
+        Finds finds) {
+    /**
+     * How the scanner draws a find (#1659). A tier that glints at one draws its host rock with {@code glintTintColor}
+     * over it and a {@code glintColor} frame; a tier that names its kind draws it as an ore, framed in
+     * {@code glintColor}. In a cell under {@code oreMarkBelowPixels} a glint is a flat {@code glintColor} mark and a
+     * named find a flat mark of its kind's colour.
+     *
+     * @param glintTintColor laid over the host rock of a find the tier does not name
+     * @param glintColor the frame of a find cell, and the flat mark of a glint in a small cell
+     * @param kindMarkColors the flat mark of each kind of find in a small cell
+     */
+    public record Finds(int glintTintColor, int glintColor, Map<FindKind, Integer> kindMarkColors) {
+        public Finds {
+            kindMarkColors = Map.copyOf(kindMarkColors);
+        }
+
+        static Finds of(ThemeData d) {
+            Map<FindKind, Integer> marks = new EnumMap<>(FindKind.class);
+            for (FindKind kind : FindKind.values()) {
+                marks.put(kind, d.color(kind.blockId().getPath() + "MarkColor"));
+            }
+            return new Finds(d.color("findGlintTintColor"), d.color("findGlintColor"), marks);
+        }
+    }
+
     /**
      * The wreck locator's panel (#1676): a title tab that names its key and, open, a dial and two lines under it.
      * Lengths are GUI pixels.
@@ -179,7 +206,7 @@ public record ScannerLook(
                 d.color("gasTintColor"),
                 d.color("podColor"),
                 d.color("frameColor"),
-                d.integer("oreMarkBelowPixels", 4),
+                d.integer("oreMarkBelowPixels", 6),
                 d.color("smallRockShadeColor"),
                 marks,
                 d.integer("rulerTickBlocks", 1),
@@ -193,6 +220,7 @@ public record ScannerLook(
                 d.color("rulerLabelBackColor"),
                 d.color("rulerPodMarkColor"),
                 d.integer("rockGrainLevels", 0, 32),
-                Locator.of(d));
+                Locator.of(d),
+                Finds.of(d));
     }
 }

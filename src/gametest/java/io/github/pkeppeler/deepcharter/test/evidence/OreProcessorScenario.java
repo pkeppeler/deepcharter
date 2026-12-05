@@ -89,7 +89,7 @@ public class OreProcessorScenario extends EvidenceScenario {
             screenshot(context, "processor-after-cargo-sale");
 
             long total = cargo + OreType.IRONIUM.value() + OreType.SILVERIUM.value();
-            context.clickScreenButton("SELL ALL CARRIED ORE");
+            context.clickScreenButton("SELL ALL CARRIED CARGO");
             ClientWait.until(
                     context,
                     "an account line ending $" + total,

@@ -36,7 +36,10 @@ public class OrePriceTooltipTest {
             OreType.GOLDIUM, List.of("250", "200"),
             OreType.PLATINIUM, List.of("750", "600"),
             OreType.EINSTEINIUM, List.of("2,000", "1,600"),
-            OreType.CICATRIUM, List.of("2,500", "2,000"));
+            OreType.CICATRIUM, List.of("2,500", "2,000"),
+            OreType.COBALTIUM, List.of("1,200", "960"),
+            OreType.FERMIUM, List.of("3,200", "2,560"),
+            OreType.MENDELEVIUM, List.of("5,000", "4,000"));
 
     /** The figures {@code stack}'s price line shows; fails when it has none or it is not the price line. */
     static List<String> shownPrices(GameTestHelper helper, ItemStack stack) {
@@ -56,10 +59,11 @@ public class OrePriceTooltipTest {
 
     /**
      * #1445: the processor lists the ores by price, dearest first, and the order is read from the values, so a price
-     * change keeps it right. Every ore is in it once, and Cicatrium, the user's pick for the most valuable, leads.
+     * change keeps it right. Every ore is in it once. Cicatrium, the user's pick for the most valuable, leads the ores
+     * of layers 1 and 2; layer 3's Fermium and Mendelevium (#1685) sell for more.
      */
     @GameTest
-    public void theOresByPriceRunFromTheDearestAndCicatriumLeads(GameTestHelper helper) {
+    public void theOresByPriceRunFromTheDearestAndCicatriumLeadsTheUpperLayers(GameTestHelper helper) {
         List<OreType> byPrice = OreType.byPrice();
         if (byPrice.size() != OreType.values().length || !byPrice.containsAll(Arrays.asList(OreType.values()))) {
             throw failure(helper, "the price order %s must hold every ore once", byPrice);
@@ -74,7 +78,11 @@ public class OrePriceTooltipTest {
                         byPrice);
             }
         }
-        expect(helper, byPrice.getFirst() == OreType.CICATRIUM, "Cicatrium is the most valuable ore, got %s", byPrice);
+        expect(
+                helper,
+                byPrice.subList(0, 3).equals(List.of(OreType.MENDELEVIUM, OreType.FERMIUM, OreType.CICATRIUM)),
+                "Mendelevium, Fermium and then Cicatrium are the dearest ores, got %s",
+                byPrice);
         expect(
                 helper,
                 OreType.CICATRIUM.value() > OreType.EINSTEINIUM.value(),

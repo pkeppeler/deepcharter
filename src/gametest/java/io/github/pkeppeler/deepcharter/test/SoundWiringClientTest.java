@@ -366,7 +366,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     heard,
                     "music.terminal and ui.typewriter on opening the terminal",
                     client -> heard.count("music.terminal") == 1 && heard.count("ui.typewriter") > 0);
-            context.clickScreenButton("SELL ALL CARRIED ORE");
+            context.clickScreenButton("SELL ALL CARRIED CARGO");
             await(context, heard, "ui.sale", client -> heard.count("ui.sale") > 0);
             require(heard.count("ui.error") == 0, "a sale that works is not an error");
             context.runOnClient(client -> ClientPlayNetworking.send(

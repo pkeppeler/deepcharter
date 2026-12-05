@@ -93,15 +93,23 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             .toUpperCase(Locale.ROOT))
                     .toList();
             require(prices.size() == names.size(), "the screen prices every ore, got " + prices);
+            // #1685: at the default window the whole ladder is listed beside the buttons, and every label, price and
+            // the heading fit. The day the list outgrows the column, PRICES takes its place (mechanics.md).
+            require(
+                    context.computeOnClient(client -> screen.pricesInline() && screen.layoutFits()),
+                    "the price list of " + prices.size()
+                            + " ores no longer fits beside the buttons at the default window");
+            fitsAtEveryWindow(context, screen);
             for (int i = 0; i < names.size(); i++) {
                 require(
                         prices.get(i).startsWith(names.get(i) + " "),
                         "price line " + i + " is " + names.get(i) + ", got " + prices);
             }
-            require(prices.getFirst().startsWith("CICATRIUM "), "Cicatrium heads the price list, got " + prices);
+            // #1685: layer 3's Mendelevium heads the list; Cicatrium leads the ores of layers 1 and 2.
+            require(prices.getFirst().startsWith("MENDELEVIUM "), "Mendelevium heads the price list, got " + prices);
             // The column writes a price as the ore's tooltip does, thousands separator and all.
             String cicatrium = "CICATRIUM  $" + OrePriceTooltip.dollars(OreType.CICATRIUM.value());
-            require(prices.getFirst().equals(cicatrium), "the price line reads '" + cicatrium + "', got " + prices);
+            require(prices.contains(cicatrium), "a price line reads '" + cicatrium + "', got " + prices);
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
             context.clickScreenButton("SELL ALL POD CARGO");
@@ -120,7 +128,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             + context.computeOnClient(client -> OreProcessorScreen.accountLine()) + "'");
 
             long carried = (long) OreType.IRONIUM.value() + OreType.SILVERIUM.value();
-            context.clickScreenButton("SELL ALL CARRIED ORE");
+            context.clickScreenButton("SELL ALL CARRIED CARGO");
             ClientWait.until(
                     context,
                     "the hud showing the carried ore added",
@@ -507,7 +515,9 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         .countItem(OreRegistry.item(OreType.BRONZIUM)));
     }
 
-    /** An entry of the crowded list: the Morale Initiative with {@code n} rounds done, so each row reads differently. */
+    /**
+     * An entry of the crowded list: the Morale Initiative with {@code n} rounds done, so each row reads differently.
+     */
     private static WorkOrdersView.Entry entry(int rounds) {
         return new WorkOrdersView.Entry(WorkOrder.MORALE_INITIATIVE, rounds, rounds);
     }
@@ -585,7 +595,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                 .bottom();
     }
 
-    /** The player founds a charter, carries two ores, and has a repaired processor and a pod with two ores in its bay beside them. */
+    /**
+     * The player founds a charter, carries two ores, and has a repaired processor and a pod with two ores in its bay
+     * beside them.
+     */
     private static BlockPos setUp(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         require(Charters.found(server, player.getUUID(), CHARTER).isEmpty(), "founding should succeed");
@@ -609,7 +622,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
         return processor;
     }
 
-    /** The pod {@link #setUp} parked beside the processor: the colony's wreck is another pod in the same level, so the first one found is not it. */
+    /**
+     * The pod {@link #setUp} parked beside the processor: the colony's wreck is another pod in the same level, so the
+     * first one found is not it.
+     */
     private static PodEntity parkedPod(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         return server.overworld()
@@ -624,5 +640,44 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     private static String hud(Minecraft client) {
         // The amounts, not their grouping (AccountHud pins "$12,345"), are what this test checks.
         return AccountHud.text().map(text -> text.getString().replace(",", "")).orElse("");
+    }
+
+    /**
+     * #1685, #1885: the sheet also fits at GUI scale 4 and at the smallest GUI the game supports (320 x 240, a 640 x
+     * 480 window at scale 2): every label inside its button, the prices inside the right column or, where they do not
+     * fit, PRICES and a sheet of their own. A still of each for the PR; then the default window comes back.
+     */
+    private static void fitsAtEveryWindow(ClientGameTestContext context, OreProcessorScreen screen) {
+        int scale = context.computeOnClient(client -> client.options.guiScale().get());
+        try {
+            for (int[] size : new int[][] {{1708, 960, 4}, {640, 480, 2}}) {
+                context.getInput().resizeWindow(size[0], size[1]);
+                context.runOnClient(client -> client.options.guiScale().set(size[2]));
+                // The Directive toasts of the repairs would cover the left column in the still.
+                context.runOnClient(client -> client.gui.toastManager().clear());
+                context.waitTicks(5);
+                String window = size[0] + "x" + size[1] + " GUI scale " + size[2];
+                require(context.computeOnClient(client -> screen.layoutFits()), "the sheet does not fit at " + window);
+                context.takeScreenshot("processor-%dx%d-gui%d".formatted(size[0], size[1], size[2]));
+                boolean inline = context.computeOnClient(client -> screen.pricesInline());
+                // The smallest GUI cannot hold the list beside the work orders, so the sheet path is always run there.
+                require(size[2] != 2 || !inline, "the price list should go to its own sheet at " + window);
+                if (!inline) {
+                    context.clickScreenButton("PRICES");
+                    require(
+                            context.computeOnClient(client -> screen.showingPrices()),
+                            "PRICES opens the price sheet at " + window);
+                    require(
+                            context.computeOnClient(client -> screen.priceSheetFits()),
+                            "every price row on the sheet should lie inside the width and above BACK at " + window);
+                    context.takeScreenshot("processor-%dx%d-gui%d-prices".formatted(size[0], size[1], size[2]));
+                    context.clickScreenButton("BACK");
+                }
+            }
+        } finally {
+            context.getInput().resizeWindow(854, 480);
+            context.runOnClient(client -> client.options.guiScale().set(scale));
+            context.waitTicks(5);
+        }
     }
 }

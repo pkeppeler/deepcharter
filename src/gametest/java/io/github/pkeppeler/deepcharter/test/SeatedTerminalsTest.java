@@ -70,7 +70,13 @@ public class SeatedTerminalsTest {
             TerminalTypes.ORE_PROCESSOR,
             TerminalTypes.UPGRADE_TERMINAL,
             TerminalTypes.REPAIR_STATION);
-    /** Where the pod parks, in the test's own coordinates: the middle of its 13 by 13 floor. */
+    /**
+     * Every case's structure: a 14 by 14 stone floor with 6 rows of air above it, so a terminal stands past the pod's
+     * on-foot reach with no barrier wall between them. The runner clears all of it, unlike blocks set past an 8 by 8
+     * structure (#1889).
+     */
+    private static final String GROUND = "deepcharter-test:seated_terminals_ground";
+    /** Where the pod parks, in the test's own coordinates: the middle of its floor. */
     private static final Vec3 PARKED = new Vec3(6.5, 1, 6.5);
 
     private static final AtomicInteger NAMES = new AtomicInteger();
@@ -101,30 +107,6 @@ public class SeatedTerminalsTest {
             type.parts().forEach(part -> fresh.insert(type, part));
         }
         WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, fresh, body);
-    }
-
-    private static void floor(GameTestHelper helper) {
-        for (int x = 0; x <= 13; x++) {
-            for (int z = 0; z <= 13; z++) {
-                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
-            }
-        }
-    }
-
-    /**
-     * The floor, with everything above it cleared to air: the barrier walls the test runner puts round each 8 by 8
-     * test would stand between the pod and a terminal past them, and the seated pick needs a clear line. Only for a
-     * case in a batch of its own, as the cleared ground reaches past the test's own walls.
-     */
-    private static void openGround(GameTestHelper helper) {
-        floor(helper);
-        for (int x = 0; x <= 13; x++) {
-            for (int y = 1; y <= 6; y++) {
-                for (int z = 0; z <= 13; z++) {
-                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
-                }
-            }
-        }
     }
 
     /** Places a whole terminal (both halves) of {@code type} at {@code relative} and returns its lower half. */
@@ -237,9 +219,8 @@ public class SeatedTerminalsTest {
      * menu holds while the pod is in reach and closes leaving the pilot seated. Caught: a seat request that opens
      * nothing, a reach that stays measured from the eyes, a pick that ignores the look, and a close that dismounts.
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_open")
+    @GameTest(environment = "deepcharter-test:seated_terminals_open", structure = GROUND)
     public void aSeatedPilotOpensTheTerminalTheyFaceInReach(GameTestHelper helper) {
-        openGround(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(12, 1, 7));
         BlockPos processor = terminal(helper, TerminalTypes.ORE_PROCESSOR, new BlockPos(1, 1, 6));
         BlockPos station = terminal(helper, TerminalTypes.REPAIR_STATION, new BlockPos(6, 1, 1));
@@ -302,9 +283,8 @@ public class SeatedTerminalsTest {
      * A terminal just past the pod's reach is refused with a line and opens nothing; the pod a hair nearer opens it.
      * Caught: a reach of more than {@link TerminalTuning#maxDistance()} from the box, and a silent refusal.
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_none")
+    @GameTest(environment = "deepcharter-test:seated_terminals_none", structure = GROUND)
     public void nothingInReachIsRefusedWithALine(GameTestHelper helper) {
-        openGround(helper);
         // The pump's middle is 13.5 east, 0.05 past reach of the Mole's east face at 7.45.
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(13, 1, 6));
         MockPlayer pilot = charterMember(helper, "far");
@@ -342,9 +322,8 @@ public class SeatedTerminalsTest {
      * A pilot on no charter is refused from the seat as they are on foot. Caught: a seat path that skips the charter
      * check.
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_outsider")
+    @GameTest(environment = "deepcharter-test:seated_terminals_outsider", structure = GROUND)
     public void aPilotOnNoCharterIsRefusedAsOnFoot(GameTestHelper helper) {
-        openGround(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(10, 1, 6));
         MockPlayer pilot = outsider(helper, "outsider");
         PodEntity pod = pod(helper);
@@ -388,9 +367,8 @@ public class SeatedTerminalsTest {
      * reach of the Mole's box and within the parking radius of the pod. From that one spot all three open, each when
      * faced, and each counts the pod as parked. Caught: a pick by distance alone (only the nearest would ever open).
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_apron")
+    @GameTest(environment = "deepcharter-test:seated_terminals_apron", structure = GROUND)
     public void theApronOpensAllThreeServiceTerminalsFromOneSpot(GameTestHelper helper) {
-        openGround(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(11, 1, 6));
         BlockPos processor = terminal(helper, TerminalTypes.ORE_PROCESSOR, new BlockPos(6, 1, 2));
         BlockPos station = terminal(helper, TerminalTypes.REPAIR_STATION, new BlockPos(2, 1, 6));
@@ -420,9 +398,8 @@ public class SeatedTerminalsTest {
      * From the seat, past on-foot reach, the pilot fills the tank at the pump and sells the cargo at the processor,
      * through the action payload a screen sends. Caught: actions that still measure reach from the eyes.
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_actions")
+    @GameTest(environment = "deepcharter-test:seated_terminals_actions", structure = GROUND)
     public void aSeatedPilotRefuelsAndSells(GameTestHelper helper) {
-        openGround(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(12, 1, 7));
         BlockPos processor = terminal(helper, TerminalTypes.ORE_PROCESSOR, new BlockPos(0, 1, 5));
         MockPlayer pilot = charterMember(helper, "trader");
@@ -478,9 +455,8 @@ public class SeatedTerminalsTest {
      * it out, even with a pod standing between the player and the terminal. Caught: a reach measured from a nearby
      * pod, or from the eyes of a seated player only.
      */
-    @GameTest
+    @GameTest(structure = GROUND)
     public void onFootReachIsUnchanged(GameTestHelper helper) {
-        floor(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(12, 1, 6));
         MockPlayer walker = charterMember(helper, "walker");
         PodEntity pod = pod(helper);
@@ -509,9 +485,8 @@ public class SeatedTerminalsTest {
      * The navigator in a Prospector's second seat opens a terminal from the seat as the pilot does. Caught: a seat
      * request served only for the pod's controlling passenger.
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_navigator")
+    @GameTest(environment = "deepcharter-test:seated_terminals_navigator", structure = GROUND)
     public void aProspectorNavigatorOpensATerminal(GameTestHelper helper) {
-        openGround(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(12, 1, 6));
         MockPlayer pilot = charterMember(helper, "prospector-pilot");
         MockPlayer navigator = charterMember(helper, "navigator");
@@ -536,9 +511,8 @@ public class SeatedTerminalsTest {
      * A seat request from a player on foot, or riding something that is not a pod, is ignored: no terminal, no
      * refusal, no line, though a terminal stands within on-foot reach. Caught: a payload trusted without a seat.
      */
-    @GameTest
+    @GameTest(structure = GROUND)
     public void aSeatRequestNotFromAPodIsIgnored(GameTestHelper helper) {
-        floor(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(8, 1, 6));
         MockPlayer walker = charterMember(helper, "forger");
         Entity boat = helper.spawn(EntityTypes.OAK_BOAT, PARKED);
@@ -595,9 +569,8 @@ public class SeatedTerminalsTest {
      * handbook in the main hand: a held item in either hand, the off hand's own use, a crouch, another pod, or a
      * player on foot keep the use they had. Caught: a check that drops any one of those.
      */
-    @GameTest
+    @GameTest(structure = GROUND)
     public void onlyAnEmptyHandUseOfYourOwnPodAsksForATerminal(GameTestHelper helper) {
-        floor(helper);
         MockPlayer pilot = charterMember(helper, "hands");
         PodEntity pod = pod(helper);
         PodEntity other = helper.spawn(PodRegistry.POD, PARKED.add(4, 0, 0));
@@ -656,9 +629,8 @@ public class SeatedTerminalsTest {
      * client does not ask for a terminal, so the off hand's use reaches the pod. Caught: a predicate that ignores
      * the off hand.
      */
-    @GameTest
+    @GameTest(structure = GROUND)
     public void offHandFuelStillRefuelsFromTheSeat(GameTestHelper helper) {
-        floor(helper);
         MockPlayer pilot = charterMember(helper, "stoker");
         PodEntity pod = pod(helper);
         try {
@@ -689,9 +661,8 @@ public class SeatedTerminalsTest {
      * not reach it: the pump would not serve it as parked. A nudge nearer makes it both parked and in reach. Caught:
      * a seated reach measured from the box alone.
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_corner")
+    @GameTest(environment = "deepcharter-test:seated_terminals_corner", structure = GROUND)
     public void aProspectorCornerPastParkingDoesNotReach(GameTestHelper helper) {
-        openGround(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(12, 1, 12));
         MockPlayer pilot = charterMember(helper, "corner");
         // 5.67 blocks short of the pump's middle on both axes: the box corner is 5.97 from it, the position 8.03.
@@ -726,9 +697,8 @@ public class SeatedTerminalsTest {
      * A terminal in reach behind a wall is not picked from the seat: a pod under the colony cannot trade through the
      * rock. Take the wall away and it opens. Caught: a pick with no line of sight.
      */
-    @GameTest(environment = "deepcharter-test:seated_terminals_wall")
+    @GameTest(environment = "deepcharter-test:seated_terminals_wall", structure = GROUND)
     public void aTerminalBehindAWallIsNotOpened(GameTestHelper helper) {
-        openGround(helper);
         BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(11, 1, 6));
         List<BlockPos> wall = new ArrayList<>();
         for (int y = 1; y <= 5; y++) {

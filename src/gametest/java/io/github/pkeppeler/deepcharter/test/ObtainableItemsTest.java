@@ -438,9 +438,15 @@ public class ObtainableItemsTest {
         for (String ore : List.of(
                 "bronzium_ore",
                 "cicatrium_ore",
+                "claim_tools_find",
+                "cobaltium_ore",
+                "colony_relics_find",
                 "einsteinium_ore",
+                "fermium_ore",
+                "fossils_find",
                 "goldium_ore",
                 "ironium_ore",
+                "mendelevium_ore",
                 "platinium_ore",
                 "silverium_ore")) {
             why.put(ore, ORE_BLOCK);

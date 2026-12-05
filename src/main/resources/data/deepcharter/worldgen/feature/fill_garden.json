@@ -4,10 +4,6 @@
   "zone": 0,
   "ores": [
     {
-      "block": "deepcharter:ironium_ore",
-      "chance": 0.01
-    },
-    {
       "block": "deepcharter:bronzium_ore",
       "chance": 0.012
     },
@@ -24,12 +20,20 @@
       "chance": 0.002375
     },
     {
+      "block": "deepcharter:cobaltium_ore",
+      "chance": 0.0009437
+    },
+    {
       "block": "deepcharter:einsteinium_ore",
       "chance": 0.000375
     },
     {
       "block": "deepcharter:cicatrium_ore",
       "chance": 0.0008
+    },
+    {
+      "block": "deepcharter:fossils_find",
+      "chance": 0.00104
     }
   ],
   "hazards": [

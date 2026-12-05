@@ -183,6 +183,14 @@ _Avoid_: supply run
 A physical, heavy, non-stacking item. The pod hauls it; carrying it on foot slows you sharply.
 _Avoid_: mineral, resource
 
+**Find**:
+A rare item set in the rock away from the shaft, one kind per layer, sold at a terminal or placed in its find set.
+_Avoid_: artifact, treasure, collectible
+
+**Find set**:
+The six different finds of one layer's kind, which build one trophy at the colony when all are placed.
+_Avoid_: series
+
 **Catalyst**:
 A rare material from one specific layer, needed on top of money for every chassis and every couple of component tiers.
 _Avoid_: key item, rare ore

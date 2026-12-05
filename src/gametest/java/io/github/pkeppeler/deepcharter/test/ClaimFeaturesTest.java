@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CaveOreFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
+import io.github.pkeppeler.deepcharter.ore.FindClearance;
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.ZoneFillFeature;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
@@ -88,6 +90,28 @@ public class ClaimFeaturesTest {
         return out;
     }
 
+    /**
+     * Whether a write outside a shaft's box is its find clearance (#1659): within {@link FindClearance#BLOCKS} of the
+     * box, and a find turned back into its rock. The snapshot is the shaft's own chunk, so the write is in it.
+     */
+    private static boolean isFindCleared(BoundingBox bounds, BlockPos at, BlockState was, BlockState now) {
+        int reach = FindClearance.BLOCKS;
+        return at.getX() >= bounds.minX() - reach
+                && at.getX() <= bounds.maxX() + reach
+                && at.getZ() >= bounds.minZ() - reach
+                && at.getZ() <= bounds.maxZ() + reach
+                && at.getY() <= bounds.maxY() + reach
+                && was.is(FindRegistry.FINDS)
+                && now == OreBlock.hostRock(was);
+    }
+
+    /** The block a {@link #snapshot} of {@code chunk} holds at {@code at}. */
+    private static BlockState stateAt(ChunkAccess chunk, BlockState[] snapshot, BlockPos at) {
+        int x = at.getX() - chunk.getPos().getMinBlockX();
+        int z = at.getZ() - chunk.getPos().getMinBlockZ();
+        return snapshot[((at.getY() - LAYER.minY()) * 16 + x) * 16 + z];
+    }
+
     /** The positions whose block differs between two snapshots of {@code chunk}. */
     private static List<BlockPos> changed(ChunkAccess chunk, BlockState[] before, BlockState[] after) {
         List<BlockPos> out = new ArrayList<>();
@@ -146,13 +170,16 @@ public class ClaimFeaturesTest {
                 continue;
             }
             placed++;
-            for (BlockPos at : changed(chunk, before, snapshot(chunk))) {
+            BlockState[] after = snapshot(chunk);
+            for (BlockPos at : changed(chunk, before, after)) {
                 boolean inside = at.getX() >= bounds.minX()
                         && at.getX() <= bounds.maxX()
                         && at.getZ() >= bounds.minZ()
                         && at.getZ() <= bounds.maxZ()
                         && at.getY() <= bounds.maxY();
-                if (!inside && strays.size() < 8) {
+                if (!inside
+                        && !isFindCleared(bounds, at, stateAt(chunk, before, at), stateAt(chunk, after, at))
+                        && strays.size() < 8) {
                     strays.add(at.toShortString() + " outside " + bounds);
                 }
             }
@@ -187,7 +214,9 @@ public class ClaimFeaturesTest {
         String[] fills = {"fill_topsoil_claims", "fill_stone_benches", "fill_deep_claim"};
         for (int zone = 0; zone < Zones.COUNT; zone++) {
             ZoneFillFeature fill = (ZoneFillFeature) feature(level, fills[zone]);
+            // The fill's ores, not its finds (#1659): a find is one block the fill places, never part of a seam.
             Map<Block, Double> chances = fill.ores().stream()
+                    .filter(entry -> FindRegistry.kindOf(entry.block()).isEmpty())
                     .collect(Collectors.toMap(ZoneFillFeature.Entry::block, ZoneFillFeature.Entry::chance));
             Map<Block, Integer> weights = seams.zones().get(zone).stream()
                     .collect(Collectors.toMap(CaveOreFeature.Weighted::ore, CaveOreFeature.Weighted::weight));

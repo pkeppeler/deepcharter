@@ -18,9 +18,19 @@ import java.util.List;
  *     the slice's plane. The bore is wider than the one-block plane, so the plane alone misses most of the lava a pod
  *     touches (PR 287); the reach is {@link #lavaSpread(Chassis)}
  * @param gasTier the lowest scanner tier that shows gas pockets; below it they read as the rock they look like
+ * @param findGlintTier the lowest scanner tier that glints at a find (#1659): "something's here"; below it a find reads
+ *     as its host rock
+ * @param findKindTier the lowest scanner tier that names a find's kind and draws it as the find it is
  * @param rescanTicks client ticks between rescans
  */
-public record ScannerTuning(List<ScanArea> areas, int lavaTier, int lavaMargin, int gasTier, int rescanTicks) {
+public record ScannerTuning(
+        List<ScanArea> areas,
+        int lavaTier,
+        int lavaMargin,
+        int gasTier,
+        int findGlintTier,
+        int findKindTier,
+        int rescanTicks) {
     // #1507: tier 1 is 13 blocks across, and each tier above takes the range the tier below it had before. Tier 4 is
     // the old tier 3 one column and row wider, so it fills the window at 1 px; tier 5 keeps the old tier 4. Measured
     // in mechanics.md.
@@ -34,10 +44,15 @@ public record ScannerTuning(List<ScanArea> areas, int lavaTier, int lavaMargin, 
             2,
             1,
             3,
+            2,
+            3,
             5);
 
     public ScannerTuning {
         areas = List.copyOf(areas);
+        if (findKindTier < findGlintTier) {
+            throw new IllegalArgumentException("a scanner names a find's kind no earlier than it glints at one");
+        }
         if (areas.size() != ComponentTrack.SCANNER.maxTier()) {
             throw new IllegalArgumentException("a scanner needs an area for each of its "
                     + ComponentTrack.SCANNER.maxTier() + " tiers, got " + areas.size());
@@ -63,5 +78,13 @@ public record ScannerTuning(List<ScanArea> areas, int lavaTier, int lavaMargin, 
 
     public boolean showsGas(int tier) {
         return tier >= gasTier;
+    }
+
+    public boolean glintsAtFinds(int tier) {
+        return tier >= findGlintTier;
+    }
+
+    public boolean namesFinds(int tier) {
+        return tier >= findKindTier;
     }
 }
