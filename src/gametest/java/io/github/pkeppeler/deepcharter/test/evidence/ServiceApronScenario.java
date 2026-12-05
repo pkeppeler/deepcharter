@@ -47,6 +47,13 @@ public class ServiceApronScenario extends EvidenceScenario {
     private static final double EYE = 1.62;
     private static final int TICKS_PER_FRAME = 2;
     private static final int HOLD_FRAMES = 20;
+    /**
+     * Frames the Mole must stand still before the parked still: past the five ticks at rest that the in-reach cue
+     * waits for, well inside the three seconds the action bar shows it.
+     */
+    private static final int SETTLED_FRAMES = 4;
+
+    private static final double STILL = 1e-3;
     /** Frames a leg of the drive may take before the scenario gives up on it. */
     private static final int LEG_FRAMES = 200;
 
@@ -148,8 +155,11 @@ public class ServiceApronScenario extends EvidenceScenario {
             context.getInput().holdKey(options -> options.keyUp);
             drive(context, singleplayer, podId, pod -> pod.getBoundingBox().minZ <= stopLineZ, "to the stop line");
             context.getInput().releaseKey(options -> options.keyUp);
-            hold(context);
+            // The still is taken as soon as the Mole has settled, while the action bar still shows the cue it gives at
+            // rest (InReachCue); after the hold it has faded.
+            settle(context, singleplayer, podId);
             screenshot(context, "apron-parked");
+            hold(context);
 
             context.getInput().holdKey(options -> options.keyDown);
             drive(context, singleplayer, podId, pod -> pod.getZ() >= street.z, "back to the west road");
@@ -174,6 +184,25 @@ public class ServiceApronScenario extends EvidenceScenario {
             }
         }
         throw new AssertionError("the Mole did not drive " + leg + " in " + LEG_FRAMES + " frames");
+    }
+
+    /** Records frames until the Mole on the server has stood still for {@link #SETTLED_FRAMES} frames. */
+    private void settle(ClientGameTestContext context, TestSingleplayerContext singleplayer, int podId) {
+        Vec3 last = Vec3.ZERO;
+        int still = 0;
+        for (int i = 0; i < LEG_FRAMES; i++) {
+            context.waitTicks(TICKS_PER_FRAME);
+            frame(context);
+            Vec3 now = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> podOnServer(server, podId).position());
+            still = now.distanceToSqr(last) < STILL * STILL ? still + 1 : 0;
+            last = now;
+            if (still >= SETTLED_FRAMES) {
+                return;
+            }
+        }
+        throw new AssertionError("the Mole did not come to rest on the apron in " + LEG_FRAMES + " frames");
     }
 
     private void hold(ClientGameTestContext context) {
