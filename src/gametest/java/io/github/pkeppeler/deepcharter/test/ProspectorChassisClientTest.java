@@ -2,12 +2,15 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -22,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,6 +60,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID mockId = two.mock().player().getUUID();
             two.server().runOnServer(server -> buildRoom(server.overworld(), two));
+            ClientWait.arrived(context, two.server());
             // The client must have the room before the players board, or the boarding reaches it before the pod does.
             ClientWait.until(
                     context,
@@ -109,12 +114,15 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                             + " pixels of lit hull bar are on screen");
 
             two.server().runOnServer(server -> two.mock().player().stopRiding());
+            // The client reads its seat from the seat list (PodSeats) the pod's own tick writes, not from the
+            // passenger list, so the passenger count alone does not mean it is the pilot yet.
             ClientWait.until(
                     context,
-                    "the pod with one passenger",
+                    "the client alone in the pod, in the pilot's seat, with a Ribbon that fits the GUI",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                            && pod.getPassengers().size() == 1);
-            context.waitTicks(2);
+                            && pod.getPassengers().size() == 1
+                            && CockpitHud.showsReadout(client),
+                    ProspectorChassisClientTest::seats);
             ScannerHudTest.HudShot pilot = ScannerHudTest.HudShot.take(context, "prospector-pilot", AREA);
             require(
                     hullBarPixels(pilot) != 0,
@@ -155,6 +163,21 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         // admits its crew only.
         ScannerPods.fit(level.getServer(), real, pod, TIER);
         return pod.getId();
+    }
+
+    /**
+     * The client's passengers, seat and synced seat list, and whether the Ribbon fits the GUI, for the seat wait's
+     * failure message: {@link CockpitHud#showsReadout} needs both the pilot's seat and a Ribbon that fits.
+     */
+    private static String seats(Minecraft client) {
+        if (!(ClientSession.player(client).getVehicle() instanceof PodEntity pod)) {
+            return "the client rides no pod: " + ClientWait.describe(client);
+        }
+        return pod.getPassengers().size() + " passengers, the client's seat "
+                + PodSeat.find(pod, ClientSession.player(client)) + ", synced seats " + pod.getAttached(PodSeats.STATE)
+                + ", the Ribbon " + (CockpitHud.seated(client).isPresent() ? "fits" : "does not fit") + " the GUI "
+                + client.getWindow().getGuiScaledWidth() + "x"
+                + client.getWindow().getGuiScaledHeight();
     }
 
     private static void fill(ServerLevel level, int yFrom, int yTo, Block block) {
