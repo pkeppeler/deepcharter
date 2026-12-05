@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterTuning;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitDecay;
@@ -70,6 +71,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
@@ -358,8 +360,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Seated with the cockpit up, the account line is drawn where it is on foot (#1642): the left edge,
-     * {@code accountY} down, one line of the font. The pod's charter is founded by {@link ScannerPods#fit}.
+     * Seated with the cockpit up, the account line is drawn where it is on foot (#1642): the left edge, under chat's
+     * lowest line (#1919), one line of the font. The pod's charter is founded by {@link ScannerPods#fit}.
      */
     private static void expectTheAccountLineKeepsItsSpotSeated(ClientGameTestContext context) {
         ClientWait.until(
@@ -372,14 +374,22 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             if (!CockpitHud.showsReadout(client, width, height)) {
                 return "the cockpit's plate is not up, so this does not test the seated HUD";
             }
-            HudKeepClear.Rect expected =
-                    AccountHud.box(client.font, AccountHud.text().orElseThrow(), height);
+            HudKeepClear.Rect onFoot = AccountHud.place(
+                            client.font,
+                            AccountHud.text().orElseThrow(),
+                            AccountHud.money(ClientCharter.view().orElseThrow().balance()),
+                            width,
+                            height,
+                            List.of(AccountHud.crosshair(width, height)))
+                    .box();
             List<HudKeepClear.Rect> drawn = HudKeepClear.rects(client, width, height).stream()
-                    .filter(rect -> rect.what().equals(expected.what()))
+                    .filter(rect -> rect.what().equals(onFoot.what()))
                     .toList();
-            return drawn.equals(List.of(expected))
+            return drawn.size() == 1
+                            && drawn.getFirst().x() == onFoot.x()
+                            && drawn.getFirst().y() == onFoot.y()
                     ? ""
-                    : "seated, the account line is drawn at " + drawn + ", not where it is on foot, " + expected;
+                    : "seated, the account line is drawn at " + drawn + ", not where it is on foot, " + onFoot;
         });
         if (!problem.isEmpty()) {
             throw new AssertionError(problem);
@@ -885,7 +895,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
 
     /**
      * On foot, the account line clears vanilla's hotbar, status rows and crosshair on every window at every GUI
-     * scale, the smallest plain-HUD GUI (854 x 480 at GUI scale 4, 213 x 120) included, where it rises above the
+     * scale, and chat on every GUI of 320 x 240 or more (#1919), the smallest plain-HUD GUI (854 x 480 at GUI scale 4, 213 x 120) included, where it rises above the
      * status rows and gives way to the balance alone rather than cross the crosshair (#1642). On a GUI 240 or more
      * high it also clears the title, subtitle, held item name and action bar.
      */
@@ -902,10 +912,25 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             Component money = Component.translatable(AccountHud.MONEY_KEY, "12,345");
             for (int[] gui : guis) {
                 HudKeepClear.Rect crosshair = AccountHud.crosshair(gui[0], gui[1]);
-                HudKeepClear.Rect box = AccountHud.box(
-                        client.font, AccountHud.fitted(client.font, line, money, gui[1], List.of(crosshair)), gui[1]);
+                HudKeepClear.Rect box = AccountHud.place(client.font, line, money, gui[0], gui[1], List.of(crosshair))
+                        .box();
                 if (box.overlaps(crosshair)) {
                     found.add(gui[0] + " x " + gui[1] + ": the account line " + box + " crosses the crosshair");
+                }
+                // Every real GUI (320 x 240 or more) has the line under chat (#1919): clear of a chat page as tall as
+                // the GUI and of the open chat's input box.
+                if (gui[0] >= 320 && gui[1] >= 240) {
+                    HudKeepClear.Rect chat = VanillaHudRows.chat(
+                            gui[1],
+                            ChatComponent.getWidth(client.options.chatWidth().get()),
+                            client.options.chatScale().get(),
+                            gui[1],
+                            9);
+                    HudKeepClear.Rect input = VanillaHudRows.chatInput(gui[0], gui[1]);
+                    if (box.overlaps(chat) || box.overlaps(input)) {
+                        found.add(gui[0] + " x " + gui[1] + ": the account line " + box + " is on chat " + chat
+                                + " or its input box " + input);
+                    }
                 }
                 for (HudKeepClear.Rect row : VanillaHudRows.rects(gui[0], gui[1])) {
                     boolean always = row.what().equals("hotbar") || row.what().equals("status rows");
@@ -1255,7 +1280,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The account line with the longest name and balance, as {@link AccountHud#fitted} draws it beside a plate of
+     * The account line with the longest name and balance, as {@link AccountHud#place} draws it beside a plate of
      * {@code plate}: at the left edge, one line, clear of the cockpit's pieces, the plate and the hotbar's slots, so a
      * name too long for the room gives way to the balance alone (#1642).
      */
@@ -1270,8 +1295,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         List<HudKeepClear.Rect> covered = new ArrayList<>(fixed);
         covered.add(plate.rect("plate"));
         covered.addAll(slots);
-        Component shown = AccountHud.fitted(font, LONGEST_ACCOUNT, LONGEST_MONEY, guiHeight, covered);
-        HudKeepClear.Rect line = AccountHud.box(font, shown, guiHeight);
+        HudKeepClear.Rect line = AccountHud.place(font, LONGEST_ACCOUNT, LONGEST_MONEY, guiWidth, guiHeight, covered)
+                .box();
         List<String> problems = new ArrayList<>();
         if (line.x() != HudLook.current().accountMargin() || line.height() != font.lineHeight) {
             problems.add(where + ": the account line is not one line at the left edge: " + line);
@@ -1279,8 +1304,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         covered.stream()
                 .filter(line::overlaps)
                 .forEach(piece -> problems.add(where + ": the account line covers the " + piece.what()));
-        // Between vanilla's subtitle and its action bar, so a title, a subtitle or an action-bar line never lands on it
-        // and the left column above it stays whole for a step popup.
+        // Under chat (#1919) and below the action bar and held item name, so a title, a subtitle or an action-bar line
+        // never lands on it and the left column above it stays whole for a step popup.
         VanillaHudRows.rects(guiWidth, guiHeight).stream()
                 .filter(line::overlaps)
                 .forEach(row -> problems.add(where + ": the account line is in vanilla's " + row.what() + " row"));

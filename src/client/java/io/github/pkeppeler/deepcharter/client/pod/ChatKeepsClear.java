@@ -38,6 +38,14 @@ public final class ChatKeepsClear {
         ClientTickEvents.END_CLIENT_TICK.register(ChatKeepsClear::tick);
     }
 
+    /**
+     * Where chat's lowest line ends on a GUI {@code guiHeight} high, at any chat scale: the row under it is free of chat,
+     * closed or open, down to the open chat's input box.
+     */
+    public static int bottom(int guiHeight) {
+        return guiHeight - BOTTOM;
+    }
+
     /** The width chat wraps to, in GUI pixels: vanilla's {@code vanilla}, or the cap when that is narrower. Mixin. */
     public static int width(int vanilla) {
         return Math.min(vanilla, cap);
@@ -84,6 +92,6 @@ public final class ChatKeepsClear {
     private static HudKeepClear.Rect column(int guiHeight, int width, double scale, int pageHeight) {
         int right = (int) Math.ceil(scale * (Math.ceil(width / scale) + BACKDROP));
         int height = (int) Math.ceil(pageHeight * scale);
-        return new HudKeepClear.Rect("chat", 0, guiHeight - BOTTOM - height, right, height);
+        return new HudKeepClear.Rect("chat", 0, bottom(guiHeight) - height, right, height);
     }
 }
