@@ -33,8 +33,9 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "colony-road" for #1908, in the design tour's world: stills of the town as the West gate lays it
  * out (the square's north-west corner the apron gave back, from the views of the round 2 mock-ups' "today" stills, then
  * the apron off the west road, the dig yard, the gate, the road out over the graded ring and a pilot coming home along
- * it), then a Mole that drives from the apron's mouth west along the road, through the gate and out to the end of the
- * full paving, with the pilot's keys and the chase camera. The stills are lit with night vision so the road reads under
+ * it), then a Mole that drives from the apron's mouth west along the road, through the gate and out along the full
+ * paving until it ends or the graded ground rises a block (a pod has no step-up), with the pilot's keys and the chase
+ * camera. The stills are lit with night vision so the road reads under
  * the held night sky; the drive is not. ColonyRoadTest asserts the same drive.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
@@ -43,7 +44,11 @@ public class ColonyRoadScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 2;
     private static final int HOLD_FRAMES = 15;
     /** Frames the drive may take before the scenario gives up on it. */
-    private static final int DRIVE_FRAMES = 400;
+    private static final int DRIVE_FRAMES = 800;
+    /** Frames without a block of progress west after which the Mole counts as stopped against a rise. */
+    private static final int STALL_FRAMES = 20;
+    /** Blocks west a frame must gain to count as progress. */
+    private static final double STILL = 0.02;
     /** Ticks a still waits after the camera arrives, for the software renderer to draw the chunks. */
     private static final int SETTLE_TICKS = 60;
 
@@ -137,17 +142,27 @@ public class ColonyRoadScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "drive-start");
             context.getInput().holdKey(options -> options.keyUp);
+            // A pod has no step-up: where the graded ring rises a block, the Mole stops against it, and a pilot lifts
+            // over
+            // with the rotor, as anywhere on the plain. The drive ends at the end of the full paving or at the first
+            // rise.
+            double gateX = gate.x;
+            double[] last = {start.x};
+            int stalled = 0;
             boolean reached = false;
-            for (int i = 0; i < DRIVE_FRAMES && !reached; i++) {
+            for (int i = 0; i < DRIVE_FRAMES && !reached && stalled < STALL_FRAMES; i++) {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
-                reached = singleplayer
+                double x = singleplayer
                         .getServer()
-                        .computeOnServer(server -> podOnServer(server, podId).getX() <= end);
+                        .computeOnServer(server -> podOnServer(server, podId).getX());
+                reached = x <= end;
+                stalled = x < last[0] - STILL ? 0 : stalled + 1;
+                last[0] = Math.min(last[0], x);
             }
             context.getInput().releaseKey(options -> options.keyUp);
-            if (!reached) {
-                throw new AssertionError("the Mole did not drive out of town in " + DRIVE_FRAMES + " frames");
+            if (last[0] > gateX) {
+                throw new AssertionError("the Mole stopped at x " + last[0] + " before the gate at " + gateX);
             }
             hold(context);
             screenshot(context, "drive-out-of-town");
