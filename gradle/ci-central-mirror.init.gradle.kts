@@ -12,7 +12,7 @@
 // The rewrite must never stop matching in silence (a Gradle API change, a plugin that spells Central another way):
 // that would send CI back to Central and its 429s. So before the first plugin resolves, and again once settings are
 // evaluated, the build fails if a plugin or settings repository still names Central, or if no plugin repository
-// names the mirror; build.gradle.kts's allow-list refuses a project repository on Central wherever this script applies.
+// names the mirror; gradle/repository-allow-list.gradle.kts refuses a project repository on Central wherever this script applies.
 
 val centralHosts = setOf("repo.maven.apache.org", "repo1.maven.org")
 val mirror = uri("https://maven-central.storage-download.googleapis.com/maven2/")

@@ -135,8 +135,9 @@ else
   echo "pre-push: shellcheck not found, skipping it (CI runs it)" >&2
 fi
 if [[ $need_gradle -eq 1 ]]; then
-  # The test-only, enum-switch and constant-parameter checks run java and javac from PATH and need JDK 25 (#1632). Looked up after
-  # the Gradle step, which provisions the daemon's JDK 25 into Gradle's jdks dir on a fresh machine.
+  # The test-only, enum-switch and constant-parameter checks run java and javac from PATH and need JDK 25 (#1632); the found JDK
+  # also reaches the Gradle client gate_checks.py starts. Looked up after the Gradle step, which provisions the daemon's JDK 25 into
+  # Gradle's jdks dir on a fresh machine.
   # shellcheck source=../tools/lib/jdk25.sh
   source "$root/tools/lib/jdk25.sh"
   find_jdk25 || fail "the JDK 25 lookup for the gate checks"
