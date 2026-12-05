@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -171,12 +172,12 @@ public class ColonyRoadTest {
         MockPlayer pilot = MockPlayers.join(helper, "road-pilot");
         pilot.player().setGameMode(GameType.SURVIVAL);
         Arrival<PodEntity> arrival = new Arrival<>("the Mole", "the road's chunk ticks");
-        // The test world ticks only the chunks round its spawn: hold every chunk the drive crosses, and start once its
-        // end ticks.
-        for (int chunkX = (int) Math.floor(end - 2) >> 4; chunkX <= ((int) Math.floor(start.x)) >> 4; chunkX++) {
-            FarChunks.force(helper, level, chunkX, ((int) Math.floor(start.z)) >> 4);
+        // The test world ticks only the chunks round its spawn: start once every chunk the drive crosses ticks.
+        List<BlockPos> route = new ArrayList<>();
+        for (int x = (int) Math.floor(start.x); x >= (int) Math.floor(end) - 16; x -= 16) {
+            route.add(BlockPos.containing(x, start.y, start.z));
         }
-        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(end - 1, start.y, start.z), () -> {
+        FarChunks.awaitAllEntityTicking(helper, level, route, () -> {
             pilot.teleportTo(level, start, WEST, 0f);
             PodEntity pod = TestEntities.create(PodRegistry.POD, level);
             pod.setPos(start);
