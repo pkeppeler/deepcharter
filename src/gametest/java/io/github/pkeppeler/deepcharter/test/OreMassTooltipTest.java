@@ -36,7 +36,7 @@ public class OreMassTooltipTest {
     /** One ironium drilled at a mass that is not its own, with a fraction. */
     private static final float DRILLED_IRONIUM = 7.4f;
 
-    /** What each ore weighs in pod units, as the spec says: its original mass of 1, 1, 1, 2, 3, 4 and 2 times 5. */
+    /** What each ore weighs in pod units, as the spec says: its reference mass times 5. */
     private static final Map<OreType, String> SHOWN = Map.of(
             OreType.IRONIUM, "5",
             OreType.BRONZIUM, "5",
@@ -44,7 +44,10 @@ public class OreMassTooltipTest {
             OreType.GOLDIUM, "10",
             OreType.PLATINIUM, "15",
             OreType.EINSTEINIUM, "20",
-            OreType.CICATRIUM, "10");
+            OreType.CICATRIUM, "10",
+            OreType.COBALTIUM, "15",
+            OreType.FERMIUM, "20",
+            OreType.MENDELEVIUM, "25");
 
     private static List<Component> lines(GameTestHelper helper, ItemStack stack) {
         return stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL);

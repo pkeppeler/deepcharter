@@ -43,6 +43,8 @@
   "screen.deepcharter.processor.orders_unreadable": "WORK ORDERS UNAVAILABLE: SAVED BY ANOTHER VERSION",
   "screen.deepcharter.processor.press": "PRESS CRATE",
   "screen.deepcharter.processor.price": "%s  $%s",
+  "screen.deepcharter.processor.prices": "PRICES",
+  "screen.deepcharter.processor.prices_heading": "WHAT THIS TERMINAL PAYS FOR ONE ORE",
   "screen.deepcharter.processor.sell_cargo": "SELL ALL POD CARGO",
   "screen.deepcharter.processor.sell_inventory": "SELL ALL CARRIED ORE",
   "screen.deepcharter.processor.withdraw": "WITHDRAW ORE",

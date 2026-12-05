@@ -179,7 +179,7 @@ public record ScannerLook(
                 d.color("gasTintColor"),
                 d.color("podColor"),
                 d.color("frameColor"),
-                d.integer("oreMarkBelowPixels", 4),
+                d.integer("oreMarkBelowPixels", 6),
                 d.color("smallRockShadeColor"),
                 marks,
                 d.integer("rulerTickBlocks", 1),
