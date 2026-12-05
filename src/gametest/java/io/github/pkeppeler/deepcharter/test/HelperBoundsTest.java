@@ -4,18 +4,16 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.test.support.HelperBounds;
-import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 
 /**
  * Server GameTests for #1889's guard ({@link HelperBounds}): a helper {@code setBlock} one cell past the test's
- * structure fails the test, naming the position, and one on the last cell inside does not. Every exempt prefix still
- * names a registered test, so a class that is fixed cannot stay exempt.
+ * structure fails the test, naming the position, and one on the last cell inside does not. That every exempt prefix
+ * still names a test class is {@code tools/tests/test_helper_bounds_leaks.py}'s: a CI shard registers only its own tests.
  */
 public class HelperBoundsTest {
     /**
@@ -44,21 +42,6 @@ public class HelperBoundsTest {
                 "the refusal should name %s, got: %s",
                 past,
                 message);
-        helper.succeed();
-    }
-
-    /** Every exempt prefix is the start of a registered test's id. Caught: a fixed or renamed class left exempt. */
-    @GameTest
-    public void everyExemptPrefixNamesARegisteredTest(GameTestHelper helper) {
-        List<String> tests =
-                helper.getLevel().registryAccess().lookupOrThrow(Registries.TEST_INSTANCE).keySet().stream()
-                        .map(id -> id.getPath())
-                        .toList();
-        List<String> stale = HelperBounds.LEAKS.stream()
-                .filter(prefix -> tests.stream().noneMatch(test -> test.startsWith(prefix)))
-                .sorted()
-                .toList();
-        expect(helper, stale.isEmpty(), "exempt prefixes that name no registered test, drop them: %s", stale);
         helper.succeed();
     }
 }
