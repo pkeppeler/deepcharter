@@ -411,7 +411,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 return null;
             });
             BlockPos pump = TestColony.anchor(site.colony(), ColonyAnchor.FUEL_PUMP);
-            openTerminal(pad(-8, VIEW_DZ), pump, FuelPumpScreen.class);
+            openTerminal(TestColony.apronMouthBeside(site.colony(), ColonyAnchor.FUEL_PUMP), pump, FuelPumpScreen.class);
             snap(HOLD_FRAMES);
             still("12-pump-before-fuel");
             click("FILL UP");
