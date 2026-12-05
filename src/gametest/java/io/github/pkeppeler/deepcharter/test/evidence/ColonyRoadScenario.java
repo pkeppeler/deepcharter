@@ -38,8 +38,8 @@ import net.minecraft.world.phys.Vec3;
  * along the road, through the gate, through the cut and out onto the open plain where the ground meets the road, until
  * the plain's own relief rises a block in front of it (a pod has no step-up), with the pilot's keys and the chase
  * camera. It fails unless the Mole gets to the end of the ground the colony levelled and past the road's last plate.
- * The stills are lit with night vision so the road reads under the held night sky; the drive is not. ColonyRoadTest drives
- * the same road on the flat test world and through a cut on ground it makes.
+ * The stills are lit with night vision so the road reads under the held night sky; the drive is not. ColonyRoadTest
+ * drives the same road on the flat test world and through a cut on ground it makes.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
     private static final float WEST = 90f;
