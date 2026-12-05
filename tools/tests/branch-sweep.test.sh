@@ -172,5 +172,50 @@ printed "lib: both refused is a warning naming git's reason" "warning: could not
 printed "lib: and never fails the caller" "rc=0"
 kept "lib: the branch stays" 16-no-pr
 
+
+# --- #1912: the delete push under push.negotiate=true (the cloud containers' /root/.gitconfig sets it) ---
+# A git wrapper logs the push.negotiate value each delete push runs with. With $ST/http_403 it answers a delete as the
+# cloud proxy does (HTTP 403 on the push), git's negotiate noise first when negotiation is on, as real git prints it.
+real_git=$(command -v git)
+cat >"$work/bin/git" <<STUB
+#!/usr/bin/env bash
+pre=()
+while [[ \${1-} == -c ]]; do pre+=(-c "\$2"); shift 2; done
+if [[ \${1-} == push && " \$* " == *" :refs/heads/"* ]]; then
+  neg=\$($real_git \${pre[@]+"\${pre[@]}"} config --bool --get push.negotiate || echo unset)
+  echo "delete push negotiate=\$neg" >>"\$LOG"
+  if [[ -e \$ST/http_403 ]]; then
+    if [[ \$neg == true ]]; then
+      echo "fatal: --negotiate-only needs one or more --negotiation-tip=*" >&2
+      echo "warning: push negotiation failed; proceeding anyway with push" >&2
+    fi
+    printf '%s\n' "error: RPC failed; HTTP 403 curl 22 The requested URL returned error: 403" \
+      "send-pack: unexpected disconnect while reading sideband packet" "fatal: the remote end hung up unexpectedly" \
+      "Everything up-to-date" >&2
+    exit 1
+  fi
+fi
+exec $real_git \${pre[@]+"\${pre[@]}"} "\$@"
+STUB
+chmod +x "$work/bin/git"
+hash -r # this shell has run git already: drop the cached path so the wrapper is found
+rm -f "$work/origin.git/hooks/pre-receive" "$ST/rest_deny"
+git config push.negotiate true
+s18=$(branch 18-negotiate)
+: >"$LOG"
+out=$(delete_remote_branch 18-negotiate "$s18" 2>&1)
+printed "negotiate: the delete succeeds with push.negotiate=true set" "deleted branch 18-negotiate"
+not_printed "negotiate: by git, not the REST fallback" "(REST)"
+gone "negotiate: the branch is gone" 18-negotiate
+if grep -qxF "delete push negotiate=false" "$LOG"; then pass "negotiate: the delete push runs with push.negotiate off"; else fail "negotiate: the delete push runs with push.negotiate off ($(cat "$LOG"))"; fi
+: >"$ST/http_403"
+: >"$ST/rest_deny"
+out=$(delete_remote_branch 16-no-pr "$s16" 2>&1)
+printed "proxy 403: the warning names the HTTP refusal, not git's noise" "warning: could not delete branch 16-no-pr: error: RPC failed; HTTP 403"
+not_printed "proxy 403: no negotiate line in the warning" "negotiat"
+kept "proxy 403: the branch stays" 16-no-pr
+rm -f "$ST/http_403" "$ST/rest_deny" "$work/bin/git"
+hash -r
+git config --unset push.negotiate
 [[ $failures -eq 0 ]] || { echo "$failures failure(s)"; exit 1; }
 echo "all passed"

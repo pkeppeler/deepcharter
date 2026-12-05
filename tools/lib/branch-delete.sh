@@ -4,6 +4,8 @@
 # Why git first: the cloud sessions' GitHub proxy refuses a REST `DELETE git/refs/...` with HTTP 403, and the batch
 # tool used to swallow that, so every landed branch stayed (217 by 12-04). A delete-only push goes through the git
 # proxy, and .githooks/pre-push skips it. REST is the fallback for a checkout whose git push is refused.
+# The cloud proxy refuses a delete push too (HTTP 403, seen 12-05, #1912), so from a cloud session both fail and the
+# warning names the 403: delete from a checkout whose git can push deletes (tools/branch-sweep.sh --delete).
 #
 # Each call appends the branch to one of three arrays the caller may print: branches_deleted, branches_gone (already
 # absent) and branches_left (a failure or a moved tip).
@@ -15,9 +17,12 @@ branches_left=()
 _bd_say() { if declare -F say >/dev/null; then say "$*"; else echo "$*"; fi; }
 
 # _bd_why <git push output>: the line that says why, not git's closing "failed to push some refs".
-# The remote's own words first: a push.negotiate warning can print its own "fatal:" line ahead of them.
+# The remote's own words first, then an HTTP refusal (`error: RPC failed; HTTP 403`), which comes before the "fatal:"
+# lines that follow it; a push.negotiate "fatal:" line is never the reason (#1912: it hid the proxy's 403).
 _bd_why() {
-  grep -m1 '^remote: ' <<<"$1" || grep -m1 -E 'rejected|error: (unable|src refspec)|fatal:' <<<"$1" || tail -n 1 <<<"$1"
+  grep -m1 '^remote: ' <<<"$1" \
+    || grep -v -e '--negotiate-only' -e 'push negotiation failed' <<<"$1" \
+    | grep -m1 -E 'rejected|error: (RPC failed|unable|src refspec)|fatal:' || tail -n 1 <<<"$1"
 }
 
 # delete_remote_branch <branch> [<expected tip sha>]: with a sha, the branch is deleted only while its tip is still
@@ -27,7 +32,9 @@ delete_remote_branch() {
   [[ -n $b ]] || return 0
   [[ -z $sha ]] || lease=("--force-with-lease=refs/heads/$b:$sha")
   # ${lease[@]+...}: an empty array under set -u is an error on bash 3.2, the Mac's.
-  if out=$(git push ${lease[@]+"${lease[@]}"} origin ":refs/heads/$b" 2>&1); then
+  # push.negotiate off: a delete sends no objects, so there is nothing to negotiate, and under push.negotiate=true (the
+  # cloud containers' /root/.gitconfig) git prints a "fatal: --negotiate-only" line before the real answer (#1912).
+  if out=$(git -c push.negotiate=false push ${lease[@]+"${lease[@]}"} origin ":refs/heads/$b" 2>&1); then
     branches_deleted+=("$b")
     _bd_say "deleted branch $b"
     return 0
