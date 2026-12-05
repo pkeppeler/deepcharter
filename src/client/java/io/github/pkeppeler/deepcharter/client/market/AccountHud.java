@@ -83,7 +83,7 @@ public final class AccountHud {
                 "account line", HudLook.current().accountMargin(), top, font.width(text), font.lineHeight);
     }
 
-    /** Vanilla's status rows (experience, health, food, armour and air) on a GUI {@code guiWidth} x {@code guiHeight}. */
+    /** Vanilla's status rows (experience, health, food, armour, air) on a GUI {@code guiWidth} x {@code guiHeight}. */
     private static HudKeepClear.Rect statusRows(int guiWidth, int guiHeight) {
         return new HudKeepClear.Rect(
                 "status rows",

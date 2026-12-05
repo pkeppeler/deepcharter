@@ -39,8 +39,8 @@ public final class ChatKeepsClear {
     }
 
     /**
-     * Where chat's lowest line ends on a GUI {@code guiHeight} high, at any chat scale: the row under it is free of chat,
-     * closed or open, down to the open chat's input box.
+     * Where chat's lowest line ends on a GUI {@code guiHeight} high, at any chat scale: the row under it is free of
+     * chat, closed or open, down to the open chat's input box.
      */
     public static int bottom(int guiHeight) {
         return guiHeight - BOTTOM;

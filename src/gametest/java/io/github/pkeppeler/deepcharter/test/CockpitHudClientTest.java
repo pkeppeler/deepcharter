@@ -894,10 +894,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * On foot, the account line clears vanilla's hotbar, status rows and crosshair on every window at every GUI
-     * scale, and chat on every GUI of 320 x 240 or more (#1919), the smallest plain-HUD GUI (854 x 480 at GUI scale 4, 213 x 120) included, where it rises above the
-     * status rows and gives way to the balance alone rather than cross the crosshair (#1642). On a GUI 240 or more
-     * high it also clears the title, subtitle, held item name and action bar.
+     * On foot, the account line clears vanilla's hotbar, status rows and crosshair on every window at every GUI scale,
+     * the smallest plain-HUD GUI (854 x 480 at GUI scale 4, 213 x 120) included, where it rises above the status rows
+     * and gives way to the balance alone rather than cross the crosshair (#1642). On a GUI 240 or more high it also
+     * clears the title, subtitle, held item name and action bar, and on one of 320 x 240 or more chat (#1919).
      */
     private void expectTheAccountLineClearsVanillaOnFootOnEveryGui(ClientGameTestContext context) {
         List<String> problems = context.computeOnClient(client -> {
