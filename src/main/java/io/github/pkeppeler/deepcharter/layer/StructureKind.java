@@ -147,9 +147,10 @@ public enum StructureKind {
         }
     },
     /**
-     * A Prospector wreck site in Prospector's Run (#1678): the scar a Prospector cut when it came through the roof and skidded to a
-     * stop, with its spilled hold, the crew's camp and their locker, and the pod at the origin. Drawn by {@link ProspectorWrecks#draw};
-     * PROSPECTOR-0002's site alone is lit and holds the cabin's phonograph ({@link ProspectorWrecks#light}).
+     * A Prospector wreck site in Prospector's Run (#1678): the scar a Prospector cut when it came through the roof and
+     * skidded to a stop, with its spilled hold, the crew's camp and their locker, and the pod at the origin. Drawn by
+     * {@link ProspectorWrecks#draw}; PROSPECTOR-0002's site alone is lit and holds the cabin's phonograph ({@link
+     * ProspectorWrecks#light}).
      */
     WRECK(2, 2, ProspectorWrecks.HALF_U, ProspectorWrecks.HALF_V, OptionalInt.of(ProspectorWrecks.HEIGHT)) {
         @Override

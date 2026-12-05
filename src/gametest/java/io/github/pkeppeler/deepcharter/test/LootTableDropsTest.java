@@ -401,8 +401,9 @@ public class LootTableDropsTest {
             "deepcharter:hull_nanobots");
 
     /**
-     * #1678: the locker also holds the Prospector's hold's best, worth the dive to layer 2's floor: one or two Cicatrium, one
-     * high-tier consumable, and a part unit in 35% of lockers, which with the deep crate's 8% makes one in about 0.40.
+     * #1678: the locker also holds the Prospector's hold's best, worth the dive to layer 2's floor: one or two
+     * Cicatrium, one high-tier consumable, and a part unit in 35% of lockers, which with the deep crate's 8% makes one
+     * in about 0.40.
      */
     @GameTest(maxTicks = 400)
     public void aWreckLockerHoldsTheHoldsBest(GameTestHelper helper) {

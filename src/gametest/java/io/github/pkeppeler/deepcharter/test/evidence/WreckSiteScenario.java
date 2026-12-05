@@ -25,11 +25,11 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "wreck-site" for #1678: an ordinary Prospector wreck site, approached down a bore through its roof as a
- * pilot comes on it, then seen whole from the breach and from the bank, its crew's camp and its split hold, and its locker opened;
- * then PROSPECTOR-0002's site in its own light. The tour has night vision, because the layers are dark by design; the last still
- * has none. The camera follows the site's own axes, so it works wherever the seed put the site, and on main's smaller bay too
- * (the stills a bay that small cannot hold show rock: that is the before).
+ * Evidence scenario "wreck-site" for #1678: an ordinary Prospector wreck site, approached down a bore through its roof
+ * as a pilot comes on it, then seen whole from the breach and from the bank, its crew's camp and its split hold, and
+ * its locker opened; then PROSPECTOR-0002's site in its own light. The tour has night vision, because the layers are
+ * dark by design; the last still has none. The camera follows the site's own axes, so it works wherever the seed put
+ * the site, and on main's smaller bay too (the stills a bay that small cannot hold show rock: that is the before).
  */
 public class WreckSiteScenario extends EvidenceScenario {
     /** The spacing cell of the ordinary site, the one {@code LayerStructuresScenario} tours: not the Prospector's. */
@@ -82,15 +82,23 @@ public class WreckSiteScenario extends EvidenceScenario {
             still(context, singleplayer, layer, at(site, -3, 2.5, -3), at(site, 0, 1, 0), "pod-from-the-camp");
             locker(context, singleplayer, layer, site);
             StructureSite famous = LayerStructuresScenario.prepare(singleplayer, StructureKind.WRECK);
-            singleplayer.getServer().runOnServer(server -> server.getPlayerList()
-                    .getPlayers()
-                    .getFirst()
-                    .removeEffect(MobEffects.NIGHT_VISION));
-            still(context, singleplayer, layer, at(famous, 6, 2.5, 6), at(famous, 0, 1, 0), "prospector-0002-in-its-light");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server ->
+                            server.getPlayerList().getPlayers().getFirst().removeEffect(MobEffects.NIGHT_VISION));
+            still(
+                    context,
+                    singleplayer,
+                    layer,
+                    at(famous, 6, 2.5, 6),
+                    at(famous, 0, 1, 0),
+                    "prospector-0002-in-its-light");
         }
     }
 
-    /** The ordinary site of {@link #CELL}, its chunks generated, and a bore cut down through its roof over the furrow. */
+    /**
+     * The ordinary site of {@link #CELL}, its chunks generated, and a bore cut down through its roof over the furrow.
+     */
     private static StructureSite prepare(TestSingleplayerContext singleplayer) {
         return singleplayer.getServer().computeOnServer(server -> {
             int number = StructureKind.WRECK.layer();
@@ -116,9 +124,14 @@ public class WreckSiteScenario extends EvidenceScenario {
         });
     }
 
-    /** Down the bore and into the scar, looking ahead along the skid at the pod; a still as the camera clears the roof. */
+    /**
+     * Down the bore and into the scar, looking ahead along the skid at the pod; a still as the camera clears the roof.
+     */
     private void descend(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer, ResourceKey<Level> layer, StructureSite site) {
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            ResourceKey<Level> layer,
+            StructureSite site) {
         for (int i = 0; i < DESCENT_FRAMES; i++) {
             double y = BORE_TOP - 1 - (BORE_TOP - 1 - 3.0) * i / (DESCENT_FRAMES - 1);
             LayerStructuresScenario.fly(singleplayer, layer, at(site, -3, y, 0), at(site, 3, 0.5, 0));
@@ -141,9 +154,15 @@ public class WreckSiteScenario extends EvidenceScenario {
         frame(context);
     }
 
-    /** The crew's locker, found in the site wherever the blueprint puts it, opened as a player opens it: it fills from its table. */
+    /**
+     * The crew's locker, found in the site wherever the blueprint puts it, opened as a player opens it: it fills from
+     * its table.
+     */
     private void locker(
-            ClientGameTestContext context, TestSingleplayerContext singleplayer, ResourceKey<Level> layer, StructureSite site) {
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            ResourceKey<Level> layer,
+            StructureSite site) {
         BlockPos barrel = singleplayer.getServer().computeOnServer(server -> {
             ServerLevel level = TestLayers.level(server, StructureKind.WRECK.layer());
             for (BlockPos pos : BlockPos.betweenClosed(
@@ -170,8 +189,8 @@ public class WreckSiteScenario extends EvidenceScenario {
         frame(context);
         singleplayer
                 .getServer()
-                .runOnServer(server ->
-                        server.getPlayerList().getPlayers().getFirst().closeContainer());
+                .runOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().closeContainer());
         context.waitTicks(TICKS_PER_FRAME);
     }
 }

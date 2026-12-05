@@ -22,10 +22,10 @@ public record StructureSite(StructureKind kind, BlockPos origin, boolean alongZ,
 
     /**
      * The site of {@code kind} in the spacing cell {@code (cellX, cellZ)} of a layer of {@code levelHeight} blocks from
-     * {@code minY}. The structure lies wholly inside its cell, with its shell too, in its zone and clear of the layer's floor
-     * and roof. A place where its {@link #bounds} would meet the casing of the Conduit at {@code conduit} is passed over for the
-     * next one the seed gives, and so is a place where a wreck site would meet the cell's rail line or the Kells' shaft, or their
-     * shells (#1678).
+     * {@code minY}. The structure lies wholly inside its cell, with its shell too, in its zone and clear of the layer's
+     * floor and roof. A place where its {@link #bounds} would meet the casing of the Conduit at {@code conduit} is
+     * passed over for the next one the seed gives, and so is a place where a wreck site would meet the cell's rail line
+     * or the Kells' shaft, or their shells (#1678).
      */
     public static StructureSite in(
             long worldSeed, StructureKind kind, int minY, int levelHeight, int cellX, int cellZ, BlockPos conduit) {
@@ -74,7 +74,10 @@ public record StructureSite(StructureKind kind, BlockPos origin, boolean alongZ,
                 + ") clear of the Conduit at " + conduit.toShortString());
     }
 
-    /** The bounds of the rail line in a cell and of the Kells' shaft at its end, which a wreck site in the same cell keeps clear of. */
+    /**
+     * The bounds of the rail line in a cell and of the Kells' shaft at its end, which a wreck site in the same cell
+     * keeps clear of.
+     */
     private static List<BoundingBox> lineOf(
             long worldSeed, int minY, int levelHeight, int cellX, int cellZ, BlockPos conduit) {
         StructureSite rails = in(worldSeed, StructureKind.RAILS, minY, levelHeight, cellX, cellZ, conduit);

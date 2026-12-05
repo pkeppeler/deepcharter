@@ -27,23 +27,22 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Prospector wreck sites ({@link StructureKind#WRECK}, #1678): the scar a Prospector cut when it broke through the roof of
- * Prospector's Run and skidded to a stop, drawn with the site (ADR 0025, ADR 0027), and the unowned Prospector at hull 0 that lies in
- * it. The one at the site nearest the Conduit is PROSPECTOR-0002, with one lamp still burning and Note N10. Any charter may tow a
- * wreck nobody owns to the hangar and restore it.
+ * The Prospector wreck sites ({@link StructureKind#WRECK}, #1678): the scar a Prospector cut when it broke through the
+ * roof of Prospector's Run and skidded to a stop, drawn with the site (ADR 0025, ADR 0027), and the unowned Prospector
+ * at hull 0 that lies in it. The one at the site nearest the Conduit is PROSPECTOR-0002, with one lamp still burning
+ * and Note N10. Any charter may tow a wreck nobody owns to the hangar and restore it.
  *
  * <p>The site in its own coordinates ({@code u} along the skid, the pod at the origin facing {@code +u}):
  *
  * <ul>
- *   <li>a low cave, {@value #HALF_U} by {@value #HALF_V} blocks from the middle, whose roof rises from 4 blocks at the edge to 9 over the
- *       pod, with a chimney where the pod came through ({@link #BREACH_U});
- *   <li>the rail line it fell across, cut where it fell, and the furrow it ploughed from there to the pod: scorched rock between ridges
- *       of rubble, torn rails thrown aside;
- *   <li>the bank of rubble it stopped against, and the four lamps the crash shook loose round it, dark;
- *   <li>its hold split open on the {@code +v} side: ore it was carrying and the Company's steel crates ({@link CaveCrateBlock});
- *   <li>on the {@code -v} side the camp the crew made while they waited: a prop under the cracked roof with the foreman's notice (N11)
- *       at its foot, a cold fire, two bedrolls and the crew's locker ({@code loot_table/chests/wreck_locker.json});
- *   <li>torn hull plating over the rest of the floor.
+ * <li>a low cave, {@value #HALF_U} by {@value #HALF_V} blocks from the middle, whose roof rises from 4 blocks at the
+ *     edge to 9 over the pod, with a chimney where the pod came through ({@link #BREACH_U}); <li>the rail line it fell
+ *     across, cut where it fell, and the furrow it ploughed from there to the pod: scorched rock between ridges of
+ *     rubble, torn rails thrown aside; <li>the bank of rubble it stopped against, and the four lamps the crash shook
+ *     loose round it, dark; <li>its hold split open on the {@code +v} side: ore it was carrying and the Company's steel
+ *     crates ({@link CaveCrateBlock}); <li>on the {@code -v} side the camp the crew made while they waited: a prop
+ *     under the cracked roof with the foreman's notice (N11) at its foot, a cold fire, two bedrolls and the crew's
+ *     locker ({@code loot_table/chests/wreck_locker.json}); <li>torn hull plating over the rest of the floor.
  * </ul>
  *
  * Only PROSPECTOR-0002's site is lit ({@link #light}): an ordinary site is dark until a lamp comes in.
@@ -110,8 +109,9 @@ final class ProspectorWrecks {
     }
 
     /**
-     * The highest row of hollow at {@code (u, v)}, or -1 where the scar does not reach: an oval whose roof falls from {@link #HEIGHT}
-     * over the pod to {@link #EDGE_ROOF} at the rim, with a ragged rim and roof, and the chimney the pod came down.
+     * The highest row of hollow at {@code (u, v)}, or -1 where the scar does not reach: an oval whose roof falls from
+     * {@link #HEIGHT} over the pod to {@link #EDGE_ROOF} at the rim, with a ragged rim and roof, and the chimney the
+     * pod came down.
      */
     static int roofAt(StructurePlan p, int u, int v) {
         double reach = sq(u / (HALF_U + 0.5)) + sq(v / (HALF_V + 0.5));
@@ -144,8 +144,8 @@ final class ProspectorWrecks {
     }
 
     /**
-     * The rail line across the scar, cut where the pod came down, and the furrow from there to the pod: scorched rock between ridges of
-     * rubble, with the torn rails thrown onto the floor beside it.
+     * The rail line across the scar, cut where the pod came down, and the furrow from there to the pod: scorched rock
+     * between ridges of rubble, with the torn rails thrown onto the floor beside it.
      */
     private static void furrow(StructurePlan p) {
         BlockState rubble = LayerBlocks.GREEN_SHALE_RUBBLE.defaultBlockState();
@@ -202,7 +202,9 @@ final class ProspectorWrecks {
         }
     }
 
-    /** The bank of rubble the pod ploughed up ahead of it and stopped against: 3 high at its foot, falling away from it. */
+    /**
+     * The bank of rubble the pod ploughed up ahead of it and stopped against: 3 high at its foot, falling away from it.
+     */
     private static void bank(StructurePlan p) {
         BlockState rubble = LayerBlocks.GREEN_SHALE_RUBBLE.defaultBlockState();
         for (int u = 4; u <= 8; u++) {
@@ -216,8 +218,9 @@ final class ProspectorWrecks {
     }
 
     /**
-     * The hold split open on the pod's {@code +v} side: the ore it was carrying, spilled, and the Company's steel crates it hauled, one
-     * always and a second on a roll. A crate breaks into the layer's deep crate table ({@link CaveCrateBlock}).
+     * The hold split open on the pod's {@code +v} side: the ore it was carrying, spilled, and the Company's steel
+     * crates it hauled, one always and a second on a roll. A crate breaks into the layer's deep crate table ({@link
+     * CaveCrateBlock}).
      */
     private static void hold(StructurePlan p) {
         for (int[] spot : SPILLED_ORE) {
@@ -235,9 +238,9 @@ final class ProspectorWrecks {
     }
 
     /**
-     * The crew's camp on the pod's {@code -v} side: a prop under the cracked roof with the foreman's notice (N11) on a plank at its
-     * foot, a fire long cold, two bedrolls and the locker, a barrel that fills from its table when first opened, the same for the same
-     * site.
+     * The crew's camp on the pod's {@code -v} side: a prop under the cracked roof with the foreman's notice (N11) on a
+     * plank at its foot, a fire long cold, two bedrolls and the locker, a barrel that fills from its table when first
+     * opened, the same for the same site.
      */
     private static void camp(StructurePlan p) {
         int top = Math.max(roofAt(p, PROP_U, PROP_V), EDGE_ROOF);
@@ -254,7 +257,10 @@ final class ProspectorWrecks {
         }
     }
 
-    /** Torn hull plating over the floor that nothing else of the site covers: flat panels, bent grilles and the odd whole plate. */
+    /**
+     * Torn hull plating over the floor that nothing else of the site covers: flat panels, bent grilles and the odd
+     * whole plate.
+     */
     private static void plating(StructurePlan p) {
         for (int u = -HALF_U; u <= HALF_U; u++) {
             for (int v = -HALF_V; v <= HALF_V; v++) {
@@ -271,7 +277,10 @@ final class ProspectorWrecks {
         }
     }
 
-    /** The floor that the pod, the furrow, the heaps, the hold, the camp and PROSPECTOR-0002's furniture keep for themselves. */
+    /**
+     * The floor that the pod, the furrow, the heaps, the hold, the camp and PROSPECTOR-0002's furniture keep for
+     * themselves.
+     */
     private static boolean reserved(int u, int v) {
         int side = Math.abs(v);
         return (Math.abs(u) <= 3 && side <= 3)
@@ -284,8 +293,8 @@ final class ProspectorWrecks {
     }
 
     /**
-     * Sets the Prospector in the scar once, from the chunk that holds the site's origin. A pod that cannot be made is logged and
-     * the site stays empty: a chunk callback never throws.
+     * Sets the Prospector in the scar once, from the chunk that holds the site's origin. A pod that cannot be made is
+     * logged and the site stays empty: a chunk callback never throws.
      */
     static void place(ServerLevel level, StructureSite site, ChunkPos chunk, boolean famous) {
         if (!ChunkPos.containing(site.origin()).equals(chunk)) {
@@ -313,9 +322,10 @@ final class ProspectorWrecks {
     }
 
     /**
-     * PROSPECTOR-0002's site: of the four lamps round the pod, three dark and one burning, and Ines's log (N10) on a table. Its cabin
-     * phonograph stands at u 5, v 5, clear of the lamps, the table, the bank and the camp: it sings "Au clair de la lune" for a player
-     * who comes close (#861), the one place the tune is reliably found and learnt in safety. No other site has one.
+     * PROSPECTOR-0002's site: of the four lamps round the pod, three dark and one burning, and Ines's log (N10) on a
+     * table. Its cabin phonograph stands at u 5, v 5, clear of the lamps, the table, the bank and the camp: it sings
+     * "Au clair de la lune" for a player who comes close (#861), the one place the tune is reliably found and learnt in
+     * safety. No other site has one.
      */
     static void light(StructurePlan p) {
         p.set(LAMPS[0][0], 0, LAMPS[0][1], Blocks.LANTERN.defaultBlockState());

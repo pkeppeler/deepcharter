@@ -151,12 +151,14 @@ public class LayerStructuresTest {
         };
     }
 
-    /** Rubble blocks a wreck site's heaps hold at least: the bank alone is about 25 when every roll falls against it. */
+    /**
+     * Rubble blocks a wreck site's heaps hold at least: the bank alone is about 25 when every roll falls against it.
+     */
     private static final int WRECK_LEAST_RUBBLE = 20;
 
     /**
-     * The Note each kind holds; the numbers are permanent (ADR 0020). The rail line holds none. Every wreck site holds the foreman's
-     * notice (N11) at its camp; PROSPECTOR-0002's also holds Ines's log ({@link #FAMOUS_WRECK_NOTE}).
+     * The Note each kind holds; the numbers are permanent (ADR 0020). The rail line holds none. Every wreck site holds
+     * the foreman's notice (N11) at its camp; PROSPECTOR-0002's also holds Ines's log ({@link #FAMOUS_WRECK_NOTE}).
      */
     private static final Map<StructureKind, Integer> NOTES = Map.of(
             StructureKind.TOPSOIL_SHAFT, 5,
@@ -853,10 +855,10 @@ public class LayerStructuresTest {
     private static final int WRECK_LEAST_LENGTH = 30;
 
     /**
-     * #1678: a wreck site is a scar several times the pod's size, not a pocket round it: its hollow holds {@value #WRECK_POD_VOLUMES}
-     * times the pod's volume and runs {@value #WRECK_LEAST_LENGTH} blocks along the skid. The crew's camp on the pod's {@code -v} side
-     * holds the foreman's notice (N11) by its prop and the locker, at u 3, v -6, clear of the pod and the furrow, with its table and the
-     * site's seed.
+     * #1678: a wreck site is a scar several times the pod's size, not a pocket round it: its hollow holds {@value
+     * #WRECK_POD_VOLUMES} times the pod's volume and runs {@value #WRECK_LEAST_LENGTH} blocks along the skid. The
+     * crew's camp on the pod's {@code -v} side holds the foreman's notice (N11) by its prop and the locker, at u 3, v
+     * -6, clear of the pod and the furrow, with its table and the site's seed.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
     public void aWreckSiteIsAScarSeveralTimesThePodsSizeWithTheCrewsCampAndLocker(GameTestHelper helper) {
@@ -938,9 +940,9 @@ public class LayerStructuresTest {
     private static final int LINE_CELLS = 40;
 
     /**
-     * #1678: a wreck site is drawn after the rail line and the Kells' shaft of its cell, so where they met it would carve through
-     * the line's timbering or the shaft's lining. Its placement passes over such a spot: no site, or the shell round it, meets either.
-     * Position arithmetic only, over {@value #LINE_CELLS} squared cells.
+     * #1678: a wreck site is drawn after the rail line and the Kells' shaft of its cell, so where they met it would
+     * carve through the line's timbering or the shaft's lining. Its placement passes over such a spot: no site, or the
+     * shell round it, meets either. Position arithmetic only, over {@value #LINE_CELLS} squared cells.
      */
     @GameTest
     public void aWreckSiteNeverMeetsTheRailLineOrTheKellsShaftOfItsCell(GameTestHelper helper) {
