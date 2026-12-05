@@ -11,7 +11,8 @@ Player scale: a pod's bay is 4 wide and 4 high (a Prospector is 2.9 across), a s
 high. The headframe's beacon is at 30.
 
 Fixed by the game and kept clear here: the Conduit's casing (X -5..-3, Z -15..-13, up to Y 10), which ColonyBuilder's Conduit sets;
-the terminals, each two blocks high from Y 1 on the ground of the row at Z -8, and the hangar's console, which ColonyBuilder and Hangar set.
+the terminals, each two blocks high from Y 1 on the ground at its anchor (TERMINALS), and the hangar's console, which ColonyBuilder
+and Hangar set.
 """
 from dataclasses import dataclass
 
@@ -24,11 +25,24 @@ CLEAR_HEIGHT = 36
 
 CONDUIT = (-5, -15, -3, -13)
 CONDUIT_TOP = 10
-# The row of terminals on the north edge of the square: each stands on the ground at Y 1 and is two blocks high (its monitor
-# is the upper half, at Y 2), in the order of the colony's terminals (fuel pump, ore processor, upgrade terminal, repair
-# station, contract terminal).
-TERMINAL_COLUMNS = (-8, -4, 0, 4, 8)
-TERMINAL_Z = -8
+# The colony's terminals: each stands on the ground at Y 1 and is two blocks high (its monitor is the upper half, at Y 2), and
+# faces the way its screen looks. The fuel pump, the ore processor and the repair station wrap the service apron (APRON), so a
+# pod parked there refuels, sells and is repaired without moving (#1435, the user's U-bay of 2026-11-26): the pump on its north
+# side, the processor at its back, the repair station on its south side. The upgrade terminal and the contract terminal stand
+# on the north edge of the square.
+TERMINALS = {
+    "fuel_pump": ((-7, 1, -9), "south"),
+    "ore_processor": ((-4, 1, -7), "west"),
+    "upgrade_terminal": ((0, 1, -8), "south"),
+    "repair_station": ((-7, 1, -4), "north"),
+    "contract_terminal": ((8, 1, -8), "south"),
+}
+# The service apron, a painted bay on the ground of the square's north-west corner (low X, low Z, high X, high Z): hazard bands
+# along its two long sides, its mouth open on the west street, a brass stop line across its back. A pod drives in east off the
+# west street, stops with its nose on the line and backs out the way it came. APRON_PARK is where a Mole's middle then stands:
+# its 1.9-block box within the terminals' reach of all three, its middle within their parking radius.
+APRON = (-9, -8, -5, -5)
+APRON_PARK = (-6.0, -6.0)
 # The Host: his height in blocks, soles to raised hand, and the top of his plinth.
 HOST = 10
 PLINTH_TOP = 5
@@ -79,7 +93,7 @@ def _keep_clear(piece: Piece) -> None:
     for (x, y, z) in piece.blocks:
         if x0 <= x <= x1 and z0 <= z <= z1 and 0 <= y <= CONDUIT_TOP:
             raise ValueError(f"{piece.name}: a block at {x} {y} {z} is in the Conduit's casing")
-        if y in (1, 2) and z == TERMINAL_Z and x in TERMINAL_COLUMNS:
+        if any((x, z) == (tx, tz) and y in (ty, ty + 1) for (tx, ty, tz), _ in TERMINALS.values()):
             raise ValueError(f"{piece.name}: a block at {x} {y} {z} is where a terminal stands")
 
 
@@ -116,11 +130,27 @@ def hands() -> Piece:
 
 
 def terminals() -> Piece:
-    """What stands round the terminals on the north edge of the square, which stand on the ground themselves: the brass pipe that runs
-    from the Conduit into the back of the ore processor's monitor."""
+    """What stands round the terminals, which stand on the ground themselves: the brass pipe that runs from the Conduit into the
+    side of the ore processor's monitor."""
     p = Piece("terminals")
-    p.fill(-4, 2, -12, -4, 2, -9, state("pipe_brass", axis="z"))
-    p.set(-4, 1, -11, state("steel_beam", axis="y"))
+    (px, py, pz), _ = TERMINALS["ore_processor"]
+    p.fill(px, py + 1, -12, px, py + 1, pz - 1, state("pipe_brass", axis="z"))
+    p.set(px, py, -11, state("steel_beam", axis="y"))
+    return p
+
+
+def apron() -> Piece:
+    """The service apron the pump, the processor and the repair station face (APRON): a pad of footing concrete banded with
+    hazard paint on its long sides, a brass stop line across its back, and a steel bollard at each corner, beside the pump and
+    the repair station. A piece of its own, so the terminals' piece stays the pipe alone."""
+    p = Piece("apron")
+    x0, z0, x1, z1 = APRON
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            p.set(x, 0, z, state("hazard_band" if z in (z0, z1) else "brass_trim" if x == x1 else "concrete_footing"))
+    for x in (x0, x1):
+        for z in (z0 - 1, z1 + 1):
+            p.set(x, 1, z, state("steel_beam", axis="y"))
     return p
 
 
@@ -412,11 +442,7 @@ def lamp_and_pick(doors: list[Door]) -> Piece:
 # Where each anchor is, from the pad's centre: the block a player stands in, for the terminals the lower half's block,
 # for the statue the block he stands in (over his plinth), for the candle the candle's block, for the Conduit its centre column.
 ANCHORS = {
-    "fuel_pump": (-8, 1, -8),
-    "ore_processor": (-4, 1, -8),
-    "upgrade_terminal": (0, 1, -8),
-    "repair_station": (4, 1, -8),
-    "contract_terminal": (8, 1, -8),
+    **{name: at for name, (at, _) in TERMINALS.items()},
     "hangar": (-23, 1, 7),
     "continuity_office": (18, 1, 0),
     "statue": (0, PLINTH_TOP + 1, 0),
@@ -449,6 +475,7 @@ def build() -> Town:
     built = [
         ("square", square()),
         ("terminals", terminals()),
+        ("apron", apron()),
         ("headframe", headframe(BIN_Y)),
         ("works", works(doors)),
         ("hoist_house", hoist_house(doors)),

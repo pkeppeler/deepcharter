@@ -647,6 +647,7 @@ final class TestSiteTable {
         exempt("PencilPathsTest", spawn);
         exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
+        exempt("ServiceApronTest", spawn);
         String structure =
                 "stages at its own GameTest structure, which the runner places at a different spot of the world per run";
         exempt("FlueScrapeTest", structure);

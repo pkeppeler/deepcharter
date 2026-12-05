@@ -874,7 +874,8 @@ public class ColonyPlacementTest {
         AABB pad = pad(colony);
         List<TourShots.Shot> checked = new ArrayList<>();
         Set<String> offPad = new TreeSet<>();
-        for (List<TourShots.Shot> shots : List.of(TourShots.overviews(colony), TourShots.closeUps(colony))) {
+        for (List<TourShots.Shot> shots :
+                List.of(TourShots.overviews(colony), TourShots.closeUps(colony, ColonyLayout.read(server(helper))))) {
             for (TourShots.Shot shot : shots) {
                 if (overThe(pad, shot.eye()) && overThe(pad, shot.target())) {
                     checked.add(shot);

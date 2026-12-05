@@ -340,7 +340,7 @@ public class HangarScenario extends EvidenceScenario {
             return Colony.anchor(server, ColonyAnchor.REPAIR_STATION)
                     .orElseThrow(() -> new AssertionError("the colony has no repair station"));
         });
-        Vec3 at = Vec3.atBottomCenterOf(station.west(2));
+        Vec3 at = Vec3.atBottomCenterOf(station.north(2));
         teleportLooking(singleplayer, at, at.add(0, 1.62, 0), Vec3.atCenterOf(station.above()));
         context.waitTicks(20);
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(station)));
