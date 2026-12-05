@@ -147,6 +147,8 @@ final class TestSiteTable {
         claim("FarChunksTest", 0, 64160, 64175, 64160, 64175);
         claim("FarChunksTest", 0, 64320, 64335, 64320, 64335);
 
+        claim("FindSetsTest", 2, 61440, 61455, 61440, 61455);
+        claim("FindSetsTest", 2, 61440, 61455, 61504, 61519);
         claim("FungalHollowsTest", 3, 368, 543, 368, 543);
 
         row("GrainedCrustTest", 1, 4591, 4609, 40, 11, 6191, 6209);

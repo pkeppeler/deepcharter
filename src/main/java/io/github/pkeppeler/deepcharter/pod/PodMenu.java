@@ -895,7 +895,8 @@ public final class PodMenu extends SlottedMenu {
         @Override
         public void setChanged() {
             // A stack handed out by getItem may have been grown or shrunk in place: write the box back from them.
-            box().ifPresent(found -> owner.setAttached(PodStrongbox.STATE, Versioned.of(new PodStrongbox(found.slots()))));
+            box().ifPresent(found ->
+                    owner.setAttached(PodStrongbox.STATE, Versioned.of(new PodStrongbox(found.slots()))));
         }
 
         @Override

@@ -1,11 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import net.minecraft.core.Direction;
-import net.minecraft.core.BlockPos;
 import io.github.pkeppeler.deepcharter.client.colony.ClientFindSets;
-import io.github.pkeppeler.deepcharter.pod.HeardContact;
-import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
@@ -13,7 +9,9 @@ import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HeardContact;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
@@ -28,6 +26,8 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
@@ -169,8 +169,7 @@ public final class ScannerHud {
                 cell,
                 left,
                 top,
-                new HudKeepClear.Rect(
-                        "scanner cells", left, top, area.columns() * cell, area.rows() * cell));
+                new HudKeepClear.Rect("scanner cells", left, top, area.columns() * cell, area.rows() * cell));
     }
 
     /** The ridden pod's scan, which the full view (#1507) shows too; null while there is no map. */
@@ -341,14 +340,14 @@ public final class ScannerHud {
             HudKeepClear.Rect shown) {
         ScannerLook.Finds look = ScannerLook.current().finds();
         for (ScanSlice.Mark mark : scanned.marks()) {
-            int colour =
-                    switch (mark.kind()) {
-                        case FIND, NAMED_FIND -> look.glintColor();
-                        case VAULT -> look.vaultMarkColor();
-                    };
+            int colour = switch (mark.kind()) {
+                case FIND, NAMED_FIND -> look.glintColor();
+                case VAULT -> look.vaultMarkColor();
+            };
             mark(graphics, scanned, cell, left, top, shown, mark.ahead(), mark.up(), colour);
         }
-        if (!(client.player != null && client.player.getVehicle() instanceof PodEntity pod) || !PodListening.sensed(pod)) {
+        if (!(client.player != null && client.player.getVehicle() instanceof PodEntity pod)
+                || !PodListening.sensed(pod)) {
             return;
         }
         List<HeardContact> heard = PodListening.heard(pod);
@@ -361,9 +360,7 @@ public final class ScannerHud {
         if (!heard.isEmpty()) {
             HeardContact nearest = heard.getFirst();
             Component line = Component.translatable(
-                    "deepcharter.scanner.heard",
-                    nearest.type().getDescription(),
-                    Math.round(nearest.distanceBlocks()));
+                    "deepcharter.scanner.heard", nearest.type().getDescription(), Math.round(nearest.distanceBlocks()));
             graphics.text(
                     client.font,
                     line,
@@ -385,8 +382,7 @@ public final class ScannerHud {
             int up,
             int colour) {
         ScanArea area = scanned.area();
-        int x = Math.clamp(
-                left + (ahead + area.halfWidth()) * cell + cell / 2, shown.x() + 2, shown.right() - 3);
+        int x = Math.clamp(left + (ahead + area.halfWidth()) * cell + cell / 2, shown.x() + 2, shown.right() - 3);
         int y = Math.clamp(top + (area.up() - up) * cell + cell / 2, shown.y() + 2, shown.bottom() - 3);
         graphics.fill(x - 1, y - 2, x + 2, y + 3, colour);
         graphics.fill(x - 2, y - 1, x + 3, y + 2, colour);

@@ -91,7 +91,9 @@ public final class PlinthRenderer implements BlockEntityRenderer<PlinthBlockEnti
 
     /** What the renderer draws, read from the block entity each frame. */
     public static final class State extends BlockEntityRenderState {
-        @Nullable FindKind kind;
+        @Nullable
+        FindKind kind;
+
         Set<Find> placed = EnumSet.noneOf(Find.class);
         /** 0 at the moment's start, 1 at its end and after; -1 for a set not whole. */
         float moment = -1f;
@@ -107,7 +109,8 @@ public final class PlinthRenderer implements BlockEntityRenderer<PlinthBlockEnti
     /** Loads the part models, which no blockstate names, into the model manager. */
     static void registerModels() {
         ModelLoadingPlugin.register(plugin -> {
-            PARTS.forEach((find, key) -> plugin.addModel(key, SimpleUnbakedExtraModel.blockStateModel(model(find.id()))));
+            PARTS.forEach(
+                    (find, key) -> plugin.addModel(key, SimpleUnbakedExtraModel.blockStateModel(model(find.id()))));
             plugin.addModel(JAW, SimpleUnbakedExtraModel.blockStateModel(model("fossil_jaw")));
         });
     }
@@ -247,7 +250,9 @@ public final class PlinthRenderer implements BlockEntityRenderer<PlinthBlockEnti
             color = look.wholeColor();
         } else {
             lines.add(Component.translatable("deepcharter.find_set.plaque"));
-            int total = state.kind == null ? Find.of(FindKind.CLAIM_TOOLS).size() : Find.of(state.kind).size();
+            int total = state.kind == null
+                    ? Find.of(FindKind.CLAIM_TOOLS).size()
+                    : Find.of(state.kind).size();
             lines.add(Component.translatable("deepcharter.find_set.count", state.placed.size(), total));
             color = look.countColor();
         }

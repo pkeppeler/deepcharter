@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.colony;
 
 import io.github.pkeppeler.deepcharter.colony.plinth.PlinthRegistry;
-
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.minecraft.world.level.block.entity.BlockEntityTypes;
 
