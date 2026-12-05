@@ -65,9 +65,13 @@ final class Teleports {
             return Consumables.refusal("teleport_blocked");
         }
         PodCargo cargo = pod.cargo();
-        if (!cargo.isReadable() || PodStrongbox.readable(pod).isEmpty()) {
-            // The bay (or the strongbox, #1878) cannot be emptied, and nothing mined may travel.
+        if (!cargo.isReadable()) {
+            // The bay cannot be emptied, and nothing mined may travel.
             return Consumables.refusal("cargo_unreadable");
+        }
+        if (PodStrongbox.readable(pod).isEmpty()) {
+            // Nor can a strongbox whose state cannot be read (#1878): what it holds weighs as cargo.
+            return Consumables.refusal("strongbox_unreadable");
         }
         // Everything that can refuse comes before the first change: a refused teleport moves nothing and keeps
         // the item.

@@ -112,6 +112,7 @@ message.deepcharter.repair.bolt_not_rock
 message.deepcharter.repair.bolt_on_foot
 message.deepcharter.repair.bolt_set
 message.deepcharter.repair.cargo_unreadable
+message.deepcharter.repair.strongbox_unreadable
 message.deepcharter.repair.charge_burning
 message.deepcharter.repair.charge_count  3
 message.deepcharter.repair.charge_dropped  @message.deepcharter.repair.distance_one | 2
@@ -181,6 +182,7 @@ message.deepcharter.outpost.unreadable
 # Part fitting
 message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator | 6
 message.deepcharter.upgrade.fitting.refusal.*  @item.deepcharter.part_locator
+message.deepcharter.upgrade.fitting.refusal.no_navigator_seat  @item.deepcharter.part_fossil_sensor
 message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
 message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3
 

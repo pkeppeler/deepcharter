@@ -623,6 +623,29 @@ public class FindSetsTest {
     }
 
     /**
+     * Making a vault passes the chunks other charters' vaults hold: two charters' vaults rolled with the same seed
+     * (so the same first place) land in different chunks, the second rolling again.
+     */
+    @GameTest
+    public void aSecondVaultRolledLikeTheFirstTakesAnotherChunk(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        CharterId first = found(helper, MockPlayers.join(helper, "sets-roll").player());
+        CharterId second =
+                found(helper, MockPlayers.join(helper, "sets-roll-other").player());
+        WorldData.with(server, FindSetData.TYPE, new FindSetData(), () -> {
+            FirstColonyVault.make(server, first, RandomSource.create(1878));
+            FirstColonyVault.make(server, second, RandomSource.create(1878));
+            FindSetData data = FindSetData.get(server);
+            ChunkPos one =
+                    ChunkPos.containing(data.vault(first).orElseThrow().pos().pos());
+            ChunkPos two =
+                    ChunkPos.containing(data.vault(second).orElseThrow().pos().pos());
+            expect(helper, !one.equals(two), "two vaults rolled alike share the chunk %s", one);
+        });
+        helper.succeed();
+    }
+
+    /**
      * A whole relics set with no vault heals: a record whose vault was lost (its completion could
      * not make one) gets one on the next use of the pit bell; and the record's vault and returns survive a save and a
      * load, built or not.

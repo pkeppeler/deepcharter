@@ -263,6 +263,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         return lines;
     }
 
+    /** The widest a ghost slot's tooltip line runs before it wraps: well inside the narrowest GUI's 320. */
+    private static final int GHOST_TOOLTIP_WIDTH = 160;
+
     /**
      * An empty part slot names what is there: the stock part, or nothing yet. The empty offhand names itself and the
      * key that fills it.
@@ -282,7 +285,9 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 && !hovered.hasItem()
                 && menu.getCarried().isEmpty()
                 && typed.rule().ghost().isPresent()) {
-            graphics.setTooltipForNextFrame(font, typed.rule().ghost().get().label(), mouseX, mouseY);
+            // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
+            graphics.setTooltipForNextFrame(
+                    font, font.split(typed.rule().ghost().get().label(), GHOST_TOOLTIP_WIDTH), mouseX, mouseY);
         }
     }
 }

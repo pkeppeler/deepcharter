@@ -78,27 +78,45 @@ public final class FirstColonyVault {
     /**
      * Makes {@code charter}'s vault, from the colony's centre: its place is chosen and saved now, in a chunk no other
      * charter's vault holds; its room is built when its chunk loads, or on the next {@link #BUILD_TICKS} tick if it is
-     * loaded already. Logs and records nothing where there is no layer 2, so a later use of the whole plinth heals it.
+     * loaded already. Logs and records nothing where it cannot, so a later use of the whole plinth heals it.
      */
     static void make(MinecraftServer server, CharterId charter) {
+        campaignLevel(server)
+                .ifPresentOrElse(
+                        level -> make(server, charter, level.getRandom()),
+                        () -> notMade(charter, "there is no layer 2"));
+    }
+
+    /** As {@link #make(MinecraftServer, CharterId)}, the place rolled with {@code random}. */
+    public static void make(
+            MinecraftServer server, CharterId charter, RandomSource random) { // test-seam: a seeded roll
         Optional<ServerLevel> level = campaignLevel(server);
         Optional<FindSetData> data = FindSets.readable(server);
+        if (level.isEmpty() || layerTwo(level.get()).isEmpty()) {
+            notMade(charter, "there is no layer 2");
+            return;
+        }
+        if (data.isEmpty()) {
+            notMade(charter, "the find sets cannot be read");
+            return;
+        }
         BlockPos near = Colony.placed(server)
                 .map(ColonySite.Placed::center)
                 .orElseGet(() -> server.overworld().getRespawnData().pos());
-        Optional<BlockPos> door = level.flatMap(found -> doorFor(
-                found,
-                near,
-                found.getRandom(),
-                data.map(FindSetData::vaultChunks).orElse(Set.of())));
-        if (level.isEmpty() || door.isEmpty() || data.isEmpty()) {
-            DeepCharter.LOGGER.error(
-                    "Charter {} completed the layer 2 find set, but its vault could not be placed (no layer 2, or "
-                            + "unreadable sets): a use of the whole plinth tries again",
-                    charter);
+        Optional<BlockPos> door = doorFor(level.get(), near, random, data.get().vaultChunks());
+        if (door.isEmpty()) {
+            notMade(charter, "every place it rolled (" + TRIES + ") is another charter's vault chunk");
             return;
         }
         place(level.get(), charter, door.get());
+    }
+
+    private static void notMade(CharterId charter, String why) {
+        DeepCharter.LOGGER.error(
+                "Charter {} completed the layer 2 find set, but its vault could not be placed ({}): a use of the whole "
+                        + "plinth tries again",
+                charter,
+                why);
     }
 
     /**
@@ -120,12 +138,7 @@ public final class FirstColonyVault {
 
     /** One random place for a vault, as {@link #doorFor(ServerLevel, BlockPos, RandomSource, Set)} tries. */
     private static Optional<BlockPos> doorFor(ServerLevel level, BlockPos near, RandomSource random) {
-        Optional<LayerChain.Band> band = LayerChain.campaignLayersIn(level).stream()
-                .filter(layer -> layer.layer() == 2)
-                .findFirst();
-        if (band.isEmpty()) {
-            band = LayerChain.bandAt(level, level.getMinY()).filter(found -> found.layer() == 2);
-        }
+        Optional<LayerChain.Band> band = layerTwo(level);
         if (band.isEmpty()) {
             return Optional.empty();
         }
@@ -137,6 +150,16 @@ public final class FirstColonyVault {
                 (int) Math.round(Math.cos(angle) * distance), 0, (int) Math.round(Math.sin(angle) * distance)));
         int y = band.get().minY() + band.get().height() / 2;
         return Optional.of(new BlockPos(chunk.getMiddleBlockX(), y, chunk.getMiddleBlockZ()));
+    }
+
+    /** Layer 2's band in {@code level}: one of its campaign layers, or the whole level when it is layer 2's own. */
+    private static Optional<LayerChain.Band> layerTwo(ServerLevel level) {
+        Optional<LayerChain.Band> band = LayerChain.campaignLayersIn(level).stream()
+                .filter(layer -> layer.layer() == 2)
+                .findFirst();
+        return band.isPresent()
+                ? band
+                : LayerChain.bandAt(level, level.getMinY()).filter(found -> found.layer() == 2);
     }
 
     /**

@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -1186,6 +1187,22 @@ public class RepairStationTest {
                 throw helper.assertionException(
                         "the fuel slot is fuel, not cargo, and stays: it holds %s",
                         PodFuelSlot.container(pod).getItem(0));
+            }
+            helper.succeed();
+        });
+    }
+
+    /** #1878: a pod whose strongbox cannot be read refuses a teleport (what it holds weighs as cargo) and stays put. */
+    @GameTest
+    public void aTeleportIsRefusedWhileTheStrongboxCannotBeRead(GameTestHelper helper) {
+        withStation(helper, station -> {
+            PodEntity pod = station.pod();
+            UnreadableChecks.makeUnreadable(pod, PodStrongbox.STATE);
+            Vec3 departure = pod.position();
+            board(helper, station);
+            if (useFromHotbar(station, Consumable.MATTER_TRANSMITTER).consumesAction()
+                    || pod.position().distanceTo(departure) > 0.5) {
+                throw helper.assertionException("a pod with an unreadable strongbox teleported");
             }
             helper.succeed();
         });
