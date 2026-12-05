@@ -45,8 +45,8 @@ import org.jspecify.annotations.Nullable;
  * <p>The pad is centred on the world spawn, or on the nearest dry ground if the spawn is in water ({@link #findDryGround}).
  * The pad's ground is the plain's: the surface's regolith, with the packed regolith and rock of its layers scattered on the pad's
  * rim. The land around it is graded to the pad over {@link ColonyTuning#edgeMargin()} blocks ({@link ColonyEdge}), in the same build.
- * Where the ground along a road out of town rises past the pad's level, the road holds the level as a cutting through it
- * until the ground meets it ({@link ColonyRoadCut}), graded in the same once, so a pod drives out of town.
+ * Where the ground along a road out of town rises past the pad's level, the road holds the level as a cutting through
+ * it until the ground meets it ({@link ColonyRoadCut}), graded in the same once, so a pod drives out of town.
  * Building clears a volume of the pad's size and {@link ColonyTuning#clearHeight()} blocks high: whatever stood there is lost,
  * block displays included, so a build that stopped half way and is built again does not double them.
  *

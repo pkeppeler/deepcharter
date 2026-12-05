@@ -37,8 +37,8 @@ import net.minecraft.world.phys.Vec3;
  * it, and the road cut through the hill west of the town, #1915), then a Mole that drives from the apron's mouth west
  * along the road, through the gate, through the cut and out onto the open plain where the ground meets the road, until
  * the plain's own relief rises a block in front of it (a pod has no step-up), with the pilot's keys and the chase
- * camera. It fails unless the Mole gets to the end of the ground the colony levelled and past the road's last plate. The
- * stills are lit with night vision so the road reads under the held night sky; the drive is not. ColonyRoadTest drives
+ * camera. It fails unless the Mole gets to the end of the ground the colony levelled and past the road's last plate.
+ * The stills are lit with night vision so the road reads under the held night sky; the drive is not. ColonyRoadTest drives
  * the same road on the flat test world and through a cut on ground it makes.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
@@ -214,8 +214,8 @@ public class ColonyRoadScenario extends EvidenceScenario {
     }
 
     /**
-     * How many columns past the pad's edge the ground along the road's middle holds the pad's level without a break: the
-     * road the Mole can drive, through the cut and onto the plain up to its first rise or drop.
+     * How many columns past the pad's edge the ground along the road's middle holds the pad's level without a break:
+     * the road the Mole can drive, through the cut and onto the plain up to its first rise or drop.
      */
     private static int levelRun(ServerLevel level, BlockPos centre, ColonyRoad road, int pad) {
         int at = (road.low() + road.high()) / 2;
