@@ -18,8 +18,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -52,6 +54,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int LOOSE_Y = LABEL_Y - 12;
 
     private static final int PAGE_BUTTON = 14;
+    /** The widest a ghost slot's tooltip line runs before it wraps: well inside the narrowest GUI's 320. */
+    public static final int GHOST_TOOLTIP_WIDTH = 160;
 
     private @Nullable CrtButton previous;
     private @Nullable CrtButton next;
@@ -263,9 +267,6 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         return lines;
     }
 
-    /** The widest a ghost slot's tooltip line runs before it wraps: well inside the narrowest GUI's 320. */
-    private static final int GHOST_TOOLTIP_WIDTH = 160;
-
     /**
      * An empty part slot names what is there: the stock part, or nothing yet. The empty offhand names itself and the
      * key that fills it.
@@ -287,7 +288,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 && typed.rule().ghost().isPresent()) {
             // Wrapped, so a long ghost line (the strongbox's, #1878) fits the narrowest GUI.
             graphics.setTooltipForNextFrame(
-                    font, font.split(typed.rule().ghost().get().label(), GHOST_TOOLTIP_WIDTH), mouseX, mouseY);
+                    font, ghostTooltip(font, typed.rule().ghost().get().label()), mouseX, mouseY);
         }
+    }
+
+    /** A ghost slot's tooltip, wrapped at {@link #GHOST_TOOLTIP_WIDTH}. */
+    public static List<FormattedCharSequence> ghostTooltip(Font font, Component label) {
+        return font.split(label, GHOST_TOOLTIP_WIDTH);
     }
 }

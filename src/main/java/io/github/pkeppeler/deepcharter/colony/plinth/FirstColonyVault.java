@@ -88,8 +88,7 @@ public final class FirstColonyVault {
     }
 
     /** As {@link #make(MinecraftServer, CharterId)}, the place rolled with {@code random}. */
-    public static void make(
-            MinecraftServer server, CharterId charter, RandomSource random) { // test-seam: a seeded roll
+    public static void make(MinecraftServer server, CharterId charter, RandomSource random) {
         Optional<ServerLevel> level = campaignLevel(server);
         Optional<FindSetData> data = FindSets.readable(server);
         if (level.isEmpty() || layerTwo(level.get()).isEmpty()) {

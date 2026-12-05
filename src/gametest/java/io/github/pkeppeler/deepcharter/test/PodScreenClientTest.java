@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -164,6 +165,24 @@ public class PodScreenClientTest implements FabricClientGameTest {
                         && screen.getMenu().massTenths() == before + added,
                 client -> "strongbox " + screen.getMenu().strongboxSlot(0).getItem() + ", mass "
                         + screen.getMenu().massTenths() + ", expected " + (before + added));
+        // The strongbox's ghost line is long: its tooltip wraps to more than one line, each within the wrap width,
+        // so it fits the narrowest GUI.
+        List<Integer> widths =
+                context.computeOnClient(client -> PodScreen.ghostTooltip(
+                                client.font,
+                                screen.getMenu()
+                                        .strongboxSlot(0)
+                                        .rule()
+                                        .ghost()
+                                        .orElseThrow()
+                                        .label())
+                        .stream()
+                        .map(client.font::width)
+                        .toList());
+        require(
+                widths.size() > 1 && widths.stream().allMatch(width -> width <= PodScreen.GHOST_TOOLTIP_WIDTH),
+                "the strongbox's ghost tooltip should wrap within " + PodScreen.GHOST_TOOLTIP_WIDTH
+                        + " px, its lines are " + widths + " px");
     }
 
     private static void fitsAUnit(

@@ -58,6 +58,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -1204,7 +1205,17 @@ public class RepairStationTest {
                     || pod.position().distanceTo(departure) > 0.5) {
                 throw helper.assertionException("a pod with an unreadable strongbox teleported");
             }
-            helper.succeed();
+            helper.runAfterDelay(4, () -> {
+                boolean told = station.pilot().actionBarMessages().stream()
+                        .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("message.deepcharter.repair.strongbox_unreadable"));
+                if (!told) {
+                    throw helper.assertionException(
+                            "the pilot was not told the strongbox cannot be read: %s",
+                            station.pilot().actionBarMessages());
+                }
+                helper.succeed();
+            });
         });
     }
 
