@@ -13,31 +13,21 @@
     {
       "structure": "deepcharter:colony/streets",
       "offset": [
-        -15,
+        -40,
         0,
         -36
       ],
-      "blocks": 455,
-      "displays": 0
-    },
-    {
-      "structure": "deepcharter:colony/terminals",
-      "offset": [
-        -4,
-        1,
-        -12
-      ],
-      "blocks": 6,
+      "blocks": 586,
       "displays": 0
     },
     {
       "structure": "deepcharter:colony/apron",
       "offset": [
-        -9,
+        -25,
         0,
-        -9
+        -14
       ],
-      "blocks": 24,
+      "blocks": 40,
       "displays": 0
     },
     {
@@ -95,7 +85,7 @@
       "offset": [
         -25,
         0,
-        -23
+        -32
       ],
       "blocks": 379,
       "displays": 0
@@ -162,7 +152,7 @@
     "chapel_candle": [
       -22,
       2,
-      -17
+      -26
     ],
     "conduit": [
       -4,
@@ -180,9 +170,9 @@
       -8
     ],
     "fuel_pump": [
-      -7,
+      -25,
       1,
-      -9
+      -11
     ],
     "hangar": [
       -23,
@@ -195,9 +185,9 @@
       16
     ],
     "ore_processor": [
-      -4,
+      -23,
       1,
-      -7
+      -14
     ],
     "pay_office": [
       -12,
@@ -210,9 +200,9 @@
       16
     ],
     "repair_station": [
-      -7,
+      -20,
       1,
-      -4
+      -11
     ],
     "statue": [
       0,
@@ -227,10 +217,33 @@
   },
   "facings": {
     "contract_terminal": "south",
-    "fuel_pump": "south",
-    "ore_processor": "west",
-    "repair_station": "north",
+    "fuel_pump": "east",
+    "ore_processor": "south",
+    "repair_station": "west",
     "upgrade_terminal": "south"
+  },
+  "roads": [
+    {
+      "out": "west",
+      "across": [
+        -8,
+        -4
+      ],
+      "full": 16,
+      "cracked": 50,
+      "scattered": 80,
+      "length": 100
+    }
+  ],
+  "dig_yard": {
+    "from": [
+      -40,
+      -26
+    ],
+    "to": [
+      -27,
+      -9
+    ]
   },
   "doors": [
     {
@@ -293,7 +306,7 @@
       "outside": [
         -15,
         1,
-        -17
+        -26
       ],
       "facing": "east",
       "width": 1,
@@ -420,12 +433,12 @@
       "from": [
         -23,
         1,
-        -21
+        -30
       ],
       "to": [
         -17,
         6,
-        -14
+        -23
       ],
       "dark": true
     },

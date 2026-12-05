@@ -27,22 +27,32 @@ CONDUIT = (-5, -15, -3, -13)
 CONDUIT_TOP = 10
 # The colony's terminals: each stands on the ground at Y 1 and is two blocks high (its monitor is the upper half, at Y 2), and
 # faces the way its screen looks. The fuel pump, the ore processor and the repair station wrap the service apron (APRON), so a
-# pod parked there refuels, sells and is repaired without moving (#1435, the user's U-bay of 2026-11-26): the pump on its north
-# side, the processor at its back, the repair station on its south side. The upgrade terminal and the contract terminal stand
+# pod parked there refuels, sells and is repaired without moving (#1435, the user's U-bay of 2026-11-26): the pump on its west
+# side, the processor at its back, the repair station on its east side. The upgrade terminal and the contract terminal stand
 # on the north edge of the square.
 TERMINALS = {
-    "fuel_pump": ((-7, 1, -9), "south"),
-    "ore_processor": ((-4, 1, -7), "west"),
+    "fuel_pump": ((-25, 1, -11), "east"),
+    "ore_processor": ((-23, 1, -14), "south"),
     "upgrade_terminal": ((0, 1, -8), "south"),
-    "repair_station": ((-7, 1, -4), "north"),
+    "repair_station": ((-20, 1, -11), "west"),
     "contract_terminal": ((8, 1, -8), "south"),
 }
-# The service apron, a painted bay on the ground of the square's north-west corner (low X, low Z, high X, high Z): hazard bands
-# along its two long sides, its mouth open on the west street, a brass stop line across its back. A pod drives in east off the
-# west street, stops with its nose on the line and backs out the way it came. APRON_PARK is where a Mole's middle then stands:
-# its 1.9-block box within the terminals' reach of all three, its middle within their parking radius.
-APRON = (-9, -8, -5, -5)
-APRON_PARK = (-6.0, -6.0)
+# The service apron, a painted bay off the north side of the west road (low X, low Z, high X, high Z), where the chapel stood
+# before #1908 (the user's West gate of 2026-12-05): hazard bands along its two long sides, its mouth open on the road, a brass
+# stop line across its back. A pod drives in north off the road, stops with its nose on the line and backs out the way it came,
+# so nobody drives through it to reach anything. APRON_PARK is where a Mole's middle then stands: its 1.9-block box within the
+# terminals' reach of all three, its middle within their parking radius. It is #1435's U-bay turned a quarter, every distance kept.
+APRON = (-24, -13, -21, -9)
+APRON_PARK = (-22.0, -11.0)
+# The road out of town (#1908): a street from the west street to the pad's west edge (WEST_ROAD, low X, low Z, high X, high Z),
+# then ROADS past the edge, which ColonyBuilder lays on the graded ground after the build: full paving for `full` blocks past the
+# edge, then a fade (cracked and missing plates to `cracked`, scattered plates to `scattered`, a stray plate to `length`), a
+# pattern of the world seed and the column (ColonyRoad). `across` is the road's Z span, `out` the way it leaves.
+WEST_ROAD = (-40, -8, -16, -4)
+ROADS = [{"out": "west", "across": [WEST_ROAD[1], WEST_ROAD[3]], "full": 16, "cracked": 50, "scattered": 80, "length": 100}]
+# The dig yard (#1908): bare regolith beside the apron and along the road, never paved, a Company lamp on each corner, where a
+# crew digs its hole down. The pad's regolith digs anywhere it is bare; this is the place the town leaves bare on purpose.
+DIG_YARD = (-40, -26, -27, -9)
 # The Host: his height in blocks, soles to raised hand, and the top of his plinth.
 HOST = 10
 PLINTH_TOP = 5
@@ -129,35 +139,29 @@ def hands() -> Piece:
     return p
 
 
-def terminals() -> Piece:
-    """What stands round the terminals, which stand on the ground themselves: the brass pipe that runs from the Conduit into the
-    side of the ore processor's monitor."""
-    p = Piece("terminals")
-    (px, py, pz), _ = TERMINALS["ore_processor"]
-    p.fill(px, py + 1, -12, px, py + 1, pz - 1, state("pipe_brass", axis="z"))
-    p.set(px, py, -11, state("steel_beam", axis="y"))
-    return p
-
-
 def apron() -> Piece:
     """The service apron the pump, the processor and the repair station face (APRON): a pad of footing concrete banded with
-    hazard paint on its long sides, a brass stop line across its back, and a steel bollard at each corner, beside the pump and
-    the repair station. A piece of its own, so the terminals' piece stays the pipe alone."""
+    hazard paint on its long sides, a brass stop line across its back (its north end), and a steel bollard at each corner,
+    beside the pump and the repair station, the bay and its three terminals on a footing that runs to the road."""
     p = Piece("apron")
     x0, z0, x1, z1 = APRON
-    for x in range(x0, x1 + 1):
-        for z in range(z0, z1 + 1):
-            p.set(x, 0, z, state("hazard_band" if z in (z0, z1) else "brass_trim" if x == x1 else "concrete_footing"))
-    for x in (x0, x1):
-        for z in (z0 - 1, z1 + 1):
+    for x in range(x0 - 1, x1 + 2):
+        for z in range(z0 - 1, z1 + 1):
+            inside = x0 <= x <= x1 and z0 <= z
+            p.set(x, 0, z, state("hazard_band" if inside and x in (x0, x1) else "brass_trim" if inside and z == z0
+                                 else "concrete_footing"))
+    for x in (x0 - 1, x1 + 1):
+        for z in (z0, z1):
             p.set(x, 1, z, state("steel_beam", axis="y"))
     return p
 
 
 def streets() -> Piece:
     """Paving between the buildings: the south street the doors of the Lamp and Pick, the offices and the bunkhouse open on, the west
-    street the chapel, the hangar's bay and the hoist house open on, the way to the Continuity Office, and the yard before the
-    Works' bay. Caged sodium lamps stand along them."""
+    street the chapel, the hangar's bay and the hoist house open on, the west road from the west street to the pad's edge (the
+    apron opens off it), the way to the Continuity Office, and the yard before the Works' bay. Caged sodium lamps stand along
+    them, two at the gate where the road leaves the pad, and one on each corner of the dig yard (the gate's north lamp is the
+    yard's south-west one)."""
     p = Piece("streets")
     paving = state("concrete_footing")
     for x in range(-15, 39):
@@ -166,13 +170,20 @@ def streets() -> Piece:
     for x in range(-15, -10):
         for z in range(-36, 11):
             p.set(x, 0, z, paving)
+    road_x0, road_z0, road_x1, road_z1 = WEST_ROAD
+    for x in range(road_x0, road_x1 + 1):
+        for z in range(road_z0, road_z1 + 1):
+            p.set(x, 0, z, paving)
     for x in range(11, 14):
         for z in (-1, 0, 1):
             p.set(x, 0, z, paving)
     for x in range(10, 18):
         for z in range(-10, -4):
             p.set(x, 0, z, paving)
-    for x, z in ((-14, 11), (12, 11), (22, 11), (32, 11), (-15, -30), (-15, -12), (-15, 2)):
+    yard_x0, yard_z0, yard_x1, yard_z1 = DIG_YARD
+    lamps = [(-14, 11), (12, 11), (22, 11), (32, 11), (-15, -30), (-15, -12), (-15, 2), (-30, road_z1 + 1), (road_x0, road_z1 + 1)]
+    lamps += [(x, z) for x in (yard_x0, yard_x1) for z in (yard_z0, yard_z1)]
+    for x, z in lamps:
         p.set(x, 1, z, state("deepcharter:company_lamp", active="true"))
     return p
 
@@ -355,20 +366,20 @@ def office(doors: list[Door]) -> Piece:
 
 
 def chapel(doors: list[Door]) -> Piece:
-    """A small chapel on the west street, one candle on its altar. It burns, and nobody says why. The visitors' book (N03) lies on
-    the altar's second block, and the pews are spruce slabs."""
+    """A small chapel on the west street, north of the apron, one candle on its altar. It burns, and nobody says why. The visitors'
+    book (N03) lies on the altar's second block, and the pews are spruce slabs."""
     p = Piece("chapel")
-    walls = parts.cabin(p, -24, -22, -16, -13, 6, {"east": (-20,), "west": (-17,), "north": (-20,), "south": (-20,)}, dark("chapel"))
+    walls = parts.cabin(p, -24, -31, -16, -22, 6, {"east": (-29,), "west": (-26,), "north": (-20,), "south": (-20,)}, dark("chapel"))
     east = walls["east"]
-    doors.append(Door("chapel", parts.door(p, east, -17), "east"))
-    p.fill(-22, 1, -18, -22, 1, -17, state("brass_trim"))
-    p.set(-22, 2, -17, state("minecraft:candle", candles="1", lit="true", waterlogged="false"))
-    p.set(-22, 2, -18, state("deepcharter:note", note="3"))
+    doors.append(Door("chapel", parts.door(p, east, -26), "east"))
+    p.fill(-22, 1, -27, -22, 1, -26, state("brass_trim"))
+    p.set(-22, 2, -26, state("minecraft:candle", candles="1", lit="true", waterlogged="false"))
+    p.set(-22, 2, -27, state("deepcharter:note", note="3"))
     pew = state("minecraft:spruce_slab", type="bottom", waterlogged="false")
     for x in (-20, -18):
-        for z in (-21, -20, -19, -15, -14):
+        for z in (-30, -29, -28, -24, -23):
             p.set(x, 1, z, pew)
-    parts.wall_sign(p, east, "chapel", -17, 5)
+    parts.wall_sign(p, east, "chapel", -26, 5)
     return p
 
 
@@ -446,7 +457,7 @@ ANCHORS = {
     "hangar": (-23, 1, 7),
     "continuity_office": (18, 1, 0),
     "statue": (0, PLINTH_TOP + 1, 0),
-    "chapel_candle": (-22, 2, -17),
+    "chapel_candle": (-22, 2, -26),
     "bunkhouse": (29, 1, 17),
     "pay_office": (-12, 1, 15),
     "personnel_office": (16, 1, 16),
@@ -474,7 +485,6 @@ def build() -> Town:
     doors: list[Door] = []
     built = [
         ("square", square()),
-        ("terminals", terminals()),
         ("apron", apron()),
         ("headframe", headframe(BIN_Y)),
         ("works", works(doors)),
