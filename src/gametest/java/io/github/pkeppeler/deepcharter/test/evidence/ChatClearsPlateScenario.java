@@ -17,7 +17,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +30,7 @@ import net.minecraft.world.level.block.Blocks;
  * Evidence scenario "chat-clears-plate" (#1888): at 854x480 and GUI scale 2, a pod with a dry tier 1 coolant rack in
  * the heat shield scenarios' stone room has lava poured round it. The plate lights HULL BURNING and COOLANT DRY, and
  * the first lava burn's line arrives in chat at the same moment; the still shows both, chat wrapped short of the plate.
+ * Then a burst of four crew lines on top of it ({@code -burst}), and chat open with its input box ({@code -open}).
  */
 public class ChatClearsPlateScenario extends EvidenceScenario {
     private static final int X = PodHeatShieldScenario.X;
@@ -36,6 +39,13 @@ public class ChatClearsPlateScenario extends EvidenceScenario {
     private static final float LOOK_DOWN = 25f;
     /** Client ticks for vanilla's dismount hint in the action bar to fade, so the still shows chat and the plate. */
     private static final int HINT_FADE_TICKS = 70;
+    /** Lines a crew sends while the pilot burns, long and short. */
+    private static final String[] CREW_CHAT = {
+        "<Player1> you're in lava, get up off the floor",
+        "<Player2> no coolant? load it at the pump next time, it's cheap",
+        "<Player1> ok",
+        "<Player3> I'm at the hangar with the tug if the hull goes, say where you are",
+    };
 
     @Override
     protected String name() {
@@ -93,6 +103,22 @@ public class ChatClearsPlateScenario extends EvidenceScenario {
             ClientWait.until(context, "COOLANT DRY on the plate", ChatClearsPlateScenario::showsDry);
             tickFrames(context, 5);
             screenshot(context, "chat-clears-plate");
+
+            // A burst of crew chat on top of the burn's line: chat grows up the screen, still short of the plate.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                for (String line : CREW_CHAT) {
+                    player.sendSystemMessage(Component.literal(line));
+                }
+            });
+            tickFrames(context, 5);
+            screenshot(context, "chat-clears-plate-burst");
+
+            // Chat open, its input box along the bottom: the same narrower wrap, and the plate over none of it.
+            context.setScreen(() -> new ChatScreen("", false));
+            tickFrames(context, 5);
+            screenshot(context, "chat-clears-plate-open");
+            context.setScreen(() -> null);
         }
     }
 
