@@ -378,6 +378,7 @@ final class TestSiteTable {
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);
 
         claim("PodCoatTest", 1, 1898, 1902, 1898, 1902);
+        row("PodCoolantTest", 1, 47995, 48006, 48, 2, 48411, 48421);
         claim("PodCoatTest", 2, 1898, 1902, 1898, 1902);
 
         claim("PodBraceTest", 1, 4095, 4105, 3795, 3805);

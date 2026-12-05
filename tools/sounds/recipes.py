@@ -755,7 +755,22 @@ def rest():
     return Clip([0.0] * count, [0.0] * count)
 
 
+def coolant_quench():
+    """The coolant system fires (#1666): a valve knocks open, a cold spray hisses and dies as the lava sets, and the new rock
+    ticks as it cools. Higher and shorter than the lava's own roar, so the counter is never heard as the burn."""
+    rng = random.Random(1666)
+    out = [0.0] * dsp.seconds(0.9)
+    _place(out, 0.0, _tick(rng, 0.03, 1800, 0.006), 0.7)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.15), 160, 0.03), 0.5)
+    spray = dsp.seconds(0.7)
+    hiss = dsp.times(dsp.filt(dsp.noise(rng, spray), "hp", 4200, 0.7), dsp.decay(spray, 0.18))
+    _place(out, 0.02, hiss, 0.8)
+    for at in (0.45, 0.58, 0.74):
+        _place(out, at, _tick(rng, 0.02, 5200, 0.003), 0.25)
+    return _world(out, 0.25, 0.15)
+
 RECIPES = {
+    "pod/coolant_quench": coolant_quench,
     "ambient/surface_loop": surface_loop,
     "ambient/surface_groan": surface_groan,
     "ambient/layer_1_loop": layer_1_loop,
@@ -810,6 +825,7 @@ RECIPES = {
 MONO = frozenset(
     {
         "continuity/lamp_out",
+        "pod/coolant_quench",
         "layer/cave_in",
         "creature/tally_take",
         "creature/tally_click_1",

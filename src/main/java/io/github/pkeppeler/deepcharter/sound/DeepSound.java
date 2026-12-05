@@ -35,6 +35,7 @@ public enum DeepSound {
     POD_HULL_BURNING("pod.hull_burning"),
     POD_LINING_PLACE("pod.lining_place"),
     POD_GLAZE_BURN("pod.glaze_burn"),
+    POD_COOLANT_QUENCH("pod.coolant_quench"),
     POD_SEEP_HISS("pod.seep_hiss"),
     POD_SIGNAL_CRACKLE("pod.signal_crackle"),
     POD_SIGNAL_LOST("pod.signal_lost"),
