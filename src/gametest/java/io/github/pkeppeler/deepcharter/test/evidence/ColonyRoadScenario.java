@@ -85,8 +85,7 @@ public class ColonyRoadScenario extends EvidenceScenario {
             Vec3 park = new Vec3(laneX, mid.y, pump.getZ() + 0.5);
             Vec3 gate = new Vec3(centre.getX() + road.x(pad, 0, 0) + 0.5, mid.y, roadZ);
 
-            // The rises and drops of the ground along the road's middle, out from the gate, for the PR: a pod has no
-            // step-up.
+            // The rises and drops of the ground along the road's middle, for the PR: a pod has no step-up.
             singleplayer.getServer().runOnServer(server -> logLedges(server.overworld(), centre, road, pad));
             singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.SPECTATOR));
             EvidencePins.handsHidden = true;
