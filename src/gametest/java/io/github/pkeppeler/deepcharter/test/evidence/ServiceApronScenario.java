@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
+import io.github.pkeppeler.deepcharter.colony.ColonyRoad;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -27,16 +29,13 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "service-apron" for #1435: first a still from above of the apron with a Mole parked on its stop
- * line, to set beside mock-up A; then a Mole drives east off the west street into the service apron, stops with its
+ * line, to set beside mock-up A; then a Mole drives north off the west road (#1908) into the service apron, stops with its
  * nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there, and backs
  * out to the street. Driven with the pilot's keys and the chase camera, in the design tour's world. ServiceApronTest
  * asserts the same drive.
  */
 public class ServiceApronScenario extends EvidenceScenario {
-    /** Blocks west of the pad's centre where the drive starts and ends: the middle of the west street. */
-    private static final double STREET_X = -13.0;
-
-    private static final float EAST = -90f;
+    private static final float NORTH = 180f;
     /** Half a Mole's width, and the gap a pilot leaves between its nose and the stop line. */
     private static final double MOLE_HALF_WIDTH = Chassis.MOLE.width() / 2.0;
 
@@ -72,11 +71,16 @@ public class ServiceApronScenario extends EvidenceScenario {
             BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
             BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
             BlockPos station = TestColony.anchor(colony, ColonyAnchor.REPAIR_STATION);
-            double laneZ = (pump.getZ() + station.getZ() + 1) / 2.0;
-            double stopLineX = processor.getX() - 1;
-            Vec3 street = new Vec3(centre.getX() + STREET_X, centre.getY() + 1, laneZ);
+            double laneX = (pump.getX() + station.getX() + 1) / 2.0;
+            // The near face of the stop line, the row in front of the processor.
+            double stopLineZ = processor.getZ() + 2;
+            ColonyRoad road = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> ColonyLayout.read(server).roads().getFirst());
+            // The drive starts and ends in the middle of the west road, in front of the apron's mouth.
+            Vec3 street = new Vec3(laneX, centre.getY() + 1, centre.getZ() + (road.low() + road.high() + 1) / 2.0);
             // Where a Mole parked on the stop line stands: its nose, half its width ahead of its middle, on the line.
-            Vec3 parked = new Vec3(stopLineX - MOLE_HALF_WIDTH - PARK_GAP, street.y, laneZ);
+            Vec3 parked = new Vec3(laneX, street.y, stopLineZ + MOLE_HALF_WIDTH + PARK_GAP);
             Vec3 middle = Vec3.atCenterOf(pump)
                     .add(Vec3.atCenterOf(processor))
                     .add(Vec3.atCenterOf(station))
@@ -92,7 +96,7 @@ public class ServiceApronScenario extends EvidenceScenario {
                 ServerLevel level = server.overworld();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(parked);
-                pod.setYRot(EAST);
+                pod.setYRot(NORTH);
                 level.addFreshEntity(pod);
                 return pod.getId();
             });
@@ -120,13 +124,13 @@ public class ServiceApronScenario extends EvidenceScenario {
             singleplayer
                     .getServer()
                     .runOnServer(server -> player(server)
-                            .teleportTo(server.overworld(), street.x, street.y, street.z, Set.of(), EAST, 0f, true));
+                            .teleportTo(server.overworld(), street.x, street.y, street.z, Set.of(), NORTH, 0f, true));
             ClientWait.arrived(context, singleplayer.getServer());
             int podId = singleplayer.getServer().computeOnServer(server -> {
                 ServerLevel level = server.overworld();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, level);
                 pod.setPos(street);
-                pod.setYRot(EAST);
+                pod.setYRot(NORTH);
                 level.addFreshEntity(pod);
                 if (!player(server).startRiding(pod, true, false)) {
                     throw new AssertionError("the player could not board the Mole");
@@ -141,13 +145,13 @@ public class ServiceApronScenario extends EvidenceScenario {
             hold(context);
 
             context.getInput().holdKey(options -> options.keyUp);
-            drive(context, singleplayer, podId, pod -> pod.getBoundingBox().maxX >= stopLineX, "to the stop line");
+            drive(context, singleplayer, podId, pod -> pod.getBoundingBox().minZ <= stopLineZ, "to the stop line");
             context.getInput().releaseKey(options -> options.keyUp);
             hold(context);
             screenshot(context, "apron-parked");
 
             context.getInput().holdKey(options -> options.keyDown);
-            drive(context, singleplayer, podId, pod -> pod.getX() <= street.x, "back to the west street");
+            drive(context, singleplayer, podId, pod -> pod.getZ() >= street.z, "back to the west road");
             context.getInput().releaseKey(options -> options.keyDown);
             hold(context);
             screenshot(context, "apron-backed-out");

@@ -648,6 +648,7 @@ final class TestSiteTable {
         exempt("ColonyInteriorLightTest", spawn);
         exempt("ColonyPhonographTest", spawn);
         exempt("ColonyPlacementTest", spawn);
+        exempt("ColonyRoadTest", spawn);
         exempt("FoundingMoleHangarTest", spawn);
         exempt("GrainedCrustDecoyTest", spawn);
         exempt("HandbookChaptersOneToFiveTest", spawn);
