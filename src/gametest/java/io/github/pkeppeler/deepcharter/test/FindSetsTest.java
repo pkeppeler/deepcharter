@@ -611,7 +611,7 @@ public class FindSetsTest {
                 });
     }
 
-    /** A vault whose chunk is not loaded is built when the chunk loads: the real chunk-load event, no call of the hook. */
+    /** A vault in a chunk not loaded is built when the chunk loads: the real chunk-load event, no call of the hook. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void aVaultInAChunkNotLoadedIsBuiltWhenItLoads(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 2);
