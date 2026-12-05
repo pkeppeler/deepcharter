@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests .githooks/pre-push (one Gradle run, budget, failing task named) with stub gradlew, uv and shellcheck: skip rules, docs-only pushes skipping Gradle, failure blocking, worktree cwd.
+# Tests .githooks/pre-push (one Gradle run, budget, failing task named) with stub gradlew, uv, java and shellcheck: skip rules, docs-only pushes skipping Gradle, failure blocking, worktree cwd, the JDK 25 the gate checks get.
 # Usage: tools/tests/pre-push-hook.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -9,8 +9,9 @@ repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-mkdir -p "$work/.githooks" "$work/bin" "$work/tools"
+mkdir -p "$work/.githooks" "$work/bin" "$work/tools/lib"
 cp "$repo/tools/shellcheck.sh" "$repo/tools/py" "$work/tools/"
+cp "$repo/tools/lib/jdk25.sh" "$work/tools/lib/"
 cp "$repo/.python-version" "$work/.python-version"
 cp "$repo/.githooks/pre-push" "$work/.githooks/pre-push"
 cat >"$work/gradlew" <<'S'
@@ -30,6 +31,7 @@ case "$*" in
   *conflict_markers*) [[ ${STUB_FAIL:-} != conflict ]] ;;
   *comment_length_gate*) [[ ${STUB_FAIL:-} != comment ]] ;;
   *unittest*) [[ ${STUB_FAIL:-} != unittest ]] ;;
+  *gate_checks*) echo "JAVA_HOME=${JAVA_HOME:-} java=$(command -v java)" >"$STUB_LOG.gate" ;;
   *) true ;;
 esac
 S
@@ -39,6 +41,13 @@ if [[ ${1:-} == --version ]]; then echo "version: ${STUB_SC_VERSION-0.11.0}"; ex
 echo "shellcheck $*" >>"$STUB_LOG"
 [[ ${STUB_FAIL:-} != shellcheck ]]
 S
+# stub_java <bin dir> <version>: a java that reports <version> as a JDK does. The gate checks need 25 (tools/lib/jdk25.sh).
+stub_java() {
+  mkdir -p "$1"
+  printf '#!/usr/bin/env bash\necho "openjdk version \\"%s\\" 2026-10-20" >&2\n' "$2" >"$1/java"
+  chmod +x "$1/java"
+}
+stub_java "$work/bin" 25.0.1
 chmod +x "$work/gradlew" "$work/bin/uv" "$work/bin/shellcheck" "$work/.githooks/pre-push" "$work/tools/py"
 
 failures=0
@@ -91,6 +100,30 @@ STUB_SC_VERSION=0.9.0 run_hook "refs/heads/b $sha refs/heads/b $zero$nl" >/dev/n
 check "other local version warns with both versions" "yes" "$(grep -q 'local version is 0.9.0 but CI pins 0.11.0' "$work/out" && echo yes || echo no)"
 check "last line without a newline still counts" "0:6" "$(run_hook "refs/heads/b $sha refs/heads/b $zero")"
 
+# The gate checks get a JDK 25 (#1632): PATH's when it is one, else one from Gradle's jdks dir; with none the push fails loudly.
+# run_hook_jdk <PATH prefix> <GRADLE_USER_HOME>: "<status>:<stub calls>" for a normal push, with a JDK 21 first on PATH.
+stub_java "$work/bin21" 21.0.9
+run_hook_jdk() {
+  : >"$work/calls"
+  rm -f "$work/calls.gate"
+  local status=0
+  (cd "$work" && printf 'refs/heads/b %s refs/heads/b %s\n' "$sha" "$zero" \
+    | STUB_LOG="$work/calls" GRADLE_USER_HOME="$2" PATH="$1:$work/bin:$PATH" bash "$work/.githooks/pre-push" origin url) \
+    >"$work/out" 2>&1 || status=$?
+  echo "$status:$(wc -l <"$work/calls" | tr -d ' ')"
+}
+check "JDK 25 on PATH: the push passes" "0:6" "$(run_hook_jdk "$work/bin" "$work/nogradle")"
+check "JDK 25 on PATH: the gate checks run it, JAVA_HOME untouched" "JAVA_HOME=${JAVA_HOME:-} java=$work/bin/java" "$(cat "$work/calls.gate")"
+stub_java "$work/gh/jdks/eclipse_adoptium-25-amd64-linux.2/bin" 25.0.4.1
+check "JDK 21 on PATH, 25 in Gradle's jdks dir: the push passes" "0:6" "$(run_hook_jdk "$work/bin21" "$work/gh")"
+check "the gate checks get Gradle's JDK 25 first on PATH and in JAVA_HOME" \
+  "JAVA_HOME=$work/gh/jdks/eclipse_adoptium-25-amd64-linux.2 java=$work/gh/jdks/eclipse_adoptium-25-amd64-linux.2/bin/java" "$(cat "$work/calls.gate" 2>/dev/null)"
+check "the hook says which JDK the gate checks use" "yes" "$(grep -qF "java: $work/gh/jdks/eclipse_adoptium-25-amd64-linux.2" "$work/out" && echo yes || echo no)"
+check "JDK 21 on PATH and none in Gradle's jdks dir: the push fails, the gate checks never run" "1:5:no" \
+  "$(run_hook_jdk "$work/bin21" "$work/nogradle"):$([[ -e $work/calls.gate ]] && echo yes || echo no)"
+check "the failure names the lookup and where it looked" "yes:yes" \
+  "$(grep -q 'JDK 25 lookup for the gate checks failed' "$work/out" && echo yes || echo no):$(grep -qF "looked at: java on PATH, $work/nogradle/jdks/*/bin/java" "$work/out" && echo yes || echo no)"
+
 # No uv on PATH stops the hook before any check, with tools/py's install hint. PATH holds only a bin dir with the tools the hook needs.
 mkdir -p "$work/nouvbin"
 for tool in bash git dirname cat; do ln -sf "$(command -v "$tool")" "$work/nouvbin/$tool"; done
@@ -113,6 +146,8 @@ g=$work/g
 mkdir -p "$g/.githooks" "$g/tools/tests" "$g/docs" "$g/src" "$g/gradle" "$g/config/checkstyle"
 cp "$repo/.githooks/pre-push" "$g/.githooks/pre-push"
 cp "$repo/tools/py" "$repo/tools/shellcheck.sh" "$g/tools/"
+mkdir -p "$g/tools/lib"
+cp "$repo/tools/lib/jdk25.sh" "$g/tools/lib/"
 cp "$repo/.python-version" "$g/.python-version"
 cp "$work/gradlew" "$g/gradlew"
 git init -q -b main "$g"
@@ -181,6 +216,7 @@ mkdir -p "$work/nosc"
 for tool in bash env dirname sed tee mktemp grep head rm; do ln -s "$(command -v "$tool")" "$work/nosc/$tool"; done
 ln -sf /bin/rm "$work/nosc/rm" # the real rm: a sandbox may put a guard wrapper first on PATH
 ln -s "$work/bin/uv" "$work/nosc/uv"
+ln -s "$work/bin/java" "$work/nosc/java"
 : >"$work/calls"
 missing_status=0
 (cd "$work" && printf '%s' "refs/heads/b $sha refs/heads/b $zero$nl" | STUB_LOG="$work/calls" PATH="$work/nosc" "$(command -v bash)" "$work/.githooks/pre-push" origin url) \
@@ -278,6 +314,7 @@ mkdir -p "$work/noflock"
 for tool in bash env dirname sed git cat tee mktemp grep head rm; do ln -sf "$(command -v "$tool")" "$work/noflock/$tool"; done
 ln -sf /bin/rm "$work/noflock/rm"
 ln -sf "$work/bin/uv" "$work/noflock/uv"
+ln -sf "$work/bin/java" "$work/noflock/java"
 : >"$work/calls"
 status=0
 (cd "$work" && printf '%s' "$refs" | DEEPCHARTER_GRADLE_LOCK="$work/none.lock" STUB_LOG="$work/calls" PATH="$work/noflock" "$(command -v bash)" "$work/.githooks/pre-push" origin url) \

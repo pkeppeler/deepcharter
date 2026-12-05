@@ -4,6 +4,8 @@ status: accepted
 
 # CI resolves Maven Central from Google's mirror of it
 
+Amended by [ADR 0152](0152-the-central-mirror-allow-list-follows-its-init-script-not-github-actions.md) (#1632): the allow-list swaps wherever the init script applies, not only on GitHub Actions, so a copy in a machine's `init.d` is accepted.
+
 [#1365](https://github.com/pkeppeler/deepcharter/issues/1365): Maven Central throttles GitHub's runners. The download retries [#1360](https://github.com/pkeppeler/deepcharter/pull/1360) added to `tools/ci-gradle-resolve.sh` cannot help with a throttle, and their diagnostics proved that it was one. On #1340's build (job 139531098863, 21:44 to 21:46 UTC on 2026-11-25), every attempt over 90 seconds, the final `--refresh-dependencies` one included, got **HTTP 429 from `repo.maven.apache.org`** for the foojay-resolver plugin marker. The script's own curl probe got 429 from Central and 200 from the Plugin Portal. That marker is not on Central at all: normally Central answers 404 and Gradle moves on to the portal. A 429 is a repository error, so Gradle fails the build instead of moving on, and a fallback repository after Central would never be reached. Cloud containers saw Central answer 429 for hours while Google's mirror served the same files.
 
 ## Decision
@@ -30,7 +32,7 @@ status: accepted
 
 ## Reverting
 
-Delete the `GITHUB_ACTIONS` block in `tools/ci-gradle-resolve.sh` that copies the init script and probes the mirror, delete `gradle/ci-central-mirror.init.gradle.kts`, and give `allowedRepositoryUrls` in `build.gradle.kts` back Central's URL unconditionally, without the `onGitHubActions` swap. The mirror tests in `tools/tests/ci-gradle-resolve.test.sh` go with them. Nothing else depends on them. A runner's Gradle home is fresh for every job, so no installed copy outlives the revert.
+Delete the `GITHUB_ACTIONS` block in `tools/ci-gradle-resolve.sh` that copies the init script and probes the mirror, delete `gradle/ci-central-mirror.init.gradle.kts`, and give `allowedRepositoryUrls` in `build.gradle.kts` back Central's URL unconditionally, without the `centralFromMirror` swap. The mirror tests in `tools/tests/ci-gradle-resolve.test.sh` go with them. Nothing else depends on them. A runner's Gradle home is fresh for every job, so no installed copy outlives the revert.
 
 ## Considered options
 

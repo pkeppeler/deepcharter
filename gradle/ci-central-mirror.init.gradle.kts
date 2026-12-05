@@ -1,6 +1,7 @@
 // CI only (ADR 0101): Maven Central is resolved from Google's mirror of it, because Central answers 429 to
 // GitHub's runners for minutes to hours (#1365). tools/ci-gradle-resolve.sh installs this file into the runner's
-// $GRADLE_USER_HOME/init.d on GitHub Actions only, so every Gradle call in a CI job applies it and no dev build does.
+// $GRADLE_USER_HOME/init.d on GitHub Actions only, so every Gradle call in a CI job applies it and no dev build does
+// (a cloud container's setup script installs it the same way, ADR 0152).
 //
 // Every repository whose URL is Central's, under either of its host names (settings' mavenCentral() for plugins,
 // Loom's for the project, any buildscript's), takes the mirror's URL in its place, keeping its name and its position,
@@ -11,7 +12,7 @@
 // The rewrite must never stop matching in silence (a Gradle API change, a plugin that spells Central another way):
 // that would send CI back to Central and its 429s. So before the first plugin resolves, and again once settings are
 // evaluated, the build fails if a plugin or settings repository still names Central, or if no plugin repository
-// names the mirror; build.gradle.kts's allow-list refuses a project repository on Central on GitHub Actions.
+// names the mirror; build.gradle.kts's allow-list refuses a project repository on Central wherever this script applies.
 
 val centralHosts = setOf("repo.maven.apache.org", "repo1.maven.org")
 val mirror = uri("https://maven-central.storage-download.googleapis.com/maven2/")

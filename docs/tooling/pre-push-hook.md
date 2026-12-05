@@ -24,6 +24,10 @@ git config core.hooksPath .githooks
 
 The setting lives in the clone's shared `.git/config`, so every worktree of the clone gets the hook.
 
+## JDK 25 for the gate checks
+
+The test-only, enum-switch and constant-parameter fixture checks run `java` and `javac` from `PATH` and need JDK 25 or newer; Gradle needs no help, since its daemon JVM comes from `gradle/gradle-daemon-jvm.properties`. After the Gradle step, the hook finds one with `tools/lib/jdk25.sh` (#1632): `java` on `PATH` when it is 25 or newer, else the lowest qualifying JDK Gradle provisioned under `${GRADLE_USER_HOME:-~/.gradle}/jdks` (Linux and macOS layouts), which it puts first on `PATH` and in `JAVA_HOME` for the gate checks only. A cloud container (system java 21) therefore pushes with no manual step: the Gradle step itself provisions the daemon's JDK 25 there on a fresh machine. It never downloads a JDK. With none found the push fails, naming what `java` on `PATH` is, each JDK it rejected and every place it looked.
+
 ## `--no-verify`
 
 A push never skips the hook, with these exceptions:
