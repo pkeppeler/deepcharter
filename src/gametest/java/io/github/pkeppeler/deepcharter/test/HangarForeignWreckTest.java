@@ -41,13 +41,19 @@ import net.minecraft.world.phys.Vec3;
  * it a founded charter.
  */
 public class HangarForeignWreckTest {
+    /**
+     * The structure, 18 by 5 on the ground, so the floor from the console to past the wreck {@link #APART} blocks east
+     * fits it.
+     */
+    private static final String STRUCTURE = "deepcharter-test:hangar_foreign_wreck";
+
     private static final AtomicInteger NAMES = new AtomicInteger();
     /** The wreck stands this many blocks east of the console, as the two tests that met in CI did. */
     private static final int APART = 15;
 
     private record Scene(MockPlayer mock, CharterId charter, BlockPos console, PodEntity wreck) {}
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aConsoleRefusesAnotherChartersWreckAndLeavesItAlone(GameTestHelper helper) {
         UUID otherFounder = UUID.randomUUID();
         found(helper, otherFounder);
@@ -78,7 +84,7 @@ public class HangarForeignWreckTest {
         });
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aWreckOfACharterNeverFoundedIsAnyonesToRestore(GameTestHelper helper) {
         Scene scene = scene(helper, new CharterId(UUID.randomUUID()));
         run(helper, scene, () -> {
