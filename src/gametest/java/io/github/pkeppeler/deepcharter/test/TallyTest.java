@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -831,7 +832,8 @@ public class TallyTest {
             tally.setNoAi(true);
             tally.setPos(Vec3.atBottomCenterOf(at.east(2)));
             level.addFreshEntity(tally);
-            ScanSlice with = ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE);
+            ScanSlice with =
+                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
             if (!(with.cell(2, 0) instanceof ScanSlice.Cell.Ore)) {
                 throw failure(helper, "the Tally's cell reads as %s, not ore", with.cell(2, 0));
             }
@@ -839,7 +841,8 @@ public class TallyTest {
                 throw failure(helper, "the cell beside the Tally reads as %s, not air", with.cell(3, 0));
             }
             tally.discard();
-            ScanSlice without = ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE);
+            ScanSlice without =
+                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
             if (!(without.cell(2, 0) instanceof ScanSlice.Cell.Air)) {
                 throw failure(helper, "with no Tally the cell reads as %s, not air", without.cell(2, 0));
             }

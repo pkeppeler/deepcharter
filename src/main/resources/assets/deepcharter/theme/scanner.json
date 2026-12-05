@@ -39,6 +39,8 @@
   "claim_tools_findMarkColor": "#FF5FBF8F",
   "colony_relics_findMarkColor": "#FFA060C0",
   "fossils_findMarkColor": "#FFF0E6D0",
+  "caveCrateMarkColor": "#FF7FE0FF",
+  "caveGlintTintColor": "#A07FE0FF",
   "rulerTickBlocks": 5,
   "rulerLabelBlocks": 10,
   "rulerLabelGapPixels": 20,

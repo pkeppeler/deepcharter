@@ -382,7 +382,7 @@ public record ClaimShaftFeature(int layer, int minDepth, int maxDepth) implement
                         x + drift.getStepX() * corner - side.getStepX(),
                         bottom,
                         z + drift.getStepZ() * corner - side.getStepZ(),
-                        facing(SurfaceBlocks.SALVAGE_CRATE, drift));
+                        facing(SurfaceBlocks.SALVAGE_CRATE, drift).setValue(SurfaceBlocks.CACHE, band.layer()));
             }
         }
 

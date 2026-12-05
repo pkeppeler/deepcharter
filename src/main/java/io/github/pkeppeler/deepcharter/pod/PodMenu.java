@@ -401,7 +401,7 @@ public final class PodMenu extends SlottedMenu {
                 : Component.translatable("screen.deepcharter.pod.none", name);
         return SlotRule.of(
                         stack -> PartUnits.trackOf(stack).equals(Optional.of(track)), stack -> wrongPart(stack, track))
-                .checked(stack -> partRefusal(track))
+                .checked(stack -> partRefusal(track, PartUnits.tierOf(stack)))
                 .ghost(unit, ghost)
                 .locking()
                 .holdingOne();
@@ -415,19 +415,20 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /** Why a unit of {@code track} cannot go in now: the server's fitting rules, or on the client what it can see. */
-    private Optional<Component> partRefusal(ComponentTrack track) {
+    private Optional<Component> partRefusal(ComponentTrack track, int tier) {
         if (server.isPresent()) {
             Server own = server.get();
             if (own.pod().isRemoved()) {
                 return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
             }
-            return PartFitting.check(own.player(), own.pod(), track).map(refusal -> refusal.message(track));
+            return PartFitting.check(own.player(), own.pod(), track, tier).map(refusal -> refusal.message(track, tier));
         }
         // The client sees the pod's parts and owner: a working part of the track refuses a unit, the rest the server
         // decides and says.
-        if (pod.flatMap(seen -> PodComponents.registration(seen)
-                        .flatMap(registration -> PodComponents.partOf(seen, track, registration.owner())))
-                .isPresent()) {
+        if (tier == 1
+                && pod.flatMap(seen -> PodComponents.registration(seen)
+                                .flatMap(registration -> PodComponents.partOf(seen, track, registration.owner())))
+                        .isPresent()) {
             return Optional.of(PartFitting.Refusal.ALREADY_FITTED.message(track));
         }
         return Optional.empty();
@@ -555,7 +556,7 @@ public final class PodMenu extends SlottedMenu {
         }
         ComponentTrack track = ComponentTrack.values()[slot.getContainerSlot()];
         // The unit is spent in the fit: the refresh below shows the part in its place.
-        PartFitting.fit(server.get().player(), server.get().pod(), track);
+        PartFitting.fit(server.get().player(), server.get().pod(), track, PartUnits.tierOf(stack));
         refresh();
     }
 

@@ -191,6 +191,14 @@ _Avoid_: artifact, treasure, collectible
 The six different finds of one layer's kind, which build one trophy at the colony when all are placed.
 _Avoid_: series
 
+**Crate cave**:
+A small sealed cave away from the shaft that holds deep crates; a tier 2 scanner glints at its crates in a cyan of their own.
+_Avoid_: loot room, vault
+
+**Survey slip**:
+A crate item that marks one undug find on the reader's scanner, naming its kind, and is used up when read.
+_Avoid_: treasure map
+
 **Catalyst**:
 A rare material from one specific layer, needed on top of money for every chassis and every couple of component tiers.
 _Avoid_: key item, rare ore

@@ -1,0 +1,236 @@
+{
+  "type": "minecraft:chest",
+  "random_sequence": "deepcharter:crates/deep_layer_1",
+  "pools": [
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 2,
+        "max": 3
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:scrap_iron",
+          "weight": 4,
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:scrap_copper",
+          "weight": 3,
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:salvage_cloth",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:thrown_flare",
+          "weight": 3,
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:blasting_charge",
+          "weight": 2,
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:company_ration",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:random_chance",
+        "chance": 0.35
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:survey_slip"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:random_chance",
+        "chance": 0.06
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:drill_unit"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:hull_unit"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:engine_unit"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fuel_tank_unit"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:cargo_bay_unit"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:scanner_unit"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:random_chance",
+        "chance": 0.08
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "gamme_de_la_voix"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "jeune_jouvencelle"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "othello"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "volta_counting"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "volta_hamlet"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "sullivan_toast"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "edison_around_the_world"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:wax_cylinder",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:recording": "lost_chord"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -15,8 +15,10 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
+import io.github.pkeppeler.deepcharter.upgrade.UnitTier;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
@@ -74,7 +76,9 @@ public class PartFittingTest {
             ComponentTrack.CONSOLE,
             ComponentTrack.LOCATOR);
 
-    /** What a fit moves, by track: the pod's number for the track, which a tier 1 part must improve on the stock part's. */
+    /**
+     * What a fit moves, by track: the pod's number for the track, which a tier 1 part must improve on the stock part's.
+     */
     private static final Map<ComponentTrack, Function<PodEntity, Float>> STATS = Map.of(
             ComponentTrack.DRILL, pod -> PodStats.of(pod).ticksPerHardness(),
             ComponentTrack.HULL, pod -> PodStats.of(pod).maxHull(),
@@ -88,7 +92,10 @@ public class PartFittingTest {
         return STATS.containsKey(track) ? STATS.get(track).apply(pod) : 0f;
     }
 
-    /** The pods a fit fired the event for, and the track and tier it named. The listener acts only on pods it was told about, as a Fabric event cannot be unregistered. */
+    /**
+     * The pods a fit fired the event for, and the track and tier it named. The listener acts only on pods it was told
+     * about, as a Fabric event cannot be unregistered.
+     */
     private static final Map<UUID, List<String>> FITTED = new HashMap<>();
 
     static {
@@ -159,13 +166,80 @@ public class PartFittingTest {
         return BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", track.id() + "_unit"));
     }
 
-    /** Holds one unit in the main hand and uses it on the pod through the game's own entity-use event, as a click does. */
+    /**
+     * Holds one unit in the main hand and uses it on the pod through the game's own entity-use event, as a click does.
+     */
     private static InteractionResult useUnit(Scene scene, PodEntity pod, ComponentTrack track) {
         scene.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(unit(track)));
         return UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
     }
 
-    /** A world's inventories, chests and recipes name these ids (ADR 0053), so a rename is a decision: each is pinned by its literal. */
+    /**
+     * #1653: a deep crate's tier 2 or 3 unit fits over the tier below it, as the terminal sells it, and trades that
+     * part in; it is refused over nothing, over a part of its own tier or better, and above the chassis's cap, keeping
+     * the unit.
+     */
+    @GameTest
+    public void aTieredUnitFitsOverTheTierBelowWithinTheChassisCap(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        try {
+            CharterId charter = charterOf(helper, scene.player());
+            PodEntity pod = pod(helper, scene, Optional.of(charter));
+            ComponentTrack track = ComponentTrack.DRILL;
+            expectTieredRefusal(helper, scene, pod, track, 2, PartFitting.Refusal.NEEDS_TIER_BELOW);
+            if (!useUnit(scene, pod, track).consumesAction()) {
+                throw failure(helper, "the tier 1 drill unit should fit");
+            }
+            InteractionResult result = useTieredUnit(scene, pod, track, 2);
+            PartLabel part = PodComponents.partOf(pod, track)
+                    .orElseThrow(() -> failure(helper, "the pod should hold a drill part"));
+            if (!result.consumesAction() || part.tier() != 2 || !part.charter().equals(charter)) {
+                throw failure(
+                        helper,
+                        "the tier 2 unit should fit a tier 2 drill of the charter, got %s and %s",
+                        result,
+                        part);
+            }
+            if (!scene.player().getMainHandItem().isEmpty()) {
+                throw failure(helper, "the tier 2 unit should be used up");
+            }
+            expectTieredRefusal(helper, scene, pod, track, 2, PartFitting.Refusal.ALREADY_FITTED);
+            // The Mole caps its parts at tier 2.
+            expectTieredRefusal(helper, scene, pod, track, 3, PartFitting.Refusal.OVER_CHASSIS_CAP);
+        } finally {
+            scene.clean();
+        }
+        helper.succeed();
+    }
+
+    private static void expectTieredRefusal(
+            GameTestHelper helper,
+            Scene scene,
+            PodEntity pod,
+            ComponentTrack track,
+            int tier,
+            PartFitting.Refusal expected) {
+        Optional<PartFitting.Refusal> refusal = PartFitting.check(scene.player(), pod, track, tier);
+        if (!refusal.equals(Optional.of(expected))) {
+            throw failure(helper, "a tier %d %s unit should be refused %s, got %s", tier, track, expected, refusal);
+        }
+        useTieredUnit(scene, pod, track, tier);
+        if (scene.player().getMainHandItem().getCount() != 1) {
+            throw failure(helper, "a refused tier %d unit should be kept", tier);
+        }
+    }
+
+    private static InteractionResult useTieredUnit(Scene scene, PodEntity pod, ComponentTrack track, int tier) {
+        ItemStack unit = new ItemStack(unit(track));
+        unit.set(PartUnits.UNIT_TIER, new UnitTier(tier));
+        scene.player().setItemInHand(InteractionHand.MAIN_HAND, unit);
+        return UseEntity.on(scene.player(), pod.level(), InteractionHand.MAIN_HAND, pod);
+    }
+
+    /**
+     * A world's inventories, chests and recipes name these ids (ADR 0053), so a rename is a decision: each is pinned by
+     * its literal.
+     */
     @GameTest
     public void theUnitIdsThatPacksAndChestsNameArePinned(GameTestHelper helper) {
         List<String> expected = List.of(
@@ -193,7 +267,10 @@ public class PartFittingTest {
         helper.succeed();
     }
 
-    /** The recipe is the real one, in the real recipe manager: its shipped grid makes one unit, and a grid with an ingredient missing makes nothing. */
+    /**
+     * The recipe is the real one, in the real recipe manager: its shipped grid makes one unit, and a grid with an
+     * ingredient missing makes nothing.
+     */
     @GameTest
     public void everyUnitIsCraftedFromItsShippedGrid(GameTestHelper helper) {
         for (ComponentTrack track : TRACKS) {
@@ -454,7 +531,10 @@ public class PartFittingTest {
         }
     }
 
-    /** Anything else held on a pod is left to the other features (fuel, towing); only a unit fits a part, and a unit for one track fits no other. */
+    /**
+     * Anything else held on a pod is left to the other features (fuel, towing); only a unit fits a part, and a unit for
+     * one track fits no other.
+     */
     @GameTest
     public void aUnitFitsOnlyItsOwnTrackAndOnlyAUnitFits(GameTestHelper helper) {
         Scene scene = scene(helper, true);
@@ -515,7 +595,10 @@ public class PartFittingTest {
         }
     }
 
-    /** The tier 1 price is gone from the table of every track, and tier 2 keeps its price: the standard ladder's, or the one the track had. */
+    /**
+     * The tier 1 price is gone from the table of every track, and tier 2 keeps its price: the standard ladder's, or the
+     * one the track had.
+     */
     @GameTest
     public void theTierTwoPricesAreTheOnesTheTracksHad(GameTestHelper helper) {
         Map<ComponentTrack, Long> tierTwo = Map.ofEntries(

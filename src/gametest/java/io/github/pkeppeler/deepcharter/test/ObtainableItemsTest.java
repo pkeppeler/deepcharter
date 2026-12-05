@@ -458,6 +458,7 @@ public class ObtainableItemsTest {
         why.put("great_stalk_cap", "a giant fungus cap: it breaks to fungal stalk");
         why.put("note", "a Note is read where it lies (N01 to N10) and has no loot table");
         why.put("salvage_heap", "a broken store's leftovers: breaking it drops its contents, never the heap");
+        why.put("cave_crate", "a deep crate (#1653): breaking it rolls its layer's crate table, never the crate");
         return Map.copyOf(why);
     }
 
@@ -659,6 +660,9 @@ public class ObtainableItemsTest {
             List.of(),
             // Grows giants of our own blocks only (parasols, spires, great stalks).
             "deepcharter:giant_fungus",
+            List.of(),
+            // Carves a crate cave and sets our deep crates on its floor (#1653).
+            "deepcharter:crate_cave",
             List.of());
 
     /**

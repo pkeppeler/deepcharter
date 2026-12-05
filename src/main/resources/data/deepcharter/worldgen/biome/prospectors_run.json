@@ -81,7 +81,9 @@
     [],
     [],
     [],
-    []
+    [
+      "deepcharter:crate_caves"
+    ]
   ],
   "has_precipitation": false,
   "temperature": 0.5
