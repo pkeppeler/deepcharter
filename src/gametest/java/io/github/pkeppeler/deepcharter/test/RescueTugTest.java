@@ -563,16 +563,16 @@ public class RescueTugTest {
 
     /** A stone floor under the test's pods, at y 1 of the structure. */
     private static void floor(GameTestHelper helper) {
-        for (int x = 0; x < 9; x++) {
-            for (int z = 0; z < 9; z++) {
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 8; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
             }
         }
     }
 
     private static void clearFloor(GameTestHelper helper) {
-        for (int x = 0; x < 9; x++) {
-            for (int z = 0; z < 9; z++) {
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 8; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.AIR);
             }
         }

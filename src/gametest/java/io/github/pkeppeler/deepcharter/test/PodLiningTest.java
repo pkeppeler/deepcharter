@@ -49,6 +49,9 @@ import net.minecraft.world.phys.Vec3;
  * Cells are given relative to the test, like the helper takes them.
  */
 public class PodLiningTest {
+    /** The structure, 10 by 10, so the block of rock round the bore fits it (#1895). */
+    private static final String STRUCTURE = "deepcharter-test:pod_lining";
+
     private static final int ROCK = 10;
     private static final BlockPos POD_AT = new BlockPos(5, 2, 5);
     /** A cell east of the bore, in the ring, and the one behind it, in the cave the test cuts. */
@@ -163,7 +166,7 @@ public class PodLiningTest {
      * #1673: with lava in two cells of the ring, a press covers those two and stops, leaving the open cave cells of the
      * ring; a second press, with no lava left in reach, lines the whole ring. The LINING readout names the part laid.
      */
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void aPressCoversTheLavaAndStopsAndASecondPressLinesTheRing(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -266,7 +269,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void lavaUnderTheSlabIsLinedAndSolidRockUnderItIsNot(GameTestHelper helper) {
         rock(helper);
         // Under the slab the pod will bore next (y 1) and under that (y 0): one lava block in each, and rock in the
@@ -296,7 +299,7 @@ public class PodLiningTest {
      * #382, changed by #400: the pilot's feet stand on the pod's floor, so they are not in the cell under the pod (a seat once hung them below it), and that
      * cell is lined; a stranger standing there blocks it.
      */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aStrangerInTheCellUnderThePodBlocksItButItsPilotDoesNot(GameTestHelper helper) {
         rock(helper);
         BlockPos next = new BlockPos(4, 1, 4);
@@ -325,7 +328,7 @@ public class PodLiningTest {
      * A seat is per chassis, and one that hangs its rider's feet below the pod's own puts the rider in the cell under the pod. No shipped seat does
      * (#400), so the test chassis does, 0.1 below: the pod's own pilot must not stop that cell from being lined.
      */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aRiderWhoseFeetHangBelowThePodDoesNotBlockTheCellUnderIt(GameTestHelper helper) {
         rock(helper);
         // A 4-wide bore for the test chassis, x 3 to 6 and z 3 to 6, and the pod on its corner point (5, 5): the
@@ -361,7 +364,7 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void aBlockThatOnlyHoldsWaterIsNotOpenAndStays(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -389,7 +392,7 @@ public class PodLiningTest {
      * #1673: lava in reach that no brick can go over (another pod stands in it) starts no lining, not even of the rest
      * of the ring: the press says there is nothing to line, and the open cave cells stay open.
      */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void lavaThatCannotBeCoveredStartsNoRingEither(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -424,7 +427,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aCellHoldingAnotherPodIsNotBrickedIn(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -441,7 +444,7 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void fusedClearsTheOutOfBrickLineAndPlacedDoesNot(GameTestHelper helper) {
         PodLining.State dry = new PodLining.State(10, 2, 3, false, true);
         if (dry.fused(2, 1).dry()) {
@@ -453,7 +456,7 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void aBrickGoesInEveryEightTicksAndEveryPlacementGivesFeedback(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -492,7 +495,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void thePodHoldsStillWhileTheArmWorksAndMovesAgainAfter(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -524,7 +527,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void aSecondPressStopsTheLiningWhereItStands(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -556,7 +559,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void noBrickMeansNoLiningAndTheOutOfBrickLine(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -574,7 +577,7 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aSlabWithNothingOpenIsNotLinedAndCostsNothing(GameTestHelper helper) {
         rock(helper);
         Rig rig = seat(helper, "Walled-in pilot", 20);
@@ -591,7 +594,7 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void liningRunsDryPartwayAndLeavesTheRestUnlined(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -627,7 +630,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void theRackIsUsedBeforeThePackAndEachBrickIsTakenOnce(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -649,7 +652,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void anotherChartersRackIsOffLimitsAndOnlyThePackIsUsed(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -685,7 +688,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS)
     public void aPassengerWhoIsNotThePilotCannotLine(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -699,7 +702,7 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = FLOW_TICKS + 20)
+    @GameTest(structure = STRUCTURE, maxTicks = FLOW_TICKS + 20)
     public void withoutALiningLavaBehindTheCaveFloodsTheBore(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -719,7 +722,7 @@ public class PodLiningTest {
         });
     }
 
-    @GameTest(maxTicks = LINING_BUDGET_TICKS + FLOW_TICKS + 20)
+    @GameTest(structure = STRUCTURE, maxTicks = LINING_BUDGET_TICKS + FLOW_TICKS + 20)
     public void aLinedSlabBesideALavaPocketStaysDry(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);
@@ -784,7 +787,7 @@ public class PodLiningTest {
         }
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void theLiningStockCutsLiftLikeCargoAndIsSavedWithThePod(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(POD_AT.getX(), POD_AT.getY(), POD_AT.getZ()));
         float empty = PodEvents.extraMass(pod);
@@ -810,7 +813,7 @@ public class PodLiningTest {
      * A pod saved before #1673 (version 1: no mode, no part) loads with its stock as a whole-ring lining and saves as
      * version 2.
      */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aVersionOneLiningStateLoadsAsAWholeRingAndSavesAsVersionTwo(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(POD_AT.getX(), POD_AT.getY(), POD_AT.getZ()));
@@ -849,7 +852,7 @@ public class PodLiningTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aLiningStateOfAnotherVersionIsKeptAndNeverThrows(GameTestHelper helper) {
         rock(helper);
         caveEast(helper);

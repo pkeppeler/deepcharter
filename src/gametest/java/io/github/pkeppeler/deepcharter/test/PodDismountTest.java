@@ -26,6 +26,11 @@ import net.minecraft.world.phys.Vec3;
  * has room, as in a bore, does it climb out on the roof.
  */
 public class PodDismountTest {
+    /**
+     * The structure, 9 by 9, so the floor and the strips beside the pod stay symmetric about {@link #MIDDLE} (#1895).
+     */
+    private static final String STRUCTURE = "deepcharter-test:pod_dismount";
+
     private static final double TOLERANCE = 1e-4;
     /**
      * The floor's top, in the test's coordinates: a stone floor at y 1, so the pod and the ground beside it are at y 2.
@@ -43,47 +48,47 @@ public class PodDismountTest {
     private static final int[] RIGHT = {0, 0, 2, 8};
     private static final int[] BEHIND = {0, 0, 8, 2};
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void theMolesPilotStepsOutOnTheLeft(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.POD, 0f, 0, 1);
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void theProspectorsPilotStepsOutOnTheLeft(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, 1);
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void theProspectorsNavigatorStepsOutOnTheRight(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 1, -1);
     }
 
     /** The pod faces east (+x): its left is north (-z), so the side turns with the pod. */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void theSideTurnsWithThePod(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.PROSPECTOR, -90f, 0, 1);
     }
 
     /** Lava on the pilot's side: the pilot steps out on the other side, not into it (#1766 review). */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void lavaOnThePilotsSideSendsThePilotOutTheOtherSide(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, -1, h -> fill(h, LEFT, FLOOR_TOP, Blocks.LAVA));
     }
 
     /** Fire on the pilot's side burns where it would stand: it steps out on the other side. */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void fireOnThePilotsSideSendsThePilotOutTheOtherSide(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, -1, h -> fill(h, LEFT, FLOOR_TOP, Blocks.FIRE));
     }
 
     /** A magma floor on the pilot's side burns its feet: it steps out on the other side. */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void magmaUnderThePilotsSideSendsThePilotOutTheOtherSide(GameTestHelper helper) {
         stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, -1, h -> fill(h, LEFT, FLOOR_TOP - 1, Blocks.MAGMA_BLOCK));
     }
 
     /** Lava on both sides and behind: no safe ground, so the rider climbs out on the roof. */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void lavaAllRoundSendsTheRiderOutOnTheRoof(GameTestHelper helper) {
         floor(helper);
         for (int[] area : List.of(LEFT, RIGHT, BEHIND)) {
@@ -110,7 +115,7 @@ public class PodDismountTest {
     /**
      * A pod in a bore that its box fills has no room beside it: its rider climbs out on the roof, not into the rock.
      */
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void inABoreTheRiderClimbsOutOnTheRoof(GameTestHelper helper) {
         floor(helper);
         PodEntity pod = pod(helper, PodRegistry.POD, 0f);

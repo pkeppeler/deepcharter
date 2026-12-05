@@ -52,6 +52,12 @@ import org.slf4j.LoggerFactory;
  * UUID a test has put in {@link #DARK}.
  */
 public class PodLightsTest {
+    /**
+     * The structure, 27 by 17, so six floors {@link #SLOT_SPACING} apart fit it, for the tests that use more than the
+     * first (#1895).
+     */
+    private static final String STRUCTURE = "deepcharter-test:pod_lights";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(PodLightsTest.class);
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 1);
     private static final int FLOOR_RADIUS = 3;
@@ -81,7 +87,7 @@ public class PodLightsTest {
         PodEvents.IS_POWERED.register(pod -> !DARK.contains(pod.getUUID()));
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aLightsPartLightsThePodsCellAtThePartsLevel(GameTestHelper helper) {
         CharterId charter = charter(helper);
         PodEntity tierOne = litPod(helper, charter, 1, 0);
@@ -170,7 +176,7 @@ public class PodLightsTest {
         });
     }
 
-    @GameTest
+    @GameTest(structure = STRUCTURE)
     public void aStrandedOrWreckedPodIsDarkAndItsLightReturnsWhenItIsNot(GameTestHelper helper) {
         PodEntity stranded = litPod(helper, charter(helper), 2, 0);
         PodEntity wrecked = litPod(helper, charter(helper), 2, 1);
@@ -480,7 +486,7 @@ public class PodLightsTest {
      * stand still, two that move a block every tick (the worst case), and two with no part (what the other listeners cost).
      * The numbers go to the log; the test fails only past {@link #COST_BUDGET_NANOS}.
      */
-    @GameTest(maxTicks = 3 * (COST_WARMUP_TICKS + COST_TICKS) + 40)
+    @GameTest(structure = STRUCTURE, maxTicks = 3 * (COST_WARMUP_TICKS + COST_TICKS) + 40)
     public void twoPodsCostLittleOfATick(GameTestHelper helper) {
         CharterId charter = charter(helper);
         PodEntity[][] stages = {
