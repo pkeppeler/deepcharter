@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
@@ -35,6 +36,8 @@ import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -481,6 +484,59 @@ public class PartFittingTest {
         } finally {
             scene.clean();
             loner.clean();
+        }
+    }
+
+    /**
+     * #1878: a fossil sensor unit on a Mole, which has no navigator seat, is refused for that cause (not the rescue
+     * tug's tank-only line), and the unit is kept; the same unit fits a Prospector.
+     */
+    @GameTest
+    public void aFossilSensorOnAPodWithNoNavigatorSeatIsRefusedForThatCause(GameTestHelper helper) {
+        Scene scene = scene(helper, true);
+        try {
+            CharterId charter = charterOf(helper, scene.player());
+            PodEntity mole = pod(helper, scene, Optional.of(charter));
+            expect(
+                    helper,
+                    PartFitting.check(scene.player(), mole, ComponentTrack.FOSSIL_SENSOR, 1)
+                            .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
+                    "a sensor on a Mole is refused with %s",
+                    PartFitting.check(scene.player(), mole, ComponentTrack.FOSSIL_SENSOR, 1));
+            // The listener, the other navigator's part, is refused for the same cause, and the line names it.
+            expect(
+                    helper,
+                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1)
+                            .equals(Optional.of(PartFitting.Refusal.NO_NAVIGATOR_SEAT)),
+                    "a listener on a Mole is refused with %s",
+                    PartFitting.check(scene.player(), mole, ComponentTrack.LISTENER, 1));
+            Component line = PartFitting.Refusal.NO_NAVIGATOR_SEAT.message(ComponentTrack.LISTENER, 1);
+            expect(
+                    helper,
+                    line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("message.deepcharter.upgrade.fitting.refusal.no_navigator_seat")
+                            && contents.getArgs()[0] instanceof Component name
+                            && name.getContents() instanceof TranslatableContents part
+                            && part.getKey().equals("item.deepcharter.part_listener"),
+                    "the listener's refusal does not name the listener: %s",
+                    line);
+            useUnit(scene, mole, ComponentTrack.FOSSIL_SENSOR);
+            expect(
+                    helper,
+                    scene.player().getMainHandItem().is(unit(ComponentTrack.FOSSIL_SENSOR)),
+                    "the refused sensor unit was not kept");
+            PodEntity prospector = helper.spawn(PodRegistry.PROSPECTOR, 4, 1, 4);
+            scene.pods().add(prospector);
+            PodComponents.register(prospector, charter);
+            expect(
+                    helper,
+                    PartFitting.check(scene.player(), prospector, ComponentTrack.FOSSIL_SENSOR, 1)
+                            .isEmpty(),
+                    "a sensor on a Prospector is refused with %s",
+                    PartFitting.check(scene.player(), prospector, ComponentTrack.FOSSIL_SENSOR, 1));
+            helper.succeed();
+        } finally {
+            scene.clean();
         }
     }
 

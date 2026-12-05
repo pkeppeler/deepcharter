@@ -27,6 +27,7 @@
   ],
   "client": [
     "CardinalLightingMixin",
+    "ChatComponentTestAccess",
     "ClientGameTestImplMixin",
     "ClientPacketListenerMixin",
     "DrifterRendererMixin",

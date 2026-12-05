@@ -60,6 +60,19 @@ public final class VanillaHudRows {
                 .toList();
     }
 
+    /**
+     * Where vanilla's chat draws {@code lines} lines on a GUI {@code guiHeight} high, wrapped to {@code width} GUI
+     * pixels at chat scale {@code scale}, each {@code lineHeight} chat units high, from the 26.3 {@code
+     * ChatComponent}'s own figures: it scales by {@code scale} and moves 4 right, the lowest line's bottom sits at
+     * {@code guiHeight - 40} and each line's backdrop runs from 4 left of the text to 8 past the wrap width, rounded
+     * up to whole chat units.
+     */
+    public static HudKeepClear.Rect chat(int guiHeight, int width, double scale, int lines, int lineHeight) {
+        int right = (int) Math.ceil(scale * (4 + Math.ceil(width / scale) + 4 + 4));
+        int height = (int) Math.ceil(scale * lines * lineHeight);
+        return new HudKeepClear.Rect("chat", 0, guiHeight - 40 - height, right, height);
+    }
+
     private static HudKeepClear.Rect centredRow(String what, int guiWidth, int textTop, int scale) {
         return new HudKeepClear.Rect(what, 0, textTop - scale * BACKDROP, guiWidth, scale * (LINE + 2 * BACKDROP));
     }

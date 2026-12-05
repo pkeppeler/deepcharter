@@ -650,7 +650,12 @@ public class UpgradeTerminalTest {
                             helper,
                             UpgradeTerminal.buy(
                                     helper.getLevel().getServer(), scene.player(), scene.terminal(), track, 1),
-                            Optional.of(Component.translatable("deepcharter.upgrade.refusal.crafted")),
+                            // The fossil sensor needs a navigator seat, which the scene's Mole lacks (#1878): it
+                            // is refused for that first, before its tier.
+                            Optional.of(Component.translatable(
+                                    track == ComponentTrack.FOSSIL_SENSOR
+                                            ? "deepcharter.upgrade.refusal.no_navigator_seat"
+                                            : "deepcharter.upgrade.refusal.crafted")),
                             "the reason for " + track);
                     expectEqual(helper, "the account", 10_000, balance(helper, scene));
                     if (PodComponents.partOf(scene.pod(), track).isPresent()) {

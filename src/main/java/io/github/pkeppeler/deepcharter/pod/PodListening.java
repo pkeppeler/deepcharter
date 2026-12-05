@@ -25,7 +25,8 @@ import net.minecraft.world.phys.Vec3;
  * The navigator's passive listening (#1028, CREATURES.md section 8): a pod with the passive listener part hears the
  * creatures that move near it, with no ping. It listens every {@link ListeningTuning#intervalTicks()} while the pod has
  * power, and a creature with a sonar signature that is moving faster than {@link SonarTuning#movingSpeed()} within
- * {@link ListeningTuning#rangeBlocks()} becomes a {@link HeardContact}. It is silent: it costs no power, plays no sound
+ * {@link #range} ({@link ListeningTuning#rangeBlocks()}, or {@link ListeningTuning#sensorRangeBlocks()} with the
+ * fossil sensor fitted, #1878) becomes a {@link HeardContact}. It is silent: it costs no power, plays no sound
  * and fires no {@link SonarEvents#PINGED}, so nothing that hears a ping hears it. What it hears is what the ping cannot
  * tell apart: a Drifter that pings as an empty cave hisses when it moves. Moloch's hollow things ({@link
  * SonarTags#HOLLOW}) make no sound for it either, and nothing that stands still is heard.
@@ -94,6 +95,19 @@ public final class PodListening {
         return Versioned.readable(pod, STATE).map(State::heard).orElse(List.of());
     }
 
+    /**
+     * True when the pod has a working fossil sensor (#1878) beside its listener: the scanner then shows what the
+     * listener hears, by kind, and the listener hears {@link ListeningTuning#sensorRangeBlocks}. Both sides.
+     */
+    public static boolean sensed(PodEntity pod) {
+        return fitted(pod) && PodComponents.effectiveTier(pod, ComponentTrack.FOSSIL_SENSOR) > 0;
+    }
+
+    /** How far the pod's listener hears: farther with a fossil sensor fitted. */
+    public static int range(PodEntity pod) {
+        return sensed(pod) ? ListeningTuning.DEFAULT.sensorRangeBlocks() : ListeningTuning.DEFAULT.rangeBlocks();
+    }
+
     private static void afterTick(PodEntity pod) {
         if (!(pod.level() instanceof ServerLevel level)) {
             return;
@@ -123,7 +137,7 @@ public final class PodListening {
                 contacts.put(contact.id(), contact);
             }
         }
-        double range = tuning.rangeBlocks();
+        double range = range(pod);
         double moving = SonarTuning.DEFAULT.movingSpeed();
         Vec3 origin = pod.position();
         // entity-query: the listener hears what is loaded round the pod, which is in the pod's own and neighbouring

@@ -8,9 +8,12 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_RIGHT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
+import io.github.pkeppeler.deepcharter.colony.plinth.PlinthBlockEntity;
+import io.github.pkeppeler.deepcharter.colony.plinth.PlinthRegistry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
@@ -48,8 +51,12 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.Item;
@@ -57,6 +64,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -564,6 +572,51 @@ public class PodDrillTest {
             float mass = OreEncumbrance.massOf(finds.getFirst());
             if (Math.abs(mass - FindKind.CLAIM_TOOLS.mass()) > 1e-4f) {
                 throw failure(helper, "the find weighs %s, its kind %s", mass, FindKind.CLAIM_TOOLS.mass());
+            }
+            pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * #1878: a pod's drill never bores a plinth that holds a find (a find placed stays for good), so the slab under the
+     * pod is refused whole and the plinth stands. A plinth with nothing on it is a block like another (the control is
+     * the same room's stone, bored by {@link #aDrilledFindGoesToTheHold}).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPlinthHoldingAFindIsNeverDrilled(GameTestHelper helper) {
+        int x = 4280;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x, floor, 4);
+        BlockPos plinthAt = new BlockPos(x, floor - 1, Z);
+        level.setBlock(plinthAt, PlinthRegistry.PLINTH.defaultBlockState(), 3);
+        if (!(level.getBlockEntity(plinthAt) instanceof PlinthBlockEntity plinth)) {
+            throw failure(helper, "the plinth has no block entity");
+        }
+        CompoundTag holding = plinth.saveWithFullMetadata(level.registryAccess());
+        holding.putString("kind", FindKind.CLAIM_TOOLS.id());
+        ListTag placed = new ListTag();
+        placed.add(StringTag.valueOf(Find.STAR_BIT.id()));
+        holding.put("placed", placed);
+        plinth.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), holding));
+        if (plinth.placed().isEmpty()) {
+            throw failure(helper, "the plinth holds no find, so the test proves nothing");
+        }
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-plinth", SPRINT);
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (pod.drilling()) {
+                throw failure(helper, "the pod started drilling a slab with a plinth that holds a find");
+            }
+            if (pod.tickCount < 150) {
+                return;
+            }
+            if (!level.getBlockState(plinthAt).is(PlinthRegistry.PLINTH)) {
+                throw failure(helper, "the plinth was drilled: %s", level.getBlockState(plinthAt));
             }
             pod.discard();
             helper.succeed();

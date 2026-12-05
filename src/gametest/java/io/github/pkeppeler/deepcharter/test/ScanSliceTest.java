@@ -42,7 +42,7 @@ public class ScanSliceTest {
     }
 
     private static ScanSlice scan(ServerLevel level, BlockPos origin, Direction facing) {
-        return ScanSlice.scan(level, origin, facing, 1, Chassis.MOLE, Set.of());
+        return ScanSlice.scan(level, origin, facing, 1, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
     }
 
     private static void place(ServerLevel level, BlockPos at, BlockState state) {

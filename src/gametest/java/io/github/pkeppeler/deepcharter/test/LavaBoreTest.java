@@ -1335,7 +1335,13 @@ public class LavaBoreTest {
      */
     private static boolean gasInNextSlab(ServerLevel level, PodEntity pod) {
         ScanSlice gas = ScanSlice.scan(
-                new LoadedBlocks(level), pod.blockPosition(), pod.getDirection(), GAS_TIER, pod.chassis(), Set.of());
+                new LoadedBlocks(level),
+                pod.blockPosition(),
+                pod.getDirection(),
+                GAS_TIER,
+                pod.chassis(),
+                Set.of(),
+                ScanSlice.FindReach.NONE);
         // The scan runs when the pod enters a block, which may be in a fall; the pod will rest on its block, so the
         // next slab is the one under it.
         Direction facing = pod.getDirection();
@@ -1673,7 +1679,8 @@ public class LavaBoreTest {
                 pod.getDirection(),
                 THERMAL_TIER,
                 pod.chassis(),
-                Set.of());
+                Set.of(),
+                ScanSlice.FindReach.NONE);
         ScanArea thermalArea = thermal.area();
         for (int up = thermalArea.up(); up >= -thermalArea.down(); up--) {
             for (int ahead = -thermalArea.halfWidth(); ahead <= thermalArea.halfWidth(); ahead++) {
@@ -1693,7 +1700,7 @@ public class LavaBoreTest {
                 }
             }
         }
-        Optional<ScanSlice> slice = ScanSlice.scan(new LoadedBlocks(level), pod, Set.of());
+        Optional<ScanSlice> slice = ScanSlice.scan(new LoadedBlocks(level), pod, Set.of(), ScanSlice.FindReach.NONE);
         if (slice.isEmpty()) {
             throw new IllegalStateException("the pod has no working scanner");
         }

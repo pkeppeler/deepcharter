@@ -1,0 +1,40 @@
+{
+  "textures": {
+    "b": "deepcharter:block/find_set_brass",
+    "particle": "deepcharter:block/find_set_brass"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        19,
+        4.5
+      ],
+      "to": [
+        16,
+        24,
+        5.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#b"
+        },
+        "south": {
+          "texture": "#b"
+        },
+        "east": {
+          "texture": "#b"
+        },
+        "west": {
+          "texture": "#b"
+        },
+        "up": {
+          "texture": "#b"
+        },
+        "down": {
+          "texture": "#b"
+        }
+      }
+    }
+  ]
+}

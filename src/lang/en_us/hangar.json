@@ -7,6 +7,7 @@
   "deepcharter.hangar.moved": "Moved %s to %s",
   "deepcharter.hangar.moved.back": "; %s went back",
   "deepcharter.hangar.moved.capped": "; %s capped",
+  "deepcharter.hangar.moved.strongbox_kept": "The strongbox moved, but what was in it stays in %s's locked slots: take it out on that pod's screen.",
   "deepcharter.hangar.pack_returned": "The wreck's crew stores, %s stacks, are in your pack",
   "deepcharter.hangar.painted": "%s painted %s for $%s",
   "deepcharter.hangar.painted_free": "%s painted %s, first coat free",

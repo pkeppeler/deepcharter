@@ -212,7 +212,7 @@ public class PodLiningScenario extends EvidenceScenario {
         return singleplayer.getServer().computeOnServer(server -> {
             PodEntity pod =
                     TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
-            ScanSlice slice = ScanSlice.scan(new LoadedBlocks(pod.level()), pod, Set.of())
+            ScanSlice slice = ScanSlice.scan(new LoadedBlocks(pod.level()), pod, Set.of(), ScanSlice.FindReach.NONE)
                     .orElseThrow(() -> new AssertionError("the pod has no working scanner"));
             ScanArea area = slice.area();
             for (int up = area.up(); up >= -area.down(); up--) {

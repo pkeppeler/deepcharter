@@ -65,6 +65,7 @@ public class LootTableDropsTest {
             Map.entry("ochre_regolith", "ochre_regolith"),
             Map.entry("phonograph", "phonograph"),
             Map.entry("platinium_ore", "platinium"),
+            Map.entry("plinth", "plinth"),
             Map.entry("regolith", "regolith"),
             Map.entry("regolith_packed", "regolith_packed"),
             Map.entry("regolith_rock", "regolith_rock"),

@@ -77,11 +77,14 @@ esac
 exit 0
 STUB
 
-# git: logs pushes to main, to batch/* and every branch delete (`:refs/heads/<b>`). When $ST/race exists, a push first lands another commit on the origin's main (main moves between the check and
+# git: logs pushes to main, to batch/* and every branch delete (`:refs/heads/<b>`), without leading `-c <k=v>` pairs.
+# When $ST/race exists, a push first lands another commit on the origin's main (main moves between the check and
 # the push), so the push is rejected as non-fast-forward. Everything else is real git.
 real_git=$(command -v git)
 cat >"$work/bin/git" <<STUB
 #!/usr/bin/env bash
+cfg=()
+while [[ \${1-} == -c ]]; do cfg+=(-c "\$2"); shift 2; done
 if [[ \$1 == push && (" \$* " == *":refs/heads/main "* || " \$* " == *" batch/"* || " \$* " == *" :refs/heads/"*) ]]; then echo "git \$*" >>"\$LOG"; fi
 if [[ \$1 == push && " \$* " == *":refs/heads/main "* && -e \$ST/race ]]; then
   k=\$((\$(cat "\$ST/race_n" 2>/dev/null || echo 0) + 1))
@@ -95,7 +98,7 @@ if [[ \$1 == push && " \$* " == *":refs/heads/main "* && -e \$ST/race ]]; then
   rm -rf "\$tmpc"
   echo "race" >>"\$LOG"
 fi
-exec $real_git "\$@"
+exec $real_git \${cfg[@]+"\${cfg[@]}"} "\$@"
 STUB
 
 cat >"$work/bin/sleep" <<'STUB'
@@ -477,6 +480,44 @@ printf '1\nREFUSED: PR #100 has a check that is not passing: client-changes (new
 run_b 1 2
 logged_part "cancelled twice: red after one settle" "CI is red: splitting this batch in two."
 count "cancelled twice: the CI gate ran twice on the first batch" "merge-pr --ci 100" 2
+
+# --- #1912: a [client-only] batch re-runs the whole Client tests run once, then lands; a second client failure is red ---
+# The refusal as merge-pr.sh --ci prints it: the batch keys on "[client-only]".
+client_msg() { echo "REFUSED: PR #$1 has a check that is not passing: client-gametest-shard 24 (newest non-skipped run: failure); only client-suite checks failed: re-run the whole Client tests run [client-only] (never --failed)"; }
+# The batch head's runs: a skipped label-event Client tests run, the CI run and the real Client tests run.
+client_runs() {
+  printf '%s\n' "820|Client tests|completed|skipped|1" "801|CI|completed|success|1" "802|Client tests|completed|failure|1" | tr '|' '\t' >"$ST/wfruns"
+  printf '%s\n' "911|client-changes|completed|success" "912|client-gametest|completed|skipped" | tr '|' '\t' >"$ST/jobs.820"
+  printf '%s\n' "901|build|completed|success" "902|tool-tests|completed|success" | tr '|' '\t' >"$ST/jobs.801"
+  printf '%s\n' "921|client-gametest-shard 24|completed|failure" "922|client-gametest|completed|failure" | tr '|' '\t' >"$ST/jobs.802"
+}
+reset
+mkpr 1; mkpr 2
+client_runs
+{ echo 1; client_msg 100; } >"$ST/ci.1"
+run_b 1 2
+exited "client-only: exit 0" 0
+printed "client-only: says what it does" "failed only client checks; re-running the whole Client tests run (1 of 1)"
+logged "client-only: re-runs the Client tests run holding the newest real client-gametest job" "gh api -X POST repos/pkeppeler/deepcharter/actions/runs/802/rerun"
+count "client-only: exactly one rerun (never the CI run, never the skipped run)" "/rerun" 1
+not_logged "client-only: never a --failed rerun" "rerun-failed-jobs"
+not_logged "client-only: never a single job" "/jobs/921/rerun"
+count "client-only: the CI gate ran twice on one batch" "merge-pr --ci 100" 2
+count "client-only: no bisect, one batch PR" "gh api -X POST repos/pkeppeler/deepcharter/pulls " 1
+printed "client-only: merged after the re-run" "merged:  #1 #2"
+
+reset
+mkpr 1
+client_runs
+{ echo 1; client_msg 100; } >"$ST/ci.1"
+{ echo 1; client_msg 100; } >"$ST/ci.2"
+run_b --solo "a test batch of one" 1
+exited "client-only twice: a batch of one is refused" 1
+count "client-only twice: one rerun only" "/rerun" 1
+count "client-only twice: the CI gate ran twice" "merge-pr --ci 100" 2
+printed "client-only twice: the gate's reason is kept" "client-gametest-shard 24 (newest non-skipped run: failure)"
+printed "client-only twice: nothing merged" "merged:  none"
+if [[ $(main_subjects) == "" ]]; then pass "client-only twice: main is untouched"; else fail "client-only twice: $(main_subjects)"; fi
 
 # --- a stale base rebuilds on the new main and runs CI again ---
 reset

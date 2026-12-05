@@ -79,6 +79,8 @@
     "deepcharter:parasol_cap",
     "deepcharter:fungal_flare",
     "deepcharter:spire",
-    "deepcharter:spire_base"
+    "deepcharter:spire_base",
+    "deepcharter:plinth",
+    "deepcharter:first_colony_vault"
   ]
 }

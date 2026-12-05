@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -15,12 +16,15 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -415,6 +419,46 @@ public class PodDumpTest {
                 "Ctrl+Q dumps the rest: slot holds %s, %s lying",
                 pod.cargo().stackAt(0),
                 lying(pod, Items.DIRT));
+        scene.pilot().closeContainer();
+        helper.succeed();
+    }
+
+    /**
+     * #1878: Q on a strongbox stack dumps one under the pod as the hold's does, Ctrl+Q the rest, and nothing lands at
+     * the player (every emerald lying is at the pod's feet, none higher).
+     */
+    @GameTest(maxTicks = 40)
+    public void qOnAStrongboxStackDumpsItUnderThePod(GameTestHelper helper) {
+        Scene scene = seated(helper);
+        PodEntity pod = scene.pod();
+        PodComponents.install(
+                pod, ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.STRONGBOX, 1, scene.charter()));
+        pod.setAttached(PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 3))));
+        PodMenu menu = open(helper, scene.pilot(), pod);
+        menu.clicked(menu.strongboxSlot(0).index, 0, ContainerInput.THROW, scene.pilot());
+        expect(
+                helper,
+                PodStrongbox.readable(pod).orElseThrow().slots().get(0).getCount() == 2
+                        && lying(pod, Items.EMERALD) == 1,
+                "Q dumps one from the strongbox: it holds %s, %s lying under the pod",
+                PodStrongbox.readable(pod).orElseThrow().slots().get(0),
+                lying(pod, Items.EMERALD));
+        menu.clicked(menu.strongboxSlot(0).index, 1, ContainerInput.THROW, scene.pilot());
+        List<ItemEntity> emeralds =
+                pod
+                        .level()
+                        .getEntitiesOfClass(
+                                ItemEntity.class, pod.getBoundingBox().inflate(8))
+                        .stream()
+                        .filter(item -> item.getItem().is(Items.EMERALD))
+                        .toList();
+        expect(
+                helper,
+                !PodStrongbox.readable(pod).orElseThrow().holdsAnything()
+                        && lying(pod, Items.EMERALD) == 3
+                        && emeralds.stream().allMatch(item -> item.getY() <= pod.getY() + 0.5),
+                "Ctrl+Q dumps the rest under the pod and none at the player: %s",
+                emeralds);
         scene.pilot().closeContainer();
         helper.succeed();
     }

@@ -39,6 +39,9 @@ public class RegolithFallTest {
     /** The foot of a column on the structure's BASE row. */
     private static final BlockPos BASE = new BlockPos(1, 0, 1);
 
+    /** The foot of the pad's middle column, far enough in that the pad, two columns each side, fits the structure. */
+    private static final BlockPos PAD = new BlockPos(3, 0, 3);
+
     /** Loose regolith with air under it falls, and lands as regolith on the BASE. */
     @GameTest
     public void looseRegolithFallsWhenNothingHoldsIt(GameTestHelper helper) {
@@ -109,7 +112,7 @@ public class RegolithFallTest {
         int half = 2;
         for (int dx = -half; dx <= half; dx++) {
             for (int dz = -half; dz <= half; dz++) {
-                BlockPos column = BASE.offset(dx, 0, dz);
+                BlockPos column = PAD.offset(dx, 0, dz);
                 helper.setBlock(column, SurfaceBlocks.REGOLITH_ROCK);
                 helper.setBlock(column.above(1), SurfaceBlocks.REGOLITH_PACKED);
                 helper.setBlock(column.above(2), SurfaceBlocks.REGOLITH_PACKED);
@@ -118,16 +121,16 @@ public class RegolithFallTest {
         }
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             for (int y = 3; y >= 1; y--) {
-                helper.getLevel().destroyBlock(helper.absolutePos(BASE.above(y)), false);
+                helper.getLevel().destroyBlock(helper.absolutePos(PAD.above(y)), false);
             }
             helper.runAfterDelay(SETTLE_TICKS, () -> {
                 for (int dx = -half; dx <= half; dx++) {
                     for (int dz = -half; dz <= half; dz++) {
                         boolean shaft = dx == 0 && dz == 0;
-                        helper.assertBlockPresent(shaft ? Blocks.AIR : SurfaceBlocks.REGOLITH, BASE.offset(dx, 3, dz));
+                        helper.assertBlockPresent(shaft ? Blocks.AIR : SurfaceBlocks.REGOLITH, PAD.offset(dx, 3, dz));
                     }
                 }
-                helper.assertBlockPresent(Blocks.AIR, BASE.above(1));
+                helper.assertBlockPresent(Blocks.AIR, PAD.above(1));
                 helper.succeed();
             });
         });

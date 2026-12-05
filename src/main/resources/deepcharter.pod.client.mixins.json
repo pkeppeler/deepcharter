@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "io.github.pkeppeler.deepcharter.client.pod.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ChatComponentAccess",
+    "ChatWidthMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import java.util.List;
 import java.util.Locale;
@@ -28,7 +29,9 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
         /** Tier 2 is sold only over the crafted tier 1 (#1610), which is not fitted. */
         FIT_FIRST,
         /** The track's one tier is crafted, so there is nothing to buy. */
-        CRAFT_ONLY
+        CRAFT_ONLY,
+        /** The track's one tier is a find set's reward (#1878): no recipe makes it and nothing sells it. */
+        FIND_SET
     }
 
     /**
@@ -75,10 +78,10 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
 
     /**
      * False for a track the pod cannot take, as {@code Chassis#takes} decides: on a rescue tug every track but the fuel
-     * tank, and on a pod with no navigator seat the passive listener.
+     * tank, and on a pod with no navigator seat the navigator's parts.
      */
     public boolean takes() {
-        return tug ? track == ComponentTrack.FUEL_TANK : track != ComponentTrack.LISTENER || navigatorSeat;
+        return tug ? track == ComponentTrack.FUEL_TANK : !track.navigators() || navigatorSeat;
     }
 
     /** What the pod's tank holds against a Mole's with the same part: the tug's share (TugTuning), else 1. */
@@ -102,7 +105,9 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
             return Lock.NONE;
         }
         if (track.maxTier() == 1) {
-            return fitted() ? Lock.NONE : Lock.CRAFT_ONLY;
+            return fitted()
+                    ? Lock.NONE
+                    : track.source() == ComponentTrack.Source.FIND_SET ? Lock.FIND_SET : Lock.CRAFT_ONLY;
         }
         boolean wantsUnit = TierRefusal.of(track, 2, held(), cap)
                 .filter(refusal -> refusal.kind() == TierRefusal.Kind.SKIPS_TIER && held() == 0)
@@ -188,7 +193,15 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
             case CRAFT_ONLY ->
                 Optional.of(
                         Component.translatable("screen.deepcharter.upgrade.locked.craft_only" + wording, unitName()));
+            case FIND_SET ->
+                Optional.of(Component.translatable(
+                        "screen.deepcharter.upgrade.locked.find_set" + wording, findSetLayer(), unitName()));
         };
+    }
+
+    /** The layer whose whole find set gives this reward track's unit: the strongbox layer 2's, the sensor layer 3's. */
+    private int findSetLayer() {
+        return (track == ComponentTrack.STRONGBOX ? FindKind.COLONY_RELICS : FindKind.FOSSILS).layer();
     }
 
     private String unitName() {

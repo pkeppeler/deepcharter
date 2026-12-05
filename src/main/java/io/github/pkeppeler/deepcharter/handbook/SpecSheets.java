@@ -106,13 +106,20 @@ public final class SpecSheets {
             if (tier == 0 && !tuning.hasStock(track)) {
                 continue;
             }
-            Component label = tier == 0
-                    ? Component.translatable(KEY + "tier.stock")
-                    : tuning.price(track, tier) == CRAFTED
-                            ? Component.translatable(KEY + "tier.crafted", tier)
-                            : Component.translatable(KEY + "tier.bought", tier, money(tuning.price(track, tier)));
+            Component label = tier == 0 ? Component.translatable(KEY + "tier.stock") : tierLabel(track, tier, tuning);
             ratings.add(new SpecSheet.Rating(label, tierFigure(track, tier)));
         }
+    }
+
+    /** A part tier's label: crafted, a find set's (#1878), or bought at its price. */
+    private static Component tierLabel(ComponentTrack track, int tier, UpgradeTuning tuning) {
+        if (tuning.price(track, tier) != CRAFTED) {
+            return Component.translatable(KEY + "tier.bought", tier, money(tuning.price(track, tier)));
+        }
+        return switch (track.source()) {
+            case FIND_SET -> Component.translatable(KEY + "tier.reward", tier);
+            case CRAFTED, SOLD -> Component.translatable(KEY + "tier.crafted", tier);
+        };
     }
 
     /**

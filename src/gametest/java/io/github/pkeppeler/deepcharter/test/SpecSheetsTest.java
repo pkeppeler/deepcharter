@@ -26,10 +26,12 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShieldTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
@@ -669,6 +671,11 @@ public class SpecSheetsTest {
                                 PodCoolant.capacity(pod) / PodCoolantTuning.DEFAULT.quenchesPerCanister()));
                     case LOCATOR -> List.of(Integer.toString(WreckLocator.reach(pod)));
                     case LISTENER -> List.of(Integer.toString(ListeningTuning.DEFAULT.rangeBlocks()));
+                    case STRONGBOX ->
+                        List.of(Integer.toString(
+                                PodStrongbox.readable(pod).orElseThrow().slots().size()));
+                    // The listener fitted earlier in this loop stays: the sensor's figure is how far it hears.
+                    case FOSSIL_SENSOR -> List.of(Integer.toString(PodListening.range(pod)));
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(

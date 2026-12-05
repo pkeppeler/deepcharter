@@ -32,7 +32,11 @@ public final class CoolantPump {
     static void init() {
         TerminalActions.register(TerminalTypes.FUEL_PUMP, LOAD, OutpostAccess.guarded(CoolantPump::load));
         TerminalWares.register(
-                TerminalTypes.FUEL_PUMP, LOAD, FuelPump.ware(LOAD), "screen.deepcharter.fuel_pump.about.coolant");
+                TerminalTypes.FUEL_PUMP,
+                LOAD,
+                FuelPump.ware(LOAD),
+                "screen.deepcharter.fuel_pump.about.coolant",
+                PodCoolantTuning.DEFAULT.quenchesPerCanister());
     }
 
     /** What loading {@code quenches} costs, in whole dollars, rounded up. */

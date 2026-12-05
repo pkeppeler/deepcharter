@@ -38,6 +38,8 @@ public final class PartFitting {
         NO_CHARTER,
         /** The pod is a rescue tug, which takes a fuel tank and no other part (#1627). */
         TUG_TANK_ONLY,
+        /** A navigator's part (the passive listener, the fossil sensor) on a pod with no navigator seat (#1878). */
+        NO_NAVIGATOR_SEAT,
         /** The pod has no owner: a part in it would be void. */
         NOT_REGISTERED,
         /** The pod belongs to another charter. */
@@ -118,7 +120,7 @@ public final class PartFitting {
             return Optional.of(Refusal.NO_CHARTER);
         }
         if (!pod.chassis().takes(track)) {
-            return Optional.of(Refusal.TUG_TANK_ONLY);
+            return Optional.of(pod.chassis().isTug() ? Refusal.TUG_TANK_ONLY : Refusal.NO_NAVIGATOR_SEAT);
         }
         Optional<PodComponents.Registration> registration = PodComponents.registration(pod);
         if (registration.isEmpty()) {
