@@ -254,7 +254,7 @@ public class LavaShieldTest {
     }
 
     private static void floor(GameTestHelper helper) {
-        for (int x = 0; x <= 8; x++) {
+        for (int x = 0; x <= 7; x++) {
             for (int z = 0; z <= 6; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
             }

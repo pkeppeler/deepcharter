@@ -12,9 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Server GameTests for #1889's guard ({@link HelperBounds}): a helper {@code setBlock} one cell past the test's
- * structure fails the test, naming the position, and one on the last cell inside does not. That every exempt prefix
- * still names a test class is checked by {@code tools/tests/test_helper_bounds_leaks.py}, since a CI shard registers
- * only its own tests.
+ * structure fails the test, naming the position, and one on the last cell inside does not.
  */
 public class HelperBoundsTest {
     /**

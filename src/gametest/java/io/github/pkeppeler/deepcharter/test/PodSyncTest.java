@@ -36,6 +36,9 @@ import net.minecraft.world.phys.Vec3;
  * the pilot's client has no authority to exploit.
  */
 public class PodSyncTest {
+    /** The structure, 25 by 25, so the floor the pod drives on, {@link #FLOOR_RADIUS} each side of its start, fits it (#1895). */
+    private static final String STRUCTURE = "deepcharter-test:pod_sync";
+
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 1);
     private static final int FLOOR_RADIUS = 12;
     private static final int DRIVE_TICKS = 40;
@@ -92,7 +95,7 @@ public class PodSyncTest {
      * that differs. A second {@code ServerEntity} is read here rather than the pilot's own packets, because a mock pilot's tracking starts some
      * ticks into a far-away test and would leave a gap that is the harness's.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(structure = STRUCTURE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
     public void driveSendsOneSteadyMoveEveryTick(GameTestHelper helper) {
         boolean[] floorTicks = floor(helper);
         PodEntity pod = helper.spawn(PodRegistry.POD, spawnAt());
@@ -171,7 +174,7 @@ public class PodSyncTest {
      * The control for {@link #pilotsClaimedMoveDoesNotMoveThePod}: the same claim from the pilot of a vanilla boat does move the boat, so
      * the claim reaches the handler and a pod that stays put is the pod's doing, not the harness's.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(structure = STRUCTURE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
     public void controlBoatTakesTheClaimedMove(GameTestHelper helper) {
         boolean[] floorTicks = floor(helper);
         Entity boat = helper.spawn(EntityTypes.OAK_BOAT, spawnAt());
@@ -188,7 +191,7 @@ public class PodSyncTest {
      * simulates) must not move a pod: the pod is simulated by the server from the pilot's input, so a modified client that claims a
      * faster move than the pod's top speed would otherwise be a speed exploit.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    @GameTest(structure = STRUCTURE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
     public void pilotsClaimedMoveDoesNotMoveThePod(GameTestHelper helper) {
         boolean[] floorTicks = floor(helper);
         PodEntity pod = helper.spawn(PodRegistry.POD, spawnAt());
