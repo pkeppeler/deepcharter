@@ -194,11 +194,12 @@ public class SoundEventsTest {
     }
 
     /**
-     * The drone beds, the Lamp Hymn (#249), the cave-in (#1293), the wax cylinders' recordings (#864, made by tools/sounds/first_sounds.py) and the ambience's
-     * fragments (#866, tools/sounds/ambience.py) and the two variants of "Au clair de la lune" (#861, {@code song.*}, made by first_sounds.py) and the Continuity Event's laugh, needle and lamp (#1337, {@code continuity.*}) are ours alone: the original game has nothing to map them to.
-     * So is the chord of a machine coming online (#1267), the one terminal sound with no original.
-     * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a
-     * grip.
+     * The drone beds, the Lamp Hymn (#249), the cave-in (#1293), the wax cylinders' recordings (#864, made by
+     * tools/sounds/first_sounds.py) and the ambience's fragments (#866, tools/sounds/ambience.py) and the two variants
+     * of "Au clair de la lune" (#861, {@code song.*}, made by first_sounds.py) and the Continuity Event's laugh, needle
+     * and lamp (#1337, {@code continuity.*}) are ours alone: the original game has nothing to map them to. So is the
+     * chord of a machine coming online (#1267), the one terminal sound with no original. So are the Tally's take and
+     * the Retained's dread bed (#1450): the original has no Tally and no music for a grip.
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -216,8 +217,9 @@ public class SoundEventsTest {
     }
 
     /**
-     * Each recording's file is mono (Minecraft positions only mono sounds), is in the manifest that the audio gate checks, and lasts as long
-     * as the game thinks: the length in ticks that {@link Recording} plays for is the file's, rounded up.
+     * Each recording's file is mono (Minecraft positions only mono sounds), is in the manifest that the audio gate
+     * checks, and lasts as long as the game thinks: the length in ticks that {@link Recording} plays for is the file's,
+     * rounded up.
      */
     @GameTest
     public void everyRecordingIsMonoAndAsLongAsTheGameCounts(GameTestHelper helper) throws IOException {
@@ -280,8 +282,8 @@ public class SoundEventsTest {
     }
 
     /**
-     * Each fragment of the ambience (#866) is a mono file of its tier, is in the manifest the audio gate checks, and is short; the manifest
-     * holds no fragment the game has no sound event for.
+     * Each fragment of the ambience (#866) is a mono file of its tier, is in the manifest the audio gate checks, and is
+     * short; the manifest holds no fragment the game has no sound event for.
      */
     @GameTest
     public void everyAmbienceFragmentIsMonoShortAndInTheManifest(GameTestHelper helper) throws IOException {
@@ -325,8 +327,9 @@ public class SoundEventsTest {
     }
 
     /**
-     * The punch clock's words (#938) are cuts of Lambert's talking clock made by tools/sounds/lambert_clock.py: one event per hour but ten
-     * (the recording skips it) and the deep fragments' pool, each file mono and in that script's manifest, which credits the source.
+     * The punch clock's words (#938) are cuts of Lambert's talking clock made by tools/sounds/lambert_clock.py: one
+     * event per hour but ten (the recording skips it) and the deep fragments' pool, each file mono and in that script's
+     * manifest, which credits the source.
      */
     @GameTest
     public void theClockWordsAreMonoCutsOfTheRecordingInItsManifest(GameTestHelper helper) throws IOException {

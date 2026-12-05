@@ -39,8 +39,8 @@ import net.minecraft.world.level.Level;
 /**
  * The find sets (#1878, ADR 0144): each layer's six finds make one set, and a charter that places a whole set on its
  * plinth at the colony gets that layer's reward. The collection belongs to the charter: any member's placed find counts
- * for everyone, as a Note does. A placed find stays on its plinth for good, so "sell it now or keep it for the set" is a
- * real choice. Each charter has one plinth per set, chosen by the set's first find.
+ * for everyone, as a Note does. A placed find stays on its plinth for good, so "sell it now or keep it for the set" is
+ * a real choice. Each charter has one plinth per set, chosen by the set's first find.
  *
  * <p>What each set pays, switched on the moment it completes, for every member:
  *
@@ -61,7 +61,8 @@ public final class FindSets {
 
     static void init() {
         FindSetsSyncPayload.register();
-        ServerPlayerEvents.JOIN.register(player -> FindSetsSyncPayload.send(player.level().getServer(), player));
+        ServerPlayerEvents.JOIN.register(
+                player -> FindSetsSyncPayload.send(player.level().getServer(), player));
         CharterEvents.FOUNDED.register((server, charter) -> sendAll(server, charter.roster()));
         CharterEvents.REVIVED.register((server, charter, director) -> sendAll(server, List.of(director)));
         CharterEvents.JOINED.register((server, charter, player) -> sendAll(server, List.of(player)));
@@ -146,9 +147,9 @@ public final class FindSets {
     }
 
     /**
-     * Places the find {@code stack} holds on {@code plinth} for {@code player}'s charter, for good, and completes the set
-     * when it was the last. Refuses, and says why, a find of another set, one the set has already, another charter's
-     * plinth, a second plinth of a set the charter has one of, and unreadable saved data.
+     * Places the find {@code stack} holds on {@code plinth} for {@code player}'s charter, for good, and completes the
+     * set when it was the last. Refuses, and says why, a find of another set, one the set has already, another
+     * charter's plinth, a second plinth of a set the charter has one of, and unreadable saved data.
      */
     public static void place(ServerPlayer player, PlinthBlockEntity plinth, ItemStack stack) {
         Optional<Component> refusal = placeOrRefuse(player, plinth, stack);
@@ -182,7 +183,8 @@ public final class FindSets {
         Optional<FindKind> set = plinth.kind();
         if (set.isPresent() && set.get() != kind) {
             return Optional.of(Component.translatable(
-                    "deepcharter.find_set.refusal.other_set", Component.translatable(set.get().nameKey())));
+                    "deepcharter.find_set.refusal.other_set",
+                    Component.translatable(set.get().nameKey())));
         }
         GlobalPos here = FindSetData.at(level.dimension(), plinth.getBlockPos());
         Optional<GlobalPos> standing = data.plinth(id, kind);
@@ -277,9 +279,8 @@ public final class FindSets {
         Optional<CharterId> owner = plinth.charter();
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         Optional<FindSetData> data = readable(server);
-        boolean member = owner.isPresent()
-                && charter.isPresent()
-                && charter.get().id().equals(owner.get());
+        boolean member =
+                owner.isPresent() && charter.isPresent() && charter.get().id().equals(owner.get());
         if (!member || data.isEmpty()) {
             // action-bar: deepcharter.find_set.whole.*
             player.sendOverlayMessage(Component.translatable("deepcharter.find_set.whole." + kind.id()));
@@ -373,7 +374,9 @@ public final class FindSets {
                 ServerPlayer online = level.getServer().getPlayerList().getPlayer(member);
                 if (online != null) {
                     online.sendSystemMessage(Component.translatable(
-                            "deepcharter.find_set.strongbox_home", registration.get().serial(), home.size()));
+                            "deepcharter.find_set.strongbox_home",
+                            registration.get().serial(),
+                            home.size()));
                 }
             }
         });

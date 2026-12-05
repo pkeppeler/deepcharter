@@ -99,7 +99,8 @@ public final class FindSetData extends SavedData {
                     sets.add(new SetEntry(kind, List.copyOf(on), Optional.ofNullable(plinth)));
                 }
             }
-            return new Entry(charter, sets, vault, returns.stream().map(ItemStack::copy).toList());
+            return new Entry(
+                    charter, sets, vault, returns.stream().map(ItemStack::copy).toList());
         }
 
         static Sets of(Entry entry) {
@@ -174,8 +175,9 @@ public final class FindSetData extends SavedData {
     boolean place(CharterId charter, Find find, GlobalPos plinth) {
         Sets sets = state.orThrow().computeIfAbsent(charter, ignored -> new Sets());
         sets.plinths.put(find.kind(), plinth);
-        boolean added =
-                sets.placed.computeIfAbsent(find.kind(), ignored -> EnumSet.noneOf(Find.class)).add(find);
+        boolean added = sets.placed
+                .computeIfAbsent(find.kind(), ignored -> EnumSet.noneOf(Find.class))
+                .add(find);
         setDirty();
         return added;
     }
@@ -195,16 +197,17 @@ public final class FindSetData extends SavedData {
     /** Every charter's vault that is not built yet, for the chunk-load hook. */
     Map<CharterId, Vault> unbuiltVaults() {
         Map<CharterId, Vault> unbuilt = new LinkedHashMap<>();
-        state.orThrow().forEach((charter, sets) -> sets.vault
-                .filter(vault -> !vault.built())
-                .ifPresent(vault -> unbuilt.put(charter, vault)));
+        state.orThrow()
+                .forEach((charter, sets) ->
+                        sets.vault.filter(vault -> !vault.built()).ifPresent(vault -> unbuilt.put(charter, vault)));
         return unbuilt;
     }
 
     /** The charter whose vault's door is at {@code pos}, if any. */
     Optional<CharterId> vaultAt(GlobalPos pos) {
         return state.orThrow().entrySet().stream()
-                .filter(entry -> entry.getValue().vault.filter(v -> v.pos().equals(pos)).isPresent())
+                .filter(entry ->
+                        entry.getValue().vault.filter(v -> v.pos().equals(pos)).isPresent())
                 .map(Map.Entry::getKey)
                 .findFirst();
     }
@@ -217,7 +220,9 @@ public final class FindSetData extends SavedData {
     /** What has come home from the charter's wrecked strongboxes and waits at the pit bell, each a copy. */
     public List<ItemStack> returns(CharterId charter) {
         Sets sets = state.orThrow().get(charter);
-        return sets == null ? List.of() : sets.returns.stream().map(ItemStack::copy).toList();
+        return sets == null
+                ? List.of()
+                : sets.returns.stream().map(ItemStack::copy).toList();
     }
 
     void addReturns(CharterId charter, List<ItemStack> stacks) {

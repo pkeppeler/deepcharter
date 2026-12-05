@@ -22,10 +22,12 @@ public record FindSetTuning(
 
     public FindSetTuning {
         if (momentTicks < 1 || perkRangeFactor < 1) {
-            throw new IllegalArgumentException("a moment lasts a tick or more and the perk reaches the tier's range or more");
+            throw new IllegalArgumentException(
+                    "a moment lasts a tick or more and the perk reaches the tier's range or more");
         }
         if (vaultMinDistance < 16 || vaultMaxDistance < vaultMinDistance || vaultPayroll < 0) {
-            throw new IllegalArgumentException("the vault lies at least a chunk from the colony, within its range, and pays");
+            throw new IllegalArgumentException(
+                    "the vault lies at least a chunk from the colony, within its range, and pays");
         }
     }
 }

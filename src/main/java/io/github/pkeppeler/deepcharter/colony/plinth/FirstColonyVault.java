@@ -34,11 +34,11 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * The first colony's sealed vault (#1878), the layer 2 find set's reward. When a charter completes the set, the vault
- * appears somewhere in layer 2, {@link FindSetTuning#vaultMinDistance} to {@link FindSetTuning#vaultMaxDistance}
- * blocks across from the colony, on the charter's scanners. It is placed at run time, not by worldgen: its room is
- * carved when its chunk next loads (or at once, if it is loaded), sealed first and held from the client until its light
- * is settled. Its door holds the first colony's payroll, paid to the charter's account, and the colony strongbox, handed
- * to the member who opens it. It opens once, for its own charter only.
+ * appears somewhere in layer 2, {@link FindSetTuning#vaultMinDistance} to {@link FindSetTuning#vaultMaxDistance} blocks
+ * across from the colony, on the charter's scanners. It is placed at run time, not by worldgen: its room is carved when
+ * its chunk next loads (or at once, if it is loaded), sealed first and held from the client until its light is settled.
+ * Its door holds the first colony's payroll, paid to the charter's account, and the colony strongbox, handed to the
+ * member who opens it. It opens once, for its own charter only.
  */
 public final class FirstColonyVault {
     /** The room's half width and its height, round the door at its floor's middle. */
@@ -76,7 +76,8 @@ public final class FirstColonyVault {
                 .orElseGet(() -> server.overworld().getRespawnData().pos());
         Optional<BlockPos> door = level.flatMap(found -> doorFor(found, near, found.getRandom()));
         if (level.isEmpty() || door.isEmpty()) {
-            DeepCharter.LOGGER.error("Charter {} completed the layer 2 find set, but this world has no layer 2 for its vault", charter);
+            DeepCharter.LOGGER.error(
+                    "Charter {} completed the layer 2 find set, but this world has no layer 2 for its vault", charter);
             return;
         }
         place(level.get(), charter, door.get());
@@ -99,8 +100,8 @@ public final class FirstColonyVault {
         }
         FindSetTuning tuning = FindSetTuning.DEFAULT;
         double angle = random.nextDouble() * 2 * Math.PI;
-        int distance = tuning.vaultMinDistance()
-                + random.nextInt(tuning.vaultMaxDistance() - tuning.vaultMinDistance() + 1);
+        int distance =
+                tuning.vaultMinDistance() + random.nextInt(tuning.vaultMaxDistance() - tuning.vaultMinDistance() + 1);
         ChunkPos chunk = ChunkPos.containing(near.offset(
                 (int) Math.round(Math.cos(angle) * distance), 0, (int) Math.round(Math.sin(angle) * distance)));
         int y = band.get().minY() + band.get().height() / 2;
@@ -123,10 +124,12 @@ public final class FirstColonyVault {
         if (data.isEmpty()) {
             return;
         }
-        for (Map.Entry<CharterId, FindSetData.Vault> entry : data.get().unbuiltVaults().entrySet()) {
+        for (Map.Entry<CharterId, FindSetData.Vault> entry :
+                data.get().unbuiltVaults().entrySet()) {
             GlobalPos pos = entry.getValue().pos();
             try {
-                if (pos.dimension().equals(level.dimension()) && ChunkPos.containing(pos.pos()).equals(chunk.getPos())) {
+                if (pos.dimension().equals(level.dimension())
+                        && ChunkPos.containing(pos.pos()).equals(chunk.getPos())) {
                     build(level, chunk, entry.getKey(), data.get());
                 }
             } catch (RuntimeException e) {
@@ -146,9 +149,12 @@ public final class FirstColonyVault {
         // chunk as it loads, as the Conduit's casing is; the shell is sealed before the room is cut (RoomSeal's rule).
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (BlockPos at : BlockPos.betweenClosed(min.offset(-1, -1, -1), max.offset(1, 1, 1))) {
-            boolean inside = at.getX() >= min.getX() && at.getX() <= max.getX()
-                    && at.getY() >= min.getY() && at.getY() <= max.getY()
-                    && at.getZ() >= min.getZ() && at.getZ() <= max.getZ();
+            boolean inside = at.getX() >= min.getX()
+                    && at.getX() <= max.getX()
+                    && at.getY() >= min.getY()
+                    && at.getY() <= max.getY()
+                    && at.getZ() >= min.getZ()
+                    && at.getZ() <= max.getZ();
             if (!inside && RoomSeal.needsSealing(chunk.getBlockState(at))) {
                 chunk.setBlockState(pos.set(at), ground, 0);
             }
@@ -158,7 +164,8 @@ public final class FirstColonyVault {
         }
         chunk.setBlockState(door, PlinthRegistry.VAULT.defaultBlockState(), 0);
         chunk.markUnsaved();
-        level.sendBlockUpdated(door, Blocks.AIR.defaultBlockState(), PlinthRegistry.VAULT.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.sendBlockUpdated(
+                door, Blocks.AIR.defaultBlockState(), PlinthRegistry.VAULT.defaultBlockState(), Block.UPDATE_CLIENTS);
         LightSync.holdSendUntilLit(level, min, max);
         data.setVault(charter, new FindSetData.Vault(vault.pos(), true, vault.opened()));
     }

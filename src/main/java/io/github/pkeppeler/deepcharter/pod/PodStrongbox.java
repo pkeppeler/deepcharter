@@ -37,12 +37,12 @@ public record PodStrongbox(List<ItemStack> slots) {
 
     public static final PodStrongbox EMPTY = new PodStrongbox(java.util.Collections.nCopies(SLOTS, ItemStack.EMPTY));
 
-    private static final MapCodec<PodStrongbox> BODY = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                    ItemStack.OPTIONAL_CODEC
+    private static final MapCodec<PodStrongbox> BODY =
+            RecordCodecBuilder.mapCodec(instance -> instance.group(ItemStack.OPTIONAL_CODEC
                             .listOf(SLOTS, SLOTS)
                             .fieldOf("slots")
                             .forGetter(PodStrongbox::slots))
-            .apply(instance, PodStrongbox::new));
+                    .apply(instance, PodStrongbox::new));
     public static final Codec<Versioned<PodStrongbox>> CODEC = Versioned.codec(VERSION, BODY);
 
     public static final AttachmentType<Versioned<PodStrongbox>> STATE = AttachmentRegistry.create(
@@ -78,7 +78,10 @@ public record PodStrongbox(List<ItemStack> slots) {
 
     /** The stacks that are not empty, each a copy, in slot order. */
     public List<ItemStack> held() {
-        return slots.stream().filter(stack -> !stack.isEmpty()).map(ItemStack::copy).toList();
+        return slots.stream()
+                .filter(stack -> !stack.isEmpty())
+                .map(ItemStack::copy)
+                .toList();
     }
 
     /** This box with {@code stack} (a copy) in slot {@code index}. */

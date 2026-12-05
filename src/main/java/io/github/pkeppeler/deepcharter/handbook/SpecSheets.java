@@ -25,13 +25,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Builds the spec sheet of an item from the numbers the game itself runs on: the part tiers of {@link UpgradeTuning} and the tunings
- * of the parts, the shop's {@link Consumable} prices and {@link RepairTuning}, the ores' {@link OreType} values, and the item's own stack
- * size and durability. There is no table of ratings to drift: a changed tuning changes the sheet.
+ * Builds the spec sheet of an item from the numbers the game itself runs on: the part tiers of {@link UpgradeTuning}
+ * and the tunings of the parts, the shop's {@link Consumable} prices and {@link RepairTuning}, the ores' {@link
+ * OreType} values, and the item's own stack size and durability. There is no table of ratings to drift: a changed
+ * tuning changes the sheet.
  *
  * <p>Every Company item has a sheet with its own blurb ({@code deepcharter.spec.<path>}); any other item has a sheet that says
- * it is stock, with what it shares with all items. All text is lang keys under {@code deepcharter.spec}. The same code runs on the
- * client, which reads the tunings, the registries and the synced item tags the same way, so nothing but the lang is sent.
+ * it is stock, with what it shares with all items. All text is lang keys under {@code deepcharter.spec}. The same code
+ * runs on the client, which reads the tunings, the registries and the synced item tags the same way, so nothing but the
+ * lang is sent.
  */
 public final class SpecSheets {
     private static final String KEY = "deepcharter.spec.";
@@ -111,8 +113,9 @@ public final class SpecSheets {
                     : track.reward()
                             ? Component.translatable(KEY + "tier.reward", tier)
                             : tuning.price(track, tier) == CRAFTED
-                            ? Component.translatable(KEY + "tier.crafted", tier)
-                            : Component.translatable(KEY + "tier.bought", tier, money(tuning.price(track, tier)));
+                                    ? Component.translatable(KEY + "tier.crafted", tier)
+                                    : Component.translatable(
+                                            KEY + "tier.bought", tier, money(tuning.price(track, tier)));
             ratings.add(new SpecSheet.Rating(label, tierFigure(track, tier)));
         }
     }

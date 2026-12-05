@@ -31,15 +31,14 @@ public record ListeningTuning(
      */
     public static final ListeningTuning DEFAULT = new ListeningTuning(12, 10, 40, 16, SENSOR_RANGE);
 
-
     public ListeningTuning {
         if (rangeBlocks < 1 || rangeBlocks >= SonarTuning.DEFAULT.rangeBlocks()) {
             throw new IllegalArgumentException("the listener hears 1 block or more and less far than a ping sees ("
                     + SonarTuning.DEFAULT.rangeBlocks() + "), got " + rangeBlocks);
         }
         if (sensorRangeBlocks <= rangeBlocks || sensorRangeBlocks >= SonarTuning.DEFAULT.rangeBlocks()) {
-            throw new IllegalArgumentException("the fossil sensor hears farther than the listener alone ("
-                    + rangeBlocks + ") and less far than a ping sees, got " + sensorRangeBlocks);
+            throw new IllegalArgumentException("the fossil sensor hears farther than the listener alone (" + rangeBlocks
+                    + ") and less far than a ping sees, got " + sensorRangeBlocks);
         }
         if (intervalTicks < 1 || holdTicks < intervalTicks || maxContacts < 1) {
             throw new IllegalArgumentException(

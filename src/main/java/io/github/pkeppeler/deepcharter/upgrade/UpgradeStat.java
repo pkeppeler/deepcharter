@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.upgrade;
 
 import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
-import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -11,6 +10,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.Arrays;
@@ -99,11 +99,8 @@ public enum UpgradeStat {
     /** The colony strongbox's locked slots (#1878). */
     STRONGBOX_SLOTS(ComponentTrack.STRONGBOX, Shown.CHANGE, Unit.SLOTS, tier -> (float) PodStrongbox.SLOTS),
     /** How far the passive listener hears with the fossil sensor fitted (#1878). */
-    SENSOR_RANGE(
-            ComponentTrack.FOSSIL_SENSOR,
-            Shown.CHANGE,
-            Unit.METRES,
-            tier -> (float) ListeningTuning.DEFAULT.sensorRangeBlocks());
+    SENSOR_RANGE(ComponentTrack.FOSSIL_SENSOR, Shown.CHANGE, Unit.METRES, tier ->
+            (float) ListeningTuning.DEFAULT.sensorRangeBlocks());
 
     /**
      * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as

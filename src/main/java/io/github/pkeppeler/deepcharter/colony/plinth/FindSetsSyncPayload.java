@@ -62,8 +62,8 @@ public record FindSetsSyncPayload(Set<FindKind> complete, Optional<GlobalPos> va
     /** The payload {@code player} is sent. Never throws. */
     public static FindSetsSyncPayload of(MinecraftServer server, UUID player) {
         Optional<GlobalPos> vault = FindSets.readable(server)
-                .flatMap(data -> Charters.readableCharterOf(server, player)
-                        .flatMap(charter -> data.vault(charter.id())))
+                .flatMap(
+                        data -> Charters.readableCharterOf(server, player).flatMap(charter -> data.vault(charter.id())))
                 .filter(found -> !found.opened())
                 .map(FindSetData.Vault::pos);
         return new FindSetsSyncPayload(FindSets.completedFor(server, player), vault);

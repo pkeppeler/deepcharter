@@ -57,7 +57,8 @@ public final class PlinthBlock extends BaseEntityBlock {
         if (context.getPlayer() instanceof ServerPlayer player
                 && FindSets.placeRefusal(player, context.getClickedPos()).isPresent()) {
             // action-bar: deepcharter.find_set.refusal.*
-            player.sendOverlayMessage(FindSets.placeRefusal(player, context.getClickedPos()).orElseThrow());
+            player.sendOverlayMessage(
+                    FindSets.placeRefusal(player, context.getClickedPos()).orElseThrow());
             return null;
         }
         return defaultBlockState()
@@ -67,7 +68,8 @@ public final class PlinthBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+    public void setPlacedBy(
+            Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (placer instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof PlinthBlockEntity plinth) {
             FindSets.claim(player, plinth);

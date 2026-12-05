@@ -40,7 +40,9 @@ public final class PlinthRegistry {
                             .useBlockDescriptionPrefix()));
 
     public static final BlockEntityType<PlinthBlockEntity> PLINTH_ENTITY = Registry.register(
-            BuiltInRegistries.BLOCK_ENTITY_TYPE, id("plinth"), new BlockEntityType<>(PlinthBlockEntity::new, Set.of(PLINTH)));
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            id("plinth"),
+            new BlockEntityType<>(PlinthBlockEntity::new, Set.of(PLINTH)));
 
     /** The vault door: never placed by hand, so no item, and no loot. */
     public static final Block VAULT = register(

@@ -35,12 +35,14 @@ public enum FindKind {
 
     /** The kind named {@code id} ({@link #id}), if there is one. */
     public static java.util.Optional<FindKind> byId(String id) {
-        return java.util.Arrays.stream(values()).filter(kind -> kind.name.equals(id)).findFirst();
+        return java.util.Arrays.stream(values())
+                .filter(kind -> kind.name.equals(id))
+                .findFirst();
     }
 
     /**
-     * The layer whose zone fills place the kind's block, and whose find set it makes (#1878); {@code FindSetsTest} holds
-     * it to the zone fills.
+     * The layer whose zone fills place the kind's block, and whose find set it makes (#1878); {@code FindSetsTest}
+     * holds it to the zone fills.
      */
     public int layer() {
         return layer;
