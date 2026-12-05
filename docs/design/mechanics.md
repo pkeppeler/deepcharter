@@ -47,7 +47,66 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 
 **Rejected.** $5,000 or more, a step like the original's ladder: one find would be 11 runs and its expected sale about three quarters of a layer 2 run's income, which moves every band that counts in runs. Just over $2,000: "most valuable" by a rounding error, and no windfall.
 
-**Knobs.** `OreType.CICATRIUM` value. `EconomyAffordabilityTest.CICATRIUM_SALE_SHARE` (0.5) caps it; the same test fails if another ore sells for as much or if one find stops paying for a Prospector restore.
+**Knobs.** `OreType.CICATRIUM` value. `EconomyAffordabilityTest.CICATRIUM_SALE_SHARE` (0.5) caps it; the same test fails if another ore of layers 1 and 2 sells for as much or if one find stops paying for a Prospector restore.
+
+**Since #1685** the ladder runs on past Einsteinium, and Fermium and Mendelevium (layer 3) sell for more than Cicatrium, which keeps its price: it is the dearest ore above layer 3, and the test holds it to that. Prospector's Run now nets $542 a Mole run (it drops Ironium and gains Cobaltium), so the Cicatrium share is 39%.
+
+## The ore ladder (#1685, ADR 0143)
+
+**Problem.** The ladder stopped at Einsteinium, which players already find in layer 2 (user decision, 2026-11-28): layer 3 paid in the same ores as layer 2, and a deep hold was full of Ironium. Ores are the steady income; finds (#1659) are lump money and a collection, and crates (#1653) hold what money cannot buy.
+
+**The ladder (user decisions, 2026-12-04).** Two new sale ores a layer: one in the middle zone and one at the floor (in the four-zone layers 4 and 7, the third zone and the floor). Each price is about 1.6 times the one below; Amazonite, the last, jumps 2x as the jackpot. Einsteinium's line goes on with real heavy elements, and layer 5 has the gems. Layer 8 gets no new sale ore. Cicatrium stays as it is.
+
+| Layer | Zone | Ore | Price | Mass | Status |
+|---|---|---|---|---|---|
+| 1 | Topsoil Claims | Ironium | 30 | 1 | built |
+| 1 | Topsoil Claims | Bronzium | 60 | 1 | built |
+| 1 | Stone Benches | Silverium | 100 | 1 | built |
+| 1 | Stone Benches | Goldium | 250 | 2 | built |
+| 1 | Deep Claim | Platinium | 750 | 3 | built |
+| 2 | Shift Change | Cobaltium | 1,200 | 3 | built |
+| 2 | Prospector's Run | Einsteinium | 2,000 | 4 | built |
+| 2 | Shift Change down | Cicatrium | 2,500 | 2 | built |
+| 3 | Spore Fields | Fermium | 3,200 | 4 | built |
+| 3 | the Quiet | Mendelevium | 5,000 | 5 | built |
+| 4 | Black Water | Nobelium | 8,000 | 5 | with layer 4 |
+| 4 | the Basin | Lawrencium | 12,500 | 6 | with layer 4 |
+| 5 | Singing Halls | Emerald | 20,000 | 6 | with layer 5 |
+| 5 | the Switchboard | Ruby | 32,000 | 7 | with layer 5 |
+| 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
+| 6 | Checkpoint | Dubnium | 80,000 | 9 | with layer 6 |
+| 7 | the Watching Wall | Seaborgium | 125,000 | 10 | with layer 7 |
+| 7 | Floor of Bones | Amazonite | 250,000 | 12 | with layer 7 |
+
+The zone is where an ore first places. The looks of all of them are approved; the later layers' wait in [ore-looks/](ore-looks/README.md). Amazonite is a cluster of turquoise octahedra (option B, the user's pick).
+
+**The sliding window.** Each zone holds 6 to 7 sale ores (Cicatrium counted), so the cheapest thin out with depth. Layer 1 and the Upper Levels hold every ore that exists at their depth, 4 or 5, which is the window's ceiling there: the window is held to 6 or 7 from Shift Change down, and to at most 7 everywhere. Built today:
+
+| Zone | Sale ores |
+|---|---|
+| Topsoil Claims, Stone Benches | Ironium to Goldium |
+| Deep Claim, Upper Levels | Ironium to Platinium |
+| Shift Change | Ironium to Cobaltium, Cicatrium |
+| Prospector's Run | Bronzium to Einsteinium, Cicatrium |
+| the Garden | Bronzium to Einsteinium, Cicatrium |
+| the Spore Fields | Silverium to Fermium, Cicatrium |
+| the Quiet | Goldium to Mendelevium, Cicatrium |
+
+A dropped ore's chance is not handed on: the zone's rock simply holds less of the cheap ore, and the deep zone's haul is dearer per ore and lighter in count.
+
+**Placement (A).** The original's ores keep ADR 0015's chances, from the original's rows. A new ore takes its chance in a zone from its neighbours there: the geometric mean of the ore below it and the original's ore above it, or half the ore below where nothing above it places (its home zone, the top of the window). So a dearer ore is always the rarer: Cobaltium is 0.025% of a block in Shift Change, 0.027% in Prospector's Run, 0.094% in the Garden and the Spore Fields and 0.23% in the Quiet; Fermium 0.019% in the Spore Fields and 0.049% in the Quiet; Mendelevium 0.024% in the Quiet. `OrePlacementTest` holds every fill to the rule and counts the window in the world.
+
+**The layer 3 bound (measured, `EconomyAffordabilityTest`).** The rule layer 2 uses for its tier 3s: a tier 4 part ($5,000) takes at most 4 layer 3 runs of a Prospector with tier 3 parts, from the outpost on the layer 1 floor (the pod drives down layer 2's shaft, bores layer 3 and climbs back; no outpost stands deeper yet). Measured: 3 runs in the Garden ($1,829 a run), 3 in the Spore Fields ($1,933) and 2 in the Quiet ($3,367); each zone is pinned at its measured count as a floor, so a retune that doubled layer 3's income fails. #1856's rule holds: every cost stays reachable from the layers above it, because no part, restore or recipe asks for a new ore.
+
+**Looks.** Every ore has a shape of its own ([ores.md](ores.md)); value reads in the art, ore pixels and glints rising with price. The scanner draws a flat mark of the ore's colour in cells under 6 screen pixels (`oreMarkBelowPixels`, 4 before), where the shrunk texture under the ore lift washed every ore out.
+
+**The processor's price list.** It lists every ore of the ladder, dearest first. At the default window the ten lines sit in the right column at the font's own pitch, with the work order heading and its pager under them, clear of the bottom row (#1685). The left column keeps its standard width, narrowed only as far as the right column needs and no narrower than its own widest label. Where the list does not fit there (the smallest GUI, a notice line taking the room, or the eight later ores), a PRICES button takes its place and opens the list as a sheet of its own, in as many columns as the width holds, with BACK (A, #1885). `OreProcessorScreen.layoutFits`, checked by `OreProcessorClientTest` at the default window, GUI scale 4 and 320 x 240, fails when a label outgrows its button, a price the right column, or the heading the room above the bottom row.
+
+**Trade-offs.** A deep hold is worth more per ore and fills more slowly: the Quiet's run carries 6 ores where the Garden's carries 11. The new ores are heavy (mass 3 to 5), so a full bay of them slows the climb as Einsteinium does.
+
+**Knobs.** `OreType` values and masses; the fill JSONs (`fill_<zone>.json`), whose new-ore chances follow the rule above; `OrePlacementTest.WINDOW_MAX` and `WINDOW_MIN`; `EconomyAffordabilityTest.LAYER_THREE_TIER_FOUR_RUNS` (4) and `LAYER_THREE_MEASURED_RUNS`, the per-zone floor that catches a jump in layer 3's income.
+
+**Open.** The layers 4 to 7 ores ship with their layers, each with the same rule. Catalysts are out of this bundle.
 
 ## Lava and the bore (#231, #232, #288)
 

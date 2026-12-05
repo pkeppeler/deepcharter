@@ -96,11 +96,14 @@ public class OreCargoTest {
                 throw failure(helper, "%s weighs %s in pod units, expected %s", type, type.mass(), expected);
             }
         }
-        if (OreType.values().length != 7 || OreType.CICATRIUM.value() <= 0 || OreType.CICATRIUM.mass() <= 0) {
+        // The ladder past the originals (#1685) is held by OrePlacementTest and EconomyAffordabilityTest; here only
+        // Cicatrium, the one ore of ours among the original's layers, needs a value and a mass.
+        if (OreType.CICATRIUM.value() <= 0 || OreType.CICATRIUM.mass() <= 0) {
             throw failure(
                     helper,
-                    "the table is the six originals plus Cicatrium with a value and a mass, got %s",
-                    List.of(OreType.values()));
+                    "Cicatrium needs a value and a mass, got $%d and %s",
+                    OreType.CICATRIUM.value(),
+                    OreType.CICATRIUM.mass());
         }
         helper.succeed();
     }

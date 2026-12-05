@@ -4,10 +4,6 @@
   "zone": 0,
   "ores": [
     {
-      "block": "deepcharter:ironium_ore",
-      "chance": 0.01
-    },
-    {
       "block": "deepcharter:bronzium_ore",
       "chance": 0.012
     },
@@ -22,6 +18,10 @@
     {
       "block": "deepcharter:platinium_ore",
       "chance": 0.002375
+    },
+    {
+      "block": "deepcharter:cobaltium_ore",
+      "chance": 0.0009437
     },
     {
       "block": "deepcharter:einsteinium_ore",
