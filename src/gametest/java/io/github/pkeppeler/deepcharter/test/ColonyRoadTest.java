@@ -276,8 +276,8 @@ public class ColonyRoadTest {
     }
 
     /**
-     * The colony is built once per world: a world whose colony was finished under the layout before the road (its chapel
-     * candle where the chapel stood then) is not built again, so it keeps its town and gets no road.
+     * The colony is built once per world: a world whose colony was finished under the layout before the road (its
+     * chapel candle where the chapel stood then) is not built again, so it keeps its town and gets no road.
      */
     @GameTest(environment = "deepcharter-test:colony_road")
     public void aWorldBuiltBeforeTheRoadKeepsItsTown(GameTestHelper helper) {
@@ -311,8 +311,8 @@ public class ColonyRoadTest {
     }
 
     /**
-     * Ground the road lays on: the surface's own blocks. Anything else on top (a salvage crate in the ring the road's far end
-     * reaches, a stalk) keeps its column, so the road skips it.
+     * Ground the road lays on: the surface's own blocks. Anything else on top (a salvage crate in the ring the road's
+     * far end reaches, a stalk) keeps its column, so the road skips it.
      */
     private static boolean surface(BlockState ground) {
         return ground.is(SurfaceBlocks.REGOLITH)
