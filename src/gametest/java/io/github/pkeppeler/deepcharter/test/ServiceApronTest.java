@@ -8,6 +8,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -42,22 +43,20 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTest for #1435: on the colony the world built, a Mole drives off the west street into the service apron,
- * stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station from the seat
- * without moving, and backs out to the street, and never touches a block on the way in or out. Driven with the pilot's
- * keys, not flown: #1432 makes flight touchy.
+ * Server GameTest for #1435 and #1908: on the colony the world built, a Mole drives north off the west road into the
+ * service apron, stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station
+ * from the seat without moving, and backs out to the road, and never touches a block on the way in or out. Driven with
+ * the pilot's keys, not flown: #1432 makes flight touchy.
  *
  * <p>The apron is not an anchor: its lane runs midway between the pump and the repair station, which face each other
- * across it, and its stop line is the column in front of the ore processor at its back (tools/colony/town.py, APRON).
+ * across it, and its stop line is the row in front of the ore processor at its back (tools/colony/town.py, APRON).
  */
 public class ServiceApronTest {
-    /** Blocks west of the pad's centre where the Mole starts and ends: the middle of the west street. */
-    private static final double STREET_X = -13.0;
     /** Ticks the Mole must stand still before it counts as parked. */
     private static final int STILL_TICKS = 5;
 
     private static final double STILL = 1e-3;
-    private static final float EAST = -90f;
+    private static final float NORTH = 180f;
     private static final int EMPTY_SLOT = 8;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
 
@@ -86,13 +85,14 @@ public class ServiceApronTest {
         ServerLevel level = server.overworld();
         ColonySite.Placed colony = Colony.placed(server)
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
-        BlockPos centre = colony.center();
         BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
         BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
         BlockPos station = TestColony.anchor(colony, ColonyAnchor.REPAIR_STATION);
-        double laneZ = (pump.getZ() + station.getZ() + 1) / 2.0;
-        double stopLineX = processor.getX() - 1;
-        Vec3 street = new Vec3(centre.getX() + STREET_X, centre.getY() + 1, laneZ);
+        // The near face of the stop line, the row in front of the processor.
+        double stopLineZ = processor.getZ() + 2;
+        // The Mole starts and ends in the middle of the west road, in front of the apron's mouth.
+        Vec3 street =
+                TestColony.roadMouth(colony, ColonyLayout.read(server).roads().getFirst());
 
         MockPlayer pilot = MockPlayers.join(helper, "apron-pilot");
         pilot.player().setGameMode(GameType.SURVIVAL);
@@ -101,12 +101,12 @@ public class ServiceApronTest {
         if (Charters.found(server, pilot.player().getUUID(), "Apron pilot").isPresent()) {
             throw failure(helper, "founding the pilot's charter should succeed");
         }
-        Arrival<PodEntity> arrival = new Arrival<>("the Mole", "the west street's chunk ticks");
+        Arrival<PodEntity> arrival = new Arrival<>("the Mole", "the west road's chunk ticks");
         FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(street), () -> {
-            pilot.teleportTo(level, street, EAST, 0f);
+            pilot.teleportTo(level, street, NORTH, 0f);
             PodEntity pod = TestEntities.create(PodRegistry.POD, level);
             pod.setPos(street);
-            pod.setYRot(EAST);
+            pod.setYRot(NORTH);
             level.addFreshEntity(pod);
             if (!pilot.player().startRiding(pod, true, false)) {
                 throw failure(helper, "the pilot could not board the Mole");
@@ -136,7 +136,7 @@ public class ServiceApronTest {
             AABB box = pod.getBoundingBox();
             switch (phase[0]) {
                 case DRIVE_IN -> {
-                    if (box.maxX >= stopLineX) {
+                    if (box.minZ <= stopLineZ) {
                         pilot.releaseInput();
                         phase[0] = Phase.SETTLE;
                     }
@@ -158,7 +158,7 @@ public class ServiceApronTest {
                     }
                 }
                 case BACK_OUT -> {
-                    if (now.x <= street.x) {
+                    if (now.z >= street.z) {
                         pilot.releaseInput();
                         pod.ejectPassengers();
                         pod.discard();
@@ -180,10 +180,10 @@ public class ServiceApronTest {
         AABB box = pod.getBoundingBox();
         expect(
                 helper,
-                box.maxX < processor.getX(),
+                box.minZ > processor.getZ() + 1,
                 "the parked Mole's nose at %s should stop short of the processor at %s",
-                box.maxX,
-                processor.getX());
+                box.minZ,
+                processor.getZ());
         for (Service service : services) {
             TerminalType type = service.type();
             BlockPos pos = service.pos();
@@ -227,7 +227,7 @@ public class ServiceApronTest {
                 pilot.player().closeContainer();
             }
         });
-        pilot.player().setYRot(EAST);
+        pilot.player().setYRot(NORTH);
     }
 
     private static List<Opened> openedBy(MockPlayer pilot) {

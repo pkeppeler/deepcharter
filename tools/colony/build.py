@@ -93,6 +93,8 @@ def outputs() -> dict[Path, bytes]:
     files[DATA / "colony/layout.json"] = _json({"pieces": pieces, "later": later,
                                                 "anchors": {name: list(at) for name, at in sorted(built.anchors.items())},
                                                 "facings": {name: facing for name, (_, facing) in sorted(town.TERMINALS.items())},
+                                                "roads": town.ROADS,
+                                                "dig_yard": {"from": list(town.DIG_YARD[:2]), "to": list(town.DIG_YARD[2:])},
                                                 "doors": [door.json() for door in built.doors],
                                                 "rooms": [{"piece": path, "from": list(low), "to": list(high), "dark": dark}
                                                           for path, low, high, dark in built.rooms()]})

@@ -4,6 +4,8 @@ status: accepted
 
 # The colony is placed from a layout file, on an 80-block pad, and the Host has his hands as a later piece
 
+**Amended by [ADR 0146](0146-a-road-leaves-the-colony-as-a-seeded-fading-strip-laid-after-the-grade.md)** (#1908): the layout also names the roads that leave the pad and a dig yard, the apron moves off the square and the chapel moves north.
+
 Carries out the colony part of [ADR 0030](0030-art-direction-decisions.md) and amends [ADR 0016](0016-the-colony-is-built-once-in-code-and-the-conduit-is-set-when-its-chunk-loads.md) (the colony was a table of offsets in code). Issue #244; the user picked layout A of [colony-concepts-2.md](../design/colony-concepts-2.md) and the Host at 10 blocks (2026-10-09).
 
 ## Decision

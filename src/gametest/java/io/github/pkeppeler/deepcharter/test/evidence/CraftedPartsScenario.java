@@ -42,7 +42,6 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -82,13 +81,6 @@ public class CraftedPartsScenario extends EvidenceScenario {
     private static final int INGREDIENTS_EACH = 16;
     /** The Bronzium a dig left in the pod's cargo: the lights unit takes one. */
     private static final int ORE_IN_CARGO = 3;
-    /**
-     * The colony's ore processor is used from just south of it, with the pod parked on the service apron in front of
-     * it, to the west of the player (#1435): clear of the pump, the repair station and the apron's bollards.
-     */
-    private static final Vec3i PLAYER_FROM_PROCESSOR = new Vec3i(0, 0, 2);
-
-    private static final Vec3i POD_FROM_PROCESSOR = new Vec3i(-3, 0, 1);
 
     private static final int TYPING_FRAMES = 40;
 
@@ -267,8 +259,10 @@ public class CraftedPartsScenario extends EvidenceScenario {
         BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
         Trip trip = new Trip(
                 processor,
-                Vec3.atBottomCenterOf(processor.offset(PLAYER_FROM_PROCESSOR)),
-                Vec3.atBottomCenterOf(processor.offset(POD_FROM_PROCESSOR)),
+                // The player stands on the apron before the processor's face, the pod parked on the apron's
+                // stop line beside them (#1435, #1908).
+                TestColony.beforeProcessor(colony),
+                TestColony.apronPark(colony),
                 player.position(),
                 pod.position());
         pod.setPos(trip.podAtProcessor());
