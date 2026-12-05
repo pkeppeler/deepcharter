@@ -364,6 +364,22 @@
       "...hleeeeeeeld",
       "....mllllllmd",
       ".....kkkkkkd"]}},
+    "item/part_listener": {"template": "sprite", "args": {"legend": {
+      "b": "brass.4", "B": "brass.3", "h": "steel.5", "l": "steel.4", "m": "steel.3", "k": "steel.1", "e": "cold.1", "E": "cold.3", "s": "cold.4"}, "rows": [
+      "",
+      "....bbbbbb",
+      "...bBBBBBBb..s",
+      "..bBheeeehBb..s",
+      "..bhleEEelhb...s",
+      "..bhleEEelhb...s",
+      "..bhleeeelhb...s",
+      "..bBhllllhBb..s",
+      "...bBBBBBBb..s",
+      "....bbbbbb",
+      "......mm",
+      "......mm",
+      ".....kmmk",
+      "....kkkkkk"]}},
     "item/part_scanner": {"template": "sprite", "args": {"legend": {
       "h": "steel.5", "l": "steel.4", "m": "steel.3", "d": "steel.2", "k": "steel.1", "e": "cold.1", "E": "cold.3", "F": "cold.5", "b": "brass.4"}, "rows": [
       "",

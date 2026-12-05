@@ -11,14 +11,16 @@ import net.minecraft.network.chat.MutableComponent;
 /**
  * What the upgrade terminal offers a parked pod on one track (#1440): what is fitted, a row for each tier above it, and
  * what locks them. Every row's rule is {@link TierRefusal#of}, the one {@link UpgradeTerminal#buy} decides by, so the
- * screen and the server cannot disagree. The crafted tier 1 is never a row (ADR 0048, ADR 0053).
+ * screen and the server cannot disagree. The crafted tier 1 is never a row (ADR 0048, ADR 0053); the passive
+ * listener's sold tier 1 is (#1028).
  *
  * @param track the track
  * @param slot  the pod's part on it, as the view carries it
  * @param cap   the best tier the pod's chassis works a part at
  * @param tug   true on a rescue tug (#1627): only its fuel tank track offers anything, in the tug's own litres
+ * @param navigatorSeat true when the pod has a navigator seat, without which it takes no passive listener (#1028)
  */
-public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug) {
+public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, boolean tug, boolean navigatorSeat) {
     /** Why the track offers nothing to buy yet: the charter has no part of it fitted, so tier 2 waits for the unit. */
     public enum Lock {
         /** A part of the charter's is fitted: the rows follow from it. */
@@ -68,12 +70,15 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
                 .filter(held -> held.track() == track)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("the view has no slot for " + track));
-        return new TrackOffer(track, slot, pod.cap(), pod.tug());
+        return new TrackOffer(track, slot, pod.cap(), pod.tug(), pod.navigatorSeat());
     }
 
-    /** False for a track the pod cannot take: on a rescue tug, every track but the fuel tank (Chassis#takes). */
+    /**
+     * False for a track the pod cannot take, as {@code Chassis#takes} decides: on a rescue tug every track but the fuel
+     * tank, and on a pod with no navigator seat the passive listener.
+     */
     public boolean takes() {
-        return !tug || track == ComponentTrack.FUEL_TANK;
+        return tug ? track == ComponentTrack.FUEL_TANK : track != ComponentTrack.LISTENER || navigatorSeat;
     }
 
     /** What the pod's tank holds against a Mole's with the same part: the tug's share (TugTuning), else 1. */
@@ -93,7 +98,7 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
 
     /** {@link Lock#FIT_FIRST} exactly when {@link TierRefusal#of} refuses tier 2 for want of the unit. */
     public Lock lock() {
-        if (!takes()) {
+        if (!takes() || !track.crafted()) {
             return Lock.NONE;
         }
         if (track.maxTier() == 1) {
@@ -106,22 +111,22 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
     }
 
     /**
-     * A row for each tier above the one held, from tier 2, up to the first one over the cap: that one names the chassis
-     * that takes it, and the tiers past it would say no more.
+     * A row for each tier above the one held, from the first sold tier (2, or the listener's 1), up to the first one
+     * over the cap: that one names the chassis that takes it, and the tiers past it would say no more.
      */
     public List<Row> rows() {
         if (!takes()) {
             return List.of();
         }
         int last = Math.min(track.maxTier(), cap + 1);
-        return IntStream.rangeClosed(Math.max(2, held() + 1), last)
+        return IntStream.rangeClosed(Math.max(track.firstSoldTier(), held() + 1), last)
                 .mapToObj(tier -> new Row(tier, TierRefusal.of(track, tier, held(), cap)))
                 .toList();
     }
 
-    /** The next tier up from the one held, from tier 2; empty when the top tier is held. */
+    /** The next tier up from the one held, from the first sold tier; empty when the top tier is held. */
     public Optional<Integer> next() {
-        int tier = Math.max(2, held() + 1);
+        int tier = Math.max(track.firstSoldTier(), held() + 1);
         return tier <= track.maxTier() ? Optional.of(tier) : Optional.empty();
     }
 
@@ -144,7 +149,8 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
      */
     public Optional<Component> nextLine() {
         if (!takes()) {
-            return Optional.of(Component.translatable("screen.deepcharter.upgrade.tug_tank_only"));
+            return Optional.of(Component.translatable(
+                    tug ? "screen.deepcharter.upgrade.tug_tank_only" : "screen.deepcharter.upgrade.no_navigator_seat"));
         }
         if (lock() != Lock.NONE) {
             return Optional.empty();

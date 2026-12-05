@@ -6,6 +6,8 @@ status: accepted
 
 Extends [ADR 0048](0048-the-tier-1-scanner-is-a-crafted-unit-fitted-by-use.md) (the scanner unit) and builds on [ADR 0047](0047-the-surface-has-no-ore-the-bootstraps-metal-is-salvage-and-the-yard-is-a-biome.md) (the bootstrap's metal is salvage) and [ADR 0010](0010-pod-stats-are-a-modifier-pipeline.md) (parts move a pod's stats). Issue #536. The user decided the rule on 2026-10-12: every first-tier pod part is crafted, not bought, and tier 2 and up stay purchases. The recipes and costs are the implementer's, under the creative liberty of `designing-mechanics`.
 
+*Partly superseded by [ADR 0145](0145-the-passive-listener-is-the-one-part-whose-tier-1-is-sold-and-it-needs-a-navigator-seat.md) (#1028): the passive listener's tier 1 is sold, not crafted.*
+
 ## Decision
 
 - **Thirteen new items are crafted: `deepcharter:drill_unit`, `hull_unit`, `engine_unit`, `fuel_tank_unit`, `radiator_unit`, `cargo_bay_unit`, `lights_unit`, `spoil_hopper_unit`, `liner_unit`, `sounder_unit`, `brace_unit`, `heat_shield_unit` and `console_unit` (the console of the signal decay, #502, joined after).** With the scanner's, there is one unit for every track. Each has a shaped recipe (`recipe/<track>_unit.json`). The first six (a Mole's stock tracks) take iron, copper and redstone from the salvage crates; the radiator also takes a block of copper (nine ingots, made at a bench). The seven hazard answers (lights, hopper, brace, sounder, liner, heat shield, console) take mostly **ore from the pod's cargo** (Ironium, Bronzium, Silverium or Goldium; see the ore processor below) and a few copper ingots and a redstone, which the crates give beyond the iron the first six use. The costs are in [mechanics.md](../design/mechanics.md#crafted-first-tier-parts-536-a).

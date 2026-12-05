@@ -159,5 +159,12 @@
   "screen.deepcharter.upgrade.unit.slabs": "%s SLABS",
   "screen.deepcharter.upgrade.unit.slots": "%s SLOTS",
   "screen.deepcharter.upgrade.unit.times": "x%s",
-  "screen.deepcharter.upgrade.void": "  (VOID)"
+  "screen.deepcharter.upgrade.void": "  (VOID)",
+  "deepcharter.upgrade.track.listener": "LISTENER",
+  "item.deepcharter.part_listener": "Passive listener part",
+  "screen.deepcharter.upgrade.about.listener": "HEARS FAST MOVEMENT NEAR THE POD, WITH NO PING, ON THE NAVIGATOR'S SCOPE",
+  "screen.deepcharter.upgrade.note.listener": "NO PING, SO NOTHING HEARS YOU.",
+  "screen.deepcharter.upgrade.stat.listen_range": "HEARS FAST MOVERS WITHIN",
+  "deepcharter.upgrade.refusal.no_navigator_seat": "The listener needs a navigator seat: a Prospector has one",
+  "screen.deepcharter.upgrade.no_navigator_seat": "THE NAVIGATOR'S PART: A POD WITH A NAVIGATOR SEAT TAKES IT"
 }

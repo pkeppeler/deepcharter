@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -78,7 +79,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 String name = context.computeOnClient(
                         client -> Component.translatable("deepcharter.upgrade.track." + track.id())
                                 .getString());
-                context.clickScreenButton(name + "  T0");
+                // A track the Mole cannot take (the passive listener, #1028) reads "NAME  --" and still opens its
+                // column, which says why.
+                context.clickScreenButton(name + (Chassis.MOLE.takes(track) ? "  T0" : "  --"));
                 ClientWait.until(context, "the track " + track.id(), client -> UpgradeShown.isChosen(screen, track));
                 context.runOnClient(client -> checkLayout(screen, track));
                 context.runOnClient(client -> screen.resize(NARROW, HEIGHT));
@@ -149,9 +152,10 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                         .noneMatch(button -> button.getMessage().getString().startsWith("DRILL  T")),
                 "one wheel notch down moves the list one track: the first is gone");
         ScreenScroll.scrollTo(screen, total);
+        // The name alone: the last track may be one this Mole cannot take, which reads "NAME  --" (#1028).
         String last = Component.translatable("deepcharter.upgrade.track." + ComponentTrack.values()[total - 1].id())
                         .getString()
-                + "  T";
+                + "  ";
         String first =
                 Component.translatable("deepcharter.upgrade.track." + ComponentTrack.values()[0].id())
                                 .getString() + "  T";
@@ -214,8 +218,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
 
     private static void checkLayout(UpgradeScreen screen, ComponentTrack track) {
         List<Button> buttons = ClientChecks.buttons(screen);
+        // A track the pod cannot take reads "NAME  --" (the passive listener on a Mole, #1028), and is a button too.
         int trackButtons = (int) buttons.stream()
-                .filter(button -> button.getMessage().getString().matches("(> )?.*  T\\d+"))
+                .filter(button -> button.getMessage().getString().matches("(> )?.*  (T\\d+|--)"))
                 .count();
         require(
                 trackButtons == screen.visibleTracks(),

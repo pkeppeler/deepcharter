@@ -447,6 +447,12 @@ final class TestSiteTable {
 
         row("PodNearLethalLandingTest", 1, 22000, 22014, 64, 6, 22000, 22008);
 
+        // The Drifter arenas from slot 16 (DrifterArenas.slot).
+        claim("PodListeningTest", 0, 9216, 9232, 10240, 10256);
+        claim("PodListeningTest", 0, 9216, 9232, 10304, 10320);
+        claim("PodListeningTest", 0, 9216, 9232, 10368, 10384);
+        claim("PodListeningTest", 0, 9216, 9232, 10432, 10448);
+
         row("PodSonarTest", 1, 6973, 7027, 64, 19, 6973, 7027);
         claim("PodSonarTest", 1, 8189, 8243, 6973, 7027);
         claim("PodSonarTest", 1, 8273, 8361, 6973, 7027);

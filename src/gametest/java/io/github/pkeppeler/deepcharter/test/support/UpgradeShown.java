@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.lang.reflect.Field;
+import java.util.regex.Pattern;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -19,12 +20,13 @@ public final class UpgradeShown {
 
     /** True when the lit track button is the one of {@code track}: the screen lists that track's tiers. */
     public static boolean isChosen(Screen screen, ComponentTrack track) {
+        // "NAME  T<tier>", or "NAME  --" for a track the pod cannot take (the passive listener on a Mole, #1028).
         String label = Component.translatable("deepcharter.upgrade.track." + track.id())
-                        .getString() + "  T";
+                        .getString() + "  ";
         return ClientChecks.buttons(screen).stream()
                 .anyMatch(button -> button instanceof CrtButton crt
                         && marked(crt)
-                        && crt.getMessage().getString().startsWith(label));
+                        && crt.getMessage().getString().matches("(> )?" + Pattern.quote(label) + "(T\\d+|--)"));
     }
 
     /** Scrolls the upgrade screen's track list so that the button of {@code track} is shown (the list scrolls when the tracks do not fit). Client thread. */
