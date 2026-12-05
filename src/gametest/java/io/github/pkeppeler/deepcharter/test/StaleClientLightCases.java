@@ -65,7 +65,10 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     /** Far enough from the colony and the player that no chunk of the room is in the client's view before the test
      * sends it. */
     private static final int FAR = 1_600;
-    /** The colony piece {@code colonyPieceReplaced} wipes and places again: one that holds opaque blocks (#1890). */
+    /**
+     * The colony piece {@code colonyPieceReplaced} wipes and places again: it holds opaque blocks, whose wipe changes
+     * the light (#1890).
+     */
     private static final Identifier REPLACED_PIECE =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/lamp_and_pick");
     /** The first spacing cell of the layer structures this test draws, far from the colony's Conduit. */
@@ -273,11 +276,11 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     }
 
     /**
-     * The piece of the colony that the player stands in is wiped and placed again from its structure file, as {@code
-     * ColonyBuilder} places
-     * its pieces, with the player in the colony. (The build runs when the server starts, before any player is in
-     * range; this is the
-     * same placement with one in range.)
+     * A colony piece that holds opaque blocks ({@link #REPLACED_PIECE}) is wiped and placed again from its structure
+     * file, as {@code ColonyBuilder} places its pieces, with the player in the colony. (The build runs when the server
+     * starts, before any player is in range; this is the same placement with one in range.) The wipe follows the
+     * player's arrival without waiting for the client's light queue, so it can land while the light of the piece's
+     * chunks is still queued (#1890, ADR 0155).
      */
     private void colonyPieceReplaced(ClientGameTestContext context, TestServerContext server) {
         ColonySite.Placed colony = server.computeOnServer(s -> Colony.placed(s).orElseThrow());
