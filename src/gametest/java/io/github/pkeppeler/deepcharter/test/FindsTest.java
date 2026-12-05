@@ -186,7 +186,8 @@ public class FindsTest {
                 Cell.Find.class);
         for (Map.Entry<Integer, Class<? extends Cell>> entry : expected.entrySet()) {
             int tier = entry.getKey();
-            ScanSlice slice = ScanSlice.scan(helper.getLevel(), origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
+            ScanSlice slice = ScanSlice.scan(
+                    helper.getLevel(), origin, Direction.EAST, tier, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
             Cell cell = slice.cell(2, 0);
             if (!entry.getValue().isInstance(cell)) {
                 throw failure(
@@ -210,7 +211,13 @@ public class FindsTest {
         BlockPos crate = origin.relative(Direction.EAST, 3);
         helper.getLevel().setBlock(crate, LayerBlocks.CAVE_CRATE.in(1, Direction.NORTH), 3);
         Cell glint = ScanSlice.scan(
-                        helper.getLevel(), origin, Direction.EAST, tuning.findGlintTier(), Chassis.MOLE, Set.of())
+                        helper.getLevel(),
+                        origin,
+                        Direction.EAST,
+                        tuning.findGlintTier(),
+                        Chassis.MOLE,
+                        Set.of(),
+                        ScanSlice.FindReach.NONE)
                 .cell(3, 0);
         if (!(glint instanceof Cell.FindGlint found) || !found.cave()) {
             throw failure(

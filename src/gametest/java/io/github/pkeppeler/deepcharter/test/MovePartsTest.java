@@ -12,6 +12,7 @@ import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.server
 import static io.github.pkeppeler.deepcharter.test.FoundingMoleHangarTest.withFreshWorld;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -19,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -37,6 +39,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -183,6 +187,51 @@ public class MovePartsTest {
                         "the console says what moved, what went back and that one part (the hull) is held to a cap;"
                                 + " the pilot was told %s",
                         pilot.actionBarMessages());
+                mole.discard();
+                prospector.discard();
+                clearFloor(helper);
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * #1878: the strongbox moves as a part, but what is in its slots stays in the pod it left, and the console says so
+     * in chat, naming that pod.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aMovedStrongboxLeavesItsContentsAndTheConsoleSaysSo(GameTestHelper helper) {
+        withFreshWorld(helper, () -> {
+            repairTheConsole(helper);
+            MockPlayer pilot = member(helper, "Boxer");
+            BlockPos console = console(helper, pilot);
+            CharterId charter = charterOf(helper, pilot).id();
+            PodEntity mole = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+            PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 6.5), Optional.of(charter));
+            fit(helper, mole, ComponentTrack.STRONGBOX, 1, charter);
+            mole.setAttached(
+                    PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 4))));
+
+            expectDone(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "moving the parts");
+
+            expect(
+                    helper,
+                    PodComponents.partOf(prospector, ComponentTrack.STRONGBOX).isPresent()
+                            && PodComponents.partOf(mole, ComponentTrack.STRONGBOX)
+                                    .isEmpty()
+                            && PodStrongbox.readable(mole).orElseThrow().held().size() == 1
+                            && !PodStrongbox.readable(prospector).orElseThrow().holdsAnything(),
+                    "the part moves and the contents stay in the Mole: Mole box %s, Prospector box %s",
+                    PodStrongbox.readable(mole).orElseThrow().held(),
+                    PodStrongbox.readable(prospector).orElseThrow().held());
+            helper.runAfterDelay(MESSAGE_TICKS, () -> {
+                expect(
+                        helper,
+                        pilot.chatMessages().stream()
+                                .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
+                                        && contents.getKey().equals("deepcharter.hangar.moved.strongbox_kept")),
+                        "the console does not say the strongbox's contents stayed: chat %s",
+                        pilot.chatMessages());
                 mole.discard();
                 prospector.discard();
                 clearFloor(helper);

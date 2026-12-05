@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "deepcharter:block/plinth"
+    },
+    "facing=east": {
+      "model": "deepcharter:block/plinth",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "deepcharter:block/plinth",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "deepcharter:block/plinth",
+      "y": 270
+    }
+  }
+}

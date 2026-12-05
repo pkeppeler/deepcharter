@@ -28,6 +28,7 @@
   "message.deepcharter.repair.bolt_on_foot": "The bolt driver works on foot: climb out of the pod",
   "message.deepcharter.repair.bolt_set": "Roof bolt set: it holds the roof round it",
   "message.deepcharter.repair.cargo_unreadable": "The cargo bay cannot be read, so nothing can be teleported",
+  "message.deepcharter.repair.strongbox_unreadable": "The strongbox cannot be read, so nothing can be teleported",
   "message.deepcharter.repair.charge_burning": "A charge is already burning",
   "message.deepcharter.repair.charge_count": "Charge: blast in %s",
   "message.deepcharter.repair.charge_dropped": "Charge dropped: CLIMB %s above it, blast %s s after",

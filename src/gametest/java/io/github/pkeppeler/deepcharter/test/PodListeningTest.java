@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.creature.Drifter;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.pod.HeardContact;
 import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
@@ -29,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
@@ -318,6 +320,80 @@ public class PodListeningTest {
             Arena arena = prospector(helper, level, 2, false);
             made[0] = arena;
             bodies.add(body(arena, EntityTypes.ARMOR_STAND, -5, 0, 0, true));
+            builtAt[0] = helper.getTick();
+        });
+    }
+
+    /**
+     * The fossil sensor (#1878): a Drifter moving about 16 blocks out is not heard by the listener alone, which hears
+     * 12 blocks (a mover at 10 is), and is heard once a fossil sensor is fitted beside it, which makes the range 20.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + SCENE_TICKS)
+    public void aFossilSensorBesideTheListenerHearsADrifterSixteenBlocksOut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Arena[] made = {null};
+        List<Body> bodies = new ArrayList<>();
+        long[] builtAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (made[0] == null) {
+                return;
+            }
+            bodies.forEach(Body::hold);
+            PodEntity pod = made[0].pod();
+            long since = helper.getTick() - builtAt[0];
+            try {
+                UUID near = bodies.get(0).entity().getUUID();
+                UUID drifter = bodies.get(1).entity().getUUID();
+                if (since == LISTENS) {
+                    expect(
+                            helper,
+                            PodListening.range(pod) == 12,
+                            "the listener alone hears %s",
+                            PodListening.range(pod));
+                    expect(
+                            helper,
+                            heardIds(pod).equals(List.of(near)),
+                            "the listener alone should hear the mover at 10 and not the Drifter at 16; heard %s",
+                            PodListening.heard(pod));
+                    MinecraftServer server = level.getServer();
+                    PodComponents.install(
+                            pod,
+                            ComponentItems.mint(
+                                    server,
+                                    ComponentTrack.FOSSIL_SENSOR,
+                                    1,
+                                    Charters.charterOfOrThrow(
+                                                    server,
+                                                    made[0].pilot().player().getUUID())
+                                            .orElseThrow()
+                                            .id()));
+                } else if (since == 2L * LISTENS) {
+                    expect(
+                            helper,
+                            PodListening.range(pod) == 20,
+                            "with the sensor it hears %s",
+                            PodListening.range(pod));
+                    expect(
+                            helper,
+                            heardIds(pod).equals(List.of(near, drifter)),
+                            "with the sensor it should hear the mover at 10 and the Drifter at 16; heard %s",
+                            PodListening.heard(pod));
+                    clear(made[0], bodies);
+                    helper.succeed();
+                }
+            } catch (RuntimeException | Error e) {
+                clear(made[0], bodies);
+                throw e;
+            }
+        });
+        FarChunks.awaitEntityTicking(helper, level, DrifterArenas.slot(FIRST_SLOT + 4), () -> {
+            Arena arena = prospector(helper, level, 4, true);
+            made[0] = arena;
+            // 10 blocks from the pod's feet, and 16.3 (11 across, 12 up): past the listener's 12, within the sensor's
+            // 20.
+            bodies.add(body(arena, EntityTypes.ARMOR_STAND, -5, 0, 0, true));
+            bodies.add(body(arena, CreatureRegistry.DRIFTER, -6, 12, 0, true));
+            arena.pilot().player().stopRiding();
             builtAt[0] = helper.getTick();
         });
     }

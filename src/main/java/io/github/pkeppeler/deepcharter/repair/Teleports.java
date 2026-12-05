@@ -3,7 +3,10 @@ package io.github.pkeppeler.deepcharter.repair;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -66,6 +69,10 @@ final class Teleports {
             // The bay cannot be emptied, and nothing mined may travel.
             return Consumables.refusal("cargo_unreadable");
         }
+        if (PodStrongbox.readable(pod).isEmpty()) {
+            // Nor can a strongbox whose state cannot be read (#1878): what it holds weighs as cargo.
+            return Consumables.refusal("strongbox_unreadable");
+        }
         // Everything that can refuse comes before the first change: a refused teleport moves nothing and keeps
         // the item.
         Optional<Vec3> spot = safeLanding(to, pod, target.pos(), scatter);
@@ -85,11 +92,14 @@ final class Teleports {
         to.getChunkSource()
                 .addTicketWithRadius(RepairRegistry.TELEPORT_ARRIVAL, arrived.chunkPosition(), ARRIVAL_RADIUS);
         arrived.getPassengersAndSelf().forEach(Entity::resetFallDistance);
-        // The whole hold spills, not only the ore (SPEC section 11: you drop your cargo, and nothing mined teleports).
-        // The saved hold travelled with the pod (a crossing is a new entity), so it is the arriving pod's that empties.
-        // The fuel slot is fuel, not cargo, and stays, as the tank's fuel does.
+        // The whole hold spills, not only the ore (SPEC section 11: you drop your cargo, and nothing mined teleports),
+        // and the strongbox's locked slots with it, since they weigh as cargo (#1878). The saved hold travelled with
+        // the pod (a crossing is a new entity), so it is the arriving pod's that empties. The fuel slot is fuel, not
+        // cargo, and stays, as the tank's fuel does.
         if (arrived instanceof PodEntity moved) {
-            for (ItemStack stack : moved.cargo().takeAll(moved)) {
+            List<ItemStack> spilled = new ArrayList<>(moved.cargo().takeAll(moved));
+            spilled.addAll(PodStrongbox.takeAll(moved));
+            for (ItemStack stack : spilled) {
                 from.addFreshEntity(new ItemEntity(from, departure.x, departure.y, departure.z, stack));
             }
         }

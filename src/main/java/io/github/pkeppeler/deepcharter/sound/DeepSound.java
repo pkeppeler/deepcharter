@@ -20,6 +20,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the Continuity Event's sounds, {@code continuity.*} (#1337)
  *   <li>the Tally's take and the Retained's dread bed, {@code creature.tally_take} and
  *       {@code creature.retained_dread} (#1450)
+ *   <li>a find set down on its plinth and the pit bell of a whole set, {@code find_set.*} (#1878)
  * </ul>
  */
 public enum DeepSound {
@@ -167,7 +168,9 @@ public enum DeepSound {
     SONG_DARK("song.dark"),
     CONTINUITY_LAUGH("continuity.laugh"),
     CONTINUITY_NEEDLE("continuity.needle"),
-    CONTINUITY_LAMP_OUT("continuity.lamp_out");
+    CONTINUITY_LAMP_OUT("continuity.lamp_out"),
+    FIND_SET_PLACE("find_set.place"),
+    FIND_SET_COMPLETE("find_set.complete");
 
     private final SoundEvent event;
 

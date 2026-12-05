@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.ContinuityLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
+import io.github.pkeppeler.deepcharter.client.theme.PlinthLook;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
@@ -241,7 +242,10 @@ public class ThemeLooksTest {
                                         FindKind.FOSSILS,
                                         0xFFF0E6D0),
                                 0xFF7FE0FF,
-                                0xA07FE0FF)),
+                                0xA07FE0FF,
+                                0xFFFFC857,
+                                0xFF66F0D0,
+                                0xFF66F0D0)),
                 ScannerLook.of(area("scanner", null)));
         expect(
                 helper,
@@ -309,6 +313,7 @@ public class ThemeLooksTest {
                         9,
                         14),
                 SonarLook.of(area("sonar", null)));
+        expect(helper, "plinth", new PlinthLook(0xFFF0D184, 0xFFFFF4C8, 0.0145), PlinthLook.of(area("plinth", null)));
         expect(
                 helper,
                 "suit",
@@ -830,7 +835,8 @@ public class ThemeLooksTest {
                 "readout",
                 "sonar",
                 "suit",
-                "continuity")) {
+                "continuity",
+                "plinth")) {
             areas.put(name, area(name, null));
         }
         return areas;

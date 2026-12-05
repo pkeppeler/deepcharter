@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SNEAK;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.menu.MenuRefusalPayload;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
@@ -16,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -24,6 +26,7 @@ import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -38,6 +41,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.server.MinecraftServer;
@@ -746,6 +750,220 @@ public class PodScreenTest {
         } finally {
             loaded.discard();
         }
+    }
+
+    // ---- the strongbox (#1878) ----
+
+    /** {@code pod} with a colony strongbox fitted for {@code charter}. */
+    private static void fitStrongbox(GameTestHelper helper, PodEntity pod, CharterId charter) {
+        PodComponents.install(
+                pod, ComponentItems.mint(helper.getLevel().getServer(), ComponentTrack.STRONGBOX, 1, charter));
+        expect(helper, PodStrongbox.fitted(pod), "the strongbox did not fit");
+    }
+
+    private static ItemStack inStrongbox(PodEntity pod, int index) {
+        return PodStrongbox.readable(pod).orElseThrow().slots().get(index);
+    }
+
+    /**
+     * The strongbox's four slots, a row over the hold's right end: a click puts a stack in and takes it out, a stack
+     * dropped on a like stack merges in place, a shift-click from a slot sends it to the pack, and a shift-click from
+     * the pack never lands in them, not even when the hold is full.
+     */
+    @GameTest
+    public void theStrongboxTakesAndGivesByClickAndMergesInPlace(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            ServerPlayer player = scene.player();
+            PodEntity pod = scene.pod();
+            fitStrongbox(helper, pod, scene.charter());
+            player.getInventory().add(new ItemStack(Items.EMERALD, 20));
+            PodMenu menu = open(helper, player, pod);
+            expect(helper, menu.strongboxShown(), "a fitted strongbox's slots do not show");
+            expect(helper, PodStrongbox.SLOTS == 4, "the strongbox has %s slots, not 4", PodStrongbox.SLOTS);
+            for (int i = 0; i < 4; i++) {
+                expect(
+                        helper,
+                        menu.strongboxSlot(i).x == 275 + 18 * i && menu.strongboxSlot(i).y == 82,
+                        "strongbox slot %s is at %s, %s",
+                        i,
+                        menu.strongboxSlot(i).x,
+                        menu.strongboxSlot(i).y);
+            }
+
+            click(menu, player, SlotClicks.inventorySlot(menu, Items.EMERALD).index, ContainerInput.PICKUP);
+            // Keep 12 on the cursor; the other 8 go back to the pack, to be merged in next.
+            player.getInventory().add(menu.getCarried().split(8));
+            click(menu, player, menu.strongboxSlot(1).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    inStrongbox(pod, 1).is(Items.EMERALD)
+                            && inStrongbox(pod, 1).getCount() == 12
+                            && menu.getCarried().isEmpty(),
+                    "a click puts the stack in the strongbox: slot 1 holds %s",
+                    inStrongbox(pod, 1));
+            click(menu, player, SlotClicks.inventorySlot(menu, Items.EMERALD).index, ContainerInput.PICKUP);
+            click(menu, player, menu.strongboxSlot(1).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    inStrongbox(pod, 1).getCount() == 20 && menu.getCarried().isEmpty(),
+                    "a like stack merges in place: slot 1 holds %s",
+                    inStrongbox(pod, 1));
+
+            int slots = PodStats.of(pod).cargoSlots();
+            for (int i = 0; i < slots; i++) {
+                HoldLoads.add(pod, OreRegistry.stack(OreType.IRONIUM));
+            }
+            player.getInventory().add(new ItemStack(Items.DIRT, 5));
+            shiftClickFromInventory(menu, player, Items.DIRT);
+            expect(
+                    helper,
+                    held(player, Items.DIRT) == 5
+                            && !inStrongbox(pod, 0).is(Items.DIRT)
+                            && !inStrongbox(pod, 2).is(Items.DIRT),
+                    "a shift-click from the pack with the hold full went to the strongbox");
+
+            click(menu, player, menu.strongboxSlot(1).index, ContainerInput.QUICK_MOVE);
+            expect(
+                    helper,
+                    held(player, Items.EMERALD) == 20
+                            && !PodStrongbox.readable(pod).orElseThrow().holdsAnything(),
+                    "a shift-click sends the strongbox's stack to the pack: %s held, the box %s",
+                    held(player, Items.EMERALD),
+                    PodStrongbox.readable(pod).orElseThrow().held());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /**
+     * A strongbox moved off the pod keeps its slots showing while they hold something: they refuse a new stack and
+     * give back what they hold. A wreck while the screen is open sends the box home (the slots are empty after and a
+     * click takes nothing).
+     */
+    @GameTest
+    public void aStrongboxWithItsPartGoneGivesBackAndAWreckWhileOpenLeavesNothing(GameTestHelper helper) {
+        Scene scene = scene(helper);
+        try {
+            ServerPlayer player = scene.player();
+            PodEntity pod = scene.pod();
+            fitStrongbox(helper, pod, scene.charter());
+            pod.setAttached(
+                    PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 6))));
+            PodEntity other = helper.spawn(PodRegistry.POD, 4, 1, 4);
+            TestCleanups.onFinish(helper, other::discard);
+            PodComponents.register(other, scene.charter());
+            PodComponents.moveBetterParts(pod, other, scene.charter());
+            expect(helper, !PodStrongbox.fitted(pod), "the strongbox did not move");
+            player.getInventory().add(new ItemStack(Items.DIRT, 3));
+            PodMenu menu = open(helper, player, pod);
+            expect(helper, menu.strongboxShown(), "slots that still hold something do not show");
+            click(menu, player, SlotClicks.inventorySlot(menu, Items.DIRT).index, ContainerInput.PICKUP);
+            click(menu, player, menu.strongboxSlot(1).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    inStrongbox(pod, 1).isEmpty() && menu.getCarried().is(Items.DIRT),
+                    "a strongbox with no part took %s",
+                    inStrongbox(pod, 1));
+            menu.setCarried(ItemStack.EMPTY);
+            click(menu, player, menu.strongboxSlot(0).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    menu.getCarried().is(Items.EMERALD) && menu.getCarried().getCount() == 6,
+                    "the part gone, its stack does not come back: carried %s",
+                    menu.getCarried());
+            menu.setCarried(ItemStack.EMPTY);
+            expect(helper, !menu.strongboxShown(), "empty slots with no part still show");
+
+            fitStrongbox(helper, pod, scene.charter());
+            pod.setAttached(
+                    PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(2, new ItemStack(Items.EMERALD, 4))));
+            pod.damageHull(pod.maxHull());
+            click(menu, player, menu.strongboxSlot(2).index, ContainerInput.PICKUP);
+            expect(
+                    helper,
+                    menu.getCarried().isEmpty()
+                            && !PodStrongbox.readable(pod).orElseThrow().holdsAnything(),
+                    "a wreck while open left %s in the box and %s on the cursor",
+                    PodStrongbox.readable(pod).orElseThrow().held(),
+                    menu.getCarried());
+            helper.succeed();
+        } finally {
+            scene.clean();
+        }
+    }
+
+    /**
+     * The strongbox's saved form: it survives a save and a load; a literal version 1 body loads; an unreadable one
+     * (a later version) is written back as it was read, and shows and takes nothing.
+     */
+    @GameTest
+    public void theStrongboxSurvivesASaveReadsItsVersionOneBodyAndKeepsAnUnreadableOne(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PodEntity pod = helper.spawn(PodRegistry.POD, 2, 2, 2);
+        pod.setAttached(PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(3, new ItemStack(Items.EMERALD, 5))));
+        PodEntity loaded = reload(helper, pod);
+        expect(
+                helper,
+                PodStrongbox.readable(loaded)
+                                .map(box -> box.slots().get(3).getCount())
+                                .orElse(0)
+                        == 5,
+                "the loaded strongbox holds %s",
+                loaded.getAttached(PodStrongbox.STATE));
+        loaded.discard();
+
+        CompoundTag body = new CompoundTag();
+        body.putInt("version", 1);
+        ListTag slots = new ListTag();
+        CompoundTag emerald = new CompoundTag();
+        emerald.putString("id", "minecraft:emerald");
+        emerald.putInt("count", 7);
+        slots.add(emerald);
+        slots.add(new CompoundTag());
+        slots.add(new CompoundTag());
+        slots.add(new CompoundTag());
+        body.put("slots", slots);
+        Versioned<PodStrongbox> read = PodStrongbox.CODEC
+                .parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), body)
+                .getOrThrow();
+        expect(
+                helper,
+                read instanceof Versioned.Readable<PodStrongbox> current
+                        && current.value().slots().get(0).is(Items.EMERALD)
+                        && current.value().slots().get(0).getCount() == 7
+                        && current.value().held().size() == 1,
+                "the version 1 body read as %s",
+                read);
+
+        PodEntity future = helper.spawn(PodRegistry.POD, 2, 2, 2);
+        UnreadableChecks.makeUnreadable(future, PodStrongbox.STATE);
+        PodEntity again = reload(helper, future);
+        try {
+            expect(
+                    helper,
+                    again.getAttached(PodStrongbox.STATE) instanceof Versioned.Unreadable<PodStrongbox>,
+                    "an unreadable strongbox did not survive a save: %s",
+                    again.getAttached(PodStrongbox.STATE));
+            helper.succeed();
+        } finally {
+            again.discard();
+        }
+    }
+
+    /** Saves {@code pod}, discards it and loads a new pod from what it wrote. */
+    private static PodEntity reload(GameTestHelper helper, PodEntity pod) {
+        ServerLevel level = helper.getLevel();
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        pod.saveWithoutId(output);
+        pod.discard();
+        return (PodEntity) EntityType.create(
+                        PodRegistry.POD,
+                        TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()),
+                        level,
+                        EntitySpawnReason.LOAD)
+                .orElseThrow(() -> failure(helper, "the saved pod did not load"));
     }
 
     // ---- no dupes ----

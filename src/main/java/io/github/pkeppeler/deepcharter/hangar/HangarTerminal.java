@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
@@ -46,6 +47,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -425,10 +427,10 @@ public final class HangarTerminal {
     }
 
     /**
-     * Scraps the nearest wreck of the charter in reach of the console, for no money: the hold's contents go to the
-     * player's pack (what does not fit drops at their feet), the fitted parts drop as items at the wreck, and the pod
-     * is gone. If it held a player's Mole place, the place is free. Only a wreck the charter owns can be scrapped, so a
-     * wreck nobody owns is restored first.
+     * Scraps the nearest wreck of the charter in reach of the console, for no money: the hold's contents, and what its
+     * strongbox kept (#1878), go to the player's pack (what does not fit drops at their feet), the fitted parts drop
+     * as items at the wreck, and the pod is gone. If it held a player's Mole place, the place is free. Only a wreck
+     * the charter owns can be scrapped, so a wreck nobody owns is restored first.
      */
     private static Optional<Component> scrapWreck(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -471,7 +473,7 @@ public final class HangarTerminal {
         if (wreck == null) {
             return refuse("not_your_place");
         }
-        if (!wreck.cargo().isReadable()) {
+        if (!wreck.cargo().isReadable() || PodStrongbox.readable(wreck).isEmpty()) {
             return refuse("wreck_unreadable");
         }
         // The pack stays in the wreck until its pilot or the Mole's owner is online to be handed it.
@@ -491,6 +493,12 @@ public final class HangarTerminal {
         }
         handBackPack(server, data.get(), wreck);
         Wrecks.salvage(context.player(), wreck);
+        // What a strongbox kept (its pod had no owner when it went down, #1878) goes with the hold, to the scrapper.
+        for (ItemStack kept : PodStrongbox.takeAll(wreck)) {
+            if (!context.player().getInventory().add(kept)) {
+                context.player().spawnAtLocation(context.player().level(), kept);
+            }
+        }
         Hangar.cancelWriteOff(server, data.get(), wreck.getUUID());
         data.get().release(wreck.getUUID());
         wreck.discard();
@@ -643,6 +651,16 @@ public final class HangarTerminal {
         }
         // action-bar: deepcharter.hangar.moved deepcharter.hangar.moved.back deepcharter.hangar.moved.capped
         context.player().sendOverlayMessage(line);
+        // A strongbox moves as a part, but what is in its slots stays in the pod it left (#1878): say so, in chat, as
+        // the line names no part.
+        boolean strongboxMoved = moved.stream().anyMatch(move -> move.track() == ComponentTrack.STRONGBOX);
+        if (strongboxMoved
+                && PodStrongbox.readable(from)
+                        .filter(PodStrongbox::holdsAnything)
+                        .isPresent()) {
+            context.player()
+                    .sendSystemMessage(Component.translatable("deepcharter.hangar.moved.strongbox_kept", fromSerial));
+        }
         return Optional.empty();
     }
 

@@ -85,10 +85,11 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
 
     /**
      * Whether a part of {@code track} can be fitted: any track, except on the rescue tug, which takes a fuel tank only,
-     * and the passive listener (#1028), which is the navigator's and so needs a navigator seat.
+     * and the navigator's parts ({@link ComponentTrack#navigators}: the passive listener, #1028, and the fossil sensor,
+     * #1878), which need a navigator seat.
      */
     public boolean takes(ComponentTrack track) {
-        return isTug() ? track == ComponentTrack.FUEL_TANK : track != ComponentTrack.LISTENER || hasNavigatorSeat();
+        return isTug() ? track == ComponentTrack.FUEL_TANK : !track.navigators() || hasNavigatorSeat();
     }
 
     /** Blocks across the bore, on both horizontal axes: the smallest square of whole blocks that clears the hitbox. */

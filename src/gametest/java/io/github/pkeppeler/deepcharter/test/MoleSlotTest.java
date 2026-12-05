@@ -39,6 +39,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -377,6 +378,10 @@ public class MoleSlotTest {
                     expect(helper, !mole.isRemoved(), "a Mole that works is not scrapped");
 
                     mole.damageHull(mole.maxHull());
+                    // What a strongbox kept through the wreck (#1878: it could not go home) goes to the scrapper.
+                    mole.setAttached(
+                            PodStrongbox.STATE,
+                            Versioned.of(PodStrongbox.EMPTY.with(2, new ItemStack(Items.EMERALD, 2))));
                     long before$ = balance(helper, owner);
                     expectDone(helper, act(owner.player(), console, HangarTerminal.SCRAP_WRECK), "scrapping the wreck");
                     expect(
@@ -391,6 +396,10 @@ public class MoleSlotTest {
                             helper,
                             count(owner.player(), OreRegistry.item(OreType.IRONIUM)) == 3,
                             "the hold's ore is in the owner's pack");
+                    expect(
+                            helper,
+                            count(owner.player(), Items.EMERALD) == 2,
+                            "what the strongbox kept is not in the scrapper's pack");
                     List<ItemEntity> drops = helper.getLevel()
                             .getEntitiesOfClass(
                                     ItemEntity.class, new AABB(console).inflate(HangarTuning.DEFAULT.wreckRadius()));
@@ -512,7 +521,23 @@ public class MoleSlotTest {
                     expectRefusedWith(
                             helper, told, owner, console, "mole_writing_off", "a Mole a tick before the day is out");
 
+                    // #1878: a strongbox that kept something through the wreck sends it home before the wreck goes.
+                    mole.setAttached(
+                            PodStrongbox.STATE,
+                            Versioned.of(PodStrongbox.EMPTY.with(0, new ItemStack(Items.EMERALD, 3))));
                     Hangar.settleWriteOffs(server, due);
+                    // The owner is told in chat, a tick or so later; checked before finish's own check, a tick on.
+                    helper.runAfterDelay(
+                            MESSAGE_TICKS - 1,
+                            () -> expect(
+                                    helper,
+                                    owner.chatMessages().stream()
+                                            .anyMatch(message -> message.getContents()
+                                                            instanceof TranslatableContents contents
+                                                    && contents.getKey().equals("deepcharter.find_set.strongbox_home")
+                                                    && contents.getArgs()[1].equals(1)),
+                                    "the written-off wreck's strongbox did not go home: the owner was told %s",
+                                    owner.chatMessages()));
                     expect(
                             helper,
                             mole.isRemoved()

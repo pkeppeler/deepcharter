@@ -431,7 +431,7 @@ public final class HandbookScreen extends Screen {
     }
 
     private static String label(HandbookNote note) {
-        return String.format("N%02d", note.number());
+        return Notes.label(note.id());
     }
 
     private HandbookNote note(Identifier id) {
