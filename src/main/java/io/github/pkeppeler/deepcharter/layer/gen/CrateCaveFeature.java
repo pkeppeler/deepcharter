@@ -29,17 +29,30 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
  * Crate caves (#1653): in each chunk, a small sealed cave with deep crates ({@link CaveCrateBlock}) in the rock of each
  * built layer. One feature serves every layer, so it sorts last in its decoration step (ADR 0015). It reads and writes
  * only its own chunk (ADR 0088): a cave's centre is moved in from the chunk's sides so its box and the rock round it
- * fit inside.
+ * fit inside, and its air stays out of a neighbour's lining's reach ({@link #EDGE}).
  *
  * @param caves the cave of each layer
  */
 public record CrateCaveFeature(List<Cave> caves) implements Feature {
+    /** Sets the caves' random apart from any other feature seeded from the same chunk. */
+    private static final int SALT = 1653_000;
+
+    /**
+     * How far a cave's air keeps from its chunk's sides: past the reach of layer 3's lining and its seals (depth 1 in
+     * line_hollows.json, plus {@link AirFaceLiningFeature#SEAL_MARGIN}). A neighbour chunk lined before or after the
+     * cave then reads the same cells, so the world does not hang on the order chunks generate in. A 9-wide cave still
+     * fits.
+     */
+    private static final int EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
+
     /**
      * The crate cave of one layer.
      *
@@ -94,10 +107,18 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
     }
 
     @Override
-    public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
+    public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource unused, BlockPos origin) {
         ChunkAccess chunk = level.getChunk(origin);
+        // Not the decoration random: it is seeded by the feature's index in its step, and this one feature sits at
+        // another index in a world with fewer bands (a cost window), which would carve other caves there. Each cave
+        // entry draws from the world seed and the chunk alone.
+        WorldgenRandom random = new WorldgenRandom(new XoroshiroRandomSource(0L));
+        long decoration = random.setDecorationSeed(
+                level.getSeed(), chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
         boolean placed = false;
-        for (Cave cave : caves) {
+        for (int entry = 0; entry < caves.size(); entry++) {
+            Cave cave = caves.get(entry);
+            random.setFeatureSeed(decoration, entry, SALT);
             Optional<Band> band = bandOf(level, generator, cave.layer());
             if (band.isEmpty() || random.nextFloat() >= cave.chance()) {
                 continue;
@@ -142,8 +163,8 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
         int rx = cave.halfWidth() + random.nextInt(2);
         int rz = cave.halfWidth() + random.nextInt(2);
         int ry = cave.halfHeight();
-        int cx = Math.clamp(origin.getX(), chunkPos.getMinBlockX() + rx + 1, chunkPos.getMaxBlockX() - rx - 1);
-        int cz = Math.clamp(origin.getZ(), chunkPos.getMinBlockZ() + rz + 1, chunkPos.getMaxBlockZ() - rz - 1);
+        int cx = Math.clamp(origin.getX(), chunkPos.getMinBlockX() + rx + EDGE, chunkPos.getMaxBlockX() - rx - EDGE);
+        int cz = Math.clamp(origin.getZ(), chunkPos.getMinBlockZ() + rz + EDGE, chunkPos.getMaxBlockZ() - rz - EDGE);
         int cy = origin.getY();
         if (cy - ry - 1 < chunk.getMinY() || cy + ry + 1 >= chunk.getMinY() + chunk.getHeight()) {
             return false;
