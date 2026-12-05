@@ -7,6 +7,8 @@
 # Shell files are found by extension and by shebang under tools/, .githooks/ and .claude/hooks/. Comment lines are
 # skipped. .github/workflows/ is out of scope (Actions has GraphQL); Python files are not scanned.
 # Detection is line-based and errs toward over-flagging.
+# One exemption: in tools/mark-ready.sh only, a `gh pr ready` line that ends with `# mac-only: <reason>`, because GitHub's REST API
+# has no ready or draft call; the tool takes that branch only outside a cloud session and uses the session's REST `ccr/` calls there.
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
@@ -18,7 +20,9 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 gql=graph # built apart, so this file has no hit
 scan() {
   grep -HnE "(^|[^[:alnum:]_./-])gh[[:space:]]+(-[^[:space:]]+[[:space:]]+([^-[:space:]][^[:space:]]*[[:space:]]+)?)*(pr|issue|repo|label|project|release|search|ruleset)([[:space:]]|\$)|${gql}ql" "$@" \
-    | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | cut -d: -f1,2 || true # grep: no hit exits 1
+    | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' \
+    | grep -vE '^([^:]*/)?tools/mark-ready\.sh:[0-9]+:.*gh p[r] ready [^#]*# mac-only: [^[:space:]][^#]*$' \
+    | cut -d: -f1,2 || true # grep: no hit exits 1
 }
 
 fail=0
@@ -60,6 +64,19 @@ check "positive: every form is caught" "$(printf '%s\n' "$tmp/positive.sh:"{1..1
   echo "git push origin $p"
 } >"$tmp/negative.sh"
 check "negative: REST, runs and comments are not flagged" "" "$(scan "$tmp/negative.sh")"
+
+# The mac-only exemption: tools/mark-ready.sh only, `pr ready` only, with a reason.
+mkdir -p "$tmp/tools"
+{
+  echo "gh $p ready 7 -R o/r # mac-only: no REST call exists"
+  echo "gh $p ready --undo 7 # mac-only: no REST call exists"
+  echo "gh $p ready 7 # mac-only:"
+  echo "gh $p merge 7 # mac-only: not a ready call"
+  echo "gh $i list # mac-only: not a ready call"
+} >"$tmp/tools/mark-ready.sh"
+check "mac-only: exempt only on a ready line with a reason" "$(printf '%s\n' "$tmp/tools/mark-ready.sh:"{3..5})" "$(scan "$tmp/tools/mark-ready.sh")"
+echo "gh $p ready 7 # mac-only: no REST call exists" >"$tmp/tools/other.sh"
+check "mac-only: no other file is exempt" "$tmp/tools/other.sh:1" "$(scan "$tmp/tools/other.sh")"
 
 # --- the repo ---
 # is_shell FILE: a *.sh file, or an extensionless script whose first line is a shell shebang.
