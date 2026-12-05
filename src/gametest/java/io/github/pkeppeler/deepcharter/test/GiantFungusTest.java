@@ -848,6 +848,16 @@ public class GiantFungusTest {
     }
 
     /**
+     * Discards the drops of a giant grown at {@code base}, up to {@code reach} blocks round it, but none lower than
+     * half way down to the test: the tests beside this one stand there, and a sweep down to them took a phonograph
+     * test's ejected cylinder in the tick it looked for it (#1889).
+     */
+    private static void discardDrops(ServerLevel level, BlockPos base, int reach) {
+        level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(reach).setMinY(base.getY() - SKY / 2.0))
+                .forEach(Entity::discard);
+    }
+
+    /**
      * A giant falls as a great stalk does ({@code StalkCollapse}): break the core of a parasol's thick stem low down
      * and the stem above it comes down with its cap, while the arms beside the break, the flare and the glowcaps
      * stand; break one spire of a cluster and it falls, and the others stand.
@@ -916,8 +926,7 @@ public class GiantFungusTest {
                     } finally {
                         clear(level, parasol, parasolBase);
                         clear(level, spires, spireBase);
-                        level.getEntitiesOfClass(ItemEntity.class, new AABB(parasolBase).inflate(80))
-                                .forEach(Entity::discard);
+                        discardDrops(level, parasolBase, 80);
                     }
                     helper.succeed();
                 });
@@ -966,8 +975,7 @@ public class GiantFungusTest {
                         });
                     } finally {
                         clear(level, parasol, base);
-                        level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(40))
-                                .forEach(Entity::discard);
+                        discardDrops(level, base, 40);
                     }
                     helper.succeed();
                 });
