@@ -946,7 +946,7 @@ refusal "failed retarget refuses the merge" "REFUSED: PR #7 cannot retarget stac
 refusal "unreadable stacked list refuses the merge" "REFUSED: PR #7 could not list the PRs stacked on 12-some-slug" STUB_LIST_FAIL=1
 run_script
 not_logged "no stacked PR means no retarget" "^gh api -X PATCH"
-logged "the merged head branch is deleted, leased on the merged sha (#1852)" "git push --force-with-lease=refs/heads/12-some-slug:abc123 origin :refs/heads/12-some-slug"
+logged "the merged head branch is deleted, leased on the merged sha (#1852)" "git -c push.negotiate=false push --force-with-lease=refs/heads/12-some-slug:abc123 origin :refs/heads/12-some-slug"
 printed "the delete is logged" "deleted branch 12-some-slug"
 not_logged "no REST delete" "DELETE"
 
