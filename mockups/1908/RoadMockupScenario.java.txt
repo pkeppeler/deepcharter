@@ -1,0 +1,227 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+/** Throwaway mock-up scenario for #1908: lays each road option on the design tour's colony and takes stills. Never committed. */
+public class RoadMockupScenario extends EvidenceScenario {
+    private static final int PAD_HALF = 40;
+    private static final int RUN = 48;
+
+    /**
+     * One road: the cells inside the pad (colony X, Z, inclusive box), the way out (dx, dz), the cross range of the road
+     * (colony coordinate across it, inclusive), and where it crosses the pad's edge.
+     */
+    @SuppressWarnings("ArrayRecordComponent") // throwaway mock-up
+    private record Road(String id, int[] inside, int dx, int dz, int crossLo, int crossHi) {}
+
+    private static final List<Road> ROADS = List.of(
+            new Road("A-west", new int[] {-40, -8, -16, -4}, -1, 0, -8, -4),
+            new Road("B-north", new int[] {-15, -40, -11, -37}, 0, -1, -15, -11),
+            new Road("C-east", new int[] {39, 11, 39, 13}, 1, 0, 11, 13));
+
+    @Override
+    protected String name() {
+        return "road-mockup";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder()
+                .setUseConsistentSettings(false)
+                .adjustSettings(state -> state.setSeed("deepcharter-design-tour"))
+                .create()) {
+            ClientWait.until(
+                    context, "the player in the world", client -> client.player != null && client.level != null);
+            EvidenceWorld.pin(context, singleplayer);
+            ColonySite.Placed colony = singleplayer
+                    .getServer()
+                    .computeOnServer(server ->
+                            Colony.placed(server).orElseThrow(() -> new AssertionError("the colony was not built")));
+            BlockPos c = colony.center();
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SPECTATOR);
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, 1_000_000, 0, false, false));
+            });
+            EvidencePins.handsHidden = true;
+            try {
+                ClientChecks.withRenderDistance(context, 10, () -> ClientChecks.withHudHidden(context, () -> {
+                    shots(context, singleplayer, c, "today", null);
+                    for (Road road : ROADS) {
+                        Map<BlockPos, BlockState> was = singleplayer
+                                .getServer()
+                                .computeOnServer(server -> lay(server.overworld(), c, road));
+                        shots(context, singleplayer, c, road.id(), road);
+                        singleplayer.getServer().runOnServer(server -> {
+                            was.forEach((pos, state) -> server.overworld().setBlock(pos, state, 2));
+                        });
+                    }
+                }));
+            } finally {
+                EvidencePins.reset();
+            }
+        }
+    }
+
+    private void shots(
+            ClientGameTestContext context, TestSingleplayerContext sp, BlockPos c, String id, @Nullable Road only) {
+        // The whole town from above, north up.
+        Vec3 mid = Vec3.atCenterOf(c);
+        look(context, sp, mid.add(0, 120, 0.01), mid, id + "-town");
+        for (Road road : ROADS) {
+            if (only != null && road != only) {
+                continue;
+            }
+            String tag = only == null ? id + "-" + road.id().substring(2) : id;
+            double cross = (road.crossLo() + road.crossHi()) / 2.0 + 0.5;
+            // The edge point, colony coordinates, where the road crosses the pad's edge.
+            double ex = road.dx() == 0 ? cross : road.dx() < 0 ? -PAD_HALF : PAD_HALF;
+            double ez = road.dz() == 0 ? cross : road.dz() < 0 ? -PAD_HALF : PAD_HALF;
+            Vec3 edge = new Vec3(c.getX() + ex, c.getY() + 1, c.getZ() + ez);
+            Vec3 out = new Vec3(road.dx(), 0, road.dz());
+            Vec3 side = new Vec3(-road.dz(), 0, road.dx());
+            // Plan: above the edge, a little outward, looking straight down, the road running across the frame.
+            Vec3 planAt = edge.add(out.scale(16));
+            look(context, sp, planAt.add(0, 48, 0.01), planAt, tag + "-plan");
+            // Three-quarter: from over the town behind the edge, looking out along the road.
+            look(context, sp, edge.add(out.scale(-6)).add(side.scale(road.dz() < 0 ? -9 : 9)).add(0, 13, 0), edge.add(out.scale(22)), tag + "-34");
+            // Ground: leaving town on the road, at a pilot's eye in a Mole.
+            Vec3 eye = edge.add(out.scale(-3)).add(0, 1.9, 0);
+            look(context, sp, eye, eye.add(out.scale(30)).add(0, -4.0, 0), tag + "-ground");
+        }
+    }
+
+    private void look(ClientGameTestContext context, TestSingleplayerContext sp, Vec3 eye, Vec3 target, String still) {
+        teleportLooking(sp, eye.subtract(0, 1.62, 0), eye, target);
+        ClientWait.arrived(context, sp.getServer());
+        context.waitTicks(10);
+        try {
+            sp.getConnection().waitForChunksRender();
+        } catch (AssertionError e) {
+            context.waitTicks(200);
+        }
+        context.waitTicks(30);
+        screenshot(context, still);
+    }
+
+    /** Lays the road and returns what it replaced. */
+    private static Map<BlockPos, BlockState> lay(ServerLevel level, BlockPos c, Road road) {
+        Map<BlockPos, BlockState> was = new LinkedHashMap<>();
+        BlockState plate = ColonyKit.CONCRETE_FOOTING.defaultBlockState();
+        BlockState bed = SurfaceBlocks.REGOLITH_PACKED.defaultBlockState();
+        int[] in = road.inside();
+        for (int x = in[0]; x <= in[2]; x++) {
+            for (int z = in[1]; z <= in[3]; z++) {
+                BlockPos pos = c.offset(x, 0, z);
+                BlockState now = level.getBlockState(pos);
+                if (now.is(SurfaceBlocks.REGOLITH) || now.is(SurfaceBlocks.REGOLITH_PACKED)
+                        || now.is(SurfaceBlocks.REGOLITH_ROCK)) {
+                    set(level, was, pos, plate);
+                }
+            }
+        }
+        // Two lamps at the town's edge, either side of the road.
+        int edge = road.dx() < 0 || road.dz() < 0 ? -PAD_HALF : PAD_HALF - 1;
+        for (int across : new int[] {road.crossLo() - 1, road.crossHi() + 1}) {
+            int x = road.dx() == 0 ? across : edge;
+            int z = road.dz() == 0 ? across : edge;
+            set(level, was, c.offset(x, 1, z), ColonyBlocks.COMPANY_LAMP.defaultBlockState());
+        }
+        long seed = level.getSeed();
+        int half = (road.crossHi() - road.crossLo()) / 2;
+        double centre = (road.crossLo() + road.crossHi()) / 2.0;
+        for (int d = 1; d <= RUN; d++) {
+            for (int across = road.crossLo() - 1; across <= road.crossHi() + 1; across++) {
+                int x = road.dx() == 0 ? across : edge + road.dx() * d;
+                int z = road.dz() == 0 ? across : edge + road.dz() * d;
+                int wx = c.getX() + x;
+                int wz = c.getZ() + z;
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz) - 1;
+                BlockPos pos = new BlockPos(wx, top, wz);
+                BlockState now = level.getBlockState(pos);
+                if (!now.getFluidState().isEmpty()) {
+                    continue;
+                }
+                double edgeness = Math.abs(across - centre) / (half + 0.5);
+                boolean fringe = edgeness > 1;
+                double w = white(seed, wx, wz);
+                double s = 0.6 * w + 0.4 * smooth(seed, wx, wz, 3);
+                if (d <= 8) {
+                    // Full paving: the town's edge.
+                    if (!fringe) {
+                        set(level, was, pos, plate);
+                    }
+                } else if (d <= 24) {
+                    // Cracked and missing plates: the bed shows where a plate is gone, the edges go first.
+                    double u = (d - 8) / 16.0;
+                    if (fringe) {
+                        if (w > 0.93) {
+                            set(level, was, pos, plate);
+                        }
+                    } else if (s > 0.2 + 0.5 * u + 0.3 * edgeness * u) {
+                        set(level, was, pos, plate);
+                    } else {
+                        set(level, was, pos, bed);
+                    }
+                } else if (d <= 40) {
+                    // Scattered plates on bare ground, a trace of the bed between them.
+                    double u = (d - 24) / 16.0;
+                    if (w > 0.55 + 0.38 * u + (fringe ? 0.2 : 0.15 * edgeness)) {
+                        set(level, was, pos, plate);
+                    } else if (!fringe && white(seed + 3, wx, wz) > 0.55 + 0.4 * u) {
+                        set(level, was, pos, bed);
+                    }
+                } else if (!fringe && w > 0.96) {
+                    set(level, was, pos, plate);
+                }
+            }
+        }
+        return was;
+    }
+
+    private static void set(ServerLevel level, Map<BlockPos, BlockState> was, BlockPos pos, BlockState state) {
+        was.putIfAbsent(pos.immutable(), level.getBlockState(pos));
+        level.setBlock(pos, state, 2);
+    }
+
+    private static double white(long seed, int x, int z) {
+        long h = seed ^ (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
+        h ^= h >>> 33;
+        h *= 0xFF51AFD7ED558CCDL;
+        h ^= h >>> 33;
+        return (h >>> 11) / (double) (1L << 53);
+    }
+
+    private static double smooth(long seed, int x, int z, int cell) {
+        int cx = Math.floorDiv(x, cell);
+        int cz = Math.floorDiv(z, cell);
+        double fx = (x - cx * cell) / (double) cell;
+        double fz = (z - cz * cell) / (double) cell;
+        fx = fx * fx * (3 - 2 * fx);
+        fz = fz * fz * (3 - 2 * fz);
+        double n = white(seed + 1, cx, cz) + (white(seed + 1, cx + 1, cz) - white(seed + 1, cx, cz)) * fx;
+        double s = white(seed + 1, cx, cz + 1) + (white(seed + 1, cx + 1, cz + 1) - white(seed + 1, cx, cz + 1)) * fx;
+        return n + (s - n) * fz;
+    }
+}
