@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.ore.FindKind;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,9 +21,12 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
@@ -203,6 +207,16 @@ public final class FindSetData extends SavedData {
         return unbuilt;
     }
 
+    /** The chunks every charter's vault holds, so a new one takes another. */
+    Set<ChunkPos> vaultChunks() {
+        Set<ChunkPos> taken = new HashSet<>();
+        state.orThrow()
+                .values()
+                .forEach(sets -> sets.vault.ifPresent(
+                        vault -> taken.add(ChunkPos.containing(vault.pos().pos()))));
+        return taken;
+    }
+
     /** The charter whose vault's door is at {@code pos}, if any. */
     Optional<CharterId> vaultAt(GlobalPos pos) {
         return state.orThrow().entrySet().stream()
@@ -236,7 +250,7 @@ public final class FindSetData extends SavedData {
     }
 
     /** The position {@code pos} names in the campaign level, as the plinth and the vault are saved. */
-    static GlobalPos at(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> level, BlockPos pos) {
+    static GlobalPos at(ResourceKey<Level> level, BlockPos pos) {
         return GlobalPos.of(level, pos.immutable());
     }
 

@@ -76,9 +76,9 @@ public final class PlinthRenderer implements BlockEntityRenderer<PlinthBlockEnti
     private static final float BELL_SWING = 28f;
     private static final float JAW_OPEN = 22f;
     /** The plaque's two lines, in blocks above the plinth's foot, and just in front of its face. */
-    private static final float TOP_LINE = 0.62f;
+    private static final float TOP_LINE = 0.6f;
 
-    private static final float BOTTOM_LINE = 0.38f;
+    private static final float BOTTOM_LINE = 0.34f;
     private static final float FACE = -0.002f;
     private static final long PART_SEED = 42L;
     private static final int[] NO_TINTS = new int[0];

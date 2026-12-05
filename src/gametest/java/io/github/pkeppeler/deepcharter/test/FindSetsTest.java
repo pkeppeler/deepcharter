@@ -59,6 +59,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -79,10 +82,14 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
@@ -432,7 +439,7 @@ public class FindSetsTest {
     }
 
     /** A few blocks, all else stone, for a scanner to read: no world, so a slice twice a tier's reach needs no site. */
-    private record Blocks(Map<BlockPos, BlockState> placed) implements BlockGetter {
+    private record FakeBlocks(Map<BlockPos, BlockState> placed) implements BlockGetter {
         @Override
         public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
             return null;
@@ -440,7 +447,7 @@ public class FindSetsTest {
 
         @Override
         public BlockState getBlockState(BlockPos pos) {
-            return placed.getOrDefault(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            return placed.getOrDefault(pos, Blocks.STONE.defaultBlockState());
         }
 
         @Override
@@ -471,7 +478,7 @@ public class FindSetsTest {
         BlockPos origin = BlockPos.ZERO;
         int reach = 2
                 * ScanSlice.scan(
-                                new Blocks(Map.of()),
+                                new FakeBlocks(Map.of()),
                                 origin,
                                 Direction.EAST,
                                 1,
@@ -485,12 +492,12 @@ public class FindSetsTest {
         blocks.put(origin.east(reach).south(1), find);
         blocks.put(origin.west(reach + 1), find);
         ScanSlice plain = ScanSlice.scan(
-                new Blocks(blocks), origin, Direction.EAST, 1, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
+                new FakeBlocks(blocks), origin, Direction.EAST, 1, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
         expect(helper, plain.cell(2, 0) instanceof Cell.Rock, "tier 1 without the perk shows %s", plain.cell(2, 0));
         expect(helper, plain.marks().isEmpty(), "tier 1 without the perk marks %s", plain.marks());
         BlockPos vault = origin.west(300).below(40);
         ScanSlice perk = ScanSlice.scan(
-                new Blocks(blocks),
+                new FakeBlocks(blocks),
                 origin,
                 Direction.EAST,
                 1,
@@ -518,31 +525,30 @@ public class FindSetsTest {
     }
 
     /**
-     * The first colony's vault (#1878): its door lies 96 to 192 blocks across from the colony, halfway up layer 2;
-     * built in a loaded chunk it stands sealed in its room; it opens once, for its own charter, paying about five layer
-     * 2 runs into the account and handing over the strongbox; another charter's member finds it sealed.
+     * Where a vault goes: its door lies 96 to 192 blocks across from the colony, halfway up layer 2, and never in a
+     * chunk another charter's vault holds (the same roll that lands in a taken chunk rolls again).
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
-    public void theVaultLiesInLayerTwoAndOpensOnceForItsCharter(GameTestHelper helper) {
+    @GameTest
+    public void aVaultDoorLiesInLayerTwoAndNeverInAnotherChartersChunk(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 2);
         LayerChain.Band band = TestLayers.band(level, 2);
         RandomSource random = RandomSource.create(1878);
         BlockPos near = new BlockPos(0, 0, 0);
         for (int i = 0; i < 64; i++) {
-            BlockPos door = FirstColonyVault.doorFor(level, near, random).orElseThrow();
-            double across = Math.hypot(door.getX() - near.getX(), door.getZ() - near.getZ());
-            expect(
-                    helper,
-                    across >= FindSetTuning.DEFAULT.vaultMinDistance() - 12
-                            && across <= FindSetTuning.DEFAULT.vaultMaxDistance() + 12
-                            && door.getY() > band.minY()
-                            && door.getY() < band.maxY(),
-                    "a vault door at %s, %s across, outside its band of layer 2 (%s to %s)",
-                    door,
-                    across,
-                    band.minY(),
-                    band.maxY());
+            BlockPos door =
+                    FirstColonyVault.doorFor(level, near, random, Set.of()).orElseThrow();
+            expectInLayerTwo(helper, band, near, door);
         }
+        BlockPos first = FirstColonyVault.doorFor(level, near, RandomSource.create(7), Set.of())
+                .orElseThrow();
+        BlockPos again = FirstColonyVault.doorFor(
+                        level, near, RandomSource.create(7), Set.of(ChunkPos.containing(first)))
+                .orElseThrow();
+        expect(
+                helper,
+                !ChunkPos.containing(again).equals(ChunkPos.containing(first)),
+                "the same roll with its chunk taken gave the same chunk %s",
+                ChunkPos.containing(first));
         double run = EarlyRunModel.layerTwoRun(Zone.load("upper_levels"), EarlyRunModel.mole(2, 2, 2))
                 .net();
         double runs = FindSetTuning.DEFAULT.vaultPayroll() / run;
@@ -552,16 +558,164 @@ public class FindSetsTest {
                 "the payroll is %s layer 2 runs of $%s, not about five",
                 runs,
                 run);
-        MockPlayer ownerMock = MockPlayers.join(helper, "sets-vault");
-        ServerPlayer owner = ownerMock.player();
+        helper.succeed();
+    }
+
+    /** {@code door}'s chunk middle lies 96 to 192 blocks across from {@code near} (a chunk's half, 12, of slack). */
+    private static void expectInLayerTwo(GameTestHelper helper, LayerChain.Band band, BlockPos near, BlockPos door) {
+        double across = Math.hypot(door.getX() - near.getX(), door.getZ() - near.getZ());
+        expect(
+                helper,
+                across >= FindSetTuning.DEFAULT.vaultMinDistance() - 12
+                        && across <= FindSetTuning.DEFAULT.vaultMaxDistance() + 12
+                        && door.getY() > band.minY()
+                        && door.getY() < band.maxY(),
+                "a vault door at %s, %s across, outside its band of layer 2 (%s to %s)",
+                door,
+                across,
+                band.minY(),
+                band.maxY());
+    }
+
+    /**
+     * Completing the layer 2 set makes the vault (C1 of the review): a whole relics set placed through the plinth
+     * records a vault for the charter, in layer 2, 96 to 192 blocks across from the colony, and sends its mark to the
+     * members. A second charter's vault takes another chunk. The data is swapped, so nothing is built in the shared
+     * world (the build waits for a tick, and the swap ends on this one).
+     */
+    @GameTest
+    public void completingTheRelicsSetMakesTheVaultAndSendsItsMark(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        ServerPlayer first = MockPlayers.join(helper, "sets-relics").player();
+        ServerPlayer second = MockPlayers.join(helper, "sets-relics-other").player();
+        CharterId firstCharter = found(helper, first);
+        CharterId secondCharter = found(helper, second);
+        BlockPos near = Colony.placed(server)
+                .map(placed -> placed.center())
+                .orElseGet(() -> server.overworld().getRespawnData().pos());
+        WorldData.with(server, FindSetData.TYPE, new FindSetData(), () -> {
+            FindSetData data = FindSetData.get(server);
+            completeSet(helper, first, stand(helper, first, PLINTH), FindKind.COLONY_RELICS);
+            FindSetData.Vault vault =
+                    data.vault(firstCharter).orElseThrow(() -> failure(helper, "a whole relics set made no vault"));
+            expect(helper, !vault.built() && !vault.opened(), "a new vault is %s", vault);
+            ServerLevel layers = server.getLevel(vault.pos().dimension());
+            if (layers == null || !LayerChain.isCampaign(layers)) {
+                throw failure(helper, "the vault is in %s, no campaign level", vault.pos());
+            }
+            expectInLayerTwo(
+                    helper, TestLayers.band(layers, 2), near, vault.pos().pos());
+            expect(
+                    helper,
+                    FindSetsSyncPayload.of(server, first.getUUID()).vault().equals(Optional.of(vault.pos())),
+                    "the member is not sent the vault's mark");
+            completeSet(helper, second, stand(helper, second, OTHER_PLINTH), FindKind.COLONY_RELICS);
+            FindSetData.Vault other = data.vault(secondCharter).orElseThrow();
+            expect(
+                    helper,
+                    !ChunkPos.containing(other.pos().pos())
+                            .equals(ChunkPos.containing(vault.pos().pos())),
+                    "two charters' vaults share the chunk %s",
+                    ChunkPos.containing(vault.pos().pos()));
+        });
+        helper.succeed();
+    }
+
+    /**
+     * A whole relics set with no vault heals (W5 of the review): a record whose vault was lost (its completion could
+     * not make one) gets one on the next use of the pit bell; and the record's vault and returns survive a save and a
+     * load, built or not.
+     */
+    @GameTest
+    public void aWholeRelicsSetWithNoVaultMakesOneWhenUsedAndTheVaultSurvivesASave(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        ServerPlayer director = MockPlayers.join(helper, "sets-heal").player();
+        CharterId charter = found(helper, director);
+        DynamicOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        FindSetData whole = new FindSetData();
+        PlinthBlockEntity[] bell = {null};
+        WorldData.with(server, FindSetData.TYPE, whole, () -> {
+            bell[0] = stand(helper, director, PLINTH);
+            completeSet(helper, director, bell[0], FindKind.COLONY_RELICS);
+        });
+        FindSetData.Vault made = whole.vault(charter).orElseThrow();
+        ItemStack ore = OreRegistry.stack(OreType.IRONIUM).copyWithCount(2);
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        PodComponents.register(pod, charter);
+        pod.setAttached(PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(1, ore)));
+        WorldData.with(server, FindSetData.TYPE, whole, () -> PodStrongbox.sendHome(pod));
+        pod.discard();
+        // A save and a load, the vault unbuilt (a restart before its chunk loads): every field comes back.
+        FindSetData loaded = FindSetData.CODEC
+                .parse(ops, FindSetData.CODEC.encodeStart(ops, whole).getOrThrow())
+                .getOrThrow();
+        expect(
+                helper,
+                loaded.vault(charter).equals(Optional.of(made)),
+                "the loaded vault is %s, not %s",
+                loaded.vault(charter),
+                made);
+        // The same record with its vault cut out, as a completion that could not make one leaves it.
+        CompoundTag cut =
+                (CompoundTag) FindSetData.CODEC.encodeStart(ops, whole).getOrThrow();
+        cut.getListOrEmpty("charters").forEach(entry -> ((CompoundTag) entry).remove("vault"));
+        FindSetData lost = FindSetData.CODEC.parse(ops, cut).getOrThrow();
+        expect(helper, lost.vault(charter).isEmpty(), "the cut record still holds a vault");
+        WorldData.with(server, FindSetData.TYPE, lost, () -> {
+            director.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            int before = count(director, ore);
+            useEmpty(helper, director, bell[0]);
+            expect(helper, lost.vault(charter).isPresent(), "using the whole pit bell made no vault");
+            expect(
+                    helper,
+                    count(director, ore) - before == 2,
+                    "the returns that survived the save handed over %s ore",
+                    count(director, ore) - before);
+        });
+        helper.succeed();
+    }
+
+    /**
+     * The first colony's vault (#1878), built: a vault recorded beside a loaded chunk is built by the next build tick,
+     * its shell sealed first (a water block in it becomes the layer's ground); it opens once, for its own charter,
+     * paying the payroll into the account and handing over the strongbox, and another charter's member finds it
+     * sealed. A second load of its chunk carves nothing again: what was put in the room stays and the door stays open.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 80)
+    public void theVaultIsBuiltSealedAndOpensOnceForItsCharter(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 2);
+        LayerChain.Band band = TestLayers.band(level, 2);
+        MinecraftServer server = level.getServer();
+        ServerPlayer owner = MockPlayers.join(helper, "sets-vault").player();
         ServerPlayer outsider = MockPlayers.join(helper, "sets-vault-outsider").player();
         CharterId charter = found(helper, owner);
         found(helper, outsider);
         BlockPos door = new BlockPos(VAULT_X, band.minY() + band.height() / 2, VAULT_Z);
+        BlockPos shell = door.west(3).above();
+        boolean[] placed = {false};
         FarChunks.whenBlocksLoaded(
                 helper, FarChunks.overBlocks(level, VAULT_X - 4, VAULT_Z - 4, VAULT_X + 4, VAULT_Z + 4), () -> {
-                    MinecraftServer server = level.getServer();
+                    level.setBlock(shell, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
                     FirstColonyVault.place(level, charter, door);
+                    expect(
+                            helper,
+                            !level.getBlockState(door).is(PlinthRegistry.VAULT),
+                            "the vault was built before a build tick");
+                    placed[0] = true;
+                });
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (!placed[0]
+                            || !FindSetData.get(server)
+                                    .vault(charter)
+                                    .orElseThrow()
+                                    .built()) {
+                        throw helper.assertionException("the vault is not built yet");
+                    }
+                })
+                .thenExecute(() -> {
                     expect(helper, level.getBlockState(door).is(PlinthRegistry.VAULT), "no vault door at %s", door);
                     expect(
                             helper,
@@ -571,14 +725,10 @@ public class FindSetsTest {
                             "the vault's room is not carved");
                     expect(
                             helper,
-                            FindSetData.get(server).vault(charter).orElseThrow().built(),
-                            "the vault is not marked built");
-                    expect(
-                            helper,
-                            FindSetsSyncPayload.of(server, owner.getUUID())
-                                    .vault()
-                                    .equals(Optional.of(GlobalPos.of(level.dimension(), door))),
-                            "the owner is not sent the vault");
+                            level.getBlockState(shell).getFluidState().isEmpty(),
+                            "the shell's water at %s was not sealed: %s",
+                            shell,
+                            level.getBlockState(shell));
                     long before =
                             Charters.readableFind(server, charter).orElseThrow().account();
                     BlockHitResult click = hit(door);
@@ -593,11 +743,7 @@ public class FindSetsTest {
                     level.getBlockState(door).useWithoutItem(level, owner, click);
                     long after =
                             Charters.readableFind(server, charter).orElseThrow().account();
-                    expect(
-                            helper,
-                            after - before == FindSetTuning.DEFAULT.vaultPayroll(),
-                            "the vault paid $%s, not the payroll",
-                            after - before);
+                    expect(helper, after - before == 2250, "the vault paid $%s, not the payroll", after - before);
                     ItemStack strongbox = new ItemStack(PartUnits.unit(ComponentTrack.STRONGBOX));
                     expect(
                             helper,
@@ -617,11 +763,23 @@ public class FindSetsTest {
                                     .vault()
                                     .isEmpty(),
                             "an opened vault stays on the scanner");
-                    helper.succeed();
-                });
+                    BlockPos kept = door.east().above();
+                    level.setBlock(kept, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    LevelChunk chunk = level.getChunkAt(door); // sync-load: loaded already, the vault was built in it
+                    ServerChunkEvents.CHUNK_LOAD.invoker().onChunkLoad(level, chunk, false);
+                    expect(
+                            helper,
+                            level.getBlockState(kept).is(Blocks.COBBLESTONE)
+                                    && level.getBlockState(door).getValue(VaultBlock.OPEN),
+                            "a second load of the chunk carved the room again");
+                })
+                .thenSucceed();
     }
 
-    /** A vault in a chunk not loaded is built when the chunk loads: the real chunk-load event, no call of the hook. */
+    /**
+     * A vault in a chunk not loaded is built when the chunk loads: the real chunk-load event (the chunk is not loaded
+     * when the vault is placed, so no build tick can find it).
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void aVaultInAChunkNotLoadedIsBuiltWhenItLoads(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 2);
@@ -629,6 +787,10 @@ public class FindSetsTest {
         ServerPlayer owner = MockPlayers.join(helper, "sets-vault-load").player();
         CharterId charter = found(helper, owner);
         BlockPos door = new BlockPos(VAULT_X, band.minY() + band.height() / 2, LOADING_VAULT_Z);
+        expect(
+                helper,
+                level.getChunkSource().getChunkNow(door.getX() >> 4, door.getZ() >> 4) == null,
+                "the vault's chunk is loaded before the test loads it");
         FirstColonyVault.place(level, charter, door);
         FarChunks.whenBlocksLoaded(
                 helper, FarChunks.overBlocks(level, VAULT_X, LOADING_VAULT_Z, VAULT_X, LOADING_VAULT_Z), () -> {
@@ -752,6 +914,88 @@ public class FindSetsTest {
         expect(helper, count(crew, sensor) == 1, "the crew holds %s sensors", count(crew, sensor));
         pod.discard();
         alone.discard();
+        helper.succeed();
+    }
+
+    /**
+     * The sync rides the real events (W2 of the review): a player who joins the charter after its sets were whole is
+     * sent the perk and the vault's mark (CharterEvents.JOINED), one who logs in is sent them
+     * (ServerPlayerEvents.JOIN), and one who leaves is sent nothing (CharterEvents.LEFT).
+     */
+    @GameTest(maxTicks = 20)
+    public void aLateMemberIsSentTheRewardsAndALeaverLosesThem(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer director = MockPlayers.join(helper, "sets-sync").player();
+        MockPlayer late = MockPlayers.join(helper, "sets-sync-late");
+        late.announceChannel(FindSetsSyncPayload.TYPE);
+        CharterId charter = found(helper, director);
+        AtomicReference<Optional<GlobalPos>> vault = new AtomicReference<>(Optional.empty());
+        WorldData.with(server, FindSetData.TYPE, new FindSetData(), () -> {
+            completeSet(helper, director, stand(helper, director, PLINTH), FindKind.CLAIM_TOOLS);
+            completeSet(helper, director, stand(helper, director, OTHER_PLINTH), FindKind.COLONY_RELICS);
+            vault.set(FindSetData.get(server).vault(charter).map(FindSetData.Vault::pos));
+            expectDone(helper, Charters.apply(server, late.player().getUUID(), charter), "applying");
+            expectDone(
+                    helper,
+                    Charters.approve(server, director.getUUID(), late.player().getUUID()),
+                    "approving");
+            ServerPlayerEvents.JOIN.invoker().onJoin(late.player());
+            expectDone(helper, Charters.leave(server, late.player().getUUID()), "leaving");
+        });
+        FindSetsSyncPayload whole =
+                new FindSetsSyncPayload(EnumSet.of(FindKind.CLAIM_TOOLS, FindKind.COLONY_RELICS), vault.get());
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (late.payloadsOf(FindSetsSyncPayload.class).size() < 3) {
+                        throw helper.assertionException("not every sync has arrived yet");
+                    }
+                })
+                .thenExecute(() -> {
+                    List<FindSetsSyncPayload> sent = late.payloadsOf(FindSetsSyncPayload.class);
+                    List<FindSetsSyncPayload> last = sent.subList(sent.size() - 3, sent.size());
+                    expect(helper, vault.get().isPresent(), "the relics set made no vault");
+                    expect(
+                            helper,
+                            last.equals(List.of(whole, whole, FindSetsSyncPayload.NONE)),
+                            "the joiner, login and leaver were sent %s",
+                            last);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The saved ids are permanent (m2-rules #20): every find's and every kind's, as literals. A new find or kind adds a
+     * row; a changed id fails here before it loses a saved record.
+     */
+    @GameTest
+    public void everyFindAndKindIdIsPinned(GameTestHelper helper) {
+        Map<Find, String> finds = new LinkedHashMap<>();
+        finds.put(Find.TRIPOD_LEGS, "tripod_legs");
+        finds.put(Find.CRANK_WHEEL, "crank_wheel");
+        finds.put(Find.DRILL_ROD, "drill_rod");
+        finds.put(Find.STAR_BIT, "star_bit");
+        finds.put(Find.CLAIM_LANTERN, "claim_lantern");
+        finds.put(Find.CLAIM_STAKE, "claim_stake");
+        finds.put(Find.HEADFRAME_LEG, "headframe_leg");
+        finds.put(Find.HEADFRAME_BRACE, "headframe_brace");
+        finds.put(Find.WINDING_WHEEL, "winding_wheel");
+        finds.put(Find.CABLE_DRUM, "cable_drum");
+        finds.put(Find.PIT_BELL, "pit_bell");
+        finds.put(Find.COLONY_NAMEPLATE, "colony_nameplate");
+        finds.put(Find.FOSSIL_SKULL, "fossil_skull");
+        finds.put(Find.FOSSIL_NECK, "fossil_neck");
+        finds.put(Find.FOSSIL_RIBCAGE, "fossil_ribcage");
+        finds.put(Find.FOSSIL_FORELIMB, "fossil_forelimb");
+        finds.put(Find.FOSSIL_HIND_LIMB, "fossil_hind_limb");
+        finds.put(Find.FOSSIL_TAIL, "fossil_tail");
+        Map<FindKind, String> kinds = new LinkedHashMap<>();
+        kinds.put(FindKind.CLAIM_TOOLS, "claim_tools");
+        kinds.put(FindKind.COLONY_RELICS, "colony_relics");
+        kinds.put(FindKind.FOSSILS, "fossils");
+        expect(helper, finds.size() == Find.values().length, "%s finds, %s pinned", Find.values().length, finds.size());
+        expect(helper, kinds.size() == FindKind.values().length, "a kind is not pinned");
+        finds.forEach((find, id) -> expect(helper, find.id().equals(id), "%s's id is %s, not %s", find, find.id(), id));
+        kinds.forEach((kind, id) -> expect(helper, kind.id().equals(id), "%s's id is %s, not %s", kind, kind.id(), id));
         helper.succeed();
     }
 

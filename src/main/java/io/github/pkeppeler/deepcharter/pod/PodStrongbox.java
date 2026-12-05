@@ -8,18 +8,22 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * The colony strongbox's four locked slots (#1878), the layer 2 find set's reward. What a pilot puts in them is not in
  * the hold ({@link PodCargo}), so nothing that reads or takes from the hold reaches it: a Tally's sample, a jettison, a
- * terminal sale, a salvage. Its stacks weigh as cargo does ({@link PodEvents#EXTRA_MASS}). When the pod wrecks, the
- * colony feature sends them home to the owner charter (the plinth package's {@code FindSets}) and empties the box.
+ * terminal sale, a salvage. Its stacks weigh as cargo does ({@link PodEvents#EXTRA_MASS}). When the pod wrecks or is
+ * written off they go home to the owner charter ({@link #sendHome}, which the plinth package's {@code FindSets}
+ * answers); a teleport drops them with the hold (nothing mined teleports), and a scrap hands them to the scrapper.
  *
  * <p>The state is the pod's {@link #STATE} attachment: saved, not synced (the pod screen's slots carry what the client
  * sees), and carried across a breach with the pod. Saved data this build cannot read is kept and written back as it
@@ -35,7 +39,33 @@ public record PodStrongbox(List<ItemStack> slots) {
     /** How many locked slots the strongbox has. */
     public static final int SLOTS = 4;
 
-    public static final PodStrongbox EMPTY = new PodStrongbox(java.util.Collections.nCopies(SLOTS, ItemStack.EMPTY));
+    public static final PodStrongbox EMPTY = new PodStrongbox(Collections.nCopies(SLOTS, ItemStack.EMPTY));
+
+    /**
+     * The strongbox's contents are leaving a pod that is going down or going away (a wreck, a write-off): a listener
+     * that records them for the pod's owner charter returns true, and the box is then emptied. With no listener that
+     * takes them they stay in the box. A listener that throws is logged and counts as a no.
+     */
+    public static final Event<GoesHome> GOES_HOME =
+            EventFactory.createArrayBacked(GoesHome.class, listeners -> (pod, stacks) -> {
+                for (GoesHome listener : listeners) {
+                    try {
+                        if (listener.goHome(pod, stacks)) {
+                            return true;
+                        }
+                    } catch (RuntimeException e) {
+                        DeepCharter.LOGGER.error("Pod {}: a strongbox's way home failed", pod.getUUID(), e);
+                    }
+                }
+                return false;
+            });
+
+    /** See {@link #GOES_HOME}. */
+    @FunctionalInterface
+    public interface GoesHome {
+        /** True when {@code stacks} (copies) are now recorded for the owner of {@code pod}. */
+        boolean goHome(PodEntity pod, List<ItemStack> stacks);
+    }
 
     private static final MapCodec<PodStrongbox> BODY =
             RecordCodecBuilder.mapCodec(instance -> instance.group(ItemStack.OPTIONAL_CODEC
@@ -58,7 +88,7 @@ public record PodStrongbox(List<ItemStack> slots) {
 
     /** Registers the strongbox's mass. Called from {@link PodInit}. */
     static void init() {
-        PodEvents.EXTRA_MASS.register(PodStrongbox::extraMass);
+        PodEvents.EXTRA_MASS.register(PodStrongbox::mass);
     }
 
     /** True when the pod has a working strongbox: fitted, and counting for the pod's owner. Both sides. */
@@ -101,8 +131,27 @@ public record PodStrongbox(List<ItemStack> slots) {
         return held;
     }
 
-    /** The mass the box's stacks add to the pod, as the hold's stacks do; nothing while its state cannot be read. */
-    static float extraMass(PodEntity pod) {
+    /**
+     * Sends what the box holds home ({@link #GOES_HOME}) and empties it, when a listener takes it; returns whether it
+     * did. An empty box, and one whose state cannot be read (left as it was read), send nothing. Server only.
+     */
+    public static boolean sendHome(PodEntity pod) {
+        Optional<PodStrongbox> box = readable(pod);
+        if (box.isEmpty() || !box.get().holdsAnything()) {
+            return false;
+        }
+        if (!GOES_HOME.invoker().goHome(pod, box.get().held())) {
+            return false;
+        }
+        pod.setAttached(STATE, Versioned.of(EMPTY));
+        return true;
+    }
+
+    /**
+     * The mass the box's stacks add to the pod, as the hold's stacks do; nothing while its state cannot be read. The
+     * pod screen's MASS readout adds it to the hold's.
+     */
+    public static float mass(PodEntity pod) {
         return readable(pod)
                 .map(box -> (float) box.slots().stream()
                         .filter(stack -> !stack.isEmpty())

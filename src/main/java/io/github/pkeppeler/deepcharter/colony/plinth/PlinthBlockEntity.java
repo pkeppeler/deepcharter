@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * A plinth's state (#1878): the charter it stands for, the set its first find chose, the finds on it, and when the set
  * was completed, which the client reads to play the moment. The finds are a copy of {@link FindSetData}'s, which is
  * what counts: {@link FindSets} writes both, and puts the saved record's back on a plinth that differs when its chunk
- * loads. The client is sent everything but who placed what.
+ * loads. The client is sent all of it, the charter included: the renderer draws the build and the plaque, and the
+ * readout's hint reads the count. Who placed which find is not kept.
  *
  * <p>Saved as plain values of vanilla codecs, not through {@code Versioned}: it is neither a SavedData nor an
  * attachment, and the record it copies is versioned.

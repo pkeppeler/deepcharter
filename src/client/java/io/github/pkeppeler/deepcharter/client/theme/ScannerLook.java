@@ -7,10 +7,9 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * How the scanner minimap looks ({@code theme/scanner.json}). Colours are ARGB. The HUD draws a cell as the block's own
- * texture from the block atlas; neither that nor fill() reads world light. The flat colours below are what a cell with
- * no usable sprite falls back to, and the shades, lifts and tints are laid over the texture ({@code #00000000} turns
- * one off).
+ * How the scanner minimap looks ({@code theme/scanner.json}). Colours are ARGB. The HUD draws a cell as the block's own texture from the block atlas; neither that nor fill() reads
+ * world light. The flat colours below are what a cell with no usable sprite falls back to, and the shades, lifts and tints are laid
+ * over the texture ({@code #00000000} turns one off).
  *
  * @param cellPixels GUI pixels per cell
  * @param margin GUI pixels between the panel and the screen edge

@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -1149,6 +1150,9 @@ public class RepairStationTest {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
             pod.cargo().setAt(pod, 1, new ItemStack(Items.COBBLESTONE, 20));
             PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 3));
+            // #1878: the strongbox weighs as cargo, so it spills with the hold.
+            pod.setAttached(
+                    PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(3, new ItemStack(Items.EMERALD, 4))));
             Vec3 departure = pod.position();
             board(helper, station);
             if (!useFromHotbar(station, Consumable.MATTER_TRANSMITTER).consumesAction()) {
@@ -1156,6 +1160,7 @@ public class RepairStationTest {
             }
             int cobblestone = 0;
             int ironium = 0;
+            int emeralds = 0;
             for (ItemEntity drop :
                     helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(departure, departure).inflate(3))) {
                 if (drop.getItem().is(Items.COBBLESTONE)) {
@@ -1164,7 +1169,13 @@ public class RepairStationTest {
                 } else if (OreRegistry.typeOf(drop.getItem()).equals(Optional.of(OreType.IRONIUM))) {
                     ironium += drop.getItem().getCount();
                     drop.discard();
+                } else if (drop.getItem().is(Items.EMERALD)) {
+                    emeralds += drop.getItem().getCount();
+                    drop.discard();
                 }
+            }
+            if (emeralds != 4 || PodStrongbox.readable(pod).orElseThrow().holdsAnything()) {
+                throw helper.assertionException("the strongbox's 4 emeralds should spill, %s did", emeralds);
             }
             if (pod.cargo().occupied() != 0 || cobblestone != 20 || ironium != 1) {
                 throw helper.assertionException(

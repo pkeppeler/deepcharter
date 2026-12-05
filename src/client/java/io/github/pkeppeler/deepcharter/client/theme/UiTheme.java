@@ -10,10 +10,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Every art value of the client UI, as read from the resource packs by {@link UiThemeLoader} (ADR 0032): one typed
- * record for each area of {@code assets/deepcharter/theme/<area>.json}. A resource reload builds a whole new theme and
- * swaps it in, so a draw call reads one consistent look. Draw code asks for {@code CrtTuning.current()} and the like on
- * every frame and never keeps the record.
+ * Every art value of the client UI, as read from the resource packs by {@link UiThemeLoader} (ADR 0032): one typed record for each area
+ * of {@code assets/deepcharter/theme/<area>.json}. A resource reload builds a whole new theme and swaps it in, so a draw call reads one
+ * consistent look. Draw code asks for {@code CrtTuning.current()} and the like on every frame and never keeps the record.
  *
  * @param crt the terminal screens, their widgets and the CRT drawing helpers
  * @param handbook the handbook paper

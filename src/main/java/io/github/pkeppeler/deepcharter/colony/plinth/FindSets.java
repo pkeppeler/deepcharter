@@ -78,7 +78,8 @@ public final class FindSets {
             }
             return true;
         });
-        WreckEvents.WRECKED.register(FindSets::sendStrongboxHome);
+        PodStrongbox.GOES_HOME.register(FindSets::strongboxHome);
+        WreckEvents.WRECKED.register(PodStrongbox::sendHome);
         BlockReadouts.SHARED.addHint(FindSets::hint);
     }
 
@@ -260,11 +261,10 @@ public final class FindSets {
     private static void complete(ServerLevel level, CharterId charter, FindKind kind, BlockPos plinth) {
         MinecraftServer server = level.getServer();
         level.playSound(null, plinth, DeepSound.FIND_SET_COMPLETE.event(), SoundSource.BLOCKS, 2f, 1f);
-        Notes.fileFor(server, charter, Notes.setNote(kind));
-        switch (kind) {
-            case CLAIM_TOOLS, FOSSILS -> {}
-            case COLONY_RELICS -> FirstColonyVault.make(server, charter);
-        }
+        // Each step on its own: the find is placed already, so one that fails must not stop the rest. A vault that is
+        // not made is made later, when the plinth is used or ticks (heal).
+        guarded(charter, kind, "its Note", () -> Notes.fileFor(server, charter, Notes.setNote(kind)));
+        guarded(charter, kind, "its reward", () -> reward(server, charter, kind));
         Optional<Charter> found = Charters.readableFind(server, charter);
         found.ifPresent(members -> {
             sendAll(server, members.roster());
@@ -276,6 +276,35 @@ public final class FindSets {
             }
         });
         DeepCharter.LOGGER.info("Charter {} completed the {} find set", charter, kind.id());
+    }
+
+    private static void guarded(CharterId charter, FindKind kind, String what, Runnable step) {
+        try {
+            step.run();
+        } catch (RuntimeException e) {
+            DeepCharter.LOGGER.error("Charter {}'s whole {} set could not get {}", charter, kind.id(), what, e);
+        }
+    }
+
+    /** Switches on what {@code kind}'s whole set pays that is made once: the vault, for layer 2. */
+    private static void reward(MinecraftServer server, CharterId charter, FindKind kind) {
+        switch (kind) {
+            case CLAIM_TOOLS, FOSSILS -> {}
+            case COLONY_RELICS -> FirstColonyVault.make(server, charter);
+        }
+    }
+
+    /**
+     * Makes the vault of a charter whose layer 2 set is whole but has none: its completion could not make one (no
+     * layer 2 then, or a step that failed). Never throws.
+     */
+    static void heal(MinecraftServer server, CharterId charter) {
+        Optional<FindSetData> data = readable(server);
+        if (data.isPresent()
+                && data.get().complete(charter, FindKind.COLONY_RELICS)
+                && data.get().vault(charter).isEmpty()) {
+            guarded(charter, FindKind.COLONY_RELICS, "its vault, again", () -> FirstColonyVault.make(server, charter));
+        }
     }
 
     /**
@@ -315,7 +344,10 @@ public final class FindSets {
             case CLAIM_TOOLS ->
                 // action-bar: deepcharter.find_set.whole.claim_tools
                 player.sendOverlayMessage(Component.translatable("deepcharter.find_set.whole.claim_tools"));
-            case COLONY_RELICS -> handReturns(player, data.get(), owner.get());
+            case COLONY_RELICS -> {
+                heal(server, owner.get());
+                handReturns(player, data.get(), owner.get());
+            }
             case FOSSILS -> handSensor(player);
         }
     }
@@ -365,6 +397,9 @@ public final class FindSets {
         if (!data.get().plinth(charter.get(), set.get()).equals(Optional.of(here))) {
             return;
         }
+        if (set.get() == FindKind.COLONY_RELICS) {
+            heal(level.getServer(), charter.get());
+        }
         Set<Find> saved = data.get().placed(charter.get(), set.get());
         if (!saved.equals(plinth.placed())) {
             boolean whole = saved.containsAll(Find.of(set.get()));
@@ -378,22 +413,21 @@ public final class FindSets {
     }
 
     /**
-     * A wrecked pod's strongbox sends what it held home to the pod's owner charter (#1878): it waits at the charter's
-     * pit bell, and the members online are told. A pod with no owner, or a box whose state cannot be read, keeps it.
+     * A strongbox leaving a pod that went down or away (#1878, {@link PodStrongbox#GOES_HOME}) sends what it held home
+     * to the pod's owner charter: it waits at the charter's pit bell, and the members online are told. Recorded first;
+     * the box is emptied only once this says yes. A pod with no owner, or an unreadable record, keeps it in the box.
      */
-    private static void sendStrongboxHome(PodEntity pod) {
+    private static boolean strongboxHome(PodEntity pod, List<ItemStack> stacks) {
         if (!(pod.level() instanceof ServerLevel level)) {
-            return;
+            return false;
         }
-        Optional<PodStrongbox> box = PodStrongbox.readable(pod);
         Optional<PodComponents.Registration> registration = PodComponents.registration(pod);
         Optional<FindSetData> data = readable(level.getServer());
-        if (box.isEmpty() || !box.get().holdsAnything() || registration.isEmpty() || data.isEmpty()) {
-            return;
+        if (registration.isEmpty() || data.isEmpty()) {
+            return false;
         }
         CharterId owner = registration.get().owner();
-        List<ItemStack> home = PodStrongbox.takeAll(pod);
-        data.get().addReturns(owner, home);
+        data.get().addReturns(owner, stacks);
         Charters.readableFind(level.getServer(), owner).ifPresent(charter -> {
             for (UUID member : charter.roster()) {
                 ServerPlayer online = level.getServer().getPlayerList().getPlayer(member);
@@ -401,10 +435,11 @@ public final class FindSets {
                     online.sendSystemMessage(Component.translatable(
                             "deepcharter.find_set.strongbox_home",
                             registration.get().serial(),
-                            home.size()));
+                            stacks.size()));
                 }
             }
         });
+        return true;
     }
 
     /** Tells each of {@code players} online what their charter's sets pay now. */

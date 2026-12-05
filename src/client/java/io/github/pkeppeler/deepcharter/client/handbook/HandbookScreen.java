@@ -40,14 +40,13 @@ import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Employee Handbook: a paper booklet, with a Handbook tab (cover, issue slip, Founder's letter, contents, the
- * chapters and the end page) and a Notes tab. All text is the vanilla italic font in coloured ink.
+ * The Employee Handbook: a paper booklet, with a Handbook tab (cover, issue slip, Founder's letter, contents, the chapters and the
+ * end page) and a Notes tab. All text is the vanilla italic font in coloured ink.
  *
  * <p>What each chapter shows is decided by {@link HandbookVisibility}, before the screen is made: this class only draws the pages
- * it is given. It reports a chapter the first time the player flips to it, if the chapter is fully visible and not yet
- * read, and the owner of the screen sends that to the server ({@link #open}). The Notes tab lists the Notes the charter
- * has found, unread ones marked; opening a Note shows its text and reports it the same way, once, if it is not read
- * yet.
+ * it is given. It reports a chapter the first time the player flips to it, if the chapter is fully visible and not yet read, and
+ * the owner of the screen sends that to the server ({@link #open}). The Notes tab lists the Notes the charter has found, unread ones
+ * marked; opening a Note shows its text and reports it the same way, once, if it is not read yet.
  */
 public final class HandbookScreen extends Screen {
     /** The Fuel Is Life page on the rescue tug, which quotes its price. */
@@ -231,8 +230,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Opens the handbook on {@code note}, because the player used its block in the world. The Note is listed even when
-     * the charter has not found it, so it can be read all the same.
+     * Opens the handbook on {@code note}, because the player used its block in the world. The Note is listed even when the charter has
+     * not found it, so it can be read all the same.
      */
     public static void openNoteFromWorld(Minecraft client, Identifier note) {
         if (client.player == null || client.getConnection() == null || !Notes.exists(note)) {
@@ -264,8 +263,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The lang key of the margin note of a chapter: {@code deepcharter.handbook.chapter.<namespace>.<path>.margin},
-     * with each {@code /} of the path turned into a dot, so that two namespaces never share a note.
+     * The lang key of the margin note of a chapter: {@code deepcharter.handbook.chapter.<namespace>.<path>.margin}, with each
+     * {@code /} of the path turned into a dot, so that two namespaces never share a note.
      */
     public static String marginKey(Identifier chapter) {
         return chapterKey(chapter) + ".margin";
@@ -409,8 +408,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The rows of the Notes list that fit on the sheet from the scroll position, top to bottom. Needs the screen to be
-     * initialised. The same boxes are drawn and are the click targets.
+     * The rows of the Notes list that fit on the sheet from the scroll position, top to bottom. Needs the screen to be initialised.
+     * The same boxes are drawn and are the click targets.
      */
     public List<NoteRow> noteRows() {
         List<NoteRow> rows = new ArrayList<>();
@@ -515,9 +514,9 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The tabs down the right edge of the sheet, stepped as far as the sheet is tall: the intro's first, then one for
-     * each chapter, then the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's
-     * opens its map, the last opens the pencil sheet. A tab is at index {@link #section} of the list.
+     * The tabs down the right edge of the sheet, stepped as far as the sheet is tall: the intro's first, then one for each chapter, then
+     * the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's opens its map, the last opens the
+     * pencil sheet. A tab is at index {@link #section} of the list.
      */
     private List<PaperButton> chapterTabs() {
         QuestMapTuning q = QuestMapTuning.current();
@@ -559,9 +558,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The section of the book the open page belongs to, whose tab reads as selected: 0 for the intro (cover, slip,
-     * letter and contents), a chapter's number for its text and map, the pencil sheet's own tab after the chapters, or
-     * -1 for the end pages and the Notes tab, which have no tab.
+     * The section of the book the open page belongs to, whose tab reads as selected: 0 for the intro (cover, slip, letter and
+     * contents), a chapter's number for its text and map, the pencil sheet's own tab after the chapters, or -1 for the end pages and the Notes tab, which have no tab.
      */
     public int section() {
         if (notesTab) {
@@ -884,8 +882,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The entries of one contents page, top to bottom, every one on one line. Needs the screen to be initialised. The
-     * same boxes are drawn and are the click targets.
+     * The entries of one contents page, top to bottom, every one on one line. Needs the screen to be initialised. The same boxes
+     * are drawn and are the click targets.
      */
     public List<ContentsEntry> contentsEntries(HandbookPage.Contents contents) {
         List<ContentsEntry> entries = new ArrayList<>();

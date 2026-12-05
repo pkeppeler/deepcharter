@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -30,16 +31,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Side-view minimap of the ridden pod's surroundings, top right. Pod facing runs left to right. Drawn only while the
- * pod has a working scanner; its reach and detail follow the scanner's tier ({@link ScanSlice}).
+ * Side-view minimap of the ridden pod's surroundings, top right. Pod facing runs left to right. Drawn only while the pod has a
+ * working scanner; its reach and detail follow the scanner's tier ({@link ScanSlice}).
  *
  * <p>Draws the cells as the blocks' own textures (see {@link ScannerMap}) and everything else with fill() and text(), in the
- * fixed colours of {@link ScannerLook}: none of it reads world light, so the map is as readable in the dark of a deep
- * layer as on the surface. It reads the client's own chunk data and rescans every {@link ScannerTuning#rescanTicks()}
- * ticks.
+ * fixed colours of {@link ScannerLook}: none of it reads world light, so the map is as readable in the dark of a deep layer as on the surface. It reads the
+ * client's own chunk data and rescans every {@link ScannerTuning#rescanTicks()} ticks.
  */
 public final class ScannerHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scanner");
@@ -63,8 +64,8 @@ public final class ScannerHud {
     }
 
     /**
-     * The plain panel's frame on a GUI {@code guiWidth} x {@code guiHeight}, top right: the cells, their frame and the
-     * title above them. What is drawn and what is kept clear are this one box.
+     * The plain panel's frame on a GUI {@code guiWidth} x {@code guiHeight}, top right: the cells, their frame and the title above them.
+     * What is drawn and what is kept clear are this one box.
      */
     private static HudKeepClear.Rect frame(int guiWidth, int guiHeight, ScanArea area) {
         int cell = cellSize(guiWidth, guiHeight, area);
@@ -91,9 +92,9 @@ public final class ScannerHud {
     }
 
     /**
-     * GUI pixels per cell: the tuned size when the panel fits the GUI and keeps right of the altimeter, otherwise the
-     * largest that does, down to 1. Below that the panel clips or touches the altimeter; a tier 1 panel's 41 rows need
-     * a GUI about 60 pixels tall.
+     * GUI pixels per cell: the tuned size when the panel fits the GUI and keeps right of the altimeter, otherwise the largest
+     * that does, down to 1. Below that the panel clips or touches the altimeter; a tier 1 panel's 41 rows need a GUI about
+     * 60 pixels tall.
      */
     public static int cellSize(int guiWidth, int guiHeight, ScanArea area) {
         ScannerLook look = ScannerLook.current();
@@ -342,7 +343,7 @@ public final class ScannerHud {
         ScannerLook.Finds look = ScannerLook.current().finds();
         for (ScanSlice.Mark mark : scanned.marks()) {
             int colour = switch (mark.kind()) {
-                case FIND, NAMED_FIND -> look.glintColor();
+                case FIND -> look.glintColor();
                 case VAULT -> look.vaultMarkColor();
             };
             mark(graphics, scanned, cell, left, top, shown, mark.ahead(), mark.up(), colour);
@@ -361,13 +362,17 @@ public final class ScannerHud {
         if (!heard.isEmpty()) {
             HeardContact nearest = heard.getFirst();
             Component line = Component.translatable(
-                    "deepcharter.scanner.heard", nearest.type().getDescription(), Math.round(nearest.distanceBlocks()));
-            graphics.text(
-                    client.font,
-                    line,
-                    shown.x() + 2,
-                    shown.y() + shown.height() - client.font.lineHeight - 1,
-                    look.heardTextColor());
+                    "deepcharter.scanner.heard", heardKind(nearest), Math.round(nearest.distanceBlocks()));
+            int x = shown.x() + 2;
+            int y = shown.y() + shown.height() - client.font.lineHeight - 1;
+            // A backing of the frame's colour under the line, so the map's cells behind it never blur it.
+            graphics.fill(
+                    x - 1,
+                    y - 1,
+                    x + client.font.width(line) + 1,
+                    y + client.font.lineHeight,
+                    ScannerLook.current().frameColor());
+            graphics.text(client.font, line, x, y, look.heardTextColor());
         }
     }
 
@@ -394,5 +399,17 @@ public final class ScannerHud {
         int x = left + area.halfWidth() * cell;
         int y = top + (area.up() - up) * cell;
         graphics.fill(x, y, x + cell, y + cell, colour);
+    }
+
+    /**
+     * The kind the line names: ours by a short scanner word ("DRIFTER"), which their entity types have no name for,
+     * and anything else by its own name in capitals, so the line never shows a raw key.
+     */
+    static Component heardKind(HeardContact contact) {
+        Identifier id = EntityType.getKey(contact.type());
+        String fallback = contact.type().getDescription().getString().toUpperCase(Locale.ROOT);
+        return id.getNamespace().equals(DeepCharter.MOD_ID)
+                ? Component.translatableWithFallback("deepcharter.scanner.heard_kind." + id.getPath(), fallback)
+                : Component.literal(fallback);
     }
 }

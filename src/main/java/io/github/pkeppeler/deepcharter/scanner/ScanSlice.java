@@ -9,9 +9,11 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -19,10 +21,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -106,10 +112,8 @@ public final class ScanSlice {
 
     /** What a {@link Mark} points at. */
     public enum MarkKind {
-        /** A find, its kind not named at this tier: "something's here". */
+        /** A find. */
         FIND,
-        /** A find, on a tier that names it. */
-        NAMED_FIND,
         /** The first colony's vault. */
         VAULT
     }
@@ -198,7 +202,7 @@ public final class ScanSlice {
         }
         List<Mark> marks = new ArrayList<>();
         if (reach.findPerk()) {
-            perkMarks(level, origin, facing, area, names, reach.perkFactor(), TUNING.lavaSpread(chassis), marks);
+            perkMarks(level, origin, facing, area, reach.perkFactor(), TUNING.lavaSpread(chassis), marks);
         }
         reach.vault().ifPresent(vault -> {
             BlockPos d = vault.subtract(origin);
@@ -208,27 +212,95 @@ public final class ScanSlice {
     }
 
     /**
-     * The finds within the perk's reach (#1878): {@code factor} times the area along the facing, above and
-     * below, and within the bore's {@code spread} either side of the plane, each a mark.
+     * The finds within the perk's reach (#1878): {@code factor} times the area along the facing, above and below, and
+     * within the bore's {@code spread} either side of the plane, each a mark, one to a cell of the plane, in draw
+     * order. Over a level (the client's, under its Tally echoes) it reads only the chunk sections whose palette holds a
+     * find, so a reach of hundreds of thousands of blocks of rock costs a few thousand palette checks; any other block
+     * getter is read block by block.
      */
     private static void perkMarks(
             BlockGetter level,
             BlockPos origin,
             Direction facing,
             ScanArea area,
-            boolean names,
             int factor,
             int spread,
             List<Mark> marks) {
-        Direction side = facing.getClockWise();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int up = factor * area.up(); up >= -factor * area.down(); up--) {
-            for (int ahead = -factor * area.halfWidth(); ahead <= factor * area.halfWidth(); ahead++) {
-                for (int beside = -spread; beside <= spread; beside++) {
-                    pos.set(origin).move(facing, ahead).move(side, beside).move(Direction.UP, up);
-                    if (level.getBlockState(pos).is(FindRegistry.FINDS)) {
-                        marks.add(new Mark(ahead, up, names ? MarkKind.NAMED_FIND : MarkKind.FIND));
-                        break;
+        Reach reach =
+                new Reach(origin, facing, factor * area.halfWidth(), factor * area.up(), factor * area.down(), spread);
+        Set<Mark> found =
+                new TreeSet<>(Comparator.comparingInt((Mark mark) -> -mark.up()).thenComparingInt(Mark::ahead));
+        BlockGetter inner = level instanceof EchoedBlocks echoed ? echoed.inner() : level;
+        if (inner instanceof LevelReader reader) {
+            reach.sections(reader, found);
+        } else {
+            reach.cells(level, found);
+        }
+        marks.addAll(found);
+    }
+
+    /** The perk's box round a slice, in the slice's own terms. */
+    private record Reach(BlockPos origin, Direction facing, int ahead, int up, int down, int spread) {
+        private Direction side() {
+            return facing.getClockWise();
+        }
+
+        /** The mark of a find at {@code pos}, or nothing when it lies outside the box. */
+        private Optional<Mark> markOf(BlockPos pos) {
+            BlockPos d = pos.subtract(origin);
+            int along = d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ();
+            int beside = d.getX() * side().getStepX() + d.getZ() * side().getStepZ();
+            boolean inside =
+                    Math.abs(along) <= ahead && Math.abs(beside) <= spread && d.getY() <= up && d.getY() >= -down;
+            return inside ? Optional.of(new Mark(along, d.getY(), MarkKind.FIND)) : Optional.empty();
+        }
+
+        void cells(BlockGetter level, Set<Mark> found) {
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int dy = up; dy >= -down; dy--) {
+                for (int along = -ahead; along <= ahead; along++) {
+                    for (int beside = -spread; beside <= spread; beside++) {
+                        pos.set(origin).move(facing, along).move(side(), beside).move(Direction.UP, dy);
+                        if (level.getBlockState(pos).is(FindRegistry.FINDS)) {
+                            markOf(pos).ifPresent(found::add);
+                        }
+                    }
+                }
+            }
+        }
+
+        void sections(LevelReader level, Set<Mark> found) {
+            BlockPos a =
+                    origin.relative(facing, -ahead).relative(side(), -spread).below(down);
+            BlockPos b = origin.relative(facing, ahead).relative(side(), spread).above(up);
+            int minX = Math.min(a.getX(), b.getX());
+            int maxX = Math.max(a.getX(), b.getX());
+            int minZ = Math.min(a.getZ(), b.getZ());
+            int maxZ = Math.max(a.getZ(), b.getZ());
+            int minY = Math.max(a.getY(), level.getMinY());
+            int maxY = Math.min(b.getY(), level.getMaxY());
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+                for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                    ChunkAccess chunk = level.getChunk(cx, cz, ChunkStatus.FULL, false);
+                    if (chunk == null) {
+                        continue;
+                    }
+                    for (int sy = minY >> 4; sy <= maxY >> 4; sy++) {
+                        LevelChunkSection section = chunk.getSection(chunk.getSectionIndexFromSectionY(sy));
+                        if (section.hasOnlyAir() || !section.maybeHas(state -> state.is(FindRegistry.FINDS))) {
+                            continue;
+                        }
+                        for (int y = Math.max(minY, sy << 4); y <= Math.min(maxY, (sy << 4) + 15); y++) {
+                            for (int x = Math.max(minX, cx << 4); x <= Math.min(maxX, (cx << 4) + 15); x++) {
+                                for (int z = Math.max(minZ, cz << 4); z <= Math.min(maxZ, (cz << 4) + 15); z++) {
+                                    if (section.getBlockState(x & 15, y & 15, z & 15)
+                                            .is(FindRegistry.FINDS)) {
+                                        markOf(pos.set(x, y, z)).ifPresent(found::add);
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -292,9 +364,9 @@ public final class ScanSlice {
     }
 
     /**
-     * The block state in a cell, whatever the cell reads as: the client draws a rock or ore cell with this state's own
-     * texture (an ore in green shale draws green shale). For a lava cell it is the lava, or air for lava only beside
-     * the plane, and for water or a plant on a scanner that reads them as open space it is that block.
+     * The block state in a cell, whatever the cell reads as: the client draws a rock or ore cell with this state's own texture (an ore in green shale
+     * draws green shale). For a lava cell it is
+     * the lava, or air for lava only beside the plane, and for water or a plant on a scanner that reads them as open space it is that block.
      */
     public BlockState state(int ahead, int up) {
         if (!area.contains(ahead, up)) {
@@ -339,9 +411,9 @@ public final class ScanSlice {
     }
 
     /**
-     * {@link Cell#LAVA} when the block at {@code pos} is lava, {@link Cell#LAVA_NEAR} when only a block within {@link
-     * ScannerTuning#lavaSpread(Chassis)} blocks either side of the plane at that spot is, and null for neither. The
-     * pod's bore is wider than the one-block plane, and lava beside the plane is lava the pod can touch.
+     * {@link Cell#LAVA} when the block at {@code pos} is lava, {@link Cell#LAVA_NEAR} when only a block within {@link ScannerTuning#lavaSpread(Chassis)}
+     * blocks either side of the plane at that spot is, and null for neither. The pod's bore is wider than the one-block plane, and lava beside
+     * the plane is lava the pod can touch.
      */
     private static @Nullable Cell lavaReading(BlockGetter level, BlockPos pos, Direction facing, int lavaSpread) {
         if (level.getFluidState(pos).is(FluidTags.LAVA)) {
@@ -368,9 +440,8 @@ public final class ScanSlice {
         Cell CAVE_GLINT = new FindGlint(true);
 
         /**
-         * Anything without a collision shape, and any fluid: air, water, plants, and lava on a scanner below {@link
-         * ScannerTuning#lavaTier()}. Water reads as open space at every tier: there is no water hazard
-         * (docs/BLOCKERS.md).
+         * Anything without a collision shape, and any fluid: air, water, plants, and lava on a scanner below {@link ScannerTuning#lavaTier()}.
+         * Water reads as open space at every tier: there is no water hazard (docs/BLOCKERS.md).
          */
         record Air() implements Cell {}
 

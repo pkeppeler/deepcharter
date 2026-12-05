@@ -156,10 +156,10 @@ public record UpgradeTuning(
     }
 
     /**
-     * The prices are the original's dollars times 1/4 (SPEC section 4: "scaled to fit"). A stock Mole's early run in
-     * layer 1 nets about $115 and one in layer 2, with tier 2 parts, about $400 (EconomyAffordabilityTest), so a tier 1
-     * part is two runs away and each tier up costs about the 2.5 to 5 times the one below that the original's ladder
-     * has. The tiers beyond what layers 1 and 2 pay for keep that ladder, and are for the M3 play-test to tune.
+     * The prices are the original's dollars times 1/4 (SPEC section 4: "scaled to fit"). A stock Mole's early run in layer 1
+     * nets about $115 and one in layer 2, with tier 2 parts, about $400 (EconomyAffordabilityTest), so a tier 1 part is two runs
+     * away and each tier up costs about the 2.5 to 5 times the one below that the original's ladder has. The tiers beyond
+     * what layers 1 and 2 pay for keep that ladder, and are for the M3 play-test to tune.
      */
     private static Map<ComponentTrack, Tiers> defaultTracks() {
         Map<ComponentTrack, Tiers> tracks = new EnumMap<>(ComponentTrack.class);

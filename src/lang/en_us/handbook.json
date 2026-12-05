@@ -75,7 +75,6 @@
   "deepcharter.handbook.chapter.deepcharter.staying_safe.text.5": "Near the floor of every layer something gets on the line. First the scanner fills with noise. Then your gauges flicker, jump to numbers that are not true and go dark, the lower you go, and in the last slabs the whole display is gone. The hull lamp and the burning lamp never lie, and the hull alarm keeps sounding, so watch them and fly by feel. A console pushes the trouble back toward the floor: craft the first, buy the better ones at the upgrade terminal. The best one shuts it out.",
   "deepcharter.handbook.chapter.deepcharter.staying_safe.text.6": "The Claim gets harder the deeper you go, and so does the rock. A good pick digs the Topsoil Claims as fast as anywhere topside. Below them the rock hardens: every few dozen feet it takes twice as long by hand, and no enchantment helps. By the Old Workings no pick bites at all. That is what a pod's drill is for. Hands that must dig deeper can buy a hand drill or a rock drill at the repair station, at Company prices: neither slows with depth, and neither cuts crust or Densestone.",
   "deepcharter.handbook.chapter.deepcharter.staying_safe.text.7": "An outpost hall is only as safe as its shell. Air that runs on into the deep, a cave, a long tunnel or the shaft over the kit's hatch, is open to whatever lives down there, and anything facing it is exposed. Leave the hatch open and a barrel in the hall can be emptied while you are away. Close the hatch and every other gap, keep the lamps lit, and the pump reads SEALED AND QUIET. Deeper down, line the shell with rated blocks: what you put inside then reads SHELTERED.",
-  "deepcharter.handbook.chapter.deepcharter.staying_safe.text.8": "Deeper down, some things hunt by sound. A ping shows the navigator what is near, but everything that listens hears it too. A passive listener, sold at the upgrade terminal for a pod with a navigator's seat, hears what moves fast near the pod and makes no sound of its own: the navigator's scope marks each one. A Drifter, which a ping takes for empty cave, is heard as it drifts in. Stop drilling, and it may drift past.",
   "deepcharter.handbook.chapter.deepcharter.staying_safe.title": "Staying Safe on the Claim",
   "deepcharter.handbook.chapter.deepcharter.welcome.margin": "Every terminal in town went dark tonight except the contract terminal. Think about that. —R.",
   "deepcharter.handbook.chapter.deepcharter.welcome.text.1": "Prosperity has been a little quiet lately, so you'll start the way our founders did: by signing on. Found a charter at the contract terminal, or apply to join one, and your crew's progress is filed together. Then make do with what the founders left behind. Pry open the Company salvage crates scattered over the plains beyond the colony for wood, cloth and scrap, and cut the pale stalks that grow in the craters where a tree would. Make yourself some tools, melt the scrap down for iron, and keep everything you craft. Nothing builds character like a fresh start!",
@@ -399,7 +398,6 @@
   "deepcharter.spec.item.part_hull": "A hull part. More points of hull to lose.",
   "deepcharter.spec.item.part_lights": "A lights part. Because it is dark down there.",
   "deepcharter.spec.item.part_liner": "A liner part. Lines the bore against lava, ring by ring.",
-  "deepcharter.spec.item.part_listener": "A passive listener part: the navigator hears fast movers. No ping.",
   "deepcharter.spec.item.part_locator": "A wreck locator part. Points to the nearest wreck, and how deep.",
   "deepcharter.spec.item.part_radiator": "A radiator part. Cuts heat damage; lower is better.",
   "deepcharter.spec.item.part_scanner": "A scanner part. Shows what the rock is hiding.",
@@ -510,7 +508,6 @@
   "deepcharter.spec.value.hull": "%s HP",
   "deepcharter.spec.value.lights": "LIGHT LEVEL %s",
   "deepcharter.spec.value.liner": "RING / %s SLABS",
-  "deepcharter.spec.value.listener": "HEARS %s M",
   "deepcharter.spec.value.locator": "FINDS %s M",
   "deepcharter.spec.value.radiator": "HEAT %s%%",
   "deepcharter.spec.value.scanner": "%s DOWN",
@@ -527,5 +524,8 @@
   "key.deepcharter.catalogue.spec_sheet": "Open the hovered item's spec sheet",
   "key.deepcharter.catalogue.toggle": "Show or hide the parts catalogue",
   "key.deepcharter.catalogue.uses": "Show what the hovered item is used in",
-  "key.deepcharter.handbook": "Open the Employee Handbook"
+  "key.deepcharter.handbook": "Open the Employee Handbook",
+  "deepcharter.spec.item.part_listener": "A passive listener part: the navigator hears fast movers. No ping.",
+  "deepcharter.spec.value.listener": "HEARS %s M",
+  "deepcharter.handbook.chapter.deepcharter.staying_safe.text.8": "Deeper down, some things hunt by sound. A ping shows the navigator what is near, but everything that listens hears it too. A passive listener, sold at the upgrade terminal for a pod with a navigator's seat, hears what moves fast near the pod and makes no sound of its own: the navigator's scope marks each one. A Drifter, which a ping takes for empty cave, is heard as it drifts in. Stop drilling, and it may drift past."
 }

@@ -15,8 +15,10 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
@@ -48,8 +50,14 @@ public final class FirstColonyVault {
 
     private FirstColonyVault() {}
 
+    /** How often, in ticks, an unbuilt vault whose chunk is loaded already is built. */
+    private static final int BUILD_TICKS = 20;
+    /** How many places a vault tries before it takes a chunk another charter's vault holds. */
+    private static final int TRIES = 64;
+
     static void init() {
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, newlyGenerated) -> onChunkLoad(level, chunk));
+        ServerTickEvents.END_SERVER_TICK.register(FirstColonyVault::tick);
     }
 
     /**
@@ -68,16 +76,27 @@ public final class FirstColonyVault {
         return Optional.ofNullable(server.getLevel(LayerChain.dimension(2)));
     }
 
-    /** Makes {@code charter}'s vault, from the colony's centre. Logs and does nothing where there is no layer 2. */
+    /**
+     * Makes {@code charter}'s vault, from the colony's centre: its place is chosen and saved now, in a chunk no other
+     * charter's vault holds; its room is built when its chunk loads, or on the next {@link #BUILD_TICKS} tick if it is
+     * loaded already. Logs and records nothing where there is no layer 2, so a later use of the whole plinth heals it.
+     */
     static void make(MinecraftServer server, CharterId charter) {
         Optional<ServerLevel> level = campaignLevel(server);
+        Optional<FindSetData> data = FindSets.readable(server);
         BlockPos near = Colony.placed(server)
                 .map(ColonySite.Placed::center)
                 .orElseGet(() -> server.overworld().getRespawnData().pos());
-        Optional<BlockPos> door = level.flatMap(found -> doorFor(found, near, found.getRandom()));
-        if (level.isEmpty() || door.isEmpty()) {
+        Optional<BlockPos> door = level.flatMap(found -> doorFor(
+                found,
+                near,
+                found.getRandom(),
+                data.map(FindSetData::vaultChunks).orElse(Set.of())));
+        if (level.isEmpty() || door.isEmpty() || data.isEmpty()) {
             DeepCharter.LOGGER.error(
-                    "Charter {} completed the layer 2 find set, but this world has no layer 2 for its vault", charter);
+                    "Charter {} completed the layer 2 find set, but its vault could not be placed (no layer 2, or "
+                            + "unreadable sets): a use of the whole plinth tries again",
+                    charter);
             return;
         }
         place(level.get(), charter, door.get());
@@ -85,10 +104,23 @@ public final class FirstColonyVault {
 
     /**
      * Where a vault for a colony at {@code near} goes in {@code level}: a chunk {@code vaultMinDistance} to {@code
-     * vaultMaxDistance} blocks across from it, at a random bearing, its door at the chunk's middle and halfway up layer
-     * 2. Empty when the level has no layer 2.
+     * vaultMaxDistance} blocks across from it, at a random bearing, that is not in {@code taken} (other charters'
+     * vaults), its door at the chunk's middle and halfway up layer 2. Empty when the level has no layer 2, or when
+     * {@link #TRIES} places are all taken.
      */
-    public static Optional<BlockPos> doorFor(ServerLevel level, BlockPos near, RandomSource random) {
+    public static Optional<BlockPos> doorFor(
+            ServerLevel level, BlockPos near, RandomSource random, Set<ChunkPos> taken) {
+        for (int i = 0; i < TRIES; i++) {
+            Optional<BlockPos> door = doorFor(level, near, random);
+            if (door.isEmpty() || !taken.contains(ChunkPos.containing(door.get()))) {
+                return door;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** One random place for a vault, as {@link #doorFor(ServerLevel, BlockPos, RandomSource, Set)} tries. */
+    private static Optional<BlockPos> doorFor(ServerLevel level, BlockPos near, RandomSource random) {
         Optional<LayerChain.Band> band = LayerChain.campaignLayersIn(level).stream()
                 .filter(layer -> layer.layer() == 2)
                 .findFirst();
@@ -108,15 +140,43 @@ public final class FirstColonyVault {
         return Optional.of(new BlockPos(chunk.getMiddleBlockX(), y, chunk.getMiddleBlockZ()));
     }
 
-    /** Records {@code charter}'s vault at {@code door} in {@code level}, and builds it now if its chunk is loaded. */
+    /**
+     * Records {@code charter}'s vault at {@code door} in {@code level}, unbuilt: its room is built when its chunk
+     * loads, or by the next {@link #BUILD_TICKS} tick if it is loaded already. Does nothing while the sets cannot be
+     * read.
+     */
     public static void place(ServerLevel level, CharterId charter, BlockPos door) {
-        FindSets.readable(level.getServer()).ifPresent(data -> {
-            data.setVault(charter, new FindSetData.Vault(FindSetData.at(level.dimension(), door), false, false));
-            LevelChunk chunk = level.getChunkSource().getChunkNow(door.getX() >> 4, door.getZ() >> 4);
-            if (chunk != null) {
-                build(level, chunk, charter, data);
+        FindSets.readable(level.getServer())
+                .ifPresent(data -> data.setVault(
+                        charter, new FindSetData.Vault(FindSetData.at(level.dimension(), door), false, false)));
+    }
+
+    /** Builds each unbuilt vault whose chunk is loaded already: one made beside a player does not wait for a reload. */
+    private static void tick(MinecraftServer server) {
+        if (server.getTickCount() % BUILD_TICKS != 0) {
+            return;
+        }
+        Optional<FindSetData> data = FindSets.readable(server);
+        if (data.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<CharterId, FindSetData.Vault> entry :
+                data.get().unbuiltVaults().entrySet()) {
+            GlobalPos pos = entry.getValue().pos();
+            try {
+                ServerLevel level = server.getLevel(pos.dimension());
+                if (level == null) {
+                    continue;
+                }
+                LevelChunk chunk = level.getChunkSource()
+                        .getChunkNow(pos.pos().getX() >> 4, pos.pos().getZ() >> 4);
+                if (chunk != null) {
+                    build(level, chunk, entry.getKey(), data.get());
+                }
+            } catch (RuntimeException e) {
+                DeepCharter.LOGGER.error("Could not build charter {}'s vault at {}", entry.getKey(), pos, e);
             }
-        });
+        }
     }
 
     private static void onChunkLoad(ServerLevel level, LevelChunk chunk) {

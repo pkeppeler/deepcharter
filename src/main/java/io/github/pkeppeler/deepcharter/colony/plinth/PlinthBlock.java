@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.colony.plinth;
 
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
+import io.github.pkeppeler.deepcharter.pod.DrillProof;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -32,11 +33,11 @@ import org.jspecify.annotations.Nullable;
  * it as they arrive. It places only on the colony's pad ({@link FindSets#placeRefusal}). Used with a find, it takes the
  * find for good ({@link FindSets#place}); used with an empty hand, it says how far its set has come, and a completed
  * set's plinth hands out what its set pays that a plinth can hand ({@link FindSets#use}). A plinth with a find on it
- * cannot be broken ({@link FindSets#mayBreak}); an empty one comes away as an item.
+ * cannot be broken, by hand or by a pod's drill ({@link FindSets#mayBreak}); an empty one comes away as an item.
  *
  * <p>The block draws only the stone base and its plaque; the build on top is the block entity's renderer's.
  */
-public final class PlinthBlock extends BaseEntityBlock {
+public final class PlinthBlock extends BaseEntityBlock implements DrillProof {
     /** The stone base, a full block, so the build stands on top of it. */
     private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 16, 16);
     /** How often a plinth checks its finds against the saved record, in ticks. */
@@ -74,6 +75,12 @@ public final class PlinthBlock extends BaseEntityBlock {
         if (placer instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof PlinthBlockEntity plinth) {
             FindSets.claim(player, plinth);
         }
+    }
+
+    /** A pod's drill leaves a plinth with a find on it, as a hand must. */
+    @Override
+    public boolean drillProof(BlockGetter level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof PlinthBlockEntity plinth && !FindSets.mayBreak(plinth);
     }
 
     @Override

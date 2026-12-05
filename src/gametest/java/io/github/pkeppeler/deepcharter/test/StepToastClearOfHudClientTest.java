@@ -68,13 +68,12 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for #1030: a handbook step popup never covers the HUD. With the cockpit up in a pod, the popup is on
- * screen and its rectangle is clear of the ribbon, the hull and alert lamps, every gauge, the scanner and its bezel and
- * the readout plate; where it has no clear place it says so and none exists. The same holds on the GUI sizes the
- * cockpit has (320 x 240, the smallest the game allows, 427 x 240, the default window's, and bigger), on a GUI too
- * small for the cockpit, where the plain pod readout, scanner panel and altimeter are the HUD, with a transmission on
- * screen, and on foot. The HUD's rectangles are worked out here from the theme and the HUD's own public figures, not
- * read from {@link HudKeepClear}, which the popup places itself by.
+ * Client GameTest for #1030: a handbook step popup never covers the HUD. With the cockpit up in a pod, the popup is on screen and its
+ * rectangle is clear of the ribbon, the hull and alert lamps, every gauge, the scanner and its bezel and the readout plate; where it
+ * has no clear place it says so and none exists. The same holds on the GUI sizes the cockpit has (320 x 240, the smallest the game
+ * allows, 427 x 240, the default window's, and bigger), on a GUI too small for the cockpit, where the plain pod readout, scanner panel
+ * and altimeter are the HUD, with a transmission on screen, and on foot. The HUD's rectangles are worked out here from the theme and
+ * the HUD's own public figures, not read from {@link HudKeepClear}, which the popup places itself by.
  */
 public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     private static final int FEET_Y = TestLayers.worldY(1, 150);
@@ -173,11 +172,10 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The popup the toast manager really draws, at the window's own GUI. It is drawn where {@link StepToast#placement}
-     * says (the text the manager draws is inside that box, read through a recorder, not taken from the toast's own
-     * figures); that box is where {@link StepToast#place} puts it; none of the HUD, as worked out here from the theme,
-     * is under it; and none of the text the real HUD layers draw is. {@code step} is its text and {@code cockpit} says
-     * whether the cockpit is up.
+     * The popup the toast manager really draws, at the window's own GUI. It is drawn where {@link StepToast#placement} says (the text
+     * the manager draws is inside that box, read through a recorder, not taken from the toast's own figures); that box is where
+     * {@link StepToast#place} puts it; none of the HUD, as worked out here from the theme, is under it; and none of the text the real
+     * HUD layers draw is. {@code step} is its text and {@code cockpit} says whether the cockpit is up.
      */
     static void expectTheSlipIsDrawnWhereItIsPlacedAndCoversNoHud(
             ClientGameTestContext context, String step, String when, boolean cockpit) {
@@ -250,8 +248,8 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The text the toast manager draws for the probe alone. Other toasts (the campaign's step popups) draw too, and are
-     * not the probe's: the probe's text is its step's words, and its heading, which is whatever else lands on its box.
+     * The text the toast manager draws for the probe alone. Other toasts (the campaign's step popups) draw too, and are not the probe's:
+     * the probe's text is its step's words, and its heading, which is whatever else lands on its box.
      */
     private static List<Drawn> probeText(Minecraft client, Box slip) {
         return DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics)).stream()
@@ -325,9 +323,9 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The popup of {@code step} on {@code gui}: where {@link StepToast#place} puts it against the HUD's own rectangles,
-     * and that it is clear of {@code hud}, worked out here. Where it finds no place, that every place in the left and
-     * in the right column is under some part of the HUD. {@code placed} says it must find one.
+     * The popup of {@code step} on {@code gui}: where {@link StepToast#place} puts it against the HUD's own rectangles, and that it is
+     * clear of {@code hud}, worked out here. Where it finds no place, that every place in the left and in the right column is under some
+     * part of the HUD. {@code placed} says it must find one.
      */
     static void requireClearOrNowhere(Minecraft client, int[] gui, String step, Map<String, Box> hud, boolean placed) {
         StepToast toast = StepToast.of(Component.literal(step));
@@ -358,8 +356,8 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The text the mod's HUD parts draw now, each part's own draw method run into a recorder: what a player reads,
-     * wherever the part puts it. The block readout and the transmission draw only while they are up.
+     * The text the mod's HUD parts draw now, each part's own draw method run into a recorder: what a player reads, wherever the part puts it.
+     * The block readout and the transmission draw only while they are up.
      */
     private static List<Drawn> hudText(Minecraft client) {
         DeltaTracker tracker = client.getDeltaTracker();
@@ -380,8 +378,8 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The vanilla toast slot, top right, is where the popup was, and on a GUI as narrow as the ribbon (the default
-     * window's or under) it covers the lamps: the checks here would see that, so they can fail.
+     * The vanilla toast slot, top right, is where the popup was, and on a GUI as narrow as the ribbon (the default window's or under) it
+     * covers the lamps: the checks here would see that, so they can fail.
      */
     private static void requireTheOldSlotWasWrong(int guiWidth, Map<String, Box> hud) {
         StepToast toast = StepToast.of(Component.literal(SHORT_STEP));
@@ -393,12 +391,11 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Every part of the HUD that is up for the local player on a GUI {@code width} x {@code height}, from the theme and
-     * the HUD's public figures: in the cockpit the ribbon, each gauge, the lamps, the scanner window and bezel, the
-     * readout plate and vanilla's hotbar; without it the plain pod readout and scanner panel; the altimeter, the
-     * account line and a transmission wherever they are drawn. The navigator's sonar scope is the one part read from
-     * {@link HudKeepClear}: its layout is private to the HUD, so {@link StepToastClearOfSonarClientTest} checks that
-     * rectangle against what the scope draws.
+     * Every part of the HUD that is up for the local player on a GUI {@code width} x {@code height}, from the theme and the HUD's
+     * public figures: in the cockpit the ribbon, each gauge, the lamps, the scanner window and bezel, the readout plate and vanilla's hotbar; without
+     * it the plain pod readout and scanner panel; the altimeter, the account line and a transmission wherever they are drawn. The
+     * navigator's sonar scope is the one part read from {@link HudKeepClear}: its layout is private to the HUD, so
+     * {@link StepToastClearOfSonarClientTest} checks that rectangle against what the scope draws.
      */
     static Map<String, Box> critical(Minecraft client, int width, int height) {
         Map<String, Box> hud = new LinkedHashMap<>();

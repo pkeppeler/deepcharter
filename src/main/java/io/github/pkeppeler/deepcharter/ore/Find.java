@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.ore;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -47,7 +48,7 @@ public enum Find {
     }
 
     /** The find named {@code id} ({@link #id}), if there is one. */
-    public static java.util.Optional<Find> byId(String id) {
+    public static Optional<Find> byId(String id) {
         return Arrays.stream(values()).filter(find -> find.name.equals(id)).findFirst();
     }
 

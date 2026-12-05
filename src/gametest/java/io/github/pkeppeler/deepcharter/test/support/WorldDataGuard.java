@@ -34,11 +34,10 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * Fails the server GameTest run when a test leaves the world's saved data swapped across a tick boundary.
  *
  * <p>GameTests in a batch interleave only between ticks. A test that swaps a world-global record
- * ({@code WorldData.with(server, TYPE, fresh, body)}) and puts the world's back in a {@code finally} on the same tick,
- * with no wait in between, is invisible to every other test. A swap that outlives its tick is seen by the tests that
- * run in it, and makes the suite depend on the order. No test needs one: a test that must change a record over many
- * ticks sets it from a tick listener that restores it in the same tick (see the poll test in {@code
- * HandbookChaptersOneToFiveTest}).
+ * ({@code WorldData.with(server, TYPE, fresh, body)}) and puts the world's back in a {@code finally} on the same tick, with no wait in
+ * between, is invisible to every other test. A swap that outlives its tick is seen by the tests that run in it, and makes the
+ * suite depend on the order. No test needs one: a test that must change a record over many ticks sets it from a tick listener
+ * that restores it in the same tick (see the poll test in {@code HandbookChaptersOneToFiveTest}).
  *
  * <p>At the start of every tick this compares each record with the one the previous tick started with. Only the dedicated GameTest
  * server is watched: the client suite's integrated server is not.

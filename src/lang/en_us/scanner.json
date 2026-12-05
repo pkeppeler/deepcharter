@@ -1,5 +1,8 @@
 {
   "deepcharter.scanner.heard": "%s %s M",
+  "deepcharter.scanner.heard_kind.drifter": "DRIFTER",
+  "deepcharter.scanner.heard_kind.lampless_figure": "FIGURE",
+  "deepcharter.scanner.heard_kind.tally": "TALLY",
   "deepcharter.scanner.survey_slip.full": "Your scanner holds %s marks. Dig one, then read this. Kept.",
   "deepcharter.scanner.survey_slip.left": "%s M left",
   "deepcharter.scanner.survey_slip.marked": "Survey slip: %s. %s. Your scanner shows it until it is dug.",

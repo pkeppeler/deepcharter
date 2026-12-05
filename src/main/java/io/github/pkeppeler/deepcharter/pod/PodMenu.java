@@ -302,7 +302,7 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /** Strongbox slot {@code index} (#1878), counted from the left. */
-    public RuleSlot strongboxSlot(int index) {
+    public RuleSlot strongboxSlot(int index) { // test-seam: the tests click the slots the screen draws from slots
         return strongboxSlots[index];
     }
 
@@ -605,7 +605,9 @@ public final class PodMenu extends SlottedMenu {
         if (isHold(slot) && PartUnits.trackOf(stack).isPresent()) {
             return false;
         }
-        if (isStrongbox(slot) && (!strongboxShown() || PartUnits.trackOf(stack).isPresent())) {
+        if (isStrongbox(slot)) {
+            // The locked slots take only what a click puts in them: a shift-click from the pack never falls through
+            // to them when the hold is full.
             return false;
         }
         return super.routes(slot, stack);
@@ -642,7 +644,8 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /**
-     * Q on a hold stack dumps one of it under the pod ({@link PodDump}), Ctrl+Q the whole stack, as vanilla drops
+     * Q on a hold or strongbox stack dumps one of it under the pod ({@link PodDump}), Ctrl+Q the whole stack, as
+     * vanilla drops
      * them, but never into the world at the player. The client takes it from the slot at once; the server drops it,
      * checking {@link #stillValid} again though the click packet already has.
      */
@@ -652,7 +655,7 @@ public final class PodMenu extends SlottedMenu {
                 && index >= 0
                 && index < slots.size()
                 && slots.get(index) instanceof RuleSlot slot
-                && isHold(slot)
+                && (isHold(slot) || isStrongbox(slot))
                 && slot.isActive()
                 && slot.hasItem()
                 && getCarried().isEmpty()) {
@@ -668,7 +671,14 @@ public final class PodMenu extends SlottedMenu {
             return;
         }
         PodEntity own = server.get().pod();
-        if (stillValid(player) && !own.isRemoved() && own.cargo().isReadable()) {
+        if (!stillValid(player) || own.isRemoved()) {
+            return;
+        }
+        if (isStrongbox(slot)) {
+            if (PodStrongbox.readable(own).isPresent()) {
+                PodDump.dumpStrongboxSlot(own, slot.getContainerSlot(), count);
+            }
+        } else if (own.cargo().isReadable()) {
             PodDump.dumpSlot(own, holdIndex(slot.getContainerSlot()), count);
         }
     }
@@ -740,7 +750,8 @@ public final class PodMenu extends SlottedMenu {
                             * PodStats.of(pod).tankLitres()
                             * 10f);
                 case TANK_TENTHS -> Math.round(PodStats.of(pod).tankLitres() * 10f);
-                case MASS_TENTHS -> OreEncumbrance.tenths(pod.cargoMass());
+                // The strongbox's locked slots weigh as the hold does (#1878), so the readout counts both.
+                case MASS_TENTHS -> OreEncumbrance.tenths(pod.cargoMass() + PodStrongbox.mass(pod));
                 case SPOIL ->
                     PodLining.readable(pod).map(PodLining.State::spoil).orElse(0);
                 case BRICKS ->

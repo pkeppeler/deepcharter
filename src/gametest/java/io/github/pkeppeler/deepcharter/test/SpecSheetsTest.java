@@ -76,9 +76,9 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #848, the spec sheet: what each sheet is built from, and when a player is shown one. A craft
- * goes through the real inventory menu and its result slot, a buy through the repair station's own terminal action, so
- * the events and the tick that read them are the real ones.
+ * Server GameTests for #848, the spec sheet: what each sheet is built from, and when a player is shown one. A craft goes through the
+ * real inventory menu and its result slot, a buy through the repair station's own terminal action, so the events and the tick that
+ * read them are the real ones.
  */
 public class SpecSheetsTest {
     /** Ticks to let the tick that reads the crafted count, and the mock that records what the server sent, run. */
@@ -236,9 +236,8 @@ public class SpecSheetsTest {
     private record Terminal(MockPlayer buyer, ServerPlayer player, BlockPos pos, CharterId charter) {}
 
     /**
-     * Repairs every terminal of the world (swapped for this tick only), puts a terminal of {@code type} down, and runs
-     * {@code body} with a player of a funded charter standing beside it. Everything is inside the test's first tick, as
-     * a swapped record must be.
+     * Repairs every terminal of the world (swapped for this tick only), puts a terminal of {@code type} down, and runs {@code body} with
+     * a player of a funded charter standing beside it. Everything is inside the test's first tick, as a swapped record must be.
      */
     private static MockPlayer atTerminal(
             GameTestHelper helper, TerminalType type, String name, Consumer<Terminal> body) {
@@ -624,10 +623,9 @@ public class SpecSheetsTest {
     }
 
     /**
-     * The gate for the class of mistake where a sheet prints a table's raw number and not what gameplay does with it:
-     * for every track and every tier a Prospector takes, a part is fitted to a real pod and the sheet's figure must be
-     * what the pod then has or does. The tiers above the Prospector's cap cannot be fitted to any pod, so they are not
-     * checked here.
+     * The gate for the class of mistake where a sheet prints a table's raw number and not what gameplay does with it: for every track and
+     * every tier a Prospector takes, a part is fitted to a real pod and the sheet's figure must be what the pod then has or does. The
+     * tiers above the Prospector's cap cannot be fitted to any pod, so they are not checked here.
      */
     @GameTest
     public void everyTracksSheetFigureIsWhatAPodWithThatPartHas(GameTestHelper helper) {

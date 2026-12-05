@@ -3,9 +3,11 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -13,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
@@ -90,6 +93,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
             movesDirtThroughTheHold(context, singleplayer, screen, pod);
             feedsCoal(context, screen);
             showsTheRack(context, screen);
+            weighsTheStrongbox(context, singleplayer, screen);
             movesThroughTheOffhand(context, singleplayer, screen);
             context.takeScreenshot("pod-screen-client");
 
@@ -135,6 +139,31 @@ public class PodScreenClientTest implements FabricClientGameTest {
 
     private static PodEntity pod(MinecraftServer server) {
         return TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+    }
+
+    /**
+     * #1878: a fitted strongbox's row of four shows, and a goldium put in it adds its mass to the MASS readout, as it
+     * adds to what the pod lifts.
+     */
+    private static void weighsTheStrongbox(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen) {
+        int before = context.computeOnClient(client -> screen.getMenu().massTenths());
+        ItemStack goldium = OreRegistry.stack(OreType.GOLDIUM);
+        int added = OreEncumbrance.tenths(OreEncumbrance.massOf(goldium));
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = pod(server);
+            CharterId charter = PodComponents.registration(pod).orElseThrow().owner();
+            PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.STRONGBOX, 1, charter));
+            pod.setAttached(PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(0, goldium)));
+        });
+        ClientWait.until(
+                context,
+                "the strongbox's goldium in its row and in the mass",
+                client -> screen.getMenu().strongboxShown()
+                        && screen.getMenu().strongboxSlot(0).getItem().is(OreRegistry.item(OreType.GOLDIUM))
+                        && screen.getMenu().massTenths() == before + added,
+                client -> "strongbox " + screen.getMenu().strongboxSlot(0).getItem() + ", mass "
+                        + screen.getMenu().massTenths() + ", expected " + (before + added));
     }
 
     private static void fitsAUnit(

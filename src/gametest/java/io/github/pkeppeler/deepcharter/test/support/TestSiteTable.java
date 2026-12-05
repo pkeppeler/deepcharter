@@ -402,6 +402,7 @@ final class TestSiteTable {
         row("PodDrillTest", 1, 3635, 3646, 64, 5, 2995, 3005);
         row("PodDrillTest", 1, 4019, 4030, 64, 3, 2995, 3005);
         claim("PodDrillTest", 1, 3509, 3515, 2997, 3003);
+        claim("PodDrillTest", 1, 4275, 4286, 2995, 3005);
         claim("PodDrillTest", 2, 3509, 3515, 2997, 3003);
         claim("PodDrillTest", LAST, 3573, 3579, 2997, 3003);
         claim("PodDrillTest", LAST, 4213, 4219, 2997, 3003);
@@ -456,6 +457,7 @@ final class TestSiteTable {
         claim("PodListeningTest", 0, 9216, 9232, 10304, 10320);
         claim("PodListeningTest", 0, 9216, 9232, 10368, 10384);
         claim("PodListeningTest", 0, 9216, 9232, 10432, 10448);
+        claim("PodListeningTest", 0, 9216, 9232, 10496, 10512);
 
         row("PodSonarTest", 1, 6973, 7027, 64, 19, 6973, 7027);
         claim("PodSonarTest", 1, 8189, 8243, 6973, 7027);

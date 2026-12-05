@@ -6,6 +6,7 @@ import com.mojang.serialization.Dynamic;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -18,6 +19,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.Objects;
+import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,6 +32,8 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -248,6 +252,9 @@ public class PodAttachmentTest {
             pod[0].setPos(x, TestLayers.worldY(1, 8), z);
             one.addFreshEntity(pod[0]);
             Versioned.modifyOrThrow(pod[0], TestAttachments.EXAMPLE, example -> new Example(7));
+            // The colony strongbox (#1878) rides through a crossing as every pod attachment does.
+            pod[0].setAttached(
+                    PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(1, new ItemStack(Items.EMERALD, 2))));
             if (!mock.player().startRiding(pod[0], true, false)) {
                 throw failure(helper, "the mock could not board the pod");
             }
@@ -279,6 +286,11 @@ public class PodAttachmentTest {
                         helper,
                         "the attachment changed in the crossing, got %s",
                         arrived.getAttached(TestAttachments.EXAMPLE));
+            }
+            Optional<PodStrongbox> box = PodStrongbox.readable(arrived);
+            int kept = box.map(found -> found.slots().get(1).getCount()).orElse(0);
+            if (kept != 2) {
+                throw failure(helper, "the strongbox changed in the crossing, got %s", box);
             }
         });
     }

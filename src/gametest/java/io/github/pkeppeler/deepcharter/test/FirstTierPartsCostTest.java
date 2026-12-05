@@ -32,26 +32,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for #536 (ADR 0053, mechanics.md "Crafted first-tier parts"): what the crafted units cost a pilot,
- * and that the opening the first six make is no cheaper and no slower than the one the $200 purchases made. The hazard
- * answers (lights, hopper, brace, sounder, liner, heat shield, console) are tuned to the minutes their old prices took,
- * and take ore from the pod's cargo, which the crates do not give. What a recipe asks comes from the shipped file, what
- * a crate holds from the real loot table, and a run's money and seconds from {@link EarlyRunModel} (the expected ore of
- * a bore, so it never flakes). {@link BootstrapCost} holds the method; no world is built.
+ * Server GameTests for #536 (ADR 0053, mechanics.md "Crafted first-tier parts"): what the crafted units cost a pilot, and that the
+ * opening the first six make is no cheaper and no slower than the one the $200 purchases made. The hazard answers (lights, hopper, brace, sounder, liner,
+ * heat shield, console) are tuned to the minutes their old prices took, and take ore from the pod's cargo, which the crates do not give. What a recipe asks comes from the shipped file,
+ * what a crate holds from the real loot table, and a run's money and seconds from {@link EarlyRunModel} (the expected ore of a bore, so it
+ * never flakes). {@link BootstrapCost} holds the method; no world is built.
  *
  * <p>The yardstick is time. A purchase cost money, which a run earns at {@code net} dollars in {@code seconds}; a crafted unit costs
- * crates, a furnace and a bench, which take minutes, and ore withdrawn from the cargo, which is what a run would have
- * sold: its dollars are minutes at the run's rate. A unit is "as dear as" its old price when its minutes are the
- * minutes of the runs that earned that price. The money it saves is spent on the tiers above (a tier 2 part is still
- * $500).
+ * crates, a furnace and a bench, which take minutes, and ore withdrawn from the cargo, which is what a run would have sold: its dollars are minutes at the run's rate. A unit is "as dear as" its old price when its minutes are the minutes of the runs that earned
+ * that price. The money it saves is spent on the tiers above (a tier 2 part is still $500).
  */
 public class FirstTierPartsCostTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(FirstTierPartsCostTest.class);
 
     /**
-     * What a new pilot builds, in this order (mechanics.md): the parts that lift a layer 1 run first, by what each adds
-     * to the stock run (the tank $173 against $115, the drill $162, the bay nothing alone, but it holds what the other
-     * two bring), then the hull for the depth, the engine for the weight, and the radiator for the heat of layer 3.
+     * What a new pilot builds, in this order (mechanics.md): the parts that lift a layer 1 run first, by what each adds to the stock run (the tank $173
+     * against $115, the drill $162, the bay nothing alone, but it holds what the other two bring), then the hull for the depth, the engine for the
+     * weight, and the radiator for the heat of layer 3.
      */
     private static final List<ComponentTrack> ORDER = List.of(
             ComponentTrack.FUEL_TANK,
@@ -62,10 +59,8 @@ public class FirstTierPartsCostTest {
             ComponentTrack.RADIATOR);
 
     /**
-     * The hazard answers, by the layer of the hazard each meets first: the lights, the hopper, the brace and the
-     * console in layer 1 (the dark, the lava ladder's first rung, the crust, the signal decay at the foot of the
-     * layer), the sounder, liner and heat shield in layer 2 (gas, lava). Each was bought, before #536, with the layer's
-     * runs.
+     * The hazard answers, by the layer of the hazard each meets first: the lights, the hopper, the brace and the console in layer 1 (the dark, the lava
+     * ladder's first rung, the crust, the signal decay at the foot of the layer), the sounder, liner and heat shield in layer 2 (gas, lava). Each was bought, before #536, with the layer's runs.
      */
     private static final List<ComponentTrack> HAZARDS = List.of(
             ComponentTrack.LIGHTS,
@@ -119,9 +114,8 @@ public class FirstTierPartsCostTest {
             Set.of(OreType.IRONIUM, OreType.BRONZIUM, OreType.SILVERIUM, OreType.GOLDIUM);
 
     /**
-     * (A) What a run takes besides the bore and the climb that {@link EarlyRunModel#runSeconds} counts: the walk from
-     * the processor to the pump and to the pod, boarding, the fuel purchase and the sale. About 100 blocks of sprint at
-     * 5.6 blocks a second and a few screens; a run of any pod pays it alike.
+     * (A) What a run takes besides the bore and the climb that {@link EarlyRunModel#runSeconds} counts: the walk from the processor to the pump and to the pod,
+     * boarding, the fuel purchase and the sale. About 100 blocks of sprint at 5.6 blocks a second and a few screens; a run of any pod pays it alike.
      */
     private static final double RUN_OVERHEAD_SECONDS = 45;
 
@@ -187,11 +181,9 @@ public class FirstTierPartsCostTest {
     }
 
     /**
-     * A new pilot can reach the first dig: no unit's recipe asks for a pod part, the hangar's parts or any part of the
-     * kit. Each asks for what a crate gives (scrap melted to ingots, redstone) or, for a hazard answer, an ore, and for
-     * a block of nine ingots only where the bench makes it from them. Each fits the 3 by 3 grid. The stock Mole needs
-     * none of the units, so the order of the opening is the kit, the first run, and then the units as the crates and
-     * the ore allow.
+     * A new pilot can reach the first dig: no unit's recipe asks for a pod part, the hangar's parts or any part of the kit. Each asks for what a crate
+     * gives (scrap melted to ingots, redstone) or, for a hazard answer, an ore, and for a block of nine ingots only where the bench makes it from them. Each
+     * fits the 3 by 3 grid. The stock Mole needs none of the units, so the order of the opening is the kit, the first run, and then the units as the crates and the ore allow.
      */
     @GameTest
     public void everyUnitAsksOnlyForWhatTheYardOrTheRockGivesAndTheStockMoleNeedsNoUnit(GameTestHelper helper) {
@@ -255,10 +247,9 @@ public class FirstTierPartsCostTest {
     }
 
     /**
-     * A hazard unit's ore comes out of the pod's cargo at the processor (WITHDRAW ORE), so it is part of the haul of
-     * the zone where the hazard first bites: each ore it asks for lies in that zone, and the expected haul of the runs
-     * the unit was priced against holds it in at most {@link #MOST_RUNS_FOR_THE_ORE} runs. The runs are priced at their
-     * net, which counts that ore as sold, and a kept ore is that sale forgone.
+     * A hazard unit's ore comes out of the pod's cargo at the processor (WITHDRAW ORE), so it is part of the haul of the zone where the hazard first bites: each ore it
+     * asks for lies in that zone, and the expected haul of the runs the unit was priced against holds it in at most {@link #MOST_RUNS_FOR_THE_ORE} runs. The runs are priced
+     * at their net, which counts that ore as sold, and a kept ore is that sale forgone.
      */
     @GameTest
     public void theOreOfAHazardUnitIsInTheHaulWhereTheHazardDoes(GameTestHelper helper) {
@@ -312,10 +303,9 @@ public class FirstTierPartsCostTest {
     }
 
     /**
-     * The crafting order from a fresh start: the kit, then each of the six first units in {@link #ORDER}, then the
-     * hazard answers' metal, drawing crate after crate from the real loot table (1,500 starts). Every start gets there,
-     * and the whole set takes a share of the yard's crates that leaves the rest of the world its salvage. The hazard
-     * units take copper and redstone, which the crates give beyond the iron the rest ask for, and ore.
+     * The crafting order from a fresh start: the kit, then each of the six first units in {@link #ORDER}, then the hazard answers' metal, drawing crate after crate
+     * from the real loot table (1,500 starts). Every start gets there, and the whole set takes a share of the yard's crates that leaves the rest of the world its
+     * salvage. The hazard units take copper and redstone, which the crates give beyond the iron the rest ask for, and ore.
      */
     @GameTest(maxTicks = 200)
     public void aNewPilotCraftsTheKitAndThenEveryUnitFromOneYardsCrates(GameTestHelper helper) {
@@ -379,12 +369,11 @@ public class FirstTierPartsCostTest {
     }
 
     /**
-     * Each unit takes about the minutes its old price took to earn, at the pace of the run it was priced against; the
-     * ore in it counts at that pace, as the sales it forgoes. The first six also measure the opening, before and after.
-     * Before: a stock Mole runs layer 1 and its charter buys the six parts at their old prices as the money comes, and
-     * each run earns what the parts bought so far allow. After: the charter makes the six units from crates and fits
-     * them, and spends no money. Both are in minutes of play, the runs on one side and the crates, the furnace and the
-     * bench on the other (EarlyRunModel's (A) assumptions and BootstrapCost's).
+     * Each unit takes about the minutes its old price took to earn, at the pace of the run it was priced against; the ore in it counts at that pace, as the
+     * sales it forgoes. The first six also measure the opening, before and after. Before: a stock Mole runs layer 1 and its charter buys the six parts at their old
+     * prices as the money comes, and each run earns what the parts bought so far allow. After: the charter makes the six units from crates and fits them, and
+     * spends no money. Both are in minutes of play, the runs on one side and the crates, the furnace and the bench on the other (EarlyRunModel's (A)
+     * assumptions and BootstrapCost's).
      */
     @GameTest(maxTicks = 200)
     public void craftingTheUnitsTakesAboutTheMinutesThatEarningTheirOldPricesTook(GameTestHelper helper) {

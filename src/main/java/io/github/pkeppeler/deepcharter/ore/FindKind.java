@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import java.util.Arrays;
+import java.util.Optional;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -34,10 +36,8 @@ public enum FindKind {
     }
 
     /** The kind named {@code id} ({@link #id}), if there is one. */
-    public static java.util.Optional<FindKind> byId(String id) {
-        return java.util.Arrays.stream(values())
-                .filter(kind -> kind.name.equals(id))
-                .findFirst();
+    public static Optional<FindKind> byId(String id) {
+        return Arrays.stream(values()).filter(kind -> kind.name.equals(id)).findFirst();
     }
 
     /**
