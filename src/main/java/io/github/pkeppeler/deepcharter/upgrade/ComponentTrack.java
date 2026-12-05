@@ -88,6 +88,14 @@ public enum ComponentTrack implements StringRepresentable {
         return this == STRONGBOX || this == FOSSIL_SENSOR;
     }
 
+    /**
+     * True for a part of the navigator's, which needs a navigator seat: the passive listener (#1028) and the fossil
+     * sensor that shows what it hears (#1878).
+     */
+    public boolean navigators() {
+        return this == LISTENER || this == FOSSIL_SENSOR;
+    }
+
     /** The lowest tier the upgrade terminal sells: 2 over a crafted tier 1, else 1. */
     public int firstSoldTier() {
         return crafted() ? 2 : 1;

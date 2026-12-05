@@ -56,7 +56,7 @@ public final class PlinthBlock extends BaseEntityBlock {
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         if (context.getPlayer() instanceof ServerPlayer player
                 && FindSets.placeRefusal(player, context.getClickedPos()).isPresent()) {
-            // action-bar: deepcharter.find_set.refusal.*
+            // action-bar: deepcharter.find_set.refusal.no_charter deepcharter.find_set.refusal.colony_only
             player.sendOverlayMessage(
                     FindSets.placeRefusal(player, context.getClickedPos()).orElseThrow());
             return null;

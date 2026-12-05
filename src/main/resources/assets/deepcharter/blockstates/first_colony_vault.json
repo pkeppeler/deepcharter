@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "deepcharter:block/first_colony_vault"
+    },
+    "open=true": {
+      "model": "deepcharter:block/first_colony_vault_open"
+    }
+  }
+}

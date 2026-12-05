@@ -75,10 +75,10 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
 
     /**
      * False for a track the pod cannot take, as {@code Chassis#takes} decides: on a rescue tug every track but the fuel
-     * tank, and on a pod with no navigator seat the passive listener.
+     * tank, and on a pod with no navigator seat the navigator's parts.
      */
     public boolean takes() {
-        return tug ? track == ComponentTrack.FUEL_TANK : track != ComponentTrack.LISTENER || navigatorSeat;
+        return tug ? track == ComponentTrack.FUEL_TANK : !track.navigators() || navigatorSeat;
     }
 
     /** What the pod's tank holds against a Mole's with the same part: the tug's share (TugTuning), else 1. */
@@ -185,9 +185,11 @@ public record TrackOffer(ComponentTrack track, UpgradeView.Slot slot, int cap, b
             case FIT_FIRST ->
                 Optional.of(
                         Component.translatable("screen.deepcharter.upgrade.locked.fit_first" + wording, unitName()));
+            // A find set's reward (#1878) is no recipe's: the line says where it comes from.
             case CRAFT_ONLY ->
-                Optional.of(
-                        Component.translatable("screen.deepcharter.upgrade.locked.craft_only" + wording, unitName()));
+                Optional.of(Component.translatable(
+                        "screen.deepcharter.upgrade.locked." + (track.reward() ? "find_set" : "craft_only") + wording,
+                        unitName()));
         };
     }
 

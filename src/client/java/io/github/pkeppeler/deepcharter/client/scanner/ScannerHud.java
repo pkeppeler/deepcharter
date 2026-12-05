@@ -1,6 +1,11 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
+import io.github.pkeppeler.deepcharter.client.colony.ClientFindSets;
+import io.github.pkeppeler.deepcharter.pod.HeardContact;
+import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
@@ -130,7 +135,11 @@ public final class ScannerHud {
             ticksUntilScan--;
             return;
         }
-        slice = ScanSlice.scan(EchoedBlocks.ofTallies(client.level, pod), pod, SurveyMarks.of(client.player))
+        slice = ScanSlice.scan(
+                        EchoedBlocks.ofTallies(client.level, pod),
+                        pod,
+                        SurveyMarks.of(client.player),
+                        ClientFindSets.reach(client.level))
                 .orElse(null);
         ticksUntilScan = TUNING.rescanTicks() - 1;
     }
@@ -153,6 +162,15 @@ public final class ScannerHud {
         graphics.fill(frame.x(), frame.y(), frame.right(), frame.bottom(), look.frameColor());
         graphics.text(client.font, title(scanned), left, look.margin() + 1, look.titleColor());
         drawCells(graphics, client, scanned, ScannerMap.HUD, cell, left, top, left, top, top + area.rows() * cell);
+        drawMarks(
+                graphics,
+                client,
+                scanned,
+                cell,
+                left,
+                top,
+                new HudKeepClear.Rect(
+                        "scanner cells", left, top, area.columns() * cell, area.rows() * cell));
     }
 
     /** The ridden pod's scan, which the full view (#1507) shows too; null while there is no map. */
@@ -200,6 +218,14 @@ public final class ScannerHud {
                     windowLeft,
                     windowTop,
                     windowTop + window.height());
+            drawMarks(
+                    graphics,
+                    client,
+                    scanned,
+                    windowCellSize(window, area),
+                    windowCellLeft(graphics.guiWidth(), window, area, -area.halfWidth()),
+                    windowCellTop(graphics.guiHeight(), window, area, area.up()),
+                    new HudKeepClear.Rect("scanner window", windowLeft, windowTop, window.width(), window.height()));
         } finally {
             graphics.disableScissor();
         }
@@ -297,6 +323,73 @@ public final class ScannerHud {
             fillCell(graphics, area, cell, left, top, up, look.podColor());
         }
         ScannerRuler.draw(graphics, client, scanned, look, cell, left, top, visibleLeft, visibleTop, visibleBottom);
+    }
+
+    /**
+     * What the scanner points at (#1878), over its cells: the perk's finds and the first colony's vault ({@link
+     * ScanSlice#marks}), and on a pod with a fossil sensor what the passive listener hears, with the nearest one's kind
+     * and distance named at the bottom of {@code shown}. A mark beyond what shows is drawn at the edge of {@code
+     * shown}, so it points the way.
+     */
+    private static void drawMarks(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            ScanSlice scanned,
+            int cell,
+            int left,
+            int top,
+            HudKeepClear.Rect shown) {
+        ScannerLook.Finds look = ScannerLook.current().finds();
+        for (ScanSlice.Mark mark : scanned.marks()) {
+            int colour =
+                    switch (mark.kind()) {
+                        case FIND, NAMED_FIND -> look.glintColor();
+                        case VAULT -> look.vaultMarkColor();
+                    };
+            mark(graphics, scanned, cell, left, top, shown, mark.ahead(), mark.up(), colour);
+        }
+        if (!(client.player != null && client.player.getVehicle() instanceof PodEntity pod) || !PodListening.sensed(pod)) {
+            return;
+        }
+        List<HeardContact> heard = PodListening.heard(pod);
+        Direction facing = scanned.facing();
+        for (HeardContact contact : heard) {
+            BlockPos d = contact.pos().subtract(scanned.origin());
+            int ahead = d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ();
+            mark(graphics, scanned, cell, left, top, shown, ahead, d.getY(), look.heardMarkColor());
+        }
+        if (!heard.isEmpty()) {
+            HeardContact nearest = heard.getFirst();
+            Component line = Component.translatable(
+                    "deepcharter.scanner.heard",
+                    nearest.type().getDescription(),
+                    Math.round(nearest.distanceBlocks()));
+            graphics.text(
+                    client.font,
+                    line,
+                    shown.x() + 2,
+                    shown.y() + shown.height() - client.font.lineHeight - 1,
+                    look.heardTextColor());
+        }
+    }
+
+    /** A mark of {@code colour} at the cell ({@code ahead}, {@code up}), kept inside {@code shown}. */
+    private static void mark(
+            GuiGraphicsExtractor graphics,
+            ScanSlice scanned,
+            int cell,
+            int left,
+            int top,
+            HudKeepClear.Rect shown,
+            int ahead,
+            int up,
+            int colour) {
+        ScanArea area = scanned.area();
+        int x = Math.clamp(
+                left + (ahead + area.halfWidth()) * cell + cell / 2, shown.x() + 2, shown.right() - 3);
+        int y = Math.clamp(top + (area.up() - up) * cell + cell / 2, shown.y() + 2, shown.bottom() - 3);
+        graphics.fill(x - 1, y - 2, x + 2, y + 3, colour);
+        graphics.fill(x - 2, y - 1, x + 3, y + 2, colour);
     }
 
     private static void fillCell(

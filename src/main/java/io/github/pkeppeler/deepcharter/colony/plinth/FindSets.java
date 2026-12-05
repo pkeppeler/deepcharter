@@ -153,7 +153,9 @@ public final class FindSets {
      */
     public static void place(ServerPlayer player, PlinthBlockEntity plinth, ItemStack stack) {
         Optional<Component> refusal = placeOrRefuse(player, plinth, stack);
-        // action-bar: deepcharter.find_set.refusal.* deepcharter.find_set.placed
+        // action-bar: deepcharter.find_set.refusal.unreadable deepcharter.find_set.refusal.no_charter
+        // action-bar: deepcharter.find_set.refusal.other_charter deepcharter.find_set.refusal.other_set
+        // action-bar: deepcharter.find_set.refusal.has_it deepcharter.find_set.placed
         refusal.ifPresent(player::sendOverlayMessage);
     }
 
@@ -191,12 +193,14 @@ public final class FindSets {
         if (set.isEmpty() && standing.isPresent() && !standing.get().equals(here)) {
             if (!gone(server, standing.get())) {
                 BlockPos at = standing.get().pos();
-                return Optional.of(Component.translatable(
+                // Chat, not the action bar: a set's name and three coordinates do not fit the bar's one line.
+                player.sendSystemMessage(Component.translatable(
                         "deepcharter.find_set.refusal.one_plinth",
                         Component.translatable(kind.nameKey()),
                         at.getX(),
                         at.getY(),
                         at.getZ()));
+                return Optional.empty();
             }
             // The plinth the record names is no plinth any more (a command took it): this one carries the set on.
             data.movePlinth(id, kind, here);
@@ -282,7 +286,8 @@ public final class FindSets {
         boolean member =
                 owner.isPresent() && charter.isPresent() && charter.get().id().equals(owner.get());
         if (!member || data.isEmpty()) {
-            // action-bar: deepcharter.find_set.whole.*
+            // action-bar: deepcharter.find_set.whole.claim_tools deepcharter.find_set.whole.colony_relics
+            // action-bar: deepcharter.find_set.whole.fossils
             player.sendOverlayMessage(Component.translatable("deepcharter.find_set.whole." + kind.id()));
             return;
         }

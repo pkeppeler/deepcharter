@@ -86,6 +86,14 @@ public final class PodMenu extends SlottedMenu {
      */
     public static final int HOLD_X = 185;
 
+    /**
+     * Where the colony strongbox's locked slots sit (#1878): a row of four above the hold's right end, under the
+     * readouts, shown only while a strongbox is fitted or they still hold something.
+     */
+    public static final int STRONGBOX_X = HOLD_X + (HOLD_COLUMNS - PodStrongbox.SLOTS) * SLOT_SIZE;
+
+    public static final int STRONGBOX_Y = PARTS_Y + 2 * SLOT_SIZE;
+
     /** The offhand slot, between the inventory and the hold on the hotbar's row, as the vanilla inventory has it. */
     public static final int OFFHAND_X = 165;
 
@@ -144,6 +152,8 @@ public final class PodMenu extends SlottedMenu {
     private final Map<ComponentTrack, RuleSlot> partSlots = new EnumMap<>(ComponentTrack.class);
     private final RuleSlot fuelSlot;
     private final RuleSlot[] holdSlots = new RuleSlot[HOLD_WINDOW];
+    private final Container strongbox;
+    private final RuleSlot[] strongboxSlots = new RuleSlot[PodStrongbox.SLOTS];
     private final Slot offhandSlot;
 
     /** The client's menu. */
@@ -172,10 +182,12 @@ public final class PodMenu extends SlottedMenu {
             PodEntity own = server.get().pod();
             this.fuel = PodFuelSlot.container(own);
             this.hold = new HoldView(own);
+            this.strongbox = new StrongboxView(own);
             this.data = new ServerData(own);
         } else {
             this.fuel = new SimpleContainer(1);
             this.hold = new SimpleContainer(HOLD_WINDOW);
+            this.strongbox = new SimpleContainer(PodStrongbox.SLOTS);
             this.data = new SimpleContainerData(DATA);
         }
         addDataSlots(data);
@@ -191,6 +203,9 @@ public final class PodMenu extends SlottedMenu {
             int x = HOLD_X + i % HOLD_COLUMNS * SLOT_SIZE;
             int y = INVENTORY_Y + i / HOLD_COLUMNS * SLOT_SIZE;
             holdSlots[i] = addRuleSlot(hold, i, x, y, holdRule(i));
+        }
+        for (int i = 0; i < PodStrongbox.SLOTS; i++) {
+            strongboxSlots[i] = addRuleSlot(strongbox, i, STRONGBOX_X + i * SLOT_SIZE, STRONGBOX_Y, strongboxRule());
         }
         addPlayerInventory(inventory, INVENTORY_Y);
         this.offhandSlot = addSlot(new Slot(inventory, Inventory.SLOT_OFFHAND, OFFHAND_X, OFFHAND_Y));
@@ -284,6 +299,32 @@ public final class PodMenu extends SlottedMenu {
     // test-seam: a test clicks a hold slot by its place on the page, as the player sees it; the screen draws all slots
     public RuleSlot holdSlot(int index) {
         return holdSlots[index];
+    }
+
+    /** Strongbox slot {@code index} (#1878), counted from the left. */
+    public RuleSlot strongboxSlot(int index) {
+        return strongboxSlots[index];
+    }
+
+    /** Whether {@code slot} is one of the strongbox's locked slots (#1878). */
+    public boolean isStrongbox(Slot slot) {
+        return slot.container == strongbox;
+    }
+
+    /**
+     * Whether the strongbox's slots show: while the pod has a working strongbox, or they still hold something. The
+     * client reads the pod's synced parts and the slots' synced stacks.
+     */
+    public boolean strongboxShown() {
+        if (pod.isPresent() && PodStrongbox.fitted(pod.get())) {
+            return true;
+        }
+        for (RuleSlot slot : strongboxSlots) {
+            if (slot != null && slot.hasItem()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The hold's size: the cargo bay's slots. */
@@ -468,6 +509,31 @@ public final class PodMenu extends SlottedMenu {
                 : Optional.of(Component.translatable("deepcharter.pod.screen.refusal.not_fuel"));
     }
 
+    private SlotRule strongboxRule() {
+        return SlotRule.of(stack -> true, stack -> Component.empty())
+                .checked(stack -> strongboxRefusal())
+                .ghost(
+                        new ItemStack(PartUnits.unit(ComponentTrack.STRONGBOX)),
+                        Component.translatable("screen.deepcharter.pod.strongbox"));
+    }
+
+    /** Why the strongbox takes nothing now: no working strongbox fitted, or its state cannot be read. */
+    private Optional<Component> strongboxRefusal() {
+        if (server.isPresent()) {
+            PodEntity own = server.get().pod();
+            if (own.isRemoved()) {
+                return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.gone"));
+            }
+            if (PodStrongbox.readable(own).isEmpty()) {
+                return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.strongbox_unreadable"));
+            }
+        }
+        if (pod.isPresent() && !PodStrongbox.fitted(pod.get())) {
+            return Optional.of(Component.translatable("deepcharter.pod.screen.refusal.no_strongbox"));
+        }
+        return Optional.empty();
+    }
+
     private SlotRule holdRule(int window) {
         return SlotRule.of(stack -> true, stack -> Component.empty()).checked(stack -> holdRefusal(window));
     }
@@ -539,6 +605,9 @@ public final class PodMenu extends SlottedMenu {
         if (isHold(slot) && PartUnits.trackOf(stack).isPresent()) {
             return false;
         }
+        if (isStrongbox(slot) && (!strongboxShown() || PartUnits.trackOf(stack).isPresent())) {
+            return false;
+        }
         return super.routes(slot, stack);
     }
 
@@ -550,9 +619,12 @@ public final class PodMenu extends SlottedMenu {
                 : Optional.empty();
     }
 
-    /** A hold slot past what the hold shows is not there. */
+    /** A hold slot past what the hold shows is not there, nor is the strongbox while it does not show. */
     @Override
     protected boolean active(RuleSlot slot) {
+        if (isStrongbox(slot)) {
+            return strongboxShown();
+        }
         return !isHold(slot) || holdIndex(slot.getContainerSlot()) < shown();
     }
 
@@ -761,6 +833,79 @@ public final class PodMenu extends SlottedMenu {
         @Override
         public void clearContent() {
             throw new UnsupportedOperationException("the pod screen never empties the hold wholesale");
+        }
+    }
+
+    /**
+     * The strongbox's slots (#1878) on the server's menu, read from and written to the pod's {@link PodStrongbox}
+     * attachment on every change, so what a wreck sends home is never also in the menu. A stack it hands out is the
+     * attachment's own; a click that changes it in place (a merge) is written back by {@link #setChanged}. While the
+     * box cannot be read it shows nothing and takes nothing.
+     */
+    private static final class StrongboxView implements Container {
+        private final PodEntity owner;
+
+        StrongboxView(PodEntity owner) {
+            this.owner = owner;
+        }
+
+        private Optional<PodStrongbox> box() {
+            return owner.isRemoved() ? Optional.empty() : PodStrongbox.readable(owner);
+        }
+
+        @Override
+        public int getContainerSize() {
+            return PodStrongbox.SLOTS;
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return box().map(found -> !found.holdsAnything()).orElse(true);
+        }
+
+        @Override
+        public ItemStack getItem(int index) {
+            return box().map(found -> found.slots().get(index)).orElse(ItemStack.EMPTY);
+        }
+
+        @Override
+        public ItemStack removeItem(int index, int count) {
+            Optional<PodStrongbox> found = box();
+            if (found.isEmpty() || count <= 0) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack there = found.get().slots().get(index).copy();
+            ItemStack split = there.split(count);
+            owner.setAttached(PodStrongbox.STATE, Versioned.of(found.get().with(index, there)));
+            return split;
+        }
+
+        @Override
+        public ItemStack removeItemNoUpdate(int index) {
+            ItemStack there = getItem(index).copy();
+            setItem(index, ItemStack.EMPTY);
+            return there;
+        }
+
+        @Override
+        public void setItem(int index, ItemStack stack) {
+            box().ifPresent(found -> owner.setAttached(PodStrongbox.STATE, Versioned.of(found.with(index, stack))));
+        }
+
+        @Override
+        public void setChanged() {
+            // A stack handed out by getItem may have been grown or shrunk in place: write the box back from them.
+            box().ifPresent(found -> owner.setAttached(PodStrongbox.STATE, Versioned.of(new PodStrongbox(found.slots()))));
+        }
+
+        @Override
+        public boolean stillValid(Player viewer) {
+            return !owner.isRemoved();
+        }
+
+        @Override
+        public void clearContent() {
+            throw new UnsupportedOperationException("the pod screen never empties the strongbox wholesale");
         }
     }
 }

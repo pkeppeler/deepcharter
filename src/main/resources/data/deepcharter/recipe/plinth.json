@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " B ",
+    "SSS",
+    "SSS"
+  ],
+  "key": {
+    "B": "deepcharter:bronzium",
+    "S": "deepcharter:slag_brick"
+  },
+  "result": {
+    "id": "deepcharter:plinth",
+    "count": 1
+  }
+}

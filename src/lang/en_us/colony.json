@@ -43,7 +43,7 @@
   "deepcharter.find_set.progress": "%s of %s. ???",
   "deepcharter.find_set.refusal.colony_only": "A plinth stands only on the colony's pad",
   "deepcharter.find_set.refusal.for_good": "Its finds are placed for good: it stays",
-  "deepcharter.find_set.refusal.has_it": "The set has its %s already. Sell this one",
+  "deepcharter.find_set.refusal.has_it": "The set has its %s. Sell this one",
   "deepcharter.find_set.refusal.no_charter": "A plinth is a charter's. Join one first",
   "deepcharter.find_set.refusal.one_plinth": "Your %s set's plinth is at %s %s %s",
   "deepcharter.find_set.refusal.other_charter": "This plinth is another charter's",

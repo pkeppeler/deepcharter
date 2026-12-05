@@ -253,3 +253,22 @@ deepcharter.market.withdrawn  64 | @item.deepcharter.einsteinium
 deepcharter.scanner.survey_slip.full  16
 deepcharter.scanner.survey_slip.none  64
 deepcharter.scanner.survey_slip.unreadable
+
+# Find sets (#1878)
+deepcharter.find_set.refusal.no_charter
+deepcharter.find_set.refusal.colony_only
+deepcharter.find_set.refusal.for_good
+deepcharter.find_set.refusal.unreadable
+deepcharter.find_set.refusal.other_charter
+deepcharter.find_set.refusal.other_set  @deepcharter.find.kind.colony_relics
+deepcharter.find_set.refusal.has_it  @item.deepcharter.fossil_hind_limb
+deepcharter.find_set.placed  @item.deepcharter.fossil_hind_limb | 5 | 6
+deepcharter.find_set.progress  5 | 6
+deepcharter.find_set.empty
+deepcharter.find_set.whole.claim_tools
+deepcharter.find_set.whole.colony_relics
+deepcharter.find_set.whole.fossils
+deepcharter.find_set.returns_taken  4
+deepcharter.find_set.sensor_given
+deepcharter.find_set.vault.sealed
+deepcharter.find_set.vault.empty

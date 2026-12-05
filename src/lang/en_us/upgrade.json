@@ -119,6 +119,8 @@
   "screen.deepcharter.upgrade.locked": "BUY TIER %s  $%s  LOCKED",
   "screen.deepcharter.upgrade.locked.craft_only": "CRAFT A %s AND FIT IT",
   "screen.deepcharter.upgrade.locked.craft_only_short": "CRAFT A %s",
+  "screen.deepcharter.upgrade.locked.find_set": "A FIND SET GIVES THE %s",
+  "screen.deepcharter.upgrade.locked.find_set_short": "FROM A FIND SET",
   "screen.deepcharter.upgrade.locked.fit_first": "FIT A CRAFTED %s FIRST",
   "screen.deepcharter.upgrade.locked.fit_first_short": "FIT %s FIRST",
   "screen.deepcharter.upgrade.locked.order": "TIER %s  LOCKED: BUY TIER %s FIRST",
