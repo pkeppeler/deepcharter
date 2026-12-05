@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.colony.plinth;
 
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.pod.DrillProof;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -55,12 +57,13 @@ public final class PlinthBlock extends BaseEntityBlock implements DrillProof {
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        if (context.getPlayer() instanceof ServerPlayer player
-                && FindSets.placeRefusal(player, context.getClickedPos()).isPresent()) {
-            // action-bar: deepcharter.find_set.refusal.no_charter deepcharter.find_set.refusal.colony_only
-            player.sendOverlayMessage(
-                    FindSets.placeRefusal(player, context.getClickedPos()).orElseThrow());
-            return null;
+        if (context.getPlayer() instanceof ServerPlayer player) {
+            Optional<Component> refusal = FindSets.placeRefusal(player, context.getClickedPos());
+            if (refusal.isPresent()) {
+                // action-bar: deepcharter.find_set.refusal.no_charter deepcharter.find_set.refusal.colony_only
+                player.sendOverlayMessage(refusal.get());
+                return null;
+            }
         }
         return defaultBlockState()
                 .setValue(

@@ -578,7 +578,7 @@ public class FindSetsTest {
     }
 
     /**
-     * Completing the layer 2 set makes the vault (C1 of the review): a whole relics set placed through the plinth
+     * Completing the layer 2 set makes the vault: a whole relics set placed through the plinth
      * records a vault for the charter, in layer 2, 96 to 192 blocks across from the colony, and sends its mark to the
      * members. A second charter's vault takes another chunk. The data is swapped, so nothing is built in the shared
      * world (the build waits for a tick, and the swap ends on this one).
@@ -623,7 +623,7 @@ public class FindSetsTest {
     }
 
     /**
-     * A whole relics set with no vault heals (W5 of the review): a record whose vault was lost (its completion could
+     * A whole relics set with no vault heals: a record whose vault was lost (its completion could
      * not make one) gets one on the next use of the pit bell; and the record's vault and returns survive a save and a
      * load, built or not.
      */
@@ -918,7 +918,7 @@ public class FindSetsTest {
     }
 
     /**
-     * The sync rides the real events (W2 of the review): a player who joins the charter after its sets were whole is
+     * The sync rides the real events: a player who joins the charter after its sets were whole is
      * sent the perk and the vault's mark (CharterEvents.JOINED), one who logs in is sent them
      * (ServerPlayerEvents.JOIN), and one who leaves is sent nothing (CharterEvents.LEFT).
      */

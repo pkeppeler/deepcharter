@@ -265,15 +265,9 @@ public final class FindSets {
         // not made is made later, when the plinth is used or ticks (heal).
         guarded(charter, kind, "its Note", () -> Notes.fileFor(server, charter, Notes.setNote(kind)));
         guarded(charter, kind, "its reward", () -> reward(server, charter, kind));
-        Optional<Charter> found = Charters.readableFind(server, charter);
-        found.ifPresent(members -> {
+        Charters.readableFind(server, charter).ifPresent(members -> {
             sendAll(server, members.roster());
-            for (UUID member : members.roster()) {
-                ServerPlayer online = server.getPlayerList().getPlayer(member);
-                if (online != null) {
-                    online.sendSystemMessage(Component.translatable("deepcharter.find_set.complete." + kind.id()));
-                }
-            }
+            tellMembers(server, members, Component.translatable("deepcharter.find_set.complete." + kind.id()));
         });
         DeepCharter.LOGGER.info("Charter {} completed the {} find set", charter, kind.id());
     }
@@ -428,18 +422,25 @@ public final class FindSets {
         }
         CharterId owner = registration.get().owner();
         data.get().addReturns(owner, stacks);
-        Charters.readableFind(level.getServer(), owner).ifPresent(charter -> {
-            for (UUID member : charter.roster()) {
-                ServerPlayer online = level.getServer().getPlayerList().getPlayer(member);
-                if (online != null) {
-                    online.sendSystemMessage(Component.translatable(
-                            "deepcharter.find_set.strongbox_home",
-                            registration.get().serial(),
-                            stacks.size()));
-                }
-            }
-        });
+        Charters.readableFind(level.getServer(), owner)
+                .ifPresent(charter -> tellMembers(
+                        level.getServer(),
+                        charter,
+                        Component.translatable(
+                                "deepcharter.find_set.strongbox_home",
+                                registration.get().serial(),
+                                stacks.size())));
         return true;
+    }
+
+    /** Sends {@code line} in chat to each member of {@code charter} who is online. */
+    static void tellMembers(MinecraftServer server, Charter charter, Component line) {
+        for (UUID member : charter.roster()) {
+            ServerPlayer online = server.getPlayerList().getPlayer(member);
+            if (online != null) {
+                online.sendSystemMessage(line);
+            }
+        }
     }
 
     /** Tells each of {@code players} online what their charter's sets pay now. */

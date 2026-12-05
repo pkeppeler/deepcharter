@@ -430,8 +430,7 @@ public final class HangarTerminal {
      * Scraps the nearest wreck of the charter in reach of the console, for no money: the hold's contents, and what its
      * strongbox kept (#1878), go to the player's pack (what does not fit drops at their feet), the fitted parts drop
      * as items at the wreck, and the pod is gone. If it held a player's Mole place, the place is free. Only a wreck
-     * the charter owns can be scrapped, so a
-     * wreck nobody owns is restored first.
+     * the charter owns can be scrapped, so a wreck nobody owns is restored first.
      */
     private static Optional<Component> scrapWreck(TerminalAction.Context context) {
         MinecraftServer server = context.server();

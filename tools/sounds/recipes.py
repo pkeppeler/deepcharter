@@ -619,7 +619,7 @@ def tally_take():
     return _world(out, 0.4, 0.2)
 
 
-# The first colony's pit bell: a big cast bell, its hum a little flat of the octave below the strike, as a cast bell's is.
+# The first colony's pit bell: a big cast bell, its hum a little flat of the octave below the strike, as a cast one's is.
 PIT_BELL = ((0.5, 0.6, 2.2), (1.0, 1.0, 1.4), (1.19, 0.55, 1.0), (1.5, 0.35, 0.8), (2.0, 0.3, 0.6), (2.61, 0.18, 0.4))
 
 

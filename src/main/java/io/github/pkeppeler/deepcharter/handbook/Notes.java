@@ -71,10 +71,9 @@ public final class Notes {
      * Note comes after every numbered one, by its layer.
      */
     public static int number(Identifier note) {
-        Optional<FindKind> set = setOf(note);
-        return set.isPresent()
-                ? MAX_NUMBER + set.get().layer()
-                : Integer.parseInt(note.getPath().substring(PATH_PREFIX.length()));
+        return setOf(note)
+                .map(kind -> MAX_NUMBER + kind.layer())
+                .orElseGet(() -> Integer.parseInt(note.getPath().substring(PATH_PREFIX.length())));
     }
 
     /**

@@ -16,7 +16,6 @@ import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -272,12 +271,9 @@ public final class FirstColonyVault {
         }
         level.playSound(null, door, DeepSound.FIND_SET_COMPLETE.event(), SoundSource.BLOCKS, 1f, 0.7f);
         FindSets.sendAll(server, charter.get().roster());
-        for (UUID member : charter.get().roster()) {
-            ServerPlayer online = server.getPlayerList().getPlayer(member);
-            if (online != null) {
-                online.sendSystemMessage(
-                        Component.translatable("deepcharter.find_set.vault.opened", player.getDisplayName(), payroll));
-            }
-        }
+        FindSets.tellMembers(
+                server,
+                charter.get(),
+                Component.translatable("deepcharter.find_set.vault.opened", player.getDisplayName(), payroll));
     }
 }

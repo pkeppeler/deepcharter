@@ -202,7 +202,7 @@ public final class ScanSlice {
         }
         List<Mark> marks = new ArrayList<>();
         if (reach.findPerk()) {
-            perkMarks(level, origin, facing, area, reach.perkFactor(), TUNING.lavaSpread(chassis), marks);
+            perkMarks(level, origin, facing, area, reach.perkFactor(), lavaSpread, marks);
         }
         reach.vault().ifPresent(vault -> {
             BlockPos d = vault.subtract(origin);

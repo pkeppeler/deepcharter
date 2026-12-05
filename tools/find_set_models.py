@@ -6,12 +6,11 @@ Usage:
   tools/py tools/find_set_models.py           write src/main/resources/assets/deepcharter/models/block/find_set/*.json
   tools/py tools/find_set_models.py --check   exit 1 when a committed model differs from what this file makes
 
-The models are boxes in plinth space, in model pixels: the plinth's top is y = -16 and its middle is x = z = 8, so a model
-reaches a block to either side of the plinth and three blocks up. The renderer (client/colony/PlinthRenderer) draws each
-placed find's model two blocks above the plinth's corner and, for the fossils, shifted along the build by the block
-offset in its OFFSETS table. A box may lean on one axis by 22.5 or 45 degrees, as block models allow; a positive angle about x leans
-its top toward +z, about z toward -x. Standard library
-only.
+The models are boxes in plinth space, in model pixels: the plinth's top is y = -16 and its middle is x = z = 8, so a
+model reaches a block to either side of the plinth and three blocks up. The renderer (client/colony/PlinthRenderer)
+draws each placed find's model two blocks above the plinth's corner and, for the fossils, shifted along the build by the
+block offset in its OFFSETS table. A box may lean on one axis by 22.5 or 45 degrees, as block models allow; a positive
+angle about x leans its top toward +z, about z toward -x. Standard library only.
 """
 import argparse
 import json
