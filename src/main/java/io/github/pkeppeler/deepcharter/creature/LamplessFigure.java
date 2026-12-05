@@ -153,6 +153,10 @@ public class LamplessFigure extends PathfinderMob {
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
+        if (TowerLight.walkOut(this, level)) {
+            letGoInTheLight();
+            return;
+        }
         CreatureTuning tuning = CreatureTuning.DEFAULT;
         PodEntity gripped = grip;
         if (gripped != null) {
@@ -274,11 +278,32 @@ public class LamplessFigure extends PathfinderMob {
         return true;
     }
 
-    private void wander() {
-        if (horizontalCollision) {
-            heading = heading.getOpposite();
+    /**
+     * A light tower's light holds the figure (#1614): it lets go of the hull or the person it held, who is told, and forgets what it walked
+     * toward.
+     */
+    private void letGoInTheLight() {
+        PodEntity gripped = grip;
+        ServerPlayer person = held;
+        if (gripped != null && gripped.getControllingPassenger() instanceof ServerPlayer pilot) {
+            pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.tower_release"));
         }
+        if (person != null) {
+            person.sendOverlayMessage(Component.translatable("creature.deepcharter.tower_release"));
+        }
+        if (gripped != null || person != null) {
+            release();
+        }
+        target = null;
+        quarry = null;
+    }
+
+    private void wander() {
         Vec3 ahead = position().add(heading.getStepX() * LOOK_AHEAD, 0, heading.getStepZ() * LOOK_AHEAD);
+        if (horizontalCollision || (level() instanceof ServerLevel level && TowerLight.lit(level, ahead))) {
+            heading = heading.getOpposite();
+            ahead = position().add(heading.getStepX() * LOOK_AHEAD, 0, heading.getStepZ() * LOOK_AHEAD);
+        }
         getMoveControl().setWantedPosition(ahead.x, ahead.y, ahead.z, 1.0);
     }
 
@@ -407,13 +432,15 @@ public class LamplessFigure extends PathfinderMob {
     /**
      * Whether a pod draws a figure: a person aboard, power, no lights, and fuel above the floor. A parked pod is left alone, and so is a
      * wreck (no power) and a lit pod. A pod within the reach of a burning flare ({@link DrawSources}) counts as lit, though it frees no one a
-     * figure already holds.
+     * figure already holds; a pod in a light tower's light ({@link TowerLight}) draws none, and a figure there lets go.
      */
     public static boolean draws(PodEntity pod) {
         return pod.getFirstPassenger() instanceof Player
                 && PodEvents.isPowered(pod)
                 && !PodLights.isLit(pod)
-                && !(pod.level() instanceof ServerLevel level && DrawSources.litByFlare(level, pod.position()))
+                && !(pod.level() instanceof ServerLevel level
+                        && (DrawSources.litByFlare(level, pod.position())
+                                || DrawSources.inTowerLight(level, pod.position())))
                 && pod.fuel() > CreatureTuning.DEFAULT.cling().floorPercent();
     }
 

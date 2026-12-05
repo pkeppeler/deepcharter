@@ -54,6 +54,8 @@
     "deepcharter:spire_tip",
     "deepcharter:spire_base",
     "deepcharter:plinth",
-    "deepcharter:first_colony_vault"
+    "deepcharter:first_colony_vault",
+    "deepcharter:light_tower",
+    "deepcharter:tower_glow"
   ]
 }

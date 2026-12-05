@@ -654,6 +654,8 @@ final class TestSiteTable {
         exempt("ColonyPlacementTest", spawn);
         exempt("ColonyRoadTest", spawn);
         claim("ColonyRoadTest", 0, 130000, 130015, 130000, 130015);
+        // Each room is 83 blocks across with its shell, and its chunks are held 15 blocks further (TowerRoom).
+        row("LightTowerTest", 1, 150000, 150127, 160, 7, 150000, 150127);
         exempt("FoundingMoleHangarTest", spawn);
         exempt("GrainedCrustDecoyTest", spawn);
         exempt("HandbookChaptersOneToFiveTest", spawn);

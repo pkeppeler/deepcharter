@@ -45,7 +45,7 @@ public final class FootGrips {
      * Whether a person draws a figure: not on Peaceful, on foot, alive, not a creative or spectator player, not held
      * already, standing where the block light is under {@link CreatureTuning#litBlockLight}, with no light in either
      * hand ({@link HandLights#held}), and not within the reach of a burning flare ({@link DrawSources}: a flare
-     * protects at once, though it frees no one already held). The suit lamp, when it exists, replaces the hand check.
+     * protects at once, though it frees no one already held), nor in a light tower's light. The suit lamp, when it exists, replaces the hand check.
      */
     public static boolean draws(ServerPlayer person) {
         return person.level().getDifficulty() != Difficulty.PEACEFUL
@@ -57,7 +57,8 @@ public final class FootGrips {
                 && person.level().getBrightness(LightLayer.BLOCK, person.blockPosition())
                         < CreatureTuning.DEFAULT.litBlockLight()
                 && !HandLights.held(person)
-                && !DrawSources.litByFlare(person.level(), person.position());
+                && !DrawSources.litByFlare(person.level(), person.position())
+                && !DrawSources.inTowerLight(person.level(), person.position());
     }
 
     /** The live figure that holds {@code person}, or null. A figure that was removed or died without letting go is forgotten here. */

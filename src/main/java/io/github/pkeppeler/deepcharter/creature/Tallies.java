@@ -21,6 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -149,10 +150,14 @@ public final class Tallies {
         }
     }
 
-    /** Whether a Tally may appear at {@code pos}: loaded and ticking, dark, two cells of free air, and clear of every player. */
+    /**
+     * Whether a Tally may appear at {@code pos}: loaded and ticking, dark, out of a light tower's light, two cells of free air, and clear of
+     * every player.
+     */
     public static boolean canAppearAt(ServerLevel level, BlockPos pos) {
         if (!level.isPositionEntityTicking(pos)
-                || level.getBrightness(LightLayer.BLOCK, pos) >= CreatureTuning.DEFAULT.litBlockLight()) {
+                || level.getBrightness(LightLayer.BLOCK, pos) >= CreatureTuning.DEFAULT.litBlockLight()
+                || DrawSources.inTowerLight(level, Vec3.atCenterOf(pos))) {
             return false;
         }
         for (int up = 0; up < ROOM_BLOCKS; up++) {

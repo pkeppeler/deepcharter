@@ -122,7 +122,8 @@ public final class Tally extends PathfinderMob {
     /**
      * Whether a pod draws a Tally: a survival pilot aboard, power, no lights, and ore in the bay. A parked pod is left alone, and so is a wreck, a lit
      * pod, a pod flown by a creative player and a pod whose bay holds nothing to sample. A pod within the reach of a burning flare
-     * ({@link DrawSources}) counts as lit, though it frees no Tally already clamped.
+     * ({@link DrawSources}) counts as lit, though it frees no Tally already clamped; one in a light tower's light ({@link TowerLight}) draws
+     * none, and a Tally there lets go.
      */
     public static boolean draws(PodEntity pod) {
         return pod.getFirstPassenger() instanceof Player pilot
@@ -130,17 +131,20 @@ public final class Tally extends PathfinderMob {
                 && !pilot.isSpectator()
                 && PodEvents.isPowered(pod)
                 && !PodLights.isLit(pod)
-                && !(pod.level() instanceof ServerLevel level && DrawSources.litByFlare(level, pod.position()))
+                && !(pod.level() instanceof ServerLevel level
+                        && (DrawSources.litByFlare(level, pod.position())
+                                || DrawSources.inTowerLight(level, pod.position())))
                 && pod.cargo().isReadable()
                 && !pod.cargo().entries().isEmpty();
     }
 
     /**
      * Whether a person on foot draws a Tally: carrying ore, in the dark (block light under the level at which a place
-     * counts as lit), with no light in hand ({@link HandLights#held}).
+     * counts as lit), out of a light tower's light, with no light in hand ({@link HandLights#held}).
      */
     public static boolean draws(Player person) {
         return !person.isSpectator()
+                && !(person.level() instanceof ServerLevel level && DrawSources.inTowerLight(level, person.position()))
                 && !person.isCreative()
                 && person.getVehicle() == null
                 && firstOre(person) >= 0
@@ -165,6 +169,10 @@ public final class Tally extends PathfinderMob {
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
+        if (TowerLight.walkOut(this, level)) {
+            letGoInTheLight();
+            return;
+        }
         switch (phase) {
             case DRIFT -> drift(level);
             case TRAIL -> trail();
@@ -393,6 +401,20 @@ public final class Tally extends PathfinderMob {
         return OreRegistry.typeOf(ore).orElseThrow().value();
     }
 
+    /** A light tower's light holds the Tally (#1614): it lets go of the hatch or the pack, whose owner is told, and forgets its mark. */
+    private void letGoInTheLight() {
+        Entity held = mark;
+        if (phase == Phase.CLAMP) {
+            unclamp();
+            if (held != null) {
+                tell(held, Component.translatable("creature.deepcharter.tower_release"));
+            }
+        }
+        if (phase == Phase.TRAIL || phase == Phase.CLAMP) {
+            forget();
+        }
+    }
+
     private void unclamp() {
         noPhysics = false;
         entityData.set(CLAMPED, false);
@@ -421,12 +443,14 @@ public final class Tally extends PathfinderMob {
                     // action-bar: creature.deepcharter.tally_approach creature.deepcharter.tally_clamp_pod
                     // action-bar: creature.deepcharter.tally_clamp_foot creature.deepcharter.tally_bitten
                     // action-bar: creature.deepcharter.tally_sample creature.deepcharter.tally_broken
+                    // action-bar: creature.deepcharter.tower_release
                     player.sendOverlayMessage(line);
                 }
             }
         } else if (owner instanceof ServerPlayer person) {
             // action-bar: creature.deepcharter.tally_approach creature.deepcharter.tally_clamp_foot
             // action-bar: creature.deepcharter.tally_sample creature.deepcharter.tally_broken
+            // action-bar: creature.deepcharter.tower_release
             person.sendOverlayMessage(line);
         }
     }
