@@ -18,7 +18,7 @@ export ST="$work/st" LOG="$work/calls.log"
 # State in $ST: heads (one sha per line; each PR read pops one, the last repeats; cur holds the last read), draft
 # (true|false), tip (branch tips, popped like heads; no file: the current head), runs.<sha> ("id<TAB>status<TAB>conclusion"
 # CI rows of page 1), runs.<sha>.p2 (page 2; its presence makes page 1 report 100 runs), jobs.<id> ("status<TAB>conclusion"),
-# outcome (one per ready call, popped: live, skipped or none; no line: live).
+# outcome (one per ready call, popped: live, skipped or none; no line: live), branch (the PR's head ref; default 7-branch).
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "gh $*" >>"$LOG"
@@ -94,7 +94,7 @@ case $path in
     ;;
   */pulls/*)
     pop "$ST/heads" >"$ST/cur"
-    printf 'open\t%s\t%s\t7-branch\n' "$(cat "$ST/draft")" "$(cat "$ST/cur")"
+    printf 'open\t%s\t%s\t%s\n' "$(cat "$ST/draft")" "$(cat "$ST/cur")" "$(cat "$ST/branch" 2>/dev/null || echo 7-branch)"
     ;;
   *) exit 1 ;;
 esac
@@ -171,6 +171,18 @@ has "moved: says so" "the head moved from ${A:0:9} to ${B:0:9}" "$work/out"
 has "moved: the live run is on the new head" "in_progress" "$ST/runs.$B"
 has "moved: ready on the new head" "ready: ${B:0:9}" "$work/out"
 
+# 3b. The head moves after the ready call: the restart finds the PR out of draft and only checks the new head.
+setup "$A" "$B"
+draft_run "$A"
+printf 'none\n' >"$ST/outcome"
+printf '91\tin_progress\t\n' >"$ST/runs.$B"
+printf 'in_progress\t\n' >"$ST/jobs.91"
+run
+check "moved after ready: exit 0" 0 "$rc"
+check "moved after ready: one ready call, no draft call" "1 0" "$(count_of "$READY") $(count_of "$UNDO")"
+has "moved after ready: checks the new head" "already out of draft: checking ${B:0:9}" "$work/out"
+has "moved after ready: the new head is ready" "ready: ${B:0:9}" "$work/out"
+
 # 4. Only skipped runs after ready (#1914): converts to draft and marks ready once more.
 setup "$A"
 draft_run "$A"
@@ -244,6 +256,14 @@ run
 check "tip lags: exit 0" 0 "$rc"
 check "tip lags: one ready call" 1 "$(count_of "$READY")"
 check "tip lags: two tip reads before the ready call" 2 "$(awk -v r="gh $READY" '$0 == r { exit } /git\/ref\/heads/ { n++ } END { print n + 0 }' "$LOG")"
+
+# 10b. A branch name with % and # reaches the ref endpoint encoded.
+setup "$A"
+draft_run "$A"
+echo '7-50%#x' >"$ST/branch"
+run
+check "branch encoded: exit 0" 0 "$rc"
+has "branch encoded: the ref path" "git/ref/heads/7-50%25%23x" "$LOG"
 
 # 11. Paging: the CI run is on page 2.
 setup "$A"

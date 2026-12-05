@@ -22,7 +22,10 @@
 #
 # Test seams: MARK_READY_POLL (seconds between reads, default 10), MARK_READY_REGISTER_MAX (step 1's bound, default 300),
 # MARK_READY_LIVE_MAX (step 3's bound per ready call, default 300), MARK_READY_SKIP_GRACE (default 60), MARK_READY_RESTARTS
-# (default 3). Bounds count polls (bound / poll, rounded up), so a stubbed sleep keeps them.
+# (default 3). Bounds count polls (bound / poll, rounded up), so a stubbed sleep keeps them; real time runs longer by the API
+# reads each poll makes. Each restart repeats the bounds, so the worst case is about (MARK_READY_RESTARTS + 1) x
+# (MARK_READY_REGISTER_MAX + 2 x MARK_READY_LIVE_MAX), an hour at the defaults, plus those reads.
+# The skip grace counts from each ready call: a ready run slower than that to appear costs one extra draft and ready, harmless.
 set -euo pipefail
 
 repo=pkeppeler/deepcharter
@@ -70,7 +73,13 @@ read_pr() {
 }
 
 # branch_tip: the sha origin's branch points at, or empty when unreadable.
-branch_tip() { gh api "repos/$repo/git/ref/heads/$branch" --jq .object.sha 2>/dev/null || true; }
+# A branch name can hold `%` and `#` (git refuses `?` and spaces), so those are encoded; `/` stays a path separator, as the
+# endpoint expects.
+branch_tip() {
+  local ref=${branch//%/%25}
+  ref=${ref//#/%23}
+  gh api "repos/$repo/git/ref/heads/$ref" --jq .object.sha 2>/dev/null || true
+}
 
 # ci_runs <sha>: one "id<TAB>status<TAB>conclusion" line per `CI` run on the head, every page. Fails when a page fails.
 ci_runs() {

@@ -7,7 +7,7 @@
 # Shell files are found by extension and by shebang under tools/, .githooks/ and .claude/hooks/. Comment lines are
 # skipped. .github/workflows/ is out of scope (Actions has GraphQL); Python files are not scanned.
 # Detection is line-based and errs toward over-flagging.
-# One exemption: in tools/mark-ready.sh only, a `gh pr ready` line that ends with `# mac-only: <reason>`, because GitHub's REST API
+# One exemption: in tools/mark-ready.sh only, a line that is just a `gh pr ready` call ending `# mac-only: <reason>` (mac_ready), because GitHub's REST API
 # has no ready or draft call; the tool takes that branch only outside a cloud session and uses the session's REST `ccr/` calls there.
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -15,13 +15,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/no-git-env.sh"
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
+# The exempt form: `gh pr ready` first on the line, its arguments (no command separator, substitution or comment), at most one
+# `|| fail "<message>"`, then the reason. Anything chained before or after it is scanned as usual.
+# shellcheck disable=SC2016 # a regex: the backticks and $ are literal
+mac_ready='gh p[r] ready( --undo)?( [^;&|#()`]*)?( \|\| fail "[^"()`]*")?[[:space:]]*# mac-only: [^[:space:]][^#]*$'
 # scan FILE...: print file:line for each non-comment line that calls a GraphQL subcommand or endpoint.
 # Flags between gh and the subcommand (gh -R x pr list) are caught too.
 gql=graph # built apart, so this file has no hit
 scan() {
   grep -HnE "(^|[^[:alnum:]_./-])gh[[:space:]]+(-[^[:space:]]+[[:space:]]+([^-[:space:]][^[:space:]]*[[:space:]]+)?)*(pr|issue|repo|label|project|release|search|ruleset)([[:space:]]|\$)|${gql}ql" "$@" \
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' \
-    | grep -vE '^([^:]*/)?tools/mark-ready\.sh:[0-9]+:.*gh p[r] ready [^#]*# mac-only: [^[:space:]][^#]*$' \
+    | grep -vE "^([^:]*/)?tools/mark-ready\\.sh:[0-9]+:[[:space:]]*$mac_ready" \
     | cut -d: -f1,2 || true # grep: no hit exits 1
 }
 
@@ -73,8 +77,13 @@ mkdir -p "$tmp/tools"
   echo "gh $p ready 7 # mac-only:"
   echo "gh $p merge 7 # mac-only: not a ready call"
   echo "gh $i list # mac-only: not a ready call"
+  echo "gh $p merge 7; gh $p ready 1 # mac-only: chained after another call"
+  echo "gh api ${g}ql -f query=x; gh $p ready 1 # mac-only: chained after a raw call"
+  echo "gh $p ready 1 && gh $p merge 1 # mac-only: chained before another call"
+  echo "gh $p ready \$(gh $i list) # mac-only: a substitution in its arguments"
+  echo "  gh $p ready \"\$pr\" -R \"\$repo\" >/dev/null || fail \"ready failed on \${sha:0:9}\" # mac-only: the tool's own form"
 } >"$tmp/tools/mark-ready.sh"
-check "mac-only: exempt only on a ready line with a reason" "$(printf '%s\n' "$tmp/tools/mark-ready.sh:"{3..5})" "$(scan "$tmp/tools/mark-ready.sh")"
+check "mac-only: exempt only a lone ready call with a reason" "$(printf '%s\n' "$tmp/tools/mark-ready.sh:"{3..9})" "$(scan "$tmp/tools/mark-ready.sh")"
 echo "gh $p ready 7 # mac-only: no REST call exists" >"$tmp/tools/other.sh"
 check "mac-only: no other file is exempt" "$tmp/tools/other.sh:1" "$(scan "$tmp/tools/other.sh")"
 
