@@ -9,7 +9,8 @@ package io.github.pkeppeler.deepcharter.colony.plinth;
  *                            plane of the scanner's slice, as far to either side as the slice reaches ahead, times this
  * @param vaultMinDistance    the least distance, in blocks across, from the colony to the first colony's vault
  * @param vaultMaxDistance    the most
- * @param vaultPayroll        the dollars the vault pays the charter that opens it: the first colony's payroll, never paid
+ * @param vaultPayroll        the dollars the vault pays the charter that opens it: the first colony's payroll, never
+ *                            paid
  */
 public record FindSetTuning(
         int momentTicks, int perkRangeFactor, int vaultMinDistance, int vaultMaxDistance, long vaultPayroll) {
