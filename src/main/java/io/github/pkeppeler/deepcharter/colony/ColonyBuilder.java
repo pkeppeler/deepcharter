@@ -270,11 +270,11 @@ public final class ColonyBuilder {
     public record RoadLaid(int laid, int skipped) {}
 
     /**
-     * Lays {@code road} past the pad's edge of the colony whose pad is centred at {@code centre} (#1908, ADR 0146): each
-     * column {@link ColonyRoad#kind} gives a plate or a bed has its ground block replaced, so the road lies on the graded
-     * ground, or on the natural ground past the margin, and never floats. A column whose surface is fluid, or whose
-     * ground is not the surface's own (a crate, a stalk's footing, anything a player or a feature put there), is left
-     * as it is and counted as skipped. Laying it again, as a build that stopped half way does, sets the same blocks.
+     * Lays {@code road} past the pad's edge of the colony whose pad is centred at {@code centre} (#1908, ADR 0146):
+     * each column {@link ColonyRoad#kind} gives a plate or a bed has its ground block replaced, so the road lies on the
+     * graded ground, or on the natural ground past the margin, and never floats. A column whose surface is fluid, or
+     * whose ground is not the surface's own (a crate, a stalk's footing, anything a player or a feature put there), is
+     * left as it is and counted as skipped. Laying it again (a build that stopped half way) sets the same blocks.
      */
     public static RoadLaid layRoad(ServerLevel level, BlockPos centre, ColonyRoad road) {
         int pad = ColonyTuning.DEFAULT.padSize();
