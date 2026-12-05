@@ -19,6 +19,7 @@ VANILLA = {
     "minecraft:block/cube_column": {"particle": "#side"},
     "minecraft:block/cube_bottom_top": {"particle": "#side"},
     "minecraft:block/cross": {"particle": "#cross"},
+    "minecraft:block/orientable": {"particle": "#front", "bottom": "#top"},
 }
 
 
