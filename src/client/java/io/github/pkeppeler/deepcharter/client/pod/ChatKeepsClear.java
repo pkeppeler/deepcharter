@@ -20,14 +20,14 @@ import net.minecraft.client.gui.components.ChatComponent;
  */
 public final class ChatKeepsClear {
     /** Vanilla's chat (26.3 {@code ChatComponent}): its lowest line's bottom sits this far above the GUI's bottom. */
-    static final int BOTTOM = 40;
+    private static final int BOTTOM = 40;
     /**
      * And a line's backdrop reaches this far past the wrap width, in chat units: the 4 its text is indented by and the
      * 8 the backdrop runs on past it.
      */
-    static final int BACKDROP = 12;
+    private static final int BACKDROP = 12;
     /** The narrowest chat vanilla offers (its width option at 0), which the cap never goes under. */
-    static final int NARROWEST = ChatComponent.getWidth(0.0);
+    private static final int NARROWEST = ChatComponent.getWidth(0.0);
 
     /** The widest chat may wrap now, in GUI pixels; no cap while the plate is clear of chat. */
     private static int cap = Integer.MAX_VALUE;
@@ -44,24 +44,15 @@ public final class ChatKeepsClear {
     }
 
     private static void tick(Minecraft client) {
-        int now = cap(
-                client,
-                client.getWindow().getGuiScaledWidth(),
-                client.getWindow().getGuiScaledHeight());
+        int guiWidth = client.getWindow().getGuiScaledWidth();
+        int guiHeight = client.getWindow().getGuiScaledHeight();
+        int now = CockpitHud.plate(client, guiWidth, guiHeight)
+                .map(plate -> cap(plate, guiHeight, client.options))
+                .orElse(Integer.MAX_VALUE);
         if (now != cap) {
             cap = now;
             ((ChatComponentAccess) client.gui.hud.getChat()).deepcharter$refreshTrimmedMessages();
         }
-    }
-
-    /**
-     * The widest chat may wrap on a GUI {@code guiWidth} x {@code guiHeight}, in GUI pixels, for its backdrop to end
-     * clear of the plate as it draws now; {@link Integer#MAX_VALUE} with no plate.
-     */
-    public static int cap(Minecraft client, int guiWidth, int guiHeight) {
-        return CockpitHud.plate(client, guiWidth, guiHeight)
-                .map(plate -> cap(plate, guiHeight, client.options))
-                .orElse(Integer.MAX_VALUE);
     }
 
     /**
@@ -90,7 +81,7 @@ public final class ChatKeepsClear {
      * its tallest page's top to its lowest line's bottom. The tallest page, not the lines it shows now, so a cap that
      * adds lines never moves the column it was worked out from.
      */
-    public static HudKeepClear.Rect column(int guiHeight, int width, double scale, int pageHeight) {
+    private static HudKeepClear.Rect column(int guiHeight, int width, double scale, int pageHeight) {
         int right = (int) Math.ceil(scale * (Math.ceil(width / scale) + BACKDROP));
         int height = (int) Math.ceil(pageHeight * scale);
         return new HudKeepClear.Rect("chat", 0, guiHeight - BOTTOM - height, right, height);

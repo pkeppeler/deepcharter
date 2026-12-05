@@ -118,7 +118,7 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
                 if (window == WINDOWS[0]) {
                     ScreenInk.shot(context, "chat-clears-plate");
                 }
-                problems.addAll(context.computeOnClient(client -> liveProblems(client, window, window == WINDOWS[0])));
+                problems.addAll(context.computeOnClient(client -> liveProblems(client, window)));
             }
             problems.addAll(context.computeOnClient(ChatClearsPlateClientTest::everyPlateProblems));
             context.getInput().resizeWindow(854, 480);
@@ -150,7 +150,8 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
      * On this window: COOLANT DRY is on the plate, chat holds the burn's line, and the box chat draws its lines in, at
      * the width it really wraps and draws at, misses the plate. On the smallest window, chat had to narrow to miss it.
      */
-    private static List<String> liveProblems(Minecraft client, int[] window, boolean smallest) {
+    private static List<String> liveProblems(Minecraft client, int[] window) {
+        boolean smallest = window == WINDOWS[0];
         List<String> found = new ArrayList<>();
         int guiWidth = client.getWindow().getGuiScaledWidth();
         int guiHeight = client.getWindow().getGuiScaledHeight();
