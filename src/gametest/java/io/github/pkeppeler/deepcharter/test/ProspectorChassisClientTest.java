@@ -60,8 +60,9 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID mockId = two.mock().player().getUUID();
             two.server().runOnServer(server -> buildRoom(server.overworld(), two));
-            // Without it the pod lands in a chunk that does not tick entities yet: it never ticks, so the seat sync
-            // (PodSeats) is never written and the seat change below would test the client's fallback, not the sync.
+            // Without it the pod can tick once on the teleport's one-tick ticket, which writes its seats (PodSeats),
+            // and then stop ticking when that ticket expires before the player's own lands (#1345). The seat change
+            // below would then reach the client with no seat sync behind it until the server catches up.
             ClientWait.arrived(context, two.server());
             // The client must have the room before the players board, or the boarding reaches it before the pod does.
             ClientWait.until(
@@ -116,10 +117,9 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                             + " pixels of lit hull bar are on screen");
 
             two.server().runOnServer(server -> two.mock().player().stopRiding());
-            // The Ribbon's gauges draw only for the pilot's seat (CockpitHud.showsReadout), which the client reads
-            // from the server's synced seat list (PodSeats). The server sends the one-passenger list in its chunk
-            // tick and the new seat list in the pod's own tick after it, so a server that stalls between the two
-            // leaves the client a navigator of a one-seat pod for as long as the stall lasts.
+            // The Ribbon's gauges draw only in the pilot's seat (CockpitHud.showsReadout). The client reads its
+            // seat from the seat list (PodSeats) that the pod's own tick writes, not from the passenger list: wait
+            // for the seat.
             ClientWait.until(
                     context,
                     "the client alone in the pod and in the pilot's seat",
