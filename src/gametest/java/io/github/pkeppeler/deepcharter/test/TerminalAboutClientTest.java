@@ -208,7 +208,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
     private static Optional<String> missing(TerminalType type, Set<String> seen, Set<String> skipped) {
         Set<String> absent = TerminalWares.of(type).stream()
                 .filter(ware -> !skipped.contains(ware.id()))
-                .map(ware -> Component.translatable(ware.aboutKey()).getString())
+                .map(ware -> ware.line().getString())
                 .filter(line -> !seen.contains(line))
                 .collect(Collectors.toSet());
         return absent.isEmpty() ? Optional.empty() : Optional.of("no row showed " + absent);

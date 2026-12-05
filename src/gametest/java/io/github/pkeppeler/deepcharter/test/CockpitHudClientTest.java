@@ -117,11 +117,11 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     private static final double DIFFERENT = 0.10;
     private static final String MESSAGE = "Press Left Shift to dismount";
     /** The windows players have, in pixels. A GUI scale gives a window's GUI its size ({@link #guiSize}). */
-    private static final int[][] WINDOWS = {
+    static final int[][] WINDOWS = {
         {854, 480}, {1024, 768}, {1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}
     };
     /** The GUI scale settings: 0 is Auto. */
-    private static final int[] GUI_SCALES = {0, 1, 2, 3, 4};
+    static final int[] GUI_SCALES = {0, 1, 2, 3, 4};
     /** The width of the altimeter's recess in the ribbon sprite (tools/cockpit_ribbon.py), which its longest reading must fit. */
     private static final int ALTIMETER_RECESS_WIDTH = 40;
 
@@ -923,7 +923,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     }
 
     /** The GUI the game makes of a window at a GUI Scale setting (0 is Auto), as vanilla's {@code Window.calculateScale} does it: never under 320 x 240 while the window is that big. */
-    private static int[] guiSize(int windowWidth, int windowHeight, int requested) {
+    static int[] guiSize(int windowWidth, int windowHeight, int requested) {
         int scale = 1;
         while (scale != requested
                 && scale < windowWidth
@@ -1588,7 +1588,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     }
 
     /** The plates to fit: each warning alone, and every warning a pilot can have at once with every note too. */
-    private static List<List<CockpitHud.Row>> plateCases() {
+    static List<List<CockpitHud.Row>> plateCases() {
         // The longest drop line: the farthest slabs, a three-figure hull and the deepest drop the probe prices.
         int reach = PodBraceTuning.DEFAULT.warnSlabs();
         int deepest = Math.round(VoidBelow.dropCost(PodStats.base(), VoidBelowTuning.DEFAULT.scanBlocks()));

@@ -57,8 +57,8 @@ public class TerminalPodPickTest {
 
     private static Scene scene(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        for (int x = 0; x <= 8; x++) {
-            for (int z = 0; z <= 8; z++) {
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
             }
         }

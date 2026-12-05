@@ -235,8 +235,8 @@ public class ProspectorChassisTest {
     @GameTest(maxTicks = 3 * DRIVE_TICKS)
     public void twoPlayersRideAndOnlyThePilotDrives(GameTestHelper helper) {
         PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, 4, 2, 4);
-        for (int x = 0; x < 9; x++) {
-            for (int z = 0; z < 9; z++) {
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 8; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
             }
         }
