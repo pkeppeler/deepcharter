@@ -24,10 +24,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 /**
  * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with
  * the structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is
- * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, which way each terminal faces, and the
- * roads that leave the pad ({@link ColonyRoad}).
- * Every offset is from the pad's centre, which is at ground level; X is east and Z is south. It is read each time the
- * colony is built or a piece is placed, so a data pack replaces it.
+ * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, which way each terminal faces, and
+ * the roads that leave the pad ({@link ColonyRoad}). Every offset is from the pad's centre, which is at ground level; X
+ * is east and Z is south. It is read each time the colony is built or a piece is placed, so a data pack replaces it.
  */
 public record ColonyLayout(
         List<Piece> pieces,

@@ -236,8 +236,9 @@ public class ColonyRoadTest {
     }
 
     /**
-     * The dig yard holds nothing but bare regolith a hand or a drill digs, with air over it, and a hazard band edges it.
-     * The box is the layout file's {@code dig_yard}, which nothing in the game reads: the town marks it in its streets.
+     * The dig yard holds nothing but bare regolith a hand or a drill digs, with air over it, and a hazard band edges
+     * it. The box is the layout file's {@code dig_yard}, which nothing in the game reads: the town marks it in its
+     * streets.
      */
     @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
     public void theDigYardIsBareRegolithACrewCanDig(GameTestHelper helper) {

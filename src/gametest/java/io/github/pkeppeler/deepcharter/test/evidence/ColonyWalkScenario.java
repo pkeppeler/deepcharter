@@ -29,9 +29,9 @@ import org.jspecify.annotations.Nullable;
  * Evidence scenario "colony-walk" for #244, the colony rebuild: a player's walk through the town the world builds at
  * spawn, at eye height, in the world of the design tour. It starts where a new player stands, in the Continuity Office,
  * and goes out of its door onto the square, out along the west road to the service apron the pump, the ore processor
- * and the repair station face, past the headframe to the Host, across the square to the Lamp and Pick, whose door faces the square, and west
- * along the street into the hangar's bay. Every stop looks at the thing it is for and holds a moment; the frames are
- * the GIF.
+ * and the repair station face, past the headframe to the Host, across the square to the Lamp and Pick, whose door faces
+ * the square, and west along the street into the hangar's bay. Every stop looks at the thing it is for and holds a
+ * moment; the frames are the GIF.
  *
  * <p>Positions are offsets from the colony's centre (the middle of the square, at ground level; X east, Z south), so the walk follows
  * the colony wherever the world's spawn is. The player is moved a step at a time, feet on the ground, never flying, so the view is

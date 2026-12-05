@@ -67,7 +67,10 @@ public final class ColonyBuilder {
     private final BlockPos centre;
     /** How long grading the edge took, for the log: it loads the margin's chunks. */
     private long gradingNanos;
-    /** The road columns the build gave a block, and those it left as they were (fluid, or ground not the surface's), for the log. */
+    /**
+     * The road columns the build gave a block, and those it left as they were (fluid, or ground not the surface's), for
+     * the log.
+     */
     private int roadLaid;
 
     private int roadSkipped;

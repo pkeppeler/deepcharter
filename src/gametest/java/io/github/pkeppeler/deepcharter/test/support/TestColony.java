@@ -16,8 +16,8 @@ public final class TestColony {
     }
 
     /**
-     * Where a Mole's middle stands parked on the service apron (#1435, #1908), on the ground: midway between the pump and
-     * the repair station, which face each other across the bay, within half a block of the layout's parking spot.
+     * Where a Mole's middle stands parked on the service apron (#1435, #1908), on the ground: midway between the pump
+     * and the repair station, which face each other across the bay, within half a block of the layout's parking spot.
      */
     public static Vec3 apronPark(ColonySite.Placed colony) {
         return middle(anchor(colony, ColonyAnchor.FUEL_PUMP))
@@ -26,8 +26,8 @@ public final class TestColony {
     }
 
     /**
-     * A spot on the apron in front of the ore processor's face, at its back, beside the parked Mole's nose on the pump's
-     * side: where a player on foot uses the processor with the Mole parked.
+     * A spot on the apron in front of the ore processor's face, at its back, beside the parked Mole's nose on the
+     * pump's side: where a player on foot uses the processor with the Mole parked.
      */
     public static Vec3 beforeProcessor(ColonySite.Placed colony) {
         Vec3 processor = middle(anchor(colony, ColonyAnchor.ORE_PROCESSOR));

@@ -7,12 +7,12 @@ import net.minecraft.core.Direction;
 
 /**
  * A road out of the colony (#1908, ADR 0146): it leaves the pad's edge {@code out}, as wide as the street it continues
- * (from {@code low} to {@code high}, the colony X or Z it spans, both inclusive), and {@link ColonyBuilder} lays it past the edge on the
- * graded ground. It is full paving for {@code full} blocks past the edge, then wears out: cracked and missing plates
- * (the packed regolith bed shows where a plate is gone, the edges go first) to {@code cracked}, scattered plates on
- * bare ground to {@code scattered}, a stray plate now and then to {@code length}, and nothing past it. Which column
- * holds what is a pure function of the world seed and the column ({@link #kind}), so the same world always builds the
- * same road.
+ * (from {@code low} to {@code high}, the colony X or Z it spans, both inclusive), and {@link ColonyBuilder} lays it
+ * past the edge on the graded ground. It is full paving for {@code full} blocks past the edge, then wears out: cracked
+ * and missing plates (the packed regolith bed shows where a plate is gone, the edges go first) to {@code cracked},
+ * scattered plates on bare ground to {@code scattered}, a stray plate now and then to {@code length}, and nothing past
+ * it. Which column holds what is a pure function of the world seed and the column ({@link #kind}), so the same world
+ * always builds the same road.
  */
 public record ColonyRoad(Direction out, int low, int high, int full, int cracked, int scattered, int length) {
     public static final Codec<ColonyRoad> CODEC = RecordCodecBuilder.create(instance -> instance.group(
