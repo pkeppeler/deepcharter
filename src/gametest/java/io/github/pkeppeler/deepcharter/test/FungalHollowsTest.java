@@ -66,8 +66,8 @@ import org.slf4j.LoggerFactory;
  * {@link CampaignTerrainTest}'s, which judges every layer of the band table.
  */
 public class FungalHollowsTest {
-    /** CrateCaveFeature.EDGE: how far a crate cave's air keeps from its chunk's sides. */
-    private static final int CRATE_CAVE_EDGE = 3;
+    /** CrateCaveFeature.EDGE, by its formula: how far a crate cave's air keeps from its chunk's sides. */
+    private static final int CRATE_CAVE_EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FungalHollowsTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
@@ -174,7 +174,7 @@ public class FungalHollowsTest {
     }
 
     /**
-     * A crate cave keeps its air {@code CrateCaveFeature.EDGE} (3) blocks from its chunk's sides, past the lining's
+     * A crate cave keeps its air {@code CrateCaveFeature.EDGE} blocks from its chunk's sides, past the lining's
      * depth and its seals' margin, so a neighbour chunk lines the same cells whichever generates first (#1653). EDGE
      * is private to a worldgen class; this holds it against the lining's shipped depth.
      */
@@ -184,8 +184,8 @@ public class FungalHollowsTest {
         expect(
                 helper,
                 reach <= CRATE_CAVE_EDGE,
-                "the lining reaches %s blocks past an open face, past a crate cave's edge of %s: raise"
-                        + " CrateCaveFeature.EDGE with it",
+                "the lining reaches %s blocks past an open face, past a crate cave's edge of %s: raise the 1 (the"
+                        + " lining depth) in CrateCaveFeature.EDGE's formula with it",
                 reach,
                 CRATE_CAVE_EDGE);
         helper.succeed();
