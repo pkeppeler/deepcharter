@@ -60,7 +60,7 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
     /** The widest balance the tests of the account line lay out (CockpitHudClientTest's longest money). */
     private static final long RICH = 9_999_999;
 
-    /** Enough crew chat that the page reaches well above the account line's old spot, and wraps. */
+    /** Enough crew chat that the page reaches well up the screen, and wraps. */
     private static final List<String> CREW_CHAT = List.of(
             "<Player1> heading down the west shaft, anyone need fuel canisters on the way",
             "<Player2> I'm at the pump",
@@ -255,16 +255,16 @@ public class AccountClearsChatClientTest implements FabricClientGameTest {
                 client.options.chatScale().get(),
                 shown,
                 lineHeight(client));
-        if (drawn.overlaps(line.box())) {
-            found.add(where + ": the account line " + line.box() + " is on chat " + drawn);
+        HudKeepClear.Rect box = line.box();
+        if (drawn.overlaps(box)) {
+            found.add(where + ": the account line " + box + " is on chat " + drawn);
         }
         if (open) {
             HudKeepClear.Rect input = VanillaHudRows.chatInput(guiWidth, guiHeight);
-            if (input.overlaps(line.box())) {
-                found.add(where + ": the account line " + line.box() + " is on chat's input box " + input);
+            if (input.overlaps(box)) {
+                found.add(where + ": the account line " + box + " is on chat's input box " + input);
             }
         }
-        HudKeepClear.Rect box = line.box();
         int ink = ScreenInk.count(
                 shot, scale, HudLook.current().accountColor(), box.x(), box.y(), box.width(), box.height());
         // At least one lit GUI pixel per column of the text, on average: a line under chat's backdrop or text is
