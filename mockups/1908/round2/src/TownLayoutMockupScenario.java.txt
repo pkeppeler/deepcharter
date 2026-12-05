@@ -1,0 +1,332 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Throwaway round 2 mock-up scenario for #1908: applies each town layout to a fresh design-tour world and takes stills. */
+public class TownLayoutMockupScenario extends EvidenceScenario {
+    private static final Path DIR = Path.of("/tmp/claude-0/s/782631673205/scratchpad/r2/out");
+    private static final List<String> KEYS = List.of("today", "L1-west", "L2-north", "L3-east");
+    private static final int PAD_HALF = 40;
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    @Override
+    protected String name() {
+        return "town-layout-mockup";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        boolean retaking = Files.exists(DIR.resolve("retake.json"));
+        JsonObject retake = retaking ? read("retake") : new JsonObject();
+        for (String key : KEYS) {
+            if (retaking && !retake.has(key)) {
+                continue;
+            }
+            JsonObject spec = read(key);
+            try (TestSingleplayerContext sp = context.worldBuilder()
+                    .setUseConsistentSettings(false)
+                    .adjustSettings(state -> state.setSeed("deepcharter-design-tour"))
+                    .create()) {
+                ClientWait.until(context, "the player in the world", c -> c.player != null && c.level != null);
+                EvidenceWorld.pin(context, sp);
+                ColonySite.Placed colony = sp.getServer()
+                        .computeOnServer(server -> Colony.placed(server).orElseThrow(() -> new AssertionError("no colony")));
+                BlockPos c = colony.center();
+                sp.getServer().runOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                    player.setGameMode(GameType.SPECTATOR);
+                    player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1_000_000, 0, false, false));
+                    if (!key.equals("today")) {
+                        apply(server.overworld(), c, spec);
+                    }
+                });
+                EvidencePins.handsHidden = true;
+                try {
+                    ClientChecks.withRenderDistance(context, 10, () -> ClientChecks.withHudHidden(context, () -> {
+                        if (retaking) {
+                            Vec3 mid = Vec3.atBottomCenterOf(c).add(0, 1, 0);
+                            for (JsonElement e : retake.getAsJsonArray(key)) {
+                                JsonObject o = e.getAsJsonObject();
+                                JsonArray eye = o.getAsJsonArray("eye");
+                                JsonArray tg = o.getAsJsonArray("target");
+                                look(context, sp, mid.add(eye.get(0).getAsDouble(), eye.get(1).getAsDouble(), eye.get(2).getAsDouble()),
+                                        mid.add(tg.get(0).getAsDouble(), tg.get(1).getAsDouble(), tg.get(2).getAsDouble()),
+                                        o.get("name").getAsString());
+                            }
+                        } else {
+                            shots(context, sp, c, key, spec);
+                        }
+                    }));
+                } finally {
+                    EvidencePins.reset();
+                }
+            }
+        }
+    }
+
+    private static JsonObject read(String key) {
+        try {
+            return JsonParser.parseString(Files.readString(DIR.resolve(key + ".json"))).getAsJsonObject();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static BlockPos at(BlockPos c, JsonArray a) {
+        return c.offset(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt());
+    }
+
+    private static Direction facing(String name) {
+        return switch (name) {
+            case "north" -> Direction.NORTH;
+            case "east" -> Direction.EAST;
+            case "south" -> Direction.SOUTH;
+            default -> Direction.WEST;
+        };
+    }
+
+    private static BlockState parse(ServerLevel level, String id) {
+        try {
+            return BlockStateParser.parseForBlock(level.registryAccess().lookupOrThrow(Registries.BLOCK), id, false)
+                    .blockState();
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new IllegalStateException(id, e);
+        }
+    }
+
+    private static void apply(ServerLevel level, BlockPos c, JsonObject spec) {
+        // Terminals and the hangar's console first: their old cells may lie inside a piece that is cleared.
+        List<Runnable> placeTerminals = new ArrayList<>();
+        for (JsonElement e : spec.getAsJsonArray("terminals")) {
+            JsonObject t = e.getAsJsonObject();
+            BlockPos from = at(c, t.getAsJsonArray("from"));
+            BlockPos to = at(c, t.getAsJsonArray("to"));
+            BlockState lower = level.getBlockState(from);
+            if (!(lower.getBlock() instanceof TerminalBlock)) {
+                throw new AssertionError("no terminal at " + from + " for " + t.get("name") + ": " + lower);
+            }
+            level.setBlock(from.above(), Blocks.AIR.defaultBlockState(), FLAGS);
+            level.setBlock(from, Blocks.AIR.defaultBlockState(), FLAGS);
+            BlockState turned =
+                    lower.setValue(BlockStateProperties.HORIZONTAL_FACING, facing(t.get("facing").getAsString()));
+            placeTerminals.add(() -> TerminalBlock.place(level, to, turned, FLAGS));
+        }
+        BlockState regolith = SurfaceBlocks.REGOLITH.defaultBlockState();
+        for (JsonElement e : spec.getAsJsonArray("clear")) {
+            BlockPos pos = at(c, e.getAsJsonArray());
+            level.setBlock(pos, pos.getY() == c.getY() ? regolith : Blocks.AIR.defaultBlockState(), FLAGS);
+        }
+        for (JsonElement e : spec.getAsJsonArray("ground")) {
+            JsonArray a = e.getAsJsonArray();
+            level.setBlock(c.offset(a.get(0).getAsInt(), 0, a.get(2).getAsInt()), parse(level, a.get(3).getAsString()), FLAGS);
+        }
+        for (JsonElement e : spec.getAsJsonArray("pieces")) {
+            JsonObject p = e.getAsJsonObject();
+            StructureTemplate template = level.getServer()
+                    .getStructureTemplateManager()
+                    .get(Identifier.parse(p.get("structure").getAsString()))
+                    .orElseThrow();
+            Rotation rotation = Rotation.values()[p.get("rotation").getAsInt()];
+            StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(rotation);
+            BoundingBox box = template.getBoundingBox(settings, BlockPos.ZERO);
+            JsonArray target = p.getAsJsonArray("target");
+            BlockPos origin = c.offset(
+                    target.get(0).getAsInt() - box.minX(),
+                    target.get(1).getAsInt(),
+                    target.get(2).getAsInt() - box.minZ());
+            template.placeInWorld(level, origin, origin, settings, level.getRandom(), FLAGS);
+        }
+        for (JsonElement e : spec.getAsJsonArray("above")) {
+            JsonArray a = e.getAsJsonArray();
+            level.setBlock(
+                    c.offset(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()),
+                    parse(level, a.get(3).getAsString()),
+                    FLAGS);
+        }
+        placeTerminals.forEach(Runnable::run);
+        if (spec.has("pods") && spec.get("pods").isJsonObject()) {
+            JsonObject pods = spec.getAsJsonObject("pods");
+            BlockPos from = at(c, pods.getAsJsonArray("from"));
+            BlockPos to = at(c, pods.getAsJsonArray("to"));
+            // entity-query: throwaway mock-up; the derelict Mole stands loaded at the colony
+            for (Entity pod : level.getEntitiesOfClass(PodEntity.class, new AABB(from).inflate(10))) {
+                pod.setPos(Vec3.atBottomCenterOf(to));
+            }
+        }
+        road(level, c, spec.getAsJsonObject("road"));
+    }
+
+    /** The road beyond the pad: full for 16, cracked and missing plates to 50, scattered plates to 80, a stray to 100. */
+    private static void road(ServerLevel level, BlockPos c, JsonObject r) {
+        int dx = r.get("dx").getAsInt();
+        int dz = r.get("dz").getAsInt();
+        int lo = r.get("lo").getAsInt();
+        int hi = r.get("hi").getAsInt();
+        int run = r.get("run").getAsInt();
+        BlockState plate = ColonyKit.CONCRETE_FOOTING.defaultBlockState();
+        BlockState bed = SurfaceBlocks.REGOLITH_PACKED.defaultBlockState();
+        int edge = dx < 0 || dz < 0 ? -PAD_HALF : PAD_HALF - 1;
+        long seed = level.getSeed();
+        double half = (hi - lo) / 2.0;
+        double centre = (lo + hi) / 2.0;
+        for (int d = 1; d <= run; d++) {
+            for (int across = lo - 1; across <= hi + 1; across++) {
+                int wx = c.getX() + (dx == 0 ? across : edge + dx * d);
+                int wz = c.getZ() + (dz == 0 ? across : edge + dz * d);
+                BlockPos pos = new BlockPos(wx, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz) - 1, wz);
+                if (!level.getBlockState(pos).getFluidState().isEmpty()) {
+                    continue;
+                }
+                double edgeness = Math.abs(across - centre) / (half + 0.5);
+                boolean fringe = edgeness > 1;
+                double w = white(seed, wx, wz);
+                double s = 0.6 * w + 0.4 * smooth(seed, wx, wz, 3);
+                BlockState put = null;
+                if (d <= 16) {
+                    put = fringe ? null : plate;
+                } else if (d <= 50) {
+                    double u = (d - 16) / 34.0;
+                    if (fringe) {
+                        put = w > 0.93 ? plate : null;
+                    } else {
+                        put = s > 0.2 + 0.5 * u + 0.3 * edgeness * u ? plate : bed;
+                    }
+                } else if (d <= 80) {
+                    double u = (d - 50) / 30.0;
+                    if (w > 0.55 + 0.38 * u + (fringe ? 0.2 : 0.15 * edgeness)) {
+                        put = plate;
+                    } else if (!fringe && white(seed + 3, wx, wz) > 0.55 + 0.4 * u) {
+                        put = bed;
+                    }
+                } else if (!fringe && w > 0.95) {
+                    put = plate;
+                }
+                if (put != null) {
+                    level.setBlock(pos, put, FLAGS);
+                }
+            }
+        }
+        // The gate lamps.
+        for (int across : new int[] {lo - 1, hi + 1}) {
+            int x = dx == 0 ? across : edge;
+            int z = dz == 0 ? across : edge;
+            level.setBlock(c.offset(x, 1, z), ColonyBlocks.COMPANY_LAMP.defaultBlockState(), FLAGS);
+        }
+    }
+
+    private void shots(ClientGameTestContext context, TestSingleplayerContext sp, BlockPos c, String key, JsonObject s) {
+        Vec3 mid = Vec3.atBottomCenterOf(c).add(0, 1, 0);
+        if (key.equals("today")) {
+            look(context, sp, mid.add(-8, 70, -4.99), mid.add(-8, 0, -5), key + "-plan");
+            // The apron from the west street, at a pilot's eye: the processor at its back stands in the square.
+            look(context, sp, mid.add(-13, 1.9, -6.5), mid.add(-3.5, 0.5, -6.5), key + "-apron");
+            // From over the square's south-east, looking north-west at the apron and the walk to the north terminals.
+            look(context, sp, mid.add(6, 12, 6), mid.add(-5, 0, -7), key + "-34");
+            return;
+        }
+        JsonObject plan = s.getAsJsonObject("plan");
+        JsonArray pc = plan.getAsJsonArray("centre");
+        Vec3 planAt = mid.add(pc.get(0).getAsDouble(), 0, pc.get(1).getAsDouble());
+        look(context, sp, planAt.add(0, plan.get("height").getAsDouble(), 0.01), planAt, key + "-plan");
+        JsonObject r = s.getAsJsonObject("road");
+        Vec3 out = new Vec3(r.get("dx").getAsInt(), 0, r.get("dz").getAsInt());
+        double cross = (r.get("lo").getAsInt() + r.get("hi").getAsInt()) / 2.0 + 0.5;
+        Vec3 gate = mid.add(out.x == 0 ? cross : out.x < 0 ? -PAD_HALF : PAD_HALF, 0, out.z == 0 ? cross : out.z < 0 ? -PAD_HALF : PAD_HALF);
+        JsonArray pk = s.getAsJsonArray("park");
+        Vec3 park = mid.add(pk.get(0).getAsDouble(), 0, pk.get(1).getAsDouble());
+        JsonArray cs = s.getAsJsonArray("camSide");
+        Vec3 side = new Vec3(cs.get(0).getAsDouble(), 0, cs.get(1).getAsDouble());
+        // Three-quarter: from across the road from the apron, behind it, looking out past the apron and the dig yard.
+        look(context, sp, park.subtract(out.scale(14)).subtract(side.scale(20)).add(0, 22, 0), park.add(out.scale(10)), key + "-34");
+        // Coming home: a pilot on the road 34 blocks out, then 6 blocks out, looking at the apron.
+        Vec3 far = surface(sp, gate.add(out.scale(34)));
+        look(context, sp, far.add(0, 1.9, 0), park.add(0, 0.5, 0), key + "-home");
+        Vec3 near = surface(sp, gate.add(out.scale(6)));
+        look(context, sp, near.add(0, 1.9, 0), park.add(0, 0.5, 0), key + "-home-near");
+        // The apron itself, from the road at its mouth.
+        look(context, sp, park.subtract(side.scale(8)).add(0, 3.2, 0), park, key + "-apron");
+    }
+
+    private static Vec3 surface(TestSingleplayerContext sp, Vec3 at) {
+        int y = sp.getServer().computeOnServer(server -> server.overworld()
+                .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(at.x), (int) Math.floor(at.z)));
+        return new Vec3(at.x, y, at.z);
+    }
+
+    private void look(ClientGameTestContext context, TestSingleplayerContext sp, Vec3 eye, Vec3 target, String still) {
+        teleportLooking(sp, eye.subtract(0, 1.62, 0), eye, target);
+        ClientWait.arrived(context, sp.getServer());
+        context.waitTicks(10);
+        try {
+            sp.getConnection().waitForChunksRender();
+        } catch (AssertionError e) {
+            context.waitTicks(200);
+        }
+        context.waitTicks(30);
+        screenshot(context, still);
+    }
+
+    private static double white(long seed, int x, int z) {
+        long h = seed ^ (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
+        h ^= h >>> 33;
+        h *= 0xFF51AFD7ED558CCDL;
+        h ^= h >>> 33;
+        return (h >>> 11) / (double) (1L << 53);
+    }
+
+    private static double smooth(long seed, int x, int z, int cell) {
+        int cx = Math.floorDiv(x, cell);
+        int cz = Math.floorDiv(z, cell);
+        double fx = (x - cx * cell) / (double) cell;
+        double fz = (z - cz * cell) / (double) cell;
+        fx = fx * fx * (3 - 2 * fx);
+        fz = fz * fz * (3 - 2 * fz);
+        double n = white(seed + 1, cx, cz) + (white(seed + 1, cx + 1, cz) - white(seed + 1, cx, cz)) * fx;
+        double so = white(seed + 1, cx, cz + 1) + (white(seed + 1, cx + 1, cz + 1) - white(seed + 1, cx, cz + 1)) * fx;
+        return n + (so - n) * fz;
+    }
+}

@@ -1,0 +1,214 @@
+"""Drawn plans (north up) from the layout JSONs: one HTML page per layout, screenshotted by shoot.js."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/home/user/deepcharter/tools/colony")
+sys.path.insert(0, "/home/user/deepcharter/tools")
+import town  # noqa: E402
+
+S = 8  # pixels a block
+T = town.build()
+SQUARE = dict(T.pieces)["square"]
+LABELS = {"headframe": "headframe", "works": "Works", "hoist_house": "hoist house", "hangar": "hangar",
+          "office": "Continuity Office", "chapel": "chapel", "bunkhouse": "bunkhouse", "pay_office": "pay office",
+          "personnel_office": "personnel", "lamp_and_pick": "Lamp and Pick"}
+TERM = {"fuel_pump": ("#d9453b", "P"), "ore_processor": ("#3b7dd9", "O"), "repair_station": ("#3bb15a", "R"),
+        "upgrade_terminal": ("#8c5bd6", "U"), "contract_terminal": ("#8c5bd6", "C"), "hangar_console": ("#8c5bd6", "H")}
+FIXED = {"headframe", "works", "hoist_house"}
+
+PATHS = {
+    "today": {"home": [], "hangar": [(-15, 6.5), (-13, 6.5), (-13, -6.5), (-6, -6.5)]},
+    "L1-west": {"home": [(-90, -6), (-22.5, -6), (-22.5, -11)],
+                "hangar": [(-15, 6.5), (-13, 6.5), (-13, -5.5), (-21.5, -5.5), (-21.5, -11)]},
+    "L2-north": {"home": [(-13, -90), (-13, -18.5), (-18, -18.5)],
+                 "hangar": [(-15, -32.5), (-12, -32.5), (-12, -17.5), (-18, -17.5)]},
+    "L3-east": {"home": [(90, 11), (30.5, 11), (30.5, 6)],
+                "hangar": [(-15, 6.5), (-13, 6.5), (-13, 12), (29.5, 12), (29.5, 6)]},
+}
+VIEW = {"today": (-62, -62, 62, 62), "L1-west": (-92, -50, 50, 50), "L2-north": (-62, -92, 50, 46),
+        "L3-east": (-50, -50, 92, 50)}
+
+
+def px(x):
+    return (x - X0) * S
+
+
+def pz(z):
+    return (z - Z0) * S
+
+
+def cell(x, z, fill, extra=""):
+    return f'<rect x="{px(x)}" y="{pz(z)}" width="{S}" height="{S}" fill="{fill}" {extra}/>'
+
+
+def page(d, caption, notes):
+    global X0, Z0
+    X0, Z0, X1, Z1 = VIEW[d["key"]]
+    w, h = (X1 - X0 + 1) * S, (Z1 - Z0 + 1) * S
+    o = []
+    o.append(f'<rect x="0" y="0" width="{w}" height="{h}" fill="#7c4030"/>')
+    # The graded ring and the pad.
+    o.append(f'<rect x="{px(-40 - 32)}" y="{pz(-40 - 32)}" width="{144 * S}" height="{144 * S}" fill="#8b4a36"/>')
+    o.append(f'<rect x="{px(-40)}" y="{pz(-40)}" width="{80 * S}" height="{80 * S}" fill="#9a5540"/>')
+    o.append(f'<rect x="{px(-40)}" y="{pz(-40)}" width="{80 * S}" height="{80 * S}" fill="none" stroke="#f2d27a" '
+             f'stroke-width="1.5" stroke-dasharray="6 4"/>')
+    o.append(f'<rect x="{px(-72)}" y="{pz(-72)}" width="{144 * S}" height="{144 * S}" fill="none" stroke="#d8a080" '
+             f'stroke-width="1" stroke-dasharray="3 5"/>')
+    # The road beyond the pad, by its bands.
+    if "road" in d:
+        r = d["road"]
+        for dd in range(1, 101):
+            band = "#cfcac0" if dd <= 16 else "#b9ad9f" if dd <= 50 else "#a58e7d" if dd <= 80 else None
+            if band is None:
+                continue
+            for a in range(r["lo"], r["hi"] + 1):
+                if dd > 16 and (a in (r["lo"], r["hi"])) and dd % 3 == 0:
+                    continue
+                if dd > 50 and (dd + a) % 2 == 0:
+                    continue
+                edge = -40 if (r["dx"] < 0 or r["dz"] < 0) else 39
+                x = a if r["dx"] == 0 else edge + r["dx"] * dd
+                z = a if r["dz"] == 0 else edge + r["dz"] * dd
+                o.append(cell(x, z, band))
+    # The square.
+    for (x, y, z), s in SQUARE.blocks.items():
+        if y == 0:
+            name = s[0].split(":")[1]
+            o.append(cell(x, z, {"hazard_band": "#d8b23a", "brass_trim": "#b8933c"}.get(name, "#6d6a68")))
+    o.append(f'<circle cx="{px(0.5)}" cy="{pz(0.5)}" r="{3.5 * S}" fill="#4a4442" stroke="#d8b23a" stroke-width="2"/>')
+    o.append(f'<text x="{px(0.5)}" y="{pz(0.5) + 4}" class="c">Host</text>')
+    for x, z in d["street"]:
+        o.append(cell(x, z, "#cfcac0"))
+    if "apron" in d:
+        for x, z in d["apron"]:
+            o.append(cell(x, z, "#e0b43a"))
+    if "ground" in d:
+        for x, _, z, s in d["ground"]:
+            if "hazard_band" in s:
+                o.append(cell(x, z, "#e0b43a"))
+            elif "brass_trim" in s and not (abs(x) <= 10 and abs(z) <= 10):
+                o.append(cell(x, z, "#b8933c"))
+            elif "concrete" in s:
+                o.append(cell(x, z, "#cfcac0"))
+    # The dig yard.
+    if "dig" in d:
+        x0, z0, x1, z1 = d["dig"]
+        o.append(f'<rect x="{px(x0)}" y="{pz(z0)}" width="{(x1 - x0 + 1) * S}" height="{(z1 - z0 + 1) * S}" '
+                 f'fill="url(#hatch)" stroke="#9fe07a" stroke-width="2"/>')
+        o.append(f'<text x="{px((x0 + x1 + 1) / 2)}" y="{pz((z0 + z1 + 1) / 2) - 4}" class="c dig">DIG YARD</text>')
+        o.append(f'<text x="{px((x0 + x1 + 1) / 2)}" y="{pz((z0 + z1 + 1) / 2) + 12}" class="c dig small">'
+                 f'{x1 - x0 + 1} x {z1 - z0 + 1}, bare regolith</text>')
+    # Buildings.
+    moved = set(d.get("moved", []))
+    for name, cells in d["buildings"].items():
+        fill = "#2c2f37" if name not in FIXED else "#24262c"
+        stroke = "#ff9c3a" if name in moved else "none"
+        for x, z in cells:
+            o.append(cell(x, z, fill))
+        xs = [c[0] for c in cells]
+        zs = [c[1] for c in cells]
+        o.append(f'<rect x="{px(min(xs))}" y="{pz(min(zs))}" width="{(max(xs) - min(xs) + 1) * S}" '
+                 f'height="{(max(zs) - min(zs) + 1) * S}" fill="none" stroke="{stroke}" stroke-width="2.5"/>')
+        cx, cz = (min(xs) + max(xs) + 1) / 2, (min(zs) + max(zs) + 1) / 2
+        if name == "headframe":
+            cz = -20
+        label = LABELS[name] + (" (moved)" if name in moved else "")
+        o.append(f'<text x="{px(cx)}" y="{pz(cz) + 4}" class="c bl">{label}</text>')
+    # The Conduit.
+    o.append(f'<rect x="{px(-5)}" y="{pz(-15)}" width="{3 * S}" height="{3 * S}" fill="#b8933c"/>')
+    # Doors.
+    for door in d["doors"]:
+        x, z = door["outside"]
+        o.append(f'<circle cx="{px(x + 0.5)}" cy="{pz(z + 0.5)}" r="2.5" fill="#ffffff"/>')
+    # Paths.
+    colours = {"home": "#ffffff", "hangar": "#ffd23a"}
+    for kind, pts in PATHS[d["key"]].items():
+        if pts:
+            p = " ".join(f"{px(x)},{pz(z)}" for x, z in pts)
+            dash = "" if kind == "home" else 'stroke-dasharray="7 5"'
+            o.append(f'<polyline points="{p}" fill="none" stroke="{colours[kind]}" stroke-width="3" {dash} '
+                     f'marker-end="url(#arrow-{kind})"/>')
+    # Terminals and the parked Mole.
+    terms = dict(d["terms"])
+    for n in ("upgrade_terminal", "contract_terminal"):
+        terms.setdefault(n, [dict(town.TERMINALS)[n][0][0], dict(town.TERMINALS)[n][0][2], "south"])
+    for n, (x, z, f) in terms.items():
+        colour, letter = TERM[n]
+        o.append(cell(x, z, colour, 'stroke="#fff" stroke-width="1"'))
+        o.append(f'<text x="{px(x + 0.5)}" y="{pz(z + 0.5) + 4}" class="c t">{letter}</text>')
+    if "park" in d:
+        x, z = d["park"]
+        o.append(f'<rect x="{px(x - 0.95)}" y="{pz(z - 0.95)}" width="{1.9 * S}" height="{1.9 * S}" fill="#ff8a1e" '
+                 f'stroke="#000" stroke-width="1"/>')
+    o.extend(notes(px, pz))
+    # North arrow and a 10-block bar.
+    o.append(f'<g transform="translate({w - 40},40)"><polygon points="0,-22 8,6 0,0 -8,6" fill="#fff"/>'
+             f'<text x="0" y="22" class="c">N</text></g>')
+    o.append(f'<rect x="20" y="{h - 30}" width="{10 * S}" height="5" fill="#fff"/>'
+             f'<text x="{20 + 5 * S}" y="{h - 36}" class="c small">10 blocks</text>')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><defs>'
+           '<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+           '<rect width="8" height="8" fill="rgba(140,200,110,0.12)"/><line x1="0" y1="0" x2="0" y2="8" '
+           'stroke="rgba(170,230,130,0.55)" stroke-width="2"/></pattern>'
+           '<marker id="arrow-home" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto">'
+           '<path d="M0,0 L8,4 L0,8 z" fill="#fff"/></marker>'
+           '<marker id="arrow-hangar" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto">'
+           '<path d="M0,0 L8,4 L0,8 z" fill="#ffd23a"/></marker></defs>' + "".join(o) + "</svg>")
+    legend = ('<div class="legend"><span><i style="background:#d9453b"></i>P pump</span>'
+              '<span><i style="background:#3b7dd9"></i>O ore processor</span>'
+              '<span><i style="background:#3bb15a"></i>R repair station</span>'
+              '<span><i style="background:#8c5bd6"></i>other terminals</span>'
+              '<span><i style="background:#ff8a1e"></i>parked Mole</span>'
+              '<span><i style="background:#e0b43a"></i>apron</span>'
+              '<span><i style="background:#cfcac0"></i>street / road</span>'
+              '<span><b style="color:#fff">&#8594;</b> home along the road</span>'
+              '<span><b style="color:#ffd23a">&#8594;</b> hangar to apron</span>'
+              '<span><i style="border:2px solid #ff9c3a"></i>moved</span>'
+              '<span>yellow dashes: pad edge; pink dots: graded ring (32)</span></div>')
+    return (f'<!doctype html><html><head><meta charset="utf-8"><style>body{{margin:0;background:#1d1d1f;color:#eee;'
+            f'font:13px DejaVu Sans,sans-serif}} h1{{font-size:18px;margin:10px 14px 4px}} p{{margin:0 14px 8px;'
+            f'color:#ccc}} .c{{text-anchor:middle;fill:#fff;font:bold 12px DejaVu Sans,sans-serif}} '
+            f'.bl{{paint-order:stroke;stroke:#000;stroke-width:3px}} .t{{font-size:10px}} .small{{font-size:10px;'
+            f'font-weight:normal}} .dig{{fill:#c8f2a8;paint-order:stroke;stroke:#000;stroke-width:3px}} '
+            f'.legend{{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 14px 12px;max-width:{w}px}} '
+            f'.legend i{{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}}'
+            f'</style></head><body><h1>{d["title"]}</h1><p>{caption}</p>'
+            f'<div style="margin:0 14px">{svg}</div>{legend}</body></html>')
+
+
+def no_notes(px, pz):
+    return []
+
+
+def today_notes(px, pz):
+    # The walk from the west street to the square's north terminals runs through the processor's cell.
+    pts = [(-12.5, -7.5), (-0.5, -7.5)]
+    p = " ".join(f"{px(x)},{pz(z)}" for x, z in pts)
+    return [f'<polyline points="{p}" fill="none" stroke="#ff3b3b" stroke-width="3" stroke-dasharray="5 4"/>',
+            f'<circle cx="{px(-3.5)}" cy="{pz(-6.5)}" r="{2.2 * S}" fill="none" stroke="#ff3b3b" stroke-width="3"/>',
+            f'<text x="{px(-3.5)}" y="{pz(-11)}" class="c bl" style="fill:#ff8080">processor in the way</text>']
+
+
+CAPTIONS = {
+    "today": "The apron is in the square's north-west corner. Its ore processor (O) stands in the square, in the walk "
+             "from the west street to the upgrade and contract terminals (red). No street reaches the pad's edge.",
+    "L1-west": "The road comes in from the west on a new street to the square. The apron is a bay off the road's north "
+               "side in the chapel's old place. The chapel moves north on the west street. The dig yard is across the "
+               "bay from the road, by the gate.",
+    "L2-north": "The road comes in from the north down the west street. The hangar and the chapel swap places, so the "
+                "hangar, the apron and the dig yard all open off the west street between the gate and the square.",
+    "L3-east": "The road comes in from the east along the south street, widened to 5. The apron is a bay off its north "
+               "side in the open east block, and the dig yard is the open ground north of it. Nothing else moves.",
+}
+
+
+def main():
+    src, out = Path(sys.argv[1]), Path(sys.argv[2])
+    out.mkdir(parents=True, exist_ok=True)
+    for key in ("today", "L1-west", "L2-north", "L3-east"):
+        d = json.loads((src / f"{key}.json").read_text())
+        (out / f"{key}.html").write_text(page(d, CAPTIONS[key], today_notes if key == "today" else no_notes))
+
+
+main()

@@ -1,0 +1,271 @@
+"""Round 2 mock-ups for #1908: town layouts with the apron off the through-route, a road and a dig yard.
+
+Writes, per layout, a JSON the throwaway client scenario reads (what to clear, what to place, where to look) and an HTML
+plan drawn from the same coordinates. Run: tools/py layouts.py <outdir>
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/home/user/deepcharter/tools/colony")
+sys.path.insert(0, "/home/user/deepcharter/tools")
+import town  # noqa: E402
+
+FACINGS = ["north", "east", "south", "west"]
+PAD = 40
+
+
+def rot(x, z, r):
+    for _ in range(r % 4):
+        x, z = -z, x
+    return x, z
+
+
+def rface(f, r):
+    return FACINGS[(FACINGS.index(f) + r) % 4]
+
+
+def sid(s):
+    name, props = s
+    if props:
+        return name + "[" + ",".join(f"{k}={v}" for k, v in sorted(props.items())) + "]"
+    return name
+
+
+T = town.build()
+PIECES = dict(T.pieces)
+OLD_STREETS = PIECES["streets"]
+SQUARE = PIECES["square"]
+APRON = PIECES["apron"]
+TERMS = dict(town.TERMINALS)
+CONSOLE = (-18, 1, 4)  # hangar anchor (-23, 1, 7) + CONSOLE_OFFSET (5, 0, -3)
+HANGAR_ANCHOR = (-23, 1, 7)
+PARK = town.APRON_PARK
+
+
+def moved(name, r, target):
+    """A piece's blocks rotated r quarter turns clockwise and shifted so its low corner is target (x, z)."""
+    p = PIECES[name]
+    pts = {pos: s for pos, s in p.blocks.items()}
+    rp = {(rot(x, z, r)[0], y, rot(x, z, r)[1]): s for (x, y, z), s in pts.items()}
+    mx = min(x for x, _, _ in rp)
+    mz = min(z for _, _, z in rp)
+    dx, dz = target[0] - mx, target[1] - mz
+
+    def at(x, z):
+        a, b = rot(x, z, r)
+        return a + dx, b + dz
+
+    blocks = {(at(x, z)[0], y, at(x, z)[1]): s for (x, y, z), s in pts.items()}
+    return blocks, at
+
+
+def unit(r, target):
+    """Today's U-bay (apron, pump, processor, repair, park spot) rotated r and shifted so the apron's low corner is target."""
+    rp = {(rot(x, z, r)[0], y, rot(x, z, r)[1]): s for (x, y, z), s in APRON.blocks.items() if y == 0}
+    mx = min(x for x, _, _ in rp)
+    mz = min(z for _, _, z in rp)
+    dx, dz = target[0] - mx, target[1] - mz
+
+    def at(x, z):
+        a, b = rot(x, z, r)
+        return a + dx, b + dz
+
+    blocks = {}
+    for (x, y, z), s in APRON.blocks.items():
+        nx, nz = at(x, z)
+        blocks[(nx, y, nz)] = s
+    terms = {}
+    for name in ("fuel_pump", "ore_processor", "repair_station"):
+        (x, y, z), f = TERMS[name]
+        nx, nz = at(x, z)
+        terms[name] = ((nx, y, nz), rface(f, r))
+    # The park spot is a half-block point: rotate about the block grid's corner frame.
+    px, pz = PARK
+    a, b = rot(px - 0.5, pz - 0.5, r)
+    park = (a + 0.5 + dx, b + 0.5 + dz)
+    return blocks, terms, park
+
+
+def rect(x0, z0, x1, z1):
+    return {(x, z) for x in range(x0, x1 + 1) for z in range(z0, z1 + 1)}
+
+
+LAYOUTS = {
+    "L1-west": dict(
+        title="1. West gate",
+        moves=[("chapel", 0, (-25, -36))],
+        unit=(3, (-24, -13)),
+        road_inside=rect(-40, -8, -16, -4),
+        road=dict(dx=-1, dz=0, lo=-8, hi=-4),
+        dig=(-40, -27, -27, -10),
+        lamps=[(-30, -3), (-18, -3), (-40, -9), (-40, -3)],
+        plan_centre=(-32, -4), plan_height=88, cam_side=(0, -1),
+    ),
+    "L2-north": dict(
+        title="2. North gate",
+        moves=[("hangar", 0, (-31, -40)), ("chapel", 0, (-25, 1))],
+        unit=(2, (-20, -20)),
+        road_inside=rect(-15, -40, -11, -37),
+        road=dict(dx=0, dz=-1, lo=-15, hi=-11),
+        dig=(-40, -22, -26, -2),
+        lamps=[(-16, -40), (-10, -40)],
+        plan_centre=(-12, -36), plan_height=96, cam_side=(-1, 0),
+    ),
+    "L3-east": dict(
+        title="3. East gate",
+        moves=[],
+        unit=(3, (28, 4)),
+        road_inside=rect(24, 9, 39, 10) | rect(39, 11, 39, 13),
+        road=dict(dx=1, dz=0, lo=9, hi=13),
+        dig=(24, -26, 39, -2),
+        lamps=[(39, 8), (39, 14), (34, 8)],
+        plan_centre=(32, 2), plan_height=88, cam_side=(0, -1),
+    ),
+}
+
+
+def build(key, spec):
+    out = {"key": key, "title": spec["title"]}
+    clear = []      # [x, y, z]: y >= 1 to air, y == 0 to regolith
+    ground = {}     # (x, z) -> state id at y 0
+    above = {}      # (x, y, z) -> state id, y >= 1
+    # Old pieces that move: clear their blocks.
+    piece_moves = []
+    new_blocks = {}
+    for name, r, target in spec["moves"]:
+        blocks, at = moved(name, r, target)
+        old = PIECES[name]
+        clear += [list(p) for p in old.blocks]
+        lo, _ = old.bounds()
+        piece_moves.append({"structure": f"deepcharter:colony/{name}", "oldOffset": list(lo), "rotation": r,
+                            "target": [target[0], lo[1], target[1]]})
+        new_blocks[name] = (blocks, at, r)
+    # The old apron and its bollards, and the old processor pipe.
+    for (x, y, z), s in APRON.blocks.items():
+        if y == 0:
+            sq = SQUARE.blocks.get((x, 0, z))
+            ground[(x, z)] = sid(sq) if sq else "deepcharter:regolith"
+        else:
+            clear.append([x, y, z])
+    clear += [list(p) for p in PIECES["terminals"].blocks]
+    # Streets: today's, plus the road's first stretch inside the pad, laid after the clears.
+    street = {(x, z) for (x, y, z) in OLD_STREETS.blocks if y == 0}
+    lamps_old = [(x, y, z) for (x, y, z) in OLD_STREETS.blocks if y == 1]
+    street |= spec["road_inside"]
+    # The new U-bay.
+    ub, terms, park = unit(*spec["unit"])
+    for (x, y, z), s in ub.items():
+        if y == 0:
+            ground[(x, z)] = sid(s)
+        else:
+            above[(x, y, z)] = sid(s)
+    for (x, z) in street:
+        if (x, z) not in ground:
+            ground[(x, z)] = "deepcharter:concrete_footing"
+    for (x, z) in spec["lamps"]:
+        above[(x, 1, z)] = "deepcharter:company_lamp[active=true]"
+    x0, z0, x1, z1 = spec["dig"]
+    for (x, z) in ((x0, z0), (x1, z0), (x0, z1), (x1, z1)):
+        above[(x, 1, z)] = "deepcharter:company_lamp[active=true]"
+    # Terminals that move, and the hangar's console.
+    tmoves = []
+    for name in ("fuel_pump", "ore_processor", "repair_station"):
+        (fx, fy, fz), _ = TERMS[name]
+        (tx, ty, tz), f = terms[name]
+        tmoves.append({"name": name, "from": [fx, fy, fz], "to": [tx, ty, tz], "facing": f})
+    pods = None
+    if "hangar" in new_blocks:
+        _, at, r = new_blocks["hangar"]
+        cx, cz = at(CONSOLE[0], CONSOLE[2])
+        tmoves.append({"name": "hangar_console", "from": list(CONSOLE), "to": [cx, 1, cz], "facing": rface("west", r)})
+        ax, az = at(HANGAR_ANCHOR[0], HANGAR_ANCHOR[2])
+        pods = {"from": list(HANGAR_ANCHOR), "to": [ax, 1, az]}
+    out.update(clear=clear, ground=[[x, 0, z, s] for (x, z), s in sorted(ground.items())],
+               above=[[x, y, z, s] for (x, y, z), s in sorted(above.items())], pieces=piece_moves,
+               terminals=tmoves, pods=pods, road=dict(spec["road"], run=100), park=list(park),
+               plan=dict(centre=list(spec["plan_centre"]), height=spec["plan_height"]), camSide=list(spec["cam_side"]))
+    # Checks: nothing above ground collides, terminals stand off every street, doors face paving.
+    occupied = {}
+    for name, piece in T.pieces:
+        if name in ("streets", "apron", "terminals") or name in new_blocks:
+            continue
+        for (x, y, z) in piece.blocks:
+            if y >= 1:
+                occupied[(x, y, z)] = name
+    for name, (blocks, _, _) in new_blocks.items():
+        for (x, y, z) in blocks:
+            if y >= 1:
+                if (x, y, z) in occupied:
+                    raise SystemExit(f"{key}: {name} hits {occupied[(x, y, z)]} at {(x, y, z)}")
+                occupied[(x, y, z)] = name
+    for (x, y, z) in above:
+        if (x, y, z) in occupied:
+            raise SystemExit(f"{key}: an apron or lamp block at {(x, y, z)} hits {occupied[(x, y, z)]}")
+    for t in tmoves:
+        x, y, z = t["to"]
+        for yy in (y, y + 1):
+            if (x, yy, z) in occupied:
+                raise SystemExit(f"{key}: {t['name']} at {(x, yy, z)} hits {occupied[(x, yy, z)]}")
+        if t["name"] != "hangar_console" and ((x, z) in street or abs(x) <= 10 and abs(z) <= 10):
+            raise SystemExit(f"{key}: {t['name']} stands on a street or the square at {(x, z)}")
+    # Doors: today's doors, moved with their piece, must face a paved cell.
+    doors = []
+    for d in T.doors:
+        b = d.building.split()[0].replace("the", "lamp_and_pick") if d.building.startswith("the") else d.building
+        piece = {"works": "works", "hoist_house": "hoist_house", "hangar": "hangar", "continuity": "office",
+                 "chapel": "chapel", "bunkhouse": "bunkhouse", "pay": "pay_office", "personnel": "personnel_office",
+                 "lamp_and_pick": "lamp_and_pick"}[b.split()[0]]
+        x, _, z = d.outside
+        f = d.facing
+        if piece in new_blocks:
+            _, at, r = new_blocks[piece]
+            x, z = at(x, z)
+            f = rface(f, r)
+        paved = (x, z) in ground or (x, z) in street or SQUARE.blocks.get((x, 0, z)) is not None \
+            or any((x, 0, z) in p.blocks for n, p in T.pieces if n == "works")
+        doors.append({"building": d.building, "outside": [x, z], "facing": f, "paved": paved})
+        if not paved:
+            print(f"warning {key}: the door of {d.building} at {(x, z)} does not open on paving")
+    out["doors"] = doors
+    out["dig"] = list(spec["dig"])
+    out["street"] = sorted([list(c) for c in street])
+    out["terms"] = {t["name"]: [t["to"][0], t["to"][2], t["facing"]] for t in tmoves}
+    out["buildings"] = {}
+    for name, piece in T.pieces:
+        if name in ("streets", "apron", "terminals", "square"):
+            continue
+        cells = {(x, z) for (x, y, z) in (new_blocks[name][0] if name in new_blocks else piece.blocks) if y >= 1}
+        out["buildings"][name] = sorted([list(c) for c in cells])
+    out["moved"] = [m[0] for m in spec["moves"]]
+    return out
+
+
+def today():
+    street = sorted([[x, z] for (x, y, z) in OLD_STREETS.blocks if y == 0])
+    bld = {}
+    for name, piece in T.pieces:
+        if name in ("streets", "apron", "terminals", "square"):
+            continue
+        bld[name] = sorted([list(c) for c in {(x, z) for (x, y, z) in piece.blocks if y >= 1}])
+    return {"key": "today", "title": "Today", "street": street, "buildings": bld,
+            "apron": sorted([[x, z] for (x, y, z) in APRON.blocks if y == 0]),
+            "terms": {n: [p[0], p[2], f] for n, (p, f) in TERMS.items()}, "park": list(PARK),
+            "doors": [{"building": d.building, "outside": [d.outside[0], d.outside[2]], "facing": d.facing} for d in T.doors]}
+
+
+def main():
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "today.json").write_text(json.dumps(today()))
+    for key, spec in LAYOUTS.items():
+        data = build(key, spec)
+        (out / f"{key}.json").write_text(json.dumps(data))
+        t = data["terms"]
+        px, pz = data["park"]
+        reach = {n: round(((t[n][0] + 0.5 - px) ** 2 + (t[n][1] + 0.5 - pz) ** 2) ** 0.5, 2)
+                 for n in ("fuel_pump", "ore_processor", "repair_station")}
+        print(key, "park", data["park"], "terminal centres from park", reach, "moved", data["moved"])
+
+
+main()
