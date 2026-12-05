@@ -118,7 +118,8 @@ public class TerminalListsScenario extends EvidenceScenario {
         TerminalView upgrade = new TerminalView(
                 at,
                 TerminalTypes.UPGRADE_TERMINAL.id(),
-                Optional.of(new UpgradeView(Optional.of(new UpgradeView.Pod("MOLE-0001", 3, false, slots)), false)),
+                Optional.of(
+                        new UpgradeView(Optional.of(new UpgradeView.Pod("MOLE-0001", 3, false, false, slots)), false)),
                 List.of(),
                 PodChoice.NONE);
         TerminalView processor = new TerminalView(

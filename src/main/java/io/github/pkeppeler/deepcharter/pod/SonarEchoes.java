@@ -97,7 +97,11 @@ final class SonarEchoes {
         }
     }
 
-    private static double speedSquared(Entity creature) {
+    /**
+     * A creature's speed squared, as the sonar and the passive listener read it: a grounded creature's by its
+     * horizontal speed only.
+     */
+    static double speedSquared(Entity creature) {
         Vec3 velocity = creature.getDeltaMovement();
         return creature.onGround() ? velocity.x * velocity.x + velocity.z * velocity.z : velocity.lengthSqr();
     }

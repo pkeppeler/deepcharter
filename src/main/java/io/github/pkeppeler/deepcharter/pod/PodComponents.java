@@ -279,7 +279,8 @@ public final class PodComponents {
     /**
      * The tracks on which {@code from} holds a part of {@code charter} that is better for {@code to} than the part
      * there: no part (the stock one or none), a void part of another charter, or a part of the charter of a lower tier.
-     * Server only; changes nothing. Equal tiers stay where they are.
+     * Server only; changes nothing. Equal tiers stay where they are, and so does a part the target's chassis cannot
+     * take.
      */
     private static List<Moved> betterParts(PodEntity from, PodEntity to, CharterId charter) {
         State source = Versioned.orThrow(from, STATE);
@@ -287,7 +288,8 @@ public final class PodComponents {
         List<Moved> moves = new ArrayList<>();
         for (ComponentTrack track : ComponentTrack.values()) {
             PartLabel part = source.parts().get(track);
-            if (part == null || !part.charter().equals(charter)) {
+            // A part the target cannot take (the passive listener on a pod with no navigator seat, #1028) stays.
+            if (part == null || !part.charter().equals(charter) || !to.chassis().takes(track)) {
                 continue;
             }
             Optional<PartLabel> there = Optional.ofNullable(target.parts().get(track));

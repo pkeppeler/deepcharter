@@ -32,6 +32,7 @@ public final class PodInit {
         PodSounder.init();
         PodSeats.init();
         PodSonar.init();
+        PodListening.init();
         PodLavaWatch.init();
         PodBrace.init();
         PodHeatShield.init();

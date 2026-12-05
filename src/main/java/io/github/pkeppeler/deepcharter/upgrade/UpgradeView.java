@@ -29,9 +29,10 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod) implements Term
      * @param serial the pod's serial, such as {@code MOLE-0001}
      * @param cap    the best part tier its chassis works at
      * @param tug    true for a rescue tug, which takes a fuel tank and no other part (#1627)
+     * @param navigatorSeat true when the chassis has a navigator seat, which the passive listener needs (#1028)
      * @param slots  one for each track, in track order
      */
-    public record Pod(String serial, int cap, boolean tug, List<Slot> slots) {
+    public record Pod(String serial, int cap, boolean tug, boolean navigatorSeat, List<Slot> slots) {
         public static final StreamCodec<ByteBuf, Pod> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8,
                 Pod::serial,
@@ -39,6 +40,8 @@ public record UpgradeView(Optional<Pod> pod, boolean foreignPod) implements Term
                 Pod::cap,
                 ByteBufCodecs.BOOL,
                 Pod::tug,
+                ByteBufCodecs.BOOL,
+                Pod::navigatorSeat,
                 Slot.STREAM_CODEC.apply(ByteBufCodecs.list()),
                 Pod::slots,
                 Pod::new);

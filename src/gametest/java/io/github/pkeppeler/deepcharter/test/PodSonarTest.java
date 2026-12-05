@@ -580,6 +580,12 @@ public class PodSonarTest {
                         && !isIn(CreatureRegistry.LAMPLESS_FIGURE, SonarTags.ORE_ECHOING)
                         && !isIn(CreatureRegistry.LAMPLESS_FIGURE, SonarTags.HEARS),
                 "a Retained is hollow: no echo, and it does not hear");
+        expect(
+                helper,
+                isIn(CreatureRegistry.DRIFTER, SonarTags.CAVE_ECHOING)
+                        && !isIn(CreatureRegistry.DRIFTER, SonarTags.HOLLOW)
+                        && !isIn(CreatureRegistry.DRIFTER, SonarTags.HEARS),
+                "a Drifter reads as an empty cave (CREATURES.md section 5), and the sonar's lure does not draw it");
         helper.succeed();
     }
 

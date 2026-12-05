@@ -490,7 +490,8 @@ public class ObtainableItemsTest {
         }
         if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (track.maxTier() > 1) {
+                // The terminal sells tier 2 and up, and the one tier of a track whose tier 1 is sold (#1028).
+                if (track.maxTier() > 1 || !track.crafted()) {
                     items.add(ComponentItems.item(track));
                 }
             }
@@ -1075,7 +1076,7 @@ public class ObtainableItemsTest {
         /** A crafted unit fitted to a pod becomes a tier 1 part, which the pod's screen gives up as an item. */
         private void fitParts() {
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (obtainable.contains(PartUnits.unit(track))) {
+                if (track.crafted() && obtainable.contains(PartUnits.unit(track))) {
                     obtainable.add(ComponentItems.item(track));
                 }
             }
