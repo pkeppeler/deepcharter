@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -53,6 +54,8 @@ public final class HandbookScreen extends Screen {
     private static final String TUG_PAGE = "deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4";
     /** The lava loop's page (#1667), which names the lining key as the player has it bound. */
     private static final String LAVA_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.3";
+    /** The page on the hull's defences, which quotes the cells a coolant canister quenches. */
+    private static final String COOLANT_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.4";
 
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
@@ -277,8 +280,8 @@ public final class HandbookScreen extends Screen {
 
     /**
      * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the rescue tug's page
-     * gives the tug's price (#1627), so a retune cannot leave the page behind, and the lava loop's page the lining key
-     * as bound.
+     * gives the tug's price (#1627), so a retune cannot leave the page behind, the lava loop's page the lining key
+     * as bound, and the hull's defences page the cells a coolant canister quenches (#1888).
      */
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
@@ -287,6 +290,9 @@ public final class HandbookScreen extends Screen {
         }
         if (key.equals(LAVA_PAGE)) {
             return Component.translatable(key, Component.keybind("key.deepcharter.line_slab"));
+        }
+        if (key.equals(COOLANT_PAGE)) {
+            return Component.translatable(key, PodCoolantTuning.DEFAULT.quenchesPerCanister());
         }
         return Component.translatable(key);
     }
