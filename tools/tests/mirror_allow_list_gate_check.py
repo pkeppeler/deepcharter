@@ -55,7 +55,7 @@ class MirrorAllowListTest(unittest.TestCase):
         return env
 
     def run_help(self, repository: str, github_actions: bool, init_script: bool) -> subprocess.CompletedProcess[str]:
-        (self.scratch / "build.gradle.kts").write_text(f"repositories {{\n\t{repository}\n}}\napply(from = {str(ALLOW_LIST)!r})\n".replace("'", '"'))
+        (self.scratch / "build.gradle.kts").write_text(f'repositories {{\n\t{repository}\n}}\napply(from = "{ALLOW_LIST}")\n')
         env = self.env()
         if github_actions:
             env["GITHUB_ACTIONS"] = "true"

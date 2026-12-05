@@ -143,10 +143,9 @@ check "missing uv does not block a skipped push" "0" "$status"
 # unit tests, shellcheck). Any other path, a new branch off a known origin/main with such a path, an unknown base or a second ref that
 # does touch one runs all 5. The repo is real so the hook can diff the range.
 g=$work/g
-mkdir -p "$g/.githooks" "$g/tools/tests" "$g/docs" "$g/src" "$g/gradle" "$g/config/checkstyle"
+mkdir -p "$g/.githooks" "$g/tools/tests" "$g/tools/lib" "$g/docs" "$g/src" "$g/gradle" "$g/config/checkstyle"
 cp "$repo/.githooks/pre-push" "$g/.githooks/pre-push"
 cp "$repo/tools/py" "$repo/tools/shellcheck.sh" "$g/tools/"
-mkdir -p "$g/tools/lib"
 cp "$repo/tools/lib/jdk25.sh" "$g/tools/lib/"
 cp "$repo/.python-version" "$g/.python-version"
 cp "$work/gradlew" "$g/gradlew"
