@@ -17,21 +17,33 @@ import net.minecraft.resources.Identifier;
 public final class TerminalWares {
     private static final Map<TerminalType, List<Ware>> WARES = new HashMap<>();
 
-    /** One thing a row sells: its id on the terminal, the action that sells it and the lang key of its line. */
-    public record Ware(String id, Identifier action, String aboutKey) {}
+    /**
+     * One thing a row sells: its id on the terminal, the action that sells it, the lang key of its line and the
+     * arguments the line quotes, such as a tuned number (#1888), so a retune cannot leave the line behind.
+     */
+    public record Ware(String id, Identifier action, String aboutKey, List<Object> args) {
+        public Ware {
+            args = List.copyOf(args);
+        }
+
+        /** The line that says what this ware does, with its arguments. */
+        public Component line() {
+            return Component.translatable(aboutKey, args.toArray());
+        }
+    }
 
     private TerminalWares() {}
 
     /**
      * Declares that {@code type} sells {@code ware} through {@code action}, and says what it does in {@code
-     * aboutKey}.
+     * aboutKey}, which quotes {@code args}.
      */
-    public static void register(TerminalType type, Identifier action, String ware, String aboutKey) {
+    public static void register(TerminalType type, Identifier action, String ware, String aboutKey, Object... args) {
         List<Ware> wares = WARES.computeIfAbsent(type, key -> new ArrayList<>());
         if (wares.stream().anyMatch(known -> known.id().equals(ware))) {
             throw new IllegalArgumentException("terminal " + type.id() + " already sells " + ware);
         }
-        wares.add(new Ware(ware, action, aboutKey));
+        wares.add(new Ware(ware, action, aboutKey, List.of(args)));
     }
 
     /** Every ware {@code type} sells, in the order registered. */
@@ -48,7 +60,7 @@ public final class TerminalWares {
         return WARES.getOrDefault(type, List.of()).stream()
                 .filter(known -> known.id().equals(ware))
                 .findFirst()
-                .map(known -> Component.translatable(known.aboutKey()))
+                .map(Ware::line)
                 .orElseThrow(() -> new IllegalStateException("terminal " + type.id() + " does not sell " + ware));
     }
 }

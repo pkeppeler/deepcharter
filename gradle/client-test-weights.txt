@@ -22,6 +22,7 @@ CatalogueMaterialsClientTest 22
 CatalogueToggleClientTest 26
 CavernSkyClientTest 55
 CharterCoreClientTest 38
+ChatClearsPlateClientTest 20
 ClaimStrataScannerClientTest 17
 CockpitHudClientTest 51
 CockpitTitlesClientTest 31
@@ -30,6 +31,7 @@ ContinuityClientTest 29
 ContinuityPackClientTest 64
 ContinuityPackEnvelopesClientTest 84
 ContractTerminalClientTest 14
+CoolantCellsTextClientTest 1
 CrtTitleCornerClientTest 62
 CrtUiKitClientTest 4
 DedicatedServerReleaseClientTest 18

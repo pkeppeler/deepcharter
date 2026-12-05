@@ -315,18 +315,33 @@ public final class CockpitHud {
             if (sinkShown(pod)) {
                 into.add(sinkBox(client.font, layout, look, guiWidth, guiHeight).rect("cockpit sink"));
             }
-            List<Row> rows = plateRows(
-                    client.font,
-                    layout,
-                    look,
-                    rows(pod, look, PodStatusHud.readout(client.player, pod)),
-                    SeatedHotbar.slots(client, guiWidth, guiHeight),
-                    guiWidth,
-                    guiHeight);
-            into.add(plateBox(client.font, layout, look, rows, guiWidth, guiHeight)
-                    .rect("cockpit readout plate"));
+            plate(client, guiWidth, guiHeight).ifPresent(into::add);
         }
         return into;
+    }
+
+    /**
+     * Where the readout plate is on a GUI {@code guiWidth} x {@code guiHeight} as it draws now; empty when the cockpit
+     * shows no readout. Chat keeps clear of it ({@link ChatKeepsClear}, #1888).
+     */
+    public static Optional<HudKeepClear.Rect> plate(Minecraft client, int guiWidth, int guiHeight) {
+        Optional<Layout> seated = seated(client, guiWidth, guiHeight);
+        PodEntity pod = seatedPod(client);
+        if (seated.isEmpty() || pod == null || client.player == null || !showsReadout(client, guiWidth, guiHeight)) {
+            return Optional.empty();
+        }
+        Layout layout = seated.get();
+        CockpitLook look = CockpitLook.current();
+        List<Row> rows = plateRows(
+                client.font,
+                layout,
+                look,
+                rows(pod, look, PodStatusHud.readout(client.player, pod)),
+                SeatedHotbar.slots(client, guiWidth, guiHeight),
+                guiWidth,
+                guiHeight);
+        return Optional.of(
+                plateBox(client.font, layout, look, rows, guiWidth, guiHeight).rect("cockpit readout plate"));
     }
 
     private static HudKeepClear.Rect rect(String what, Decal decal, int guiWidth, int guiHeight) {

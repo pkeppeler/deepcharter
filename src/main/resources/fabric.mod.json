@@ -24,6 +24,7 @@
 	"mixins": [
 		"deepcharter.mixins.json",
 		"deepcharter.pod.mixins.json",
+		"deepcharter.pod.client.mixins.json",
 		"deepcharter.handbook.mixins.json",
 		"deepcharter.handbook.client.mixins.json",
 		"deepcharter.colony.mixins.json",
