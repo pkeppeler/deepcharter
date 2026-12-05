@@ -19,7 +19,8 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param altimeterMargin space between the altimeter and the top edge
  * @param altimeterColor its text
  * @param accountMargin space between the account line and the left edge
- * @param accountY where the account line sits, as a fraction of the screen height
+ * @param accountChatGap space between chat's lowest line and the account line under it
+ * @param accountY where the account line sits on a GUI too narrow for it under chat, as a fraction of the screen height
  * @param accountColor its text
  */
 public record HudLook(
@@ -36,6 +37,7 @@ public record HudLook(
         int altimeterMargin,
         int altimeterColor,
         int accountMargin,
+        int accountChatGap,
         double accountY,
         int accountColor) {
     public static HudLook current() {
@@ -57,6 +59,7 @@ public record HudLook(
                 d.integer("altimeterMargin", 0),
                 d.color("altimeterColor"),
                 d.integer("accountMargin", 0),
+                d.integer("accountChatGap", 0),
                 d.decimal("accountY", 0, 1),
                 d.color("accountColor"));
     }

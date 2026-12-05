@@ -73,6 +73,14 @@ public final class VanillaHudRows {
         return new HudKeepClear.Rect("chat", 0, guiHeight - 40 - height, right, height);
     }
 
+    /**
+     * The open chat's input box on a GUI {@code guiWidth} x {@code guiHeight}, from the 26.3 {@code ChatScreen}: its
+     * backdrop from 2 in from either side, 14 above the bottom down to 2 above it.
+     */
+    public static HudKeepClear.Rect chatInput(int guiWidth, int guiHeight) {
+        return new HudKeepClear.Rect("chat input", 2, guiHeight - 14, guiWidth - 4, 12);
+    }
+
     private static HudKeepClear.Rect centredRow(String what, int guiWidth, int textTop, int scale) {
         return new HudKeepClear.Rect(what, 0, textTop - scale * BACKDROP, guiWidth, scale * (LINE + 2 * BACKDROP));
     }

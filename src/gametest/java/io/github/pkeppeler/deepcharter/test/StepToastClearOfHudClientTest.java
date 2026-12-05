@@ -478,12 +478,10 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                             readingWidth,
                             digits.height()));
         }
-        Optional<Component> account = AccountHud.text();
         // On foot and seated alike (#1642).
-        if (account.isPresent()) {
-            HudKeepClear.Rect line = AccountHud.box(font, account.get(), height);
-            hud.put("account line", new Box(line.x(), line.y(), line.width(), line.height()));
-        }
+        AccountHud.placed(client, width, height)
+                .map(AccountHud.Placed::box)
+                .ifPresent(line -> hud.put("account line", new Box(line.x(), line.y(), line.width(), line.height())));
         BlockReadoutHud.shown().ifPresent(readout -> {
             ReadoutLook look = ReadoutLook.current();
             int widest = font.width(readout.name());
