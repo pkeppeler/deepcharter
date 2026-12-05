@@ -1,11 +1,15 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
+import io.github.pkeppeler.deepcharter.test.support.TestColony;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -24,8 +28,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Evidence scenario "colony-walk" for #244, the colony rebuild: a player's walk through the town the world builds at
  * spawn, at eye height, in the world of the design tour. It starts where a new player stands, in the Continuity Office,
- * and goes out of its door onto the square, into the service apron the pump, the ore processor and the repair station
- * face, past the headframe to the Host, across the square to the Lamp and Pick, whose door faces the square, and west
+ * and goes out of its door onto the square, out along the west road to the service apron the pump, the ore processor
+ * and the repair station face, past the headframe to the Host, across the square to the Lamp and Pick, whose door faces the square, and west
  * along the street into the hangar's bay. Every stop looks at the thing it is for and holds a moment; the frames are
  * the GIF.
  *
@@ -58,15 +62,16 @@ public class ColonyWalkScenario extends EvidenceScenario {
         }
     }
 
-    /** The walk, from the Continuity Office. */
-    private static final List<Stop> WALK = List.of(
+    /** The walk from the Continuity Office to the square's north edge, before the apron. */
+    private static final List<Stop> TO_THE_APRON = List.of(
             new Stop(18, 0, new Vec3(10, 3.5, 0), true, "walk-1-the-continuity-office"),
             new Stop(15, 0, new Vec3(6, 4, 0)),
             new Stop(11, 0, new Vec3(3, 6, -6)),
             new Stop(8, 3, new Vec3(0, 2.8, -8)),
-            new Stop(6, -6, new Vec3(-6, 1.5, -6)),
-            new Stop(-1, -6, new Vec3(-6, 1.5, -6.5), true, "walk-2-the-service-apron"),
-            new Stop(-6.5, -6, new Vec3(-3.5, 2.8, -6.5), true, "walk-3-the-ore-processor"),
+            new Stop(6, -6, new Vec3(-6, 1.5, -6)));
+
+    /** The walk on from the apron: the headframe, the Host, the bar and the hangar. */
+    private static final List<Stop> FROM_THE_APRON = List.of(
             new Stop(-4, -5, new Vec3(-4, 14, -14), true, "walk-4-the-headframe-over-the-conduit"),
             new Stop(-7, 2, new Vec3(0, 12, 0)),
             new Stop(0, 9, new Vec3(0, 12, 0), true, "walk-5-the-host"),
@@ -74,6 +79,30 @@ public class ColonyWalkScenario extends EvidenceScenario {
             new Stop(-8, 7, new Vec3(-23, 3, 7)),
             new Stop(-14, 7, new Vec3(-23, 2, 7)),
             new Stop(-20, 7, new Vec3(-23, 1.5, 7), true, "walk-7-the-hangar"));
+
+    /**
+     * The whole walk, the apron's stops placed from the colony's anchors (#1435, #1908): out along the west road to the
+     * apron's mouth, onto the apron before the ore processor, and back to the road.
+     */
+    private static List<Stop> walk(ColonySite.Placed colony) {
+        // Stops are from the lower corner of the centre block, and a look's height from the bottom of the ground block.
+        Vec3 centre = Vec3.atLowerCornerOf(colony.center());
+        Vec3 park = TestColony.apronPark(colony).subtract(centre);
+        // The processor's monitor, its upper half.
+        Vec3 processor = Vec3.atCenterOf(TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR))
+                .add(0, 1.3, 0)
+                .subtract(centre);
+        Vec3 before = TestColony.beforeProcessor(colony).subtract(centre);
+        // On the road in the apron's mouth, as far out from the parking spot as the processor is in from it.
+        Vec3 mouth = park.add(park.subtract(processor).multiply(1.6, 0, 1.6));
+        Vec3 apron = park.add(0, 0.5, 0);
+        List<Stop> walk = new ArrayList<>(TO_THE_APRON);
+        walk.add(new Stop(mouth.x, mouth.z, apron, true, "walk-2-the-service-apron"));
+        walk.add(new Stop(before.x, before.z, processor, true, "walk-3-the-ore-processor"));
+        walk.add(new Stop(mouth.x, mouth.z, new Vec3(-4, 14, -14)));
+        walk.addAll(FROM_THE_APRON);
+        return List.copyOf(walk);
+    }
 
     @Override
     protected String name() {
@@ -93,13 +122,12 @@ public class ColonyWalkScenario extends EvidenceScenario {
                 .create()) {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
-            BlockPos centre = singleplayer
+            ColonySite.Placed colony = singleplayer
                     .getServer()
-                    .computeOnServer(server -> Colony.placed(server)
-                            .orElseThrow(() -> new AssertionError("the colony was not built"))
-                            .center());
+                    .computeOnServer(server ->
+                            Colony.placed(server).orElseThrow(() -> new AssertionError("the colony was not built")));
             EvidenceWorld.pin(context, singleplayer);
-            Run run = new Run(context, singleplayer, centre);
+            Run run = new Run(context, singleplayer, colony.center(), walk(colony));
             run.setUpCamera();
             run.walk();
         }
@@ -109,11 +137,13 @@ public class ColonyWalkScenario extends EvidenceScenario {
         private final ClientGameTestContext ctx;
         private final TestSingleplayerContext sp;
         private final BlockPos centre;
+        private final List<Stop> stops;
 
-        Run(ClientGameTestContext ctx, TestSingleplayerContext sp, BlockPos centre) {
+        Run(ClientGameTestContext ctx, TestSingleplayerContext sp, BlockPos centre, List<Stop> stops) {
             this.ctx = ctx;
             this.sp = sp;
             this.centre = centre;
+            this.stops = stops;
         }
 
         private void setUpCamera() {
@@ -129,12 +159,12 @@ public class ColonyWalkScenario extends EvidenceScenario {
         }
 
         private void walk() {
-            Stop here = WALK.getFirst();
+            Stop here = stops.getFirst();
             go(here.x(), here.z(), here.look());
             settle("the first stop");
             hold(here);
-            for (int i = 1; i < WALK.size(); i++) {
-                Stop next = WALK.get(i);
+            for (int i = 1; i < stops.size(); i++) {
+                Stop next = stops.get(i);
                 double distance = Math.hypot(next.x() - here.x(), next.z() - here.z());
                 Vec3 lookFrom = here.look();
                 int steps = Math.max(1, (int) Math.ceil(distance / STEP));

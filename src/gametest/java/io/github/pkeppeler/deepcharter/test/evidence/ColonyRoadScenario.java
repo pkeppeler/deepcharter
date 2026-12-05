@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -40,6 +41,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class ColonyRoadScenario extends EvidenceScenario {
     private static final float WEST = 90f;
+    private static final float NORTH = 180f;
     private static final double EYE = 1.62;
     private static final int TICKS_PER_FRAME = 2;
     private static final int HOLD_FRAMES = 15;
@@ -83,29 +85,13 @@ public class ColonyRoadScenario extends EvidenceScenario {
             Vec3 park = new Vec3(laneX, mid.y, pump.getZ() + 0.5);
             Vec3 gate = new Vec3(centre.getX() + road.x(pad, 0, 0) + 0.5, mid.y, roadZ);
 
-            singleplayer.getServer().runOnServer(server -> {
-                ServerPlayer player = player(server);
-                player.setGameMode(GameType.SPECTATOR);
-                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1_000_000, 0, false, false));
-            });
+            // The rises and drops of the ground along the road's middle, out from the gate, for the PR: a pod has no
+            // step-up.
+            singleplayer.getServer().runOnServer(server -> logLedges(server.overworld(), centre, road, pad));
+            singleplayer.getServer().runOnServer(server -> player(server).setGameMode(GameType.SPECTATOR));
             EvidencePins.handsHidden = true;
             try {
-                ClientChecks.withHudHidden(context, () -> {
-                    // The round 2 mock-ups' "today" views, for before and after: the square's north-west corner.
-                    still(context, singleplayer, mid.add(-13, 1.9, -6.5), mid.add(-3.5, 0.5, -6.5), "square-corner");
-                    still(context, singleplayer, mid.add(-12, 10, 5), mid.add(-3, 0, -7), "square-corner-34");
-                    // The apron from the road at its mouth, and from over the town with the road leaving past it.
-                    still(context, singleplayer, park.add(0, 2.2, 8), park.add(0, -0.5, 0), "apron");
-                    still(context, singleplayer, park.add(14, 22, 20), park.add(-10, -1, 0), "apron-and-road");
-                    // The dig yard beside it, bare, a lamp on each corner.
-                    still(context, singleplayer, park.add(-11, 12, 12), park.add(-11, -1, -4), "dig-yard");
-                    // The gate, from the road just outside it, and a pilot coming home 34 blocks out.
-                    Vec3 near = surface(singleplayer, gate.add(-6, 0, 0));
-                    still(context, singleplayer, near.add(0, 1.9, 0), park.add(0, 0.5, 0), "gate");
-                    Vec3 far = surface(singleplayer, gate.add(-34, 0, 0));
-                    still(context, singleplayer, far.add(0, 1.9, 0), park.add(0, 0.5, 0), "coming-home");
-                    still(context, singleplayer, gate.add(-30, 26, 14), gate.add(-40, 0, 0), "road-over-the-ring");
-                });
+                ClientChecks.withHudHidden(context, () -> stills(context, singleplayer, colony, mid, park, gate));
             } finally {
                 EvidencePins.reset();
             }
@@ -165,6 +151,82 @@ public class ColonyRoadScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "drive-out-of-town");
         }
+    }
+
+    /** The stills: the road at night first, then the rest lit with night vision so the road reads. */
+    private void stills(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            ColonySite.Placed colony,
+            Vec3 mid,
+            Vec3 park,
+            Vec3 gate) {
+        // The road at night, as a pilot sees it 40 blocks out with no night vision.
+        Vec3 night = surface(singleplayer, gate.add(-40, 0, 0));
+        still(context, singleplayer, night.add(0, 1.9, 0), gate.add(0, 0.5, 0), "night-from-40");
+        singleplayer.getServer().runOnServer(server -> nightVision(player(server)));
+        // The round 2 mock-ups' "today" views, for before and after: the square's north-west corner.
+        still(context, singleplayer, mid.add(-13, 1.9, -6.5), mid.add(-3.5, 0.5, -6.5), "square-corner");
+        still(context, singleplayer, mid.add(-12, 10, 5), mid.add(-3, 0, -7), "square-corner-34");
+        // The apron from the road at its mouth, and from over the town with the road leaving past it.
+        still(context, singleplayer, park.add(0, 2.2, 8), park.add(0, -0.5, 0), "apron");
+        still(context, singleplayer, park.add(14, 22, 20), park.add(-10, -1, 0), "apron-and-road");
+        // A Mole parked on the stop line, from the road in the apron's mouth: the line and the terminals round it.
+        int parked = singleplayer.getServer().computeOnServer(server -> parkAMole(server, colony));
+        still(context, singleplayer, park.add(0, 3.4, 6.5), park.add(0, 0.6, -2.2), "apron-parked");
+        singleplayer
+                .getServer()
+                .runOnServer(server -> podOnServer(server, parked).discard());
+        // The dig yard beside it, bare, its hazard band and lamps; then from the road, all four corners.
+        still(context, singleplayer, park.add(-11, 12, 12), park.add(-11, -1, -4), "dig-yard");
+        Vec3 yard = mid.add(-33.5, 0, -18.5);
+        still(context, singleplayer, yard.add(0, 15, 17), yard.add(0, -1, -1), "dig-yard-corners");
+        // The gate, from the road just outside it, and a pilot coming home 34 blocks out.
+        Vec3 near = surface(singleplayer, gate.add(-6, 0, 0));
+        still(context, singleplayer, near.add(0, 1.9, 0), park.add(0, 0.5, 0), "gate");
+        Vec3 far = surface(singleplayer, gate.add(-34, 0, 0));
+        still(context, singleplayer, far.add(0, 1.9, 0), park.add(0, 0.5, 0), "coming-home");
+        still(context, singleplayer, gate.add(-30, 26, 14), gate.add(-40, 0, 0), "road-over-the-ring");
+    }
+
+    private static void nightVision(ServerPlayer player) {
+        player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1_000_000, 0, false, false));
+    }
+
+    /** A Mole parked on the apron's stop line, nose north to the processor, with nobody aboard; its id. */
+    private static int parkAMole(MinecraftServer server, ColonySite.Placed colony) {
+        PodEntity pod = TestEntities.create(PodRegistry.POD, server.overworld());
+        pod.setPos(TestColony.apronPark(colony));
+        pod.setYRot(NORTH);
+        server.overworld().addFreshEntity(pod);
+        return pod.getId();
+    }
+
+    /** Logs at how many columns the ground along the road's middle rises and drops, from the gate out. */
+    private static void logLedges(ServerLevel level, BlockPos centre, ColonyRoad road, int pad) {
+        int at = (road.low() + road.high()) / 2;
+        int rises = 0;
+        int drops = 0;
+        int firstRise = -1;
+        int last = Integer.MIN_VALUE;
+        for (int beyond = 0; beyond <= road.length(); beyond++) {
+            int x = centre.getX() + road.x(pad, beyond, at);
+            int z = centre.getZ() + road.z(pad, beyond, at);
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (last != Integer.MIN_VALUE && y > last) {
+                rises++;
+                firstRise = firstRise < 0 ? beyond : firstRise;
+            } else if (last != Integer.MIN_VALUE && y < last) {
+                drops++;
+            }
+            last = y;
+        }
+        DeepCharter.LOGGER.info(
+                "colony-road: {} blocks out along the road's middle, the ground rises at {} columns and drops at {}; the first rise is {} out",
+                road.length(),
+                rises,
+                drops,
+                firstRise);
     }
 
     private void still(

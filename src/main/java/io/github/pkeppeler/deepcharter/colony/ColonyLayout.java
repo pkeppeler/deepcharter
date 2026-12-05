@@ -12,7 +12,6 @@ import java.io.UncheckedIOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -25,8 +24,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 /**
  * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with
  * the structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is
- * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, which way each terminal faces, the
- * roads that leave the pad ({@link ColonyRoad}) and the dig yard the town leaves bare.
+ * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, which way each terminal faces, and the
+ * roads that leave the pad ({@link ColonyRoad}).
  * Every offset is from the pad's centre, which is at ground level; X is east and Z is south. It is read each time the
  * colony is built or a piece is placed, so a data pack replaces it.
  */
@@ -35,8 +34,7 @@ public record ColonyLayout(
         List<Piece> later,
         Map<ColonyAnchor, BlockPos> anchors,
         Map<ColonyAnchor, Direction> facings,
-        List<ColonyRoad> roads,
-        Optional<DigYard> digYard) {
+        List<ColonyRoad> roads) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
     public static final Identifier HOST_HANDS =
@@ -72,32 +70,6 @@ public record ColonyLayout(
     }
 
     /**
-     * The dig yard (#1908): a box of the pad's columns, from {@code from} to {@code to} (colony X and Z, both
-     * inclusive), where nothing is built and the regolith stays bare for a crew to dig its hole down.
-     */
-    public record DigYard(List<Integer> from, List<Integer> to) {
-        private static final Codec<DigYard> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                        Codec.INT.listOf().fieldOf("from").forGetter(DigYard::from),
-                        Codec.INT.listOf().fieldOf("to").forGetter(DigYard::to))
-                .apply(instance, DigYard::new));
-
-        /** @throws IllegalArgumentException for a corner that is not an X and a Z, or a box turned inside out */
-        public DigYard {
-            if (from.size() != 2 || to.size() != 2 || from.get(0) > to.get(0) || from.get(1) > to.get(1)) {
-                throw new IllegalArgumentException(
-                        "the dig yard runs from [x, z] to a larger [x, z], not " + from + " " + to);
-            }
-            from = List.copyOf(from);
-            to = List.copyOf(to);
-        }
-
-        /** Whether the column at colony X and Z is in the yard. */
-        public boolean holds(int x, int z) {
-            return from.get(0) <= x && x <= to.get(0) && from.get(1) <= z && z <= to.get(1);
-        }
-    }
-
-    /**
      * The layout file's codec. Its decode throws {@link IllegalArgumentException} for a layout that lacks an anchor or
      * faces a terminal up or down.
      */
@@ -115,8 +87,7 @@ public record ColonyLayout(
                     ColonyRoad.CODEC
                             .listOf()
                             .optionalFieldOf("roads", List.of())
-                            .forGetter(ColonyLayout::roads),
-                    DigYard.CODEC.optionalFieldOf("dig_yard").forGetter(ColonyLayout::digYard))
+                            .forGetter(ColonyLayout::roads))
             .apply(instance, ColonyLayout::new));
 
     public ColonyLayout {

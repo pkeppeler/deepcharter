@@ -7,17 +7,18 @@ import net.minecraft.core.Direction;
 
 /**
  * A road out of the colony (#1908, ADR 0146): it leaves the pad's edge {@code out}, as wide as the street it continues
- * ({@code across}, the colony X or Z it spans, both inclusive), and {@link ColonyBuilder} lays it past the edge on the
+ * (from {@code low} to {@code high}, the colony X or Z it spans, both inclusive), and {@link ColonyBuilder} lays it past the edge on the
  * graded ground. It is full paving for {@code full} blocks past the edge, then wears out: cracked and missing plates
  * (the packed regolith bed shows where a plate is gone, the edges go first) to {@code cracked}, scattered plates on
  * bare ground to {@code scattered}, a stray plate now and then to {@code length}, and nothing past it. Which column
  * holds what is a pure function of the world seed and the column ({@link #kind}), so the same world always builds the
  * same road.
  */
-public record ColonyRoad(Direction out, List<Integer> across, int full, int cracked, int scattered, int length) {
+public record ColonyRoad(Direction out, int low, int high, int full, int cracked, int scattered, int length) {
     public static final Codec<ColonyRoad> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                     Direction.CODEC.fieldOf("out").forGetter(ColonyRoad::out),
-                    Codec.INT.listOf().fieldOf("across").forGetter(ColonyRoad::across),
+                    Codec.INT.fieldOf("low").forGetter(ColonyRoad::low),
+                    Codec.INT.fieldOf("high").forGetter(ColonyRoad::high),
                     Codec.INT.fieldOf("full").forGetter(ColonyRoad::full),
                     Codec.INT.fieldOf("cracked").forGetter(ColonyRoad::cracked),
                     Codec.INT.fieldOf("scattered").forGetter(ColonyRoad::scattered),
@@ -35,31 +36,21 @@ public record ColonyRoad(Direction out, List<Integer> across, int full, int crac
     }
 
     /**
-     * @throws IllegalArgumentException for a road that leaves up or down, spans no column or more than two numbers, or
+     * @throws IllegalArgumentException for a road that leaves up or down, spans no column, or
      *     whose bands do not run full, cracked, scattered, length outward
      */
     public ColonyRoad {
         if (!out.getAxis().isHorizontal()) {
             throw new IllegalArgumentException("a colony road leaves " + out + ", not to a side");
         }
-        if (across.size() != 2 || across.get(0) > across.get(1)) {
-            throw new IllegalArgumentException("a colony road spans [low, high], not " + across);
+        if (low > high) {
+            throw new IllegalArgumentException(
+                    "a colony road spans from its low edge to its high one, not " + low + " to " + high);
         }
         if (!(0 < full && full < cracked && cracked < scattered && scattered < length)) {
             throw new IllegalArgumentException("a colony road's bands run full < cracked < scattered < length, not "
                     + List.of(full, cracked, scattered, length));
         }
-        across = List.copyOf(across);
-    }
-
-    /** The low edge of the road across it, in colony X (for a road out north or south) or Z. */
-    public int low() {
-        return across.get(0);
-    }
-
-    /** The high edge of the road across it. */
-    public int high() {
-        return across.get(1);
     }
 
     /** The colony X or Z of the pad's last column on the road's side, for a pad {@code padSize} blocks across. */

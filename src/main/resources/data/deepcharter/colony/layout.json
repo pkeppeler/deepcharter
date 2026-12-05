@@ -17,17 +17,17 @@
         0,
         -36
       ],
-      "blocks": 586,
+      "blocks": 634,
       "displays": 0
     },
     {
       "structure": "deepcharter:colony/terminals",
       "offset": [
         -4,
-        1,
+        0,
         -12
       ],
-      "blocks": 3,
+      "blocks": 4,
       "displays": 0
     },
     {
@@ -35,9 +35,9 @@
       "offset": [
         -25,
         0,
-        -14
+        -15
       ],
-      "blocks": 40,
+      "blocks": 43,
       "displays": 0
     },
     {
@@ -235,10 +235,8 @@
   "roads": [
     {
       "out": "west",
-      "across": [
-        -8,
-        -4
-      ],
+      "low": -8,
+      "high": -4,
       "full": 16,
       "cracked": 50,
       "scattered": 80,
@@ -248,11 +246,11 @@
   "dig_yard": {
     "from": [
       -40,
-      -26
+      -27
     ],
     "to": [
       -27,
-      -9
+      -10
     ]
   },
   "doors": [

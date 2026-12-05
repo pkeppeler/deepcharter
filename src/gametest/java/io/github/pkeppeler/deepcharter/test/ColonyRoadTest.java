@@ -4,6 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
@@ -24,12 +26,15 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.io.IOException;
+import java.io.Reader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
@@ -37,6 +42,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -52,6 +58,10 @@ public class ColonyRoadTest {
     private static final int PAST = 8;
 
     private static final float WEST = 90f;
+    /** The laying test's site on the surface, under the open sky (TestSiteTable): its north-west corner, X and Z. */
+    private static final int SITE = 130_000;
+
+    private static final int SITE_SIZE = 16;
     /** Ticks the drive out of town may take: about 35 blocks from rest, with room to spare. */
     private static final int DRIVE_TICKS = 2_000;
 
@@ -226,23 +236,27 @@ public class ColonyRoadTest {
     }
 
     /**
-     * The dig yard holds nothing but bare regolith a hand or a drill digs, with air over it, and lamps on its corners.
+     * The dig yard holds nothing but bare regolith a hand or a drill digs, with air over it, and a hazard band edges it.
+     * The box is the layout file's {@code dig_yard}, which nothing in the game reads: the town marks it in its streets.
      */
     @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
     public void theDigYardIsBareRegolithACrewCanDig(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel().getServer().overworld();
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerLevel level = server.overworld();
         BlockPos centre = placed(helper).center();
-        ColonyLayout.DigYard yard = ColonyLayout.read(helper.getLevel().getServer())
-                .digYard()
-                .orElseThrow(() -> failure(helper, "the layout names no dig yard"));
-        int x0 = yard.from().get(0);
-        int z0 = yard.from().get(1);
-        int x1 = yard.to().get(0);
-        int z1 = yard.to().get(1);
+        JsonObject yard = layoutFile(helper).getAsJsonObject("dig_yard");
+        int x0 = yard.getAsJsonArray("from").get(0).getAsInt();
+        int z0 = yard.getAsJsonArray("from").get(1).getAsInt();
+        int x1 = yard.getAsJsonArray("to").get(0).getAsInt();
+        int z1 = yard.getAsJsonArray("to").get(1).getAsInt();
         FarChunks.whenBlocksLoaded(
                 helper,
                 FarChunks.overBlocks(
-                        level, centre.getX() + x0, centre.getZ() + z0, centre.getX() + x1, centre.getZ() + z1),
+                        level,
+                        centre.getX() + x0,
+                        centre.getZ() + z0 - 1,
+                        centre.getX() + x1 + 1,
+                        centre.getZ() + z1 + 1),
                 () -> {
                     for (int x = x0; x <= x1; x++) {
                         for (int z = z0; z <= z1; z++) {
@@ -261,19 +275,165 @@ public class ColonyRoadTest {
                                     state.getDestroySpeed(level, ground) >= 0,
                                     "the dig yard's ground at %s cannot be dug",
                                     ground);
-                            boolean corner = (x == x0 || x == x1) && (z == z0 || z == z1);
                             expect(
                                     helper,
-                                    corner
-                                            || level.getBlockState(ground.above())
-                                                    .isAir(),
+                                    level.getBlockState(ground.above()).isAir(),
                                     "%s stands in the dig yard at %s",
                                     level.getBlockState(ground.above()),
                                     ground.above());
                         }
                     }
+                    // The hazard band round its north and east sides and along the road.
+                    for (int x = x0; x <= x1 + 1; x++) {
+                        for (int z = z0 - 1; z <= z1 + 1; z++) {
+                            if (x == x1 + 1 || z == z0 - 1 || z == z1 + 1) {
+                                BlockPos band = centre.offset(x, 0, z);
+                                expect(
+                                        helper,
+                                        level.getBlockState(band).is(ColonyKit.HAZARD_BAND),
+                                        "the dig yard's edge at %s is %s, not a hazard band",
+                                        band,
+                                        level.getBlockState(band));
+                            }
+                        }
+                    }
                     helper.succeed();
                 });
+    }
+
+    /**
+     * The road laid past the margin, on ground this test makes: a step of the surface's regolith up and down, a column
+     * of water, a salvage crate on the regolith and a sandstone column, under a short road whose bands all fall on it.
+     * Every column the road holds a plate or a bed on gets it on its own top block, nothing more above, and the water,
+     * the crate and the sandstone are left as they were and counted as skipped: what the built colony's road does past
+     * the graded margin, which the test world's flat sandstone does not show (#1908).
+     */
+    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    public void aRoadLiesOnTheGroundAsItIsAndSkipsFluidAndForeignGround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel().getServer().overworld();
+        int pad = ColonyTuning.DEFAULT.padSize();
+        // On the test's own site under the open sky (TestSiteTable): columns 1 to 8 past the edge run west from x 7 to
+        // x 0 of the site, the road across z 2 to 4 with its fringe on 1 and 5, so the pad's centre is 48 east of the
+        // site's corner and 3 south.
+        FarChunks.whenBlocksLoaded(
+                helper,
+                FarChunks.overBlocks(level, SITE, SITE, SITE + SITE_SIZE - 1, SITE + SITE_SIZE - 1),
+                () -> layOnPreparedGround(helper, level, pad));
+    }
+
+    private static void layOnPreparedGround(GameTestHelper helper, ServerLevel level, int pad) {
+        int base = level.getHeight(Heightmap.Types.WORLD_SURFACE, SITE, SITE);
+        BlockPos corner = new BlockPos(SITE, base, SITE);
+        ColonyRoad road = new ColonyRoad(Direction.WEST, -1, 1, 2, 4, 6, 8);
+        BlockPos centre = corner.offset(pad / 2 + 8, 0, 3);
+        BlockState regolith = SurfaceBlocks.REGOLITH.defaultBlockState();
+        for (int beyond = 1; beyond <= road.length(); beyond++) {
+            for (int at = road.low() - 1; at <= road.high() + 1; at++) {
+                BlockPos column = column(centre, road, pad, beyond, at);
+                // On the site's own ground, the regolith steps 1 to 3 high, with air over it.
+                int height = 1 + Math.floorMod(beyond + at, 3);
+                for (int y = 0; y < 6; y++) {
+                    BlockState state = y < height ? regolith : Blocks.AIR.defaultBlockState();
+                    level.setBlock(column.atY(base + y), state, 2);
+                }
+            }
+        }
+        BlockPos waterColumn = column(centre, road, pad, 5, 0);
+        BlockPos water =
+                waterColumn.atY(level.getHeight(Heightmap.Types.WORLD_SURFACE, waterColumn.getX(), waterColumn.getZ()));
+        level.setBlock(water, Blocks.WATER.defaultBlockState(), 2);
+        BlockPos crateGround = column(centre, road, pad, 6, 0);
+        int crateTop = level.getHeight(Heightmap.Types.WORLD_SURFACE, crateGround.getX(), crateGround.getZ());
+        BlockPos crate = crateGround.atY(crateTop);
+        level.setBlock(crate, SurfaceBlocks.SALVAGE_CRATE.defaultBlockState(), 2);
+        BlockPos sandstone = column(centre, road, pad, 7, 0);
+        sandstone =
+                sandstone.atY(level.getHeight(Heightmap.Types.WORLD_SURFACE, sandstone.getX(), sandstone.getZ()) - 1);
+        level.setBlock(sandstone, Blocks.SANDSTONE.defaultBlockState(), 2);
+
+        ColonyBuilder.RoadLaid laid = ColonyBuilder.layRoad(level, centre, road);
+
+        long seed = level.getSeed();
+        int plates = 0;
+        int beds = 0;
+        int skipped = 0;
+        for (int beyond = 1; beyond <= road.length(); beyond++) {
+            for (int at = road.low() - 1; at <= road.high() + 1; at++) {
+                BlockPos column = column(centre, road, pad, beyond, at);
+                BlockPos top =
+                        column.atY(level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ()) - 1);
+                BlockState now = level.getBlockState(top);
+                ColonyRoad.Kind kind = road.kind(seed, column.getX(), column.getZ(), beyond, at);
+                boolean foreign = top.equals(water) || top.equals(crate) || top.equals(sandstone);
+                if (foreign) {
+                    expect(
+                            helper,
+                            !now.is(ColonyKit.CONCRETE_FOOTING) && !now.is(SurfaceBlocks.REGOLITH_PACKED),
+                            "the road laid %s on %s at %s",
+                            now,
+                            top.equals(water) ? "water" : "foreign ground",
+                            top);
+                    skipped += kind == ColonyRoad.Kind.NONE ? 0 : 1;
+                    continue;
+                }
+                BlockState wanted = switch (kind) {
+                    case PLATE -> ColonyKit.CONCRETE_FOOTING.defaultBlockState();
+                    case BED -> SurfaceBlocks.REGOLITH_PACKED.defaultBlockState();
+                    case NONE -> regolith;
+                };
+                expect(
+                        helper,
+                        now.equals(wanted),
+                        "the road's %s at %s, %s past the edge, is %s",
+                        kind,
+                        top,
+                        beyond,
+                        now);
+                expect(
+                        helper,
+                        level.getBlockState(top.above()).isAir(),
+                        "something lies on the road at %s",
+                        top.above());
+                plates += kind == ColonyRoad.Kind.PLATE ? 1 : 0;
+                beds += kind == ColonyRoad.Kind.BED ? 1 : 0;
+            }
+        }
+        expect(
+                helper,
+                plates > 0 && beds > 0,
+                "the test road should hold plates and beds, holds %s and %s",
+                plates,
+                beds);
+        expect(
+                helper,
+                laid.laid() == plates + beds,
+                "the build counted %s laid, the ground shows %s",
+                laid.laid(),
+                plates + beds);
+        expect(
+                helper,
+                laid.skipped() == skipped,
+                "the build counted %s skipped, the ground shows %s",
+                laid.skipped(),
+                skipped);
+        helper.succeed();
+    }
+
+    private static BlockPos column(BlockPos centre, ColonyRoad road, int pad, int beyond, int at) {
+        return centre.offset(road.x(pad, beyond, at), 0, road.z(pad, beyond, at));
+    }
+
+    /** The layout file as the server's data holds it, for the fields the game itself does not read. */
+    private static JsonObject layoutFile(GameTestHelper helper) {
+        try (Reader reader = helper.getLevel()
+                .getServer()
+                .getResourceManager()
+                .getResourceOrThrow(ColonyLayout.ID)
+                .openAsReader()) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        } catch (IOException e) {
+            throw failure(helper, "the colony's layout file does not read: %s", e);
+        }
     }
 
     /**

@@ -67,6 +67,10 @@ public final class ColonyBuilder {
     private final BlockPos centre;
     /** How long grading the edge took, for the log: it loads the margin's chunks. */
     private long gradingNanos;
+    /** The road columns the build gave a block, and those it left as they were (fluid, or ground not the surface's), for the log. */
+    private int roadLaid;
+
+    private int roadSkipped;
 
     private ColonyBuilder(ServerLevel level, BlockPos centre) {
         this.level = level;
@@ -101,10 +105,13 @@ public final class ColonyBuilder {
         // Players spawn within this many blocks of the world spawn: 0 keeps them in the Continuity Office.
         server.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, server);
         DeepCharter.LOGGER.info(
-                "Built the colony at {} in {} ms, {} ms of it grading the land round the pad",
+                "Built the colony at {} in {} ms, {} ms of it grading the land round the pad; its roads laid {} blocks and"
+                        + " skipped {} columns of fluid or ground not the surface's",
                 placed.center().toShortString(),
                 (System.nanoTime() - began) / 1_000_000,
-                builder.gradingNanos / 1_000_000);
+                builder.gradingNanos / 1_000_000,
+                builder.roadLaid,
+                builder.roadSkipped);
         ColonyEvents.BUILT.invoker().onBuilt(server, placed);
         return true;
     }
@@ -231,7 +238,11 @@ public final class ColonyBuilder {
                 centre.getY());
         layout.pieces().forEach(piece -> piece.place(level, centre));
         terminals(layout, anchors);
-        layout.roads().forEach(this::road);
+        for (ColonyRoad road : layout.roads()) {
+            RoadLaid laid = layRoad(level, centre, road);
+            roadLaid += laid.laid();
+            roadSkipped += laid.skipped();
+        }
         set(ColonyPhonograph.position(anchors), ColonyPhonograph.state());
         // The pad's chunks are loaded already, so the Conduit's overworld part is set now and not when they load.
         forEachPadChunk(level, centre, chunk -> Conduit.place(level, chunk, started, LayerChain.SURFACE));
@@ -252,14 +263,17 @@ public final class ColonyBuilder {
         }
     }
 
+    /** The columns of a road {@link #layRoad} gave a block, and those it left as they were. */
+    public record RoadLaid(int laid, int skipped) {}
+
     /**
-     * Lays a road past the pad's edge (#1908, ADR 0146): each column {@link ColonyRoad#kind} gives a plate or a bed has
-     * its ground block replaced, so the road lies on the graded ground, or on the natural ground past the margin, and
-     * never floats. A column whose surface is fluid, or whose ground is not the surface's own (a crate, a stalk's
-     * footing, anything a player or a feature put there), is left as it is. Laying it again, as a build that stopped
-     * half way does, sets the same blocks.
+     * Lays {@code road} past the pad's edge of the colony whose pad is centred at {@code centre} (#1908, ADR 0146): each
+     * column {@link ColonyRoad#kind} gives a plate or a bed has its ground block replaced, so the road lies on the graded
+     * ground, or on the natural ground past the margin, and never floats. A column whose surface is fluid, or whose
+     * ground is not the surface's own (a crate, a stalk's footing, anything a player or a feature put there), is left
+     * as it is and counted as skipped. Laying it again, as a build that stopped half way does, sets the same blocks.
      */
-    private void road(ColonyRoad road) {
+    public static RoadLaid layRoad(ServerLevel level, BlockPos centre, ColonyRoad road) {
         int pad = ColonyTuning.DEFAULT.padSize();
         long seed = level.getSeed();
         int nearX = centre.getX() + road.x(pad, 1, road.low() - 1);
@@ -268,6 +282,8 @@ public final class ColonyBuilder {
         int farZ = centre.getZ() + road.z(pad, road.length(), road.high() + 1);
         loadChunks(level, Math.min(nearX, farX), Math.min(nearZ, farZ), Math.max(nearX, farX), Math.max(nearZ, farZ));
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int laid = 0;
+        int skipped = 0;
         for (int beyond = 1; beyond <= road.length(); beyond++) {
             for (int at = road.low() - 1; at <= road.high() + 1; at++) {
                 int x = centre.getX() + road.x(pad, beyond, at);
@@ -284,11 +300,16 @@ public final class ColonyBuilder {
                 int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
                 pos.set(x, top, z);
                 if (!level.getFluidState(pos).isEmpty() || !isRoadGround(level.getBlockState(pos))) {
+                    skipped++;
                     continue;
                 }
-                set(pos, block);
+                if (!level.getBlockState(pos).equals(block)) {
+                    level.setBlock(pos, block, FLAGS);
+                }
+                laid++;
             }
         }
+        return new RoadLaid(laid, skipped);
     }
 
     /** Whether a road may replace this ground block: the surface's own, or the road's, laid by an earlier try. */

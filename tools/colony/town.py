@@ -43,16 +43,19 @@ TERMINALS = {
 # so nobody drives through it to reach anything. APRON_PARK is where a Mole's middle then stands: its 1.9-block box within the
 # terminals' reach of all three, its middle within their parking radius. It is #1435's U-bay turned a quarter, every distance kept.
 APRON = (-24, -13, -21, -9)
+# The step a facing makes in X and Z.
+FACING_STEP = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 APRON_PARK = (-22.0, -11.0)
 # The road out of town (#1908): a street from the west street to the pad's west edge (WEST_ROAD, low X, low Z, high X, high Z),
 # then ROADS past the edge, which ColonyBuilder lays on the graded ground after the build: full paving for `full` blocks past the
 # edge, then a fade (cracked and missing plates to `cracked`, scattered plates to `scattered`, a stray plate to `length`), a
-# pattern of the world seed and the column (ColonyRoad). `across` is the road's Z span, `out` the way it leaves.
+# pattern of the world seed and the column (ColonyRoad). `low` and `high` are the road's Z span, `out` the way it leaves.
 WEST_ROAD = (-40, -8, -16, -4)
-ROADS = [{"out": "west", "across": [WEST_ROAD[1], WEST_ROAD[3]], "full": 16, "cracked": 50, "scattered": 80, "length": 100}]
-# The dig yard (#1908): bare regolith beside the apron and along the road, never paved, a Company lamp on each corner, where a
-# crew digs its hole down. The pad's regolith digs anywhere it is bare; this is the place the town leaves bare on purpose.
-DIG_YARD = (-40, -26, -27, -9)
+ROADS = [{"out": "west", "low": WEST_ROAD[1], "high": WEST_ROAD[3], "full": 16, "cracked": 50, "scattered": 80, "length": 100}]
+# The dig yard (#1908): bare regolith beside the apron and along the road, never paved, where a crew digs its hole down. A
+# hazard band edges it on its three open sides (the fourth is the pad's edge), a Company lamp on each corner of the band. The
+# pad's regolith digs anywhere it is bare; this is the place the town marks and leaves bare on purpose.
+DIG_YARD = (-40, -27, -27, -10)
 # The Host: his height in blocks, soles to raised hand, and the top of his plinth.
 HOST = 10
 PLINTH_TOP = 5
@@ -140,22 +143,26 @@ def hands() -> Piece:
 
 
 def terminals() -> Piece:
-    """The processor's pipe: brass, out of the Conduit's casing on its south face and down into the pad, where it runs under
-    the town to the ore processor at the apron's back (#1908 took the processor off the square, out of the pipe's reach above
-    ground). A piece of its own and of pipe alone, as it was before the apron moved: StaleClientLightCases wipes the piece
-    nearest the square, and a piece of opaque blocks would meet #1890."""
+    """The Conduit's end of the processor's pipe: brass, out of the casing's south face, down and into the ground, which it
+    enters through the ground block. Its other end rises behind the ore processor at the apron's back (apron); the run between
+    them lies under the pad, not built (#1908 took the processor off the square, out of the pipe's reach above ground). A piece
+    of its own and of pipe alone, as it was before the apron moved: StaleClientLightCases wipes the piece nearest the square,
+    and a piece of opaque blocks would meet #1890."""
     p = Piece("terminals")
     x = (CONDUIT[0] + CONDUIT[2]) // 2
     p.set(x, 2, CONDUIT[3] + 1, state("pipe_brass", axis="z"))
     p.set(x, 2, CONDUIT[3] + 2, state("pipe_brass", axis="z"))
-    p.set(x, 1, CONDUIT[3] + 2, state("pipe_brass", axis="y"))
+    for y in (0, 1):
+        p.set(x, y, CONDUIT[3] + 2, state("pipe_brass", axis="y"))
     return p
 
 
 def apron() -> Piece:
     """The service apron the pump, the processor and the repair station face (APRON): a pad of footing concrete banded with
     hazard paint on its long sides, a brass stop line across its back (its north end), and a steel bollard at each corner,
-    beside the pump and the repair station, the bay and its three terminals on a footing that runs to the road."""
+    beside the pump and the repair station, the bay and its three terminals on a footing that runs to the road. Behind the
+    processor, the processor's pipe comes up out of the ground into its monitor's back: the other end of the run under the pad
+    from the Conduit (terminals)."""
     p = Piece("apron")
     x0, z0, x1, z1 = APRON
     for x in range(x0 - 1, x1 + 2):
@@ -166,15 +173,20 @@ def apron() -> Piece:
     for x in (x0 - 1, x1 + 1):
         for z in (z0, z1):
             p.set(x, 1, z, state("steel_beam", axis="y"))
+    (px, py, pz), facing = TERMINALS["ore_processor"]
+    bx, bz = px - FACING_STEP[facing][0], pz - FACING_STEP[facing][1]
+    for y in (0, py):
+        p.set(bx, y, bz, state("pipe_brass", axis="y"))
+    p.set(bx, py + 1, bz, state("pipe_brass", axis="x" if FACING_STEP[facing][1] == 0 else "z"))
     return p
 
 
 def streets() -> Piece:
     """Paving between the buildings: the south street the doors of the Lamp and Pick, the offices and the bunkhouse open on, the west
     street the chapel, the hangar's bay and the hoist house open on, the west road from the west street to the pad's edge (the
-    apron opens off it), the way to the Continuity Office, and the yard before the Works' bay. Caged sodium lamps stand along
-    them, two at the gate where the road leaves the pad, and one on each corner of the dig yard (the gate's north lamp is the
-    yard's south-west one)."""
+    apron opens off it), the way to the Continuity Office, and the yard before the Works' bay; and the hazard band round the dig
+    yard (DIG_YARD), on its north and east sides and along the road. Caged sodium lamps stand along them, two at the gate where
+    the road leaves the pad, and one on each corner of the dig yard's band (the gate's north lamp is its south-west one)."""
     p = Piece("streets")
     paving = state("concrete_footing")
     for x in range(-15, 39):
@@ -194,8 +206,12 @@ def streets() -> Piece:
         for z in range(-10, -4):
             p.set(x, 0, z, paving)
     yard_x0, yard_z0, yard_x1, yard_z1 = DIG_YARD
+    for x in range(yard_x0, yard_x1 + 2):
+        for z in range(yard_z0 - 1, yard_z1 + 2):
+            if x == yard_x1 + 1 or z in (yard_z0 - 1, yard_z1 + 1):
+                p.set(x, 0, z, state("hazard_band"))
     lamps = [(-14, 11), (12, 11), (22, 11), (32, 11), (-15, -30), (-15, -12), (-15, 2), (-30, road_z1 + 1), (road_x0, road_z1 + 1)]
-    lamps += [(x, z) for x in (yard_x0, yard_x1) for z in (yard_z0, yard_z1)]
+    lamps += [(yard_x0, yard_z0 - 1), (yard_x1 + 1, yard_z0 - 1), (yard_x0, yard_z1 + 1), (yard_x1 + 1, yard_z1 + 1)]
     for x, z in lamps:
         p.set(x, 1, z, state("deepcharter:company_lamp", active="true"))
     return p

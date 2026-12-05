@@ -503,7 +503,7 @@ class TownTest(unittest.TestCase):
         x0, z0, x1, z1 = town.WEST_ROAD
         self.assertEqual(road["out"], "west")
         self.assertEqual(x0, -town.PAD_HALF, "the west road stops short of the pad's edge")
-        self.assertEqual(road["across"], [z0, z1])
+        self.assertEqual((road["low"], road["high"]), (z0, z1))
         self.assertTrue(0 < road["full"] < road["cracked"] < road["scattered"] < road["length"] <= 100, road)
         self.assertEqual(road["full"], 16)
         # Two lamps at the gate, either side of the road, on the pad's edge.
@@ -512,20 +512,24 @@ class TownTest(unittest.TestCase):
         layout = json.loads(LAYOUT.read_text())
         self.assertEqual(layout["roads"], town.ROADS)
 
-    def test_the_dig_yard_is_bare_regolith_beside_the_apron_and_the_road(self):
-        """#1908: nothing is built in the dig yard but a lamp on each corner: its ground is the pad's diggable regolith, clear of the
-        Conduit's undiggable casing, with the road's paving along its south edge and the apron beside it."""
+    def test_the_dig_yard_is_bare_regolith_marked_by_a_hazard_band_beside_the_apron_and_the_road(self):
+        """#1908: nothing is built in the dig yard, so its ground is the pad's diggable regolith, clear of the Conduit's undiggable
+        casing. A hazard band edges its three open sides (the fourth is the pad's edge) with a lamp on each of the band's corners,
+        the band on its south side runs along the road, and the apron is beside it."""
         x0, z0, x1, z1 = town.DIG_YARD
         self.assertEqual((x1 - x0 + 1, z1 - z0 + 1), (14, 18))
-        corners = {(x, 1, z) for x in (x0, x1) for z in (z0, z1)}
+        self.assertEqual(x0, -town.PAD_HALF, "the dig yard's open west side is not the pad's edge")
         for (x, y, z), s in self.cells.items():
             if x0 <= x <= x1 and z0 <= z <= z1:
-                self.assertTrue((x, y, z) in corners and s[0] == "deepcharter:company_lamp", f"{s[0]} at {(x, y, z)} in the dig yard")
-        for corner in corners:
-            self.assertIn(corner, self.cells, f"no lamp on the dig yard's corner {corner}")
+                self.fail(f"{s[0]} at {(x, y, z)} in the dig yard")
+        band = [(x, z) for x in range(x0, x1 + 2) for z in range(z0 - 1, z1 + 2) if x == x1 + 1 or z in (z0 - 1, z1 + 1)]
+        for x, z in band:
+            self.assertEqual(self.cells.get((x, 0, z), ("none",))[0], "deepcharter:hazard_band", f"no hazard band at {(x, z)}")
+        for x, z in ((x0, z0 - 1), (x1 + 1, z0 - 1), (x0, z1 + 1), (x1 + 1, z1 + 1)):
+            self.assertEqual(self.cells.get((x, 1, z), ("none",))[0], "deepcharter:company_lamp", f"no lamp on the band's corner {(x, z)}")
         cx0, cz0, cx1, cz1 = town.CONDUIT
         self.assertTrue(x1 < cx0 or x0 > cx1 or z1 < cz0 or z0 > cz1, "the dig yard holds the Conduit")
-        self.assertEqual(z1 + 1, town.WEST_ROAD[1], "the road does not run along the dig yard")
+        self.assertEqual(z1 + 2, town.WEST_ROAD[1], "the road does not run along the dig yard's band")
         self.assertLessEqual(town.APRON[0] - x1, 4, "the dig yard is not beside the apron")
         layout = json.loads(LAYOUT.read_text())
         self.assertEqual(layout["dig_yard"], {"from": [x0, z0], "to": [x1, z1]})
