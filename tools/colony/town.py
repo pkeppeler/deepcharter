@@ -25,6 +25,8 @@ CLEAR_HEIGHT = 36
 
 CONDUIT = (-5, -15, -3, -13)
 CONDUIT_TOP = 10
+# Where the processor's pipe goes into the ground beside the Conduit's casing, on its south side (terminals, streets).
+CONDUIT_PIPE_DOWN = ((CONDUIT[0] + CONDUIT[2]) // 2, CONDUIT[3] + 2)
 # The colony's terminals: each stands on the ground at Y 1 and is two blocks high (its monitor is the upper half, at Y 2), and
 # faces the way its screen looks. The fuel pump, the ore processor and the repair station wrap the service apron (APRON), so a
 # pod parked there refuels, sells and is repaired without moving (#1435, the user's U-bay of 2026-11-26): the pump on its west
@@ -143,17 +145,16 @@ def hands() -> Piece:
 
 
 def terminals() -> Piece:
-    """The Conduit's end of the processor's pipe: brass, out of the casing's south face, down and into the ground, which it
-    enters through the ground block. Its other end rises behind the ore processor at the apron's back (apron); the run between
-    them lies under the pad, not built (#1908 took the processor off the square, out of the pipe's reach above ground). A piece
-    of its own and of pipe alone, as it was before the apron moved: StaleClientLightCases wipes the piece nearest the square,
-    and a piece of opaque blocks would meet #1890."""
+    """The Conduit's end of the processor's pipe: brass, out of the casing's south face and down to the ground, where it goes in
+    (the ground block it goes in by is the streets', CONDUIT_PIPE_DOWN). Its other end rises behind the ore processor at the
+    apron's back (apron); the run between them lies under the pad, not built (#1908 took the processor off the square, out of
+    the pipe's reach above ground). A piece of its own, of pipe alone above the ground, as it was before the apron moved:
+    StaleClientLightCases wipes the piece nearest the square, and wiping an opaque block or the ground row would meet #1890."""
     p = Piece("terminals")
-    x = (CONDUIT[0] + CONDUIT[2]) // 2
-    p.set(x, 2, CONDUIT[3] + 1, state("pipe_brass", axis="z"))
-    p.set(x, 2, CONDUIT[3] + 2, state("pipe_brass", axis="z"))
-    for y in (0, 1):
-        p.set(x, y, CONDUIT[3] + 2, state("pipe_brass", axis="y"))
+    x, z = CONDUIT_PIPE_DOWN
+    p.set(x, 2, z - 1, state("pipe_brass", axis="z"))
+    p.set(x, 2, z, state("pipe_brass", axis="z"))
+    p.set(x, 1, z, state("pipe_brass", axis="y"))
     return p
 
 
@@ -205,6 +206,8 @@ def streets() -> Piece:
     for x in range(10, 18):
         for z in range(-10, -4):
             p.set(x, 0, z, paving)
+    # The ground block the processor's pipe goes in by, beside the Conduit (terminals).
+    p.set(CONDUIT_PIPE_DOWN[0], 0, CONDUIT_PIPE_DOWN[1], state("pipe_brass", axis="y"))
     yard_x0, yard_z0, yard_x1, yard_z1 = DIG_YARD
     for x in range(yard_x0, yard_x1 + 2):
         for z in range(yard_z0 - 1, yard_z1 + 2):

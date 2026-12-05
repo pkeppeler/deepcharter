@@ -17,17 +17,17 @@
         0,
         -36
       ],
-      "blocks": 634,
+      "blocks": 635,
       "displays": 0
     },
     {
       "structure": "deepcharter:colony/terminals",
       "offset": [
         -4,
-        0,
+        1,
         -12
       ],
-      "blocks": 4,
+      "blocks": 3,
       "displays": 0
     },
     {
