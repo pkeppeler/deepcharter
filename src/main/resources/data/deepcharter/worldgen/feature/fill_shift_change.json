@@ -30,6 +30,10 @@
     {
       "block": "deepcharter:cicatrium_ore",
       "chance": 0.0002
+    },
+    {
+      "block": "deepcharter:colony_relics_find",
+      "chance": 0.00025
     }
   ],
   "hazards": [

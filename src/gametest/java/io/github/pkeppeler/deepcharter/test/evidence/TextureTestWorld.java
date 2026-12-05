@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -17,14 +19,18 @@ import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -96,6 +102,11 @@ final class TextureTestWorld {
     private static final BlockPos REFERENCE_ROOM = new BlockPos(2600, EvidenceScenario.LAYER_ROOM_Y, 2660);
 
     private static final int REFERENCE_HALF_WIDTH = 7;
+    /** The two ores of each find kind's layer whose flecks sit nearest the find's, left and right of it on its wall. */
+    private static final Map<FindKind, List<OreType>> FIND_NEIGHBOURS = Map.of(
+            FindKind.CLAIM_TOOLS, List.of(OreType.SILVERIUM, OreType.IRONIUM),
+            FindKind.COLONY_RELICS, List.of(OreType.COBALTIUM, OreType.PLATINIUM),
+            FindKind.FOSSILS, List.of(OreType.GOLDIUM, OreType.PLATINIUM));
     /** The ores in the cavern wall, by their place in it: blocks east of the room's middle, and up from its floor. */
     private static final Map<BlockPos, Block> WALL_BLOCKS = Map.ofEntries(
             Map.entry(new BlockPos(-4, 3, 0), OreBlocks.of(OreType.IRONIUM)),
@@ -122,6 +133,9 @@ final class TextureTestWorld {
 
     private static final int SETTLE_POLL_TICKS = 2;
     private static final int SETTLE_STABLE_POLLS = 5;
+
+    /** Where {@link #buildFindWalls} put each find kind's room. */
+    private final Map<FindKind, BlockPos> findRooms = new EnumMap<>(FindKind.class);
 
     private final ClientGameTestContext ctx;
     private final TestSingleplayerContext sp;
@@ -221,6 +235,43 @@ final class TextureTestWorld {
             buildWall(level, REFERENCE_ROOM, REFERENCE_HALF_WIDTH, blocks);
             level.setBlock(REFERENCE_ROOM.offset(0, 2, WALL - 3), lamp(LAMP), Block.UPDATE_ALL);
         });
+    }
+
+    /**
+     * #1659: for each find kind, a sealed room in its own layer whose south wall holds the find block between the two
+     * ores of that layer whose colours sit nearest it (test_texture_packs, MIN_FIND_ORE_DELTA_E), lit two blocks out:
+     * the close-up a player has of a find beside the ore it must not be taken for.
+     */
+    void buildFindWalls() {
+        serverDo(server -> {
+            for (FindKind kind : FindKind.values()) {
+                ServerLevel level = TestLayers.level(server, FindBlocks.layerOf(kind));
+                // Halfway down the kind's own layer, so the wall is that layer's rock.
+                LayerChain.Band band = TestLayers.band(server, FindBlocks.layerOf(kind));
+                BlockPos room = new BlockPos(2600, band.minY() + band.height() / 2, 2690);
+                findRooms.put(kind, room);
+                List<OreType> near = Objects.requireNonNull(FIND_NEIGHBOURS.get(kind), "every kind has neighbours");
+                buildWall(
+                        level,
+                        room,
+                        3,
+                        Map.of(
+                                new BlockPos(1, 2, 0), OreBlocks.of(near.get(0)),
+                                new BlockPos(0, 2, 0), FindBlocks.of(kind),
+                                new BlockPos(-1, 2, 0), OreBlocks.of(near.get(1))));
+                level.setBlock(room.offset(0, 2, WALL - 2), lamp(LAMP), Block.UPDATE_ALL);
+            }
+        });
+    }
+
+    /** Each find wall close up: the find in the middle, its two nearest ores either side. */
+    void findWalls(String variant) {
+        for (FindKind kind : FindKind.values()) {
+            Vec3 find = Vec3.atBottomCenterOf(Objects.requireNonNull(findRooms.get(kind), "built first"))
+                    .add(0, 2.5, WALL);
+            view(FindBlocks.layerOf(kind), find.add(0, 0, -2.4), find, 40);
+            still(variant + "-find-" + kind.name().toLowerCase(Locale.ROOT));
+        }
     }
 
     /**

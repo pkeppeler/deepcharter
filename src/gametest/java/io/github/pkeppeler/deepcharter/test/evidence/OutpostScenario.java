@@ -127,7 +127,7 @@ public class OutpostScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "outpost-5-processor");
             long sold = 3L * (OreType.SILVERIUM.value() * 80 / 100) + 3L * (OreType.IRONIUM.value() * 80 / 100);
-            context.clickScreenButton("SELL ALL CARRIED ORE");
+            context.clickScreenButton("SELL ALL CARRIED CARGO");
             ClientWait.until(
                     context,
                     "the balance after the sale at 80 percent",

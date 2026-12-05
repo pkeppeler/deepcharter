@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "deepcharter:block/fossils_find_packed_shale_0",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 13795418
+      }
+    ]
+  }
+}

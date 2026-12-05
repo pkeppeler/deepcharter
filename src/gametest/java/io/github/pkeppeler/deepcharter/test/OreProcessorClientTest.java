@@ -128,7 +128,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             + context.computeOnClient(client -> OreProcessorScreen.accountLine()) + "'");
 
             long carried = (long) OreType.IRONIUM.value() + OreType.SILVERIUM.value();
-            context.clickScreenButton("SELL ALL CARRIED ORE");
+            context.clickScreenButton("SELL ALL CARRIED CARGO");
             ClientWait.until(
                     context,
                     "the hud showing the carried ore added",

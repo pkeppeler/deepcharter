@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "deepcharter:blocks/fossils_find",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fossil_skull",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fossil_neck",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fossil_ribcage",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fossil_forelimb",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fossil_hind_limb",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fossil_tail",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.scanner;
 
+import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -85,7 +87,10 @@ public final class ScanSlice {
         return false;
     }
 
-    /** Reads the slice of a scanner of {@code tier} (1 or more) around {@code origin}, the feet of a pod of {@code chassis}, whose bore sets how far beside the plane lava counts. */
+    /**
+     * Reads the slice of a scanner of {@code tier} (1 or more) around {@code origin}, the feet of a pod of {@code
+     * chassis}, whose bore sets how far beside the plane lava counts.
+     */
     public static ScanSlice scan(BlockGetter level, BlockPos origin, Direction facing, int tier, Chassis chassis) {
         if (facing.getAxis().isVertical()) {
             throw new IllegalArgumentException("a slice runs along a horizontal facing, not " + facing);
@@ -93,6 +98,8 @@ public final class ScanSlice {
         ScanArea area = TUNING.area(tier);
         boolean showsLava = TUNING.showsLava(tier);
         boolean showsGas = TUNING.showsGas(tier);
+        boolean glints = TUNING.glintsAtFinds(tier);
+        boolean names = TUNING.namesFinds(tier);
         int lavaSpread = TUNING.lavaSpread(chassis);
         Cell[] cells = new Cell[area.columns() * area.rows()];
         BlockState[] states = new BlockState[cells.length];
@@ -101,6 +108,12 @@ public final class ScanSlice {
                 BlockPos pos = origin.relative(facing, ahead).above(up);
                 BlockState state = level.getBlockState(pos);
                 int index = index(area, ahead, up);
+                if (state.is(FindRegistry.FINDS) && !names) {
+                    // A find the tier does not name is drawn, and read out, as the rock it sits in (#1659).
+                    cells[index] = glints ? Cell.FIND_GLINT : Cell.ROCK;
+                    states[index] = OreBlock.hostRock(state);
+                    continue;
+                }
                 cells[index] = classify(level, pos, state, facing, showsLava, showsGas, lavaSpread);
                 states[index] = state;
             }
@@ -181,6 +194,9 @@ public final class ScanSlice {
         if (state.is(ORES)) {
             return new Cell.Ore(state.getBlock());
         }
+        if (state.is(FindRegistry.FINDS)) {
+            return new Cell.Find(state.getBlock());
+        }
         if (showsGas && state.is(HazardBlocks.GAS_POCKET)) {
             return Cell.GAS;
         }
@@ -223,6 +239,7 @@ public final class ScanSlice {
         Cell LAVA = new Lava();
         Cell LAVA_NEAR = new LavaNear();
         Cell GAS = new Gas();
+        Cell FIND_GLINT = new FindGlint();
 
         /**
          * Anything without a collision shape, and any fluid: air, water, plants, and lava on a scanner below {@link ScannerTuning#lavaTier()}.
@@ -230,18 +247,34 @@ public final class ScanSlice {
          */
         record Air() implements Cell {}
 
-        /** Solid, and not ore. Below {@link ScannerTuning#gasTier()} this includes gas pockets, which look like stone. */
+        /**
+         * Solid, and not ore. Below {@link ScannerTuning#gasTier()} this includes gas pockets, which look like stone.
+         */
         record Rock() implements Cell {}
 
         /** A cell with lava in it, seen by a scanner of {@link ScannerTuning#lavaTier()} or better. */
         record Lava() implements Cell {}
 
-        /** A cell with no lava in it but lava within {@link ScannerTuning#lavaSpread(Chassis)} blocks beside the plane, seen by a scanner of {@link ScannerTuning#lavaTier()} or better. */
+        /**
+         * A cell with no lava in it but lava within {@link ScannerTuning#lavaSpread(Chassis)} blocks beside the plane,
+         * seen by a scanner of {@link ScannerTuning#lavaTier()} or better.
+         */
         record LavaNear() implements Cell {}
 
         /** A gas pocket, seen by a scanner of {@link ScannerTuning#gasTier()} or better. */
         record Gas() implements Cell {}
 
         record Ore(Block block) implements Cell {}
+
+        /**
+         * A find (#1659) on a scanner of {@link ScannerTuning#findGlintTier()} that does not name it: "something's
+         * here".
+         */
+        record FindGlint() implements Cell {}
+
+        /**
+         * A find, its kind named, on a scanner of {@link ScannerTuning#findKindTier()} or better: drawn as an ore is.
+         */
+        record Find(Block block) implements Cell {}
     }
 }
