@@ -1135,7 +1135,7 @@ public class M2SliceScenario extends EvidenceScenario {
             });
             awaitServer(server -> directiveDone(server, "staying_safe/fit_hopper"));
             BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
-            openTerminal(pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ), processor, OreProcessorScreen.class);
+            openTerminal(TestColony.beforeProcessor(site.colony()), processor, OreProcessorScreen.class);
             OreProcessorScreen screen =
                     ctx.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
             recordUntilTyped(screen.typewriter()::done, 45);
