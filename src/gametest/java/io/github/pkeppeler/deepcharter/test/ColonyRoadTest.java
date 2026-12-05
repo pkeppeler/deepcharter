@@ -162,8 +162,8 @@ public class ColonyRoadTest {
 
     /**
      * A Mole starts on the road in front of the apron's mouth, faces west and drives out of town along it, to the end
-     * of the full paving, without touching a block or flying. Past that the road follows the ground as it lies, and a
-     * rise there needs the rotor, as anywhere on the plain.
+     * of the full paving, without touching a block or flying. The test world is flat past the graded margin, so the
+     * road needs no cut here: {@link #aMoleDrivesThroughTheRoadCutOnGradedGround} drives one (#1915).
      */
     @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
     public void aMoleDrivesFromTheApronAlongTheRoadOutOfTown(GameTestHelper helper) {
@@ -417,7 +417,7 @@ public class ColonyRoadTest {
         helper.succeed();
     }
 
-    /** The cut test's site on the surface (TestSiteTable): the columns 1 to 80 past its pad's edge run west from here. */
+    /** The cut test's site on the surface (TestSiteTable): the columns past its pad's edge run west from here. */
     private static final int CUT_SITE_X = 130_120;
     /** The cut test's road runs along this Z. */
     private static final int CUT_SITE_Z = 130_016;

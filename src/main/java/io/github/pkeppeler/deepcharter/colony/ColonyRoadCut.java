@@ -4,15 +4,15 @@ import java.util.Optional;
 import java.util.function.IntBinaryOperator;
 
 /**
- * The road cut (#1915, ADR 0153): where the ground along a {@link ColonyRoad} rises past the pad's level, the road holds
- * the level instead, as a cutting through the rise and a causeway over the dips before it, until the ground meets it past
- * the graded margin. A pod has no step-up, so a road that followed the grade would stop it at the first rise.
+ * The road cut (#1915, ADR 0153): where the ground along a {@link ColonyRoad} rises past the pad's level, the road
+ * holds the level instead, as a cutting through the rise and a causeway over the dips before it, until the ground meets
+ * it past the graded margin. A pod has no step-up, so a road that followed the grade would stop it at the first rise.
  *
- * <p>Every column here is in the road's own terms: {@code beyond} blocks past the pad's edge (1 is the first column off the
- * pad) and {@code at} across it, the colony X or Z it spans ({@link ColonyRoad#x}, {@link ColonyRoad#z}). The road's own
- * columns, {@code low} to {@code high}, take the cut's level exactly. Every column round them is graded to it at the
- * steepest slope a player climbs, one block a column, so the cutting's banks and the causeway's sides are walkable, and a
- * column the rule leaves within reach keeps its ground: the cut blends into the ring with no seam.
+ * <p>Every column here is in the road's own terms: {@code beyond} blocks past the pad's edge (1 is the first column off
+ * the pad) and {@code at} across it, the colony X or Z it spans ({@link ColonyRoad#x}, {@link ColonyRoad#z}). The
+ * road's own columns, {@code low} to {@code high}, take the cut's level exactly. Every column round them is graded to
+ * it at the steepest slope a player climbs, one block a column, so the cutting's banks and the causeway's sides are
+ * walkable, and a column the rule leaves within reach keeps its ground: the cut blends into the ring with no seam.
  *
  * <p>The plan is a pure function of the ground it reads, so the same world builds the same cut.
  */
@@ -22,7 +22,7 @@ public final class ColonyRoadCut {
     private final int[] level;
     /** The most a column of the road is cut or filled, which is also how far the banks reach round it. */
     private final int depth;
-    /** For each {@code beyond} up to {@link #length()} + {@link #depth()}: the highest ground the cut allows on the road's line. */
+    /** For each {@code beyond} up to {@link #reach()}: the highest ground the cut allows on the road's line. */
     private final int[] ceiling;
     /** The same: the lowest ground it allows. */
     private final int[] floor;
@@ -50,23 +50,25 @@ public final class ColonyRoadCut {
     /**
      * The cut a road needs, or empty where it needs none.
      *
-     * <p>The cut runs from the pad's edge to the column before the first one past the graded margin ({@code margin}
-     * blocks wide on the road's side) where the ground across the road holds the pad's level or lower for {@link
-     * ColonyTuning#roadCutMeet()} columns: there the ground meets it, with room for a pod to stop. Along it, the road holds
-     * the pad's level where the ground ahead still rises to it, and comes down with the ground where the ground stays
-     * lower all the way to the end, so a road that leaves a pad above the land falls with the grade as it does today.
-     * Empty when the ground already holds the level (nothing to cut), and where the ground does not meet the road within
-     * {@link ColonyTuning#roadCutLength()} columns or the cut would be deeper than {@link ColonyTuning#roadCutDepth()}: the
-     * road then follows the grade, and a pilot lifts over its rises with the rotor.
+     * <p>The cut runs from the pad's edge to the column before the first one past both the graded margin ({@code
+     * margin} blocks wide on the road's side) and the road's last plate ({@link ColonyRoad#length()}) where the ground
+     * across the road holds the pad's level or lower for {@link ColonyTuning#roadCutMeet()} columns: there the ground
+     * meets it, with room for a pod to stop. So wherever the road lies, a pod can drive it. Along the cut, the road
+     * holds the pad's level where the ground ahead still rises to it, and comes down with the ground where the ground
+     * stays lower all the way to the end, so a road that leaves a pad above the land falls with the grade as it did
+     * before. Empty when the ground already holds the level (nothing to cut), and where the ground does not meet the
+     * road within {@link ColonyTuning#roadCutLength()} columns or the cut would be deeper than {@link
+     * ColonyTuning#roadCutDepth()}: the road then follows the grade, and a pilot lifts over its rises with the rotor.
      *
      * @param padGround the pad's ground
-     * @param ground    the ground's height at {@code beyond}, {@code at}, as graded; read only along the road while
-     *                  planning, from the pad out
+     * @param ground the ground's height at {@code beyond}, {@code at}, as graded; read only along the road while
+     *     planning, from the pad out
      */
     public static Optional<ColonyRoadCut> plan(ColonyRoad road, int padGround, int margin, IntBinaryOperator ground) {
         ColonyTuning tuning = ColonyTuning.DEFAULT;
         int cap = tuning.roadCutLength();
         int meet = tuning.roadCutMeet();
+        int past = Math.max(margin, road.length());
         int[] highest = new int[cap + meet + 2];
         int[] lowest = new int[cap + meet + 2];
         int length = -1;
@@ -79,7 +81,7 @@ public final class ColonyRoadCut {
                 highest[beyond] = Math.max(highest[beyond], height);
                 lowest[beyond] = Math.min(lowest[beyond], height);
             }
-            held = beyond > margin && highest[beyond] <= padGround ? held + 1 : 0;
+            held = beyond > past && highest[beyond] <= padGround ? held + 1 : 0;
             if (held == meet) {
                 length = beyond - meet;
             }
