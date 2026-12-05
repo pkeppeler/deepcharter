@@ -139,7 +139,7 @@ public class M2SliceScenario extends EvidenceScenario {
 
     /** A player stands here, 2.5 blocks south of the upgrade terminal, to use a terminal. */
     private static final double VIEW_DZ = -5.5;
-    /** The Mole is set this far east of where the player stands at the upgrade terminal: parked, and out of the view. */
+    /** The Mole is set this far east of where the player stands at the upgrade terminal: parked, out of the view. */
     private static final double UPGRADE_PARK_DX = 3.5;
     /** The real drill bores this far down before the rest of the way to the floor of the world is skipped. */
     private static final int BORE_SHOWN_BLOCKS = 14;
