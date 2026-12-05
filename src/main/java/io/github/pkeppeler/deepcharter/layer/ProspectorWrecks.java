@@ -157,13 +157,7 @@ final class ProspectorWrecks {
                 int side = Math.abs(v);
                 boolean scorched = u >= BREACH_U ? side <= 1 : side == 0 && p.roll(u, -1, v, 0.2);
                 if (scorched || (Math.abs(u) <= 2 && side <= 2)) {
-                    p.set(
-                            u,
-                            -1,
-                            v,
-                            p.roll(u, -2, v, 0.25)
-                                    ? Blocks.BASALT.defaultBlockState()
-                                    : Blocks.BLACKSTONE.defaultBlockState());
+                    p.set(u, -1, v, Blocks.BLACKSTONE.defaultBlockState());
                 }
                 if (u < BREACH_U || u > -3) {
                     continue;
@@ -251,8 +245,8 @@ final class ProspectorWrecks {
         p.set(PROP_U + 1, 0, PROP_V, Blocks.SPRUCE_PLANKS.defaultBlockState());
         p.set(PROP_U + 1, 1, PROP_V, NoteBlock.stateOf(CAMP_NOTE));
         p.set(-3, 0, -6, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, false));
-        p.box(0, 0, -7, 1, 0, -7, Blocks.CARPET.brown().defaultBlockState());
-        p.box(0, 0, -5, 1, 0, -5, Blocks.CARPET.brown().defaultBlockState());
+        p.box(0, 0, -7, 1, 0, -7, Blocks.CARPET.white().defaultBlockState());
+        p.box(0, 0, -5, 1, 0, -5, Blocks.CARPET.white().defaultBlockState());
         p.set(LOCKER_U, 0, LOCKER_V, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
         BlockPos locker = p.inChunk(LOCKER_U, 0, LOCKER_V);
         if (locker != null && p.chunk.getBlockEntity(locker) instanceof RandomizableContainerBlockEntity barrel) {

@@ -2374,7 +2374,7 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 | The scar | an oval 41 by 19 blocks; the roof 9 high over the pod falling to 4 at the rim, ragged | a low cave the crash opened, not a room: about 3,500 blocks of hollow, some 130 times the pod's volume and 4 times the old bay's 845 (the test asks for 100 times) |
 | The breach | a chimney 9 high at u -14, a heap of fallen roof 3 high under it, a torn cable hanging | where it came through |
 | The rail line | intact from the -u rim to the heap; torn rails thrown on the floor beyond | what it fell across |
-| The furrow | scorched blackstone and basalt between ridges of layer 2 rubble, from the heap to the pod | the skid |
+| The furrow | scorched blackstone between ridges of layer 2 rubble, from the heap to the pod | the skid |
 | The bank | rubble 3 high just ahead of the pod, falling away | what stopped it |
 | The lamps | four dark lamps at the pod's corners | what the crash shook loose |
 | The hold | the pod's +v side: goldium and platinium ore spilled (7 spots, each on a 60% roll, a third platinium), one Company steel crate always and a second on a roll | its cargo; each crate breaks into layer 2's deep crate table |
