@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -17,6 +18,9 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -24,15 +28,21 @@ import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -85,6 +95,53 @@ public class SurveySlipTest {
             mock.leave();
         }
         helper.succeed();
+    }
+
+    /** More than {@link SurveyMarks#MAX} marks on disk: one past the cap reads as unreadable data, never throws. */
+    @GameTest
+    public void aSaveHoldingTooManyMarksReadsAsUnreadable(GameTestHelper helper) {
+        ListTag marks = new ListTag();
+        for (GlobalPos mark : tooManyMarks()) {
+            marks.add(GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, mark).getOrThrow());
+        }
+        CompoundTag saved = new CompoundTag();
+        saved.putInt(Versioned.VERSION_KEY, SurveyMarks.VERSION);
+        saved.put("marks", marks);
+        Versioned<SurveyMarks> read;
+        try {
+            read = SurveyMarks.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        } catch (RuntimeException e) {
+            throw failure(helper, "a save holding %d marks should read as unreadable, it threw %s", marks.size(), e);
+        }
+        if (!(read instanceof Versioned.Unreadable<SurveyMarks>)) {
+            throw failure(helper, "a save holding %d marks should read as unreadable, read %s", marks.size(), read);
+        }
+        helper.succeed();
+    }
+
+    /** More than {@link SurveyMarks#MAX} marks on the wire: the list codec refuses them before any are built. */
+    @GameTest
+    public void theWireRefusesTooManyMarks(GameTestHelper helper) {
+        List<GlobalPos> marks = tooManyMarks();
+        ByteBuf buf = Unpooled.buffer();
+        ByteBufCodecs.VAR_INT.encode(buf, marks.size());
+        for (GlobalPos mark : marks) {
+            GlobalPos.STREAM_CODEC.encode(buf, mark);
+        }
+        try {
+            SurveyMarks decoded = SurveyMarks.STREAM.decode(buf);
+            throw failure(helper, "the wire should refuse %d marks, it decoded %s", marks.size(), decoded);
+        } catch (DecoderException refused) {
+            helper.succeed();
+        }
+    }
+
+    private static List<GlobalPos> tooManyMarks() {
+        List<GlobalPos> marks = new ArrayList<>();
+        for (int i = 0; i <= SurveyMarks.MAX; i++) {
+            marks.add(GlobalPos.of(Level.OVERWORLD, new BlockPos(i, 0, 0)));
+        }
+        return marks;
     }
 
     /** The slip's tooltip says what reading it does and how far it reaches. */

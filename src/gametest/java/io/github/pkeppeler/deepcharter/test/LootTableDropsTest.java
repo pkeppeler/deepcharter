@@ -565,24 +565,54 @@ public class LootTableDropsTest {
     }
 
     /**
-     * #1653: a salvage crate worldgen leaves in a layer 1 cache (its cache state 1) also rolls a layer 1 deep crate; a
-     * pressed crate a player places, even at the same depth, does not, so deep loot cannot be farmed from spoil.
+     * #1653: a salvage crate a claim shaft leaves in a cache (its cache state, the shaft band's layer) also rolls that
+     * layer's deep crate: its items, its units' tier and its slip share. A pressed crate a player places, even at the
+     * same depth, has cache 0 and does not, so deep loot cannot be farmed from spoil.
      */
-    @GameTest(maxTicks = 400)
+    @GameTest(maxTicks = 600)
     public void aCachedSalvageCrateAlsoRollsItsLayersCrate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        Vec3 deep = new Vec3(0, -100, 0);
         BlockState placed = SurfaceBlocks.SALVAGE_CRATE.defaultBlockState();
-        BlockState cached = placed.setValue(SurfaceBlocks.CACHE, 1);
-        int deep = 0;
+        Set<String> ownItems = new TreeSet<>();
         int pressed = 0;
         for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
-            deep += slips(crateLoot(level, "blocks/salvage_crate", seed, new Vec3(0, -100, 0), cached));
-            pressed += slips(crateLoot(level, "blocks/salvage_crate", seed, new Vec3(0, -100, 0), placed));
+            List<ItemStack> loot = crateLoot(level, "blocks/salvage_crate", seed, deep, placed);
+            pressed += slips(loot);
+            loot.forEach(stack -> ownItems.add(id(stack)));
         }
         if (pressed != 0) {
             throw helper.assertionException("a placed salvage crate held %d survey slips", pressed);
         }
-        expectShare(helper, "survey slips in cached salvage crates", deep, sharesOf(1)[0], 0.04);
+        for (int layer = 1; layer <= 3; layer++) {
+            BlockState cached = placed.setValue(SurfaceBlocks.CACHE, layer);
+            Set<String> allowed = new TreeSet<>(ownItems);
+            allowed.addAll(crateItemsOf(layer));
+            int slips = 0;
+            int units = 0;
+            for (long seed = 1; seed <= CRATE_SEEDS; seed++) {
+                for (ItemStack stack : crateLoot(level, "blocks/salvage_crate", seed, deep, cached)) {
+                    if (!allowed.contains(id(stack))) {
+                        throw helper.assertionException(
+                                "a cache %d salvage crate on seed %d holds %s", layer, seed, id(stack));
+                    }
+                    if (stack.is(ScannerRegistry.SURVEY_SLIP)) {
+                        slips++;
+                    }
+                    if (PartUnits.trackOf(stack).isPresent()) {
+                        units++;
+                        if (PartUnits.tierOf(stack) != layer) {
+                            throw helper.assertionException(
+                                    "a cache %d salvage crate holds a tier %d unit", layer, PartUnits.tierOf(stack));
+                        }
+                    }
+                }
+            }
+            if (units == 0) {
+                throw helper.assertionException("no cache %d salvage crate held its layer's unit", layer);
+            }
+            expectShare(helper, "survey slips in cache " + layer + " salvage crates", slips, sharesOf(layer)[0], 0.04);
+        }
         helper.succeed();
     }
 
