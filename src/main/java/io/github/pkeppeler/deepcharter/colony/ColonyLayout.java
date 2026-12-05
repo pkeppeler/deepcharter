@@ -24,15 +24,16 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 /**
  * The colony's layout, the data file {@code data/deepcharter/colony/layout.json} that tools/colony/build.py writes with
  * the structure pieces it names (ADR 0030): which structure goes where, from the centre of the pad, in the order it is
- * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, and which way each terminal faces.
- * Every offset is from the pad's centre, which is at ground level; X is east and Z is south. It is read each time the
- * colony is built or a piece is placed, so a data pack replaces it.
+ * placed, which pieces wait for a work order, where each {@link ColonyAnchor} is, which way each terminal faces, and
+ * the roads that leave the pad ({@link ColonyRoad}). Every offset is from the pad's centre, which is at ground level; X
+ * is east and Z is south. It is read each time the colony is built or a piece is placed, so a data pack replaces it.
  */
 public record ColonyLayout(
         List<Piece> pieces,
         List<Piece> later,
         Map<ColonyAnchor, BlockPos> anchors,
-        Map<ColonyAnchor, Direction> facings) {
+        Map<ColonyAnchor, Direction> facings,
+        List<ColonyRoad> roads) {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/layout.json");
     /** The Host's hands, which the first work order places ({@link FounderStatue}). */
     public static final Identifier HOST_HANDS =
@@ -80,7 +81,12 @@ public record ColonyLayout(
                     // Optional, so a data pack's layout from before #1435 still reads: its terminals face south.
                     Codec.unboundedMap(ColonyAnchor.CODEC, Direction.CODEC)
                             .optionalFieldOf("facings", Map.of())
-                            .forGetter(ColonyLayout::facings))
+                            .forGetter(ColonyLayout::facings),
+                    // Optional, so a data pack's layout from before #1908 still reads: no road leaves its pad.
+                    ColonyRoad.CODEC
+                            .listOf()
+                            .optionalFieldOf("roads", List.of())
+                            .forGetter(ColonyLayout::roads))
             .apply(instance, ColonyLayout::new));
 
     public ColonyLayout {
@@ -100,6 +106,7 @@ public record ColonyLayout(
         later = List.copyOf(later);
         anchors = Map.copyOf(sorted);
         facings = Map.copyOf(facings);
+        roads = List.copyOf(roads);
     }
 
     /**

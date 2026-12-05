@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.market;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
+import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -18,28 +19,44 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * The charter's name and balance at the left edge, {@code accountY} down: below the pod readout and the cockpit's
- * gauge titles, between vanilla's subtitle and its action bar. Shown while on a charter, in the same spot on foot and
- * in the pilot's seat (#1642), so the money never moves.
+ * The charter's name and balance at the left edge, in the row under chat's lowest line (#1919): chat never reaches it,
+ * closed or open (the open chat's input box is lower still), and vanilla's status rows start right of it, at the
+ * hotbar's left edge. On a GUI narrower than vanilla's narrowest (213 x 120), it goes up to {@code accountY}, above
+ * the status rows. Shown while on a charter, in the same spot on foot and in the pilot's seat (#1642), so the
+ * money never moves.
  */
 public final class AccountHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "account");
     /** The account line's lang key. */
     public static final String KEY = "hud.deepcharter.account";
 
-    /** The balance alone, which the line falls back to where the whole of it would run into the cockpit. */
+    /** The balance alone, which the line falls back to where the whole of it would run into something. */
     public static final String MONEY_KEY = "hud.deepcharter.account_money";
 
     /**
      * Vanilla's armour and air row, the top of its status rows over the hotbar, is this far above the bottom of the GUI
-     * (26.3's {@code Hud}). On a short GUI the line rises to stay above it.
+     * (26.3's {@code Hud}), and the rows are this tall down to the hotbar.
      */
     private static final int VANILLA_STATUS_TOP = 49;
+
+    private static final int VANILLA_STATUS_HEIGHT = 26;
+
+    /** Half vanilla's hotbar; its status rows start at the hotbar's left edge. */
+    private static final int VANILLA_HOTBAR_HALF = 91;
+
+    /**
+     * The balance the row is laid out for, $9,999,999: on the narrowest GUI (320 wide) it fits under chat left of the
+     * status rows, and a GUI too narrow for it puts the line above them instead.
+     */
+    private static final long WIDEST_LAID_OUT = 9_999_999;
 
     /** Vanilla's crosshair sprite, this many GUI pixels square in the middle of the GUI. */
     private static final int CROSSHAIR = 15;
 
     private AccountHud() {}
+
+    /** The line as it is drawn, {@code text}, and where: what is drawn and what is kept clear are this one box. */
+    public record Placed(Component text, HudKeepClear.Rect box) {}
 
     public static void init() {
         HudElementRegistry.addLast(ID, AccountHud::extract);
@@ -47,32 +64,57 @@ public final class AccountHud {
     }
 
     /**
-     * Where {@code text} is drawn on a GUI {@code guiHeight} tall: the left edge, {@code accountY} down, one line, and
-     * no lower than a pixel above vanilla's status rows, which a short GUI (213 x 120) brings up to it. What is drawn
-     * and what is kept clear are this one box.
+     * Where the line goes on a GUI {@code guiWidth} x {@code guiHeight}, and in which form.
+     *
+     * <p>The row is the GUI's alone: under chat's lowest line wherever a balance of {@link #WIDEST_LAID_OUT} fits there
+     * left of vanilla's status rows, which is every GUI of 320 or more wide, and otherwise {@code accountY} down, above
+     * them. Neither the balance nor the pose moves it, so the money never moves (#1642) and never lands on chat
+     * (#1919).
+     *
+     * <p>The form is {@code full}, the charter's name and balance, while the whole line fits left of the status rows
+     * and clear of {@code covered} (the cockpit, the crosshair), and {@code money}, the balance alone, otherwise. The
+     * status rows count seated too, where the cockpit hides them, so getting in or out never changes the form; a
+     * growing balance or a longer name can. The balance always shows in full: one wider than the room runs on toward
+     * the status rows, never up onto chat.
      */
-    public static HudKeepClear.Rect box(Font font, Component text, int guiHeight) {
+    public static Placed place(
+            Font font, Component full, Component money, int guiWidth, int guiHeight, List<HudKeepClear.Rect> covered) {
         HudLook look = HudLook.current();
-        int top = Math.min((int) (guiHeight * look.accountY()), guiHeight - VANILLA_STATUS_TOP - font.lineHeight - 1);
-        return new HudKeepClear.Rect("account line", look.accountMargin(), top, font.width(text), font.lineHeight);
+        HudKeepClear.Rect status = statusRows(guiWidth, guiHeight);
+        int underChat = ChatKeepsClear.bottom(guiHeight) + look.accountChatGap();
+        int top = line(font, money(WIDEST_LAID_OUT), underChat).overlaps(status)
+                ? Math.min((int) (guiHeight * look.accountY()), guiHeight - VANILLA_STATUS_TOP - font.lineHeight - 1)
+                : underChat;
+        HudKeepClear.Rect whole = line(font, full, top);
+        boolean fits = !whole.overlaps(status) && covered.stream().noneMatch(whole::overlaps);
+        return fits ? new Placed(full, whole) : new Placed(money, line(font, money, top));
     }
 
-    /**
-     * The line as it is drawn: {@code full}, the charter's name and balance, or {@code money}, the balance alone, where
-     * the whole line would run into one of {@code covered} (the cockpit's plate or bezel on a narrow GUI). The line
-     * keeps its spot either way, so the money never moves (#1642).
-     */
-    public static Component fitted(
-            Font font, Component full, Component money, int guiHeight, List<HudKeepClear.Rect> covered) {
-        HudKeepClear.Rect whole = box(font, full, guiHeight);
-        return covered.stream().anyMatch(whole::overlaps) ? money : full;
+    private static HudKeepClear.Rect line(Font font, Component text, int top) {
+        return new HudKeepClear.Rect(
+                "account line", HudLook.current().accountMargin(), top, font.width(text), font.lineHeight);
     }
 
-    /** The line drawn now, or empty when the player is on no charter. */
-    private static Optional<Component> shown(Minecraft client, int guiWidth, int guiHeight) {
+    /** Vanilla's status rows (experience, health, food, armour, air) on a GUI {@code guiWidth} x {@code guiHeight}. */
+    private static HudKeepClear.Rect statusRows(int guiWidth, int guiHeight) {
+        return new HudKeepClear.Rect(
+                "status rows",
+                guiWidth / 2 - VANILLA_HOTBAR_HALF,
+                guiHeight - VANILLA_STATUS_TOP,
+                2 * VANILLA_HOTBAR_HALF,
+                VANILLA_STATUS_HEIGHT);
+    }
+
+    /** The line drawn now on a GUI {@code guiWidth} x {@code guiHeight}, or empty when the player is on no charter. */
+    public static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight) {
         return text().flatMap(full -> ClientCharter.view()
-                .map(charter -> fitted(
-                        client.font, full, money(charter.balance()), guiHeight, covered(client, guiWidth, guiHeight))));
+                .map(charter -> place(
+                        client.font,
+                        full,
+                        money(charter.balance()),
+                        guiWidth,
+                        guiHeight,
+                        covered(client, guiWidth, guiHeight))));
     }
 
     /**
@@ -92,7 +134,7 @@ public final class AccountHud {
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        shown(client, guiWidth, guiHeight).ifPresent(text -> into.add(box(client.font, text, guiHeight)));
+        placed(client, guiWidth, guiHeight).ifPresent(line -> into.add(line.box()));
     }
 
     /**
@@ -120,9 +162,12 @@ public final class AccountHud {
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        shown(client, graphics.guiWidth(), graphics.guiHeight()).ifPresent(text -> {
-            HudKeepClear.Rect box = box(client.font, text, graphics.guiHeight());
-            graphics.text(client.font, text, box.x(), box.y(), HudLook.current().accountColor());
-        });
+        placed(client, graphics.guiWidth(), graphics.guiHeight())
+                .ifPresent(line -> graphics.text(
+                        client.font,
+                        line.text(),
+                        line.box().x(),
+                        line.box().y(),
+                        HudLook.current().accountColor()));
     }
 }

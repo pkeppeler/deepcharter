@@ -23,6 +23,7 @@ import town  # noqa: E402
 from sculpt import Bone  # noqa: E402
 
 JAVA = ROOT / "src/main/java/io/github/pkeppeler/deepcharter/colony"
+LAYOUT = ROOT / "src/main/resources/data/deepcharter/colony/layout.json"
 # Above this a silhouette has both arms out past the trunk in one row of the upper body (preview.crossbar).
 CROSS = 2.0
 
@@ -425,8 +426,8 @@ class TownTest(unittest.TestCase):
 
     def test_the_service_apron_serves_a_parked_mole_from_all_three_terminals(self):
         """#1435: a Mole parked on the apron is in reach of the pump, the processor and the repair station, each faces it, and
-        the lane from the west street to the parking spot is clear for its box. Measured as Terminals.inReach does: from the
-        pod's box to the terminal block's middle, and from the pod's middle. ApronDriveTest drives a real Mole through it."""
+        the lane from the west road to the parking spot is clear for its box. Measured as Terminals.inReach does: from the
+        pod's box to the terminal block's middle, and from the pod's middle. ServiceApronTest drives a real Mole through it."""
         reach, parked = (float(v) for v in re.search(
             r"DEFAULT = new TerminalTuning\(([\d.]+), ([\d.]+)\)",
             (ROOT / "src/main/java/io/github/pkeppeler/deepcharter/terminal/TerminalTuning.java").read_text()).groups())
@@ -443,17 +444,95 @@ class TownTest(unittest.TestCase):
                 # The terminal's middle is 0.5 over the ground, inside the box's height: only X and Z count for the box.
                 self.assertLessEqual(math.hypot(dx, dz), reach, "out of reach of the box")
                 self.assertLessEqual(math.hypot(cx - px, y - 0.5, cz - pz), parked, "the pod is not parked at it")
+                # #1908 turned #1435's bay without moving a terminal against the parking spot: 2.55 blocks to each middle.
+                self.assertAlmostEqual(math.hypot(cx - px, cz - pz), 2.55, places=2)
                 fx, fz = FACING[facing]
                 self.assertGreater(fx * (px - cx) + fz * (pz - cz), 0, f"{name} faces {facing}, away from the apron")
-        # The lane: every cell the box sweeps from the west street to the parking spot, its height up, is open over ground.
+        # The lane: every cell the box sweeps from the middle of the west road north to the parking spot, its height up, is
+        # open over ground.
         x0, z0, x1, z1 = town.APRON
-        for x in range(-15, x1 + 1):
-            for z in range(int(math.floor(pz - half)), int(math.floor(pz + half)) + 1):
+        road_z = (town.WEST_ROAD[1] + town.WEST_ROAD[3]) // 2
+        for z in range(int(math.floor(pz - half)), road_z + 1):
+            for x in range(int(math.floor(px - half)), int(math.floor(px + half)) + 1):
                 with self.subTest(cell=(x, z)):
                     self.assertIn((x, 0, z), self.cells, "no ground under the lane")
                     for y in (1, 2, 3):
                         self.assertTrue(self.free(x, y, z), f"the lane is blocked at {(x, y, z)}")
-        self.assertLess(px + half, x1 + 1, "the parked Mole's nose is past the stop line")
+        self.assertGreater(pz - half, z0, "the parked Mole's nose is past the stop line")
+        self.assertEqual(z1 + 1, town.WEST_ROAD[1], "the apron's mouth does not open on the west road")
+
+    def owner(self, x: int, y: int, z: int) -> list[str]:
+        return [path for path, piece in self.built.pieces if (x, y, z) in piece.blocks]
+
+    def test_no_service_terminal_stands_on_a_street_the_road_or_the_square(self):
+        """#1908: the old apron stood its processor in the square, in the walk to the north terminals. Each service terminal now
+        stands on the apron's own footing, off every street, the road and the square."""
+        for name in ("fuel_pump", "ore_processor", "repair_station"):
+            with self.subTest(terminal=name):
+                (x, y, z), _ = town.TERMINALS[name]
+                self.assertEqual(self.owner(x, 0, z), ["apron"])
+                self.assertFalse(-10 <= x <= 10 and -10 <= z <= 10, "on the square")
+
+    def test_the_apron_gave_its_corner_of_the_square_back(self):
+        square = dict(self.built.pieces)["square"]
+        for x in range(-9, -4):
+            for z in range(-8, -4):
+                self.assertEqual(self.cells[(x, 0, z)], square.blocks[(x, 0, z)], f"{(x, z)} is not the square's paving")
+                self.assertTrue(self.free(x, 1, z), f"{(x, 1, z)} is not open")
+
+    def test_a_pod_drives_on_paving_from_the_gate_to_the_square(self):
+        """#1908: from the road's middle at the pad's west edge, paved cells with a pod's height of air over them join the square."""
+        x0, z0, x1, z1 = town.WEST_ROAD
+        start = (x0, (z0 + z1) // 2)
+        paved = {(x, z) for (x, y, z) in self.cells if y == 0 and all(self.free(x, h, z) for h in (1, 2, 3))}
+        seen, frontier = {start}, [start]
+        while frontier:
+            x, z = frontier.pop()
+            for dx, dz in FACING.values():
+                near = (x + dx, z + dz)
+                if near in paved and near not in seen:
+                    seen.add(near)
+                    frontier.append(near)
+        self.assertIn(start, paved)
+        self.assertTrue(any(-10 <= x <= 10 and -10 <= z <= 10 for x, z in seen), "the road does not reach the square")
+
+    def test_the_road_leaves_the_pad_from_the_west_road_and_fades_out_within_its_length(self):
+        """The layout's road (ColonyBuilder lays it past the pad) starts at the pad's edge across the west road's width, and its
+        bands run full, cracked, scattered, then out, by about 100 blocks (the user's pick, 2026-12-05)."""
+        (road,) = town.ROADS
+        x0, z0, x1, z1 = town.WEST_ROAD
+        self.assertEqual(road["out"], "west")
+        self.assertEqual(x0, -town.PAD_HALF, "the west road stops short of the pad's edge")
+        self.assertEqual((road["low"], road["high"]), (z0, z1))
+        self.assertTrue(0 < road["full"] < road["cracked"] < road["scattered"] < road["length"] <= 100, road)
+        self.assertEqual(road["full"], 16)
+        # Two lamps at the gate, either side of the road, on the pad's edge.
+        for z in (z0 - 1, z1 + 1):
+            self.assertEqual(self.cells[(x0, 1, z)][0], "deepcharter:company_lamp", f"no gate lamp at {(x0, z)}")
+        layout = json.loads(LAYOUT.read_text())
+        self.assertEqual(layout["roads"], town.ROADS)
+
+    def test_the_dig_yard_is_bare_regolith_marked_by_a_hazard_band_beside_the_apron_and_the_road(self):
+        """#1908: nothing is built in the dig yard, so its ground is the pad's diggable regolith, clear of the Conduit's undiggable
+        casing. A hazard band edges its three open sides (the fourth is the pad's edge) with a lamp on each of the band's corners,
+        the band on its south side runs along the road, and the apron is beside it."""
+        x0, z0, x1, z1 = town.DIG_YARD
+        self.assertEqual((x1 - x0 + 1, z1 - z0 + 1), (14, 18))
+        self.assertEqual(x0, -town.PAD_HALF, "the dig yard's open west side is not the pad's edge")
+        for (x, y, z), s in self.cells.items():
+            if x0 <= x <= x1 and z0 <= z <= z1:
+                self.fail(f"{s[0]} at {(x, y, z)} in the dig yard")
+        band = [(x, z) for x in range(x0, x1 + 2) for z in range(z0 - 1, z1 + 2) if x == x1 + 1 or z in (z0 - 1, z1 + 1)]
+        for x, z in band:
+            self.assertEqual(self.cells.get((x, 0, z), ("none",))[0], "deepcharter:hazard_band", f"no hazard band at {(x, z)}")
+        for x, z in ((x0, z0 - 1), (x1 + 1, z0 - 1), (x0, z1 + 1), (x1 + 1, z1 + 1)):
+            self.assertEqual(self.cells.get((x, 1, z), ("none",))[0], "deepcharter:company_lamp", f"no lamp on the band's corner {(x, z)}")
+        cx0, cz0, cx1, cz1 = town.CONDUIT
+        self.assertTrue(x1 < cx0 or x0 > cx1 or z1 < cz0 or z0 > cz1, "the dig yard holds the Conduit")
+        self.assertEqual(z1 + 2, town.WEST_ROAD[1], "the road does not run along the dig yard's band")
+        self.assertLessEqual(town.APRON[0] - x1, 4, "the dig yard is not beside the apron")
+        layout = json.loads(LAYOUT.read_text())
+        self.assertEqual(layout["dig_yard"], {"from": [x0, z0], "to": [x1, z1]})
 
     def test_the_four_notes_lie_at_their_buildings(self):
         notes = {int(s[1]["note"]): pos for pos, s in self.cells.items() if s[0] == "deepcharter:note"}

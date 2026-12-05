@@ -133,28 +133,8 @@ public class M2SliceScenario extends EvidenceScenario {
     /** Chat lines (the join messages) stay on screen for 10 seconds. */
     private static final int CHAT_FADE_TICKS = 220;
 
-    /**
-     * Offsets from the pad's centre, in blocks: the service apron's parking spot (#1435), within the parking radius (8)
-     * of the pump, the processor, the repair station and the upgrade terminal.
-     */
-    private static final double PARK_DX = -6;
-
-    private static final double PARK_DZ = -6;
     /** A player stands here, 2.5 blocks south of the upgrade terminal, to use a terminal. */
     private static final double VIEW_DZ = -5.5;
-    /** A player stands here, in the apron's mouth beside the parked Mole, to use the repair station. */
-    private static final double STATION_VIEW_DX = -9.5;
-
-    private static final double STATION_VIEW_DZ = -6.5;
-    /**
-     * A player stands here to use the ore processor, which faces west onto the apron (#1435): on the apron in front of
-     * its face, north of the parked Mole's box (z -6.95 to -5.05) and south of the pump's row, so the processor's
-     * screen is in view.
-     */
-    private static final double PROCESSOR_VIEW_DX = -6.0;
-
-    private static final double PROCESSOR_VIEW_DZ = -7.5;
-
     /** The real drill bores this far down before the rest of the way to the floor of the world is skipped. */
     private static final int BORE_SHOWN_BLOCKS = 14;
     /** The tow starts this far west of the pad's edge, and the Mole is driven until the wreck is inside the pad, which it is by this much. */
@@ -421,7 +401,7 @@ public class M2SliceScenario extends EvidenceScenario {
             onServer(server -> {
                 PodEntity pod = pod(server, mole.get());
                 pod.setFuel(20f);
-                Vec3 park = pad(PARK_DX, PARK_DZ);
+                Vec3 park = TestColony.apronPark(site.colony());
                 pod.teleportTo(server.overworld(), park.x, park.y, park.z, Set.of(), 0f, 0f, true);
                 Charters.deposit(server, charter.get(), 60);
                 return null;
@@ -646,7 +626,7 @@ public class M2SliceScenario extends EvidenceScenario {
         private void setMoleOnThePad() {
             onServer(server -> {
                 PodEntity pod = pod(server, mole.get());
-                Vec3 park = pad(PARK_DX, PARK_DZ);
+                Vec3 park = TestColony.apronPark(site.colony());
                 Entity arrived = pod.teleport(new TeleportTransition(
                         server.overworld(), park, Vec3.ZERO, 0f, 0f, TeleportTransition.DO_NOTHING));
                 if (arrived == null) {
@@ -667,7 +647,7 @@ public class M2SliceScenario extends EvidenceScenario {
         private void sellOre() {
             say("7. Handbook chapter 5. The ore the drill brought up is sold at the real ore processor.");
             BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
-            stand(pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ), Vec3.atCenterOf(processor));
+            stand(TestColony.beforeProcessor(site.colony()), Vec3.atCenterOf(processor));
             ctx.waitTicks(30);
             snap(2);
             still("21a-at-the-processor");
@@ -1150,11 +1130,14 @@ public class M2SliceScenario extends EvidenceScenario {
                 if (tower.hull() >= tower.maxHull()) {
                     throw new AssertionError("the Mole should have lost hull on the crust, it has " + tower.hull());
                 }
-                Vec3 beside = pad(PARK_DX, PARK_DZ);
+                Vec3 beside = TestColony.apronPark(site.colony());
                 tower.teleportTo(server.overworld(), beside.x, beside.y, beside.z, Set.of(), 0f, 0f, true);
                 return null;
             });
-            openTerminal(pad(STATION_VIEW_DX, STATION_VIEW_DZ), station, RepairStationScreen.class);
+            openTerminal(
+                    TestColony.apronMouthBeside(site.colony(), ColonyAnchor.REPAIR_STATION),
+                    station,
+                    RepairStationScreen.class);
             snap(HOLD_FRAMES);
             still("42-repair-station");
             click("REPAIR ALL");
@@ -1227,7 +1210,7 @@ public class M2SliceScenario extends EvidenceScenario {
                 return null;
             });
             BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
-            Vec3 viewpoint = pad(PROCESSOR_VIEW_DX, PROCESSOR_VIEW_DZ);
+            Vec3 viewpoint = TestColony.beforeProcessor(site.colony());
             stand(viewpoint, Vec3.atCenterOf(processor));
             ctx.waitTicks(30);
             useKey();
