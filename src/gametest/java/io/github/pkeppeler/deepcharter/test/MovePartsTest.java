@@ -191,6 +191,37 @@ public class MovePartsTest {
         });
     }
 
+    /**
+     * #1028: a move never lands a part on a pod that cannot take it. A Prospector's passive listener, moved toward a
+     * Mole (no navigator seat), stays on the Prospector, and the part beside it that the Mole can take moves.
+     */
+    @GameTest
+    public void aMoveNeverLandsAListenerOnAPodWithNoNavigatorSeat(GameTestHelper helper) {
+        CharterId charter = CharterId.random();
+        PodEntity prospector = podOf(helper, PodRegistry.PROSPECTOR, new Vec3(7.5, 2, 6.5), Optional.of(charter));
+        PodEntity mole = podOf(helper, PodRegistry.POD, new Vec3(3.5, 2, 6.5), Optional.of(charter));
+        PartLabel listener = fit(helper, prospector, ComponentTrack.LISTENER, 1, charter);
+        fit(helper, prospector, ComponentTrack.LIGHTS, 2, charter);
+        List<PodComponents.Moved> moved = PodComponents.moveBetterParts(prospector, mole, charter);
+        expect(
+                helper,
+                moved.stream().noneMatch(move -> move.track() == ComponentTrack.LISTENER)
+                        && PodComponents.partOf(mole, ComponentTrack.LISTENER).isEmpty()
+                        && PodComponents.partOf(prospector, ComponentTrack.LISTENER)
+                                .equals(Optional.of(listener)),
+                "the listener must stay on the Prospector, moved %s, the Mole holds %s",
+                moved,
+                partsOf(mole));
+        expect(
+                helper,
+                PodComponents.partOf(mole, ComponentTrack.LIGHTS).isPresent(),
+                "the lights the Mole can take moved: %s",
+                moved);
+        prospector.discard();
+        mole.discard();
+        helper.succeed();
+    }
+
     @GameTest(maxTicks = MAX_TICKS)
     public void aMoveNeedsTwoWorkingPodsOfTheCharterAndSomethingToMove(GameTestHelper helper) {
         withFreshWorld(helper, () -> {

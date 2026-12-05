@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.creature.SporeClouds;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.SonarTags;
 import io.github.pkeppeler.deepcharter.repair.ThrownKitTuning;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.DrifterArenas;
@@ -26,13 +27,9 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -740,17 +737,16 @@ public class DrifterTest {
         });
     }
 
-    /** The drifter is named in the sonar tag, floats and is not saved. */
+    /** The drifter is named in the sonar's cave tag (a ping reads it as empty cave), floats and is not saved. */
     @GameTest
     public void theDrifterIsRegisteredAndNamedInTheSonarTag(GameTestHelper helper) {
-        TagKey<EntityType<?>> tag = TagKey.create(
-                Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("deepcharter", "sonar_echo/empty_cave"));
         expect(
                 helper,
                 BuiltInRegistries.ENTITY_TYPE
                         .wrapAsHolder(CreatureRegistry.DRIFTER)
-                        .is(tag),
-                "the drifter is not in deepcharter:sonar_echo/empty_cave");
+                        .is(SonarTags.CAVE_ECHOING),
+                "the drifter is not in the sonar's cave tag, %s",
+                SonarTags.CAVE_ECHOING.location());
         expect(
                 helper,
                 TestEntities.create(CreatureRegistry.DRIFTER, helper.getLevel()).isNoGravity(),
