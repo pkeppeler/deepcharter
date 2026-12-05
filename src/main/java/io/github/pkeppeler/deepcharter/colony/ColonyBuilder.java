@@ -230,21 +230,24 @@ public final class ColonyBuilder {
                 centre.getZ() + half - 1,
                 centre.getY());
         layout.pieces().forEach(piece -> piece.place(level, centre));
-        terminals(anchors);
+        terminals(layout, anchors);
         set(ColonyPhonograph.position(anchors), ColonyPhonograph.state());
         // The pad's chunks are loaded already, so the Conduit's overworld part is set now and not when they load.
         forEachPadChunk(level, centre, chunk -> Conduit.place(level, chunk, started, LayerChain.SURFACE));
     }
 
-    /** Every registered terminal type that has an anchor stands on the ground there, both halves, facing the square. */
-    private void terminals(Map<ColonyAnchor, BlockPos> anchors) {
+    /**
+     * Every registered terminal type that has an anchor stands on the ground there, both halves, facing as the layout
+     * says.
+     */
+    private void terminals(ColonyLayout layout, Map<ColonyAnchor, BlockPos> anchors) {
         for (TerminalType type : TerminalTypes.all()) {
             ColonyAnchor.forTerminal(type)
                     .ifPresent(anchor -> setTerminal(
                             anchor.in(anchors),
                             type.block()
                                     .defaultBlockState()
-                                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH)));
+                                    .setValue(BlockStateProperties.HORIZONTAL_FACING, layout.facing(anchor))));
         }
     }
 

@@ -27,7 +27,17 @@
         1,
         -12
       ],
-      "blocks": 5,
+      "blocks": 6,
+      "displays": 0
+    },
+    {
+      "structure": "deepcharter:colony/apron",
+      "offset": [
+        -9,
+        0,
+        -9
+      ],
+      "blocks": 24,
       "displays": 0
     },
     {
@@ -170,9 +180,9 @@
       -8
     ],
     "fuel_pump": [
-      -8,
+      -7,
       1,
-      -8
+      -9
     ],
     "hangar": [
       -23,
@@ -187,7 +197,7 @@
     "ore_processor": [
       -4,
       1,
-      -8
+      -7
     ],
     "pay_office": [
       -12,
@@ -200,9 +210,9 @@
       16
     ],
     "repair_station": [
-      4,
+      -7,
       1,
-      -8
+      -4
     ],
     "statue": [
       0,
@@ -214,6 +224,13 @@
       1,
       -8
     ]
+  },
+  "facings": {
+    "contract_terminal": "south",
+    "fuel_pump": "south",
+    "ore_processor": "west",
+    "repair_station": "north",
+    "upgrade_terminal": "south"
   },
   "doors": [
     {

@@ -1,0 +1,238 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
+
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonySite;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.RepairState;
+import io.github.pkeppeler.deepcharter.terminal.SeatedTerminalPayload;
+import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.terminal.TerminalViewPayload;
+import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.Arrival;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestColony;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Server GameTest for #1435: on the colony the world built, a Mole drives off the west street into the service apron,
+ * stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station from the seat
+ * without moving, and backs out to the street, and never touches a block on the way in or out. Driven with the pilot's
+ * keys, not flown: #1432 makes flight touchy.
+ *
+ * <p>The apron is not an anchor: its lane runs midway between the pump and the repair station, which face each other
+ * across it, and its stop line is the column in front of the ore processor at its back (tools/colony/town.py, APRON).
+ */
+public class ServiceApronTest {
+    /** Blocks west of the pad's centre where the Mole starts and ends: the middle of the west street. */
+    private static final double STREET_X = -13.0;
+    /** Ticks the Mole must stand still before it counts as parked. */
+    private static final int STILL_TICKS = 5;
+
+    private static final double STILL = 1e-3;
+    private static final float EAST = -90f;
+    private static final int EMPTY_SLOT = 8;
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
+
+    /** A service terminal of the apron and where the colony stands it. */
+    private record Service(TerminalType type, BlockPos pos) {}
+
+    /** A terminal opened for a player, as plain values: an event listener stays registered for the whole run. */
+    private record Opened(UUID player, Identifier type, BlockPos pos) {}
+
+    private static final List<Opened> OPENED = new CopyOnWriteArrayList<>();
+
+    static {
+        TerminalEvents.OPENED.register(
+                (server, type, player, pos) -> OPENED.add(new Opened(player.getUUID(), type.id(), pos.immutable())));
+    }
+
+    private enum Phase {
+        DRIVE_IN,
+        SETTLE,
+        BACK_OUT
+    }
+
+    @GameTest(environment = "deepcharter-test:service_apron", maxTicks = MAX_TICKS)
+    public void aMoleParksOnTheApronUsesAllThreeServiceTerminalsAndBacksOut(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerLevel level = server.overworld();
+        ColonySite.Placed colony = Colony.placed(server)
+                .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
+        BlockPos centre = colony.center();
+        BlockPos pump = TestColony.anchor(colony, ColonyAnchor.FUEL_PUMP);
+        BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
+        BlockPos station = TestColony.anchor(colony, ColonyAnchor.REPAIR_STATION);
+        double laneZ = (pump.getZ() + station.getZ() + 1) / 2.0;
+        double stopLineX = processor.getX() - 1;
+        Vec3 street = new Vec3(centre.getX() + STREET_X, centre.getY() + 1, laneZ);
+
+        MockPlayer pilot = MockPlayers.join(helper, "apron-pilot");
+        pilot.player().setGameMode(GameType.SURVIVAL);
+        pilot.announceChannel(TerminalViewPayload.TYPE);
+        pilot.player().getInventory().setSelectedSlot(EMPTY_SLOT);
+        if (Charters.found(server, pilot.player().getUUID(), "Apron pilot").isPresent()) {
+            throw failure(helper, "founding the pilot's charter should succeed");
+        }
+        Arrival<PodEntity> arrival = new Arrival<>("the Mole", "the west street's chunk ticks");
+        FarChunks.awaitEntityTicking(helper, level, BlockPos.containing(street), () -> {
+            pilot.teleportTo(level, street, EAST, 0f);
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(street);
+            pod.setYRot(EAST);
+            level.addFreshEntity(pod);
+            if (!pilot.player().startRiding(pod, true, false)) {
+                throw failure(helper, "the pilot could not board the Mole");
+            }
+            pilot.setInput(FORWARD);
+            arrival.set(pod);
+        });
+
+        Phase[] phase = {Phase.DRIVE_IN};
+        Vec3[] last = {street};
+        int[] still = {0};
+        TestTicks.each(helper, () -> {
+            if (!arrival.isPresent()) {
+                return;
+            }
+            PodEntity pod = arrival.get();
+            expect(
+                    helper,
+                    pod.chassis() == Chassis.MOLE,
+                    "the pod should be a Mole, is %s",
+                    pod.chassis().id());
+            Vec3 now = pod.position();
+            if (pod.horizontalCollision) {
+                throw failure(helper, "the Mole bumped a block at %s in %s", now, phase[0]);
+            }
+            expect(helper, !pod.flying(), "the Mole should drive, not fly, at %s in %s", now, phase[0]);
+            AABB box = pod.getBoundingBox();
+            switch (phase[0]) {
+                case DRIVE_IN -> {
+                    if (box.maxX >= stopLineX) {
+                        pilot.releaseInput();
+                        phase[0] = Phase.SETTLE;
+                    }
+                }
+                case SETTLE -> {
+                    still[0] = now.distanceTo(last[0]) < STILL ? still[0] + 1 : 0;
+                    if (still[0] >= STILL_TICKS) {
+                        parked(
+                                helper,
+                                pilot,
+                                pod,
+                                processor,
+                                List.of(
+                                        new Service(TerminalTypes.FUEL_PUMP, pump),
+                                        new Service(TerminalTypes.ORE_PROCESSOR, processor),
+                                        new Service(TerminalTypes.REPAIR_STATION, station)));
+                        pilot.setInput(BACK);
+                        phase[0] = Phase.BACK_OUT;
+                    }
+                }
+                case BACK_OUT -> {
+                    if (now.x <= street.x) {
+                        pilot.releaseInput();
+                        pod.ejectPassengers();
+                        pod.discard();
+                        helper.succeed();
+                    }
+                }
+            }
+            last[0] = now;
+        });
+    }
+
+    /**
+     * The parked Mole stops short of the processor, inside the lane, counts as parked at each service terminal and is
+     * within the seat's reach of each, and its pilot opens each one by facing it, on one tick, with the colony's
+     * terminals repaired for that tick only.
+     */
+    private static void parked(
+            GameTestHelper helper, MockPlayer pilot, PodEntity pod, BlockPos processor, List<Service> services) {
+        AABB box = pod.getBoundingBox();
+        expect(
+                helper,
+                box.maxX < processor.getX(),
+                "the parked Mole's nose at %s should stop short of the processor at %s",
+                box.maxX,
+                processor.getX());
+        for (Service service : services) {
+            TerminalType type = service.type();
+            BlockPos pos = service.pos();
+            expect(
+                    helper,
+                    Terminals.isParkedAt(pod, pos),
+                    "the Mole on the apron should count as parked at the %s",
+                    type.id());
+            expect(
+                    helper,
+                    Terminals.inReach(pilot.player(), pos),
+                    "the %s at %s should be in reach of the seat, the Mole's box is %s",
+                    type.id(),
+                    pos,
+                    box);
+        }
+        RepairState repaired = new RepairState();
+        for (TerminalType type : List.of(
+                TerminalTypes.FUEL_PUMP,
+                TerminalTypes.ORE_PROCESSOR,
+                TerminalTypes.UPGRADE_TERMINAL,
+                TerminalTypes.REPAIR_STATION)) {
+            type.parts().forEach(part -> repaired.insert(type, part));
+        }
+        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repaired, () -> {
+            for (Service service : services) {
+                TerminalType type = service.type();
+                BlockPos pos = service.pos();
+                pilot.player().lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(pos));
+                int before = openedBy(pilot).size();
+                pilot.send(SeatedTerminalPayload.INSTANCE);
+                List<Opened> opened = openedBy(pilot);
+                expect(
+                        helper,
+                        opened.size() == before + 1
+                                && opened.getLast()
+                                        .equals(new Opened(pilot.player().getUUID(), type.id(), pos)),
+                        "facing the %s from the parked Mole should open it, opened %s",
+                        type.id(),
+                        opened.subList(before, opened.size()));
+                pilot.player().closeContainer();
+            }
+        });
+        pilot.player().setYRot(EAST);
+    }
+
+    private static List<Opened> openedBy(MockPlayer pilot) {
+        return OPENED.stream()
+                .filter(open -> open.player().equals(pilot.player().getUUID()))
+                .toList();
+    }
+}

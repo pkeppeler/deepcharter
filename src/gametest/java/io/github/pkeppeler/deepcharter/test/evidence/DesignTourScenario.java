@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
@@ -621,7 +622,7 @@ public class DesignTourScenario extends EvidenceScenario {
                 owner.frame(ctx);
             }
 
-            TourShots.closeUps(colony).forEach(this::shoot);
+            TourShots.closeUps(colony, serverGet(ColonyLayout::read)).forEach(this::shoot);
         }
 
         // ------------------------------------------------------------------------------------------------ terminals

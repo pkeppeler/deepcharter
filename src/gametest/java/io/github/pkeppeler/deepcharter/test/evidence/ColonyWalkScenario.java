@@ -22,10 +22,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Evidence scenario "colony-walk" for #244, the colony rebuild: a player's walk through the town the world builds at spawn, at eye
- * height, in the world of the design tour. It starts where a new player stands, in the Continuity Office, and goes out of its door onto
- * the square, past the terminals and the headframe to the Host, across the square to the Lamp and Pick, whose door faces the square,
- * and west along the street into the hangar's bay. Every stop looks at the thing it is for and holds a moment; the frames are the GIF.
+ * Evidence scenario "colony-walk" for #244, the colony rebuild: a player's walk through the town the world builds at
+ * spawn, at eye height, in the world of the design tour. It starts where a new player stands, in the Continuity Office,
+ * and goes out of its door onto the square, into the service apron the pump, the ore processor and the repair station
+ * face, past the headframe to the Host, across the square to the Lamp and Pick, whose door faces the square, and west
+ * along the street into the hangar's bay. Every stop looks at the thing it is for and holds a moment; the frames are
+ * the GIF.
  *
  * <p>Positions are offsets from the colony's centre (the middle of the square, at ground level; X east, Z south), so the walk follows
  * the colony wherever the world's spawn is. The player is moved a step at a time, feet on the ground, never flying, so the view is
@@ -61,9 +63,10 @@ public class ColonyWalkScenario extends EvidenceScenario {
             new Stop(18, 0, new Vec3(10, 3.5, 0), true, "walk-1-the-continuity-office"),
             new Stop(15, 0, new Vec3(6, 4, 0)),
             new Stop(11, 0, new Vec3(3, 6, -6)),
-            new Stop(8, 3, new Vec3(4, 2.8, -8)),
-            new Stop(4, -5, new Vec3(4, 2.8, -8), true, "walk-2-the-repair-station"),
-            new Stop(-4, -5, new Vec3(-4, 2.8, -8), true, "walk-3-the-ore-processor"),
+            new Stop(8, 3, new Vec3(0, 2.8, -8)),
+            new Stop(6, -6, new Vec3(-6, 1.5, -6)),
+            new Stop(-1, -6, new Vec3(-6, 1.5, -6.5), true, "walk-2-the-service-apron"),
+            new Stop(-6.5, -6, new Vec3(-3.5, 2.8, -6.5), true, "walk-3-the-ore-processor"),
             new Stop(-4, -5, new Vec3(-4, 14, -14), true, "walk-4-the-headframe-over-the-conduit"),
             new Stop(-7, 2, new Vec3(0, 12, 0)),
             new Stop(0, 9, new Vec3(0, 12, 0), true, "walk-5-the-host"),

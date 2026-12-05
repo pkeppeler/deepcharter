@@ -1,8 +1,12 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -10,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyBlocks;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
 import io.github.pkeppeler.deepcharter.colony.ColonyEvents;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -101,6 +106,79 @@ public class ColonyTest {
         // Only the first build: tests that fire BUILT again later see the spawn the game test server moved.
         ColonyEvents.BUILT.register((server, colony) ->
                 SPAWN_AT_START.compareAndSet(null, server.getRespawnData().globalPos()));
+    }
+
+    /** The layout {@code json} decodes to, as {@link ColonyLayout#read} decodes the layout file. */
+    private static ColonyLayout layout(JsonObject json) {
+        return ColonyLayout.CODEC
+                .parse(JsonOps.INSTANCE, json)
+                .getOrThrow(message -> new IllegalStateException("the layout does not decode: " + message));
+    }
+
+    /** A layout file's JSON with every anchor at the pad's centre and, when {@code facings} is not null, that map. */
+    private static JsonObject layoutJson(@Nullable JsonObject facings) {
+        JsonObject anchors = new JsonObject();
+        for (ColonyAnchor anchor : ColonyAnchor.values()) {
+            JsonArray at = new JsonArray();
+            at.add(0);
+            at.add(0);
+            at.add(0);
+            anchors.add(anchor.getSerializedName(), at);
+        }
+        JsonObject layout = new JsonObject();
+        layout.add("pieces", new JsonArray());
+        layout.add("later", new JsonArray());
+        layout.add("anchors", anchors);
+        if (facings != null) {
+            layout.add("facings", facings);
+        }
+        return layout;
+    }
+
+    /**
+     * #1435: a layout file from before the service apron, with no {@code facings}, still reads, and every terminal in
+     * it faces south, toward the square, as every terminal did then. A layout that names a facing is read as it says.
+     */
+    @GameTest
+    public void aLayoutWithNoFacingsReadsWithEveryTerminalFacingSouth(GameTestHelper helper) {
+        ColonyLayout old = layout(layoutJson(null));
+        for (ColonyAnchor anchor : ColonyAnchor.values()) {
+            expect(
+                    helper,
+                    old.facing(anchor) == Direction.SOUTH,
+                    "a layout without facings should face %s south, faces %s",
+                    anchor.getSerializedName(),
+                    old.facing(anchor));
+        }
+        JsonObject facings = new JsonObject();
+        facings.addProperty("ore_processor", "west");
+        ColonyLayout named = layout(layoutJson(facings));
+        expect(
+                helper,
+                named.facing(ColonyAnchor.ORE_PROCESSOR) == Direction.WEST
+                        && named.facing(ColonyAnchor.FUEL_PUMP) == Direction.SOUTH,
+                "a layout facing the processor west should face it west and the pump south, faces %s and %s",
+                named.facing(ColonyAnchor.ORE_PROCESSOR),
+                named.facing(ColonyAnchor.FUEL_PUMP));
+        helper.succeed();
+    }
+
+    /** #1435: a layout that faces a terminal up or down is refused: a terminal stands on the ground, facing a side. */
+    @GameTest
+    public void aLayoutThatFacesATerminalUpIsRefused(GameTestHelper helper) {
+        JsonObject facings = new JsonObject();
+        facings.addProperty("fuel_pump", "up");
+        try {
+            ColonyLayout layout = layout(layoutJson(facings));
+            throw failure(helper, "a layout facing the pump up should be refused, read %s", layout.facings());
+        } catch (IllegalArgumentException | IllegalStateException refused) {
+            expect(
+                    helper,
+                    String.valueOf(refused.getMessage()).contains("fuel_pump"),
+                    "the refusal should name the pump, says %s",
+                    refused.getMessage());
+        }
+        helper.succeed();
     }
 
     @GameTest
