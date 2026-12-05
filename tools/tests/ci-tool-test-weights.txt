@@ -75,6 +75,7 @@ gametest.test.sh 1
 gradle-worktree-isolation.test.sh 21
 handoff.test.sh 1
 install-ffmpeg.test.sh 1
+jdk25.test.sh 1
 merge-batch.test.sh 20
 merge-pr.test.sh 50
 merge-queue.test.sh 6
