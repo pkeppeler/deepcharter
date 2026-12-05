@@ -142,10 +142,8 @@ public class ColonyRoadScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "drive-start");
             context.getInput().holdKey(options -> options.keyUp);
-            // A pod has no step-up: where the graded ring rises a block, the Mole stops against it, and a pilot lifts
-            // over
-            // with the rotor, as anywhere on the plain. The drive ends at the end of the full paving or at the first
-            // rise.
+            // A pod has no step-up: where the graded ring rises a block, the Mole stops, and a pilot lifts over it with
+            // the rotor, as anywhere on the plain. The drive ends at the end of the full paving or at the first rise.
             double gateX = gate.x;
             double[] last = {start.x};
             int stalled = 0;
