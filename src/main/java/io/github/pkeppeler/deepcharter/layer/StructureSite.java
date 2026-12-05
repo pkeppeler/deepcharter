@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import java.util.List;
 import java.util.SplittableRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -23,7 +24,8 @@ public record StructureSite(StructureKind kind, BlockPos origin, boolean alongZ,
      * The site of {@code kind} in the spacing cell {@code (cellX, cellZ)} of a layer of {@code levelHeight} blocks from
      * {@code minY}. The structure lies wholly inside its cell, with its shell too, in its zone and clear of the layer's floor
      * and roof. A place where its {@link #bounds} would meet the casing of the Conduit at {@code conduit} is passed over for the
-     * next one the seed gives.
+     * next one the seed gives, and so is a place where a wreck site would meet the cell's rail line or the Kells' shaft, or their
+     * shells (#1678).
      */
     public static StructureSite in(
             long worldSeed, StructureKind kind, int minY, int levelHeight, int cellX, int cellZ, BlockPos conduit) {
@@ -50,6 +52,9 @@ public record StructureSite(StructureKind kind, BlockPos origin, boolean alongZ,
         int spacing = tuning.structureSpacing();
         int margin = kind.margin();
         int casing = ColonyTuning.DEFAULT.conduitRadius();
+        // A wreck site is drawn after the rail line and its shaft in the same cell, so it would carve through them.
+        List<BoundingBox> keepClear =
+                kind == StructureKind.WRECK ? lineOf(worldSeed, minY, levelHeight, cellX, cellZ, conduit) : List.of();
         for (int attempt = 0; attempt < PLACEMENT_TRIES; attempt++) {
             int x = cellX * spacing + margin + random.nextInt(spacing - 2 * margin);
             int z = cellZ * spacing + margin + random.nextInt(spacing - 2 * margin);
@@ -60,12 +65,20 @@ public record StructureSite(StructureKind kind, BlockPos origin, boolean alongZ,
             // passed over.
             boolean shaftClear =
                     kind != StructureKind.RAILS || !meets(shaftOf(site, minY).bounds(), conduit, casing);
-            if (shaftClear && !meets(site.bounds(), conduit, casing)) {
+            boolean lineClear = keepClear.stream().noneMatch(site.bounds().inflatedBy(1)::intersects);
+            if (shaftClear && lineClear && !meets(site.bounds(), conduit, casing)) {
                 return site;
             }
         }
         throw new IllegalStateException(kind + " found no place in cell (" + cellX + ", " + cellZ
                 + ") clear of the Conduit at " + conduit.toShortString());
+    }
+
+    /** The bounds of the rail line in a cell and of the Kells' shaft at its end, which a wreck site in the same cell keeps clear of. */
+    private static List<BoundingBox> lineOf(
+            long worldSeed, int minY, int levelHeight, int cellX, int cellZ, BlockPos conduit) {
+        StructureSite rails = in(worldSeed, StructureKind.RAILS, minY, levelHeight, cellX, cellZ, conduit);
+        return List.of(rails.bounds(), shaftOf(rails, minY).bounds());
     }
 
     /**

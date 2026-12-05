@@ -111,6 +111,12 @@ public final class OreRegistry {
                 ITEMS.get(type), "no item registered for ore " + type + ": the ore blocks register them all");
     }
 
+    /** The ore block of {@code type}, as the zone fill places it. */
+    public static Block block(OreType type) {
+        return Objects.requireNonNull(
+                BLOCKS.get(type), "no block registered for ore " + type + ": the ore blocks register them all");
+    }
+
     /** A new stack of one ore. */
     public static ItemStack stack(OreType type) {
         return new ItemStack(item(type));

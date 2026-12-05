@@ -124,6 +124,209 @@
           "value": "deepcharter:crates/deep_layer_2"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:cicatrium",
+          "modifier": [
+            {
+              "type": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:quantum_teleporter",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:plastic_explosives",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:reserve_fuel_tank",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:hull_nanobots",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:random_chance",
+        "chance": 0.35
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:drill_unit",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:unit_tier": 2
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.drill_unit"
+                  },
+                  2
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:hull_unit",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:unit_tier": 2
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.hull_unit"
+                  },
+                  2
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:engine_unit",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:unit_tier": 2
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.engine_unit"
+                  },
+                  2
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:fuel_tank_unit",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:unit_tier": 2
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.fuel_tank_unit"
+                  },
+                  2
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:cargo_bay_unit",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:unit_tier": 2
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.cargo_bay_unit"
+                  },
+                  2
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:scanner_unit",
+          "modifier": [
+            {
+              "type": "minecraft:set_components",
+              "components": {
+                "deepcharter:unit_tier": 2
+              }
+            },
+            {
+              "type": "minecraft:set_name",
+              "target": "item_name",
+              "name": {
+                "translate": "deepcharter.upgrade.unit_tier.name",
+                "with": [
+                  {
+                    "translate": "item.deepcharter.scanner_unit"
+                  },
+                  2
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

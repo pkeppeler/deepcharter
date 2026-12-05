@@ -1,24 +1,15 @@
 package io.github.pkeppeler.deepcharter.layer;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.sound.ambience.AmbienceRegistry;
 import java.util.Arrays;
 import java.util.List;
 import java.util.OptionalInt;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.LadderBlock;
-import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
  * The structures of the first two layers (lore canon, section 11). Each one stands in one zone, and is drawn in its own
@@ -156,45 +147,16 @@ public enum StructureKind {
         }
     },
     /**
-     * A wreck site in Prospector's Run: a bay with a scorched floor, a rail that ends in it, and debris at the edges. The middle
-     * is clear for a pod, which a later issue sets there (the site is {@code origin}). A barrel in the corner is the crew's locker. PROSPECTOR-0002's bay
-     * alone also holds the cabin's phonograph ({@link ProspectorWrecks#light}).
+     * A Prospector wreck site in Prospector's Run (#1678): the scar a Prospector cut when it came through the roof and skidded to a
+     * stop, with its spilled hold, the crew's camp and their locker, and the pod at the origin. Drawn by {@link ProspectorWrecks#draw};
+     * PROSPECTOR-0002's site alone is lit and holds the cabin's phonograph ({@link ProspectorWrecks#light}).
      */
-    WRECK(2, 2, 6, 6, OptionalInt.of(5)) {
+    WRECK(2, 2, ProspectorWrecks.HALF_U, ProspectorWrecks.HALF_V, OptionalInt.of(ProspectorWrecks.HEIGHT)) {
         @Override
         void draw(StructurePlan p, int height) {
-            p.air(-6, 0, -6, 6, 4, 6);
-            p.box(-6, -1, -6, 6, -1, 6, Blocks.DEEPSLATE_TILES.defaultBlockState());
-            p.box(-2, -1, -2, 2, -1, 2, Blocks.BLACKSTONE.defaultBlockState());
-            p.box(-6, 0, 0, -3, 0, 0, p.railAlongU());
-            for (int u = -6; u <= 6; u++) {
-                for (int v = -6; v <= 6; v++) {
-                    if (Math.max(Math.abs(u), Math.abs(v)) >= 3 && p.roll(u, 0, v, 0.12)) {
-                        p.set(
-                                u,
-                                0,
-                                v,
-                                p.roll(u, 1, v, 0.5)
-                                        ? Blocks.IRON_BLOCK.defaultBlockState()
-                                        : Blocks.COBBLESTONE.defaultBlockState());
-                    }
-                }
-            }
-            // The crew's locker: a barrel that fills from the table when first opened, the same for the same site.
-            p.set(5, 0, -5, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
-            BlockPos locker = p.inChunk(5, 0, -5);
-            if (locker != null && p.chunk.getBlockEntity(locker) instanceof RandomizableContainerBlockEntity barrel) {
-                barrel.setLootTable(WRECK_LOCKER, p.site.seed());
-            }
+            ProspectorWrecks.draw(p);
         }
     };
-
-    /**
-     * The crew's locker in a wreck bay: scrap, the one Einsteinium that restoring the bay's Prospector takes (#1679),
-     * and now and then a wax cylinder ({@code loot_table/chests/wreck_locker.json}).
-     */
-    private static final ResourceKey<LootTable> WRECK_LOCKER = ResourceKey.create(
-            Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "chests/wreck_locker"));
 
     /** The Company horn's height over the hall floor. */
     public static final int HORN_HEIGHT = 4;

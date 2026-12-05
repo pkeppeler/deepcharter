@@ -325,14 +325,17 @@ public class LootTableDropsTest {
     }
 
     /**
-     * The wreck's locker (#1678's barrel, #1653): its Einsteinium, its own cylinder in 30% of bays as before, and a
-     * layer 2 deep crate's roll, whose 8% cylinder can make a second. So 0.38 cylinders a bay.
+     * The wreck's locker (#1678's barrel, #1653): its Einsteinium, its own cylinder in 30% of bays as before, a
+     * layer 2 deep crate's roll, whose 8% cylinder can make a second, so 0.38 cylinders a bay, and the hold's best
+     * ({@link #aWreckLockerHoldsTheHoldsBest}).
      */
     @GameTest(maxTicks = 400)
     public void aWreckLockerHoldsItsCylinderAndADeepCratesRoll(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Set<String> allowed = new TreeSet<>(crateItemsOf(2));
         allowed.add("deepcharter:einsteinium");
+        allowed.add(HOLD_ORE);
+        allowed.addAll(HOLD_CONSUMABLES);
         Map<Recording, Integer> found = new TreeMap<>();
         int held = 0;
         for (long seed = 1; seed <= RARE_SEEDS; seed++) {
@@ -383,6 +386,49 @@ public class LootTableDropsTest {
                         "the wreck locker on seed %s holds %s Einsteinium, the Prospector restore takes %s",
                         seed, held, catalyst.count());
             }
+        }
+        helper.succeed();
+    }
+
+    /** The hold's ore in a wreck locker: layer 2's dearest (#1445). */
+    private static final String HOLD_ORE = "deepcharter:cicatrium";
+
+    /** The hold's high-tier consumables in a wreck locker, one a locker. */
+    private static final Set<String> HOLD_CONSUMABLES = Set.of(
+            "deepcharter:quantum_teleporter",
+            "deepcharter:plastic_explosives",
+            "deepcharter:reserve_fuel_tank",
+            "deepcharter:hull_nanobots");
+
+    /**
+     * #1678: the locker also holds the Prospector's hold's best, worth the dive to layer 2's floor: one or two Cicatrium, one
+     * high-tier consumable, and a part unit in 35% of lockers, which with the deep crate's 8% makes one in about 0.40.
+     */
+    @GameTest(maxTicks = 400)
+    public void aWreckLockerHoldsTheHoldsBest(GameTestHelper helper) {
+        int withPart = 0;
+        for (long seed = 1; seed <= RARE_SEEDS; seed++) {
+            List<ItemStack> loot = lockerLoot(helper.getLevel(), seed);
+            int ore = loot.stream()
+                    .filter(stack -> id(stack).equals(HOLD_ORE))
+                    .mapToInt(ItemStack::getCount)
+                    .sum();
+            if (ore < 1 || ore > 2) {
+                throw helper.assertionException(
+                        "the wreck locker on seed %s holds %s Cicatrium, not 1 or 2", seed, ore);
+            }
+            if (loot.stream().noneMatch(stack -> HOLD_CONSUMABLES.contains(id(stack)))) {
+                throw helper.assertionException("the wreck locker on seed %s holds no high-tier consumable", seed);
+            }
+            if (loot.stream().anyMatch(stack -> id(stack).endsWith("_unit"))) {
+                withPart++;
+            }
+        }
+        double share = (double) withPart / RARE_SEEDS;
+        if (share < 0.36 || share > 0.44) {
+            throw helper.assertionException(
+                    "the wreck locker holds a part unit in %s of %s rolls (%s), expected about 0.40",
+                    withPart, RARE_SEEDS, share);
         }
         helper.succeed();
     }
