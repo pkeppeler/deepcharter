@@ -150,9 +150,9 @@ public class ColonyRoadTest {
     }
 
     /**
-     * A Mole starts on the road in front of the apron's mouth, faces west and drives out of town along it, to the end of
-     * the full paving, without touching a block or flying. Past that the road follows the ground as it lies, and a rise
-     * there needs the rotor, as anywhere on the plain.
+     * A Mole starts on the road in front of the apron's mouth, faces west and drives out of town along it, to the end
+     * of the full paving, without touching a block or flying. Past that the road follows the ground as it lies, and a
+     * rise there needs the rotor, as anywhere on the plain.
      */
     @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
     public void aMoleDrivesFromTheApronAlongTheRoadOutOfTown(GameTestHelper helper) {
@@ -224,7 +224,9 @@ public class ColonyRoadTest {
         });
     }
 
-    /** The dig yard holds nothing but bare regolith a hand or a drill digs, with air over it, and lamps on its corners. */
+    /**
+     * The dig yard holds nothing but bare regolith a hand or a drill digs, with air over it, and lamps on its corners.
+     */
     @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
     public void theDigYardIsBareRegolithACrewCanDig(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
