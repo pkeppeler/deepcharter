@@ -1,7 +1,7 @@
 """#1889's helper-bounds guard exempts no test (#1895): the position of a helper's block write alone decides.
 
-The 19 classes #1889 exempted by name are fixed, and the list is gone. A server GameTest cannot pin that it stays gone: an
-exemption for one class leaves every other test, HelperBoundsTest included, green. This reads the source instead.
+A server GameTest cannot pin that no exemption returns: an exemption for one class leaves every other test,
+HelperBoundsTest included, green. This reads the source instead.
 HelperBounds.requireInside takes only the helper, the position and what is written, decides with one condition (that the
 position is outside the structure), and names nothing that identifies a test; the mixin reads no test identity and keeps a
 target for each GameTestHelper method that writes a block without going through another target (in 26.3, the two
