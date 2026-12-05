@@ -73,9 +73,9 @@ public final class AccountHud {
      *
      * <p>The form is {@code full}, the charter's name and balance, while the whole line fits left of the status rows
      * and clear of {@code covered} (the cockpit, the crosshair), and {@code money}, the balance alone, otherwise. The
-     * status rows count seated too, where the cockpit hides them, so getting in or out never changes the form; a growing
-     * balance or a longer name can. The balance always shows in full: one wider than the room runs on toward the
-     * status rows, never up onto chat.
+     * status rows count seated too, where the cockpit hides them, so getting in or out never changes the form; a
+     * growing balance or a longer name can. The balance always shows in full: one wider than the room runs on toward
+     * the status rows, never up onto chat.
      */
     public static Placed place(
             Font font, Component full, Component money, int guiWidth, int guiHeight, List<HudKeepClear.Rect> covered) {
