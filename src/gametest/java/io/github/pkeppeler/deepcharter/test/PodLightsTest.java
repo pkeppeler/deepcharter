@@ -52,7 +52,10 @@ import org.slf4j.LoggerFactory;
  * UUID a test has put in {@link #DARK}.
  */
 public class PodLightsTest {
-    /** The structure, 27 by 17, so six floors {@link #SLOT_SPACING} apart fit it, for the tests that use more than the first (#1895). */
+    /**
+     * The structure, 27 by 17, so six floors {@link #SLOT_SPACING} apart fit it, for the tests that use more than the
+     * first (#1895).
+     */
     private static final String STRUCTURE = "deepcharter-test:pod_lights";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PodLightsTest.class);

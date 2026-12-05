@@ -26,7 +26,9 @@ import net.minecraft.world.phys.Vec3;
  * has room, as in a bore, does it climb out on the roof.
  */
 public class PodDismountTest {
-    /** The structure, 9 by 9, so the floor and the strips beside the pod stay symmetric about {@link #MIDDLE} (#1895). */
+    /**
+     * The structure, 9 by 9, so the floor and the strips beside the pod stay symmetric about {@link #MIDDLE} (#1895).
+     */
     private static final String STRUCTURE = "deepcharter-test:pod_dismount";
 
     private static final double TOLERANCE = 1e-4;

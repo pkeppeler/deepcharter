@@ -36,7 +36,10 @@ import net.minecraft.world.phys.Vec3;
  * the pilot's client has no authority to exploit.
  */
 public class PodSyncTest {
-    /** The structure, 25 by 25, so the floor the pod drives on, {@link #FLOOR_RADIUS} each side of its start, fits it (#1895). */
+    /**
+     * The structure, 25 by 25, so the floor the pod drives on, {@link #FLOOR_RADIUS} each side of its start, fits it
+     * (#1895).
+     */
     private static final String STRUCTURE = "deepcharter-test:pod_sync";
 
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 1);

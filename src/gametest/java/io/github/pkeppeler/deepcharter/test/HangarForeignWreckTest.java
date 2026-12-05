@@ -41,7 +41,10 @@ import net.minecraft.world.phys.Vec3;
  * it a founded charter.
  */
 public class HangarForeignWreckTest {
-    /** The structure, 18 by 5, so the floor from the console to past the wreck {@link #APART} blocks east fits it (#1895). */
+    /**
+     * The structure, 18 by 5, so the floor from the console to past the wreck {@link #APART} blocks east fits it
+     * (#1895).
+     */
     private static final String STRUCTURE = "deepcharter-test:hangar_foreign_wreck";
 
     private static final AtomicInteger NAMES = new AtomicInteger();
