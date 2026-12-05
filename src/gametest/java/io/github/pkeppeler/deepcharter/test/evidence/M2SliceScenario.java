@@ -1143,9 +1143,9 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         /**
-         * Chapter 7's lava loop (#1667): the hopper fitted, a slag brick made at the real processor, and one brick lined
-         * with the real lining key. The chapter has listed these three steps since #1820; the slice did none of them, so
-         * the chapter never closed (#1887).
+         * Chapter 7's lava loop (#1667): the hopper fitted, a slag brick made at the real processor, and one
+         * brick lined with the real lining key. The chapter has listed these three steps since #1820; the slice
+         * did none of them, so the chapter never closed (#1887).
          */
         private void lavaLoop() {
             say("15. Handbook chapter 7, the lava loop. SHORTCUT: a spoil hopper unit is used on the Mole, and its bay"
