@@ -110,8 +110,7 @@ public class ColonyRoadScenario extends EvidenceScenario {
                 player.setGameMode(GameType.SURVIVAL);
             });
 
-            // The drive: from the road in front of the apron's mouth, west through the gate to the end of the full
-            // paving.
+            // The drive: from the road at the apron's mouth, west through the gate to the end of the full paving.
             Vec3 start = new Vec3(laneX, mid.y, roadZ);
             double end = centre.getX() + road.x(pad, road.full(), 0) + 0.5;
             singleplayer
