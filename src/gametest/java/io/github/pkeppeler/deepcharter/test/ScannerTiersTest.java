@@ -53,7 +53,7 @@ public class ScannerTiersTest {
     }
 
     private static ScanSlice scan(ServerLevel level, BlockPos origin, int tier) {
-        return ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE, Set.of());
+        return ScanSlice.scan(level, origin, Direction.EAST, tier, Chassis.MOLE, Set.of(), ScanSlice.FindReach.NONE);
     }
 
     private static void place(ServerLevel level, BlockPos at, Block block) {
@@ -333,15 +333,16 @@ public class ScannerTiersTest {
             install(helper, capped, 4, charter);
             install(helper, foreign, 2, other);
             ServerLevel level = helper.getLevel();
-            if (ScanSlice.scan(level, none, Set.of()).isPresent()) {
+            if (ScanSlice.scan(level, none, Set.of(), ScanSlice.FindReach.NONE).isPresent()) {
                 throw failure(helper, "a pod with no scanner has no slice");
             }
-            if (ScanSlice.scan(level, foreign, Set.of()).isPresent()) {
+            if (ScanSlice.scan(level, foreign, Set.of(), ScanSlice.FindReach.NONE)
+                    .isPresent()) {
                 throw failure(helper, "another charter's scanner is void and gives no slice");
             }
-            expectTier(helper, ScanSlice.scan(level, one, Set.of()), 1);
+            expectTier(helper, ScanSlice.scan(level, one, Set.of(), ScanSlice.FindReach.NONE), 1);
             // The Mole takes parts to tier 2, so a tier 4 scanner works as tier 2 and shows no gas.
-            expectTier(helper, ScanSlice.scan(level, capped, Set.of()), 2);
+            expectTier(helper, ScanSlice.scan(level, capped, Set.of(), ScanSlice.FindReach.NONE), 2);
             helper.succeed();
         } finally {
             none.discard();
@@ -361,7 +362,8 @@ public class ScannerTiersTest {
         place(level, at, Blocks.GOLD_ORE);
         try {
             install(helper, pod, 1, charter);
-            ScanSlice slice = ScanSlice.scan(level, pod, Set.of()).orElseThrow();
+            ScanSlice slice = ScanSlice.scan(level, pod, Set.of(), ScanSlice.FindReach.NONE)
+                    .orElseThrow();
             if (!slice.cell(4, -6).equals(new Cell.Ore(Blocks.GOLD_ORE))) {
                 throw failure(
                         helper,
@@ -420,7 +422,7 @@ public class ScannerTiersTest {
             GameTestHelper helper, ServerLevel level, List<PodEntity> pods, String when, List<Boolean> expected) {
         for (int index = 0; index < pods.size(); index++) {
             PodEntity pod = pods.get(index);
-            boolean scanned = ScanSlice.scan(level, pod, Set.of())
+            boolean scanned = ScanSlice.scan(level, pod, Set.of(), ScanSlice.FindReach.NONE)
                     .map(ScannerTiersTest::holdsOre)
                     .orElse(false);
             boolean quick = ScanSlice.hasOre(level, pod);

@@ -236,12 +236,16 @@ public final class PodDrill {
          * A slab is refused whole, so the bore is never ragged: unbreakable, Company rock to a drill that cannot bite it or a hull too hot to (#526), outside the world, the ceiling row, last-layer crust, or
          * a cell that cannot change without loading a chunk (breaking a block tells its four sides, so a bore at the edge of the
          * loaded chunks waits until the next one is loaded; a pilot's view keeps the chunks around a bore loaded).
+         * Also a {@link DrillProof} block that holds something: a plinth with a find on it (#1878).
          */
         boolean allowed(PodEntity pod) {
             LoadedBlocks blocks = blocks();
             for (BlockPos pos : cells) {
                 BlockState state = blocks.getBlockState(pos);
                 if (level.isOutsideBuildHeight(pos) || pos.getY() >= level.getMaxY() || !blocks.canChange(pos)) {
+                    return false;
+                }
+                if (state.getBlock() instanceof DrillProof proof && proof.drillProof(level, pos)) {
                     return false;
                 }
                 if (state.is(HazardBlocks.UNDIGGABLE)) {

@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
  * @param sonar the navigator's sonar scope
  * @param suit the suit gauge: the timer of a person on foot
  * @param continuity the Continuity Event: the skull that laughs at a person who has died, and its timings
+ * @param plinth the plaque of a find set's plinth (#1878)
  */
 public record UiTheme(
         CrtTuning crt,
@@ -49,7 +50,8 @@ public record UiTheme(
         ReadoutLook readout,
         SonarLook sonar,
         SuitLook suit,
-        ContinuityLook continuity) {
+        ContinuityLook continuity,
+        PlinthLook plinth) {
     /** The areas, each one a file {@code theme/<name>.json}. */
     static final Set<String> AREAS = Set.of(
             "crt",
@@ -67,7 +69,8 @@ public record UiTheme(
             "readout",
             "sonar",
             "suit",
-            "continuity");
+            "continuity",
+            "plinth");
 
     private static volatile @Nullable UiTheme current;
 
@@ -115,7 +118,8 @@ public record UiTheme(
                 ReadoutLook.of(area(areas, "readout")),
                 SonarLook.of(area(areas, "sonar")),
                 SuitLook.of(area(areas, "suit")),
-                ContinuityLook.of(area(areas, "continuity")));
+                ContinuityLook.of(area(areas, "continuity")),
+                PlinthLook.of(area(areas, "plinth")));
         if (theme.transmission().maxWidth() <= 2 * theme.crt().padding()) {
             throw new IllegalArgumentException(area(areas, "transmission")
                             .conflict(

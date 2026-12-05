@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "deepcharter:block/first_colony_vault_front_open",
+    "side": "deepcharter:block/first_colony_vault_side",
+    "top": "deepcharter:block/first_colony_vault_side",
+    "particle": "deepcharter:block/first_colony_vault_side"
+  }
+}

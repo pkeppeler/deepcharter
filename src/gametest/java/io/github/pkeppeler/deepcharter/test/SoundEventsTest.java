@@ -211,7 +211,8 @@ public class SoundEventsTest {
                 || path.equals("terminal.online")
                 || path.equals("creature.tally_take")
                 || path.equals("creature.retained_dread")
-                || path.startsWith("continuity.");
+                || path.startsWith("continuity.")
+                || path.startsWith("find_set.");
     }
 
     /**

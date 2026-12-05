@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "#deepcharter:finds",
-    "deepcharter:cave_crate"
+    "deepcharter:cave_crate",
+    "deepcharter:first_colony_vault"
   ]
 }

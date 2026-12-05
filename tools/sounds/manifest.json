@@ -95,6 +95,14 @@
     "ogg_sha256": "4769b8d799fd675940ebd73f02ab8b9ef5b0bccf8259f706939803b13f5f9fb0",
     "pcm_sha256": "389f3b2cb78421e548beffb352f8b9f53157e4ef55bae647b88e3f79d433b39f"
   },
+  "find_set/complete": {
+    "ogg_sha256": "df6c2492911536b33cebb67dd4532dcb63f755b6ec16e843cb3cc805cc9c7a5d",
+    "pcm_sha256": "7345596b166451d08ddd337c1e4e8be99eb4e7ec527626fc2bab60e7e009a73e"
+  },
+  "find_set/place": {
+    "ogg_sha256": "c44c3262ba96389e412cf3e1464d80d6a1f8aa8a311c6391577e8e6f78b14fdc",
+    "pcm_sha256": "6ccd8fde263a29278f56f1416a0ad17bad8354611ccd52510d0e2b000521c0bb"
+  },
   "hymn/chapter": {
     "ogg_sha256": "3c547d76919a1512c06bf0d1160bfcfb81c951bb78c462be05f221fde00d477f",
     "pcm_sha256": "42adab6df3709098e8533c4c75e6dc3fabb385676ce29b35ad89a30ca91201e6"

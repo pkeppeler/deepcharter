@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.Serials;
@@ -178,6 +179,7 @@ public final class Hangar {
                 // due again.
                 Optional<PodEntity> pod = podOf(server, slot.pod());
                 if (pod.isPresent()) {
+                    keepStrongbox(pod.get());
                     pod.get().discard();
                 } else {
                     data.get().condemn(slot.pod());
@@ -187,6 +189,22 @@ public final class Hangar {
             } catch (RuntimeException e) {
                 DeepCharter.LOGGER.error("Could not take the write-off of pod {}: it is tried again", slot.pod(), e);
             }
+        }
+    }
+
+    /**
+     * Before a written-off wreck is destroyed: its strongbox's contents go home to its owner charter (#1878), as a
+     * wreck's would have. Where they cannot (no owner, unreadable records) they go with the wreck, and the log names
+     * them, so nothing a charter put in a strongbox is lost without a trace.
+     */
+    private static void keepStrongbox(PodEntity pod) {
+        if (!PodStrongbox.sendHome(pod)) {
+            PodStrongbox.readable(pod)
+                    .filter(PodStrongbox::holdsAnything)
+                    .ifPresent(box -> DeepCharter.LOGGER.warn(
+                            "Pod {}: its strongbox could not go home and goes with the written-off wreck: {}",
+                            pod.getUUID(),
+                            box.held()));
         }
     }
 
@@ -389,6 +407,7 @@ public final class Hangar {
         // A pod registered before the hangar recorded every registration is recorded when it loads.
         PodComponents.registration(pod).ifPresent(registration -> data.get().hold(registration.owner(), pod.getUUID()));
         if (data.get().isCondemned(pod.getUUID())) {
+            keepStrongbox(pod);
             pod.discard();
             data.get().forgetCondemned(pod.getUUID());
             return;

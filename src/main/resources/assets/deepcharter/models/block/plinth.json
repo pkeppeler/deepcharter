@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "deepcharter:block/plinth_front",
+    "side": "deepcharter:block/plinth_side",
+    "top": "deepcharter:block/plinth_top",
+    "particle": "deepcharter:block/plinth_side"
+  }
+}

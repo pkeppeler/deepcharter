@@ -132,7 +132,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Knobs.** `FindKind` prices and masses; the find chances in the fill JSONs; `FindClearance.BLOCKS`; `ScannerTuning.findGlintTier` and `findKindTier`; the theme's `findGlintTintColor`, `findGlintColor` and the kind marks.
 
-**Open.** The later layers' kinds come with their layers. Crate caves (#1653) and survey slips mark finds too.
+**Open.** The later layers' kinds come with their layers. Crate caves (#1653) and survey slips mark finds too, and the find sets (#1878) give them a use besides the sale.
 
 ## Crate caves and survey slips (#1653)
 
@@ -162,6 +162,35 @@ A crate is worth opening before any scanner: a slip works at every tier.
 **Out of this bundle.** Catalysts and crate-only consumables. Notes stay placed in the world.
 
 **Knobs.** The crate tables; `feature/crate_caves.json` (each layer's rows, size, crates, chance and tries); `SurveySlipItem.REACH`; `SurveyMarks.MAX`.
+
+## Find sets (#1878)
+
+**Problem.** A find (#1659) sells for about one run's net, so without anything else to do with one it is just lump money. The user's decision (2026-12-04, grilled with the orchestrator) makes each layer's six finds a set that a charter builds at the colony for a reward of that layer's kind, so "sell it now or keep it for the set" is a real choice.
+
+**The plinth (user decisions).** A plinth is crafted (a bronzium cap on six slag bricks) and stands only on the colony's pad. Its first find chooses its set, and each charter has one plinth per set: a second plinth refuses that set's first find and says in chat where the charter's stands (a plinth the record names that is no plinth any more hands the set on to the new one). A find placed on it stays for good: it cannot come back out to sell, and a plinth with a find on it cannot be broken (explosions never move one). A duplicate is refused ("The set has its Pit Bell. Sell this one"). The collection belongs to the charter: any member's placed find counts for everyone, as a Note does, and another charter's plinth refuses yours. Saved in `FindSetData` (versioned), keyed by charter, so it survives a restart and a charter's dormancy; the plinth's block entity copies it and is put back from it when the two differ.
+
+**What the plinth shows.** The trophy grows on top as one model, a part for each find placed, which cannot be taken apart. Before the set is whole the plaque on the front (a dark face in a brass rim, nearly the block's width) reads "???" and its count ("4 OF 6"), and nothing hints at what the build will be beyond the parts on it. Used with an empty hand it says the same. Completing the set plays a moment for 4 s: the rig's crank turns and its rod spins, the bell swings on the headframe, the skull's jaw settles shut, with a pit bell rung once and again (a sound of ours, `find_set.complete`). The plaque then reads the set's name: CLAIM No. 1, SHAFT No. 1, UNNAMED.
+
+| Layer | Set | Builds | Size |
+|---|---|---|---|
+| 1 | Claim-era tools | a prospector's hand drill rig: tripod, crank wheel, rod and star bit, a lantern on a leg, the claim stake beside it | about 2 x 2 x 3 |
+| 2 | First-colony relics | the pit bell on its headframe: two legs, the cross beam and braces, the winding wheel on top, the cable drum at its foot, the bell, the nameplate | about 3 x 3 x 3 (A: one block lower than the issue's "about 4", the most a block model reaches without splitting a leg in two) |
+| 3 | Fossils | a skeleton laid tail to skull, never named | about 5.5 x 1 x 2 |
+
+**What each set pays, switched on at once for every member.** Completing a set files its Note in every member's handbook, in the voice of whoever left the finds (Hal Brennan's rig, the banksman of Shaft No. 1, Roz's bones), ending with a line that says what the set now pays, and tells every member online.
+
+- **Layer 1, a perk:** the charter's scanners glint at finds from tier 1, and look for them twice as far (`FindSetTuning.perkRangeFactor`): within twice the slice's reach ahead, behind, above and below, and within the bore's spread of the plane, a find is a white mark on the map, at its edge when it lies beyond what shows (A: the slice is a plane, so "range" is the slice's reach; a find a block beside the plane that the plane would miss is marked too). The perk's window is up to twenty times the plain slice's volume at tier 5, so it reads only the chunk sections whose palettes can hold a find and skips the rest unread (A: a bound on the scan, not on the window, so nothing is missed).
+- **Layer 2, a hidden vault:** the first colony's vault appears 96 to 192 blocks across from the colony, halfway up layer 2, as an amber mark on the charter's scanners wherever it is. It is placed at run time, not by worldgen (no cost path): its place is chosen and saved at completion, in a chunk no other charter's vault holds (a roll that lands in one rolls again); its 5 x 4 x 5 room is sealed and carved when its chunk next loads, or within a second if it is loaded already, inside one chunk, and its light settled before the chunk is sent. A whole set with no vault (its completion could not make one) makes it the next time the pit bell is used or its plinth ticks. Its door opens once, for its own charter: the first colony's unpaid payroll, $2,250 into the account (A: a deposit rather than items to haul; five layer 2 runs of a Mole with tier 2 parts from the outpost, held by `FindSetsTest` to EarlyRunModel), and the colony strongbox, handed to whoever opens it. An opened vault leaves the scanner.
+- **The colony strongbox** is a pod part (a track of its own, so it takes no shop part's place) with four locked slots on the pod screen. A Tally takes from the hold only, so it cannot reach them; a jettison, a terminal sale and a wreck's salvage take from the hold too. Their stacks weigh as cargo. When the pod wrecks, their contents go home to the owner charter instead of staying in the wreck: they wait at the charter's pit bell (the layer 2 plinth; use it with an empty hand to take them), and the members online are told; a written-off wreck sends them home the same way (where it cannot, the log names them). They are cargo to a teleport: a matter transmitter or a quantum teleporter drops them with the hold (SPEC section 11). A wreck scrapped at the hangar hands what its box kept to the scrapper with the hold. The hangar moves the part, not what is in it: the Move Parts line says the contents stay in the old pod. The slots take a stack only by a click (a shift-click from the pack never lands in them), Q dumps from them under the pod as from the hold, the MASS readout counts them, and they stay open while they still hold something after the part is moved or void, so nothing is stuck. The pod drill never bores a plinth that holds a find.
+- **Layer 3, a unique part, the fossil sensor:** the whole set's plinth hands one to each member who uses it with an empty hand and carries none. Fitted beside the passive listener (#1028), on a pod with a navigator seat as the listener needs (a Mole refuses its unit for that cause), the listener hears 20 blocks instead of 12 (`ListeningTuning.sensorRangeBlocks`, A: two thirds of the way to a ping's 24) and the scanner shows what it hears as teal marks, with the nearest one's kind and distance under the map ("DRIFTER 9 M"). Alone it does nothing. The listener stays a normal shop part (CREATURES.md section 8).
+
+**A way back from every loss.** The strongbox and the sensor are parts, so a wreck keeps them fitted and a towed-home, restored wreck has them again; the hangar moves them to a new pod as it moves every better part. A lost sensor is replaced at the plinth. A strongbox's contents never stay in a wreck.
+
+**Trade-offs.** Each placed find is a run's worth not sold: a whole layer 2 set is about six runs kept back for a vault worth five plus the strongbox; a layer 3 set, six fossil runs, for a part.
+
+**Knobs.** `FindSetTuning` (moment, perk factor, vault distance and payroll), `ListeningTuning.sensorRangeBlocks`, `PodStrongbox.SLOTS`, the theme's `plinth` area and the scanner's `vaultMarkColor`, `heardMarkColor` and `heardTextColor`; the part models are `tools/find_set_models.py`.
+
+**Open.** The capstone for every set waits for layer 8 (#1879). The later layers' sets come with their layers.
 
 ## Lava and the bore (#231, #232, #288)
 
@@ -3520,7 +3549,7 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **Ladder.**
 1. By hand: ping, and pay for what you see in who comes.
 2. This part: hear what comes, quietly, close, and only what moves. The ping is still how you see the rest.
-3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The listener's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the listener's workings. Its longer range will need the listener to hear farther with the sensor fitted, which #1878 adds.
+3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The listener's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the listener's workings. With the sensor fitted the listener hears 20 blocks (`PodListening.range`, built by #1878: see [Find sets](#find-sets-1878)).
 
 **Trade-offs.** The price, and a part that shows less than a ping: no kind on the scope, no ore, nothing still, and half the reach (12 blocks against 24). It never replaces the ping; it tells the navigator when not to ping.
 

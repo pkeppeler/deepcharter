@@ -57,7 +57,7 @@ public final class ConsumableItem extends Item {
             // action-bar: message.deepcharter.repair.wreck message.deepcharter.repair.tank_full
             // action-bar: message.deepcharter.repair.hull_full message.deepcharter.repair.teleport_blocked
             // action-bar: message.deepcharter.repair.cargo_unreadable message.deepcharter.repair.charge_burning
-            // action-bar: message.deepcharter.repair.charge_not_square
+            // action-bar: message.deepcharter.repair.charge_not_square message.deepcharter.repair.strongbox_unreadable
             // action-bar: message.deepcharter.repair.charge_no_company_rock
             // action-bar: message.deepcharter.repair.charge_opens_lava message.deepcharter.repair.charge_hull_low
             // action-bar: message.deepcharter.repair.charge_hull_low_sideways

@@ -71,7 +71,8 @@ public class SurveySlipTest {
                         "a read slip should be used up: %s left of 2",
                         reader.getMainHandItem().getCount());
             }
-            ScanSlice slice = ScanSlice.scan(helper.getLevel(), stand, Direction.EAST, 1, Chassis.MOLE, marks);
+            ScanSlice slice = ScanSlice.scan(
+                    helper.getLevel(), stand, Direction.EAST, 1, Chassis.MOLE, marks, ScanSlice.FindReach.NONE);
             if (!(slice.cell(3, -2) instanceof Cell.Find)) {
                 throw failure(helper, "a tier 1 scanner should show the marked find, got %s", slice.cell(3, -2));
             }

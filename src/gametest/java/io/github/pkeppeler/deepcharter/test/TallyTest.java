@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
@@ -19,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
@@ -164,6 +166,10 @@ public class TallyTest {
             if (podRide) {
                 // A find (#1659) is not ore, and a Tally leaves it.
                 pod.cargo().tryAddFind(pod, FindRegistry.stack(Find.CLAIM_LANTERN));
+                // The strongbox's locked slots (#1878) hold the cheapest ore too, and a Tally cannot reach them.
+                pod.setAttached(
+                        PodStrongbox.STATE,
+                        Versioned.of(PodStrongbox.EMPTY.with(0, OreRegistry.stack(OreType.IRONIUM))));
                 // The dear ore goes in first: the sample is the cheapest, not the oldest.
                 pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.GOLDIUM));
                 for (int i = 0; i < ORES; i++) {
@@ -326,6 +332,11 @@ public class TallyTest {
                 }
                 if (arena.pod.hull() != hull[0]) {
                     throw failure(helper, "the hull went from %s to %s", hull[0], arena.pod.hull());
+                }
+                List<ItemStack> locked =
+                        PodStrongbox.readable(arena.pod).orElseThrow().held();
+                if (locked.size() != 1 || !locked.getFirst().is(OreRegistry.item(OreType.IRONIUM))) {
+                    throw failure(helper, "the Tally reached the strongbox, which now holds %s", locked);
                 }
                 if (arena.holder.player().getHealth() != arena.holder.player().getMaxHealth()) {
                     throw failure(helper, "the pilot was hurt");
@@ -832,8 +843,14 @@ public class TallyTest {
             tally.setNoAi(true);
             tally.setPos(Vec3.atBottomCenterOf(at.east(2)));
             level.addFreshEntity(tally);
-            ScanSlice with =
-                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice with = ScanSlice.scan(
+                    EchoedBlocks.ofTallies(level, pod),
+                    at,
+                    Direction.EAST,
+                    1,
+                    Chassis.MOLE,
+                    Set.of(),
+                    ScanSlice.FindReach.NONE);
             if (!(with.cell(2, 0) instanceof ScanSlice.Cell.Ore)) {
                 throw failure(helper, "the Tally's cell reads as %s, not ore", with.cell(2, 0));
             }
@@ -841,8 +858,14 @@ public class TallyTest {
                 throw failure(helper, "the cell beside the Tally reads as %s, not air", with.cell(3, 0));
             }
             tally.discard();
-            ScanSlice without =
-                    ScanSlice.scan(EchoedBlocks.ofTallies(level, pod), at, Direction.EAST, 1, Chassis.MOLE, Set.of());
+            ScanSlice without = ScanSlice.scan(
+                    EchoedBlocks.ofTallies(level, pod),
+                    at,
+                    Direction.EAST,
+                    1,
+                    Chassis.MOLE,
+                    Set.of(),
+                    ScanSlice.FindReach.NONE);
             if (!(without.cell(2, 0) instanceof ScanSlice.Cell.Air)) {
                 throw failure(helper, "with no Tally the cell reads as %s, not air", without.cell(2, 0));
             }

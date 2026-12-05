@@ -191,6 +191,10 @@ _Avoid_: artifact, treasure, collectible
 The six different finds of one layer's kind, which build one trophy at the colony when all are placed.
 _Avoid_: series
 
+**Plinth**:
+The colony block where a charter places one find set's finds for good; the set's trophy grows on it as they arrive.
+_Avoid_: display case, trophy wall
+
 **Crate cave**:
 A small sealed cave away from the shaft that holds deep crates; a tier 2 scanner glints at its crates in a cyan of their own.
 _Avoid_: loot room, vault

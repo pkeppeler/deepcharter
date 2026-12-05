@@ -426,7 +426,9 @@ public class FirstTierPartsCostTest {
                             COOLANT,
                             CONSOLE,
                             LOCATOR,
-                            LISTENER -> {}
+                            LISTENER,
+                            STRONGBOX,
+                            FOSSIL_SENSOR -> {}
                 }
                 bought++;
             }

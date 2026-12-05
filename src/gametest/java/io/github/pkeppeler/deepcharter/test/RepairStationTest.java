@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelSlot;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -37,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -56,6 +58,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -1149,6 +1152,9 @@ public class RepairStationTest {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM));
             pod.cargo().setAt(pod, 1, new ItemStack(Items.COBBLESTONE, 20));
             PodFuelSlot.container(pod).setItem(0, new ItemStack(Items.COAL, 3));
+            // #1878: the strongbox weighs as cargo, so it spills with the hold.
+            pod.setAttached(
+                    PodStrongbox.STATE, Versioned.of(PodStrongbox.EMPTY.with(3, new ItemStack(Items.EMERALD, 4))));
             Vec3 departure = pod.position();
             board(helper, station);
             if (!useFromHotbar(station, Consumable.MATTER_TRANSMITTER).consumesAction()) {
@@ -1156,6 +1162,7 @@ public class RepairStationTest {
             }
             int cobblestone = 0;
             int ironium = 0;
+            int emeralds = 0;
             for (ItemEntity drop :
                     helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(departure, departure).inflate(3))) {
                 if (drop.getItem().is(Items.COBBLESTONE)) {
@@ -1164,7 +1171,13 @@ public class RepairStationTest {
                 } else if (OreRegistry.typeOf(drop.getItem()).equals(Optional.of(OreType.IRONIUM))) {
                     ironium += drop.getItem().getCount();
                     drop.discard();
+                } else if (drop.getItem().is(Items.EMERALD)) {
+                    emeralds += drop.getItem().getCount();
+                    drop.discard();
                 }
+            }
+            if (emeralds != 4 || PodStrongbox.readable(pod).orElseThrow().holdsAnything()) {
+                throw helper.assertionException("the strongbox's 4 emeralds should spill, %s did", emeralds);
             }
             if (pod.cargo().occupied() != 0 || cobblestone != 20 || ironium != 1) {
                 throw helper.assertionException(
@@ -1177,6 +1190,32 @@ public class RepairStationTest {
                         PodFuelSlot.container(pod).getItem(0));
             }
             helper.succeed();
+        });
+    }
+
+    /** #1878: a pod whose strongbox cannot be read refuses a teleport (what it holds weighs as cargo) and stays put. */
+    @GameTest
+    public void aTeleportIsRefusedWhileTheStrongboxCannotBeRead(GameTestHelper helper) {
+        withStation(helper, station -> {
+            PodEntity pod = station.pod();
+            UnreadableChecks.makeUnreadable(pod, PodStrongbox.STATE);
+            Vec3 departure = pod.position();
+            board(helper, station);
+            if (useFromHotbar(station, Consumable.MATTER_TRANSMITTER).consumesAction()
+                    || pod.position().distanceTo(departure) > 0.5) {
+                throw helper.assertionException("a pod with an unreadable strongbox teleported");
+            }
+            helper.runAfterDelay(4, () -> {
+                boolean told = station.pilot().actionBarMessages().stream()
+                        .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals("message.deepcharter.repair.strongbox_unreadable"));
+                if (!told) {
+                    throw helper.assertionException(
+                            "the pilot was not told the strongbox cannot be read: %s",
+                            station.pilot().actionBarMessages());
+                }
+                helper.succeed();
+            });
         });
     }
 

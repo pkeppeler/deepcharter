@@ -108,13 +108,19 @@ public record ScannerLook(
      * @param crateMarkColor the flat mark of a deep crate (#1653) in a small cell, glinting or named "crate cave", and
      *     the frame of its glint
      * @param caveGlintTintColor laid over a deep crate's cell on a tier that glints at it, apart from a find's glint
+     * @param vaultMarkColor the mark of the first colony's vault (#1878), at the map's edge while it lies beyond it
+     * @param heardMarkColor the mark of what the passive listener hears, on a pod with the fossil sensor (#1878)
+     * @param heardTextColor the line under the map that names the nearest thing the listener hears
      */
     public record Finds(
             int glintTintColor,
             int glintColor,
             Map<FindKind, Integer> kindMarkColors,
             int crateMarkColor,
-            int caveGlintTintColor) {
+            int caveGlintTintColor,
+            int vaultMarkColor,
+            int heardMarkColor,
+            int heardTextColor) {
         public Finds {
             kindMarkColors = Map.copyOf(kindMarkColors);
         }
@@ -129,7 +135,10 @@ public record ScannerLook(
                     d.color("findGlintColor"),
                     marks,
                     d.color("caveCrateMarkColor"),
-                    d.color("caveGlintTintColor"));
+                    d.color("caveGlintTintColor"),
+                    d.color("vaultMarkColor"),
+                    d.color("heardMarkColor"),
+                    d.color("heardTextColor"));
         }
     }
 

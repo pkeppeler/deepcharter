@@ -471,7 +471,7 @@ final class ChassisChecks {
                 level.setBlock(
                         new BlockPos(x + offsets[i], FLOOR - 1, Z + 3 + 2 * i), Blocks.LAVA.defaultBlockState(), 3);
             }
-            ScanSlice slice = ScanSlice.scan(level, pod, Set.of())
+            ScanSlice slice = ScanSlice.scan(level, pod, Set.of(), ScanSlice.FindReach.NONE)
                     .orElseThrow(() -> failure(helper, "the pod has a working scanner"));
             for (int i = 0; i < offsets.length; i++) {
                 Cell got = slice.cell(3 + 2 * i, -1);
