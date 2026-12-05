@@ -14,7 +14,8 @@ import net.minecraft.util.StringRepresentable;
  * and passive listener have no stock part: their tier 0 is "none".
  * Tier 1 of every track but one is a crafted unit fitted by use ({@link PartUnits}, ADR 0048 and ADR 0053), so the
  * upgrade terminal sells tier 2 and up, each over the tier below ({@link TierRefusal#of}, #1610). The passive listener
- * (#1028) is the exception: a shop part whose one tier the terminal sells ({@link #crafted}).
+ * (#1028) is the exception: a shop part whose one tier the terminal sells ({@link #crafted}). The find set rewards
+ * (#1878) are units no recipe makes and no terminal sells ({@link #reward}): they come from a plinth or a vault.
  */
 public enum ComponentTrack implements StringRepresentable {
     DRILL("drill", 6),
@@ -36,7 +37,19 @@ public enum ComponentTrack implements StringRepresentable {
     /**
      * The navigator's passive listening (#1028, {@code PodListening}): one tier, sold at the terminal, never crafted.
      */
-    LISTENER("listener", 1);
+    LISTENER("listener", 1),
+    /**
+     * The colony strongbox (#1878), the layer 2 find set's reward from the first colony's vault: four locked slots that
+     * a Tally cannot reach and that go home when the pod wrecks ({@code PodStrongbox}). One tier, never sold or
+     * crafted ({@link #reward}).
+     */
+    STRONGBOX("strongbox", 1),
+    /**
+     * The fossil sensor (#1878), the layer 3 find set's reward from its plinth: with the passive listener fitted, it
+     * shows what the listener hears on the scanner, with each creature's kind, and the listener hears farther. One
+     * tier, never sold or crafted ({@link #reward}).
+     */
+    FOSSIL_SENSOR("fossil_sensor", 1);
 
     public static final Codec<ComponentTrack> CODEC = StringRepresentable.fromEnum(ComponentTrack::values);
     public static final StreamCodec<ByteBuf, ComponentTrack> STREAM_CODEC =
@@ -65,6 +78,14 @@ public enum ComponentTrack implements StringRepresentable {
      */
     public boolean crafted() {
         return this != LISTENER;
+    }
+
+    /**
+     * True for a find set's reward part (#1878): its unit is fitted by use as a crafted unit is, but no recipe makes it
+     * and, with one tier, no terminal sells it; it comes from the find set that pays it.
+     */
+    public boolean reward() {
+        return this == STRONGBOX || this == FOSSIL_SENSOR;
     }
 
     /** The lowest tier the upgrade terminal sells: 2 over a crafted tier 1, else 1. */

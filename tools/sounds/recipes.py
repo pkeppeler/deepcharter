@@ -619,6 +619,36 @@ def tally_take():
     return _world(out, 0.4, 0.2)
 
 
+# The first colony's pit bell: a big cast bell, its hum a little flat of the octave below the strike, as a cast bell's is.
+PIT_BELL = ((0.5, 0.6, 2.2), (1.0, 1.0, 1.4), (1.19, 0.55, 1.0), (1.5, 0.35, 0.8), (2.0, 0.3, 0.6), (2.61, 0.18, 0.4))
+
+
+def find_set_place():
+    """A find set down on its plinth for good (#1878): a heavy thing on stone, and a short clink of metal settling."""
+    rng = random.Random(1878)
+    out = [0.0] * dsp.seconds(0.7)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.35), 90, 0.06), 1.0)
+    _place(out, 0.09, _brass(dsp.seconds(0.4), 1650, DESK_BELL), 0.25)
+    _place(out, 0.14, _tick(rng, 0.04, 2600, 0.004), 0.4)
+    return _world(out, 0.3, 0.2)
+
+
+def find_set_complete():
+    """A find set made whole (#1878): the rig's crank turns over, then the pit bell rings twice and hums away."""
+    rng = random.Random(18780)
+    out = [0.0] * dsp.seconds(4.5)
+    # The crank: a ratchet of six ticks, slowing.
+    at = 0.0
+    for step in range(6):
+        _place(out, at, _tick(rng, 0.05, 1800 - 120 * step, 0.006), 0.7)
+        at += 0.07 + 0.02 * step
+    ring = dsp.seconds(3.6)
+    bell = _brass(ring, 392, PIT_BELL)
+    _place(out, 0.7, dsp.filt(bell, "lp", 3000, 0.7), 0.7)
+    _place(out, 1.5, dsp.filt(bell, "lp", 3000, 0.7), 0.45)
+    return _world(out, 0.9, 0.3)
+
+
 def _tally_click(seed, bands):
     """A Tally counting as it flies: the tick and tock of a brass escapement, with a faint ring of the wheel."""
     rng = random.Random(seed)
@@ -818,6 +848,8 @@ RECIPES = {
     "creature/tally_clamp": tally_clamp,
     "creature/tally_break": tally_break,
     "creature/retained_dread_loop": retained_dread_loop,
+    "find_set/place": find_set_place,
+    "find_set/complete": find_set_complete,
 }
 
 # Recipes the game plays at a place in the world: written as mono Vorbis, because Minecraft attenuates and pans mono sounds only. Their
@@ -832,6 +864,8 @@ MONO = frozenset(
         "creature/tally_click_2",
         "creature/tally_clamp",
         "creature/tally_break",
+        "find_set/place",
+        "find_set/complete",
     }
 )
 

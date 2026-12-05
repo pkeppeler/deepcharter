@@ -158,7 +158,9 @@ public final class UpgradeTerminal {
                     COOLANT,
                     CONSOLE,
                     LOCATOR,
-                    LISTENER -> {}
+                    LISTENER,
+                    STRONGBOX,
+                    FOSSIL_SENSOR -> {}
         }
     }
 

@@ -149,6 +149,9 @@ public record UpgradeTuning(
         worth.put(ComponentTrack.SOUNDER, 400L);
         worth.put(ComponentTrack.HEAT_SHIELD, 750L);
         worth.put(ComponentTrack.COOLANT, 400L);
+        // The find set rewards (#1878) are no shop's: nothing pays for them, and a part of one tier is never traded in.
+        worth.put(ComponentTrack.STRONGBOX, 0L);
+        worth.put(ComponentTrack.FOSSIL_SENSOR, 0L);
         return worth;
     }
 
@@ -236,6 +239,10 @@ public record UpgradeTuning(
         // layer 3 buy for a Prospector crew, so its price is held by EconomyAffordabilityTest to a band of the run of a
         // Prospector with tier 3 parts, the pod that has the navigator seat it needs.
         tracks.put(ComponentTrack.LISTENER, new Tiers(List.of(0f, 1f), List.of(0L, 2500L)));
+        // The find set rewards (#1878): one tier each, 1 for "fitted"; what they do is in FindSetTuning. No terminal
+        // sells them.
+        tracks.put(ComponentTrack.STRONGBOX, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
+        tracks.put(ComponentTrack.FOSSIL_SENSOR, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
         return tracks;
     }
 }

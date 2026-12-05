@@ -94,6 +94,19 @@ public final class PodListening {
         return Versioned.readable(pod, STATE).map(State::heard).orElse(List.of());
     }
 
+    /**
+     * True when the pod has a working fossil sensor (#1878) beside its listener: the scanner then shows what the
+     * listener hears, by kind, and the listener hears {@link ListeningTuning#sensorRangeBlocks}. Both sides.
+     */
+    public static boolean sensed(PodEntity pod) {
+        return fitted(pod) && PodComponents.effectiveTier(pod, ComponentTrack.FOSSIL_SENSOR) > 0;
+    }
+
+    /** How far the pod's listener hears: farther with a fossil sensor fitted. */
+    public static int range(PodEntity pod) {
+        return sensed(pod) ? ListeningTuning.DEFAULT.sensorRangeBlocks() : ListeningTuning.DEFAULT.rangeBlocks();
+    }
+
     private static void afterTick(PodEntity pod) {
         if (!(pod.level() instanceof ServerLevel level)) {
             return;
@@ -123,7 +136,7 @@ public final class PodListening {
                 contacts.put(contact.id(), contact);
             }
         }
-        double range = tuning.rangeBlocks();
+        double range = range(pod);
         double moving = SonarTuning.DEFAULT.movingSpeed();
         Vec3 origin = pod.position();
         // entity-query: the listener hears what is loaded round the pod, which is in the pod's own and neighbouring

@@ -12,18 +12,38 @@ import net.minecraft.resources.Identifier;
  * whose zone fills place its block.
  */
 public enum FindKind {
-    CLAIM_TOOLS("claim_tools", 125, 3),
-    COLONY_RELICS("colony_relics", 560, 4),
-    FOSSILS("fossils", 2300, 5);
+    CLAIM_TOOLS("claim_tools", 1, 125, 3),
+    COLONY_RELICS("colony_relics", 2, 560, 4),
+    FOSSILS("fossils", 3, 2300, 5);
 
     private final String name;
+    private final int layer;
     private final int value;
     private final int referenceMass;
 
-    FindKind(String name, int value, int referenceMass) {
+    FindKind(String name, int layer, int value, int referenceMass) {
         this.name = name;
+        this.layer = layer;
         this.value = value;
         this.referenceMass = referenceMass;
+    }
+
+    /** The kind's name, as its block's path and as the find set's saved data names it (#1878). Never changes. */
+    public String id() {
+        return name;
+    }
+
+    /** The kind named {@code id} ({@link #id}), if there is one. */
+    public static java.util.Optional<FindKind> byId(String id) {
+        return java.util.Arrays.stream(values()).filter(kind -> kind.name.equals(id)).findFirst();
+    }
+
+    /**
+     * The layer whose zone fills place the kind's block, and whose find set it makes (#1878); {@code FindSetsTest} holds
+     * it to the zone fills.
+     */
+    public int layer() {
+        return layer;
     }
 
     /** What a terminal at the colony pays for one find of this kind, in dollars. */

@@ -108,7 +108,9 @@ public final class SpecSheets {
             }
             Component label = tier == 0
                     ? Component.translatable(KEY + "tier.stock")
-                    : tuning.price(track, tier) == CRAFTED
+                    : track.reward()
+                            ? Component.translatable(KEY + "tier.reward", tier)
+                            : tuning.price(track, tier) == CRAFTED
                             ? Component.translatable(KEY + "tier.crafted", tier)
                             : Component.translatable(KEY + "tier.bought", tier, money(tuning.price(track, tier)));
             ratings.add(new SpecSheet.Rating(label, tierFigure(track, tier)));

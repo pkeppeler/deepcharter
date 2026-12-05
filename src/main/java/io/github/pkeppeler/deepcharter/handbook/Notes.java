@@ -3,12 +3,16 @@ package io.github.pkeppeler.deepcharter.handbook;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterEvents;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.ore.FindKind;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -24,6 +28,9 @@ import net.minecraft.server.level.ServerPlayer;
  * its title and text are the language keys {@link #titleKey} and {@link #textKey}, so the server needs no table that the client has
  * to be sent. Add the later Notes by raising {@link #SHIPPED} and adding their keys.
  *
+ * <p>Each find set (#1878) files a Note of its own when a charter completes it, {@link #setNote}: {@code
+ * deepcharter:note/set_<kind>}, listed after the numbered Notes and labelled by its layer rather than a number.
+ *
  * <p>Everything on a join, sync or gameplay path reads through {@link #readableData}: when the saved charters or the saved Notes are
  * of a version this build cannot read, it logs once and does nothing, and {@link #foundFor} is empty.
  */
@@ -34,8 +41,11 @@ public final class Notes {
     private static final int SHIPPED = 11;
 
     private static final String PATH_PREFIX = "note/n";
-    private static final List<Identifier> ALL =
-            IntStream.rangeClosed(1, SHIPPED).mapToObj(Notes::id).toList();
+    private static final String SET_PREFIX = "note/set_";
+    private static final List<Identifier> ALL = Stream.concat(
+                    IntStream.rangeClosed(1, SHIPPED).mapToObj(Notes::id),
+                    Arrays.stream(FindKind.values()).map(Notes::setNote))
+            .toList();
 
     private Notes() {}
 
@@ -44,9 +54,35 @@ public final class Notes {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, String.format("%s%02d", PATH_PREFIX, number));
     }
 
-    /** The number of a Note that {@link #exists}: {@code deepcharter:note/n07} is 7. */
+    /** The Note a charter files when it completes {@code kind}'s find set (#1878). */
+    public static Identifier setNote(FindKind kind) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, SET_PREFIX + kind.id());
+    }
+
+    /** The find set whose Note {@code note} is, if it is one. */
+    public static Optional<FindKind> setOf(Identifier note) {
+        return Arrays.stream(FindKind.values())
+                .filter(kind -> setNote(kind).equals(note))
+                .findFirst();
+    }
+
+    /**
+     * The order of a Note that {@link #exists} in the handbook: {@code deepcharter:note/n07} is 7, and a find set's
+     * Note comes after every numbered one, by its layer.
+     */
     public static int number(Identifier note) {
-        return Integer.parseInt(note.getPath().substring(PATH_PREFIX.length()));
+        Optional<FindKind> set = setOf(note);
+        return set.isPresent()
+                ? MAX_NUMBER + set.get().layer()
+                : Integer.parseInt(note.getPath().substring(PATH_PREFIX.length()));
+    }
+
+    /**
+     * How the handbook labels a Note: {@code N07} for a numbered one, {@code Set 2} for layer 2's find set Note, which
+     * has no number in the lore's list.
+     */
+    public static String label(Identifier note) {
+        return setOf(note).map(kind -> "Set " + kind.layer()).orElseGet(() -> String.format("N%02d", number(note)));
     }
 
     public static boolean exists(Identifier note) {
@@ -62,7 +98,9 @@ public final class Notes {
     }
 
     private static String key(Identifier note, String part) {
-        return "deepcharter.handbook.note.n" + String.format("%02d", number(note)) + "." + part;
+        return setOf(note)
+                .map(kind -> "deepcharter.handbook.note.set_" + kind.id() + "." + part)
+                .orElseGet(() -> "deepcharter.handbook.note.n" + String.format("%02d", number(note)) + "." + part);
     }
 
     /** Syncs the Notes to clients: on join, and when a player founds, joins or leaves a charter. */
@@ -106,6 +144,21 @@ public final class Notes {
         }
         sendAll(server, charter.get().roster());
         return FindResult.FOUND;
+    }
+
+    /**
+     * Files {@code note} in the handbook of every member of {@code charter}, unread for each, and tells their online
+     * clients: a find set's Note (#1878) belongs to the charter that completed the set, not to whoever placed the last
+     * find. Returns false, and does nothing, when the Note does not exist, the charter has it already, or the saved
+     * Notes or charters are unreadable.
+     */
+    public static boolean fileFor(MinecraftServer server, CharterId charter, Identifier note) {
+        Optional<NotesData> data = readableData(server);
+        if (!exists(note) || data.isEmpty() || !data.get().add(charter, note)) {
+            return false;
+        }
+        Charters.readableFind(server, charter).ifPresent(found -> sendAll(server, found.roster()));
+        return true;
     }
 
     /**
