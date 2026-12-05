@@ -9,7 +9,8 @@ Usage:
 The models are boxes in plinth space, in model pixels: the plinth's top is y = -16 and its middle is x = z = 8, so a model
 reaches a block to either side of the plinth and three blocks up. The renderer (client/colony/PlinthRenderer) draws each
 placed find's model two blocks above the plinth's corner and, for the fossils, shifted along the build by the block
-offset in its OFFSETS table. A box may lean on one axis by 22.5 or 45 degrees, as block models allow. Standard library
+offset in its OFFSETS table. A box may lean on one axis by 22.5 or 45 degrees, as block models allow; a positive angle about x leans
+its top toward +z, about z toward -x. Standard library
 only.
 """
 import argparse
@@ -40,7 +41,7 @@ def box(lo, hi, tex="t", lean=None):
 # down its axis, the crank wheel on its side, a lantern hung on a leg and the claim stake beside it.
 CLAIM_TOOLS = {
     "tripod_legs": [
-        box((7, -16, -5), (9, 12, -3), lean=("x", 22.5, (8, -16, -4))),
+        box((7, -16, 19), (9, 12, 21), lean=("x", -22.5, (8, -16, 20))),
         box((-5, -16, 7), (-3, 12, 9), lean=("z", -22.5, (-4, -16, 8))),
         box((19, -16, 7), (21, 12, 9), lean=("z", 22.5, (20, -16, 8))),
         box((5, 9, 5), (11, 12, 11)),
@@ -60,8 +61,8 @@ CLAIM_TOOLS = {
         box((15, -1, 7), (16, 2, 8), "b"),
     ],
     "claim_stake": [
-        box((-6, -16, 15), (-4, 2, 17)),
-        box((-4, -4, 15.5), (0, 0, 16), "b"),
+        box((-6, -16, 3), (-4, 2, 5)),
+        box((-4, -4, 3.5), (0, 0, 4), "b"),
     ],
 }
 

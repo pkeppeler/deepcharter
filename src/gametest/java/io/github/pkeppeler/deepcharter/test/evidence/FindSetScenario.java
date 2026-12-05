@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
-import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetTuning;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSets;
 import io.github.pkeppeler.deepcharter.colony.plinth.PlinthBlockEntity;
@@ -12,7 +11,6 @@ import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
-import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -37,11 +35,13 @@ import net.minecraft.world.phys.Vec3;
  * last still shows the three whole trophies with their plaques named.
  */
 public class FindSetScenario extends EvidenceScenario {
-    /** The plinths' places, in blocks east and south of the Host's feet: on the square, clear of his plinth. */
+    /** The plinths' places, in blocks east and south of the pad's centre on the square's floor: clear of the Host. */
     private static final List<BlockPos> PLINTHS =
-            List.of(new BlockPos(-9, 0, 10), new BlockPos(0, 0, 10), new BlockPos(9, 0, 10));
+            List.of(new BlockPos(-8, 0, 7), new BlockPos(0, 0, 7), new BlockPos(8, 0, 7));
     /** Ticks for a placed part's chunk update to reach the client and the frame to settle. */
     private static final int SETTLE_TICKS = 10;
+    /** A standing player's eye height: the camera sits there above the feet it is put at. */
+    private static final double EYE = 1.62;
 
     @Override
     protected String name() {
@@ -60,7 +60,9 @@ public class FindSetScenario extends EvidenceScenario {
                         server,
                         player.getUUID(),
                         "Evidence " + UUID.randomUUID().toString().substring(0, 6));
-                return TestColony.anchor(Colony.placed(server).orElseThrow(), ColonyAnchor.STATUE);
+                // The square's floor is a block above the pad's centre, as the layout's anchors are (the Host's feet
+                // are 5 higher, on his plinth).
+                return Colony.placed(server).orElseThrow().center().above();
             });
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -71,8 +73,8 @@ public class FindSetScenario extends EvidenceScenario {
             });
             Vec3 middle = Vec3.atCenterOf(feet.offset(PLINTHS.get(1))).add(0, 1.5, 0);
             Vec3 claimPlinth = Vec3.atCenterOf(feet.offset(PLINTHS.get(0))).add(0, 1.2, 0);
-            Vec3 close = claimPlinth.add(0.5, 1.3, 4.5);
-            teleportLooking(singleplayer, close, close, claimPlinth);
+            Vec3 close = claimPlinth.add(1.2, 0.9, 3.8);
+            teleportLooking(singleplayer, close.subtract(0, EYE, 0), close, claimPlinth);
             context.waitTicks(SETTLE_TICKS * 4); // tick-wait: the colony's chunks render before the first still
             ClientChecks.withHudHidden(context, () -> {
                 screenshot(context, "find-set-empty");
@@ -87,8 +89,8 @@ public class FindSetScenario extends EvidenceScenario {
                 }
                 tickFrames(context, FindSetTuning.DEFAULT.momentTicks());
                 screenshot(context, "find-set-claim-whole");
-                Vec3 wide = middle.add(0, 3, 15);
-                teleportLooking(singleplayer, wide, wide, middle);
+                Vec3 wide = middle.add(0, 5.0, 5.5);
+                teleportLooking(singleplayer, wide.subtract(0, EYE, 0), wide, middle);
                 context.waitTicks(SETTLE_TICKS * 2); // tick-wait: the wider view renders
                 for (int set = 1; set < PLINTHS.size(); set++) {
                     FindKind kind = FindKind.values()[set];

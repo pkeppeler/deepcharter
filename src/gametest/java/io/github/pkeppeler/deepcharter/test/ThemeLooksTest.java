@@ -316,7 +316,7 @@ public class ThemeLooksTest {
         expect(
                 helper,
                 "plinth",
-                new PlinthLook(0xFF2A1A0A, 0xFF3D2712, 0.0078125),
+                new PlinthLook(0xFFF0D184, 0xFFFFF4C8, 0.0104),
                 PlinthLook.of(area("plinth", null)));
         expect(
                 helper,
