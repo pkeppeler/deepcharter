@@ -57,8 +57,8 @@ public final class TerminalEvents {
             });
 
     /**
-     * A pod came to rest with terminals in reach of {@code player}, seated in it, and they were told which ({@link InReachCue}).
-     * A listener that throws stops the call.
+     * A pod came to rest with terminals in reach of {@code player}, seated in it, and they were told which
+     * ({@link InReachCue}). A listener that throws stops the call.
      */
     public static final Event<InReach> IN_REACH = EventFactory.createArrayBacked(InReach.class, listeners -> player -> {
         for (InReach listener : listeners) {
