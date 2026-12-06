@@ -54,7 +54,9 @@ public final class SalvageLots {
     private static final int HEIGHT_SLACK = 2;
     /** Tries for each crate a patch owes: a try fails on a slope, a stalk or a crate already there. */
     private static final int TRIES_PER_CRATE = 6;
-    /** The ground a crate may stand on: the surface's own blocks (the surface material rule), never a player's build. */
+    /**
+     * The ground a crate may stand on: the surface's own blocks (the surface material rule), never a player's build.
+     */
     private static final Set<Block> GROUND = Set.of(
             SurfaceBlocks.REGOLITH,
             SurfaceBlocks.OCHRE_REGOLITH,
@@ -86,8 +88,8 @@ public final class SalvageLots {
     }
 
     /**
-     * Grants {@code player} their lot in the overworld, if they have had none, and tells them where it lies when they are
-     * online and the overworld has a yard. Never throws: unreadable lots are logged once and skipped.
+     * Grants {@code player} their lot in the overworld, if they have had none, and tells them where it lies when they
+     * are online and the overworld has a yard. Never throws: unreadable lots are logged once and skipped.
      */
     private static void grant(MinecraftServer server, UUID player) {
         ServerLevel level = server.overworld();
@@ -162,8 +164,8 @@ public final class SalvageLots {
     }
 
     /**
-     * Sets down each owed patch whose spread is wholly entity-ticking, in a level with a yard, as {@link #init} does every
-     * {@link #CHECK_TICKS} ticks. Never throws: a bad patch is logged and kept.
+     * Sets down each owed patch whose spread is wholly entity-ticking, in a level with a yard, as {@link #init} does
+     * every {@link #CHECK_TICKS} ticks. Never throws: a bad patch is logged and kept.
      */
     public static void tick(MinecraftServer server) {
         SalvageLotsData.readable(server).ifPresent(data -> {
