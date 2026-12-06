@@ -113,7 +113,7 @@ public final class AbsoluteWrites {
         }
 
         /**
-         * Called for every write while the test ticks, so it allocates nothing for a write inside the structure. A block
+         * Called for every write while the test ticks, so it allocates nothing for a write it never records. A block
          * already recorded keeps its first state and takes the latest one written, also from a cleanup that runs once
          * the test is done; a new one is recorded only while the test runs.
          */
