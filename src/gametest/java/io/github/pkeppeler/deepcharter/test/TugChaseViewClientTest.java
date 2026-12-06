@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -318,16 +319,15 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
                     camera.position().distanceTo(eyes),
                     camera.isDetached()));
         }
+        ClientLevel level = ClientLight.clientLevel(client);
         BlockPos at = BlockPos.containing(camera.position());
-        if (!ClientLight.clientLevel(client).getBlockState(at).isAir()
-                && !ClientLight.clientLevel(client).getBlockState(at).is(Blocks.LIGHT)) {
-            throw new AssertionError("Backed against the wall, the camera is in "
-                    + ClientLight.clientLevel(client).getBlockState(at) + " at " + at);
+        if (!level.getBlockState(at).isAir() && !level.getBlockState(at).is(Blocks.LIGHT)) {
+            throw new AssertionError(
+                    "Backed against the wall, the camera is in " + level.getBlockState(at) + " at " + at);
         }
         Vec3 ahead = camera.position().add(new Vec3(camera.forwardVector()).scale(OPEN_AHEAD));
-        HitResult hit = ClientLight.clientLevel(client)
-                .clip(new ClipContext(
-                        camera.position(), ahead, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player));
+        HitResult hit = level.clip(
+                new ClipContext(camera.position(), ahead, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player));
         if (hit.getType() != HitResult.Type.MISS) {
             throw new AssertionError("Backed against the wall, the camera's view down the bore is blocked "
                     + camera.position().distanceTo(hit.getLocation()) + " ahead at " + hit.getLocation());
