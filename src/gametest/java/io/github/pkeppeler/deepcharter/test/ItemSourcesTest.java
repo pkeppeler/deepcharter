@@ -41,8 +41,8 @@ public class ItemSourcesTest {
     /** The most seeds rolled for one state of one place before an item it is named for counts as missing. */
     private static final int MAX_SEEDS = 20_000;
 
-    private static final Item SALVAGE_CLOTH =
-            BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "salvage_cloth"));
+    /** Looked up when a test runs: the class can load before the mod registers its items. */
+    private static final Identifier SALVAGE_CLOTH = Identifier.fromNamespaceAndPath("deepcharter", "salvage_cloth");
 
     /** Rolls every place's table and fails on an item it is named for that it never yields. */
     @GameTest(maxTicks = 400)
@@ -79,7 +79,8 @@ public class ItemSourcesTest {
     @GameTest
     public void salvageClothIsFoundInSalvageCrates(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        List<Component> places = RecipeUnlocksPayload.of(server).sources().getOrDefault(SALVAGE_CLOTH, List.of());
+        List<Component> places =
+                RecipeUnlocksPayload.of(server).sources().getOrDefault(item(helper, SALVAGE_CLOTH), List.of());
         String crate = SurfaceBlocks.SALVAGE_CRATE.getName().getString();
         if (places.stream().noneMatch(place -> place.getString().equals(crate))) {
             throw helper.assertionException(
@@ -155,6 +156,12 @@ public class ItemSourcesTest {
                     .create(LootContextParamSets.BLOCK));
         }
         return params;
+    }
+
+    private static Item item(GameTestHelper helper, Identifier id) {
+        return BuiltInRegistries.ITEM
+                .getOptional(id)
+                .orElseThrow(() -> helper.assertionException("%s is not registered", id));
     }
 
     private static @Nullable Block blockOf(ResourceKey<LootTable> table) {
