@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
+import com.google.common.base.Splitter;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.io.IOException;
@@ -40,9 +42,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A <em>place</em> is a loot table of ours that the player meets: a block of ours that breaks into it (the block's
  * name), a creature of ours that drops it (the creature's name), or a table of ours that nothing else names, such as
- * the wreck's locker, named by its line {@code deepcharter.catalogue.place.<path>}. A table another table names (a deep
- * crate's contents) is no place of its own: what it yields is found at the place that names it. A block that drops
- * itself is no source of its own item. Terminals and hand-outs are code, not loot, and are not read here.
+ * the wreck's locker, named by its line {@code deepcharter.catalogue.place.<path>}, or by its id in words when a
+ * datapack's table has none. A table another table names (a deep crate's contents) is no place of its own: what it
+ * yields is found at the place that names it. A block that drops itself is no source of its own item. Terminals and
+ * hand-outs are code, not loot, and are not read here.
  */
 public final class ItemSources {
     private static final String LOOT_TABLE = "loot_table";
@@ -57,11 +60,21 @@ public final class ItemSources {
     private ItemSources() {}
 
     /**
-     * Every obtainable item each place yields, each with its places in table order. Reads the loot table files from the
-     * server's resources, so call on the server thread.
+     * Every obtainable item each place yields, each with its places in table order. Call on the server thread: it reads
+     * the server's resources, the block and creature registries' loot tables and the item tags {@link ObtainableItems}
+     * checks, which {@code /reload} rebinds there.
      */
     public static Map<Item, List<Place>> of(MinecraftServer server) {
-        Map<Identifier, Contents> tables = read(server.getResourceManager());
+        return of(read(server.getResourceManager()));
+    }
+
+    /** The loot tables of ours that were read, by id: every one the server loaded, unless a file could not be opened. */
+    // test-seam: the test checks no shipped table was dropped
+    public static Set<Identifier> tablesRead(MinecraftServer server) {
+        return read(server.getResourceManager()).keySet();
+    }
+
+    private static Map<Item, List<Place>> of(Map<Identifier, Contents> tables) {
         Set<Identifier> named = new HashSet<>();
         tables.values().forEach(contents -> named.addAll(contents.tables()));
         Map<Item, List<Place>> sources = new HashMap<>();
@@ -97,15 +110,19 @@ public final class ItemSources {
                 Contents contents = new Contents(new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>());
                 walk(JsonParser.parseReader(reader), contents);
                 tables.put(id, contents);
-            } catch (IOException | RuntimeException e) {
-                // The loot loader has already refused a broken file, so the table is not in the game either.
+            } catch (IOException | JsonParseException e) {
+                // A file that cannot be opened or is not JSON: the loot loader parses the same file and refuses it too,
+                // so the table is not in the game either. Any other exception is a bug here and is not caught.
                 DeepCharter.LOGGER.warn("Could not read loot table {} for the item sources", id, e);
             }
         });
         return tables;
     }
 
-    /** Collects every item entry, tag entry and table reference in {@code json}, at any depth. */
+    /**
+     * Collects every item entry, tag entry and table reference in {@code json}, at any depth. A name that is not an id
+     * is skipped: the loot loader refuses a table that holds one.
+     */
     private static void walk(JsonElement json, Contents contents) {
         if (json.isJsonArray()) {
             json.getAsJsonArray().forEach(each -> walk(each, contents));
@@ -119,17 +136,26 @@ public final class ItemSources {
         if (ITEM_ENTRY.equals(type)) {
             String name = string(object, "name");
             if (name != null) {
-                BuiltInRegistries.ITEM.getOptional(Identifier.parse(name)).ifPresent(contents.items()::add);
+                Identifier id = Identifier.tryParse(name);
+                if (id != null) {
+                    BuiltInRegistries.ITEM.getOptional(id).ifPresent(contents.items()::add);
+                }
             }
         } else if (TAG_ENTRY.equals(type)) {
             String name = string(object, "name");
             if (name != null) {
-                contents.tags().add(TagKey.create(Registries.ITEM, Identifier.parse(name)));
+                Identifier id = Identifier.tryParse(name);
+                if (id != null) {
+                    contents.tags().add(TagKey.create(Registries.ITEM, id));
+                }
             }
         } else if (TABLE_ENTRY.equals(type)) {
             String value = string(object, "value");
             if (value != null) {
-                contents.tables().add(Identifier.parse(value));
+                Identifier id = Identifier.tryParse(value);
+                if (id != null) {
+                    contents.tables().add(id);
+                }
             }
         }
         object.entrySet().forEach(entry -> walk(entry.getValue(), contents));
@@ -144,7 +170,10 @@ public final class ItemSources {
                 : null;
     }
 
-    /** The places among {@code tables}, by table id. */
+    /**
+     * The places among {@code tables}, by table id. When blocks or creatures share a table, the first in registry order
+     * names the place.
+     */
     private static List<Root> roots(Map<Identifier, Contents> tables, Set<Identifier> named) {
         Map<Identifier, Root> roots = new HashMap<>();
         for (Block block : BuiltInRegistries.BLOCK) {
@@ -161,7 +190,9 @@ public final class ItemSources {
         }
         for (Identifier id : tables.keySet()) {
             if (!named.contains(id) && !roots.containsKey(id)) {
-                roots.put(id, new Root(id, place(id, Component.translatable(nameKey(id))), null));
+                roots.put(
+                        id,
+                        new Root(id, place(id, Component.translatableWithFallback(nameKey(id), fallback(id))), null));
             }
         }
         return roots.values().stream()
@@ -172,6 +203,22 @@ public final class ItemSources {
     /** The line that names a table nothing else names, which is not a block's or a creature's. */
     public static String nameKey(Identifier table) {
         return "deepcharter.catalogue.place." + table.getPath().replace('/', '.');
+    }
+
+    /**
+     * The name a client shows for a table with no {@link #nameKey} line, such as one a datapack adds: its last path
+     * part in words, {@code chests/wreck_locker} as "Wreck Locker".
+     */
+    static String fallback(Identifier table) {
+        String last = table.getPath().substring(table.getPath().lastIndexOf('/') + 1);
+        StringBuilder name = new StringBuilder();
+        for (String word : Splitter.on('_').omitEmptyStrings().split(last)) {
+            if (!name.isEmpty()) {
+                name.append(' ');
+            }
+            name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return name.toString();
     }
 
     private static Place place(Identifier table, Component name) {
