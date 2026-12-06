@@ -59,6 +59,7 @@ CompanyRationsTest 2
 CompanyRecoveryTest 4
 CompanyRockBiteTest 17
 CompanyRockLookTest 14
+ConduitCrateCaveTest 1
 ConnectedCasingTest 1
 ContinuityEventTest 2
 ContractTerminalTest 3
