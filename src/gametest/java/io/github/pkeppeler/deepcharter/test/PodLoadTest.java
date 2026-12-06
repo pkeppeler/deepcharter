@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
+import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -56,6 +57,11 @@ public class PodLoadTest {
     private static final String NO_BRAKE = "deepcharter.pod.no_brake";
     /** Blocks a pod drops from in the brake tests: a load over the brake limit lands well past the hard-landing speed from here. */
     private static final double DROP = 24;
+    /**
+     * Ticks after which a pilot over the brake limit has been told: the line's wait and two more. A drop of {@link #DROP} with a load of 83
+     * has fallen about 13 blocks by then, so the pod is still in the air.
+     */
+    private static final int TOLD_BY_TICKS = PodCuesTuning.DEFAULT.noBrakeDelayTicks() + 2;
     /** Ticks a drop of {@link #DROP} takes to land and settle, with time to spare at the slowest held-rotor sink. */
     private static final int DROP_TICKS = 120;
     /** Ticks of a simulated fall in the brake-limit sum: about 60 time constants of the drag, so the sink has settled. */
@@ -457,8 +463,8 @@ public class PodLoadTest {
 
     /**
      * A pod dropped {@link #DROP} blocks with the rotor held from the first tick, under {@code load}. Under the brake limit it lands soft and the
-     * pilot is told nothing of brakes; over it, it lands hard, and the pilot was told once, in the LOAD gauge's whole figures, on the first tick:
-     * before the drop, not after.
+     * pilot is told nothing of brakes; over it, it lands hard, and the pilot was told once, in the LOAD gauge's whole figures, while the pod was
+     * still in the air.
      */
     private static void heldDrop(GameTestHelper helper, Function<PodLoad, Float> load, boolean overBrake) {
         Rig rig = Rig.build(helper, "brake pilot " + overBrake, PodRegistry.POD, DROP);
@@ -470,7 +476,7 @@ public class PodLoadTest {
                     helper, "the rig's load %s should %s the brake limit", start, overBrake ? "pass" : "stay under");
         }
         rig.pilot.setInput(JUMP);
-        helper.runAfterDelay(2, () -> {
+        helper.runAfterDelay(TOLD_BY_TICKS, () -> {
             List<List<Object>> told = noBrakeLines(rig.pilot);
             List<List<Object>> expected =
                     overBrake ? List.of(List.of(Math.round(start.load()), Math.round(start.brakeLimit()))) : List.of();

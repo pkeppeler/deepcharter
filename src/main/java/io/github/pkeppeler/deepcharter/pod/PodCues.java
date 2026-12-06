@@ -2,10 +2,8 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
@@ -22,10 +20,10 @@ public final class PodCues {
     /** Tick of the last cue per pod, only while its pilot holds an overloaded jump. Server thread only. */
     private static final Map<PodEntity, Long> LAST_CUE = new WeakHashMap<>();
     /**
-     * Pods whose pilot has been told their load is past the brake limit (#1971), until the load drops under it or the pilot leaves. Ephemeral
+     * Ticks each pod's pilot has sat with the load past the brake limit (#1971), until the load drops under it or the pilot leaves. Ephemeral
      * as {@link #LAST_CUE} is: a reload tells a pilot again. Server thread only.
      */
-    private static final Set<PodEntity> TOLD_NO_BRAKE = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Map<PodEntity, Integer> OVER_BRAKE = new WeakHashMap<>();
 
     private PodCues() {}
 
@@ -108,10 +106,14 @@ public final class PodCues {
         if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)
                 || !PodEvents.isPowered(pod)
                 || !load.cannotBrake()) {
-            TOLD_NO_BRAKE.remove(pod);
+            OVER_BRAKE.remove(pod);
             return;
         }
-        if (!TOLD_NO_BRAKE.add(pod)) {
+        // Told after a short wait, not on the first tick: boarding a pod already past the limit, vanilla's dismount
+        // hint takes the
+        // action bar on that tick and would hide the line.
+        int ticks = OVER_BRAKE.merge(pod, 1, Integer::sum);
+        if (ticks != PodCuesTuning.DEFAULT.noBrakeDelayTicks()) {
             return;
         }
         pilot.sendOverlayMessage(Component.translatable(

@@ -886,7 +886,7 @@ A free fall wrecks a stock pod from about 47 blocks, a 40-block fall costs about
 **Knobs.** `PodTuning.Movement` `hullDamagePerSpeed` (70); `theme/cockpit.json` `ribbonWarn`, `sinkShowShare` (0.6), `sinkWarnShare` (0.75), `sinkBarW`, `sinkBarH`, `sinkSegments` (4), `sinkLimit` (3), `sinkBarGap`, `sinkHoldTicks` (20).
 
 **Open question.**
-- Should a loaded pod's rotor brake less? Left to #1449's load against lift.
+- Should a loaded pod's rotor brake less? It does: past the brake limit (#1971) it cannot brake a fall to a safe landing, see [The straining rotor and the brake limit](#the-straining-rotor-and-the-brake-limit-1963-1971-a).
 
 ## The void under a broken breach crust (#333, interim)
 
@@ -3499,6 +3499,28 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **The climb limit is what OVERLOADED means (#1449).** The rotor's thrust scales with the lift left (`PodMovement`: `thrustAcceleration * lift / enginePower`), and gravity takes 0.08 a tick, so the held rotor climbs only while the lift share is over `gravity / thrustAcceleration`: half the engine's power for every Mole (thrust 0.16, twice gravity; an engine part raises the power and the limit with it). From that load up the pod cannot climb, though it still drives, and the rotor only slows a fall. Before #1449 nothing said so until the load reached the whole engine power, so a pod at 60 sat on the floor with a silent HUD. `PodLoad.climbLimit()` is `limit * (1 - gravity / thrust)`; the cockpit's LOAD gauge marks it after 10 of its 13 segments (a segment a tenth of the limit, and three past it to show how far over), and at and over it the bar turns `lowColor`, the fifth lamp lights, the plate says OVERLOADED and a held jump gets the overlay line. A pod with no gravity climbs at any load short of the engine; a lining pod's rotor is stopped by the lining, not the weight, so it never reads OVERLOADED for that.
 
 **Load-scaled burn: declined.** A playtester asked whether a heavier pod should burn more fuel per second. It does not, and will not for now: the user's call (2026-11-26) is that fuel is right as it is, after [#1437](https://github.com/pkeppeler/deepcharter/issues/1437) (fuel too dear) closed. Mass already costs fuel: it cuts lift, so a heavy pod climbs slower and holds the rotor longer for the same climb, and the burn is per second of rotor. A second, per-second charge for the same mass would make a full bay dearer twice. Reopen it only with a fuel table that makes the light case cheaper, not the full case dearer.
+
+## The straining rotor and the brake limit (#1963, #1971, A)
+
+**Problem.** Two blind spots in the load against lift. #1963: past the whole engine the load leaves no lift, so a held jump did nothing at all and the rotor stayed folded and still; a playtester on the floor of a deep shaft read it as a broken animation. #1971: between the climb limit and the engine the held rotor still thrusts, but not enough to brake a fall, so a heavy tug (packs and a towed wreck, about 83) landed hard enough to wreck it with the rotor held all the way down, and nothing said so beforehand.
+
+**The straining rotor (A).** While the pilot holds jump and the load is at or over the climb limit, the server marks the pod straining (`PodData.STRAINING`, worked out each tick in `PodMovement`, not saved). The client folds the blades out and turns the rotor at half its flying speed, surging 12 degrees a tick either way on a 12-tick beat, and the rotor loop plays at pitch 0.7: the same rotor working harder, not a new sound. It strains with lift left too (a pod at 50 to 100 sinks however it thrusts), so straining wins over flying in the animation. A straining rotor burns fuel as a flying one does: the engine works as hard, it only lifts less. The overload line (#854) already names the cause and the fix on every held press, so no new line was added for it.
+
+**The brake limit (A).** `PodMovement`'s fall with thrust t settles at a sink of `drag / (1 - drag) * (gravity - t)`, 49 times the net pull at drag 0.98. The rotor brakes a fall of any height to a safe landing while that sink stays at or under the hard-landing speed, so `PodLoad.brakeLimit()` is the load at which `t = gravity - hardLandingSpeed * (1 - drag) / drag`: about 59 for a stock Mole (thrust 0.16, gravity 0.08, hard landing 0.7 a tick), between its climb limit of 50 and its engine of 100. An engine part raises it with the power; a hull or landing part that raises the hard-landing speed raises it too. A lining pod, held by the arm and not its weight, gets the engine's power, as for the climb limit.
+
+**What the pilot is told.** Option one of #1971: tell, do not cap or cushion. The danger stays real, a heavy pod that drops lands hard, but it is readable before the drop:
+- Past the brake limit the plate's OVERLOADED becomes OVERLOADED  FALLS LAND HARD for as long as it holds.
+- Once, a second after the load first reaches it with a pilot aboard, the action bar says `Too heavy to brake a fall: load 83 of 59. Lighten the pod`, in the LOAD gauge's whole figures, with the hull alarm in the pilot's ears. The second's wait keeps it from being lost under vanilla's dismount hint when the pilot boards a pod already past the limit.
+- In the fall itself the SINK gauge (#1432) shows the sink passing the buffer, as for any fall.
+
+Capping the load the rotor accepts (option two) would turn a heavy haul into a refusal with no play in it, and a rotor that holds any load (option three) would make the climb limit the only cost of weight and empty the SINK gauge of meaning for a loaded pod. Neither fits "a death should feel earned".
+
+**Ladder.** By hand: lighten (dump ore, rack pack ore in the hold, drop the tow) or go down by drilling, not dropping. An engine part raises both limits. Later: the planned breakout arrest (#1393) and cavity sensing (#1392) answer the drop itself.
+
+**Knobs.** `PodCuesTuning` `strainPitch` (0.7), `noBrakeDelayTicks` (20); `PodMotion` `ROTOR_STRAIN_DEGREES` (30), `ROTOR_STRAIN_SURGE` (12), `ROTOR_STRAIN_PERIOD` (12). The brake limit itself follows `PodTuning.Movement` and the pod's stats, with no knob of its own.
+
+**Open question.**
+- Should the LOAD gauge mark the brake limit as it marks the climb limit? Its three segments past the climb mark reach 65, so a second mark at 59 fits, but two red marks a segment apart may read as one.
 
 ## One Mole each, and the wreck keeps the place (#1595, user decision)
 
