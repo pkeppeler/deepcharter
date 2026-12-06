@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for #1660 (ADR 0174): two pods of one charter that meet lose hull by their closing speed, on the
  * hard landing's curve, once per contact, and a hard enough hit wrecks them; pods of different charters, an unowned
- * pod, pods of one tow train, and a pod docking beside another at drive speed lose nothing.
+ * pod, a tug and the pod on its cable, and a pod docking beside another at drive speed lose nothing.
  *
  * <p>A drop sets one pod hovering high above the structure, where nothing else is, and a second just above it
  * sinking at a set speed with no gravity, so the two meet on the first tick at 0.98 of that speed (one tick of the
@@ -241,40 +241,27 @@ public class PodCollisionTest {
         }
     }
 
-    /**
-     * The cable drags a towed pod into its tug and back, and a chain bunches up: no two pods of one tow train hurt each
-     * other. One lane hooks the struck pod straight to the mover; the other hooks it behind a pod the mover tows.
-     */
+    /** The cable drags a towed pod into its tug and back: a tug and the pod it tows never hurt each other. */
     @GameTest(maxTicks = DROP_TICKS)
-    public void podsOfOneTowTrainNeverHurtEachOther(GameTestHelper helper) {
+    public void aTugAndThePodOnItsCableNeverHurtEachOther(GameTestHelper helper) {
         CharterId crew = CharterId.random();
-        Drop direct = drop(helper, 0, Optional.of(crew), Optional.of(crew), 1.8);
-        PodTowing.attach(direct.mover(), direct.struck());
-        Drop chained = drop(helper, 1, Optional.of(crew), Optional.of(crew), 1.8);
-        PodEntity middle = hovering(helper, chained.struck().position().add(0, 0, 3), Optional.of(crew));
-        PodTowing.attach(chained.mover(), middle);
-        PodTowing.attach(middle, chained.struck());
-        List<Drop> drops = List.of(direct, chained);
-        boolean[] met = {false, false};
+        Drop drop = drop(helper, 0, Optional.of(crew), Optional.of(crew), 1.8);
+        PodTowing.attach(drop.mover(), drop.struck());
+        boolean[] met = {false};
         helper.succeedWhen(() -> {
-            for (int i = 0; i < drops.size(); i++) {
-                Drop drop = drops.get(i);
-                met[i] |= drop.mover().getBoundingBox().intersects(drop.struck().getBoundingBox());
-                if (!met[i] || helper.getTick() < 10) {
-                    throw failure(helper, "waiting for the mover of lane %s to run into its train", i);
-                }
+            met[0] |= drop.mover().getBoundingBox().intersects(drop.struck().getBoundingBox());
+            if (!met[0] || helper.getTick() < 10) {
+                throw failure(helper, "waiting for the tug to run into its tow");
             }
-            for (PodEntity pod : List.of(direct.mover(), direct.struck(), chained.mover(), middle, chained.struck())) {
-                if (pod.hull() != FULL_HULL) {
-                    throw failure(
-                            helper, "pods of one tow train should lose nothing meeting; a pod has %s", pod.hull());
-                }
+            if (drop.moverLost() != 0 || drop.struckLost() != 0) {
+                throw failure(
+                        helper,
+                        "a tug and its tow should lose nothing meeting; lost %s and %s",
+                        drop.moverLost(),
+                        drop.struckLost());
             }
-            PodTowing.detach(direct.struck());
-            PodTowing.detach(chained.struck());
-            PodTowing.detach(middle);
-            drops.forEach(Drop::discard);
-            middle.discard();
+            PodTowing.detach(drop.struck());
+            drop.discard();
         });
     }
 

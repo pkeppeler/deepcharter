@@ -20,8 +20,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Two pods of one charter that run into each other both lose hull by their closing speed, on the hard landing's curve
  * (#1660, ADR 0174): a crew sharing a bore keeps a traffic rule, down one side and up the other. Pods of different
- * charters never hurt each other (SPEC section 6, no PvP), nor does an unowned pod, a wreck, or two pods of one tow
- * train. Pods stay passable to each other: the hit is hull, a sound and a line, not a stop. The rules are in
+ * charters never hurt each other (SPEC section 6, no PvP), nor does an unowned pod, a wreck, or a tug and the pods it
+ * tows. Pods stay passable to each other: the hit is hull, a sound and a line, not a stop. The rules are in
  * mechanics.md, Pod collisions.
  *
  * <p>Every pod that ticks is noted; at the end of its level's tick, once all have moved, each pair is swept from where
@@ -35,9 +35,6 @@ public final class PodCollisions {
      * blocks a tick (the free fall's terminal sink), so this is no collision.
      */
     private static final double TELEPORT_BLOCKS = 6.0;
-
-    /** The most cables {@link #trainHead} follows up a train. */
-    private static final int MAX_TRAIN = 16;
 
     /** The pods that ticked in each level this tick, in tick order. Server thread only; cleared at the level's end. */
     private static final Map<ServerLevel, List<PodEntity>> TICKED = new WeakHashMap<>();
@@ -93,29 +90,17 @@ public final class PodCollisions {
         return owner.isPresent() && owner.equals(PodComponents.registration(b).map(PodComponents.Registration::owner));
     }
 
-    /** Two pods of one tow train: the line drags each into the next, and a chain bunches up, so that is not a crash. */
+    /**
+     * A tug and a pod on its cable, or two pods on one tug's cables: the lines drag them into each other on every turn,
+     * and that is not a crash. A towed pod cannot tow ({@code TOWER_IS_TOWED}), so the tug is one cable up.
+     */
     private static boolean towLinked(PodEntity a, PodEntity b) {
-        return (PodTowing.isTowed(a) || PodTowing.isTowed(b)) && trainHead(a).equals(trainHead(b));
+        return (PodTowing.isTowed(a) || PodTowing.isTowed(b)) && tug(a).equals(tug(b));
     }
 
-    /**
-     * The UUID of the pod at the front of {@code pod}'s tow train: up the cables while each tower is here, then the
-     * id of the first tower that is away. A cable loop (never made) stops after {@link #MAX_TRAIN} links.
-     */
-    private static UUID trainHead(PodEntity pod) {
-        PodEntity at = pod;
-        for (int link = 0; link < MAX_TRAIN; link++) {
-            Optional<UUID> up = PodTowing.towerId(at);
-            if (up.isEmpty()) {
-                return at.getUUID();
-            }
-            Optional<PodEntity> tower = PodTowing.tower(at);
-            if (tower.isEmpty()) {
-                return up.get();
-            }
-            at = tower.get();
-        }
-        return at.getUUID();
+    /** The pod towing {@code pod}, or the pod itself when nothing tows it. */
+    private static UUID tug(PodEntity pod) {
+        return PodTowing.towerId(pod).orElse(pod.getUUID());
     }
 
     /**
