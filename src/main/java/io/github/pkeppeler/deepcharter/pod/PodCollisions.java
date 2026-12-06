@@ -28,9 +28,10 @@ import org.jspecify.annotations.Nullable;
  * not a stop. The rules are in mechanics.md, Pod collisions.
  *
  * <p>Every pod that ticks is noted; at the end of its level's tick, once all have moved, each pair near enough to have
- * met is swept from where the two were when the tick began to where they are now. A pair hits when their boxes start
- * apart and meet during the tick, so a contact costs once, however long the boxes then overlap, and a pod put down
- * overlapping another (a hangar slot, a tow drag, a rock escape) costs nothing.
+ * met is swept along their own moves this tick to where they are now. A pair hits when their boxes start apart and
+ * meet during the tick, so a contact costs once, however long the boxes then overlap. A pod set down inside the tick (a
+ * hangar slot, a tow drag, a rock escape) after its own move starts the tick where it ends, so it is never charged for
+ * where it was set down: only a pod that drives into it meets it.
  */
 public final class PodCollisions {
     /**
@@ -40,8 +41,8 @@ public final class PodCollisions {
      */
     private static final double MAX_STEP = terminalSink(PodTuning.DEFAULT.movement()) + 1.0;
 
-    /** Slack on a move's length against its velocity, for rounding in {@code Entity.move}. */
-    private static final double SLACK = 1e-6;
+    /** How far a pod may sit from where its own move ended before it counts as set down since, in blocks. */
+    private static final double PLACED = 1e-6;
 
     /** The pods that ticked in each level this tick, in tick order. Server thread only; cleared at the level's end. */
     private static final Map<ServerLevel, List<PodEntity>> TICKED = new WeakHashMap<>();
@@ -166,22 +167,37 @@ public final class PodCollisions {
 
     /**
      * The pod's own velocity this tick: the one it set out with, before a floor or wall cut the move short, so a pod
-     * that drops through another onto the ground in one tick hits it at its full sink speed. A towed pod has none of
-     * its own: the cable places it.
+     * that drops through another onto the ground in one tick hits it at its full sink speed. Zero for a pod that did
+     * not move by itself this tick ({@link #ownMove}).
      */
     private static Vec3 motion(PodEntity pod) {
-        return PodTowing.isTowed(pod) ? Vec3.ZERO : pod.moveVelocity();
+        return ownMove(pod).map(PodMovement.OwnMove::velocity).orElse(Vec3.ZERO);
     }
 
     /**
-     * How far the pod moved by itself this tick. Its move from where the tick began, unless that is longer than its
-     * own velocity: blocks only shorten a move, so the rest was a placement inside the tick (a tow step, a rock escape,
-     * a slot), which {@code setPos} does without moving the tick's start, and only the drive counts.
+     * How far the pod moved by itself this tick: its own move, from where that move began to where it ended, so a
+     * placement inside the tick before the move (a rock escape, a slot) is left out. Zero for a pod that did not move
+     * by itself this tick ({@link #ownMove}): it starts the tick where it ends.
      */
     private static Vec3 moved(PodEntity pod) {
-        Vec3 velocity = motion(pod);
-        Vec3 moved = pod.position().subtract(pod.xo, pod.yo, pod.zo);
-        return moved.length() <= velocity.length() + SLACK ? moved : velocity;
+        return ownMove(pod).map(move -> move.to().subtract(move.from())).orElse(Vec3.ZERO);
+    }
+
+    /**
+     * The pod's own move this tick, or empty when it had none: it did not move this tick, a cable places it (a towed
+     * pod), or something set it down after its move ({@code setPos} by a tow step, a rock escape or a hangar slot). A
+     * pod put down where it is only met there what it overlapped from the start, so it cannot be charged a meeting it
+     * did not drive into: sweeping it from {@code end - velocity} would place it where it never was (#2011).
+     */
+    private static Optional<PodMovement.OwnMove> ownMove(PodEntity pod) {
+        PodMovement.OwnMove move = pod.ownMove();
+        if (move == null
+                || PodTowing.isTowed(pod)
+                || move.gameTime() != pod.level().getGameTime()
+                || move.to().distanceToSqr(pod.position()) > PLACED * PLACED) {
+            return Optional.empty();
+        }
+        return Optional.of(move);
     }
 
     private static void hit(ServerLevel level, PodEntity a, PodEntity b, double speed) {
