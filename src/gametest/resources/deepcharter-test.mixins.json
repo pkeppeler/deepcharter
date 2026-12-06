@@ -28,6 +28,7 @@
     "TicketStorageAccess"
   ],
   "client": [
+    "CameraEntityDrawnMixin",
     "CardinalLightingMixin",
     "ChatComponentTestAccess",
     "ClientGameTestImplMixin",

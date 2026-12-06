@@ -71,6 +71,7 @@ final class HandBreakClient {
             if (HandBreak.echoDue(refusal.get(), lastEcho, now, readoutSays(refusal.get()), liveLine())) {
                 lastEcho = now;
                 // action-bar: hint.deepcharter.pod_drill_only hint.deepcharter.too_hard_by_hand
+                // action-bar: hint.deepcharter.buried_scrap_pod_drill
                 // action-bar: hint.deepcharter.beyond_drill hint.deepcharter.beyond_every_drill
                 player.sendOverlayMessage(Component.translatable(refusal.get().hint()));
             }

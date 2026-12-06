@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
@@ -134,6 +135,7 @@ public class LootTableDropsTest {
             covered.add("blocks/" + kind.blockId().getPath());
         }
         covered.add("blocks/cave_crate");
+        covered.add("blocks/" + BuriedScrap.ID.getPath());
         covered.add(TIER_2_UNIT);
         for (int layer = 1; layer <= 3; layer++) {
             covered.add("crates/deep_layer_" + layer);
@@ -202,6 +204,37 @@ public class LootTableDropsTest {
             if (!seen.equals(six)) {
                 throw helper.assertionException("a %s block dropped only %s of %s", kind, seen, six);
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #1959: buried scrap drops one or two scrap iron or scrap copper on every seed, both kinds and both counts between
+     * them, and nothing to a far blast.
+     */
+    @GameTest
+    public void buriedScrapDropsOneOrTwoScrapOfOneKind(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        String path = BuriedScrap.ID.getPath();
+        Set<String> seen = new TreeSet<>();
+        for (long seed = 1; seed <= SEEDS; seed++) {
+            List<ItemStack> drops = roll(level, path, seed, null);
+            List<String> names = names(drops);
+            boolean scrap = drops.size() == 1
+                    && (names.equals(List.of("deepcharter:scrap_iron"))
+                            || names.equals(List.of("deepcharter:scrap_copper")))
+                    && drops.getFirst().getCount() >= 1
+                    && drops.getFirst().getCount() <= 2;
+            if (!scrap) {
+                throw helper.assertionException("buried scrap dropped %s on seed %d", drops, seed);
+            }
+            seen.add(names.getFirst() + " x" + drops.getFirst().getCount());
+            if (!roll(level, path, seed, FAR_BLAST).isEmpty()) {
+                throw helper.assertionException("buried scrap dropped something to a far blast on seed %d", seed);
+            }
+        }
+        if (seen.size() != 4) {
+            throw helper.assertionException("buried scrap dropped only %s over %d seeds", seen, SEEDS);
         }
         helper.succeed();
     }

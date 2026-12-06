@@ -3,6 +3,7 @@
   "package": "io.github.pkeppeler.deepcharter.client.pod.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ChaseRoomMixin",
     "ChatComponentAccess",
     "ChatWidthMixin"
   ],

@@ -7,6 +7,8 @@ package io.github.pkeppeler.deepcharter.layer;
 public enum HandRefusal {
     /** A crust or Company rock, which no hand tool cuts. */
     POD_ONLY("deepcharter.layer.pod_only.refused", "hint.deepcharter.pod_drill_only"),
+    /** Buried scrap (#1959), which only a pod's drill frees: a charge shatters it. */
+    POD_DRILL_ONLY("deepcharter.layer.buried_scrap.refused", "hint.deepcharter.buried_scrap_pod_drill"),
     /** Rock below layer 1 and a tool that is no drill, or no tool at all. */
     TOO_HARD("deepcharter.layer.hand.too_hard", "hint.deepcharter.too_hard_by_hand"),
     /** Rock below the held drill's reach, which a better drill reaches. */

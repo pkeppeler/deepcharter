@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.layer.HandRefusal;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -23,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -58,11 +60,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for what a hand breaks below layer 1 (#1647, ADR 0131, which supersedes ADR 0069's brute force):
- * no vanilla tool breaks a pod-only block (the breach and grained crusts, Company rock, and rock below layer 1) however
+ * Server GameTests for what a hand breaks below layer 1 (#1647, ADR 0131, which supersedes ADR 0069's brute force): no
+ * vanilla tool breaks a pod-only block (the breach and grained crusts, Company rock, and rock below layer 1) however
  * good or enchanted, and the game says why; the two drills cut rock down to their reach at their flat speed and drop
- * what it holds, and never cut the crusts or Company rock; creative players are exempt. {@link HandDepthTest} holds
- * the slowdown through layer 1. Every test has its own column.
+ * what it holds, and never cut the crusts or Company rock; buried scrap (#1959) is pod drill only at any depth;
+ * creative players are exempt. {@link HandDepthTest} holds the slowdown through layer 1. Every test has its own column.
  */
 public class HandBreakTest {
     /** Every vanilla pick, the best enchanted: none may break a pod-only block. */
@@ -105,6 +107,11 @@ public class HandBreakTest {
                 new Kind("grained crust in layer 2", 2, grained, HandRefusal.POD_ONLY.chat()),
                 new Kind("Company rock in layer 1", 1, company, HandRefusal.POD_ONLY.chat()),
                 new Kind("Company rock in layer 2", 2, company, HandRefusal.POD_ONLY.chat()),
+                new Kind(
+                        "buried scrap in layer 1",
+                        1,
+                        BuriedScrap.BLOCK.defaultBlockState(),
+                        HandRefusal.POD_DRILL_ONLY.chat()),
                 new Kind("rock in layer 2", 2, stone, HandRefusal.TOO_HARD.chat()),
                 new Kind(
                         "shale in layer 2",
@@ -229,16 +236,21 @@ public class HandBreakTest {
         helper.succeed();
     }
 
-    /** No drill cuts the crusts or Company rock, in any layer: those stay a pod's or a charge's. */
+    /**
+     * No drill cuts the crusts or Company rock, in any layer: those stay a pod's or a charge's. Nor buried scrap
+     * (#1959), which only a pod's drill frees, and which says so.
+     */
     @GameTest
-    public void noDrillCutsACrustOrCompanyRock(GameTestHelper helper) {
+    public void noDrillCutsACrustCompanyRockOrBuriedScrap(GameTestHelper helper) {
         Rig rig = rig(helper, 1, X_DRILL_REFUSED, "hb-drill-crust");
         BlockPos pos = rig.cell(0);
+        Map<BlockState, HandRefusal> refused = Map.of(
+                LayerBlocks.BREACH_CRUST.defaultBlockState(), HandRefusal.POD_ONLY,
+                LayerBlocks.GRAINED_CRUST.defaultBlockState(), HandRefusal.POD_ONLY,
+                HazardBlocks.COMPANY_ROCK.defaultBlockState(), HandRefusal.POD_ONLY,
+                BuriedScrap.BLOCK.defaultBlockState(), HandRefusal.POD_DRILL_ONLY);
         for (HandDrill drill : HandDrill.values()) {
-            for (BlockState state : List.of(
-                    LayerBlocks.BREACH_CRUST.defaultBlockState(),
-                    LayerBlocks.GRAINED_CRUST.defaultBlockState(),
-                    HazardBlocks.COMPANY_ROCK.defaultBlockState())) {
+            refused.forEach((state, expected) -> {
                 rig.level.setBlock(pos, state, 3);
                 ItemStack held = drill(drill);
                 hold(rig.player(), held);
@@ -248,10 +260,10 @@ public class HandBreakTest {
                 String line = HandBreak.refusal(rig.player(), rig.level, pos, state)
                         .map(HandRefusal::chat)
                         .orElse("(none)");
-                if (!line.equals(HandRefusal.POD_ONLY.chat())) {
-                    throw failure(helper, "the %s at %s says %s", drill, state.getBlock(), line);
+                if (!line.equals(expected.chat())) {
+                    throw failure(helper, "the %s at %s says %s, expected %s", drill, state.getBlock(), line, expected);
                 }
-            }
+            });
         }
         helper.succeed();
     }
@@ -535,10 +547,21 @@ public class HandBreakTest {
                 hintOf(HazardBlocks.COMPANY_ROCK.defaultBlockState(), one, 1, viewer),
                 "Company rock, netherite");
         expectHint(helper, "hint.deepcharter.too_hard_by_hand", hintOf(stone, two, 2, viewer), "layer 2, netherite");
+        BlockState scrap = BuriedScrap.BLOCK.defaultBlockState();
+        expectHint(
+                helper,
+                "hint.deepcharter.buried_scrap_pod_drill",
+                hintOf(scrap, one, 1, viewer),
+                "buried scrap, netherite");
         hold(viewer, drill(HandDrill.HAND_DRILL));
         expectHint(helper, "(none)", hintOf(stone, two, 2, viewer), "layer 2, hand drill");
         expectHint(helper, "hint.deepcharter.beyond_drill", hintOf(stone, three, 3, viewer), "layer 3, hand drill");
         expectHint(helper, "hint.deepcharter.pod_drill_only", hintOf(crust, two, 2, viewer), "crust, hand drill");
+        expectHint(
+                helper,
+                "hint.deepcharter.buried_scrap_pod_drill",
+                hintOf(scrap, one, 1, viewer),
+                "buried scrap, hand drill");
         viewer.setGameMode(GameType.CREATIVE);
         expectHint(helper, "(none)", hintOf(crust, one, 1, viewer), "crust read by a creative player");
         helper.succeed();
