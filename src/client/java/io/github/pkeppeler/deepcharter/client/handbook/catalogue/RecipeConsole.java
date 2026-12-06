@@ -365,6 +365,27 @@ final class RecipeConsole {
     }
 
     /**
+     * Where an item no recipe makes is found, under {@link #noRecipeLines}, as many lines as {@code card}'s width needs;
+     * none when the server named no place.
+     */
+    List<String> sourceLines(Card card) {
+        if (!(unlock() instanceof RecipeUnlocks.Unlock.NotCrafted(List<Component> places)) || places.isEmpty()) {
+            return List.of();
+        }
+        return TextWrap.lines(text -> termWidth(font, text), fromLine(places), card.right() - card.left());
+    }
+
+    /** "FROM" and the first two places, saying when there are more. */
+    static String fromLine(List<Component> places) {
+        Component line = switch (places.size()) {
+            case 1 -> Component.translatable("deepcharter.catalogue.from.one", places.getFirst());
+            case 2 -> Component.translatable("deepcharter.catalogue.from.two", places.get(0), places.get(1));
+            default -> Component.translatable("deepcharter.catalogue.from.more", places.get(0), places.get(1));
+        };
+        return line.getString().toUpperCase(Locale.ROOT);
+    }
+
+    /**
      * The cell of the item that unlocks the recipe looked up, under {@link #noRecipeLines}; null when there is none or
      * no room for it.
      */
@@ -395,6 +416,11 @@ final class RecipeConsole {
             } else {
                 dim(graphics, font, lines.get(i), card.left(), y);
             }
+        }
+        // Where to fetch an item no recipe makes is what to do next, so it glows under the dim NOT CRAFTED.
+        List<String> sources = sourceLines(card);
+        for (int i = 0; i < sources.size(); i++) {
+            glow(graphics, font, sources.get(i), card.left(), card.stationY() + (lines.size() + i) * font.lineHeight);
         }
         if (unlocker != null) {
             Rect cell = unlocker.cell();

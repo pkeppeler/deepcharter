@@ -35,7 +35,10 @@ public final class RecipeIndex {
     private @Nullable RecipeUnlocksPayload unlocksPayload;
     private final Map<Identifier, ResourceKey<Recipe<?>>> keys = new HashMap<>();
 
+    private final MinecraftServer server;
+
     private RecipeIndex(MinecraftServer server, RecipeManager manager) {
+        this.server = server;
         this.manager = manager;
         var context = SlotDisplayContext.fromLevel(server.overworld());
         for (RecipeHolder<?> holder : manager.getLearnableRecipes()) {
@@ -105,11 +108,14 @@ public final class RecipeIndex {
         return unlockers;
     }
 
-    /** What the client is told unlocks each recipe, built on first use and kept with this index. */
+    /**
+     * What the client is told unlocks each recipe and where each item no recipe makes is found, built on first use and
+     * kept with this index: {@code /reload} replaces the loot tables with the recipe manager, so a new index reads both.
+     */
     RecipeUnlocksPayload unlocksPayload() {
         RecipeUnlocksPayload payload = unlocksPayload;
         if (payload == null) {
-            payload = RecipeUnlocksPayload.build(this);
+            payload = RecipeUnlocksPayload.build(this, ItemSources.of(server));
             unlocksPayload = payload;
         }
         return payload;
