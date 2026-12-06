@@ -71,7 +71,7 @@ public final class PodCollisions {
         }
     }
 
-    /** Whether a hit between these two pods costs hull: both working and in {@code level}, one charter's, no cable between. */
+    /** Whether a hit between the pods costs hull: both working, in {@code level}, one charter's, not one tow train. */
     private static boolean canHurt(PodEntity a, PodEntity b, ServerLevel level) {
         return a != b
                 && a.level() == level

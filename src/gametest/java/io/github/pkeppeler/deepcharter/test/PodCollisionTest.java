@@ -91,7 +91,7 @@ public class PodCollisionTest {
         return pod;
     }
 
-    /** The hull each pod of one charter loses meeting another at {@code closing} blocks a tick: 70 a block a tick over 0.7. */
+    /** Hull each pod of one charter loses meeting another at {@code closing} a tick: 70 a block a tick over 0.7. */
     private static double expected(double closing) {
         // Independent literals: the hard landing's threshold and slope (PodHardLandingTest pins the same).
         return Math.max(0, (closing - 0.7) * 70);
@@ -216,7 +216,7 @@ public class PodCollisionTest {
         whenPassed(helper, drops, () -> unhurt(helper, drops, "pods of different charters"));
     }
 
-    /** An unowned pod belongs to no charter: it neither hurts a charter's pod nor is hurt by one, nor by another unowned pod. */
+    /** An unowned pod belongs to no charter: it neither hurts nor is hurt by a charter's pod, or another unowned. */
     @GameTest(maxTicks = DROP_TICKS)
     public void anUnownedPodNeverHurtsOrIsHurt(GameTestHelper helper) {
         CharterId crew = CharterId.random();

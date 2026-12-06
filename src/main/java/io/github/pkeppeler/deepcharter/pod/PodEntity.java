@@ -97,7 +97,7 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         this.turnKeyHeld = turnKeyHeld;
     }
 
-    /** The velocity of the pod's last move before blocks stopped it, zero until it first moves. Written only by PodMovement. */
+    /** The velocity of the pod's last move before blocks stopped it, zero before its first. Set only by PodMovement. */
     Vec3 moveVelocity() {
         return moveVelocity;
     }
