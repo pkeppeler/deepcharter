@@ -41,10 +41,13 @@ public class UiThemeClientTest implements FabricClientGameTest {
     private static final int RED_INK = 0xB00020;
     /** How far inside the glass the background pixel is sampled with the panel on. */
     private static final int PANEL_GLASS_CLEAR = 30;
-    /** The frame's clear colour: a screenshot taken before the screen's first frame shows it on the glass (#2007). */
+    /** The black CI's screenshot showed on the glass after a fixed two-tick wait (#2007); the cause is not known. */
     private static final int CLEAR = 0x000000;
-    /** How long a screenshot wait polls. The waits run late in the class, so they fail named before its own limit. */
-    private static final int SHOT_WAIT_SECONDS = 20;
+    /**
+     * How long a screenshot wait polls. A timeout ends the class, so at most one wait runs out, inside the class's own
+     * 180 s limit ({@link io.github.pkeppeler.deepcharter.test.support.ClientTestWatchdog}).
+     */
+    private static final int SHOT_WAIT_SECONDS = 60;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -134,7 +137,7 @@ public class UiThemeClientTest implements FabricClientGameTest {
                 "ui-theme-open-before",
                 GREEN,
                 AMBER,
-                "the open screen drawing green text, not amber, before the pack",
+                "the open screen drawing green text and no amber before the pack (default colour > 0, pack's == 0)",
                 Ink::onlyOld);
         ClientPacks.enable(context, TestPacks.AMBER_CRT);
         try {
@@ -143,7 +146,7 @@ public class UiThemeClientTest implements FabricClientGameTest {
                     "ui-theme-open-after",
                     GREEN,
                     AMBER,
-                    "the screen that stayed open drawing amber text only after the reload",
+                    "the open screen drawing amber and no green after the reload (default colour == 0, pack's > 0)",
                     Ink::onlyPack);
         } finally {
             ClientPacks.disable(context, TestPacks.AMBER_CRT);
@@ -160,7 +163,7 @@ public class UiThemeClientTest implements FabricClientGameTest {
                 "ui-theme-handbook-before",
                 BLUE_INK,
                 RED_INK,
-                "the handbook drawing blue ink, not red, before the pack",
+                "the handbook drawing blue ink and no red before the pack (default colour > 0, pack's == 0)",
                 Ink::onlyOld);
         ClientPacks.enable(context, TestPacks.RED_INK);
         try {
@@ -169,7 +172,7 @@ public class UiThemeClientTest implements FabricClientGameTest {
                     "ui-theme-handbook-after",
                     BLUE_INK,
                     RED_INK,
-                    "the open handbook drawing red ink only after the reload",
+                    "the open handbook drawing red ink and no blue after the reload (default colour == 0, pack's > 0)",
                     Ink::onlyPack);
         } finally {
             ClientPacks.disable(context, TestPacks.RED_INK);
@@ -211,7 +214,7 @@ public class UiThemeClientTest implements FabricClientGameTest {
 
         @Override
         public String toString() {
-            return old + " pixels of the default colour and " + pack + " of the pack's";
+            return "a last screenshot with " + old + " pixels of the default colour and " + pack + " of the pack's";
         }
     }
 
@@ -241,9 +244,9 @@ public class UiThemeClientTest implements FabricClientGameTest {
 
     /**
      * Takes screenshots named {@code shotName} until what {@code read} finds in one satisfies {@code ready}, and
-     * returns it. A screen that has just opened, or a reload that has just finished, may not have reached a frame yet,
-     * and a fixed tick count is a different number of frames under load (#2007), so the wait is on what the frame
-     * shows. The deadline's failure names {@code what} and the last screenshot's reading.
+     * returns it. CI once read the wrong colour after a fixed tick wait under lag (#2007); each screenshot renders a
+     * fresh frame first, so polling them waits on exactly what the check reads. The deadline's failure names what
+     * it waited for and the last screenshot's reading.
      */
     private static <T> T shotUntil(
             ClientGameTestContext context,
@@ -265,18 +268,24 @@ public class UiThemeClientTest implements FabricClientGameTest {
                     }
                     return ready.test(reading.get());
                 },
-                () -> "a screenshot with " + reading.get());
+                () -> String.valueOf(reading.get()));
         return reading.get();
     }
 
     /**
-     * The RGB of a pixel at the right edge, halfway down, on a row that is not a scanline, of the CRT demo screen: the screen
-     * background, which neither the bloom (top and bottom edges) nor the text (top left) reaches. It waits for a
-     * screenshot where the pixel is no longer the clear colour, so the glass has been drawn.
+     * The RGB of a pixel at the right edge, halfway down, on a row that is not a scanline, of the CRT demo screen: the
+     * screen background, which neither the bloom (top and bottom edges) nor the text (top left) reaches. It waits until
+     * the screen it opened is the one shown, then until two screenshots in a row read the same pixel and it is not the
+     * black CI saw ({@link #CLEAR}), so one frame caught mid-change is not taken for the background.
      */
     private static int backgroundPixel(ClientGameTestContext context, String shotName) {
-        context.setScreen(CrtDemoScreen::new);
-        ClientWait.screen(context, CrtDemoScreen.class);
+        AtomicReference<CrtDemoScreen> opened = new AtomicReference<>();
+        context.setScreen(() -> {
+            CrtDemoScreen screen = new CrtDemoScreen();
+            opened.set(screen);
+            return screen;
+        });
+        ClientWait.until(context, "the CRT demo screen just opened", client -> client.gui.screen() == opened.get());
         int[] gui = context.computeOnClient(client -> new int[] {
             client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()
         });
@@ -284,11 +293,12 @@ public class UiThemeClientTest implements FabricClientGameTest {
         // (which stops 10 pixels in); the demo has no widget there.
         int fromRight = context.computeOnClient(
                 client -> PanelLook.drawn() ? PanelLook.current().glass().right() + PANEL_GLASS_CLEAR : 2);
+        int[] previous = {CLEAR};
         try {
             return shotUntil(
                             context,
                             shotName,
-                            "the CRT demo screen's glass drawn at its background pixel",
+                            "two screenshots in a row with the same CRT glass pixel, not 0x%06X".formatted(CLEAR),
                             image -> {
                                 int scale = image.getWidth() / gui[0];
                                 int guiY = (gui[1] / 2) | 1;
@@ -296,7 +306,11 @@ public class UiThemeClientTest implements FabricClientGameTest {
                                         image.getRGB(image.getWidth() - fromRight * scale, guiY * scale + scale / 2)
                                                 & 0xFFFFFF);
                             },
-                            pixel -> pixel.rgb() != CLEAR)
+                            pixel -> {
+                                boolean steady = pixel.rgb() != CLEAR && pixel.rgb() == previous[0];
+                                previous[0] = pixel.rgb();
+                                return steady;
+                            })
                     .rgb();
         } finally {
             context.setScreen(() -> null);
@@ -307,7 +321,7 @@ public class UiThemeClientTest implements FabricClientGameTest {
     private record Pixel(int rgb) {
         @Override
         public String toString() {
-            return "pixel 0x%06X".formatted(rgb);
+            return "a last screenshot with pixel 0x%06X".formatted(rgb);
         }
     }
 
