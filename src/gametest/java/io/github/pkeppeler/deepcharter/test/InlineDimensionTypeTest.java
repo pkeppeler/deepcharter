@@ -32,13 +32,13 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for a level whose dimension type is given inline, as a data pack or another mod can add one (#1824):
  * the type has no registry key, so it is outside the chain. {@code deepcharter:inline_type} in the test preset is one.
- * Its rows 0 to 63 would be layer 1's first zone if its height were read as a layer's, so a hand tool slowed or refused
- * there would show the chain read it as a layer.
+ * A band at any of its rows, or a hand tool slowed or refused there, would show the chain read it as a layer.
  */
 public class InlineDimensionTypeTest {
     private static final ResourceKey<Level> INLINE =
             ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("deepcharter", "inline_type"));
     /** The row above the preset's eight rows of stone. */
+    // fixed-pos: the preset gives the inline level eight rows of stone, and the level is in no layer
     private static final int GROUND = 8;
     /** How many ticks of the level, with a player in it, the mod's per-level work must run without a throw. */
     private static final int TICKS = 40;
@@ -60,6 +60,7 @@ public class InlineDimensionTypeTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aLevelWithAnInlineDimensionTypeTicksWithAPlayerInItAndNothingThrows(GameTestHelper helper) {
         ServerLevel level = inline(helper);
+        // level-height: every row of the inline level, which is in no band, and one past each end
         for (int y = level.getMinY() - 1; y <= level.getMaxY() + 1; y++) {
             if (LayerChain.bandAt(level, y).isPresent()
                     || LayerChain.layerAt(level, y).isPresent()) {
@@ -105,6 +106,7 @@ public class InlineDimensionTypeTest {
         player.setGameMode(GameType.SURVIVAL);
         ItemStack drill = new ItemStack(BuiltInRegistries.ITEM.getValue(HandDrill.HAND_DRILL.itemId()));
         BlockState rock = LayerBlocks.GREEN_SHALE.defaultBlockState();
+        // level-height: every row of the inline level, which is in no band
         for (int y = level.getMinY(); y <= level.getMaxY(); y++) {
             BlockPos pos = new BlockPos(41700, y, 41700);
             if (HandDepth.rowsBelowFirstZone(level, y).isPresent() || HandDepth.slowdown(level, pos, rock) != 1.0) {
