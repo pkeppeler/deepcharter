@@ -70,7 +70,7 @@ public final class PodCollisions {
                 PodEntity b = pods.get(j);
                 // Geometry first and the attachments last: most pairs are far apart, and few that meet are crew.
                 if (near(a, b, level)) {
-                    closingSpeed(a, b).filter(speed -> canHurt(a, b)).ifPresent(speed -> hit(a, b, speed));
+                    closingSpeed(a, b).filter(speed -> canHurt(a, b)).ifPresent(speed -> hit(level, a, b, speed));
                 }
             }
         }
@@ -184,7 +184,7 @@ public final class PodCollisions {
         return moved.length() <= velocity.length() + SLACK ? moved : velocity;
     }
 
-    private static void hit(PodEntity a, PodEntity b, double speed) {
+    private static void hit(ServerLevel level, PodEntity a, PodEntity b, double speed) {
         // Read before the hits: a lethal one ejects the crew, and the owner is the same for both.
         boolean anEmptyPod = !seated(a) || !seated(b);
         Optional<Charter> owner = crew(a, b);
@@ -192,7 +192,7 @@ public final class PodCollisions {
         float lostB = hurt(b, speed);
         boolean wrecked = Wrecks.isWreck(a) || Wrecks.isWreck(b);
         if (Math.max(Math.round(lostA), Math.round(lostB)) >= 1 && (anEmptyPod || wrecked)) {
-            owner.ifPresent(charter -> report(a, lostA, b, lostB, speed, charter));
+            owner.ifPresent(charter -> report(level, a, lostA, b, lostB, speed, charter));
         }
     }
 
@@ -224,7 +224,8 @@ public final class PodCollisions {
      * Tells the charter's online members what a collision did when no seated pilot heard it all: an empty pod was hit,
      * or a pod was wrecked, so its owners learn the cause from more than the wreck report.
      */
-    private static void report(PodEntity a, float lostA, PodEntity b, float lostB, double speed, Charter charter) {
+    private static void report(
+            ServerLevel level, PodEntity a, float lostA, PodEntity b, float lostB, double speed, Charter charter) {
         Component message = Component.translatable(
                 "deepcharter.pod.collision.report",
                 perSecond(speed),
@@ -232,9 +233,6 @@ public final class PodCollisions {
                 outcome(a, lostA),
                 PodTowing.nameOf(b),
                 outcome(b, lostB));
-        if (!(a.level() instanceof ServerLevel level)) {
-            return;
-        }
         var players = level.getServer().getPlayerList();
         for (UUID member : charter.roster()) {
             ServerPlayer player = players.getPlayer(member);
