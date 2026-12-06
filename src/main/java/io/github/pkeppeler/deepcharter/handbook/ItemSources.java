@@ -68,7 +68,7 @@ public final class ItemSources {
         return of(read(server.getResourceManager()));
     }
 
-    /** The loot tables of ours that were read, by id: every one the server loaded, unless a file could not be opened. */
+    /** The loot tables of ours that were read, by id: every one the server loaded, unless a file could not be read. */
     // test-seam: the test checks no shipped table was dropped
     public static Set<Identifier> tablesRead(MinecraftServer server) {
         return read(server.getResourceManager()).keySet();

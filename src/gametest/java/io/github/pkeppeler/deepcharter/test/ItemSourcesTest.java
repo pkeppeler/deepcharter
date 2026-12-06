@@ -79,8 +79,8 @@ public class ItemSourcesTest {
     }
 
     /**
-     * Salvage cloth, which no recipe makes, is found in salvage crates, among all its places (the payload sends only the
-     * first few), and is sent with places.
+     * Salvage cloth, which no recipe makes, is found in salvage crates, among all its places (the payload sends only
+     * the first few), and is sent with places.
      */
     @GameTest
     public void salvageClothIsFoundInSalvageCrates(GameTestHelper helper) {

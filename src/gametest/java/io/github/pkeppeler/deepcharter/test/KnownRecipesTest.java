@@ -339,8 +339,8 @@ public class KnownRecipesTest {
     }
 
     /**
-     * #1984: the payload refuses sources the server never builds, by its constructor and so by its decoder: an item with
-     * no places or too many, an item a recipe makes sent with places, and more items than the codec allows.
+     * #1984: the payload refuses sources the server never builds, by its constructor and so by its decoder: an item
+     * with no places or too many, an item a recipe makes sent with places, and more items than the codec allows.
      */
     @GameTest
     public void thePayloadRefusesSourcesTheServerNeverSends(GameTestHelper helper) {
