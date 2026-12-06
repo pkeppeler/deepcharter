@@ -35,7 +35,9 @@ Seconds on the runners of this change's CI runs (2026-11-27, with other PRs' run
 | --- | --- | --- | --- | --- |
 | compile | 1 | | 168 (140 of it Gradle, 7 the upload) | 218 |
 | build-shard | 16 | 100 | 129 to 215 | 280 |
-| build-checks | 1 | | 182 | 237 |
+| build-checks | 1 | | 182 (2026-12-06, #2020: 129 to 311, cancelled at the limit once) | 237 |
+| build-checks since #2020 (ADR 0176) | 1 | 97 s of tasks at 360k lines of Java, 81 s overhead | not yet measured on CI | (81 + 97) * 1.3 = 231 by the budget |
+| build-health since #2020 (ADR 0176) | 1 | 62 s of tasks at 360k lines of Java, 81 s overhead | not yet measured on CI | (81 + 62) * 1.3 = 186 by the budget |
 | tool-tests-part | 7 | 100 | 76 to 125 | 163 |
 | tool-tests-gates | 3 | | 84, 162 and 177 | 230 |
 | client-compile | 1 | | 136 to 145 | 189 |

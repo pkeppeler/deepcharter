@@ -264,7 +264,7 @@ jobs:
 
   # buildHealth (the dependency-analysis plugin, part of check) apart from build-checks (#2020, ADR 0176): it reads the bytecode of every
   # source set, and with the gametest checkstyle beside it the one job ran to the five-minute limit. Selected and skipped as build-checks
-  # is; it only reads the Gradle cache, which build-checks saves.
+  # is. Its Gradle cache is read-only: it runs beside build-checks, so it reads main's seed or the compile job's save, never this run's.
   health:
     name: build-health
     needs: [setup, plan, compile]
