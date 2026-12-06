@@ -43,8 +43,8 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "m2-hangar-parts" for #1944 and #1941: the hangar console's Mole row with no Mole and no parts
  * held, then with a rotor hub in the pack, a part's tip, its recipe on the recipe console and the way back; the
  * founding Mole's repair screen with the same part held, also at the smallest GUI; and a rescue tug sinking back into
- * the hangar bay, with the action bar's line the tick it comes in, then docked. The first stills of each part use only what main
- * has, so the scenario's first version recorded the before stills on main.
+ * the hangar bay, with the action bar's line the tick it comes in, then docked. The first stills of each part use
+ * only what main has, so the scenario's first version recorded the before stills on main.
  */
 public class HangarPartsScenario extends EvidenceScenario {
     /** Blocks over the bay's floor the tug hovers at before it sinks: out of the bay, so it counts as launched. */
