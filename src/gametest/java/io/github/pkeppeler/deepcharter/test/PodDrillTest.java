@@ -703,8 +703,7 @@ public class PodDrillTest {
         for (int dy = 1; dy <= SCRAP_SLABS; dy++) {
             for (int dx = -1; dx <= 0; dx++) {
                 for (int dz = -1; dz <= 0; dz++) {
-                    level.setBlock(
-                            new BlockPos(x + dx, floor - dy, Z + dz), BuriedScrap.BLOCK.defaultBlockState(), 3);
+                    level.setBlock(new BlockPos(x + dx, floor - dy, Z + dz), BuriedScrap.BLOCK.defaultBlockState(), 3);
                 }
             }
         }

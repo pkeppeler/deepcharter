@@ -341,8 +341,7 @@ public final class PodDrill {
                 pod.cargo().logDiscardedOre(pod);
                 return;
             }
-            @Nullable ServerPlayer pilot =
-                    pod.getControllingPassenger() instanceof ServerPlayer player ? player : null;
+            @Nullable ServerPlayer pilot = pod.getControllingPassenger() instanceof ServerPlayer player ? player : null;
             boolean kept = false;
             for (ItemStack drop : Block.getDrops(state, level, pos, null)) {
                 ItemStack lost = pod.cargo().tryAddScrap(pod, drop);

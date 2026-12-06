@@ -548,7 +548,10 @@ public class HandBreakTest {
         expectHint(helper, "hint.deepcharter.too_hard_by_hand", hintOf(stone, two, 2, viewer), "layer 2, netherite");
         BlockState scrap = BuriedScrap.BLOCK.defaultBlockState();
         expectHint(
-                helper, "hint.deepcharter.buried_scrap_pod_drill", hintOf(scrap, one, 1, viewer), "buried scrap, netherite");
+                helper,
+                "hint.deepcharter.buried_scrap_pod_drill",
+                hintOf(scrap, one, 1, viewer),
+                "buried scrap, netherite");
         hold(viewer, drill(HandDrill.HAND_DRILL));
         expectHint(helper, "(none)", hintOf(stone, two, 2, viewer), "layer 2, hand drill");
         expectHint(helper, "hint.deepcharter.beyond_drill", hintOf(stone, three, 3, viewer), "layer 3, hand drill");

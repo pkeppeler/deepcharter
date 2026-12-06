@@ -315,7 +315,9 @@ final class TextureTestWorld {
     /** The host sheet's room, in layer 1's top zone, 30 blocks south of the last scrap wall. */
     private static BlockPos hostSheetRoom(LayerChain.Band band) {
         return new BlockPos(
-                2600, band.minY() + band.height() * SCRAP_ZONE_SIXTHS.getFirst() / 6, 2720 + 30 * SCRAP_ZONE_SIXTHS.size());
+                2600,
+                band.minY() + band.height() * SCRAP_ZONE_SIXTHS.getFirst() / 6,
+                2720 + 30 * SCRAP_ZONE_SIXTHS.size());
     }
 
     /**
