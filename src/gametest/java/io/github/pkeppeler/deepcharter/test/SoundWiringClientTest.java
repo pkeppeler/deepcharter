@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OggHeader;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
@@ -36,7 +37,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -286,7 +286,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                         .getResource(file)
                         .map(resource -> {
                             try (InputStream stream = resource.open()) {
-                                return oggChannels(stream.readNBytes(256));
+                                return OggHeader.channels(stream.readNBytes(256));
                             } catch (IOException e) {
                                 throw new UncheckedIOException(e);
                             }
@@ -302,18 +302,6 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     problems.isEmpty(),
                     "another player's pod loops must fade within " + POD_RANGE + " blocks: " + problems);
         });
-    }
-
-    /** The channel count in an OGG Vorbis file's identification header, or -1 when it has none. */
-    private static int oggChannels(byte[] head) {
-        byte[] magic = {1, 'v', 'o', 'r', 'b', 'i', 's'};
-        for (int i = 0; i + magic.length + 5 <= head.length; i++) {
-            if (Arrays.equals(head, i, i + magic.length, magic, 0, magic.length)) {
-                // The packet type and "vorbis" (7 bytes), the version (4), then the channel count (1).
-                return head[i + magic.length + 4] & 0xff;
-            }
-        }
-        return -1;
     }
 
     /** Bursts of movement with rests between them keep one drive loop: every burst is a real move, a rest is a few ticks. */

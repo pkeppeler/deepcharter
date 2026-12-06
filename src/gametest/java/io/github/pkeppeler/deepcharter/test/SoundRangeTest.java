@@ -14,13 +14,13 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OggHeader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -252,21 +252,16 @@ public class SoundRangeTest {
         });
     }
 
-    /** The channel count in an OGG Vorbis file's identification header. */
     private static int oggChannels(GameTestHelper helper, String resource) throws IOException {
         try (InputStream stream = SoundRangeTest.class.getResourceAsStream(resource)) {
             if (stream == null) {
                 throw failure(helper, "%s is not on the classpath", resource);
             }
-            byte[] head = stream.readNBytes(256);
-            byte[] magic = {1, 'v', 'o', 'r', 'b', 'i', 's'};
-            for (int i = 0; i + magic.length + 5 <= head.length; i++) {
-                if (Arrays.equals(head, i, i + magic.length, magic, 0, magic.length)) {
-                    // The packet type and "vorbis" (7 bytes), the version (4), then the channel count (1).
-                    return head[i + magic.length + 4] & 0xff;
-                }
+            int channels = OggHeader.channels(stream.readNBytes(256));
+            if (channels < 0) {
+                throw failure(helper, "%s has no Vorbis identification header", resource);
             }
-            throw failure(helper, "%s has no Vorbis identification header", resource);
+            return channels;
         }
     }
 

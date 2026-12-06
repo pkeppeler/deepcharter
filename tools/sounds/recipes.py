@@ -382,9 +382,8 @@ def terminal_online():
 
 
 def terminal_hum():
-    """A terminal waiting: a low cabinet hum with soft harmonics over a dark room tone, swelling a little and never still (#1943). The
-    old hum sat on 800 Hz and its harmonics with a whine near 8 kHz, which playtesters found uncomfortable; this one keeps nothing
-    loud above 1 kHz."""
+    """A terminal waiting: a low cabinet hum with soft harmonics over a dark room tone, swelling a little and never still, with
+    nothing loud above 1 kHz (#1943)."""
     length = 8.0
 
     def voice(count, side):

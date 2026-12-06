@@ -53,10 +53,10 @@ import net.minecraft.world.phys.Vec3;
 public class MachineAndChapterStingsTest {
     private static final int DRAIN_TICKS = 3;
     private static final int POLL_BUDGET_TICKS = 400;
-    private static final Identifier POWER_ON = id("terminal.power_on");
     /** The far player of #1946's acceptance test. */
     private static final double FARAWAY_BLOCKS = 100;
 
+    private static final Identifier POWER_ON = id("terminal.power_on");
     private static final Identifier ONLINE = id("terminal.online");
     private static final Identifier PHRASE = id("hymn.chapter");
     private static final Identifier SAMPLE_CHAPTER = id("sample");
