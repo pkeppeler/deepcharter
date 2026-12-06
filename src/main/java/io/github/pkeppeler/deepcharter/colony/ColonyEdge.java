@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import java.util.Arrays;
 import java.util.function.IntBinaryOperator;
+import net.minecraft.core.Direction;
 
 /**
  * The shape of the ground around the colony's pad: where the flat pad meets the land, the ground is graded from the pad's level up
@@ -32,6 +33,17 @@ public final class ColonyEdge {
 
     /** The four margins: west is -X, north is -Z. */
     public record Margins(Side west, Side east, Side north, Side south) {
+        /** The margin on the side the pad's edge faces {@code out}. */
+        public Side of(Direction out) {
+            return switch (out) {
+                case WEST -> west;
+                case EAST -> east;
+                case NORTH -> north;
+                case SOUTH -> south;
+                case UP, DOWN -> throw new IllegalArgumentException("a pad has no margin " + out);
+            };
+        }
+
         /** Columns from the west rim to the east rim, the pad's included. */
         public int sizeX() {
             return west.width() + ColonyTuning.DEFAULT.padSize() + east.width();

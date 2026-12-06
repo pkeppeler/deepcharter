@@ -220,7 +220,7 @@ check "on GitHub Actions: the probe asks the mirror too" \
 check "on GitHub Actions, no artifact named: the probe asks a known-good URL on the mirror too" "yes" \
   "$(ACTIONS=true run 'http ok' >/dev/null; grep -qxF "$mirror/junit/junit/4.13.2/junit-4.13.2.pom" "$work/curl" && echo yes || echo no)"
 # The mirror's URL is written in three places; they must agree.
-for f in "$tools/../gradle/$init_script" "$tools/../build.gradle.kts"; do
+for f in "$tools/../gradle/$init_script" "$tools/../gradle/repository-allow-list.gradle.kts"; do
   expect_line "$(basename "$f") names the same mirror URL" "\"$mirror/\"" "$f"
 done
 expect_line "ci-gradle-resolve.sh names the same mirror URL" "mirror=$mirror" "$tools/ci-gradle-resolve.sh"
