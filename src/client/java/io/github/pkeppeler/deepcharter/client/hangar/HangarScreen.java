@@ -42,10 +42,10 @@ import net.minecraft.world.item.Item;
  * stands, and with no Mole yet the parts that assemble one follow it, each marked when held and linked to its recipe.
  * The server's answer to an action is a new view, which this screen takes in place.
  *
- * <p>When an online crewmate holds no Mole place, a switch above the status names who Assemble builds for (#1951), as
- * vanilla's option buttons cycle: the player first, then each such crewmate. It starts on the player while they have no
- * Mole, else on the first crewmate. It reads {@code ASSEMBLE FOR: <NAME>}, so the screen says whose Mole the press makes
- * before it is pressed.
+ * <p>When an online crewmate holds no Mole place, a switch names whom Assemble builds for (#1951), cycling as
+ * vanilla's option buttons do: the player first, then each such crewmate. It starts on the player while they have no
+ * Mole, else on the first crewmate. It reads {@code ASSEMBLE FOR: <NAME>}, so the screen says whose Mole the press
+ * makes before it is pressed.
  */
 public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;

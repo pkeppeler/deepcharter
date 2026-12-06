@@ -208,8 +208,8 @@ public final class HangarTerminal {
     }
 
     /**
-     * Assembles a Mole from the four {@link HangarParts} in the presser's pack, with no fee. It stands in a free place in
-     * the bay, registered to the presser's charter, and holds a place until it is scrapped or written off
+     * Assembles a Mole from the four {@link HangarParts} in the presser's pack, with no fee. It stands in a free place
+     * in the bay, registered to the presser's charter, and holds a place until it is scrapped or written off
      * ({@link HangarData.Slot}): the presser's own, or with {@link #FOR_KEY} that of an online crewmate on the same
      * roster who holds none (#1951). One Mole a player stays the rule; a crewmate only fills a free place for another.
      */
