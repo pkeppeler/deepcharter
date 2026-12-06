@@ -320,11 +320,11 @@ public class CampaignContentTest {
         BoundingBox box = site.bounds();
         for (BlockPos pos :
                 BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            BlockState lamp = level.getBlockState(pos);
-            if (lamp.is(LayerBlocks.WRECK_LAMP) && lamp.getValue(TextureProperties.ACTIVE)) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(LayerBlocks.WRECK_LAMP) && state.getValue(TextureProperties.ACTIVE)) {
                 lanterns++;
             }
-            if (level.getBlockState(pos).is(PhonographRegistry.WRECK_PHONOGRAPH)) {
+            if (state.is(PhonographRegistry.WRECK_PHONOGRAPH)) {
                 phonographs++;
             }
         }

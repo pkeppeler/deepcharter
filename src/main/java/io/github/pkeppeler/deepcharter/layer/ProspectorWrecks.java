@@ -120,7 +120,7 @@ final class ProspectorWrecks {
      * {@link #HEIGHT} over the pod to {@link #EDGE_ROOF} at the rim, with a ragged rim and roof, and the chimney the
      * pod came down.
      */
-    static int roofAt(StructurePlan p, int u, int v) {
+    private static int roofAt(StructurePlan p, int u, int v) {
         double reach = sq(u / (HALF_U + 0.5)) + sq(v / (HALF_V + 0.5));
         if (reach > 1 || (reach > 0.8 && p.roll(u, -1, v, 0.35))) {
             return -1;
@@ -292,8 +292,7 @@ final class ProspectorWrecks {
      */
     private static boolean reserved(int u, int v) {
         int side = Math.abs(v);
-        return (Math.abs(u) <= 3 && side <= 3)
-                || (u <= 0 && side <= 3)
+        return (u <= 3 && side <= 3)
                 || (u >= 4 && u <= 8 && side <= 4)
                 || (u >= -8 && u <= 0 && v >= 3 && v <= 7)
                 || (u >= -7 && u <= 4 && v >= -8 && v <= -4)
