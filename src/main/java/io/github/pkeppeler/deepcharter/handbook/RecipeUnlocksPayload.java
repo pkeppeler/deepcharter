@@ -22,8 +22,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Clientbound (#1955, ADR 0070's amendment): for each item a recipe makes, up to {@link #MAX_UNLOCKERS} obtainable
- * ingredients whose carrying teaches one of its recipes, so the catalogue can name what unlocks a recipe it cannot show.
- * An empty list means only carrying the item itself teaches it; an item not listed is made by no recipe.
+ * ingredients whose carrying teaches one of its recipes, so the catalogue can name what unlocks a recipe it cannot
+ * show. An empty list means only carrying the item itself teaches it; an item not listed is made by no recipe.
  */
 public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers) implements CustomPacketPayload {
     /** The most unlockers sent for one item: enough to choose one the player can follow, few enough to stay small. */
