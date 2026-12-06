@@ -300,7 +300,7 @@ public class LamplessFigure extends PathfinderMob {
 
     private void wander() {
         Vec3 ahead = position().add(heading.getStepX() * LOOK_AHEAD, 0, heading.getStepZ() * LOOK_AHEAD);
-        if (horizontalCollision || (level() instanceof ServerLevel level && TowerLight.lit(level, ahead))) {
+        if (horizontalCollision || (level() instanceof ServerLevel level && DrawSources.inTowerLight(level, ahead))) {
             heading = heading.getOpposite();
             ahead = position().add(heading.getStepX() * LOOK_AHEAD, 0, heading.getStepZ() * LOOK_AHEAD);
         }

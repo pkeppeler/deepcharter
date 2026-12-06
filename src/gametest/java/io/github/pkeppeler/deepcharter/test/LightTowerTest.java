@@ -34,23 +34,18 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -99,23 +94,6 @@ public class LightTowerTest {
 
     private static int roomX(int index) {
         return FIRST_X + index * STEP_X;
-    }
-
-    /**
-     * The shipped tuning with a burn {@code secondsPerLitre} long: what a test that waits for the tank to run dry runs
-     * on.
-     */
-    private static LightTowerTuning withBurn(float secondsPerLitre) {
-        return new LightTowerTuning(
-                TUNING.radius(),
-                TUNING.latticeSpacing(),
-                TUNING.glowLevel(),
-                TUNING.surveyPointsPerTick(),
-                TUNING.glowRemovalsPerTick(),
-                TUNING.tankLitres(),
-                secondsPerLitre,
-                TUNING.lowWarningSeconds(),
-                TUNING.tellBlocks());
     }
 
     /** Places the tower and feeds it one coal by the person's hand; fails the test if either is refused. */
@@ -207,9 +185,7 @@ public class LightTowerTest {
                             // A save and a load keep every glow the tower holds, so a tower loaded again can put
                             // them out.
                             List<BlockPos> held = tower.glows();
-                            CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
-                            tower.loadCustomOnly(
-                                    TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                            TowerRoom.reload(level, tower, saved -> {});
                             expect(
                                     helper,
                                     tower.glows().equals(held),
@@ -273,7 +249,7 @@ public class LightTowerTest {
     @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aTowerThatRunsDryGoesDarkAndPutsItsLightOut(GameTestHelper helper) {
         // A coal is 2 litres: at 6 seconds a litre it burns 240 ticks, long enough to spread, short enough to wait out.
-        LightTowerTuning shortBurn = withBurn(6f);
+        LightTowerTuning shortBurn = TowerRoom.withBurn(6f);
         boolean[] sawGlows = {false};
         FarChunks.Deadline deadline = FarChunks.deadline();
         TowerRoom.start(
@@ -418,10 +394,8 @@ public class LightTowerTest {
                             TUNING.minutesOf(TUNING.tankLitres()));
                     // The chunk unloads for five minutes: the tower, loaded again, burns the litre it missed.
                     ServerLevel level = room.level();
-                    CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
-                    saved.putLong("burned_to", level.getGameTime() - MISSED_TICKS);
-                    tower.loadCustomOnly(
-                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                    TowerRoom.reload(
+                            level, tower, saved -> saved.putLong("burned_to", level.getGameTime() - MISSED_TICKS));
                     missed[0] = tower.litres();
                 });
     }
@@ -649,10 +623,8 @@ public class LightTowerTest {
                         throw failure(helper, "placing the tower left no tower");
                     }
                     ServerLevel level = room.level();
-                    CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
-                    saved.putLong("burned_to", level.getGameTime() - 10 * MISSED_TICKS);
-                    tower.loadCustomOnly(
-                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                    TowerRoom.reload(
+                            level, tower, saved -> saved.putLong("burned_to", level.getGameTime() - 10 * MISSED_TICKS));
                     expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "no coal went in");
                 },
                 room -> {
@@ -678,7 +650,7 @@ public class LightTowerTest {
      */
     @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aTowerGoingDarkLeavesTheGlowsAnotherTowerCovers(GameTestHelper helper) {
-        LightTowerTuning shortBurn = withBurn(6f);
+        LightTowerTuning shortBurn = TowerRoom.withBurn(6f);
         List<BlockPos> covered = new ArrayList<>();
         int[] phase = {0};
         TowerRoom.start(
@@ -694,19 +666,11 @@ public class LightTowerTest {
                     expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
                     ServerLevel level = room.level();
                     BlockPos second = room.cell(SECOND_TOWER_DX, 0, 0);
-                    BlockState lower = LightTowerRegistry.LIGHT_TOWER.defaultBlockState();
-                    level.setBlock(second, lower, Block.UPDATE_ALL);
-                    level.setBlock(
-                            second.above(),
-                            lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
-                            Block.UPDATE_ALL);
-                    if (!(level.getBlockEntity(second) instanceof LightTowerBlockEntity other)) {
+                    LightTowerBlockEntity other = TowerRoom.stand(level, second);
+                    if (other == null) {
                         throw failure(helper, "no tower B stood at %s", second.toShortString());
                     }
-                    CompoundTag saved = other.saveCustomOnly(level.registryAccess());
-                    saved.putFloat("litres", TUNING.tankLitres());
-                    other.loadCustomOnly(
-                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                    TowerRoom.reload(level, other, saved -> saved.putFloat("litres", TUNING.tankLitres()));
                 },
                 room -> {
                     LightTowerBlockEntity first = room.tower();
@@ -815,18 +779,11 @@ public class LightTowerTest {
 
     /** Stands a tower at {@code footing} with a full tank, by the blocks alone, and returns the tick it was lit. */
     private static long light(GameTestHelper helper, ServerLevel level, BlockPos footing) {
-        BlockState lower = LightTowerRegistry.LIGHT_TOWER.defaultBlockState();
-        level.setBlock(footing, lower, Block.UPDATE_ALL);
-        level.setBlock(
-                footing.above(),
-                lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
-                Block.UPDATE_ALL);
-        if (!(level.getBlockEntity(footing) instanceof LightTowerBlockEntity tower)) {
+        LightTowerBlockEntity tower = TowerRoom.stand(level, footing);
+        if (tower == null) {
             throw failure(helper, "no tower stood at %s", footing.toShortString());
         }
-        CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
-        saved.putFloat("litres", TUNING.tankLitres());
-        tower.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+        TowerRoom.reload(level, tower, saved -> saved.putFloat("litres", TUNING.tankLitres()));
         return helper.getTick();
     }
 

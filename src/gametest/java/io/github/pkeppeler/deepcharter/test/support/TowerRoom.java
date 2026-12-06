@@ -2,18 +2,26 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerBlockEntity;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -95,7 +103,7 @@ public final class TowerRoom {
     }
 
     /** Where the person stands: three blocks south of the tower. */
-    public Vec3 standingSpot() {
+    private Vec3 standingSpot() {
         return new Vec3(x + 0.5, FLOOR, Z + 3.5);
     }
 
@@ -131,6 +139,39 @@ public final class TowerRoom {
     /** The tower standing at the middle, or null when there is none. */
     public @Nullable LightTowerBlockEntity tower() {
         return level.getBlockEntity(cell(0, 0, 0)) instanceof LightTowerBlockEntity tower ? tower : null;
+    }
+
+    /** Stands a two-high tower at {@code footing} by the blocks alone, and returns it, or null when none stands. */
+    public static @Nullable LightTowerBlockEntity stand(ServerLevel level, BlockPos footing) {
+        BlockState lower = LightTowerRegistry.LIGHT_TOWER.defaultBlockState();
+        level.setBlock(footing, lower, Block.UPDATE_ALL);
+        level.setBlock(
+                footing.above(),
+                lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
+                Block.UPDATE_ALL);
+        return level.getBlockEntity(footing) instanceof LightTowerBlockEntity tower ? tower : null;
+    }
+
+    /** Loads {@code tower} again from what it saved, as {@code edit} changed it: a chunk that unloaded and came back. */
+    public static void reload(ServerLevel level, LightTowerBlockEntity tower, Consumer<CompoundTag> edit) {
+        CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
+        edit.accept(saved);
+        tower.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+    }
+
+    /** The shipped tuning with a burn {@code secondsPerLitre} long. */
+    public static LightTowerTuning withBurn(float secondsPerLitre) {
+        LightTowerTuning shipped = LightTowerTuning.DEFAULT;
+        return new LightTowerTuning(
+                shipped.radius(),
+                shipped.latticeSpacing(),
+                shipped.glowLevel(),
+                shipped.surveyPointsPerTick(),
+                shipped.glowRemovalsPerTick(),
+                shipped.tankLitres(),
+                secondsPerLitre,
+                shipped.lowWarningSeconds(),
+                shipped.tellBlocks());
     }
 
     /** The glow blocks in the room, counted over the whole room. */

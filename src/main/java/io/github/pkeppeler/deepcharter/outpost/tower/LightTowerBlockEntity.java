@@ -89,7 +89,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
     }
 
     /** The cell of the lamp, over the footing: the centre of the light. */
-    public BlockPos lamp() {
+    private BlockPos lamp() {
         return getBlockPos().above();
     }
 

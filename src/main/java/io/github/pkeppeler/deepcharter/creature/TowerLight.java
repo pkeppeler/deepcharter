@@ -49,9 +49,4 @@ public final class TowerLight {
         Vec3 out = centre.add(heading.scale(light.radius() + CLEAR_BLOCKS));
         return new Vec3(out.x, at.y, out.z);
     }
-
-    /** Whether {@code ahead} is in a burning tower's light: a creature that walks the dark turns before it. */
-    public static boolean lit(ServerLevel level, Vec3 ahead) {
-        return DrawSources.inTowerLight(level, ahead);
-    }
 }

@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerBlockEntity;
-import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.outpost.tower.TowerLattice;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -12,25 +11,19 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TowerRoom;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -155,13 +148,7 @@ public class LightTowerScenario extends EvidenceScenario {
             camera.setNoGravity(true);
             camera.setPermanentlyInvulnerable(true);
             ServerLevel level = RetainedChamber.layer(server);
-            BlockPos footing = towerFooting();
-            BlockState lower = LightTowerRegistry.LIGHT_TOWER.defaultBlockState();
-            level.setBlock(footing, lower, Block.UPDATE_ALL);
-            level.setBlock(
-                    footing.above(),
-                    lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
-                    Block.UPDATE_ALL);
+            TowerRoom.stand(level, towerFooting());
         });
     }
 
@@ -358,20 +345,11 @@ public class LightTowerScenario extends EvidenceScenario {
         chamber.serverDo(server -> {
             ServerLevel level = RetainedChamber.layer(server);
             LightTowerBlockEntity tower = tower(level);
-            tower.useTuning(new LightTowerTuning(
-                    TUNING.radius(),
-                    TUNING.latticeSpacing(),
-                    TUNING.glowLevel(),
-                    TUNING.surveyPointsPerTick(),
-                    TUNING.glowRemovalsPerTick(),
-                    TUNING.tankLitres(),
-                    FAST_SECONDS_PER_LITRE,
-                    TUNING.lowWarningSeconds(),
-                    TUNING.tellBlocks()));
-            CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
-            saved.putFloat("litres", LAST_LITRES);
-            saved.putBoolean("warned", false);
-            tower.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+            tower.useTuning(TowerRoom.withBurn(FAST_SECONDS_PER_LITRE));
+            TowerRoom.reload(level, tower, saved -> {
+                saved.putFloat("litres", LAST_LITRES);
+                saved.putBoolean("warned", false);
+            });
         });
         ClientChecks.withHudShown(context, () -> {
             context.waitTicks(LINE_TICKS); // tick-wait: the warning reaches the client

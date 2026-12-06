@@ -41,14 +41,9 @@ public final class DrawSources {
     private record Decoy(Vec3 pos, double pull, long until) {}
 
     /**
-     * A burning light tower: its block at {@code pos}, and the sphere of {@code radius} round {@code centre} that it
-     * lights.
+     * A burning light tower: its block at {@code pos}, and the sphere of light it holds.
      */
-    private record Tower(BlockPos pos, Block block, Vec3 centre, double radius) {
-        boolean covers(Vec3 at) {
-            return centre.distanceToSqr(at) <= radius * radius;
-        }
-    }
+    private record Tower(BlockPos pos, Block block, Light light) {}
 
     private static final Map<ResourceKey<Level>, List<Flare>> FLARES = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Decoy>> DECOYS = new HashMap<>();
@@ -73,7 +68,7 @@ public final class DrawSources {
      */
     public static void lightTower(ServerLevel level, BlockPos pos, Block block, Vec3 centre, double radius) {
         TOWERS.computeIfAbsent(level.dimension(), key -> new HashMap<>())
-                .put(pos.immutable(), new Tower(pos.immutable(), block, centre, radius));
+                .put(pos.immutable(), new Tower(pos.immutable(), block, new Light(centre, radius)));
     }
 
     /** The tower at {@code pos} has gone dark, or is gone. */
@@ -101,15 +96,15 @@ public final class DrawSources {
         LoadedBlocks blocks = new LoadedBlocks(level);
         Tower nearest = null;
         for (Tower tower : towers.values()) {
-            if (tower.covers(at)
+            if (tower.light().covers(at)
                     && blocks.getBlockState(tower.pos()).is(tower.block())
                     && (nearest == null
-                            || tower.centre().distanceToSqr(at)
-                                    < nearest.centre().distanceToSqr(at))) {
+                            || tower.light().centre().distanceToSqr(at)
+                                    < nearest.light().centre().distanceToSqr(at))) {
                 nearest = tower;
             }
         }
-        return nearest == null ? Optional.empty() : Optional.of(new Light(nearest.centre(), nearest.radius()));
+        return nearest == null ? Optional.empty() : Optional.of(nearest.light());
     }
 
     /**
@@ -124,12 +119,16 @@ public final class DrawSources {
         LoadedBlocks blocks = new LoadedBlocks(level);
         return towers.values().stream()
                 .anyMatch(tower -> !tower.pos().equals(self)
-                        && tower.covers(at)
+                        && tower.light().covers(at)
                         && blocks.getBlockState(tower.pos()).is(tower.block()));
     }
 
     /** A tower's light: the sphere of {@code radius} blocks round its lamp at {@code centre}. */
-    public record Light(Vec3 centre, double radius) {}
+    public record Light(Vec3 centre, double radius) {
+        boolean covers(Vec3 at) {
+            return centre.distanceToSqr(at) <= radius * radius;
+        }
+    }
 
     /**
      * A flare, the block {@code block}, that burns at {@code pos} until game time {@code untilTick}, keeping the dark off within {@code radius} blocks for as

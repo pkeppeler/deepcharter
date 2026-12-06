@@ -103,7 +103,7 @@ public final class LightTowerBlock extends BaseEntityBlock {
     }
 
     /** {@code pos}, or the block under it when it is the lamp of a tower: where the block entity is. */
-    public static BlockPos lowerHalf(BlockGetter level, BlockPos pos) {
+    private static BlockPos lowerHalf(BlockGetter level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return state.getBlock() instanceof LightTowerBlock && state.getValue(HALF) == DoubleBlockHalf.UPPER
                 ? pos.below()
