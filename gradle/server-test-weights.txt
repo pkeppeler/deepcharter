@@ -137,6 +137,9 @@ PodAttachmentTest 4
 PodBraceTest 4
 PodCargoFuelTest 5
 PodChunkLoadTest 1
+# PodCollisionTest: not yet measured in CI (#1660). Seven default-environment tests in one batch, each under 3 s of game
+# time, about 1 s together in a local run; refresh from CI.
+PodCollisionTest 1
 PodComponentsTest 5
 PodDrillTest 23
 PodDriveStepTest 1

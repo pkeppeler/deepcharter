@@ -55,6 +55,7 @@ deepcharter.ore.company_rock_cutter_hot
 deepcharter.ore.company_rock_refused
 deepcharter.ore.gas_blast  180
 deepcharter.ore.scrap_lost_hold_full  @item.deepcharter.scrap_copper
+deepcharter.pod.collision  180
 deepcharter.pod.hard_landing  180
 
 # Pod
