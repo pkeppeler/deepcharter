@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
@@ -35,6 +36,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -77,6 +80,7 @@ public class LootTableDropsTest {
             Map.entry("hardpan", "hardpan"),
             Map.entry("black_shale", "black_shale"),
             Map.entry("lunch_pail", "lunch_pail"),
+            Map.entry("light_tower", "light_tower"),
             Map.entry("prayer_card", "prayer_card"),
             Map.entry("green_shale", "green_shale"),
             Map.entry("green_shale_rubble", "green_shale_rubble"),
@@ -152,6 +156,25 @@ public class LootTableDropsTest {
                 }
             }
         });
+        helper.succeed();
+    }
+
+    /**
+     * #1614: the light tower drops from its footing (the default state, rolled above) and never from its lamp, so one
+     * tower is one item.
+     */
+    @GameTest
+    public void aLightTowerDropsNothingFromItsLamp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockState lamp = LightTowerRegistry.LIGHT_TOWER
+                .defaultBlockState()
+                .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER);
+        for (long seed = 1; seed <= SEEDS; seed++) {
+            List<ItemStack> drops = rollState(level, "light_tower", lamp, seed);
+            if (!drops.isEmpty()) {
+                throw helper.assertionException("a light tower's lamp dropped %s on seed %d", names(drops), seed);
+            }
+        }
         helper.succeed();
     }
 
@@ -712,6 +735,20 @@ public class LootTableDropsTest {
         if (blastRadius != null) {
             builder.withParameter(LootContextParams.EXPLOSION_RADIUS, blastRadius);
         }
+        return table.getRandomItems(builder.create(LootContextParamSets.BLOCK), seed).stream()
+                .filter(stack -> !stack.isEmpty())
+                .toList();
+    }
+
+    private static List<ItemStack> rollState(ServerLevel level, String path, BlockState state, long seed) {
+        var block = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
+        LootTable table = level.getServer()
+                .reloadableRegistries()
+                .getLootTable(block.getLootTable().orElseThrow());
+        LootParams.Builder builder = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .withParameter(LootContextParams.BLOCK_STATE, state)
+                .withParameter(LootContextParams.TOOL, ItemStack.EMPTY);
         return table.getRandomItems(builder.create(LootContextParamSets.BLOCK), seed).stream()
                 .filter(stack -> !stack.isEmpty())
                 .toList();

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "deepcharter:blocks/light_tower",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "deepcharter:light_tower",
+            "state": {
+              "half": "lower"
+            }
+          },
+          "name": "deepcharter:light_tower"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerReadout;
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
+
 /**
- * Server entry point for the outpost feature, called from DeepCharter. Issues: #320.
+ * Server entry point for the outpost feature, called from DeepCharter. Issues: #320, #1614 (the light tower).
  * Each part of the feature registers itself from here, one line per part.
  */
 public final class OutpostInit {
@@ -12,5 +15,7 @@ public final class OutpostInit {
         OutpostSettling.init();
         IncidentReports.init();
         OutpostRiskNotices.init();
+        LightTowerRegistry.register();
+        LightTowerReadout.init();
     }
 }
