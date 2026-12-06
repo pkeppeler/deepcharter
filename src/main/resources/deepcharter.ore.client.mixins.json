@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "io.github.pkeppeler.deepcharter.client.ore.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "EffectsInInventoryLoadMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

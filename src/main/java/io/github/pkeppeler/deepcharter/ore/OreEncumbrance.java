@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import java.util.Locale;
@@ -24,7 +25,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
 
 /**
  * Carried ore slows a player on foot (SPEC section 4), so that the pod is the hauler, and so does the solid fuel in a
- * pack (a {@link CargoWeight}, #1280). Ore in a shulker box or a bundle counts.
+ * pack (a {@link CargoWeight}, #1280). Ore in a shulker box or a bundle counts. A load too light to feel is carried free
+ * ({@link OreTuning#slowdown}, #1952), so the status never shows for a slowdown no one notices.
  * This class is the one source of the slowdown: the Overburdened status ({@link OreRegistry#OVERBURDENED}) and the one-time line on a
  * player's first ore only show it (#853), and are set here from the same number, on the same tick.
  */
@@ -131,9 +133,13 @@ public final class OreEncumbrance {
 
     private static void apply(ServerPlayer player) {
         OreTuning tuning = OreTuning.DEFAULT;
-        float mass = carriedMass(player);
-        double slowdown =
-                Math.min(tuning.maxSlowdown(), (mass + EXTRA_MASS.invoker().of(player)) * tuning.slowdownPerMass());
+        // The slowdown is worked from the tenths the tooltip shows, so its percent is always the one these masses give.
+        OreLoad load = new OreLoad(
+                tenths(carriedMass(player)), tenths(EXTRA_MASS.invoker().of(player)));
+        if (Versioned.readable(player, OreLoad.SHOWN).filter(load::equals).isEmpty()) {
+            player.setAttached(OreLoad.SHOWN, Versioned.of(load));
+        }
+        double slowdown = tuning.slowdown(load.mass());
         AttributeInstance speed = Objects.requireNonNull(
                 player.getAttribute(Attributes.MOVEMENT_SPEED), "a player has no movement speed attribute");
         // Setting a modifier marks the attribute dirty, which sends a packet, even when the value is the same.
@@ -148,14 +154,16 @@ public final class OreEncumbrance {
         }
         // A pod carries its pilot at its own speed, so a rider is not slowed and the status would say otherwise.
         showStatus(player, player.isPassenger() ? 0 : slowdown);
-        if (mass > 0) {
+        // A load too light to slow is carried free, so the line that says it slows waits for one that does.
+        if (slowdown > 0 && load.packTenths() > 0) {
             explainFirstLoad(player);
         }
     }
 
     /**
      * Shows the weight as an endless status whose level is the units of ore carried, one level for each {@code massScale} of mass and no
-     * more than the cap allows. It shows its icon and no swirl particles (the icon says it). It is set only when it differs, because every change is a packet, and it is put back on the next tick
+     * more than the cap allows. It shows its icon and no swirl particles (the icon says it); its tooltip states the mass and the
+     * slowdown from {@link OreLoad#SHOWN}. It is set only when it differs, because every change is a packet, and it is put back on the next tick
      * if milk or a command cleared it.
      */
     private static void showStatus(ServerPlayer player, double slowdown) {
