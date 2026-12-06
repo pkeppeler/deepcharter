@@ -4,6 +4,8 @@ status: accepted
 
 # A road leaves the colony as a seeded, fading strip laid after the grade, and the apron moves off the square
 
+**Amended by [ADR 0153](0153-the-road-holds-the-pads-level-through-a-rise-until-the-ground-meets-it.md)** (#1915): where the ground along the road rises past the pad's level, the road holds the level as a cutting through the rise until the ground meets it past the margin, so a Mole drives out of town without the rotor.
+
 [#1908](https://github.com/pkeppeler/deepcharter/issues/1908) asks for a road that leads out of town into the open and wears away as it goes. On 2026-12-05 the user also asked for a rearranged town: the service apron off the through-route but central, a road of about 100 blocks into town, and an open place to dig the hole down near both. The user picked the West gate of three round 2 layouts (the comment on #1908). This amends [ADR 0039](0039-the-colony-is-placed-from-a-layout-file-and-the-host-has-his-hands-as-a-later-piece.md): the town stays a layout file of structure pieces, and the layout now also names the roads that leave the pad and a dig yard.
 
 ## Decision

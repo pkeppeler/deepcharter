@@ -22,6 +22,11 @@ package io.github.pkeppeler.deepcharter.colony;
  * @param phonographChance the chance, at each check at night with nobody near, that it does; it starts at most once a night
  * @param phonographNightHalfWidth a night is the stretch of the sky timeline this many ticks either side of its darkest point
  * @param phonographQuietRadius it never starts by itself with a player within this many blocks of it (the whole Lamp and Pick)
+ * @param roadCutLength a road holds the pad's level through a rise ({@link ColonyRoadCut}) only where the ground
+ *     meets it within this many blocks of the pad
+ * @param roadCutDepth  nor where it would cut or fill a column of the road more than this many blocks
+ * @param roadCutMeet   the ground meets the road where it holds the pad's level or lower for this many columns past
+ *     the margin, room for a pod to stop
  */
 public record ColonyTuning(
         int padSize,
@@ -42,7 +47,10 @@ public record ColonyTuning(
         int phonographCheckTicks,
         double phonographChance,
         int phonographNightHalfWidth,
-        int phonographQuietRadius) {
-    public static final ColonyTuning DEFAULT =
-            new ColonyTuning(80, 36, 48, 1, 10, 4, 8, 2400, 32, 64, 4, 12, 3, 6, 3, 12_000, 0.04, 48_000, 16);
+        int phonographQuietRadius,
+        int roadCutLength,
+        int roadCutDepth,
+        int roadCutMeet) {
+    public static final ColonyTuning DEFAULT = new ColonyTuning(
+            80, 36, 48, 1, 10, 4, 8, 2400, 32, 64, 4, 12, 3, 6, 3, 12_000, 0.04, 48_000, 16, 320, 32, 8);
 }

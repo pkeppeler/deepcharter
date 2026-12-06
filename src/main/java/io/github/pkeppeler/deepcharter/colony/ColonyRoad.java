@@ -103,6 +103,14 @@ public record ColonyRoad(Direction out, int low, int high, int full, int cracked
         return !fringe && white > STRAY_PLATE ? Kind.PLATE : Kind.NONE;
     }
 
+    /**
+     * Whether a road column of a road cut past the road's length holds a stray plate on the cut's bed (#1915, ADR
+     * 0153): as often as one does in the road's last band, the same for the same seed and column.
+     */
+    public static boolean strayPlate(long seed, int worldX, int worldZ) {
+        return white(seed, worldX, worldZ) > STRAY_PLATE;
+    }
+
     /** A fringe column past the full paving holds a plate above this share of its roll. */
     private static final double FRINGE_PLATE = 0.93;
     /** Past the scattered plates, a column holds a stray plate above this share of its roll. */
