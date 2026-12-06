@@ -135,8 +135,9 @@ public final class PodCues {
     }
 
     /**
-     * The no-brake line for {@code load}: its figures are {@link PodLoad#shownLoad} and {@link PodLoad#shownBrakeLimit},
-     * the pair {@link PodLoad#cannotBrake} compares, so the line never reads a load at or under its limit.
+     * The no-brake line for {@code load}: its figures are {@link PodLoad#shownLoad} and {@link
+     * PodLoad#shownBrakeLimit}, the pair {@link PodLoad#cannotBrake} compares, so the line never reads a load at or
+     * under its limit.
      */
     public static Component noBrakeLine(PodLoad load) {
         return Component.translatable("deepcharter.pod.no_brake", load.shownLoad(), load.shownBrakeLimit());
