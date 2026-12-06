@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerReadout;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 
 /**
@@ -15,5 +16,6 @@ public final class OutpostInit {
         IncidentReports.init();
         OutpostRiskNotices.init();
         LightTowerRegistry.register();
+        LightTowerReadout.init();
     }
 }

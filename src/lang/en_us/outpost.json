@@ -1,6 +1,8 @@
 {
   "block.deepcharter.light_tower": "Light Tower",
   "block.deepcharter.tower_glow": "Light Tower's Light",
+  "hint.deepcharter.light_tower.dark": "Feed it coal, charcoal or biofuel to light it",
+  "hint.deepcharter.light_tower.lit": "Read its fuel, or top it up with pod fuel",
   "item.deepcharter.light_tower.tooltip.1": "Lights %s m round its lamp while it burns pod fuel",
   "item.deepcharter.light_tower.tooltip.2": "A litre burns %s min; its tank holds %s L (%s min)",
   "item.deepcharter.light_tower.tooltip.3": "Moloch's things keep out of its light",
