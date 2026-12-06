@@ -32,7 +32,8 @@ import net.minecraft.world.phys.Vec3;
  * line, to set beside mock-up A; then a Mole drives north off the west road (#1908) into the service apron, stops with
  * its nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there, and
  * backs out to the street. The stills from the mouth and at the stop show the bay's hazard-striped bollards and the
- * action bar's in-reach cue the moment the Mole comes to rest (#1880). Driven with the pilot's keys and the chase
+ * action bar's in-reach cue the moment the Mole comes to rest (#1880): short of the processor at the mouth, all three
+ * at the stop. Driven with the pilot's keys and the chase
  * camera, in the design tour's world. ServiceApronTest asserts the same drive.
  */
 public class ServiceApronScenario extends EvidenceScenario {
@@ -48,8 +49,8 @@ public class ServiceApronScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 2;
     private static final int HOLD_FRAMES = 20;
     /**
-     * Frames the Mole must stand still before the parked still: past the five ticks at rest that the in-reach cue
-     * waits for, well inside the three seconds the action bar shows it.
+     * Frames the Mole must stand still before the mouth and parked stills: past the five ticks at rest that the in-reach
+     * cue waits for, well inside the three seconds the action bar shows it.
      */
     private static final int SETTLED_FRAMES = 4;
 
@@ -148,9 +149,11 @@ public class ServiceApronScenario extends EvidenceScenario {
                     "the player riding the Mole",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
-            hold(context);
-            // From the apron's mouth, where the pilot decides where to stop (#1880).
+            // From the apron's mouth, where the pilot decides where to stop (#1880): taken as soon as the Mole has
+            // settled on the road, while the action bar shows the stop short of the processor.
+            settle(context, singleplayer, podId);
             screenshot(context, "apron-mouth");
+            hold(context);
 
             context.getInput().holdKey(options -> options.keyUp);
             drive(context, singleplayer, podId, pod -> pod.getBoundingBox().minZ <= stopLineZ, "to the stop line");

@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -46,8 +47,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTest for #1435 and #1908: on the colony the world built, a Mole drives north off the west road into the
- * service apron, stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station
+ * Server GameTest for #1435 and #1908: on the colony the world built, a Mole at rest on the west road at the apron's
+ * mouth is told it is short of the processor (#1880), drives north into the service apron, stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station
  * from the seat without moving, is told the moment it comes to rest that all three are in reach (#1880), and backs
  * out to the road, and never touches a block on the way in or out. Driven with the pilot's keys, not flown: #1432
  * makes flight touchy.
@@ -63,7 +64,11 @@ public class ServiceApronTest {
     private static final float NORTH = 180f;
     private static final int EMPTY_SLOT = 8;
     private static final String IN_REACH = "message.deepcharter.terminal.in_reach";
+    private static final String IN_REACH_CLOSER = "message.deepcharter.terminal.in_reach.closer";
     private static final String IN_REACH_HOW = "message.deepcharter.terminal.in_reach.how";
+    private static final String PUMP = "deepcharter.terminal.short.fuel_pump";
+    private static final String PROCESSOR = "deepcharter.terminal.short.ore_processor";
+    private static final String STATION = "deepcharter.terminal.short.repair_station";
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
 
     /** A service terminal of the apron and where the colony stands it. */
@@ -80,6 +85,7 @@ public class ServiceApronTest {
     }
 
     private enum Phase {
+        MOUTH,
         DRIVE_IN,
         SETTLE,
         CUED,
@@ -118,11 +124,10 @@ public class ServiceApronTest {
             if (!pilot.player().startRiding(pod, true, false)) {
                 throw failure(helper, "the pilot could not board the Mole");
             }
-            pilot.setInput(FORWARD);
             arrival.set(pod);
         });
 
-        Phase[] phase = {Phase.DRIVE_IN};
+        Phase[] phase = {Phase.MOUTH};
         Vec3[] last = {street};
         int[] still = {0};
         TestTicks.each(helper, () -> {
@@ -142,6 +147,12 @@ public class ServiceApronTest {
             expect(helper, !pod.flying(), "the Mole should drive, not fly, at %s in %s", now, phase[0]);
             AABB box = pod.getBoundingBox();
             switch (phase[0]) {
+                case MOUTH -> {
+                    if (atTheMouth(helper, pilot)) {
+                        pilot.setInput(FORWARD);
+                        phase[0] = Phase.DRIVE_IN;
+                    }
+                }
                 case DRIVE_IN -> {
                     if (box.minZ <= stopLineZ) {
                         pilot.releaseInput();
@@ -177,6 +188,11 @@ public class ServiceApronTest {
                                 told(pilot.actionBarMessages(), IN_REACH) == 1,
                                 "the pilot should be told once what is in reach, was told %s",
                                 pilot.actionBarMessages());
+                        expect(
+                                helper,
+                                told(pilot.chatMessages(), IN_REACH_HOW) == 1,
+                                "chat should say how to open a terminal once a join, said %s",
+                                pilot.chatMessages());
                         pod.ejectPassengers();
                         pod.discard();
                         helper.succeed();
@@ -259,19 +275,10 @@ public class ServiceApronTest {
         if (lines.isEmpty() || told(pilot.chatMessages(), IN_REACH_HOW) == 0) {
             return false;
         }
-        TranslatableContents line = (TranslatableContents) lines.getFirst().getContents();
-        List<String> names = line.getArgs().length == 1 && line.getArgs()[0] instanceof Component list
-                ? list.getSiblings().stream()
-                        .map(ServiceApronTest::keyOf)
-                        .filter(key -> !key.isEmpty())
-                        .toList()
-                : List.of();
+        List<List<String>> names = names(lines.getFirst());
         expect(
                 helper,
-                names.equals(List.of(
-                        "deepcharter.terminal.short.fuel_pump",
-                        "deepcharter.terminal.short.ore_processor",
-                        "deepcharter.terminal.short.repair_station")),
+                names.equals(List.of(List.of(PUMP, PROCESSOR, STATION))),
                 "the cue should name the pump, the processor and the repair station left to right, named %s",
                 names);
         expect(
@@ -280,6 +287,53 @@ public class ServiceApronTest {
                 "the cue should play the confirm tone, heard %s",
                 pilot.soundsHeard());
         return true;
+    }
+
+    /**
+     * Whether the Mole, at rest on the road at the apron's mouth, has been told it stopped short: the pump and the repair
+     * station are in reach, the processor at the back is the one to drive closer to, and no confirm tone played. Chat
+     * says how to open a terminal, since this is the first cue. False until the line arrives.
+     */
+    private static boolean atTheMouth(GameTestHelper helper, MockPlayer pilot) {
+        List<Component> lines = pilot.actionBarMessages().stream()
+                .filter(line -> keyOf(line).equals(IN_REACH_CLOSER))
+                .toList();
+        if (lines.isEmpty() || told(pilot.chatMessages(), IN_REACH_HOW) == 0) {
+            return false;
+        }
+        List<List<String>> names = names(lines.getFirst());
+        expect(
+                helper,
+                names.equals(List.of(List.of(PUMP, STATION), List.of(PROCESSOR))),
+                "at the mouth the cue should name the pump and the station in reach and the processor closer, named %s",
+                names);
+        expect(
+                helper,
+                told(pilot.actionBarMessages(), IN_REACH) == 0
+                        && !pilot.soundsHeard()
+                                .contains(DeepSound.UI_CONFIRM.event().location()),
+                "a stop short should not say all is in reach or play the confirm tone, said %s, heard %s",
+                pilot.actionBarMessages(),
+                pilot.soundsHeard());
+        return true;
+    }
+
+    /** The short-name keys in each list argument of a cue line, in order. A list of one name is that name. */
+    private static List<List<String>> names(Component line) {
+        return Arrays.stream(((TranslatableContents) line.getContents()).getArgs())
+                .map(arg -> {
+                    if (!(arg instanceof Component list)) {
+                        return List.<String>of();
+                    }
+                    if (!keyOf(list).isEmpty()) {
+                        return List.of(keyOf(list));
+                    }
+                    return list.getSiblings().stream()
+                            .map(ServiceApronTest::keyOf)
+                            .filter(key -> !key.isEmpty())
+                            .toList();
+                })
+                .toList();
     }
 
     private static String keyOf(Component line) {
