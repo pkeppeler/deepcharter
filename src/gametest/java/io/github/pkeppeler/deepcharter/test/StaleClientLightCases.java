@@ -30,12 +30,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -71,6 +74,12 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
      */
     private static final Identifier REPLACED_PIECE =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/lamp_and_pick");
+    /**
+     * No-op entries put in the client's light queue ahead of the light packets {@code colonyPieceReplaced} sends: below
+     * the 1,000 at which {@code ClientLevel.pollLightUpdates} drains the whole queue in one frame, so it drains a tenth
+     * a frame and holds the packets for about 30 frames, well past the next server tick.
+     */
+    private static final int QUEUE_PADDING = 900;
     /** The first spacing cell of the layer structures this test draws, far from the colony's Conduit. */
     private static final int CELL = 3;
     /**
@@ -278,9 +287,9 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     /**
      * A colony piece that holds opaque blocks ({@link #REPLACED_PIECE}) is wiped and placed again from its structure
      * file, as {@code ColonyBuilder} places its pieces, with the player in the colony. (The build runs when the server
-     * starts, before any player is in range; this is the same placement with one in range.) The wipe follows the
-     * player's arrival without waiting for the client's light queue, so it can land while the light of the piece's
-     * chunks is still queued (#1890, ADR 0155).
+     * starts, before any player is in range; this is the same placement with one in range.) Just before the wipe
+     * the client is sent the piece's light, and the wipe's blocks arrive while that light is still queued (#1890, ADR
+     * 0155).
      */
     private void colonyPieceReplaced(ClientGameTestContext context, TestServerContext server) {
         ColonySite.Placed colony = server.computeOnServer(s -> Colony.placed(s).orElseThrow());
@@ -290,7 +299,20 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
         // The wipe is judged by a light packet that follows it: the client must hold the piece's chunks and neither
         // side may be behind.
         quiet(context, server, Level.OVERWORLD, box);
+        // The race of #1890, forced: light the server read before the wipe is still in the client's queue when the
+        // wipe's blocks arrive. The light packets go out now, the blocks at the next tick's broadcast, and the padding
+        // keeps the packets queued for about 30 frames.
+        context.runOnClient(client -> {
+            ClientLevel level = ClientLight.clientLevel(client);
+            for (int i = 0; i < QUEUE_PADDING; i++) {
+                level.queueLightUpdate(() -> {});
+            }
+        });
         server.runOnServer(s -> {
+            ServerPlayer player = player(s);
+            ChunkPos.rangeClosed(ChunkPos.containing(box.min()), ChunkPos.containing(box.max()))
+                    .forEach(chunk -> player.connection.send(new ClientboundLightUpdatePacket(
+                            chunk, s.overworld().getLightEngine(), null, null)));
             for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
                 s.overworld()
                         .setBlock(
