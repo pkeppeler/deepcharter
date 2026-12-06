@@ -37,10 +37,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Client GameTest for #222, #1595, #1681, #1627 and #1944: the hangar console shows the price of every action, the state
- * of the player's Mole, the parts a Mole takes while the player has none, and the Move Parts and rescue tug rows, no two
- * buttons overlapping, inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240) and at 320 by 240,
- * the smallest GUI.
+ * Client GameTest for #222, #1595, #1681, #1627 and #1944: the hangar console shows the price of every action, the
+ * state of the player's Mole, the parts a Mole takes while the player has none, and the Move Parts and rescue tug rows,
+ * no two buttons overlapping, inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240) and at 320
+ * by 240, the smallest GUI.
  */
 public class HangarClientTest implements FabricClientGameTest {
     @Override

@@ -212,7 +212,7 @@ public final class PodLoops {
             return pod.isRemoved() || level == null || pod.level() != level || level.getEntity(pod.getId()) != pod;
         }
 
-        /** Ends the loop at once when its pod is gone, from the client's tick, whether or not the sound engine ticks it. */
+        /** Ends the loop at once when its pod is gone, from the client's tick, even if the sound engine skips it. */
         private void endIfPodGone(SoundManager sounds) {
             if (!isStopped() && podGone()) {
                 stop();

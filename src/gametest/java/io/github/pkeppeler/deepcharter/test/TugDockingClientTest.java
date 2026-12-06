@@ -32,8 +32,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for #1941: a rescue tug that comes back to the hangar bay tells its pilot it is over the bay before it
- * docks, and once it has docked and left the world no loop of its engine or rotor is still playing on the client.
+ * Client GameTest for #1941: a rescue tug that comes back to the hangar bay tells its pilot it is over the bay before
+ * it docks, and once it has docked and left the world no loop of its engine or rotor is still playing on the client.
  */
 public class TugDockingClientTest implements FabricClientGameTest {
     /** Blocks over the bay's floor the tug hovers at: out of the bay, so the hangar marks it launched. */

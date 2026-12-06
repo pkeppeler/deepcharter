@@ -36,7 +36,8 @@ import net.minecraft.world.item.Item;
  * nearest the console, write off the player's own wreck, move the charter's parts to its bigger parked pod, or open the
  * paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch names. The
  * prices are the tuning's, and the server decides every press. A line under the prices says where the player's Mole
- * stands, and with no Mole yet the parts that assemble one follow it, each marked when held and linked to its recipe. The server's answer to an action is a new view, which this screen takes in place.
+ * stands, and with no Mole yet the parts that assemble one follow it, each marked when held and linked to its recipe.
+ * The server's answer to an action is a new view, which this screen takes in place.
  */
 public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
