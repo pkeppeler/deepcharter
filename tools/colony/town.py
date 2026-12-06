@@ -49,7 +49,8 @@ APRON_PARK = (-22.0, -11.0)
 # headframe's open south face, west at PIPE_RUN_Y over the square's edge and across the west street, north past the apron's east
 # side and west behind the processor, and down into the processor's monitor. Overhead, so a pod on the west street passes under
 # it with a block to spare over a 4-high bay, and it crosses no door, bay or the road. PIPE_POSTS are the columns its steel posts
-# stand in (none on the west street's paving, which it spans).
+# stand in (none on the west street's paving, which it spans); each stands on a concrete footing, or on the square's hazard band
+# where it is on the square.
 PIPE_RUN_Y = 6
 PIPE_RUN = [(-5, 2, -12), (-5, 2, -10), (-5, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -15),
             (-23, PIPE_RUN_Y, -15), (-23, 2, -15)]
@@ -59,6 +60,10 @@ PIPE_POSTS = [(-10, -10), (-16, -10), (-19, -10), (-19, -15)]
 # edge, then a fade (cracked and missing plates to `cracked`, scattered plates to `scattered`, a stray plate to `length`), a
 # pattern of the world seed and the column (ColonyRoad). `low` and `high` are the road's Z span, `out` the way it leaves.
 WEST_ROAD = (-40, -8, -16, -4)
+# The west street (low X, low Z, high X, high Z): the hangar's bay, the chapel and the hoist house open on it.
+WEST_STREET = (-15, -36, -11, 10)
+# Half the square's paving, its hazard band the outermost ring.
+SQUARE_HALF = 10
 ROADS = [{"out": "west", "low": WEST_ROAD[1], "high": WEST_ROAD[3], "full": 16, "cracked": 50, "scattered": 80, "length": 100}]
 # The dig yard (#1908): bare regolith beside the apron and along the road, never paved, where a crew digs its hole down. A
 # hazard band edges it on its three open sides (the fourth is the pad's edge), a Company lamp on each corner of the band. The
@@ -125,7 +130,7 @@ def square() -> Piece:
     shaft with the brass plaque, a brass cornice with floodlights at its corners. Pipe lamp posts stand round it. He stands without
     his hands (HANDS)."""
     p = Piece("square")
-    parts.square_paving(p, 10, "riveted_plate", "hazard_band")
+    parts.square_paving(p, SQUARE_HALF, "riveted_plate", "hazard_band")
     for x in range(-9, 10, 3):
         for z in (-6, 0, 6):
             if abs(x) > 4 or abs(z) > 4:
@@ -185,14 +190,19 @@ def lay_pipe(p: Piece, corners: list[tuple[int, int, int]], first: str, last: st
             p.set(x, y, z, state("pipe_brass_joint", **{w: str(w in ways).lower() for w in AXIS_OF}))
 
 
+def on_square(x: int, z: int) -> bool:
+    return abs(x) <= SQUARE_HALF and abs(z) <= SQUARE_HALF
+
+
 def pipe_run() -> Piece:
     """The ore processor's pipe to the Conduit (PIPE_RUN): brass, out of the casing's south face and overhead to the back of the
-    processor's monitor, a joint at each turn, on steel posts on concrete footings (PIPE_POSTS)."""
+    processor's monitor, a joint at each turn, on steel posts (PIPE_POSTS), on concrete footings off the square."""
     p = Piece("pipe_run")
     # It joins the casing's south face northward, and the processor from behind, the way the processor faces.
     lay_pipe(p, PIPE_RUN, "north", TERMINALS["ore_processor"][1])
     for x, z in PIPE_POSTS:
-        p.set(x, 0, z, state("concrete_footing"))
+        if not on_square(x, z):
+            p.set(x, 0, z, state("concrete_footing"))
         p.fill(x, 1, z, x, PIPE_RUN_Y - 1, z, state("steel_beam", axis="y"))
     return p
 
@@ -228,8 +238,9 @@ def streets() -> Piece:
     for x in range(-15, 39):
         for z in (11, 12, 13):
             p.set(x, 0, z, paving)
-    for x in range(-15, -10):
-        for z in range(-36, 11):
+    street_x0, street_z0, street_x1, street_z1 = WEST_STREET
+    for x in range(street_x0, street_x1 + 1):
+        for z in range(street_z0, street_z1 + 1):
             p.set(x, 0, z, paving)
     road_x0, road_z0, road_x1, road_z1 = WEST_ROAD
     for x in range(road_x0, road_x1 + 1):

@@ -11,13 +11,15 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "colony-pipe-run" for #1938: the ore processor's brass pipe and the Conduit's casing it runs to.
  * Stills of the casing's end from the square, of the processor's end from the apron's mouth and from behind, of the
- * whole stretch between them from above, and of both from the square looking north-west. Views are set from the
+ * whole stretch between them from above, of both from the square looking north-west, and close on the casing's end. Views are set from the
  * Conduit's and the processor's anchors, in the design tour's world.
  */
 public class ColonyPipeRunScenario extends EvidenceScenario {
@@ -51,8 +53,11 @@ public class ColonyPipeRunScenario extends EvidenceScenario {
             // The Conduit's anchor is the casing's middle column on the ground; the processor's is its lower half.
             Vec3 conduit = Vec3.atBottomCenterOf(TestColony.anchor(colony, ColonyAnchor.CONDUIT));
             Vec3 processor = Vec3.atBottomCenterOf(TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR));
-            // The casing's south face, and the block behind the processor where its pipe meets it.
+            // The middle of the casing's south face, where main's stub left it, so the before and after views match;
+            // the run's first cell, against that face's west column; the block behind the processor where its pipe
+            // meets it.
             Vec3 casingEnd = conduit.add(0, 1, 2);
+            Vec3 runStart = conduit.add(-1, 1, 2);
             Vec3 processorEnd = processor.add(0, 1, -1);
             Vec3 middle = casingEnd.add(processorEnd).scale(0.5);
 
@@ -70,6 +75,20 @@ public class ColonyPipeRunScenario extends EvidenceScenario {
                         "pipe-behind-processor");
                 still(context, singleplayer, middle.add(0, 20, 18), middle, "pipe-run-from-above");
                 still(context, singleplayer, middle.add(10, 3, 9), middle.add(0, 3, 0), "pipe-from-square");
+                // Close on the casing's end, lit by night vision so the shaded face shows: the pipe meets the casing,
+                // and the joint two blocks south turns it up.
+                singleplayer
+                        .getServer()
+                        .runOnServer(server -> server.getPlayerList()
+                                .getPlayers()
+                                .getFirst()
+                                .addEffect(new MobEffectInstance(
+                                        MobEffects.NIGHT_VISION,
+                                        MobEffectInstance.INFINITE_DURATION,
+                                        0,
+                                        false,
+                                        false)));
+                still(context, singleplayer, runStart.add(2.5, 0.8, 3), runStart.add(0, 0, 0.7), "pipe-casing-joint");
             } finally {
                 EvidencePins.reset();
             }
