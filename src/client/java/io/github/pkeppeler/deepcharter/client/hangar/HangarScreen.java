@@ -24,7 +24,10 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -38,6 +41,10 @@ import net.minecraft.world.item.Item;
  * prices are the tuning's, and the server decides every press. A line under the prices says where the player's Mole
  * stands, and with no Mole yet the parts that assemble one follow it, each marked when held and linked to its recipe.
  * The server's answer to an action is a new view, which this screen takes in place.
+ *
+ * <p>When an online crewmate holds no Mole place, a switch above the status names who Assemble builds for (#1951), as
+ * vanilla's option buttons cycle: the player first, then each such crewmate. It starts on the player while they have no
+ * Mole, else on the first crewmate, and the status line then says whose Mole the press makes.
  */
 public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
@@ -48,6 +55,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private static final int TICKS_PER_MINUTE = 1200;
     private static final int MILLIS_PER_TICK = 50;
     private static final int HALF_WIDTH = (BUTTON_WIDTH - GAP) / 2;
+    /** The room a cycle button leaves round its label, as the pod switch's. */
+    private static final int SWITCH_PADDING = 12;
 
     /** One wrapped line of the restore prices, where it is drawn. */
     private record PriceLine(String text, int x, int y) {}
@@ -57,6 +66,11 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private List<PriceLine> moleLines = List.of();
     /** The wall-clock time at which the armed Write Off lapses, 0 when it is not armed. */
     private long armedUntilMillis;
+    /**
+     * Whom the player last switched Assemble to: their own UUID, or a crewmate's; empty until they switch. A pick the
+     * newest view no longer offers falls back to the default ({@link #target}).
+     */
+    private Optional<UUID> picked = Optional.empty();
 
     private final Typewriter typewriter;
 
@@ -150,11 +164,13 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .getString();
         HangarView hangar = view.feature(HangarView.class)
                 .orElse(new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD));
-        List<String> status = wrap(moleLine(hangar));
+        Optional<HangarView.Crewmate> target = target(hangar);
+        List<String> status = wrap(moleLine(hangar, target));
         List<String> wrapped = wrap(prices);
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
-        // With no Mole yet, the four parts it takes are named under the status, two to a row, before any press (#1944).
-        boolean listParts = !armed() && hangar.mole() == HangarView.MoleState.NONE;
+        // With no Mole yet, or a crewmate picked, the four parts it takes are named under the status, two to a row,
+        // before any press (#1944).
+        boolean listParts = !armed() && (target.isPresent() || hangar.mole() == HangarView.MoleState.NONE);
         int partRows = listParts ? (HangarParts.ALL.size() + 1) / 2 : 0;
         int moleY = closeY - GAP - (status.size() + partRows) * lineHeight;
         if (listParts) {
@@ -170,8 +186,25 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         partsY + (i / 2) * lineHeight));
             }
         }
+        // The switch of whom Assemble builds for stands over the status it changes, only while a crewmate has a free
+        // place: a player alone sees the screen as before.
+        int switchTop = moleY;
+        if (!hangar.crewmates().isEmpty()) {
+            int switchHeight = font.lineHeight + CrtTuning.current().headerRuleGap();
+            switchTop = moleY - GAP - switchHeight;
+            Component label = forLabel(hangar, target);
+            addRenderableWidget(new CrtButton(
+                            left,
+                            switchTop,
+                            CrtText.width(font, label.getString()) + SWITCH_PADDING,
+                            switchHeight,
+                            label,
+                            button -> cycle(
+                                    hangar, target, Minecraft.getInstance().hasShiftDown() ? -1 : 1))
+                    .about(Component.translatable("screen.deepcharter.hangar.about.for")));
+        }
         // A blank line's gap above the status, so it reads apart from the prices.
-        int pricesY = moleY - GAP - wrapped.size() * lineHeight;
+        int pricesY = switchTop - GAP - wrapped.size() * lineHeight;
         priceLines = placed(wrapped, pricesY, lineHeight);
         moleLines = placed(status, moleY, lineHeight);
         // Two rows of buttons: the stack of four would reach the header on the smallest GUI. The upper row holds three,
@@ -189,12 +222,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         int assembleWidth = assembleText + padding;
         int restoreWidth = restoreText + padding;
         addRenderableWidget(new CrtButton(
-                        left,
-                        upperY,
-                        assembleWidth,
-                        BUTTON_HEIGHT,
-                        assemble,
-                        button -> send(HangarTerminal.ASSEMBLE_MOLE))
+                        left, upperY, assembleWidth, BUTTON_HEIGHT, assemble, button -> assemble(target))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.ASSEMBLE_MOLE))));
         // The wreck the server restores or scraps is the nearest one, so the lines under the buttons name the price of
         // each chassis.
@@ -236,13 +264,75 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF))));
     }
 
-    /** One sentence on where the player's one Mole stands, so a refused button has its reason on the screen. */
-    private String moleLine(HangarView hangar) {
+    /**
+     * The crewmate Assemble builds for, or empty for the player: the last pick while the view still offers it, else
+     * the player while they have no Mole, else the first crewmate with a free place.
+     */
+    private Optional<HangarView.Crewmate> target(HangarView hangar) {
+        Optional<UUID> self = self();
+        if (picked.isPresent() && picked.equals(self)) {
+            return Optional.empty();
+        }
+        Optional<HangarView.Crewmate> kept = hangar.crewmates().stream()
+                .filter(mate -> picked.equals(Optional.of(mate.id())))
+                .findFirst();
+        if (kept.isPresent() || hangar.mole() == HangarView.MoleState.NONE) {
+            return kept;
+        }
+        return hangar.crewmates().stream().findFirst();
+    }
+
+    private static Optional<UUID> self() {
+        return Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.getUUID());
+    }
+
+    /** The switch's label: whom Assemble builds for, and with a choice of more than two, where in the list. */
+    private static Component forLabel(HangarView hangar, Optional<HangarView.Crewmate> target) {
+        String name = target.map(mate -> mate.name().toUpperCase(Locale.ROOT))
+                .orElseGet(() -> Component.translatable("screen.deepcharter.hangar.for_you")
+                        .getString());
+        int index = target.map(mate -> hangar.crewmates().indexOf(mate) + 1).orElse(0);
+        return Component.translatable(
+                "screen.deepcharter.hangar.for_cycle",
+                name,
+                index + 1,
+                hangar.crewmates().size() + 1);
+    }
+
+    /** Moves the switch {@code step} places round the player and the crewmates, and lays the screen out anew. */
+    private void cycle(HangarView hangar, Optional<HangarView.Crewmate> target, int step) {
+        int choices = hangar.crewmates().size() + 1;
+        int at = target.map(mate -> hangar.crewmates().indexOf(mate) + 1).orElse(0);
+        int next = Math.floorMod(at + step, choices);
+        picked = next == 0
+                ? self()
+                : Optional.of(hangar.crewmates().get(next - 1).id());
+        rebuildWidgets();
+    }
+
+    private void assemble(Optional<HangarView.Crewmate> target) {
+        CompoundTag args = new CompoundTag();
+        target.ifPresent(
+                mate -> args.putString(HangarTerminal.FOR_KEY, mate.id().toString()));
+        ClientPlayNetworking.send(new TerminalActionPayload(view.pos(), HangarTerminal.ASSEMBLE_MOLE, args));
+    }
+
+    /**
+     * One sentence on where the Mole Assemble would make stands, so a refused button has its reason on the screen: the
+     * player's own, or with a crewmate picked, theirs.
+     */
+    private String moleLine(HangarView hangar, Optional<HangarView.Crewmate> target) {
         if (armed()) {
             return Component.translatable(
                             "screen.deepcharter.hangar.mole.armed",
                             HangarTuning.DEFAULT.writeOffCost(),
                             HangarTuning.DEFAULT.writeOffTicks() / TICKS_PER_MINUTE)
+                    .getString();
+        }
+        if (target.isPresent()) {
+            return Component.translatable(
+                            "screen.deepcharter.hangar.mole.crewmate",
+                            target.get().name().toUpperCase(Locale.ROOT))
                     .getString();
         }
         return switch (hangar.mole()) {

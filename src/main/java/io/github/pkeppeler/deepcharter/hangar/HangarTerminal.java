@@ -56,8 +56,9 @@ import net.minecraft.world.phys.Vec3;
  * {@link Hangar}), and then the place to assemble a player's one Mole ({@link #ASSEMBLE_MOLE}), to restore a wreck
  * ({@link #RESTORE_WRECK}) or scrap one ({@link #SCRAP_WRECK}), to write off a wreck that cannot be reached
  * ({@link #WRITE_OFF}), to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}), and to paint a parked pod
- * ({@link #PAINT_POD}, #1601). Only the paint takes an argument, the paint's id, which the server checks; every other
- * action takes none, so the client sends nothing else the server must trust. The console is a pod terminal
+ * ({@link #PAINT_POD}, #1601). Only the paint and the assembly take an argument, the paint's id and the crewmate the
+ * Mole is for, which the server checks; every other action takes none, so the client sends nothing else the server must
+ * trust. The console is a pod terminal
  * ({@link PodPick}): the pod it paints is the one its pod switch names.
  *
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a refusal
@@ -74,6 +75,11 @@ public final class HangarTerminal {
     public static final Identifier PAINT_POD = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "paint_pod");
     /** The paint's id ({@link HullPaint#id}), as a string. */
     public static final String PAINT_KEY = "paint";
+    /**
+     * The UUID, as a string, of the crewmate {@link #ASSEMBLE_MOLE} builds for (#1951); absent, it builds the presser's
+     * own. The server checks it names an online crewmate with a free place.
+     */
+    public static final String FOR_KEY = "for";
     /**
      * The console's id is not {@code hangar}: the colony stands a terminal on the plinth of the anchor with the type's name, and the
      * hangar anchor is the bay, not a plinth. {@link Hangar} places the console beside the bay.
@@ -142,6 +148,12 @@ public final class HangarTerminal {
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         long now = server.overworld().getGameTime();
+        List<HangarView.Crewmate> crewmates = charter.get().roster().stream()
+                .filter(member -> !member.equals(player.getUUID()))
+                .flatMap(member -> crewmate(server, data.get(), member).stream())
+                .map(mate ->
+                        new HangarView.Crewmate(mate.getUUID(), mate.getName().getString()))
+                .toList();
         return new HangarView(
                 slot.map(held -> held.writeOffDue().isPresent()
                                 ? HangarView.MoleState.WRITING_OFF
@@ -151,7 +163,14 @@ public final class HangarTerminal {
                         .map(due -> (int) Math.max(0, Math.min(Integer.MAX_VALUE, due - now)))
                         .orElse(0),
                 armedTicksLeft(player, slot, now),
-                paint);
+                paint,
+                crewmates);
+    }
+
+    /** {@code member} if they are online and hold no Mole place, so a crewmate may assemble one for them (#1951). */
+    private static Optional<ServerPlayer> crewmate(MinecraftServer server, HangarData data, UUID member) {
+        return Optional.ofNullable(server.getPlayerList().getPlayer(member))
+                .filter(online -> data.slotOf(member).isEmpty());
     }
 
     /**
@@ -189,9 +208,10 @@ public final class HangarTerminal {
     }
 
     /**
-     * Assembles the player's one Mole from the four {@link HangarParts} in their pack, with no fee. It stands in a free
-     * place in the bay, registered to the player's charter, and holds the player's place until it is scrapped or
-     * written off ({@link HangarData.Slot}).
+     * Assembles a Mole from the four {@link HangarParts} in the presser's pack, with no fee. It stands in a free place in
+     * the bay, registered to the presser's charter, and holds a place until it is scrapped or written off
+     * ({@link HangarData.Slot}): the presser's own, or with {@link #FOR_KEY} that of an online crewmate on the same
+     * roster who holds none (#1951). One Mole a player stays the rule; a crewmate only fills a free place for another.
      */
     private static Optional<Component> assembleMole(TerminalAction.Context context) {
         MinecraftServer server = context.server();
@@ -209,7 +229,25 @@ public final class HangarTerminal {
         Charter charter = context.charter()
                 .orElseThrow(() -> new IllegalStateException("the hangar console is for charters only"));
         ServerPlayer player = context.player();
-        Optional<HangarData.Slot> held = data.get().slotOf(player.getUUID());
+        Optional<String> named = context.args().getString(FOR_KEY);
+        Optional<ServerPlayer> crewmate = Optional.empty();
+        if (named.isPresent() && !named.get().equals(player.getUUID().toString())) {
+            Optional<UUID> id = parseUuid(named.get());
+            if (id.isEmpty() || !charter.onRoster(id.get())) {
+                return refuse("crewmate_gone");
+            }
+            Optional<ServerPlayer> online =
+                    Optional.ofNullable(server.getPlayerList().getPlayer(id.get()));
+            if (online.isEmpty()) {
+                return refuse("crewmate_gone");
+            }
+            if (data.get().slotOf(id.get()).isPresent()) {
+                return refuse("crewmate_held", online.get().getName());
+            }
+            crewmate = online;
+        }
+        Optional<HangarData.Slot> held =
+                crewmate.isPresent() ? Optional.empty() : data.get().slotOf(player.getUUID());
         if (held.isPresent()) {
             Optional<Long> due = held.get().writeOffDue();
             if (due.isPresent()) {
@@ -242,13 +280,31 @@ public final class HangarTerminal {
         if (!level.addFreshEntity(pod)) {
             return refuse("pod_failed");
         }
-        data.get().claim(player.getUUID(), pod.getUUID(), false);
+        ServerPlayer owner = crewmate.orElse(player);
+        data.get().claim(owner.getUUID(), pod.getUUID(), false);
         for (Item part : HangarParts.ALL) {
             take(player.getInventory(), part, 1);
         }
-        player.sendOverlayMessage(Component.translatable(
-                "deepcharter.hangar.assembled", pod.chassis().id().toUpperCase(Locale.ROOT), serial));
+        String chassis = pod.chassis().id().toUpperCase(Locale.ROOT);
+        if (crewmate.isEmpty()) {
+            player.sendOverlayMessage(Component.translatable("deepcharter.hangar.assembled", chassis, serial));
+        } else {
+            player.sendOverlayMessage(
+                    Component.translatable("deepcharter.hangar.assembled_for", serial, owner.getName()));
+            // Chat, not the action bar: the crewmate may be anywhere and should still find it when they look.
+            owner.sendSystemMessage(
+                    Component.translatable("deepcharter.hangar.assembled_by", player.getName(), chassis, serial));
+        }
         return Optional.empty();
+    }
+
+    /** The UUID {@code text} spells, or empty: the client's argument is untrusted. */
+    private static Optional<UUID> parseUuid(String text) {
+        try {
+            return Optional.of(UUID.fromString(text));
+        } catch (IllegalArgumentException malformed) {
+            return Optional.empty();
+        }
     }
 
     /**
