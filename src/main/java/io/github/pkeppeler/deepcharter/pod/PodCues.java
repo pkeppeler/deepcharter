@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.IntFunction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +53,18 @@ public final class PodCues {
             DeepSound sound,
             ParticleOptions burst,
             int burstCount) {
+        hurtHull(pod, cause, damage, shown -> Component.translatable(messageKey, shown), sound, burst, burstCount);
+    }
+
+    /** As {@link #hurtHull(PodEntity, HullCause, float, String, DeepSound, ParticleOptions, int)}, with the line built from the rounded damage. */
+    public static void hurtHull(
+            PodEntity pod,
+            HullCause cause,
+            float damage,
+            IntFunction<Component> message,
+            DeepSound sound,
+            ParticleOptions burst,
+            int burstCount) {
         if (!(pod.level() instanceof ServerLevel level)) {
             throw new IllegalStateException("pod cues are the server's, this pod is on a client");
         }
@@ -61,11 +74,11 @@ public final class PodCues {
         if (shown < 1) {
             return;
         }
-        Component message = Component.translatable(messageKey, shown);
+        Component line = message.apply(shown);
         for (Entity rider : riders) {
             if (rider instanceof ServerPlayer player) {
                 // action-bar: deepcharter.pod.hard_landing deepcharter.ore.gas_blast deepcharter.pod.collision
-                player.sendOverlayMessage(message);
+                player.sendOverlayMessage(line);
             }
         }
         level.playSound(null, pod, sound.event(), SoundSource.NEUTRAL, 1f, 1f);

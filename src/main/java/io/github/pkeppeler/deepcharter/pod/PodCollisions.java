@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -12,7 +13,9 @@ import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -20,21 +23,25 @@ import org.jspecify.annotations.Nullable;
 /**
  * Two pods of one charter that run into each other both lose hull by their closing speed, on the hard landing's curve
  * (#1660, ADR 0174): a crew sharing a bore keeps a traffic rule, down one side and up the other. Pods of different
- * charters never hurt each other (SPEC section 6, no PvP), nor does an unowned pod, a wreck, or a tug and the pods it
- * tows. Pods stay passable to each other: the hit is hull, a sound and a line, not a stop. The rules are in
- * mechanics.md, Pod collisions.
+ * charters never hurt each other (SPEC section 6, no PvP), nor does a pod that is unowned or whose owner is dormant or
+ * gone, a wreck, or a tug and the pods it tows. Pods stay passable to each other: the hit is hull, a sound and a line,
+ * not a stop. The rules are in mechanics.md, Pod collisions.
  *
- * <p>Every pod that ticks is noted; at the end of its level's tick, once all have moved, each pair is swept from where
- * the two were when the tick began to where they are now. A pair hits when their boxes start apart and meet during the
- * tick, so a contact costs once, however long the boxes then overlap, and a pod put down overlapping another (a
- * hangar slot, a tow drag) costs nothing.
+ * <p>Every pod that ticks is noted; at the end of its level's tick, once all have moved, each pair near enough to have
+ * met is swept from where the two were when the tick began to where they are now. A pair hits when their boxes start
+ * apart and meet during the tick, so a contact costs once, however long the boxes then overlap, and a pod put down
+ * overlapping another (a hangar slot, a tow drag, a rock escape) costs nothing.
  */
 public final class PodCollisions {
     /**
-     * A pod that moved further than this in one tick was put somewhere, not driven: a pod's own top speed is under 4
-     * blocks a tick (the free fall's terminal sink), so this is no collision.
+     * The furthest a pod moves by itself in one tick, with room to spare: a fall at its terminal sink (3.92 blocks a
+     * tick, from {@link PodTuning.Movement}'s gravity and drag) plus a block of drive. Pairs further apart than two of
+     * these at the end of a tick cannot have met during it.
      */
-    private static final double TELEPORT_BLOCKS = 6.0;
+    private static final double MAX_STEP = terminalSink(PodTuning.DEFAULT.movement()) + 1.0;
+
+    /** Slack on a move's length against its velocity, for rounding in {@code Entity.move}. */
+    private static final double SLACK = 1e-6;
 
     /** The pods that ticked in each level this tick, in tick order. Server thread only; cleared at the level's end. */
     private static final Map<ServerLevel, List<PodEntity>> TICKED = new WeakHashMap<>();
@@ -61,33 +68,42 @@ public final class PodCollisions {
             for (int j = i + 1; j < pods.size(); j++) {
                 PodEntity a = pods.get(i);
                 PodEntity b = pods.get(j);
-                if (canHurt(a, b, level)) {
-                    closingSpeed(a, b).ifPresent(speed -> hit(a, b, speed));
+                // Geometry first and the attachments last: most pairs are far apart, and few that meet are crew.
+                if (near(a, b, level)) {
+                    closingSpeed(a, b).filter(speed -> canHurt(a, b)).ifPresent(speed -> hit(a, b, speed));
                 }
             }
         }
     }
 
-    /** Whether a hit between the pods costs hull: both working, in {@code level}, one charter's, not one tow train. */
-    private static boolean canHurt(PodEntity a, PodEntity b, ServerLevel level) {
+    /** Whether the two pods, both still in {@code level}, end the tick near enough to have met during it. */
+    private static boolean near(PodEntity a, PodEntity b, ServerLevel level) {
         return a != b
                 && a.level() == level
                 && b.level() == level
                 && !a.isRemoved()
                 && !b.isRemoved()
-                && !Wrecks.isWreck(a)
-                && !Wrecks.isWreck(b)
-                && sameCharter(a, b)
-                && !towLinked(a, b);
+                && a.getBoundingBox().inflate(2 * MAX_STEP).intersects(b.getBoundingBox());
+    }
+
+    private static double terminalSink(PodTuning.Movement movement) {
+        return movement.gravity() * movement.verticalDrag() / (1 - movement.verticalDrag());
+    }
+
+    /** Whether a meeting of the two pods costs hull: both working, one live charter's, not a tug and its tow. */
+    private static boolean canHurt(PodEntity a, PodEntity b) {
+        return !Wrecks.isWreck(a) && !Wrecks.isWreck(b) && crew(a, b).isPresent() && !towLinked(a, b);
     }
 
     /**
-     * Whether both pods are registered to the same charter. An unowned pod belongs to no charter, so it hurts and is
-     * hurt by none; components the build cannot read leave the owner unknown, which reads as unowned.
+     * The charter that owns both pods, or empty. A pod that is unowned, or whose owner is dormant or gone, is anyone's
+     * ({@link PodComponents#ownerCharter}), so it belongs to no charter and hurts and is hurt by none; components the
+     * build cannot read leave the owner unknown, which reads the same.
      */
-    private static boolean sameCharter(PodEntity a, PodEntity b) {
-        Optional<CharterId> owner = PodComponents.registration(a).map(PodComponents.Registration::owner);
-        return owner.isPresent() && owner.equals(PodComponents.registration(b).map(PodComponents.Registration::owner));
+    private static Optional<Charter> crew(PodEntity a, PodEntity b) {
+        Optional<Charter> owner = PodComponents.ownerCharter(a);
+        Optional<CharterId> other = PodComponents.ownerCharter(b).map(Charter::id);
+        return owner.filter(charter -> other.equals(Optional.of(charter.id())));
     }
 
     /**
@@ -108,11 +124,8 @@ public final class PodCollisions {
      * they did not meet this tick (apart all tick, already overlapping when it began, or one of them put down there).
      */
     private static Optional<Double> closingSpeed(PodEntity a, PodEntity b) {
-        Vec3 movedA = a.position().subtract(a.xo, a.yo, a.zo);
-        Vec3 movedB = b.position().subtract(b.xo, b.yo, b.zo);
-        if (movedA.length() > TELEPORT_BLOCKS || movedB.length() > TELEPORT_BLOCKS) {
-            return Optional.empty();
-        }
+        Vec3 movedA = moved(a);
+        Vec3 movedB = moved(b);
         // In b's frame: a's middle moves by the difference, against b's box grown by half a's size each way.
         Vec3 moved = movedA.subtract(movedB);
         AABB boxA = a.getBoundingBox();
@@ -147,37 +160,98 @@ public final class PodCollisions {
         if (face == null || enter <= 0 || enter > 1 || enter >= exit) {
             return Optional.empty();
         }
-        double closing =
-                Math.abs(motion(a, movedA).get(face) - motion(b, movedB).get(face));
+        double closing = Math.abs(motion(a).get(face) - motion(b).get(face));
         return Optional.of(Math.max(closing, Math.abs(moved.get(face))));
     }
 
     /**
-     * The velocity the pod moved at this tick: the one it set out with, before a floor or wall cut the move short, so
-     * a pod that drops through another onto the ground in one tick hits it at its full sink speed. A towed pod's own
-     * velocity is not how it moved, the cable's drag is, so it moves by where it went.
+     * The pod's own velocity this tick: the one it set out with, before a floor or wall cut the move short, so a pod
+     * that drops through another onto the ground in one tick hits it at its full sink speed. A towed pod has none of
+     * its own: the cable places it.
      */
-    private static Vec3 motion(PodEntity pod, Vec3 moved) {
-        return PodTowing.isTowed(pod) ? moved : pod.moveVelocity();
+    private static Vec3 motion(PodEntity pod) {
+        return PodTowing.isTowed(pod) ? Vec3.ZERO : pod.moveVelocity();
+    }
+
+    /**
+     * How far the pod moved by itself this tick. Its move from where the tick began, unless that is longer than its
+     * own velocity: blocks only shorten a move, so the rest was a placement inside the tick (a tow step, a rock escape,
+     * a slot), which {@code setPos} does without moving the tick's start, and only the drive counts.
+     */
+    private static Vec3 moved(PodEntity pod) {
+        Vec3 velocity = motion(pod);
+        Vec3 moved = pod.position().subtract(pod.xo, pod.yo, pod.zo);
+        return moved.length() <= velocity.length() + SLACK ? moved : velocity;
     }
 
     private static void hit(PodEntity a, PodEntity b, double speed) {
-        hurt(a, speed);
-        hurt(b, speed);
+        // Read before the hits: a lethal one ejects the crew, and the owner is the same for both.
+        boolean anEmptyPod = !seated(a) || !seated(b);
+        Optional<Charter> owner = crew(a, b);
+        float lostA = hurt(a, speed);
+        float lostB = hurt(b, speed);
+        boolean wrecked = Wrecks.isWreck(a) || Wrecks.isWreck(b);
+        if (Math.max(Math.round(lostA), Math.round(lostB)) >= 1 && (anEmptyPod || wrecked)) {
+            owner.ifPresent(charter -> report(a, lostA, b, lostB, speed, charter));
+        }
     }
 
-    private static void hurt(PodEntity pod, double speed) {
+    private static boolean seated(PodEntity pod) {
+        return pod.getPassengers().stream().anyMatch(ServerPlayer.class::isInstance);
+    }
+
+    /** Hurts the pod by meeting another at {@code speed}, with its cue, and returns the hull it lost. */
+    private static float hurt(PodEntity pod, double speed) {
         // The hard landing's curve, by the pod's own stats, so the two hazards read alike.
-        float damage = HardLanding.hullDamage(PodStats.of(pod), speed, 1f);
+        PodStats stats = PodStats.of(pod);
+        float damage = HardLanding.hullDamage(stats, speed, 1f);
         if (damage > 0f) {
+            int metres = perSecond(speed);
+            int safe = perSecond(stats.hardLandingSpeed());
             PodCues.hurtHull(
                     pod,
                     HullCause.COLLISION,
                     damage,
-                    "deepcharter.pod.collision",
+                    shown -> Component.translatable("deepcharter.pod.collision", metres, safe, shown),
                     DeepSound.POD_CRASH,
                     ParticleTypes.CRIT,
                     16);
         }
+        return damage;
+    }
+
+    /**
+     * Tells the charter's online members what a collision did when no seated pilot heard it all: an empty pod was hit,
+     * or a pod was wrecked, so its owners learn the cause from more than the wreck report.
+     */
+    private static void report(PodEntity a, float lostA, PodEntity b, float lostB, double speed, Charter charter) {
+        Component message = Component.translatable(
+                "deepcharter.pod.collision.report",
+                perSecond(speed),
+                PodTowing.nameOf(a),
+                outcome(a, lostA),
+                PodTowing.nameOf(b),
+                outcome(b, lostB));
+        if (!(a.level() instanceof ServerLevel level)) {
+            return;
+        }
+        var players = level.getServer().getPlayerList();
+        for (UUID member : charter.roster()) {
+            ServerPlayer player = players.getPlayer(member);
+            if (player != null) {
+                player.sendSystemMessage(message);
+            }
+        }
+    }
+
+    private static Component outcome(PodEntity pod, float lost) {
+        return Wrecks.isWreck(pod)
+                ? Component.translatable("deepcharter.pod.collision.wrecked")
+                : Component.translatable("deepcharter.pod.collision.lost", Math.round(lost));
+    }
+
+    /** A speed in blocks a tick as whole blocks (metres) a second, as the SINK gauge shows it. */
+    private static int perSecond(double blocksPerTick) {
+        return (int) Math.round(blocksPerTick * 20);
     }
 }

@@ -4,8 +4,10 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -16,18 +18,24 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1660 (ADR 0174): two pods of one charter that meet lose hull by their closing speed, on the
- * hard landing's curve, once per contact, and a hard enough hit wrecks them; pods of different charters, an unowned
- * pod, a tug and the pod on its cable, and a pod docking beside another at drive speed lose nothing.
+ * Server GameTests for #1660 (ADR 0174): two pods of one live charter that meet lose hull by their closing speed, on
+ * the hard landing's curve, once per contact, and a hard enough hit wrecks them; pods of different charters, a pod
+ * that is unowned or whose owner is dormant, a tug and the pod on its cable, a pod docking beside another at drive
+ * speed, a pod placed across another inside a tick, and a pod leaving one it started inside lose nothing.
  *
  * <p>A drop sets one pod hovering high above the structure, where nothing else is, and a second just above it
  * sinking at a set speed with no gravity, so the two meet on the first tick at 0.98 of that speed (one tick of the
@@ -48,8 +56,23 @@ public class PodCollisionTest {
 
     private static final int DROP_TICKS = 60;
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 1);
+    private static final String HIT_LINE = "deepcharter.pod.collision";
+    private static final String REPORT_LINE = "deepcharter.pod.collision.report";
 
-    /** A drop set up by {@link #drop}: the pod sinking onto the hovering one, and whether they have parted yet. */
+    private static final AtomicInteger CHARTERS = new AtomicInteger();
+    /** Pods to move once by the given step inside their own next tick, after their move, as a tow step or slot does. */
+    private static final Map<UUID, Vec3> PLACE_IN_TICK = new ConcurrentHashMap<>();
+
+    static {
+        PodEvents.AFTER_TICK.register(pod -> {
+            Vec3 step = PLACE_IN_TICK.remove(pod.getUUID());
+            if (step != null) {
+                pod.setPos(pod.position().add(step));
+            }
+        });
+    }
+
+    /** A drop set up by {@link #drop}: the pod sinking onto the hovering one. */
     private record Drop(PodEntity mover, PodEntity struck, double speed) {
         boolean passed() {
             return mover.getBoundingBox().maxY < struck.getBoundingBox().minY;
@@ -75,9 +98,20 @@ public class PodCollisionTest {
             Optional<CharterId> moverOwner,
             Optional<CharterId> struckOwner,
             double speed) {
+        return drop(helper, lane, moverOwner, struckOwner, speed, DROP_GAP);
+    }
+
+    /** As {@link #drop(GameTestHelper, int, Optional, Optional, double)}, the mover's bottom {@code gap} over the struck's top. */
+    private static Drop drop(
+            GameTestHelper helper,
+            int lane,
+            Optional<CharterId> moverOwner,
+            Optional<CharterId> struckOwner,
+            double speed,
+            double gap) {
         double x = 2.5 + lane * LANE;
         PodEntity struck = hovering(helper, new Vec3(x, DROP_Y, 2.5), struckOwner);
-        double top = DROP_Y + struck.getBbHeight() + DROP_GAP;
+        double top = DROP_Y + struck.getBbHeight() + gap;
         PodEntity mover = hovering(helper, new Vec3(x, top, 2.5), moverOwner);
         mover.setDeltaMovement(0, -speed, 0);
         return new Drop(mover, struck, speed);
@@ -91,7 +125,33 @@ public class PodCollisionTest {
         return pod;
     }
 
-    /** Hull each pod of one charter loses meeting another at {@code closing} a tick: 70 a block a tick over 0.7. */
+    /** Founds a live charter led by {@code founder}. */
+    private static CharterId charter(GameTestHelper helper, UUID founder) {
+        MinecraftServer server = helper.getLevel().getServer();
+        if (Charters.found(server, founder, "Collision Test " + CHARTERS.incrementAndGet())
+                .isPresent()) {
+            throw failure(helper, "founding the charter should succeed");
+        }
+        return Charters.charterOfOrThrow(server, founder).orElseThrow().id();
+    }
+
+    private static CharterId charter(GameTestHelper helper) {
+        return charter(helper, UUID.randomUUID());
+    }
+
+    /** A charter whose only member, its director, has left: dormant, so its pods are anyone's. */
+    private static CharterId dormantCharter(GameTestHelper helper) {
+        UUID founder = UUID.randomUUID();
+        CharterId id = charter(helper, founder);
+        MinecraftServer server = helper.getLevel().getServer();
+        if (Charters.leave(server, founder).isPresent()
+                || !Charters.findOrThrow(server, id).orElseThrow().dormant()) {
+            throw failure(helper, "the only director leaving should make the charter dormant");
+        }
+        return id;
+    }
+
+    /** The hull each pod of one charter loses meeting another at {@code closing} a tick: 70 a block a tick over 0.7. */
     private static double expected(double closing) {
         // Independent literals: the hard landing's threshold and slope (PodHardLandingTest pins the same).
         return Math.max(0, (closing - 0.7) * 70);
@@ -113,15 +173,19 @@ public class PodCollisionTest {
         });
     }
 
+    /**
+     * Each pod loses the hard landing's hull for the closing speed. The seated pilot reads the line once; every hit
+     * here strikes an empty pod, so the charter's online member is told of each in chat.
+     */
     @GameTest(maxTicks = DROP_TICKS)
     public void podsOfOneCharterLoseHullThatGrowsWithClosingSpeed(GameTestHelper helper) {
-        CharterId crew = CharterId.random();
+        MockPlayer pilot = MockPlayers.join(helper, "collision-pilot");
+        CharterId crew = charter(helper, pilot.player().getUUID());
         double[] speeds = {1.0, 1.4, 1.8};
         List<Drop> drops = new ArrayList<>();
         for (int i = 0; i < speeds.length; i++) {
             drops.add(drop(helper, i, Optional.of(crew), Optional.of(crew), speeds[i]));
         }
-        MockPlayer pilot = MockPlayers.join(helper, "collision-pilot");
         if (!pilot.player().startRiding(drops.get(1).mover(), true, false)) {
             throw failure(helper, "the pilot could not board the pod");
         }
@@ -145,11 +209,17 @@ public class PodCollisionTest {
                     }
                     before = drop.struckLost();
                 }
-                if (CueLines.told(pilot.actionBarMessages(), "deepcharter.pod.collision") != 1) {
+                if (CueLines.told(pilot.actionBarMessages(), HIT_LINE) != 1) {
                     throw failure(
                             helper,
                             "the pilot should be told once why the hull dropped, heard %s",
                             pilot.actionBarMessages());
+                }
+                if (CueLines.told(pilot.chatMessages(), REPORT_LINE) != speeds.length) {
+                    throw failure(
+                            helper,
+                            "the charter should hear of each hit on an empty pod, heard %s",
+                            pilot.chatMessages());
                 }
             } finally {
                 pilot.leave();
@@ -159,30 +229,19 @@ public class PodCollisionTest {
 
     @GameTest(maxTicks = DROP_TICKS)
     public void aSlowTouchBetweenPodsOfOneCharterCostsNothing(GameTestHelper helper) {
-        CharterId crew = CharterId.random();
+        CharterId crew = charter(helper);
         // At the threshold (0.7 a tick after the first tick's drag) and well under it.
         List<Drop> drops = List.of(
                 drop(helper, 0, Optional.of(crew), Optional.of(crew), 0.7 / FIRST_TICK),
                 drop(helper, 1, Optional.of(crew), Optional.of(crew), 0.3));
-        whenPassed(helper, drops, () -> {
-            for (Drop drop : drops) {
-                if (drop.moverLost() != 0 || drop.struckLost() != 0) {
-                    throw failure(
-                            helper,
-                            "a touch at %s blocks a tick should cost nothing; lost %s and %s",
-                            drop.speed() * FIRST_TICK,
-                            drop.moverLost(),
-                            drop.struckLost());
-                }
-            }
-        });
+        whenPassed(helper, drops, () -> unhurt(helper, drops, "a touch"));
     }
 
     @GameTest(maxTicks = DROP_TICKS)
     public void aHardEnoughHitWrecksBothPodsAndKillsTheCrew(GameTestHelper helper) {
-        CharterId crew = CharterId.random();
-        Drop drop = drop(helper, 0, Optional.of(crew), Optional.of(crew), LETHAL);
         MockPlayer pilot = MockPlayers.join(helper, "collision-wreck");
+        CharterId crew = charter(helper, pilot.player().getUUID());
+        Drop drop = drop(helper, 0, Optional.of(crew), Optional.of(crew), LETHAL);
         pilot.player().setGameMode(GameType.SURVIVAL);
         if (!pilot.player().startRiding(drop.struck(), true, false)) {
             throw failure(helper, "the pilot could not board the pod");
@@ -203,6 +262,10 @@ public class PodCollisionTest {
                         pilot.player().getHealth(),
                         pilot.player().getVehicle());
             }
+            if (CueLines.told(pilot.chatMessages(), REPORT_LINE) != 1) {
+                throw failure(
+                        helper, "the charter should hear the collision wrecked them, heard %s", pilot.chatMessages());
+            }
             pilot.leave();
             drop.discard();
         });
@@ -211,20 +274,25 @@ public class PodCollisionTest {
     @GameTest(maxTicks = DROP_TICKS)
     public void podsOfDifferentChartersNeverHurtEachOther(GameTestHelper helper) {
         List<Drop> drops = List.of(
-                drop(helper, 0, Optional.of(CharterId.random()), Optional.of(CharterId.random()), 1.8),
-                drop(helper, 1, Optional.of(CharterId.random()), Optional.of(CharterId.random()), LETHAL));
+                drop(helper, 0, Optional.of(charter(helper)), Optional.of(charter(helper)), 1.8),
+                drop(helper, 1, Optional.of(charter(helper)), Optional.of(charter(helper)), LETHAL));
         whenPassed(helper, drops, () -> unhurt(helper, drops, "pods of different charters"));
     }
 
-    /** An unowned pod belongs to no charter: it neither hurts nor is hurt by a charter's pod, or another unowned. */
+    /**
+     * A pod nobody owns, or whose owner is dormant, is anyone's: it belongs to no charter, so it neither hurts nor is
+     * hurt by a charter's pod, another unowned one, or another pod of its dormant owner.
+     */
     @GameTest(maxTicks = DROP_TICKS)
-    public void anUnownedPodNeverHurtsOrIsHurt(GameTestHelper helper) {
-        CharterId crew = CharterId.random();
+    public void anUnownedOrDormantOwnedPodNeverHurtsOrIsHurt(GameTestHelper helper) {
+        CharterId crew = charter(helper);
+        CharterId dormant = dormantCharter(helper);
         List<Drop> drops = List.of(
                 drop(helper, 0, Optional.empty(), Optional.of(crew), LETHAL),
                 drop(helper, 1, Optional.of(crew), Optional.empty(), LETHAL),
-                drop(helper, 2, Optional.empty(), Optional.empty(), LETHAL));
-        whenPassed(helper, drops, () -> unhurt(helper, drops, "an unowned pod"));
+                drop(helper, 2, Optional.empty(), Optional.empty(), LETHAL),
+                drop(helper, 3, Optional.of(dormant), Optional.of(dormant), LETHAL));
+        whenPassed(helper, drops, () -> unhurt(helper, drops, "an unowned or dormant-owned pod"));
     }
 
     private static void unhurt(GameTestHelper helper, List<Drop> drops, String which) {
@@ -244,7 +312,7 @@ public class PodCollisionTest {
     /** The cable drags a towed pod into its tug and back: a tug and the pod it tows never hurt each other. */
     @GameTest(maxTicks = DROP_TICKS)
     public void aTugAndThePodOnItsCableNeverHurtEachOther(GameTestHelper helper) {
-        CharterId crew = CharterId.random();
+        CharterId crew = charter(helper);
         Drop drop = drop(helper, 0, Optional.of(crew), Optional.of(crew), 1.8);
         PodTowing.attach(drop.mover(), drop.struck());
         boolean[] met = {false};
@@ -266,13 +334,48 @@ public class PodCollisionTest {
     }
 
     /**
-     * A pod driven at its stock speed into a parked pod of its charter, as into a hangar bay beside it, and a pod put
-     * down overlapping one (a hangar slot, a command) cost nothing: the first is under the threshold, the second never
-     * met the other during a tick.
+     * A pod set 6 blocks across another inside its own tick, as a tow step, a rock escape or a hangar slot moves one
+     * with {@code setPos}, has no velocity of its own: no meeting. Counting the placement as a move would read it as
+     * 120 blocks a second and wreck both.
      */
     @GameTest(maxTicks = DROP_TICKS)
+    public void aPodPlacedAcrossAnotherInsideATickCostsNothing(GameTestHelper helper) {
+        CharterId crew = charter(helper);
+        PodEntity parked = hovering(helper, new Vec3(5.5, DROP_Y, 2.5), Optional.of(crew));
+        PodEntity placed = hovering(helper, new Vec3(8.5, DROP_Y, 2.5), Optional.of(crew));
+        PLACE_IN_TICK.put(placed.getUUID(), new Vec3(-6, 0, 0));
+        helper.succeedWhen(() -> {
+            if (PLACE_IN_TICK.containsKey(placed.getUUID()) || placed.getX() > parked.getX()) {
+                throw failure(helper, "waiting for the placed pod to cross the parked one");
+            }
+            if (parked.hull() != FULL_HULL || placed.hull() != FULL_HULL) {
+                throw failure(
+                        helper,
+                        "a pod placed across another should cost nothing; hulls %s and %s",
+                        parked.hull(),
+                        placed.hull());
+            }
+            parked.discard();
+            placed.discard();
+        });
+    }
+
+    /**
+     * A pod that starts a tick inside another and leaves it fast never met it during the tick: the boxes did not start
+     * apart. Without that rule this drop would cost both pods about 74 hull.
+     */
+    @GameTest(maxTicks = DROP_TICKS)
+    public void aPodLeavingOneItStartedInsideCostsNothing(GameTestHelper helper) {
+        CharterId crew = charter(helper);
+        // The mover's bottom a block under the struck pod's top: overlapping from the start.
+        List<Drop> drops = List.of(drop(helper, 0, Optional.of(crew), Optional.of(crew), 1.8, -1.0));
+        whenPassed(helper, drops, () -> unhurt(helper, drops, "a pod leaving one it started inside"));
+    }
+
+    /** A pod driven at its stock speed into a parked pod of its charter, as into a hangar bay beside it, costs nothing. */
+    @GameTest(maxTicks = DROP_TICKS)
     public void aPodDockingBesideAParkedOneCostsNothing(GameTestHelper helper) {
-        CharterId crew = CharterId.random();
+        CharterId crew = charter(helper);
         for (int x = 0; x < 8; x++) {
             for (int z = 0; z < 8; z++) {
                 helper.setBlock(new BlockPos(x, FLOOR_Y, z), Blocks.STONE);
@@ -282,8 +385,6 @@ public class PodCollisionTest {
         PodEntity parked = owned(helper, new Vec3(2.5, ground, 5.5), crew);
         // Yaw 0 drives toward +z, into the parked pod a block ahead.
         PodEntity docking = owned(helper, new Vec3(2.5, ground, 2.5), crew);
-        PodEntity besideParked = owned(helper, new Vec3(6.0, ground, 3.0), crew);
-        PodEntity putDown = owned(helper, new Vec3(6.5, ground + 0.5, 3.5), crew);
         MockPlayer pilot = MockPlayers.join(helper, "collision-docking");
         if (!pilot.player().startRiding(docking, true, false)) {
             throw failure(helper, "the pilot could not board the pod");
@@ -295,16 +396,17 @@ public class PodCollisionTest {
             if (!met[0] || helper.getTick() < 20) {
                 throw failure(helper, "waiting for the docking pod to reach the parked one");
             }
-            for (PodEntity pod : List.of(parked, docking, besideParked, putDown)) {
-                if (pod.hull() != FULL_HULL) {
-                    throw failure(helper, "docking beside a parked pod should cost nothing; a pod has %s", pod.hull());
-                }
+            if (parked.hull() != FULL_HULL || docking.hull() != FULL_HULL) {
+                throw failure(
+                        helper,
+                        "docking beside a parked pod should cost nothing; hulls %s and %s",
+                        parked.hull(),
+                        docking.hull());
             }
             pilot.releaseInput();
             pilot.leave();
-            for (PodEntity pod : List.of(parked, docking, besideParked, putDown)) {
-                pod.discard();
-            }
+            parked.discard();
+            docking.discard();
         });
     }
 
