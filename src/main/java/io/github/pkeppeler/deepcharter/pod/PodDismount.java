@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.pod;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,13 +33,14 @@ final class PodDismount {
 
     /** The place beside {@code pod} for {@code rider}, who still sits in its seat, or null when no side has room. */
     static @Nullable Vec3 beside(PodEntity pod, LivingEntity rider) {
-        Vec3 left = new Vec3(1, 0, 0).yRot(-pod.getYRot() * Mth.DEG_TO_RAD);
-        Vec3 back = new Vec3(0, 0, -1).yRot(-pod.getYRot() * Mth.DEG_TO_RAD);
+        float turn = -pod.getYRot() * Mth.DEG_TO_RAD;
+        Vec3 left = new Vec3(1, 0, 0).yRot(turn);
+        Vec3 back = new Vec3(0, 0, -1).yRot(turn);
         // A rider on the middle line, as the Mole's pilot, has its door on the left.
         Vec3 own = rider.position().subtract(pod.position()).dot(left) >= 0 ? left : left.reverse();
         double clear = pod.getBbWidth() / 2 + rider.getBbWidth() / 2 + GAP;
-        List<Vec3> ways = new ArrayList<>(List.of(own, own.reverse(), back, back.reverse()));
-        ways.addAll(FACES);
+        List<Vec3> ways = Stream.concat(Stream.of(own, own.reverse(), back, back.reverse()), FACES.stream())
+                .toList();
         for (Vec3 way : ways) {
             // Both boxes are square and unturned: a slanting way must go further for the rider's to clear the pod's.
             Vec3 spot = pod.position().add(way.scale(clear / Math.max(Math.abs(way.x), Math.abs(way.z))));
