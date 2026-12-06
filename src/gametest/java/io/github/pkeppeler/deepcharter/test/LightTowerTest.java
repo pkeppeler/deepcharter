@@ -49,9 +49,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for the light tower (#1614): placed and fed by a person's hand, it burns pod fuel, lights the dark for its radius (24 blocks)
- * and no farther, keeps Moloch's things (the Retained and the Tallies) out of that light, frees what they hold there, and goes dark when its
- * tank runs dry, taking its light with it. Each test has its own dark room ({@link TowerRoom}), 160 blocks from the next.
+ * Server GameTests for the light tower (#1614): placed and fed by a person's hand, it burns pod fuel, lights the dark
+ * for its radius (24 blocks) and no farther, keeps Moloch's things (the Retained and the Tallies) out of that light,
+ * frees what they hold there, and goes dark when its tank runs dry, taking its light with it. Each test has its own
+ * dark room ({@link TowerRoom}), 160 blocks from the next.
  */
 public class LightTowerTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(LightTowerTest.class);
@@ -60,7 +61,10 @@ public class LightTowerTest {
 
     /** Ticks a burning tower takes to look at every lattice point once, with a margin for the first tick. */
     private static final int SURVEY_TICKS = TowerLattice.of(TUNING).size() / TUNING.surveyPointsPerTick() + 10;
-    /** Ticks a figure has to walk out of the light from 10 blocks in: about 17 blocks at the slowest walk of 1 block a second, with a margin. */
+    /**
+     * Ticks a figure has to walk out of the light from 10 blocks in: about 17 blocks at the slowest walk of 1 block a
+     * second, with a margin.
+     */
     private static final int WALK_OUT_TICKS = 30 * 20;
     /** Ticks a creature is watched after it has left the light: it must not come back in. */
     private static final int STAYS_OUT_TICKS = 200;
@@ -79,7 +83,10 @@ public class LightTowerTest {
         return FIRST_X + index * STEP_X;
     }
 
-    /** The shipped tuning with a burn {@code secondsPerLitre} long: what a test that waits for the tank to run dry runs on. */
+    /**
+     * The shipped tuning with a burn {@code secondsPerLitre} long: what a test that waits for the tank to run dry runs
+     * on.
+     */
     private static LightTowerTuning withBurn(float secondsPerLitre) {
         return new LightTowerTuning(
                 TUNING.radius(),
@@ -114,9 +121,10 @@ public class LightTowerTest {
     }
 
     /**
-     * A burning tower lights every open floor cell within its radius to the level at which a place counts as lit, and leaves the floor dark
-     * past the light it spills. The light is judged against {@link BlockLightOracle}, the light the blocks give, not against the engine itself.
-     * While it spreads, it changes no more glows in a tick than its tuning allows.
+     * A burning tower lights every open floor cell within its radius to the level at which a place counts as lit, and
+     * leaves the floor dark past the light it spills. The light is judged against {@link BlockLightOracle}, the light
+     * the blocks give, not against the engine itself. While it spreads, it changes no more glows in a tick than its
+     * tuning allows.
      */
     @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aBurningTowerLightsItsRadiusAndNoFarther(GameTestHelper helper) {
@@ -228,8 +236,8 @@ public class LightTowerTest {
     }
 
     /**
-     * A tower whose tank runs dry tells the person in its light, goes dark, puts every glow out and leaves the room dark: its light holds
-     * nothing off after.
+     * A tower whose tank runs dry tells the person in its light, goes dark, puts every glow out and leaves the room
+     * dark: its light holds nothing off after.
      */
     @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aTowerThatRunsDryGoesDarkAndPutsItsLightOut(GameTestHelper helper) {
@@ -296,9 +304,10 @@ public class LightTowerTest {
     }
 
     /**
-     * The tank takes pod fuel item by item (a coal is 2 litres) up to its size, and refuses the one that would overflow it, which stays in the
-     * hand; anything that is not pod fuel goes in no tank. A litre burns {@code secondsPerLitre} seconds, measured over 200 ticks, so a full tank
-     * is the 30 minutes the readout promises. It burns by game time: loaded after five minutes away, it burns the litre it missed.
+     * The tank takes pod fuel item by item (a coal is 2 litres) up to its size, and refuses the one that would overflow
+     * it, which stays in the hand; anything that is not pod fuel goes in no tank. A litre burns {@code secondsPerLitre}
+     * seconds, measured over 200 ticks, so a full tank is the 30 minutes the readout promises. It burns by game time:
+     * loaded after five minutes away, it burns the litre it missed.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void itsTankTakesPodFuelToItsSizeAndBurnsAsItsTuningSays(GameTestHelper helper) {
@@ -387,8 +396,9 @@ public class LightTowerTest {
     }
 
     /**
-     * A Retained inside a burning tower's light walks out of it, away from the lamp, and stays out: it comes no nearer than the edge while it is
-     * watched. A dark pod with a pilot inside the light draws none, though the same pod outside it would.
+     * A Retained inside a burning tower's light walks out of it, away from the lamp, and stays out: it comes no nearer
+     * than the edge while it is watched. A dark pod with a pilot inside the light draws none, though the same pod
+     * outside it would.
      */
     @GameTest(maxTicks = MAX_TICKS + WALK_OUT_TICKS + STAYS_OUT_TICKS)
     public void aRetainedInTheLightWalksOutAndADarkPodInItDrawsNone(GameTestHelper helper) {
@@ -453,7 +463,9 @@ public class LightTowerTest {
                 });
     }
 
-    /** A figure that holds a dark pod when the tower is lit lets go, the pilot is told, and it backs out of the light. */
+    /**
+     * A figure that holds a dark pod when the tower is lit lets go, the pilot is told, and it backs out of the light.
+     */
     @GameTest(maxTicks = MAX_TICKS + GRAB_TICKS + WALK_OUT_TICKS)
     public void aFigureHoldingAPodLetsGoWhenTheTowerIsLit(GameTestHelper helper) {
         LamplessFigure[] figure = {null};
@@ -516,9 +528,9 @@ public class LightTowerTest {
     }
 
     /**
-     * A Tally in the light trails nothing and leaves it; a dark pod holding ore inside the light draws none, though it does in the dark. Nothing of
-     * Moloch's may appear in the light, even where the light has not spread yet: the radius is the rule, as at the edge (a place at exactly the
-     * radius is inside, one block past it is not).
+     * A Tally in the light trails nothing and leaves it; a dark pod holding ore inside the light draws none, though it
+     * does in the dark. Nothing of Moloch's may appear in the light, even where the light has not spread yet: the
+     * radius is the rule, as at the edge (a place at exactly the radius is inside, one block past it is not).
      */
     @GameTest(maxTicks = MAX_TICKS + WALK_OUT_TICKS)
     public void aTallyLeavesTheLightAndNothingOfMolochsAppearsInIt(GameTestHelper helper) {
@@ -591,8 +603,9 @@ public class LightTowerTest {
     }
 
     /**
-     * What a tower costs the server: one full pass over its lattice, run in one call, and a pass where every glow is already set, each timed on
-     * the wall clock and divided into the shipped points a tick. The shipped tick must cost well under a millisecond (a tick has 50).
+     * What a tower costs the server: one full pass over its lattice, run in one call, and a pass where every glow is
+     * already set, each timed on the wall clock and divided into the shipped points a tick. The shipped tick must cost
+     * well under a millisecond (a tick has 50).
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aTowerCostsTheTickLittle(GameTestHelper helper) {

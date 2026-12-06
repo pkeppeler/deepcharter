@@ -46,9 +46,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The drops of every loot table the mod ships, from the real {@code LootTable} with fixed seeds (#469). The tables are in the 26.3 format;
- * the pre-26.3 {@code conditions} and {@code functions} keys load without error and are ignored, so only a roll shows that a condition or a
- * count applies. No shipped table reads the tool, so silk touch and fortune change nothing, and a test pins that too.
+ * The drops of every loot table the mod ships, from the real {@code LootTable} with fixed seeds (#469). The tables are
+ * in the 26.3 format; the pre-26.3 {@code conditions} and {@code functions} keys load without error and are ignored, so
+ * only a roll shows that a condition or a count applies. No shipped table reads the tool, so silk touch and fortune
+ * change nothing, and a test pins that too.
  */
 public class LootTableDropsTest {
     /** The one item that each single-item block drops: independent literals, not read from the registry. */
@@ -159,7 +160,10 @@ public class LootTableDropsTest {
         helper.succeed();
     }
 
-    /** #1614: the light tower drops from its footing (the default state, rolled above) and never from its lamp, so one tower is one item. */
+    /**
+     * #1614: the light tower drops from its footing (the default state, rolled above) and never from its lamp, so one
+     * tower is one item.
+     */
     @GameTest
     public void aLightTowerDropsNothingFromItsLamp(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -319,8 +323,8 @@ public class LootTableDropsTest {
             .collect(Collectors.toUnmodifiableSet());
 
     /**
-     * A rare find is measured over many more seeds than the common drops: enough that each of the recordings (eight since #946) comes up
-     * about 60 times in the crates, whose cylinder is the rarer.
+     * A rare find is measured over many more seeds than the common drops: enough that each of the recordings (eight
+     * since #946) comes up about 60 times in the crates, whose cylinder is the rarer.
      */
     private static final int RARE_SEEDS = 12000;
 

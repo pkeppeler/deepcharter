@@ -16,9 +16,10 @@ import net.minecraft.world.level.LightLayer;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Which people on foot a Retained holds (ADR 0046, amended for #916), and who draws one. A grip lives in memory only, as a figure does:
- * a figure is not saved, so a grip never outlasts it, and nothing here is persisted that could fail to read. The grip weighs on the
- * person through {@link OreEncumbrance#EXTRA_MASS}, so it is slowed exactly as by ore; the figure drains the hunger.
+ * Which people on foot a Retained holds (ADR 0046, amended for #916), and who draws one. A grip lives in memory only,
+ * as a figure does: a figure is not saved, so a grip never outlasts it, and nothing here is persisted that could fail
+ * to read. The grip weighs on the person through {@link OreEncumbrance#EXTRA_MASS}, so it is slowed exactly as by ore;
+ * the figure drains the hunger.
  */
 public final class FootGrips {
     /** The read mark that records the one-time line that states the rule, at a person's first Retained. */
@@ -45,7 +46,8 @@ public final class FootGrips {
      * Whether a person draws a figure: not on Peaceful, on foot, alive, not a creative or spectator player, not held
      * already, standing where the block light is under {@link CreatureTuning#litBlockLight}, with no light in either
      * hand ({@link HandLights#held}), and not within the reach of a burning flare ({@link DrawSources}: a flare
-     * protects at once, though it frees no one already held), nor in a light tower's light. The suit lamp, when it exists, replaces the hand check.
+     * protects at once, though it frees no one already held), nor in a light tower's light. The suit lamp, when it
+     * exists, replaces the hand check.
      */
     public static boolean draws(ServerPlayer person) {
         return person.level().getDifficulty() != Difficulty.PEACEFUL
@@ -61,7 +63,10 @@ public final class FootGrips {
                 && !DrawSources.inTowerLight(person.level(), person.position());
     }
 
-    /** The live figure that holds {@code person}, or null. A figure that was removed or died without letting go is forgotten here. */
+    /**
+     * The live figure that holds {@code person}, or null. A figure that was removed or died without letting go is
+     * forgotten here.
+     */
     public static @Nullable LamplessFigure holder(ServerPlayer person) {
         LamplessFigure figure = HELD.get(person.getUUID());
         if (figure != null && (figure.isRemoved() || !figure.isAlive())) {
@@ -80,8 +85,8 @@ public final class FootGrips {
     }
 
     /**
-     * States the rule once per person, at the first figure that comes for them. A person whose marks cannot be read is not told (as with
-     * the first ore): the line of each approach still names the counter.
+     * States the rule once per person, at the first figure that comes for them. A person whose marks cannot be read is
+     * not told (as with the first ore): the line of each approach still names the counter.
      */
     static void explainFirstExposure(ServerPlayer person) {
         if (!ReadMarks.isReadable(person) || ReadMarks.isRead(person, FIRST_EXPOSURE_MARK)) {

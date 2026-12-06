@@ -19,10 +19,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What the light tower's tests share (#1614): a sealed stone room in layer 1, {@code 2 * HALF + 1} blocks across and {@link #HEIGHT} high,
- * dark (layer 1 holds no light), with a person on foot (survival) beside its middle. The tower stands on the floor at the middle, so its lamp is
- * at {@code (x, FLOOR + 1, Z)}; the room reaches past the tower's light (24) and the light it spills (15) on every side, so nothing it lights
- * is outside the room. Each test has its own {@code x}.
+ * What the light tower's tests share (#1614): a sealed stone room in layer 1, {@code 2 * HALF + 1} blocks across and
+ * {@link #HEIGHT} high, dark (layer 1 holds no light), with a person on foot (survival) beside its middle. The tower
+ * stands on the floor at the middle, so its lamp is at {@code (x, FLOOR + 1, Z)}; the room reaches past the tower's
+ * light (24) and the light it spills (15) on every side, so nothing it lights is outside the room. Each test has its
+ * own {@code x}.
  */
 public final class TowerRoom {
     public static final int Z = 150064;
@@ -31,7 +32,10 @@ public final class TowerRoom {
     public static final int HALF = 41;
     /** Rows of air over the floor. */
     public static final int HEIGHT = 12; // fixed-pos: a height in rows, not a Y
-    /** How far block light reaches: the chunks this far round the room are held, so the light the blocks give can be worked out. */
+    /**
+     * How far block light reaches: the chunks this far round the room are held, so the light the blocks give can be
+     * worked out.
+     */
     private static final int LIGHT_REACH = 15;
 
     private final ServerLevel level;
@@ -46,8 +50,8 @@ public final class TowerRoom {
     }
 
     /**
-     * Carves the room, joins a person on foot and, once every chunk of the room ticks, runs {@code first} once and then {@code each} every
-     * tick with the room. Both may throw to fail the test.
+     * Carves the room, joins a person on foot and, once every chunk of the room ticks, runs {@code first} once and then
+     * {@code each} every tick with the room. Both may throw to fail the test.
      */
     public static void start(GameTestHelper helper, int x, Consumer<TowerRoom> first, Consumer<TowerRoom> each) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -110,7 +114,10 @@ public final class TowerRoom {
         return use(new ItemStack(LightTowerRegistry.LIGHT_TOWER_ITEM), cell(0, -1, 0), Direction.UP);
     }
 
-    /** The person uses {@code stack} on the tower's footing, as a player's click does; what is left of it is in their hand after. */
+    /**
+     * The person uses {@code stack} on the tower's footing, as a player's click does; what is left of it is in their
+     * hand after.
+     */
     public InteractionResult useOnTower(ItemStack stack) {
         return use(stack, cell(0, 0, 0), Direction.SOUTH);
     }

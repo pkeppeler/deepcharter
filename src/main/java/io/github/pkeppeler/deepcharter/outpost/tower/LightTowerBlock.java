@@ -39,9 +39,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The light tower (#1614): two blocks high, like a terminal, a concrete footing and fuel housing below and the lamp above. Fed pod fuel (a used
- * coal, charcoal or biofuel goes in its tank), it burns and lights {@link LightTowerTuning#radius} blocks round its lamp, and Moloch's things keep
- * out of that light; dry, it goes dark. Used with an empty hand it says how long its fuel lasts. The block entity is the lower half's
+ * The light tower (#1614): two blocks high, like a terminal, a concrete footing and fuel housing below and the lamp
+ * above. Fed pod fuel (a used coal, charcoal or biofuel goes in its tank), it burns and lights
+ * {@link LightTowerTuning#radius} blocks round its lamp, and Moloch's things keep out of that light; dry, it goes dark.
+ * Used with an empty hand it says how long its fuel lasts. The block entity is the lower half's
  * ({@link LightTowerBlockEntity}).
  */
 public final class LightTowerBlock extends BaseEntityBlock {
@@ -81,8 +82,8 @@ public final class LightTowerBlock extends BaseEntityBlock {
     }
 
     /**
-     * The tower item's tooltip lines (its reach, its burn and its tank, and the creature rule), or none for any other stack. A tooltip provider
-     * is not handed the stack, so the client adds these from the tooltip event.
+     * The tower item's tooltip lines (its reach, its burn and its tank, and the creature rule), or none for any other
+     * stack. A tooltip provider is not handed the stack, so the client adds these from the tooltip event.
      */
     public static List<Component> tooltip(ItemStack stack) {
         if (!stack.is(LightTowerRegistry.LIGHT_TOWER_ITEM)) {
@@ -129,7 +130,10 @@ public final class LightTowerBlock extends BaseEntityBlock {
         return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighborState, random);
     }
 
-    /** Breaking the lamp in creative takes the footing without a drop; the footing's loss takes the lamp by {@link #updateShape}. */
+    /**
+     * Breaking the lamp in creative takes the footing without a drop; the footing's loss takes the lamp by
+     * {@link #updateShape}.
+     */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide() && player.preventsBlockDrops() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
@@ -158,7 +162,10 @@ public final class LightTowerBlock extends BaseEntityBlock {
         return state.getValue(HALF) == DoubleBlockHalf.LOWER ? new LightTowerBlockEntity(pos, state) : null;
     }
 
-    /** {@link BaseEntityBlock} makes its blocks invisible, because most block entities draw themselves. This one is a model. */
+    /**
+     * {@link BaseEntityBlock} makes its blocks invisible, because most block entities draw themselves. This one is a
+     * model.
+     */
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;

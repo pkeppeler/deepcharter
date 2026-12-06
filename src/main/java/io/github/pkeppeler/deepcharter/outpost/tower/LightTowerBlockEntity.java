@@ -28,18 +28,21 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A light tower's state and its light (#1614): the litres in its tank, and the glows it has set. While it has fuel it burns
- * ({@link LightTowerTuning#litresPerTick}), its light holds Moloch's things off ({@link DrawSources#lightTower}), and it looks at a few points of
- * its {@link TowerLattice} each tick, setting a {@link TowerGlowBlock} in the air nearest each point that has none; a glow broken or built over
- * is set again at the next pass. When the tank runs dry it says so to everyone in its light and puts its glows out, a few a tick. It warns once
- * when a minute of fuel is left. It burns by game time, so the minutes its chunk spent unloaded are burned when it next ticks.
+ * A light tower's state and its light (#1614): the litres in its tank, and the glows it has set. While it has fuel it
+ * burns ({@link LightTowerTuning#litresPerTick}), its light holds Moloch's things off ({@link DrawSources#lightTower}),
+ * and it looks at a few points of its {@link TowerLattice} each tick, setting a {@link TowerGlowBlock} in the air
+ * nearest each point that has none; a glow broken or built over is set again at the next pass. When the tank runs dry
+ * it says so to everyone in its light and puts its glows out, a few a tick. It warns once when a minute of fuel is
+ * left. It burns by game time, so the minutes its chunk spent unloaded are burned when it next ticks.
  *
- * <p>Light costs the light engine, so a tower changes at most {@code surveyPointsPerTick} glows a tick while it burns, and
- * {@code glowRemovalsPerTick} while it goes dark: never the whole sphere in one tick. The one exception is the tower broken or replaced, which
- * puts out at once every glow whose chunk is loaded. It never loads a chunk: a point whose cells are not loaded waits for the next pass.
+ * <p>Light costs the light engine, so a tower changes at most {@code surveyPointsPerTick} glows a tick while it burns,
+ * and
+ * {@code glowRemovalsPerTick} while it goes dark: never the whole sphere in one tick. The one exception is the tower
+ * broken or replaced, which puts out at once every glow whose chunk is loaded. It never loads a chunk: a point whose
+ * cells are not loaded waits for the next pass.
  *
- * <p>Saved as plain values of vanilla codecs, not through {@code Versioned}: it is neither a SavedData nor an attachment, and its glows can be
- * lost without harm (a glow no burning tower holds puts itself out).
+ * <p>Saved as plain values of vanilla codecs, not through {@code Versioned}: it is neither a SavedData nor an
+ * attachment, and its glows can be lost without harm (a glow no burning tower holds puts itself out).
  */
 public final class LightTowerBlockEntity extends BlockEntity {
     /** A lattice point with no glow. */
@@ -59,8 +62,9 @@ public final class LightTowerBlockEntity extends BlockEntity {
     /** Whether the low-fuel warning has been given since the tank was last fed above it. */
     private boolean warned;
     /**
-     * The game time the tank was last burned to, or {@link #NEVER}. A tower burns by game time, not by its own ticks, so one whose chunk was
-     * unloaded burns the time it missed when it next ticks: nobody's absence keeps a light burning for free.
+     * The game time the tank was last burned to, or {@link #NEVER}. A tower burns by game time, not by its own ticks,
+     * so one whose chunk was unloaded burns the time it missed when it next ticks: nobody's absence keeps a light
+     * burning for free.
      */
     private long burnedTo = NEVER;
 
@@ -105,8 +109,8 @@ public final class LightTowerBlockEntity extends BlockEntity {
     }
 
     /**
-     * Runs the tower on {@code shorter}, which changes how it burns and spreads, not what it holds: the litres in the tank stay. The glows it set
-     * under another lattice go out.
+     * Runs the tower on {@code shorter}, which changes how it burns and spreads, not what it holds: the litres in the
+     * tank stay. The glows it set under another lattice go out.
      */
     public void useTuning(
             LightTowerTuning shorter) { // test-seam: a test shortens the burn and the tank without the shipped numbers
@@ -148,7 +152,10 @@ public final class LightTowerBlockEntity extends BlockEntity {
         showLit(level, true);
     }
 
-    /** Looks at {@code points} lattice points, from the cursor on, and sets a glow at each that has none and has open air. */
+    /**
+     * Looks at {@code points} lattice points, from the cursor on, and sets a glow at each that has none and has open
+     * air.
+     */
     private void survey(ServerLevel level, int points) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         BlockPos lamp = lamp();
@@ -178,7 +185,10 @@ public final class LightTowerBlockEntity extends BlockEntity {
         }
     }
 
-    /** The air cell of {@code point}'s cube nearest it, within the tower's radius and changeable without loading a chunk; null when none is. */
+    /**
+     * The air cell of {@code point}'s cube nearest it, within the tower's radius and changeable without loading a
+     * chunk; null when none is.
+     */
     private @Nullable BlockPos nearestOpenCell(ServerLevel level, LoadedBlocks blocks, BlockPos lamp, BlockPos point) {
         int reach = lattice.reach();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
@@ -226,7 +236,10 @@ public final class LightTowerBlockEntity extends BlockEntity {
         return done;
     }
 
-    /** Takes the glow at {@code pos} away if it is still one and its chunk is loaded; one in a chunk that is not puts itself out. */
+    /**
+     * Takes the glow at {@code pos} away if it is still one and its chunk is loaded; one in a chunk that is not puts
+     * itself out.
+     */
     private static void clear(ServerLevel level, BlockPos pos) {
         if (new LoadedBlocks(level).canChange(pos) && level.getBlockState(pos).is(LightTowerRegistry.TOWER_GLOW)) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -340,7 +353,10 @@ public final class LightTowerBlockEntity extends BlockEntity {
         super.preRemoveSideEffects(pos, state);
     }
 
-    /** Its chunk unloads, or the tower is gone: its light holds nothing off. Its glows stay, and go out by themselves if it does not return. */
+    /**
+     * Its chunk unloads, or the tower is gone: its light holds nothing off. Its glows stay, and go out by themselves if
+     * it does not return.
+     */
     @Override
     public void setRemoved() {
         if (level instanceof ServerLevel server) {

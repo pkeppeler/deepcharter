@@ -37,13 +37,14 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A Retained: a veteran of the Workings that the Company rebuilt too often, and that stopped using its lamp. A normal mob of the deep
- * layers (never a boss, ADR 0046): it never attacks anyone, and it does not fade for a light or for a person near it. It walks on
- * whatever happens and comes to a dark pod, one with a pilot, power and no lights. It grabs the hull and takes fuel, and does not let go
- * until it is dead (ADR 0046, amended for #485): the pod's cutter bites it while the pod drills, and a person's blow hurts it too.
- * A person on foot in the dark with no light in either hand draws one too, which clings, weighs on them like ore and drains their
- * hunger to a floor until it is dead ({@link FootGrips}, ADR 0046 amended for #916).
- * A lit lamp in the helmet, tiny and dim, shows them from afar. It is not saved: a figure whose chunk unloads is gone, and the level makes another.
+ * A Retained: a veteran of the Workings that the Company rebuilt too often, and that stopped using its lamp. A normal
+ * mob of the deep layers (never a boss, ADR 0046): it never attacks anyone, and it does not fade for a light or for a
+ * person near it. It walks on whatever happens and comes to a dark pod, one with a pilot, power and no lights. It grabs
+ * the hull and takes fuel, and does not let go until it is dead (ADR 0046, amended for #485): the pod's cutter bites it
+ * while the pod drills, and a person's blow hurts it too. A person on foot in the dark with no light in either hand
+ * draws one too, which clings, weighs on them like ore and drains their hunger to a floor until it is dead
+ * ({@link FootGrips}, ADR 0046 amended for #916). A lit lamp in the helmet, tiny and dim, shows them from afar. It is
+ * not saved: a figure whose chunk unloads is gone, and the level makes another.
  */
 public class LamplessFigure extends PathfinderMob {
     /**
@@ -87,7 +88,10 @@ public class LamplessFigure extends PathfinderMob {
     private @Nullable ServerPlayer held;
     /** The person on foot this figure walks to, null when none draws it. Server only. */
     private @Nullable ServerPlayer quarry;
-    /** Whether the game's spawner made this figure: only those go when no player is near, so that the level's cap is not held by figures nobody will meet. Naturals have a cap and a delay of their own. */
+    /**
+     * Whether the game's spawner made this figure: only those go when no player is near, so that the level's cap is not
+     * held by figures nobody will meet. Naturals have a cap and a delay of their own.
+     */
     private boolean natural;
     /** Whether the pilot of a pod has been told that this figure comes. Server only. */
     private boolean cued;
@@ -119,7 +123,10 @@ public class LamplessFigure extends PathfinderMob {
         builder.define(LAMP, false);
     }
 
-    /** A figure the spawner or a command makes carries the dim light in its helmet (ADR 0046, amended for #506); the rail's figure of Prospector's Run does not. */
+    /**
+     * A figure the spawner or a command makes carries the dim light in its helmet (ADR 0046, amended for #506); the
+     * rail's figure of Prospector's Run does not.
+     */
     @Override
     public @Nullable SpawnGroupData finalizeSpawn(
             ServerLevelAccessor level,
@@ -133,7 +140,10 @@ public class LamplessFigure extends PathfinderMob {
         return super.finalizeSpawn(level, difficulty, reason, groupData);
     }
 
-    /** The natural spawn's own rules: {@link LamplessFigures#mayAppearNaturally}. Every other way to make one is a caller's choice. */
+    /**
+     * The natural spawn's own rules: {@link LamplessFigures#mayAppearNaturally}. Every other way to make one is a
+     * caller's choice.
+     */
     @Override
     public boolean checkSpawnRules(LevelAccessor level, EntitySpawnReason reason) {
         return reason != EntitySpawnReason.NATURAL
@@ -147,8 +157,8 @@ public class LamplessFigure extends PathfinderMob {
     }
 
     /**
-     * Walks on whatever happens, turning at a wall. A dark pod within reach of its senses draws it, and it grabs the hull and takes fuel
-     * until it dies.
+     * Walks on whatever happens, turning at a wall. A dark pod within reach of its senses draws it, and it grabs the
+     * hull and takes fuel until it dies.
      */
     @Override
     protected void customServerAiStep(ServerLevel level) {
@@ -187,7 +197,9 @@ public class LamplessFigure extends PathfinderMob {
         }
     }
 
-    /** A person on foot hears it and reads it before it arrives, and the first time is told the rule. True once told. */
+    /**
+     * A person on foot hears it and reads it before it arrives, and the first time is told the rule. True once told.
+     */
     private boolean warnPerson(ServerPlayer person) {
         person.sendOverlayMessage(Component.translatable("creature.deepcharter.foot_approach"));
         person.level()
@@ -229,8 +241,9 @@ public class LamplessFigure extends PathfinderMob {
     }
 
     /**
-     * Holds the person and drains their hunger down to the floor, until it dies or the person is gone (dead, left, in another level,
-     * or creative or spectator). It never takes the food level below the floor, so it never starves anyone.
+     * Holds the person and drains their hunger down to the floor, until it dies or the person is gone (dead, left, in
+     * another level, or creative or spectator). It never takes the food level below the floor, so it never starves
+     * anyone.
      */
     private void clingToPerson(ServerPlayer person, ServerLevel level, CreatureTuning tuning) {
         if (level.getDifficulty() == Difficulty.PEACEFUL
@@ -261,7 +274,10 @@ public class LamplessFigure extends PathfinderMob {
                 .orElse(null);
     }
 
-    /** The pilot hears it and reads it before it arrives: a pod drives faster than it walks. True once a pilot has been told. */
+    /**
+     * The pilot hears it and reads it before it arrives: a pod drives faster than it walks. True once a pilot has been
+     * told.
+     */
     private boolean warn(PodEntity pod) {
         if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
             return false;
@@ -279,8 +295,8 @@ public class LamplessFigure extends PathfinderMob {
     }
 
     /**
-     * A light tower's light holds the figure (#1614): it lets go of the hull or the person it held, who is told, and forgets what it walked
-     * toward.
+     * A light tower's light holds the figure (#1614): it lets go of the hull or the person it held, who is told, and
+     * forgets what it walked toward.
      */
     private void letGoInTheLight() {
         PodEntity gripped = grip;
@@ -341,7 +357,10 @@ public class LamplessFigure extends PathfinderMob {
         }
     }
 
-    /** Holds the hull and takes its fuel, until the pod is gone or the figure is dead. The cutter bites it while the pod drills. */
+    /**
+     * Holds the hull and takes its fuel, until the pod is gone or the figure is dead. The cutter bites it while the pod
+     * drills.
+     */
     private void cling(PodEntity pod, CreatureTuning.Cling cling) {
         if (pod.isRemoved()) {
             release();
@@ -356,7 +375,10 @@ public class LamplessFigure extends PathfinderMob {
         holdTo(pod, cling);
     }
 
-    /** The pod's cutter bites the figure on its hull: the first bite as the drill starts, then one each {@code biteTicks}. */
+    /**
+     * The pod's cutter bites the figure on its hull: the first bite as the drill starts, then one each
+     * {@code biteTicks}.
+     */
     private void cut(PodEntity pod, CreatureTuning.Cling cling) {
         if (biteIn-- > 0) {
             return;
@@ -430,9 +452,10 @@ public class LamplessFigure extends PathfinderMob {
     }
 
     /**
-     * Whether a pod draws a figure: a person aboard, power, no lights, and fuel above the floor. A parked pod is left alone, and so is a
-     * wreck (no power) and a lit pod. A pod within the reach of a burning flare ({@link DrawSources}) counts as lit, though it frees no one a
-     * figure already holds; a pod in a light tower's light ({@link TowerLight}) draws none, and a figure there lets go.
+     * Whether a pod draws a figure: a person aboard, power, no lights, and fuel above the floor. A parked pod is left
+     * alone, and so is a wreck (no power) and a lit pod. A pod within the reach of a burning flare
+     * ({@link DrawSources}) counts as lit, though it frees no one a figure already holds; a pod in a light tower's
+     * light ({@link TowerLight}) draws none, and a figure there lets go.
      */
     public static boolean draws(PodEntity pod) {
         return pod.getFirstPassenger() instanceof Player
@@ -444,7 +467,10 @@ public class LamplessFigure extends PathfinderMob {
                 && pod.fuel() > CreatureTuning.DEFAULT.cling().floorPercent();
     }
 
-    /** Only a person's hand (a blow, an arrow) and the cutter of a pod hurt it; what the world does to it, a fall and an explosion included, does not. */
+    /**
+     * Only a person's hand (a blow, an arrow) and the cutter of a pod hurt it; what the world does to it, a fall and an
+     * explosion included, does not.
+     */
     @Override
     public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
         return !(source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)

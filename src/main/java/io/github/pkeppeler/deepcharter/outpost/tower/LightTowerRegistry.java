@@ -17,7 +17,10 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
-/** Registers the light tower (#1614): its two-high block, its item and block entity, and the glow it fills its light with. */
+/**
+ * Registers the light tower (#1614): its two-high block, its item and block entity, and the glow it fills its light
+ * with.
+ */
 public final class LightTowerRegistry {
     /** The tower: a footing and fuel housing below, the lamp above, which lights while it burns. */
     public static final Block LIGHT_TOWER = register(

@@ -6,10 +6,10 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Moloch's things keep out of a burning light tower's light (#1614, user decision of 2026-11-28): the Retained and the Tallies read this each
- * tick. One that finds itself inside lets go of whatever it held and heads straight out, away from the lamp; one walking the dark turns at
- * the edge. Nothing in the light draws them ({@link LamplessFigure#draws}, {@link FootGrips#draws}, {@link Tally#draws}), and none appears in
- * it.
+ * Moloch's things keep out of a burning light tower's light (#1614, user decision of 2026-11-28): the Retained and the
+ * Tallies read this each tick. One that finds itself inside lets go of whatever it held and heads straight out, away
+ * from the lamp; one walking the dark turns at the edge. Nothing in the light draws them ({@link LamplessFigure#draws},
+ * {@link FootGrips#draws}, {@link Tally#draws}), and none appears in it.
  */
 public final class TowerLight {
     /** Blocks past the edge a creature heads for, so that it stops clear of the light and not on its rim. */
@@ -20,8 +20,8 @@ public final class TowerLight {
     private TowerLight() {}
 
     /**
-     * If {@code mob} stands in a burning tower's light, it heads out of it, away from the lamp, and true is returned: the caller lets go of
-     * whatever it held and does nothing else this tick. False in the dark.
+     * If {@code mob} stands in a burning tower's light, it heads out of it, away from the lamp, and true is returned:
+     * the caller lets go of whatever it held and does nothing else this tick. False in the dark.
      */
     public static boolean walkOut(PathfinderMob mob, ServerLevel level) {
         Optional<DrawSources.Light> light = DrawSources.towerLighting(level, mob.position());
@@ -37,7 +37,10 @@ public final class TowerLight {
         return true;
     }
 
-    /** Where a creature at {@code at} heads to leave {@code light}: straight away from the lamp, level, to {@link #CLEAR_BLOCKS} past the edge. */
+    /**
+     * Where a creature at {@code at} heads to leave {@code light}: straight away from the lamp, level, to
+     * {@link #CLEAR_BLOCKS} past the edge.
+     */
     static Vec3 wayOut(DrawSources.Light light, Vec3 at) {
         Vec3 centre = light.centre();
         Vec3 away = new Vec3(at.x - centre.x, 0, at.z - centre.z);

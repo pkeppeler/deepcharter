@@ -29,11 +29,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "light-tower" (#1614): a light tower in a dark chamber of layer 2, the same view before it is fed and after its light has
- * spread, a wide view of the lit circle, and a Retained walking in from the dark that turns at the light's edge.
+ * Evidence scenario "light-tower" (#1614): a light tower in a dark chamber of layer 2, the same view before it is fed
+ * and after its light has spread, a wide view of the lit circle, and a Retained walking in from the dark that turns at
+ * the light's edge.
  *
- * <p>Stills: {@code dark-before}, {@code lit-after}, {@code lit-wide}, {@code figure-at-edge}. Clip: {@code light-tower-edge}, the figure
- * walking up to the edge and turning.
+ * <p>Stills: {@code dark-before}, {@code lit-after}, {@code lit-wide}, {@code figure-at-edge}. Clip:
+ * {@code light-tower-edge}, the figure walking up to the edge and turning.
  */
 public class LightTowerScenario extends EvidenceScenario {
     private static final LightTowerTuning TUNING = LightTowerTuning.DEFAULT;
@@ -151,8 +152,8 @@ public class LightTowerScenario extends EvidenceScenario {
     }
 
     /**
-     * A Retained with its helmet lamp walks west from the dark toward the tower and turns at the edge of its light. The camera stands inside the
-     * light near its east edge, looking east along the chamber.
+     * A Retained with its helmet lamp walks west from the dark toward the tower and turns at the edge of its light. The
+     * camera stands inside the light near its east edge, looking east along the chamber.
      */
     private void edge(ClientGameTestContext context, RetainedChamber chamber) {
         Vec3 start = RetainedChamber.at(FIGURE_START_X, 1, 0.5);

@@ -9,8 +9,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.BlockItem;
 
 /**
- * Registers the ratings on a block item's tooltip ({@link SpecSheet}) and the light tower's lines ({@link LightTowerBlock#tooltip}), and shows an incident report over the screen
- * that is open when it arrives: the terminal the player has just opened.
+ * Registers the ratings on a block item's tooltip ({@link SpecSheet}) and the light tower's lines
+ * ({@link LightTowerBlock#tooltip}), and shows an incident report over the screen that is open when it arrives: the
+ * terminal the player has just opened.
  */
 public final class OutpostClientRegistry {
     /** The tooltip lines come after the item's name. */

@@ -7,13 +7,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 
 /**
- * Where a light tower puts its glows (#1614): the points of a cubic lattice round the lamp, {@link LightTowerTuning#latticeSpacing} apart,
- * that lie within its radius, nearest first, so the light spreads outward from the lamp. Each point stands for the cube of cells round it
- * ({@link #reach} along each axis); the tower lights the air cell of that cube nearest the point, or none when the cube is rock. One vanilla
- * light reaches 14 blocks, so a radius of 24 needs a field of them, and a glow in every open cube keeps the darkest open cell bright.
+ * Where a light tower puts its glows (#1614): the points of a cubic lattice round the lamp,
+ * {@link LightTowerTuning#latticeSpacing} apart, that lie within its radius, nearest first, so the light spreads
+ * outward from the lamp. Each point stands for the cube of cells round it ({@link #reach} along each axis); the tower
+ * lights the air cell of that cube nearest the point, or none when the cube is rock. One vanilla light reaches 14
+ * blocks, so a radius of 24 needs a field of them, and a glow in every open cube keeps the darkest open cell bright.
  *
  * @param spacing blocks between two points along each axis
- * @param radius  blocks from the lamp a lit cell may lie, inclusive
+ * @param radius blocks from the lamp a lit cell may lie, inclusive
  * @param offsets each point's offset from the lamp, nearest first
  */
 public record TowerLattice(int spacing, int radius, List<Vec3i> offsets) {
@@ -41,7 +42,10 @@ public record TowerLattice(int spacing, int radius, List<Vec3i> offsets) {
         return new TowerLattice(spacing, radius, offsets);
     }
 
-    /** Cells either side of a point, along each axis, that its cube holds: the cubes of two neighbouring points do not overlap. */
+    /**
+     * Cells either side of a point, along each axis, that its cube holds: the cubes of two neighbouring points do not
+     * overlap.
+     */
     public int reach() {
         return (spacing - 1) / 2;
     }
