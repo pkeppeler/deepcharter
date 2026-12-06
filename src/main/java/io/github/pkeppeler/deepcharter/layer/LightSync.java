@@ -542,9 +542,9 @@ public final class LightSync {
 
     /**
      * Whether the watch is over: its window has run out and the light tasks queued by then at the chunk and its loaded
-     * neighbours have run. A light engine that is behind publishes in wall time, not in ticks, so no tick count ends the
-     * watch before they have: a player would keep the old light (#954). A watch that has waited {@value #TIMEOUT_TICKS}
-     * ticks is reported once and kept.
+     * neighbours have run. A light engine that is behind publishes in wall time, not in ticks, so no tick count ends
+     * the watch before they have: a player would keep the old light (#954). A watch that has waited {@value
+     * #TIMEOUT_TICKS} ticks is reported once and kept.
      */
     private static boolean windowOver(Key key, NetWatch watch, int now) {
         if (now <= watch.until) {
@@ -573,9 +573,9 @@ public final class LightSync {
     }
 
     /**
-     * The light tasks queued so far at the chunk and at each loaded neighbour. A block change in a neighbour changes this
-     * chunk's light, and its task is queued at the neighbour's position, which the engine may run after this one's (#494):
-     * a watch that waited only for its own position closed before a neighbour's change was published (#1985).
+     * The light tasks queued so far at the chunk and at each loaded neighbour. A block change in a neighbour changes
+     * this chunk's light, and its task is queued at the neighbour's position, which the engine may run after this one's
+     * (#494): a watch that waited only for its own position closed before a neighbour's change was published (#1985).
      */
     private static CompletableFuture<?> pendingAround(Key key) {
         ThreadedLevelLightEngine engine = key.level.getChunkSource().getLightEngine();

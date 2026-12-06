@@ -617,11 +617,11 @@ public class LightSyncSafetyNetTest {
     private static final int GATED_TICKS = 3 * NET_WAIT_TICKS;
 
     /**
-     * The net's watch of a chunk does not end while light tasks queued at a neighbour have not run, even past its window
-     * (#1985): a change in the neighbour, such as the lamp's removal above, changes the chunk's light, and the light engine
-     * may run the neighbour's queue after the chunk's own. Here the neighbour's tasks are held back by {@link
-     * LightEngineGate}; the watch ends once they run. Without the wait on the neighbour, the watch ended 175 ticks
-     * after the hold, and on a loaded server the lamp case's change went unsent.
+     * The net's watch of a chunk does not end while light tasks queued at a neighbour have not run, even past its
+     * window (#1985): a change in the neighbour, such as the lamp's removal above, changes the chunk's light, and the
+     * light engine may run the neighbour's queue after the chunk's own. Here the neighbour's tasks are held back by
+     * {@link LightEngineGate}; the watch ends once they run. Without the wait on the neighbour, the watch ended 175
+     * ticks after the hold, and on a loaded server the lamp case's change went unsent.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS + GATED_TICKS)
     public void aWatchOutlastsItsWindowWhileANeighboursLightTasksWait(GameTestHelper helper) {
