@@ -10,6 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -17,31 +19,39 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "salvage-lots" (#1945, #1939), in the design tour's world. First a salvage crate on the open plain whose ground has
- * been dug out from under it, seen from the bottom of the hole ({@code crate-from-below}): the crate's floor and posts must be solid,
- * not open to the underside of its lid. Then six players sign on to one charter (the founder and five crew, approved), the camera
- * hovers round the yard ring so every patch of it ticks, and two stills look down on the yard: the whole ring round the colony
- * ({@code yard-ring}) and its northern arc ({@code yard-north}). Recorded on main for the before stills, where signing on brings no
- * lot, and on the branch, where each of the six brings 24 crates.
+ * Evidence scenario "salvage-lots" (#1945, #1939), in the design tour's world. First a salvage crate on the open plain
+ * whose ground has been dug out from under it, seen from the bottom of the hole ({@code crate-from-below}): the crate's
+ * floor and posts must be solid, not open to the underside of its lid. Then six players sign on to one charter (the
+ * founder and five crew, approved), the camera hovers round the yard ring so every patch of it ticks, and three stills
+ * look out and down across the yard's arcs, north, east and south ({@code yard-north}, {@code yard-east}, {@code
+ * yard-south}), with night vision. Recorded on main for the before stills, where signing on brings no lot, and on the
+ * branch, where each of the six brings 24 crates.
  */
 public class SalvageLotsScenario extends EvidenceScenario {
     /** The middle of the yard ring, 100 to 160 blocks from the colony's centre at the origin (yard.json). */
     private static final int RING_MIDDLE = 130;
-    /** The hover round the ring: this many points, each held this many ticks, low enough that the ring's chunks tick. */
+    /**
+     * The hover round the ring: this many points, each held this many ticks, low enough that the ring's chunks tick.
+     */
     private static final int HOVER_POINTS = 8;
 
     private static final int HOVER_TICKS = 60;
     private static final int HOVER_HEIGHT = 12;
-    /** Crew applying to the founder's charter, besides the founder: six players in all, the group the host sized the crates for. */
+    /**
+     * Crew applying to the founder's charter, besides the founder: six players in all, the group the host sized the
+     * crates for.
+     */
     private static final int CREW = 5;
     /** The hole dug under the crate: this deep below the ground, and this many blocks each way of it. */
     private static final int HOLE_DEPTH = 4;
 
     private static final int HOLE_HALF_WIDTH = 2;
-    /** How high over the colony the camera looks down on the whole ring, and over the north arc for the near view. */
-    private static final int RING_HEIGHT = 250;
+    /** An arc still: the camera this high over the ground at this distance out, looking at the ground this far out. */
+    private static final int ARC_HEIGHT = 45;
 
-    private static final int ARC_HEIGHT = 80;
+    private static final int ARC_FROM = 90;
+    private static final int ARC_TO = 140;
+    private static final int NIGHT_VISION_TICKS = 20 * 600;
     private static final int SETTLE_TICKS = 20;
 
     @Override
@@ -68,18 +78,35 @@ public class SalvageLotsScenario extends EvidenceScenario {
                 Vec3 eye = new Vec3(x + 0.5, ground + HOVER_HEIGHT, z + 0.5);
                 world.view(0, eye, eye.add(0, -HOVER_HEIGHT, 1), HOVER_TICKS);
             }
-            int centre = world.serverGet(server -> ground(server.overworld(), 0, 0));
-            world.view(0, new Vec3(0.5, centre + RING_HEIGHT, 0.5), new Vec3(0.5, centre, 1.5), SETTLE_TICKS);
-            world.still("yard-ring");
-            int north = world.serverGet(server -> ground(server.overworld(), 0, -RING_MIDDLE));
-            world.view(
-                    0,
-                    new Vec3(0.5, north + ARC_HEIGHT, -RING_MIDDLE + 0.5),
-                    new Vec3(0.5, north, -RING_MIDDLE + 1.5),
-                    SETTLE_TICKS);
-            world.still("yard-north");
+            // The surface is held at deep night: night vision lets the stills show the crates on the ground.
+            world.serverDo(server -> server.getPlayerList()
+                    .getPlayers()
+                    .getFirst()
+                    .addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_TICKS, 0, false, false)));
+            arc(world, "yard-north", 0, -1);
+            arc(world, "yard-east", 1, 0);
+            arc(world, "yard-south", 0, 1);
             frame(context);
         });
+    }
+
+    /**
+     * A still of the ring's arc in the direction ({@code dx}, {@code dz}): the camera stands {@link #ARC_HEIGHT} blocks
+     * over the ring's inner edge and looks out and down across the arc.
+     */
+    private static void arc(TextureTestWorld world, String still, int dx, int dz) {
+        int innerX = dx * ARC_FROM;
+        int innerZ = dz * ARC_FROM;
+        int farX = dx * ARC_TO;
+        int farZ = dz * ARC_TO;
+        int near = world.serverGet(server -> ground(server.overworld(), innerX, innerZ));
+        int far = world.serverGet(server -> ground(server.overworld(), farX, farZ));
+        world.view(
+                0,
+                new Vec3(innerX + 0.5, near + ARC_HEIGHT, innerZ + 0.5),
+                new Vec3(farX + 0.5, far, farZ + 0.5),
+                SETTLE_TICKS);
+        world.still(still);
     }
 
     private static int ground(ServerLevel level, int x, int z) {
@@ -88,7 +115,9 @@ public class SalvageLotsScenario extends EvidenceScenario {
         return level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
     }
 
-    /** A crate on the ground at {@code crate}, then a hole dug out from under it, so it stands on nothing over the hole. */
+    /**
+     * A crate on the ground at {@code crate}, then a hole dug out from under it, so it stands on nothing over the hole.
+     */
     private static void digUnder(ServerLevel level, BlockPos crate) {
         TextureTestWorld.loadChunks(level, crate, 1);
         for (int dx = -HOLE_HALF_WIDTH; dx <= HOLE_HALF_WIDTH; dx++) {
@@ -102,6 +131,11 @@ public class SalvageLotsScenario extends EvidenceScenario {
                         Block.UPDATE_ALL);
             }
         }
+        // A lamp in a corner of the hole, so the crate's underside is lit under the night sky.
+        level.setBlock(
+                crate.offset(HOLE_HALF_WIDTH, -HOLE_DEPTH, HOLE_HALF_WIDTH),
+                TextureTestWorld.lamp(15),
+                Block.UPDATE_ALL);
         level.setBlock(
                 crate,
                 SurfaceBlocks.SALVAGE_CRATE
