@@ -19,5 +19,6 @@ public final class TransmissionClientRegistry {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> TransmissionOverlay.reset());
         TransmissionHud.init();
         TransmissionLogKeys.register();
+        TransmissionDismissKeys.register();
     }
 }
