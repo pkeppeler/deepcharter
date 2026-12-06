@@ -209,7 +209,7 @@ public class ConduitCrateCaveTest {
         return side.getAxis() == Direction.Axis.X ? moved.getX() == at.getX() : moved.getZ() == at.getZ();
     }
 
-    /** A box of air round {@code at}, sealed in a shell of {@code rock} one block thick; its cells join {@code hollow}. */
+    /** A box of air round {@code at} in a shell of {@code rock} one block thick; its air cells join {@code hollow}. */
     private static void carveCave(
             ServerLevel level, BlockPos at, BlockState rock, Map<BlockPos, BlockState> was, Set<BlockPos> hollow) {
         for (int dx = -HALF_WIDTH - 1; dx <= HALF_WIDTH + 1; dx++) {
