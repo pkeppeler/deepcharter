@@ -3022,9 +3022,10 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 - No placement limit (the surface too, where nothing of Moloch's lives). The recipe is the limit.
 - Fed by a click on the block, so a seated pilot gets out to feed it, as at the outpost's pump and sell terminal. A tower stands still beside work done on foot or from a parked pod, and feeding from the seat at a distance would be a new control for one block.
 - The going-dark sound is the vanilla extinguish the thrown flare already uses: no `DeepSound` is a light going out (the nearest, the terminal's power-on and the fuel-low cue, are used for lighting and the warning). One issue can move both the flare and the tower to a sound of our own.
+- To an unattended outpost's survey, a burning tower counts like any lamp, and its tank does not limit that protection: the survey reads the hall's block light while it is loaded, and a lamp already keeps a hall lit for free with no end ("By hand: light", above). The tower matters to the survey only if lamps someday cost fuel.
 - Where the player first meets it: the handbook's Staying Safe page names the tower, its parts and where each ore is mined (Einsteinium at the floor of layer 2, Cobaltium in Shift Change, Platinium in the Deep Claim), and the recipe book shows it like any recipe. Its tooltip and readout hint say what to do with it.
 
-**Open questions.** An unattended outpost's visits are rolled from the hall's last survey, taken while it was loaded, so a tower that would run dry while the crew is away still counts as lit until the next survey (being settled on #1935). Whether a tower should be noise the Sleeper's things hear. A bigger tank or a battery tier as an upgrade.
+**Open questions.** Whether a tower should be noise the Sleeper's things hear. A bigger tank or a battery tier as an upgrade.
 
 ## Pod hazard cues (#854, A)
 
