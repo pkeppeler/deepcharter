@@ -247,6 +247,27 @@ public class AbsoluteWritesTest {
     }
 
     /**
+     * A write of what is already there is recorded: when the game then changes the block in its own tick (here set on
+     * the chunk, as a salvage patch is set down) and the test clears it, the block is back as the world had it, and
+     * nothing is named. Caught: a guard that skips a write that changes nothing, which took the game's crates for what
+     * the world had and blamed SalvageLotsTest for clearing them.
+     */
+    @GameTest
+    public void aWriteOfWhatIsThereIsRecorded(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos past = past(helper);
+        // sync-load: the chunk beside the test's own structure, which the runner has loaded
+        LevelChunk chunk = level.getChunkAt(past);
+        BlockState before = level.getBlockState(past);
+        level.setBlock(past, before, Block.UPDATE_CLIENTS);
+        chunk.setBlockState(past, Blocks.STONE.defaultBlockState(), 0);
+        level.setBlock(past, before, Block.UPDATE_CLIENTS);
+        Optional<String> leaks = AbsoluteWrites.leaks(MockPlayers.testInfo(helper));
+        expect(helper, leaks.isEmpty(), "a block back as the world had it was named: %s", leaks);
+        helper.succeed();
+    }
+
+    /**
      * After {@code restoreOnFinish}, ending the watch as the runner does once the test succeeds ({@code settle}) puts
      * the block back as it was, though it was written over twice, and finds nothing left. Caught: a put-back that
      * restores the last state written instead of the first one seen, and a settle that forgets to put back.

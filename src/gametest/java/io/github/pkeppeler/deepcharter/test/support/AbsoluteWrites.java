@@ -133,7 +133,10 @@ public final class AbsoluteWrites {
             // A repair re-syncs the look of every loaded terminal of its type, those in other tests' structures too
             // (MoleSlotTest's repair, beside hangar tests that clear their own console when they end). Such a write
             // changes nothing to judge, and recording it would blame the repairing test for the owner's own cleanup.
-            if (sameLook(now, state) || claims().contain(pos)) {
+            // A write of what is already there is still recorded: the game may change the block in its own tick, and
+            // the test's next write must not take that for what the world had.
+            boolean relightsATerminal = now != state && sameLook(now, state);
+            if (relightsATerminal || claims().contain(pos)) {
                 return;
             }
             before.put(spot, now);
