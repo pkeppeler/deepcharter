@@ -12,6 +12,7 @@
     "ForceSendProbeMixin",
     "GameTestBatchFactoryMixin",
     "GameTestHelperBoundsMixin",
+    "GameTestInfoErrorAccess",
     "GameTestInfoMixin",
     "GameTestTickerMixin",
     "LevelSetBlockMixin",

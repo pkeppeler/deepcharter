@@ -1,52 +1,105 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.mixin.GameTestInfoErrorAccess;
 import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Server GameTests for #1970's guard ({@link AbsoluteWrites}): a block a test sets straight on the level outside its
- * structure, and leaves changed, is named in the failure the test would end with; put back, it is not; and
- * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each reads the verdict the runner would act on when the
- * test succeeds, then leaves the world as it found it, so the test itself passes.
+ * Server GameTests for #1970's guard ({@link AbsoluteWrites}). The hook runs on every test, and the guard fails a test
+ * through its info; a block set straight on the level outside the structure and left is named, and put back it is not;
+ * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each exclusion (the test's own structure, a column it
+ * claims, a level the tests do not share, a terminal's look) has a case it keeps quiet and one just past it that is
+ * still named. Every case puts the world back as it found it, so the test itself passes.
  */
 public class AbsoluteWritesTest {
+    /** The columns this class claims in {@code TestSiteTable}: one claimed, and the one east of it, unclaimed. */
+    static final int CLAIMED_X = 70_000;
+
+    static final int CLAIMED_Z = 70_000;
+
+    private static final int FAR_WAIT_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 200;
+
     /**
-     * A block one past the structure, set through the level and left, is named with what the world had there and how
-     * to put it back; once put back, nothing is named. Caught: a guard that stops recording, one that checks only the
-     * helper's writes, and one that keeps failing a block put back.
+     * The guard's hook after each tick's test code is applied and runs for this test. Caught: the
+     * {@code GameTestInfoMixin} inject removed, or its target no longer matched, which would leave every test unjudged
+     * while each case below, which calls the guard directly, stayed green.
      */
     @GameTest
-    public void aBlockLeftOutsideTheStructureIsNamed(GameTestHelper helper) {
+    public void theGuardRunsAfterEveryTick(GameTestHelper helper) {
+        GameTestInfo info = MockPlayers.testInfo(helper);
+        helper.runAtTickTime(2, () -> {
+            int runs = ((AbsoluteWrites.Hooked) info).deepcharter$afterTicks();
+            expect(helper, runs >= 2, "the guard's after-tick hook ran %s times by tick 2, wanted 2 or more", runs);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A block one past the structure, set through the level and left, fails the test through its own info, with what
+     * the world had there and how to put it back; once put back, nothing is named. The failure is taken back before
+     * the test goes on. Caught: a guard that stops recording, one that checks only the helper's writes, one that names
+     * the block but never fails the test, and one that keeps failing a block put back.
+     */
+    @GameTest
+    public void aBlockLeftOutsideTheStructureFailsTheTest(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos past = past(helper);
         BlockState before = level.getBlockState(past);
         GameTestInfo info = MockPlayers.testInfo(helper);
         level.setBlock(past, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        Optional<String> leaks = AbsoluteWrites.leaks(info);
+        Optional<String> named = AbsoluteWrites.leaks(info);
+        AbsoluteWrites.judge(info);
+        @Nullable GameTestException failed = info.getError();
+        ((GameTestInfoErrorAccess) info).deepcharter$setError(null);
         level.setBlock(past, before, Block.UPDATE_CLIENTS);
-        String place = "(%s, %s, %s)".formatted(past.getX(), past.getY(), past.getZ());
+        String place = place(past);
         expect(
                 helper,
-                leaks.isPresent()
-                        && leaks.get().contains(place)
-                        && leaks.get().contains("now Block{minecraft:stone}")
-                        && leaks.get().contains("TestCleanups.onFinish"),
-                "a stone left at %s should be named with how to put it back, got: %s",
+                failed != null
+                        && failed.getDescription().getString().contains(place)
+                        && failed.getDescription().getString().contains("now Block{minecraft:stone}")
+                        && failed.getDescription().getString().contains("restoreOnFinish"),
+                "a stone left at %s should fail the test, naming it and how to put it back; it failed with %s",
                 place,
-                leaks);
-        Optional<String> afterPutBack = AbsoluteWrites.leaks(info);
-        expect(helper, afterPutBack.isEmpty(), "the stone was put back, yet the guard named: %s", afterPutBack);
+                failed == null ? "nothing" : failed.getDescription().getString());
+        expect(helper, named.isPresent(), "a stone left at %s was not named before the judgement", place);
+        helper.succeed();
+    }
+
+    /**
+     * A block put back before the guard looks is not named. Caught: a guard that remembers the last state written
+     * instead of the first one seen.
+     */
+    @GameTest
+    public void aBlockPutBackIsNotNamed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos past = past(helper);
+        BlockState before = level.getBlockState(past);
+        level.setBlock(past, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(past, before, Block.UPDATE_CLIENTS);
+        Optional<String> leaks = AbsoluteWrites.leaks(MockPlayers.testInfo(helper));
+        expect(helper, leaks.isEmpty(), "the stone was put back, yet the guard named: %s", leaks);
         helper.succeed();
     }
 
@@ -69,18 +122,88 @@ public class AbsoluteWritesTest {
     }
 
     /**
-     * A block written inside the structure through the level is the runner's to clear, so it is not named. Caught: a
-     * guard that judges every write, which would fail every test that builds in its own structure.
+     * A block written through the level on the structure's last cell is the runner's to clear and not named; the cell
+     * one past it is. Caught: a guard that judges every write, which would fail every test that builds in its own
+     * structure, and one whose structure check is off by a cell.
      */
     @GameTest
     public void aBlockInsideTheStructureIsNotNamed(GameTestHelper helper) {
-        helper.getLevel()
-                .setBlock(
-                        helper.absolutePos(new BlockPos(1, 1, 1)),
-                        Blocks.STONE.defaultBlockState(),
-                        Block.UPDATE_CLIENTS);
-        Optional<String> leaks = AbsoluteWrites.leaks(MockPlayers.testInfo(helper));
-        expect(helper, leaks.isEmpty(), "a block inside the structure was named: %s", leaks);
+        ServerLevel level = helper.getLevel();
+        int size = (int) helper.getRelativeBounds().getXsize();
+        BlockPos lastInside = helper.absolutePos(new BlockPos(size - 1, 1, 0));
+        level.setBlock(lastInside, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        Optional<String> inside = AbsoluteWrites.leaks(MockPlayers.testInfo(helper));
+        BlockPos past = past(helper);
+        BlockState before = level.getBlockState(past);
+        level.setBlock(past, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        Optional<String> outside = AbsoluteWrites.leaks(MockPlayers.testInfo(helper));
+        level.setBlock(past, before, Block.UPDATE_CLIENTS);
+        expect(helper, inside.isEmpty(), "a block on the structure's last cell was named: %s", inside);
+        expect(
+                helper,
+                outside.isPresent() && outside.get().contains(place(past)),
+                "a block one past the structure, at %s, should be named, got: %s",
+                place(past),
+                outside);
+        helper.succeed();
+    }
+
+    /**
+     * A column this class claims is its own: a block left there is not named, and one in the column east of it, which
+     * nothing claims, is. Caught: a guard that ignores the claims (every staging test would fail) and one that takes
+     * a claim to cover more than its columns.
+     */
+    @GameTest(maxTicks = FAR_WAIT_TICKS)
+    public void aClaimedColumnIsTheTestsOwn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int y = TestLayers.worldY(TestLayers.SURFACE, 150);
+        BlockPos claimed = new BlockPos(CLAIMED_X, y, CLAIMED_Z);
+        BlockPos unclaimed = claimed.east();
+        FarChunks.whenBlocksLoaded(
+                helper,
+                FarChunks.overBlocks(level, CLAIMED_X, CLAIMED_Z, CLAIMED_X + 1, CLAIMED_Z),
+                () -> expectQuietThenNamed(helper, level, claimed, level, unclaimed, "a claimed column"));
+    }
+
+    /**
+     * A level the tests do not share (the Nether) is left to the test that stages there: a block left in it is not
+     * named, and the same block one past the structure in the test's own level is. Caught: a guard that watches every
+     * level, and one that skips the shared ones.
+     */
+    @GameTest(maxTicks = FAR_WAIT_TICKS)
+    public void anUnsharedLevelIsNotWatched(GameTestHelper helper) {
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        if (nether == null) {
+            throw failure(helper, "the test server has no Nether");
+        }
+        int y = nether.getMinY() + 100; // level-height: the Nether is no layer, so a height in it is the level's own
+        BlockPos inNether = new BlockPos(CLAIMED_X / 8, y, CLAIMED_Z / 8);
+        FarChunks.whenBlocksLoaded(
+                helper,
+                FarChunks.overBlocks(nether, inNether.getX(), inNether.getZ(), inNether.getX(), inNether.getZ()),
+                () -> expectQuietThenNamed(helper, nether, inNether, helper.getLevel(), past(helper), "the Nether"));
+    }
+
+    /**
+     * A terminal that differs only in its {@code active} look counts as unchanged; one turned to face another way does
+     * not. Caught: a guard that fails every test whose repair re-syncs other tests' terminals, and one that lets any
+     * change to a terminal through.
+     */
+    @GameTest
+    public void aTerminalsLookAloneIsNotAChange(GameTestHelper helper) {
+        BlockState dark = TerminalTypes.FUEL_PUMP.block().defaultBlockState().setValue(TextureProperties.ACTIVE, false);
+        BlockState lit = dark.setValue(TextureProperties.ACTIVE, true);
+        BlockState turned = dark.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        expect(helper, AbsoluteWrites.sameLook(dark, lit), "a pump lit by a repair counts as changed");
+        expect(
+                helper,
+                dark.getValue(BlockStateProperties.HORIZONTAL_FACING) != Direction.EAST
+                        && !AbsoluteWrites.sameLook(dark, turned),
+                "a pump turned east counts as unchanged");
+        expect(
+                helper,
+                !AbsoluteWrites.sameLook(Blocks.AIR.defaultBlockState(), Blocks.STONE.defaultBlockState()),
+                "stone where there was air counts as unchanged");
         helper.succeed();
     }
 
@@ -97,8 +220,12 @@ public class AbsoluteWritesTest {
         AbsoluteWrites.restoreOnFinish(helper);
         level.setBlock(past, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(past, Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
-        Optional<String> leaks = AbsoluteWrites.settle(MockPlayers.testInfo(helper));
-        expect(helper, leaks.isEmpty(), "restoreOnFinish left: %s", leaks);
+        Optional<GameTestException> failure = AbsoluteWrites.settle(MockPlayers.testInfo(helper));
+        expect(
+                helper,
+                failure.isEmpty(),
+                "restoreOnFinish left: %s",
+                failure.map(f -> f.getDescription().getString()));
         expect(
                 helper,
                 level.getBlockState(past) == before,
@@ -109,9 +236,50 @@ public class AbsoluteWritesTest {
         helper.succeed();
     }
 
+    /**
+     * Sets stone at {@code quiet} and checks it is not named, then at {@code named} and checks it is, then puts both
+     * back.
+     */
+    private static void expectQuietThenNamed(
+            GameTestHelper helper,
+            ServerLevel quietLevel,
+            BlockPos quiet,
+            ServerLevel namedLevel,
+            BlockPos named,
+            String exclusion) {
+        GameTestInfo info = MockPlayers.testInfo(helper);
+        BlockState quietBefore = quietLevel.getBlockState(quiet);
+        BlockState namedBefore = namedLevel.getBlockState(named);
+        quietLevel.setBlock(quiet, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        Optional<String> quietLeaks = AbsoluteWrites.leaks(info);
+        namedLevel.setBlock(named, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        Optional<String> namedLeaks = AbsoluteWrites.leaks(info);
+        quietLevel.setBlock(quiet, quietBefore, Block.UPDATE_CLIENTS);
+        namedLevel.setBlock(named, namedBefore, Block.UPDATE_CLIENTS);
+        expect(
+                helper,
+                quietLeaks.isEmpty(),
+                "a block left in %s at %s was named: %s",
+                exclusion,
+                place(quiet),
+                quietLeaks);
+        expect(
+                helper,
+                namedLeaks.isPresent() && namedLeaks.get().contains(place(named)),
+                "a block just past %s, at %s, should be named, got: %s",
+                exclusion,
+                place(named),
+                namedLeaks);
+        helper.succeed();
+    }
+
     /** The block one past the structure along X, at its first row: in the gap the runner leaves between tests. */
     private static BlockPos past(GameTestHelper helper) {
         int size = (int) helper.getRelativeBounds().getXsize();
         return helper.absolutePos(new BlockPos(size, 1, 0));
+    }
+
+    private static String place(BlockPos pos) {
+        return "(%s, %s, %s)".formatted(pos.getX(), pos.getY(), pos.getZ());
     }
 }

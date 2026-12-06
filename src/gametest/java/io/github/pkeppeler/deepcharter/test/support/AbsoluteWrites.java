@@ -12,15 +12,16 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,13 +32,15 @@ import org.jspecify.annotations.Nullable;
  * that runs while a test ticks.
  *
  * <p>{@code GameTestInfoMixin} marks which test is ticking, and {@code LevelSetBlockMixin} hands each of its writes
- * here. The first write to a block outside the test's structure records what the world had there, unless the block is
- * in the structure of any test that has ticked (the runner clears those), in a column claimed in {@link TestSites} by a
- * test class on the stack, in any layer, which is that test's own, or in a level the tests do not share
- * ({@link TestSites#isShared}). When the test has succeeded and its code has unwound,
- * after its {@link TestCleanups}, each recorded block must hold what it held before, or the test fails, naming the
- * blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes later in its
- * own tick (a fluid flowing on, a random tick) is not the test's write and is not seen.
+ * here. The first write to a block outside the test's own structure records what the world had there, unless the block
+ * is in a column claimed in {@link TestSites} by a test class on the stack, in any layer, which is that test's own, or
+ * in a level the tests do not share ({@link TestSites#isShared}). A write into another test's structure is recorded:
+ * it is the damage this guard is for. When the test has succeeded and its code has unwound ({@link #afterTick}), after
+ * its {@link TestCleanups}, each recorded block must hold what it held before, or the test fails ({@link #judge}),
+ * naming the blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes
+ * later in its own tick (a fluid flowing on, a random tick) is not the test's write and is not seen.
+ *
+ * <p>Server thread only. {@code AbsoluteWritesTest} covers each exclusion and the hook.
  */
 public final class AbsoluteWrites {
     /** Blocks the failure names; the count covers the rest. */
@@ -45,21 +48,31 @@ public final class AbsoluteWrites {
 
     private static final Map<GameTestInfo, Watch> WATCHES = new HashMap<>();
 
-    /**
-     * The structure of every test that has ticked in this run, under each chunk it covers. The runner clears a
-     * structure's space before it places a test there, so a write into another test's structure does not outlast the
-     * run there: a repair re-syncs every loaded terminal of its type, those in other tests' structures too. Server
-     * thread only.
-     */
-    private static final Map<Long, List<AABB>> STRUCTURES = new HashMap<>();
-
     private static @Nullable Watch ticking;
 
     private AbsoluteWrites() {}
 
+    /** What {@code GameTestInfoMixin} adds to every test's info: how often {@link #afterTick} has run for it. */
+    public interface Hooked {
+        int deepcharter$afterTicks();
+
+        void deepcharter$countAfterTick();
+    }
+
     private record Spot(ServerLevel level, BlockPos pos) {
-        BlockState state() {
-            return level.getBlockState(pos);
+        /**
+         * The block now, or empty when its chunk is no longer loaded: read without loading it. By the time a test that
+         * succeeded is judged, its {@code finish} has released its forced chunks; the release takes effect when the
+         * chunk map next runs its updates, so the chunk is still here, but a read must never load one on the server
+         * thread, nor a write land in one that has gone.
+         */
+        Optional<BlockState> state() {
+            boolean loaded = level.getChunkSource()
+                            .getChunkNow(
+                                    SectionPos.blockToSectionCoord(pos.getX()),
+                                    SectionPos.blockToSectionCoord(pos.getZ()))
+                    != null;
+            return loaded ? Optional.of(level.getBlockState(pos)) : Optional.empty();
         }
 
         @Override
@@ -72,6 +85,12 @@ public final class AbsoluteWrites {
     private static final class Watch {
         private final GameTestInfo info;
         private final AABB bounds;
+        private final int minX;
+        private final int minY;
+        private final int minZ;
+        private final int maxX;
+        private final int maxY;
+        private final int maxZ;
         private final Map<Spot, BlockState> before = new LinkedHashMap<>();
         private TestSites.@Nullable Claims claims;
         private int unresolvedTick = -1;
@@ -80,10 +99,18 @@ public final class AbsoluteWrites {
         Watch(GameTestInfo info, AABB bounds) {
             this.info = info;
             this.bounds = bounds;
+            // The structure's blocks: the AABB's min corners are block corners and its max ones exclusive.
+            minX = (int) Math.floor(bounds.minX);
+            minY = (int) Math.floor(bounds.minY);
+            minZ = (int) Math.floor(bounds.minZ);
+            maxX = (int) Math.ceil(bounds.maxX);
+            maxY = (int) Math.ceil(bounds.maxY);
+            maxZ = (int) Math.ceil(bounds.maxZ);
         }
 
+        /** Called for every write while the test ticks, so it allocates nothing for a write inside the structure. */
         void record(ServerLevel level, BlockPos pos) {
-            if (info.isDone() || !TestSites.isShared(level) || inAnyStructure(level, pos)) {
+            if (info.isDone() || inOwnStructure(level, pos) || !TestSites.isShared(level)) {
                 return;
             }
             Spot spot = new Spot(level, pos.immutable());
@@ -93,21 +120,19 @@ public final class AbsoluteWrites {
             before.put(spot, level.getBlockState(pos));
         }
 
-        /** Whether {@code pos} lies in this test's structure or another's: the runner clears those. */
-        private boolean inAnyStructure(ServerLevel level, BlockPos pos) {
-            if (level != info.getLevel()) {
-                return false;
-            }
-            Vec3 centre = Vec3.atCenterOf(pos);
-            for (AABB structure : STRUCTURES.getOrDefault(ChunkPos.pack(pos), List.of())) {
-                if (structure.contains(centre)) {
-                    return true;
-                }
-            }
-            return false;
+        private boolean inOwnStructure(ServerLevel level, BlockPos pos) {
+            int x = pos.getX();
+            int y = pos.getY();
+            int z = pos.getZ();
+            return level == info.getLevel() && x >= minX && x < maxX && y >= minY && y < maxY && z >= minZ && z < maxZ;
         }
 
-        /** The test's claims, found from the calling stack on its first write outside the structure. */
+        /**
+         * The claims of the test classes on the stack of the test's first write outside its structure. They are fixed
+         * from that one stack, so a later write made through another class that holds claims of its own is judged by
+         * the first set: walking the stack on every write would cost a stack walk per block of a carve. Every test that
+         * stages through a claim-holding helper ({@code ChassisChecks}) calls it from its first write on.
+         */
         private TestSites.Claims claims() {
             if (claims == null) {
                 Set<String> owners = unresolvedTick == info.getTick() ? Set.of() : TestSites.callingOwners();
@@ -122,14 +147,16 @@ public final class AbsoluteWrites {
         }
 
         Optional<String> leaks() {
-            List<String> changed = before.entrySet().stream()
-                    .filter(entry -> !sameLook(entry.getValue(), entry.getKey().state()))
-                    .map(entry -> "%s was %s, now %s"
-                            .formatted(
-                                    entry.getKey(),
-                                    entry.getValue(),
-                                    entry.getKey().state()))
-                    .toList();
+            List<String> changed = new ArrayList<>();
+            for (Map.Entry<Spot, BlockState> entry : before.entrySet()) {
+                Optional<BlockState> now = entry.getKey().state();
+                if (now.isEmpty()) {
+                    changed.add("%s was %s and its chunk is no longer loaded, so it could not be checked"
+                            .formatted(entry.getKey(), entry.getValue()));
+                } else if (!sameLook(entry.getValue(), now.get())) {
+                    changed.add("%s was %s, now %s".formatted(entry.getKey(), entry.getValue(), now.get()));
+                }
+            }
             if (changed.isEmpty()) {
                 return Optional.empty();
             }
@@ -145,13 +172,17 @@ public final class AbsoluteWrites {
                     .formatted(info.id(), changed.size(), bounds, named, more));
         }
 
-        /** Puts every recorded block back, the last written first, without neighbour updates or drops. */
+        /**
+         * Puts every recorded block whose chunk is loaded back, the last written first, without neighbour updates or
+         * drops. A block in a chunk that has gone is left for {@link #leaks} to report.
+         */
         void putBack() {
             List<Map.Entry<Spot, BlockState>> entries = new ArrayList<>(before.entrySet());
             Collections.reverse(entries);
             for (Map.Entry<Spot, BlockState> entry : entries) {
                 Spot spot = entry.getKey();
-                if (spot.state() != entry.getValue()) {
+                Optional<BlockState> now = spot.state();
+                if (now.isPresent() && now.get() != entry.getValue()) {
                     spot.level()
                             .setBlock(spot.pos(), entry.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
@@ -179,7 +210,7 @@ public final class AbsoluteWrites {
      * same: {@code TerminalActivity} derives that look from the repair record and sets it at every loaded terminal of a
      * type, other tests' and the colony's too, on a repair; nothing reads it, and a test cannot put it back.
      */
-    private static boolean sameLook(BlockState before, BlockState now) {
+    public static boolean sameLook(BlockState before, BlockState now) {
         return before == now
                 || (before.getBlock() instanceof TerminalBlock
                         && now.getBlock() == before.getBlock()
@@ -203,23 +234,8 @@ public final class AbsoluteWrites {
             }
             watch = new Watch(info, bounds);
             WATCHES.put(info, watch);
-            index(bounds);
         }
         ticking = watch;
-    }
-
-    private static void index(AABB bounds) {
-        int minX = SectionPos.blockToSectionCoord(bounds.minX);
-        int maxX = SectionPos.blockToSectionCoord(bounds.maxX);
-        int minZ = SectionPos.blockToSectionCoord(bounds.minZ);
-        int maxZ = SectionPos.blockToSectionCoord(bounds.maxZ);
-        for (int chunkX = minX; chunkX <= maxX; chunkX++) {
-            for (int chunkZ = minZ; chunkZ <= maxZ; chunkZ++) {
-                STRUCTURES
-                        .computeIfAbsent(ChunkPos.pack(chunkX, chunkZ), chunk -> new ArrayList<>())
-                        .add(bounds);
-            }
-        }
     }
 
     /** Stops attributing writes; called as the test's tick returns. */
@@ -245,12 +261,26 @@ public final class AbsoluteWrites {
     }
 
     /**
-     * Ends {@code info}'s watch once it has succeeded and its code has unwound: puts back what it asked to
-     * ({@link #restoreOnFinish}), then returns the failure for any block still changed. {@code GameTestInfoMixin} calls
-     * it after the test's tick body, so a block the test puts back in a {@code finally} after {@code succeed()}, or a
-     * {@link TestCleanups} cleanup puts back, counts as put back.
+     * Called by {@code GameTestInfoMixin} after each tick's test code, before the runner reports: judges a test that
+     * has succeeded in this tick, once its {@code finally} blocks and its cleanups have run.
      */
-    public static Optional<String> settle(GameTestInfo info) {
+    public static void afterTick(GameTestInfo info) {
+        ((Hooked) info).deepcharter$countAfterTick();
+        if (info.isDone()) {
+            judge(info);
+        }
+    }
+
+    /**
+     * Ends {@code info}'s watch: puts back what it asked to ({@link #restoreOnFinish}), then fails it, if it has not
+     * failed already, for any block still changed. Does nothing for a test whose watch has ended.
+     */
+    public static void judge(GameTestInfo info) {
+        settle(info).ifPresent(info::fail);
+    }
+
+    /** {@link #judge}'s verdict, the failure to pass to {@code fail}. Ends the watch, so a second call finds none. */
+    public static Optional<GameTestException> settle(GameTestInfo info) {
         Watch watch = WATCHES.remove(info);
         if (watch == null) {
             return Optional.empty();
@@ -258,20 +288,24 @@ public final class AbsoluteWrites {
         if (watch.restore) {
             watch.putBack();
         }
-        return watch.leaks();
+        if (info.getError() != null) {
+            return Optional.empty();
+        }
+        return watch.leaks().map(message -> new GameTestAssertException(Component.literal(message), info.getTick()));
     }
 
     /**
-     * Ends the watch of a test that failed: puts back what it asked to and forgets the rest, since it fails anyway.
-     * Called when a test finishes; a test that succeeded is left to {@link #settle}.
+     * Called when {@code info} finishes, before its forced chunks are released. A test that failed has its put-back
+     * done here and is not judged: it fails anyway. One that succeeded inside its own tick is left to
+     * {@link #afterTick}, since its {@code finally} blocks have not run yet; one that succeeded anywhere else, where no
+     * {@code afterTick} follows, is judged here.
      */
     public static void finish(GameTestInfo info) {
-        if (info.getError() == null) {
-            return;
-        }
-        Watch watch = WATCHES.remove(info);
-        if (watch != null && watch.restore) {
-            watch.putBack();
+        Watch current = ticking;
+        if (info.getError() != null) {
+            settle(info);
+        } else if (current == null || current.info != info) {
+            judge(info);
         }
     }
 }
