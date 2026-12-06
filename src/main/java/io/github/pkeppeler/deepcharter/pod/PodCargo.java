@@ -167,8 +167,8 @@ public final class PodCargo {
     /**
      * Server only: puts drilled scrap (#1959, the scrap iron and scrap copper buried scrap breaks to) in the hold, onto
      * a stack of the same item first and then in free slots, a full stack at most to each, as a pack takes a pickup,
-     * and returns what did not fit: empty when all of it went in. So a run's scrap takes a slot of each kind, not one an
-     * item as ore does. Anything but scrap throws.
+     * and returns what did not fit: empty when all of it went in. So a run's scrap takes a slot of each kind, not one
+     * an item as ore does. Anything but scrap throws.
      */
     public ItemStack tryAddScrap(PodEntity pod, ItemStack scrap) {
         if (!BuriedScrap.isScrap(scrap)) {

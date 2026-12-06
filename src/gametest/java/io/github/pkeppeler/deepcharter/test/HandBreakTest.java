@@ -59,12 +59,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for what a hand breaks below layer 1 (#1647, ADR 0131, which supersedes ADR 0069's brute force):
- * no vanilla tool breaks a pod-only block (the breach and grained crusts, Company rock, and rock below layer 1) however
+ * Server GameTests for what a hand breaks below layer 1 (#1647, ADR 0131, which supersedes ADR 0069's brute force): no
+ * vanilla tool breaks a pod-only block (the breach and grained crusts, Company rock, and rock below layer 1) however
  * good or enchanted, and the game says why; the two drills cut rock down to their reach at their flat speed and drop
- * what it holds, and never cut the crusts or Company rock; buried scrap (#1959) is pod drill only at any depth; creative
- * players are exempt. {@link HandDepthTest} holds
- * the slowdown through layer 1. Every test has its own column.
+ * what it holds, and never cut the crusts or Company rock; buried scrap (#1959) is pod drill only at any depth;
+ * creative players are exempt. {@link HandDepthTest} holds the slowdown through layer 1. Every test has its own column.
  */
 public class HandBreakTest {
     /** Every vanilla pick, the best enchanted: none may break a pod-only block. */

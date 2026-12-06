@@ -47,7 +47,9 @@ public final class BuriedScrap {
                 new BlockItem(BLOCK, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix()));
     }
 
-    /** The items buried scrap breaks to, by id: the yard's scrap iron and scrap copper (the surface feature's items). */
+    /**
+     * The items buried scrap breaks to, by id: the yard's scrap iron and scrap copper (the surface feature's items).
+     */
     private static final Set<Identifier> SCRAP = Set.of(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_iron"),
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "scrap_copper"));

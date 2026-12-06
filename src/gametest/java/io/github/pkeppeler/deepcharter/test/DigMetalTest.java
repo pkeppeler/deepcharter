@@ -57,8 +57,8 @@ public class DigMetalTest {
     private static final int MAX_RUNS_FOR_A_TOW_CABLE = 7;
 
     /**
-     * A stock Topsoil run digs this share of a yard crate's metal, both ends inclusive (the design log says 0.84): about
-     * a crate's, never more than one.
+     * A stock Topsoil run digs this share of a yard crate's metal, both ends inclusive (the design log says 0.84):
+     * about a crate's, never more than one.
      */
     private static final double MIN_CRATES_A_RUN = 0.7;
 
@@ -138,8 +138,8 @@ public class DigMetalTest {
 
     /**
      * The table of the PR and the design log: per zone, the run's slabs and the scrap it digs, beside a crate and the
-     * press. A run in the top zone digs at least a scrap, and {@value #MIN_CRATES_A_RUN} to {@value #MAX_CRATES_A_RUN} of
-     * a crate's metal.
+     * press. A run in the top zone digs at least a scrap, and {@value #MIN_CRATES_A_RUN} to {@value #MAX_CRATES_A_RUN}
+     * of a crate's metal.
      */
     @GameTest
     public void aLayerOneRunDigsAtLeastAScrap(GameTestHelper helper) {
