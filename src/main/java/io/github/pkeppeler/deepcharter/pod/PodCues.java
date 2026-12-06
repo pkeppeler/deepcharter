@@ -24,6 +24,12 @@ public final class PodCues {
      * pilot leaves. Ephemeral as {@link #LAST_CUE} is: a reload tells a pilot again. Server thread only.
      */
     private static final Map<PodEntity, Integer> OVER_BRAKE = new WeakHashMap<>();
+    /**
+     * Tick each pod's pilot was last told the load is past the brake limit, until it drops under it or the pilot
+     * leaves: the overload line holds off for {@link PodCuesTuning#noBrakeHoldTicks} after it, so it does not overwrite
+     * the figures. Ephemeral as {@link #LAST_CUE} is. Server thread only.
+     */
+    private static final Map<PodEntity, Long> TOLD_NO_BRAKE = new WeakHashMap<>();
 
     private PodCues() {}
 
@@ -84,6 +90,10 @@ public final class PodCues {
         if (last != null && now - last < PodCuesTuning.DEFAULT.overloadRepeatTicks()) {
             return;
         }
+        Long toldNoBrake = TOLD_NO_BRAKE.get(pod);
+        if (toldNoBrake != null && now - toldNoBrake < PodCuesTuning.DEFAULT.noBrakeHoldTicks()) {
+            return;
+        }
         LAST_CUE.put(pod, now);
         pilot.sendOverlayMessage(
                 PodLooseOre.overloadedByLoose(pod)
@@ -98,9 +108,9 @@ public final class PodCues {
     }
 
     /**
-     * Tells the pilot once, when the load first reaches the brake limit, that the held rotor can no longer slow a fall
-     * to a safe landing (#1971): before a drop, not after it. The cockpit's readout says it for as long as it holds.
-     * The figures are the LOAD gauge's.
+     * Tells the pilot once, a second after the load reaches the brake limit, that the held rotor can no longer slow a
+     * fall to a safe landing (#1971): before a drop, not after it. The cockpit's readout says it for as long as it
+     * holds, and the LOAD gauge marks the limit. A load that drops under it and comes back is told again.
      */
     private static void noBrake(PodEntity pod) {
         PodLoad load = PodLoad.of(pod);
@@ -108,6 +118,7 @@ public final class PodCues {
                 || !PodEvents.isPowered(pod)
                 || !load.cannotBrake()) {
             OVER_BRAKE.remove(pod);
+            TOLD_NO_BRAKE.remove(pod);
             return;
         }
         // Told after a short wait, not on the first tick: boarding a pod already past the limit, vanilla's dismount
@@ -116,9 +127,11 @@ public final class PodCues {
         if (ticks != PodCuesTuning.DEFAULT.noBrakeDelayTicks()) {
             return;
         }
+        // The limit is written rounded down, so the line never reads a load equal to its limit: the load is past it.
         pilot.sendOverlayMessage(Component.translatable(
-                "deepcharter.pod.no_brake", Math.round(load.load()), Math.round(load.brakeLimit())));
-        // The hull alarm in the pilot's ears, not the cargo chime: the hull is at stake on the next drop.
-        SoundPackets.playTo(pilot, DeepSound.ALARM_HULL_CRITICAL, SoundSource.NEUTRAL);
+                "deepcharter.pod.no_brake", Math.round(load.load()), (int) Math.floor(load.brakeLimit())));
+        TOLD_NO_BRAKE.put(pod, pod.level().getGameTime());
+        // The overload's chime, lower: a load warning, not the hull alarm (the hull is whole until the drop).
+        SoundPackets.playTo(pilot, DeepSound.CARGO_FULL, SoundSource.NEUTRAL, PodCuesTuning.DEFAULT.noBrakePitch());
     }
 }

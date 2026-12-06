@@ -78,16 +78,11 @@ public record PodLoad(float load, float limit, float climbLimit, float brakeLimi
     }
 
     /**
-     * The load at which the held rotor's thrust just pays {@code gravity}: thrust is {@code thrustAcceleration * lift / limit}, so it climbs while the lift
-     * share is over {@code gravity / thrustAcceleration}. A rotor with no thrust at all is held by something other than weight (the lining stops it):
-     * then only zero lift counts, as before.
+     * The load at which the held rotor's thrust ({@link PodMovement#thrust}) just pays {@code gravity}. A rotor with no
+     * thrust at all is held by something other than weight (the lining stops it): then only zero lift counts, as before.
      */
     private static float climbLimit(PodStats stats, double gravity) {
-        if (stats.thrustAcceleration() <= 0f) {
-            return stats.enginePower();
-        }
-        double share = Math.max(0.0, 1.0 - gravity / stats.thrustAcceleration());
-        return (float) (stats.enginePower() * share);
+        return limitForThrust(stats, gravity);
     }
 
     /**
@@ -98,12 +93,21 @@ public record PodLoad(float load, float limit, float climbLimit, float brakeLimi
      * lining arm, as for the climb limit, so then the limit is the engine's power.
      */
     private static float brakeLimit(PodStats stats, double gravity) {
-        if (stats.thrustAcceleration() <= 0f) {
+        double drag = PodTuning.DEFAULT.movement().verticalDrag();
+        return limitForThrust(stats, gravity - stats.hardLandingSpeed() * (1.0 - drag) / drag);
+    }
+
+    /**
+     * The load at which the held rotor's thrust is {@code needed}, never under 0 or over the engine's power. Thrust
+     * scales with the lift left ({@link PodMovement#thrust}), so the lift that gives {@code needed} is that share of
+     * the engine's power. A rotor with no thrust gives the engine's power, as {@link #climbLimit} says.
+     */
+    private static float limitForThrust(PodStats stats, double needed) {
+        double full = PodMovement.thrust(stats, stats.enginePower());
+        if (full <= 0.0) {
             return stats.enginePower();
         }
-        double drag = PodTuning.DEFAULT.movement().verticalDrag();
-        double needed = gravity - stats.hardLandingSpeed() * (1.0 - drag) / drag;
-        double share = Math.clamp(1.0 - needed / stats.thrustAcceleration(), 0.0, 1.0);
+        double share = Math.clamp(1.0 - needed / full, 0.0, 1.0);
         return (float) (stats.enginePower() * share);
     }
 
@@ -132,7 +136,8 @@ public record PodLoad(float load, float limit, float climbLimit, float brakeLimi
 
     /**
      * Whether the held rotor cannot brake a fall to a safe landing: the load is at or over the brake limit. A long
-     * enough fall lands hard even with the rotor held, so the cockpit warns before the pod leaves the ground.
+     * enough fall lands hard even with the rotor held, so the plate warns at once and the pilot is told a second later
+     * ({@link PodCues}).
      */
     public boolean cannotBrake() {
         return load >= brakeLimit;

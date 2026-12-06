@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -26,7 +27,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Evidence scenario "pod-strain" (#1963, #1971): a pilot boards a Mole loaded past its brake limit (three einsteinium,
  * 60 against about 59) and is told, before any drop, that a fall would land hard; the plate says it while it holds.
- * Then two more einsteinium take the engine's whole lift, and the pilot holds jump in the chase view: the rotor folds
+ * The LOAD gauge is shot just under the brake limit (55) and just over it (60). Then two more einsteinium take the
+ * engine's whole lift, and the pilot holds jump in the chase view: the rotor folds
  * out and labours while the pod stays down. It uses only what main has too, so the same scenario records the before.
  */
 public class PodStrainScenario extends EvidenceScenario {
@@ -41,6 +43,8 @@ public class PodStrainScenario extends EvidenceScenario {
     private static final int BOARD_FRAMES = 30;
     /** Frames of held jump, one a tick: three seconds at the recording's 15 frames a second. */
     private static final int HOLD_FRAMES = 45;
+    /** Frames of each gauge state before its still: half a second. */
+    private static final int GAUGE_FRAMES = 8;
 
     @Override
     protected String name() {
@@ -85,21 +89,26 @@ public class PodStrainScenario extends EvidenceScenario {
                     PodEntity pod = TestEntities.create(PodRegistry.POD, one);
                     pod.setPos(X + 0.5, FLOOR_Y + 1, Z + 0.5);
                     one.addFreshEntity(pod);
-                    load(pod, 3);
+                    load(pod, 3, 0);
                     if (!player.startRiding(pod)) {
                         throw new AssertionError("the player could not mount the pod");
                     }
                 });
                 ClientWait.until(context, "the Ribbon over the seated pilot", CockpitHud::showsReadout);
-                awaitLoad(context, 3);
+                awaitLoad(context, 3, 0);
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 tickFrames(context, BOARD_FRAMES);
                 context.runOnClient(client -> client.gui.toastManager().clear());
                 context.waitTicks(1); // tick-wait: a frame without the cleared toast
                 screenshot(context, "pod-strain-boarded-over-brake");
 
-                singleplayer.getServer().runOnServer(server -> load(pod(server), 5));
-                awaitLoad(context, 5);
+                // The LOAD gauge just under the brake limit (55: two einsteinium and a platinium) and just over it
+                // (60).
+                gaugeStill(context, singleplayer, 2, 1, "pod-strain-gauge-under-brake");
+                gaugeStill(context, singleplayer, 3, 0, "pod-strain-gauge-over-brake");
+
+                singleplayer.getServer().runOnServer(server -> load(pod(server), 5, 0));
+                awaitLoad(context, 5, 0);
                 context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
                 ClientWait.until(
                         context,
@@ -122,22 +131,50 @@ public class PodStrainScenario extends EvidenceScenario {
         }
     }
 
-    /** Leaves exactly {@code einsteinium} in the bay. */
-    private static void load(PodEntity pod, int einsteinium) {
-        int held = pod.cargo().count(OreType.EINSTEINIUM);
-        if (held > einsteinium) {
-            pod.cargo().take(pod, OreType.EINSTEINIUM, held - einsteinium);
+    /** Loads the bay as {@link #load} does, then takes a still of the screen and a zoom of the ribbon's left half. */
+    private void gaugeStill(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            int einsteinium,
+            int platinium,
+            String name) {
+        singleplayer.getServer().runOnServer(server -> load(pod(server), einsteinium, platinium));
+        awaitLoad(context, einsteinium, platinium);
+        tickFrames(context, GAUGE_FRAMES);
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        context.waitTicks(1); // tick-wait: a frame without the cleared toast
+        screenshot(context, name);
+        zoomStill(
+                context,
+                name,
+                name + "-zoom",
+                CockpitLook.current().ribbon().band().left(427),
+                0,
+                160,
+                32);
+    }
+
+    /** Leaves exactly {@code einsteinium} and {@code platinium} in the bay. */
+    private static void load(PodEntity pod, int einsteinium, int platinium) {
+        set(pod, OreType.EINSTEINIUM, einsteinium);
+        set(pod, OreType.PLATINIUM, platinium);
+    }
+
+    private static void set(PodEntity pod, OreType ore, int count) {
+        int held = pod.cargo().count(ore);
+        if (held > count) {
+            pod.cargo().take(pod, ore, held - count);
         }
-        for (int i = held; i < einsteinium; i++) {
-            pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.EINSTEINIUM));
+        for (int i = held; i < count; i++) {
+            pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
         }
     }
 
-    private static void awaitLoad(ClientGameTestContext context, int einsteinium) {
-        float expected = einsteinium * OreType.EINSTEINIUM.mass();
+    private static void awaitLoad(ClientGameTestContext context, int einsteinium, int platinium) {
+        float expected = einsteinium * OreType.EINSTEINIUM.mass() + platinium * OreType.PLATINIUM.mass();
         ClientWait.until(
                 context,
-                "the client's load of " + einsteinium + " einsteinium",
+                "the client's load of " + einsteinium + " einsteinium and " + platinium + " platinium",
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                         && PodLoad.of(pod).load() == expected);
     }

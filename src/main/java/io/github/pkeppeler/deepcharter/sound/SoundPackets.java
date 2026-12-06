@@ -18,12 +18,17 @@ public final class SoundPackets {
 
     /** As {@link #playTo(ServerPlayer, DeepSound)}, in the volume slider of {@code source}. */
     public static void playTo(ServerPlayer player, DeepSound sound, SoundSource source) {
+        playTo(player, sound, source, 1f);
+    }
+
+    /** As {@link #playTo(ServerPlayer, DeepSound, SoundSource)}, at {@code pitch}. */
+    public static void playTo(ServerPlayer player, DeepSound sound, SoundSource source, float pitch) {
         if (player.connection == null) {
             return;
         }
         Holder<SoundEvent> event = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound.event());
         player.connection.send(new ClientboundSoundEntityPacket(
-                event, source, player, 1f, 1f, player.getRandom().nextLong()));
+                event, source, player, 1f, pitch, player.getRandom().nextLong()));
     }
 
     /** Stops a sound that {@link #playTo} started, wherever it has got to. */
