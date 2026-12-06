@@ -312,6 +312,47 @@ final class TextureTestWorld {
         }
     }
 
+    /** The host sheet's room, in layer 1's top zone, 30 blocks south of the last scrap wall. */
+    private static BlockPos hostSheetRoom(LayerChain.Band band) {
+        return new BlockPos(
+                2600, band.minY() + band.height() * SCRAP_ZONE_SIXTHS.getFirst() / 6, 2720 + 30 * SCRAP_ZONE_SIXTHS.size());
+    }
+
+    /**
+     * #1959: a sealed room in layer 1 whose south wall holds buried scrap in each rock an ore can sit in ({@link
+     * OreBlock.Host}), one rock a column with plain rock of the same kind round it, lit two blocks out: every host a
+     * player could meet it in, side by side.
+     */
+    void buildScrapHostSheet() {
+        serverDo(server -> {
+            ServerLevel level = TestLayers.level(server, 1);
+            BlockPos room = hostSheetRoom(TestLayers.band(server, 1));
+            OreBlock.Host[] hosts = OreBlock.Host.values();
+            int half = hosts.length;
+            buildWall(level, room, half, Map.of());
+            for (int i = 0; i < hosts.length; i++) {
+                // The camera looks south, so +x is on its left: the hosts run in their order, left to right.
+                int dx = (hosts.length - 1) - 2 * i;
+                BlockState rock = hosts[i].rock().defaultBlockState();
+                for (int ddx = -1; ddx <= 1; ddx++) {
+                    for (int dy = 1; dy <= 3; dy++) {
+                        level.setBlock(room.offset(dx + ddx, dy, WALL), rock, Block.UPDATE_ALL);
+                    }
+                }
+                level.setBlock(room.offset(dx, 2, WALL), BuriedScrap.BLOCK.in(rock), Block.UPDATE_ALL);
+            }
+            level.setBlock(room.offset(0, 2, WALL - 3), lamp(LAMP), Block.UPDATE_ALL);
+        });
+    }
+
+    /** The host sheet, from far enough back to hold every host, named {@code <variant>-scrap-hosts}. */
+    void scrapHostSheet(String variant) {
+        BlockPos room = serverGet(server -> hostSheetRoom(TestLayers.band(server, 1)));
+        Vec3 middle = Vec3.atBottomCenterOf(room).add(0, 2.5, WALL);
+        view(1, middle.add(0, 0, -5.5), middle, 40);
+        still(variant + "-scrap-hosts");
+    }
+
     private static BlockPos scrapRoom(LayerChain.Band band, int index) {
         return new BlockPos(2600, band.minY() + band.height() * SCRAP_ZONE_SIXTHS.get(index) / 6, 2720 + 30 * index);
     }
