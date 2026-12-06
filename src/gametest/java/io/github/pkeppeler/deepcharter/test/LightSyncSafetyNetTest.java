@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LightBroadcastSuppression;
+import io.github.pkeppeler.deepcharter.test.support.LightEngineGate;
 import io.github.pkeppeler.deepcharter.test.support.LightSyncSends;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -21,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -31,6 +33,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
@@ -186,10 +189,9 @@ public class LightSyncSafetyNetTest {
                                 || !steady(level, home, home, lamp[0], steady, waited, marker)) {
                             return;
                         }
-                        // The sends so far are not the ones the case is about. The last hold, as a draw's, ends with
-                        // the chunk dark.
-                        LightSyncSends.unwatch(id);
-                        LightSyncSends.watch(id);
+                        // The last hold, as a draw's, ends with the chunk dark. A hold may also have ended since the
+                        // lamp went out, sending the dark light already (#1985), so the check reads what the last
+                        // packet carried, not which packets came after this tick.
                         keepHeld(level, lamp[0]);
                         phase[0] = 7;
                     }
@@ -206,13 +208,12 @@ public class LightSyncSafetyNetTest {
                         if (waited[0]++ < NET_WAIT_TICKS) {
                             return;
                         }
-                        BitSet unsent = (BitSet) changed[0].clone();
-                        unsent.andNot(LightSyncSends.sectionsCarried(id, home));
-                        if (!unsent.isEmpty()) {
+                        BitSet stale = staleSections(level, home, changed[0], id);
+                        if (!stale.isEmpty()) {
                             throw failure(
                                     helper,
-                                    "the player was sent the chunk lit, the light is dark again, and the net did not send the sections %s, so the client keeps the lamp's light",
-                                    unsent);
+                                    "the player was sent the chunk lit, the light is dark again, and the last light the net sent of the sections %s is not the dark light, so the client keeps the lamp's light",
+                                    stale);
                         }
                         finish.run();
                         helper.succeed();
@@ -223,6 +224,27 @@ public class LightSyncSafetyNetTest {
                 throw e;
             }
         });
+    }
+
+    /**
+     * The sections of {@code sections}, counted from the lowest, whose block light in the last packet {@code LightSync}
+     * sent the player for the chunk is not the light the server publishes now, or that no packet carried.
+     */
+    private static BitSet staleSections(ServerLevel level, ChunkPos chunk, BitSet sections, UUID player) {
+        int minLightSection = level.getLightEngine().getMinLightSection();
+        BitSet stale = new BitSet();
+        for (int i = sections.nextSetBit(0); i >= 0; i = sections.nextSetBit(i + 1)) {
+            // light-wait-ok: an assertion after the case's steady wait under its deadline, not a wait
+            DataLayer published = level.getLightEngine()
+                    .getLayerListener(LightLayer.BLOCK)
+                    .getDataLayerData(SectionPos.of(chunk, i + minLightSection));
+            byte[] expected = published == null ? new byte[DataLayer.SIZE] : published.getData();
+            byte[] sent = LightSyncSends.lastBlockLight(player, chunk, i);
+            if (sent == null || !Arrays.equals(sent, expected)) {
+                stale.set(i);
+            }
+        }
+        return stale;
     }
 
     /** A hold of the lamp's chunks, as a draw makes one. */
@@ -603,6 +625,94 @@ public class LightSyncSafetyNetTest {
                         }
                         finish.run();
                         helper.succeed();
+                    }
+                }
+            } catch (RuntimeException e) {
+                finish.run();
+                throw e;
+            }
+        });
+    }
+
+    /** Ticks after the hold that the neighbour's light tasks are kept from running: well past the net's window. */
+    private static final int GATED_TICKS = 3 * NET_WAIT_TICKS;
+
+    /**
+     * The net's watch of a chunk does not end while light tasks queued at a neighbour have not run, even past its
+     * window (#1985): a change in the neighbour, such as the lamp's removal above, changes the chunk's light, and the
+     * light engine may run the neighbour's queue after the chunk's own. Here the neighbour's tasks are held back by
+     * {@link LightEngineGate}; the watch ends once they run.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS + GATED_TICKS)
+    public void aWatchOutlastsItsWindowWhileANeighboursLightTasksWait(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MockPlayer mock = MockPlayers.join(helper, "net-gated");
+        mock.player().setGameMode(GameType.SPECTATOR);
+        ChunkPos home = new ChunkPos((PLAYER_X >> 4) + 160, PLAYER_Z >> 4);
+        ChunkPos neighbour = new ChunkPos(home.x() + 1, home.z());
+        FarChunks.Deadline deadline = FarChunks.deadline(120);
+        int[] phase = {0};
+        int[] waited = {0};
+        Runnable finish = () -> {
+            LightEngineGate.release(neighbour);
+            mock.leave();
+        };
+        TestTicks.each(helper, () -> {
+            try {
+                switch (phase[0]) {
+                    case 0 -> {
+                        if (forceAllLoaded(helper, level, home, deadline)) {
+                            phase[0] = 1;
+                        }
+                    }
+                    case 1 -> {
+                        if (teleportOnceTicking(helper, level, mock, home, deadline)) {
+                            phase[0] = 2;
+                        }
+                    }
+                    case 2 -> {
+                        boolean sent = mock.chunksSent().contains(home);
+                        deadline.await(helper, level, sent, () -> "the player was not sent " + home);
+                        if (sent) {
+                            // The player holds the chunk, so the hold's watch has someone to send to.
+                            LightSync.holdSendUntilLit(level, neighbour);
+                            phase[0] = 3;
+                        }
+                    }
+                    case 3 -> {
+                        boolean over = holdsEnded(List.of(home, neighbour));
+                        deadline.await(helper, level, over, () -> "the hold of " + neighbour + " did not end");
+                        if (over) {
+                            LightEngineGate.close(neighbour);
+                            phase[0] = 4;
+                        }
+                    }
+                    case 4 -> {
+                        if (!LightSync.watching(level, home)) {
+                            throw failure(
+                                    helper,
+                                    "the watch of %s ended %d ticks after the hold, while the light tasks queued at"
+                                            + " %s had not run",
+                                    home,
+                                    waited[0],
+                                    neighbour);
+                        }
+                        if (waited[0]++ >= GATED_TICKS) {
+                            LightEngineGate.release(neighbour);
+                            phase[0] = 5;
+                        }
+                    }
+                    default -> {
+                        boolean ended = !LightSync.watching(level, home);
+                        deadline.await(
+                                helper,
+                                level,
+                                ended,
+                                () -> "the watch of " + home + " did not end once the tasks at " + neighbour + " ran");
+                        if (ended) {
+                            finish.run();
+                            helper.succeed();
+                        }
                     }
                 }
             } catch (RuntimeException e) {
