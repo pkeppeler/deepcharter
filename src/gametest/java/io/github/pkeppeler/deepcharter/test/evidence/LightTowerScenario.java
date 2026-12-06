@@ -46,7 +46,7 @@ public class LightTowerScenario extends EvidenceScenario {
     /** Where the camera stands for the before and after stills, along the chamber, and its eye height. */
     private static final double CAMERA_X = 2.5;
 
-    private static final double EYE_Y = 3;
+    private static final double EYE_HEIGHT = 3; // fixed-pos: a height over the chamber floor, not a world Y
     /** Where the figure starts, in the dark east of the light. */
     private static final double FIGURE_START_X = TOWER_X + TUNING.radius() + 14;
 
@@ -103,7 +103,7 @@ public class LightTowerScenario extends EvidenceScenario {
                             lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
                             Block.UPDATE_ALL);
                 });
-                Vec3 eye = RetainedChamber.at(CAMERA_X, EYE_Y, 0.5);
+                Vec3 eye = RetainedChamber.at(CAMERA_X, EYE_HEIGHT, 0.5);
                 Vec3 tower = RetainedChamber.at(TOWER_X + 0.5, 1.5, 0.5);
                 chamber.look(eye, tower);
                 chamber.settle();

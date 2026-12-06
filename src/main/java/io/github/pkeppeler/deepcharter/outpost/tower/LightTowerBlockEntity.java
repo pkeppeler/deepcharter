@@ -79,6 +79,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
     }
 
     /** Litres in the tank. */
+    // test-seam: the tests read the tank to measure the burn; players read it through report()
     public float litres() {
         return litres;
     }
@@ -104,16 +105,12 @@ public final class LightTowerBlockEntity extends BlockEntity {
         return held;
     }
 
-    public LightTowerTuning tuning() {
-        return tuning;
-    }
-
     /**
      * Runs the tower on {@code shorter}, which changes how it burns and spreads, not what it holds: the litres in the
      * tank stay. The glows it set under another lattice go out.
      */
-    public void useTuning(
-            LightTowerTuning shorter) { // test-seam: a test shortens the burn and the tank without the shipped numbers
+    // test-seam: a test shortens the burn, or spreads a whole pass in one tick, without the shipped numbers
+    public void useTuning(LightTowerTuning shorter) {
         if (!shorter.equals(tuning)) {
             strays.addAll(glows());
             tuning = shorter;
