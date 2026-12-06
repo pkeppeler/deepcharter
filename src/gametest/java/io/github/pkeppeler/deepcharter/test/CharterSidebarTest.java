@@ -11,11 +11,13 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -46,7 +48,10 @@ public class CharterSidebarTest {
         MinecraftServer server = helper.getLevel().getServer();
         RepairState fresh = new RepairState();
         WorldData.with(server, RepairState.TYPE, fresh, () -> {
-            TerminalTypes.ORE_PROCESSOR.parts().forEach(part -> fresh.insert(TerminalTypes.ORE_PROCESSOR, part));
+            // The processor's repair waits on the fuel pump's.
+            for (TerminalType type : List.of(TerminalTypes.FUEL_PUMP, TerminalTypes.ORE_PROCESSOR)) {
+                type.parts().forEach(part -> fresh.insert(type, part));
+            }
             MockPlayer mock = MockPlayers.join(helper, "Scorekeeper");
             ServerPlayer player = mock.player();
             player.setGameMode(GameType.SURVIVAL);
