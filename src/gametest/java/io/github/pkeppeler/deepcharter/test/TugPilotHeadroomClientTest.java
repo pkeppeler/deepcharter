@@ -31,8 +31,8 @@ import net.minecraft.world.phys.Vec3;
  * a view of rock, while the tug's own box stood clear of the wall. A real client seats its player in a tug whose tail
  * is flush with the wall of a bore two blocks square, where the seat bone alone would put the pilot's eyes in the rock,
  * and holds it there in first person and in the chase view: the pilot takes no harm, the client never draws its eyes
- * in the rock (which would cover a first-person view with it), and a still of each view is kept. Then the tug creeps off
- * the wall and back onto it, and the pilot slides off its seat bone and back with no jump in the view.
+ * in the rock (which would cover a first-person view with it), and a still of each view is kept. Then the tug creeps
+ * off the wall and back onto it, and the pilot slides off its seat bone and back with no jump in the view.
  */
 public class TugPilotHeadroomClientTest implements FabricClientGameTest {
     private static final int FEET_Y = TestLayers.worldY(1, 10);
@@ -173,8 +173,8 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The server moves {@code tug} by {@code step} along z each tick for {@link #CREEP_TICKS}, as its movement would, and
-     * the client is sampled each tick until its tug is where the server's is.
+     * The server moves {@code tug} by {@code step} along z each tick for {@link #CREEP_TICKS}, as its movement would,
+     * and the client is sampled each tick until its tug is where the server's is.
      */
     private static void creep(
             ClientGameTestContext context,
@@ -210,9 +210,9 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Across the creep off the wall and back, the pilot's eyes stay out of the rock, its place in the tug moves no faster
-     * than the tug does (so leaving its seat bone at the wall, and coming back to it, never jumps the view), and it leaves
-     * the bone once and comes back once, with no flicker between the two.
+     * Across the creep off the wall and back, the pilot's eyes stay out of the rock, its place in the tug moves no
+     * faster than the tug does (so leaving its seat bone at the wall, and coming back to it, never jumps the view), and
+     * it leaves the bone once and comes back once, with no flicker between the two.
      */
     private static void expectASmoothSeat(List<Sample> samples) {
         int switches = 0;

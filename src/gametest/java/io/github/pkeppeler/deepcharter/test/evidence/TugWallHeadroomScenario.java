@@ -179,7 +179,10 @@ public class TugWallHeadroomScenario extends EvidenceScenario {
         return BORE_LOW + tug.getBbWidth() / 2;
     }
 
-    /** The server moves the tug evenly from {@code from} to {@code to} along z over {@link #MOVE_TICKS}, one frame each two ticks. */
+    /**
+     * The server moves the tug evenly from {@code from} to {@code to} along z over {@link #MOVE_TICKS}, with a frame
+     * every {@link #TICKS_PER_FRAME}.
+     */
     private void move(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
@@ -215,8 +218,8 @@ public class TugWallHeadroomScenario extends EvidenceScenario {
     }
 
     /**
-     * A stone bore at {@link #BORE_LOW}, walled one block thick, and a side room east of its end, open to it, whose north
-     * wall carries on the bore's end wall; lamps along both.
+     * A stone bore at {@link #BORE_LOW}, walled one block thick, and a side room east of its end, open to it, whose
+     * north wall carries on the bore's end wall; lamps along both.
      */
     private static void carveBore(ServerLevel one) {
         int east = BORE_LOW + BORE_WIDTH - 1;
