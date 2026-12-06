@@ -56,7 +56,10 @@ public final class PodCues {
         hurtHull(pod, cause, damage, shown -> Component.translatable(messageKey, shown), sound, burst, burstCount);
     }
 
-    /** As {@link #hurtHull(PodEntity, HullCause, float, String, DeepSound, ParticleOptions, int)}, with the line built from the rounded damage. */
+    /**
+     * As {@link #hurtHull(PodEntity, HullCause, float, String, DeepSound, ParticleOptions, int)}, with the line built
+     * from the rounded damage.
+     */
     public static void hurtHull(
             PodEntity pod,
             HullCause cause,

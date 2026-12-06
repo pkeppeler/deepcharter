@@ -101,7 +101,10 @@ public class PodCollisionTest {
         return drop(helper, lane, moverOwner, struckOwner, speed, DROP_GAP);
     }
 
-    /** As {@link #drop(GameTestHelper, int, Optional, Optional, double)}, the mover's bottom {@code gap} over the struck's top. */
+    /**
+     * As {@link #drop(GameTestHelper, int, Optional, Optional, double)}, with the mover's bottom {@code gap} over the
+     * struck pod's top.
+     */
     private static Drop drop(
             GameTestHelper helper,
             int lane,
@@ -372,7 +375,7 @@ public class PodCollisionTest {
         whenPassed(helper, drops, () -> unhurt(helper, drops, "a pod leaving one it started inside"));
     }
 
-    /** A pod driven at its stock speed into a parked pod of its charter, as into a hangar bay beside it, costs nothing. */
+    /** A pod driven at stock speed into a parked pod of its charter, as into a hangar bay beside it, costs nothing. */
     @GameTest(maxTicks = DROP_TICKS)
     public void aPodDockingBesideAParkedOneCostsNothing(GameTestHelper helper) {
         CharterId crew = charter(helper);
