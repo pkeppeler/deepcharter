@@ -89,7 +89,7 @@ public class TowCableOnFootTest {
                 person.player().getItemInHand(InteractionHand.MAIN_HAND).is(PodRegistry.TOW_CABLE),
                 "the cable is a tool and is not used up");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(sayPicked(first), sayAttached(second)));
+            expectMessages(helper, person, List.of(say("picked", first), say("attached", second)));
             helper.succeed();
         });
     }
@@ -139,7 +139,11 @@ public class TowCableOnFootTest {
             expectMessages(
                     helper,
                     person,
-                    List.of(sayPicked(first), refused("same_pod"), Refusal.TOO_FAR.message(), sayAttached(second)));
+                    List.of(
+                            say("picked", first),
+                            refused("same_pod"),
+                            Refusal.TOO_FAR.message(),
+                            say("attached", second)));
             helper.succeed();
         });
     }
@@ -161,7 +165,8 @@ public class TowCableOnFootTest {
                 !Optional.of(third.getUUID()).equals(PodTowing.towerId(first)),
                 "a pod that tows cannot be towed");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(refused("already_towing"), sayPicked(third), refused("towed_tows")));
+            expectMessages(
+                    helper, person, List.of(refused("already_towing"), say("picked", third), refused("towed_tows")));
             helper.succeed();
         });
     }
@@ -190,7 +195,7 @@ public class TowCableOnFootTest {
                 expectMessages(
                         helper,
                         stranger,
-                        List.of(sayPicked(open), outsider, say("put_away"), outsider, sayPicked(open)));
+                        List.of(say("picked", open), outsider, say("put_away"), outsider, say("picked", open)));
                 helper.succeed();
             });
         });
@@ -212,7 +217,7 @@ public class TowCableOnFootTest {
                     !PodTowing.isTowed(first) && !PodTowing.isTowed(second),
                     "a click on a pod after the cable was put away picks it, and hooks nothing");
             helper.runAfterDelay(2, () -> {
-                expectMessages(helper, person, List.of(sayPicked(first), say("put_away"), sayPicked(second)));
+                expectMessages(helper, person, List.of(say("picked", first), say("put_away"), say("picked", second)));
                 helper.succeed();
             });
         });
@@ -241,7 +246,11 @@ public class TowCableOnFootTest {
             expectMessages(
                     helper,
                     person,
-                    List.of(refused("tower_is_wreck"), sayPicked(working), sayAttached(wreck), say("detached")));
+                    List.of(
+                            refused("tower_is_wreck"),
+                            say("picked", working),
+                            say("attached", wreck),
+                            say("detached")));
             helper.succeed();
         });
     }
@@ -277,7 +286,7 @@ public class TowCableOnFootTest {
                 "a charter-mate on foot should hook pods that crew sit in, got %s",
                 PodTowing.towerId(second));
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(sayPicked(first), sayAttached(second)));
+            expectMessages(helper, person, List.of(say("picked", first), say("attached", second)));
             expectMessages(helper, towerCrew, List.of(say("towing_now")));
             expectMessages(helper, towedCrew, List.of(say("being_towed")));
             helper.succeed();
@@ -358,7 +367,7 @@ public class TowCableOnFootTest {
         use(person, second);
         expect(helper, !PodTowing.isTowed(second), "a pod that was removed tows nothing");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(sayPicked(first), say("lapsed"), sayPicked(second)));
+            expectMessages(helper, person, List.of(say("picked", first), say("lapsed"), say("picked", second)));
             helper.succeed();
         });
     }
@@ -374,7 +383,7 @@ public class TowCableOnFootTest {
         use(person, second);
         expect(helper, !PodTowing.isTowed(second), "a pod that is being towed cannot tow");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(sayPicked(first), refused("tower_is_towed")));
+            expectMessages(helper, person, List.of(say("picked", first), refused("tower_is_towed")));
             helper.succeed();
         });
     }
@@ -428,8 +437,8 @@ public class TowCableOnFootTest {
             use(fumbler, second);
             expect(helper, !PodTowing.isTowed(second), "a pick that ended hooks nothing: the next click only picks");
             helper.runAfterDelay(2, () -> {
-                expectMessages(helper, slow, List.of(sayPicked(first), say("lapsed"), sayPicked(second)));
-                expectMessages(helper, fumbler, List.of(sayPicked(first), sayPicked(second)));
+                expectMessages(helper, slow, List.of(say("picked", first), say("lapsed"), say("picked", second)));
+                expectMessages(helper, fumbler, List.of(say("picked", first), say("picked", second)));
                 helper.succeed();
             });
         });
@@ -471,11 +480,16 @@ public class TowCableOnFootTest {
                 "a click on the stack hooks the pod not picked to the picked one, got %s",
                 PodTowing.towerId(near));
         helper.runAfterDelay(2, () -> {
-            Component nearMore = sayPickedMore(near);
+            Component nearMore = say("picked_more", near);
             expectMessages(
                     helper,
                     person,
-                    List.of(nearMore, sayPickedMore(far), nearMore, sayPickedMore(far), sayAttached(near)));
+                    List.of(
+                            nearMore,
+                            say("picked_more", far),
+                            nearMore,
+                            say("picked_more", far),
+                            say("attached", near)));
             helper.succeed();
         });
     }
@@ -504,7 +518,11 @@ public class TowCableOnFootTest {
                 expectMessages(
                         helper,
                         person,
-                        List.of(sayPicked(open), sayPicked(open), say("lapsed"), refused("not_allowed_to_tow")));
+                        List.of(
+                                say("picked", open),
+                                say("picked", open),
+                                say("lapsed"),
+                                refused("not_allowed_to_tow")));
                 helper.succeed();
             });
         });
@@ -594,7 +612,7 @@ public class TowCableOnFootTest {
         expect(helper, !PodTowing.isTowed(near), "with nothing to hook or pick, the click frees the near pod");
         expect(helper, PodTowing.isTowed(far), "and not the far one");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(sayPicked(picked), sayAttached(far), say("detached")));
+            expectMessages(helper, person, List.of(say("picked", picked), say("attached", far), say("detached")));
             helper.succeed();
         });
     }
@@ -618,7 +636,7 @@ public class TowCableOnFootTest {
                 name.getString());
         use(person, pod);
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(sayPicked(pod)));
+            expectMessages(helper, person, List.of(say("picked", pod)));
             helper.succeed();
         });
     }
@@ -672,19 +690,9 @@ public class TowCableOnFootTest {
         }
     }
 
-    /** The line of a pick that names {@code pod}, as {@link PodTowing#nameOf} does (#1961). */
-    private static Component sayPicked(PodEntity pod) {
-        return Component.translatable("message.deepcharter.towing.picked", PodTowing.nameOf(pod));
-    }
-
-    /** The line of a pick with more than one pod under the crosshair. */
-    private static Component sayPickedMore(PodEntity pod) {
-        return Component.translatable("message.deepcharter.towing.picked_more", PodTowing.nameOf(pod));
-    }
-
-    /** The line of a hook that names the towed pod. */
-    private static Component sayAttached(PodEntity towed) {
-        return Component.translatable("message.deepcharter.towing.attached", PodTowing.nameOf(towed));
+    /** The line {@code key} that names {@code pod}, as {@link PodTowing#nameOf} does (#1961). */
+    private static Component say(String key, PodEntity pod) {
+        return Component.translatable("message.deepcharter.towing." + key, PodTowing.nameOf(pod));
     }
 
     private static CharterId someCharter(GameTestHelper helper) {

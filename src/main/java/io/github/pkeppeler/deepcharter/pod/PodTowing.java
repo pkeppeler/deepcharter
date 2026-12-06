@@ -1026,8 +1026,7 @@ public final class PodTowing {
         if (towers.isEmpty()) {
             return towerRefusal(under.getFirst(), charter);
         }
-        Optional<UUID> now = pickedPodId(person);
-        int at = now.map(id -> indexOf(towers, id)).orElse(-1);
+        int at = pickedPodId(person).map(id -> indexOf(towers, id)).orElse(-1);
         PodEntity next = towers.get((at + 1) % towers.size());
         pick(person, next);
         String key = towers.size() > 1 ? "picked_more" : "picked";

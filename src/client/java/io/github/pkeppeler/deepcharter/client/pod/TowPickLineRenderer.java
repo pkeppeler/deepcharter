@@ -73,7 +73,7 @@ public final class TowPickLineRenderer {
         }
         PodEntity pod = outlined(person, PODS);
         if (pod != null) {
-            submitOutline(context, pod, camera.x, camera.y, camera.z);
+            submitOutline(context, pod, camera);
         }
     }
 
@@ -82,8 +82,7 @@ public final class TowPickLineRenderer {
      * cable before the second click: the line box the game draws round a block in reach, round the pod's hitbox. The
      * pod model draws as GeckoLib geometry, which the game's glowing outline does not reach.
      */
-    private static void submitOutline(
-            LevelRenderContext context, PodEntity pod, double cameraX, double cameraY, double cameraZ) {
+    private static void submitOutline(LevelRenderContext context, PodEntity pod, Vec3 camera) {
         float partial = context.levelState().worldPartialTicks;
         Vec3 at = new Vec3(
                 Mth.lerp(partial, pod.xo, pod.getX()),
@@ -93,7 +92,7 @@ public final class TowPickLineRenderer {
         TowChainLook look = TowChainLook.current();
         PoseStack pose = context.poseStack();
         pose.pushPose();
-        pose.translate(box.minX - cameraX, box.minY - cameraY, box.minZ - cameraZ);
+        pose.translate(box.minX - camera.x, box.minY - camera.y, box.minZ - camera.z);
         float width =
                 (float) (Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth
                         * look.pickOutlineWidth());
