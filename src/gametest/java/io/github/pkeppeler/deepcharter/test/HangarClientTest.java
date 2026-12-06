@@ -78,9 +78,8 @@ public class HangarClientTest implements FabricClientGameTest {
                     context, "the client in the world", client -> client.player != null && client.level != null);
             // Each state of the player's Mole has its own status line, which must fit as the others do.
             // A crewmate with no Mole adds the switch of whom Assemble builds for, which must fit too (#1951): it
-            // stands
-            // in the status line's place over the parts (an empty key: no status line), and with a Mole of their own
-            // the player starts on the first crewmate, the widest name.
+            // stands in the status line's place over the parts (an empty key: no status line), and with a Mole of
+            // their own the player starts on the first crewmate, the widest name.
             record Shown(
                     HangarView.MoleState mole,
                     int writeOffTicksLeft,

@@ -191,9 +191,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         partsY + (i / 2) * lineHeight));
             }
         }
-        // The switch of whom Assemble builds for stands over the parts or status it changes, only while a crewmate has
-        // a
-        // free place: a player alone sees the screen as before.
+        // The switch of whom Assemble builds for stands over the parts or status it changes, only while a crewmate
+        // has a free place: a player alone sees the screen as before.
         int switchTop = moleY;
         if (offersCrewmates) {
             int switchHeight = font.lineHeight + CrtTuning.current().headerRuleGap();
