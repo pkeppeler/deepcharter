@@ -496,7 +496,7 @@ public final class ColonyBuilder {
                 grade.wet()[i][j] = holdsFluid(x, z, natural[i][j] + 1, grade.surface()[i][j] - 1);
             }
         }
-        sealFluid(grade, ColonyTuning.DEFAULT.padSize() / 2);
+        sealFluid(grade, pad / 2);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < sizeX; i++) {
             for (int j = 0; j < sizeZ; j++) {
