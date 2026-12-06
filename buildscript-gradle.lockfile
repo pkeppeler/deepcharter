@@ -1,10 +1,10 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-com.autonomousapps.dependency-analysis:com.autonomousapps.dependency-analysis.gradle.plugin:3.20.4=classpath
-com.autonomousapps:antlr:4.13.2.2=classpath
+com.autonomousapps.dependency-analysis:com.autonomousapps.dependency-analysis.gradle.plugin:3.21.0=classpath
+com.autonomousapps:antlr:4.13.2.3=classpath
 com.autonomousapps:asm-relocated:9.10.1.0=classpath
-com.autonomousapps:dependency-analysis-gradle-plugin:3.20.4=classpath
+com.autonomousapps:dependency-analysis-gradle-plugin:3.21.0=classpath
 com.autonomousapps:graph-support:0.15.0=classpath
 com.autonomousapps:kotlin-editor-relocated:0.25.0=classpath
 com.autonomousapps:variant-artifacts:0.7.0=classpath
@@ -38,11 +38,11 @@ commons-codec:commons-codec:1.22.1=classpath
 dev.equo.ide:solstice:1.8.2=classpath
 dev.zacsweers.moshix:moshi-sealed-reflect:0.30.0=classpath
 dev.zacsweers.moshix:moshi-sealed-runtime:0.30.0=classpath
-net.fabricmc.fabric-loom:net.fabricmc.fabric-loom.gradle.plugin:1.19.4=classpath
+net.fabricmc.fabric-loom:net.fabricmc.fabric-loom.gradle.plugin:1.19.6=classpath
 net.fabricmc.unpick:unpick-format-utils:3.0.0-beta.13=classpath
 net.fabricmc.unpick:unpick:3.0.0-beta.13=classpath
 net.fabricmc:class-tweaker:0.3.0=classpath
-net.fabricmc:fabric-loom:1.19.4=classpath
+net.fabricmc:fabric-loom:1.19.6=classpath
 net.fabricmc:lorenz-tiny:4.0.2=classpath
 net.fabricmc:mapping-io:0.8.0=classpath
 net.fabricmc:mercury:0.4.3=classpath
