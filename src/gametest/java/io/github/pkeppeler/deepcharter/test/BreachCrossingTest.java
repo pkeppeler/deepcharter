@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -186,7 +185,6 @@ public class BreachCrossingTest {
 
     @GameTest
     public void bareHandsCannotBreakTheCrustButADrillCan(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel one = TestLayers.level(helper, 1);
         BlockPos pos = new BlockPos(1600, TestLayers.band(one, 1).minY() + 1, 1600);
         MockPlayer mock = MockPlayers.join(helper, "breach-hands");

@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -89,7 +88,6 @@ public class ScannerTiersTest {
 
     @GameTest
     public void aHigherTierSeesOreBeyondALowerTiersRange(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         // Beyond tier 1 on every side, inside tier 2.
@@ -122,7 +120,6 @@ public class ScannerTiersTest {
 
     @GameTest
     public void gasShowsFromTierThreeAndLooksLikeRockBelow(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         BlockPos gas = origin.offset(3, -2, 0);
@@ -156,7 +153,6 @@ public class ScannerTiersTest {
     /** Water is open space at every tier: there is no water hazard yet (docs/BLOCKERS.md). */
     @GameTest
     public void waterStaysOpenSpaceAtEveryTier(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         BlockPos water = origin.offset(1, 0, 0);
@@ -177,7 +173,6 @@ public class ScannerTiersTest {
     /** Tier 1 keeps lava as open space, so the thermal tier is worth buying; from tier 2 a source and a flowing cell are marked. */
     @GameTest
     public void lavaIsOpenSpaceAtTierOneAndMarkedFromTheThermalTier(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         BlockPos source = origin.offset(5, 0, 0);
@@ -220,7 +215,6 @@ public class ScannerTiersTest {
      */
     @GameTest
     public void theThermalTierMarksLavaInThePlaneAndNearLavaBesideItAndTierOneDoesNot(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         int spread = ScannerTuning.DEFAULT.lavaSpread(Chassis.MOLE);
@@ -270,7 +264,6 @@ public class ScannerTiersTest {
     /** One cell holds one reading: ore, or gas, in the plane wins over lava beside it, and lava in the plane over lava beside it. */
     @GameTest
     public void oreAndGasInThePlaneWinOverLavaBesideIt(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         BlockPos ore = origin.offset(4, -3, 0);
@@ -302,7 +295,6 @@ public class ScannerTiersTest {
     /** Lava beside ore and gas does not hide them. */
     @GameTest
     public void lavaDoesNotHideNeighbouringOreOrGas(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         place(level, origin.offset(4, -2, 0), Blocks.LAVA);
@@ -362,7 +354,6 @@ public class ScannerTiersTest {
 
     @GameTest
     public void aPodsSliceFollowsItsFootsAndFacing(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         CharterId charter = charter(helper);
         PodEntity pod = ownedPod(helper, charter);
         ServerLevel level = helper.getLevel();

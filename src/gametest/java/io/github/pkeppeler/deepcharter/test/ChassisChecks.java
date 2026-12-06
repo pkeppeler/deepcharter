@@ -21,7 +21,6 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel.Zone;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -449,8 +448,6 @@ final class ChassisChecks {
     // ---- scanning ----
 
     void scansLavaAMarginBeyondTheWholeBore(GameTestHelper helper) {
-        // The lava cells reach a column past the claimed room on its far side.
-        AbsoluteWrites.restoreOnFinish(helper);
         int x = 9240 + shift;
         ServerLevel level = TestLayers.level(helper, 1);
         MockPlayer owner = MockPlayers.join(helper, chassis.id() + "-scanner");

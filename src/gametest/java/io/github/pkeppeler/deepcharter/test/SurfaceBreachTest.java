@@ -7,7 +7,6 @@ import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -225,7 +224,6 @@ public class SurfaceBreachTest {
 
     @GameTest
     public void aPortalCannotBeLit(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel surface = surface(helper);
         BlockPos origin = TestLayers.pos(TestLayers.SURFACE, 3000, 40, 3000);
         // A 4 wide, 5 tall obsidian frame in the x axis, with a 2 by 3 opening.

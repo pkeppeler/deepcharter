@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -73,7 +72,6 @@ public class ScanSliceTest {
 
     @GameTest
     public void patternProducesTheExpectedGrid(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         clearBox(level, origin);
@@ -112,7 +110,6 @@ public class ScanSliceTest {
      */
     @GameTest
     public void sliceBoundsAreThirteenAcrossAndTwoUpEightDown(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         if (!AREA.equals(new ScanArea(6, 2, 8))) {
             throw failure(helper, "tier 1 should cover 6 each side, 2 up and 8 down, covers %s", AREA);
         }
@@ -166,7 +163,6 @@ public class ScanSliceTest {
 
     @GameTest
     public void aheadFollowsTheFacing(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         clearBox(level, origin);
@@ -190,7 +186,6 @@ public class ScanSliceTest {
 
     @GameTest
     public void orePlainAndDeepslateAndCoalAreOreButABlockOfGoldIsRock(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         clearBox(level, origin);
@@ -212,7 +207,6 @@ public class ScanSliceTest {
     /** Pins scanner v1: fluids and plants are open space until a hazard tier says otherwise. */
     @GameTest
     public void waterLavaAndPlantsReadAsAir(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = origin(helper);
         clearBox(level, origin);

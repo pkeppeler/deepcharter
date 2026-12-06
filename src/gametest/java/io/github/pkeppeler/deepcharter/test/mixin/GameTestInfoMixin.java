@@ -59,20 +59,24 @@ public abstract class GameTestInfoMixin implements PendingWork {
     }
 
     /**
-     * A test that would succeed with a block left changed outside its structure fails instead ({@link
-     * AbsoluteWrites}). Its cleanups run first, which {@code finish} would run next anyway, so a block a cleanup puts
-     * back counts as put back; a failure is reported on the test's next tick, as the runner reports every one.
+     * A test that has succeeded with a block left changed outside its structure fails instead ({@link
+     * AbsoluteWrites}). This runs after the tick's test code, so its {@code finally} blocks and its cleanups have run,
+     * and before the runner reports the result, which then reports this failure.
      */
-    @Inject(method = "succeed", at = @At("HEAD"), cancellable = true)
-    private void deepcharter$failOnLeftBlocks(CallbackInfo ci) {
+    @Inject(
+            method = "tick",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target = "Lnet/minecraft/gametest/framework/GameTestInfo;tickInternal()V",
+                            shift = At.Shift.AFTER))
+    private void deepcharter$failOnLeftBlocks(GameTestRunner runner, CallbackInfo ci) {
         GameTestInfo info = (GameTestInfo) (Object) this;
-        if (info.getError() != null || info.isDone()) {
+        if (!info.isDone()) {
             return;
         }
-        TestCleanups.run(info.getStructureBounds());
-        Optional<String> leaks = AbsoluteWrites.leaks(info);
-        if (leaks.isPresent()) {
-            ci.cancel();
+        Optional<String> leaks = AbsoluteWrites.settle(info);
+        if (leaks.isPresent() && info.getError() == null) {
             fail(new GameTestAssertException(Component.literal(leaks.get()), info.getTick()));
         }
     }

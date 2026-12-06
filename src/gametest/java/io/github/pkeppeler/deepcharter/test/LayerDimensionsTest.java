@@ -10,7 +10,6 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -247,7 +246,6 @@ public class LayerDimensionsTest {
 
     @GameTest
     public void gotoMovesAnOpToTheLayer(GameTestHelper helper) throws CommandSyntaxException {
-        AbsoluteWrites.restoreOnFinish(helper);
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer mock = MockPlayers.join(server, "layer-goto-op", helper.getLevel(), helper.absoluteVec(Vec3.ZERO));
         try {

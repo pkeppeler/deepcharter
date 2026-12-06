@@ -31,7 +31,6 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -819,13 +818,11 @@ public class RepairStationTest {
 
     @GameTest
     public void dynamiteClearsThreeByThreeOfNaturalRock(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         blast(helper, Consumable.DYNAMITE, 1);
     }
 
     @GameTest
     public void plasticExplosivesClearFiveByFiveOfNaturalRock(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         blast(helper, Consumable.PLASTIC_EXPLOSIVES, 2);
     }
 
@@ -911,13 +908,11 @@ public class RepairStationTest {
 
     @GameTest
     public void dynamiteClearsTheGasInTheSlabUnderEveryChassis(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         underThePod(helper, Consumable.DYNAMITE, RepairTuning.DEFAULT.dynamiteRadius());
     }
 
     @GameTest
     public void plasticExplosivesReachOneRowDeeperThanDynamite(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         int dynamite = RepairTuning.DEFAULT.dynamiteRadius();
         int plastic = RepairTuning.DEFAULT.plasticRadius();
         expect(
@@ -937,7 +932,6 @@ public class RepairStationTest {
      */
     @GameTest
     public void moleDynamiteIgnoresTheAlignmentSlack(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         withStation(helper, station -> {
             ServerLevel level = helper.getLevel();
             PodEntity pod = station.pod();
