@@ -401,10 +401,9 @@ public class SeamStreamingTest {
                 expect(run.helper(), approachGone, "the approach is still there %d ticks after the release", waited);
             }
             // The ticket runs down once nothing takes it again. Vanilla counts it down only while its chunk has no work
-            // in flight, so how
-            // many ticks that takes depends on the load of the run: what is fixed is that it never goes up. A crossing
-            // takes it again until the rider's own tickets hold the area (ADR 0178), so the count starts when that
-            // ends.
+            // in flight, so how many ticks that takes depends on the load of the run: what is fixed is that it never
+            // goes up. A crossing takes it again until the rider's own tickets hold the area (ADR 0178), so the count
+            // starts once that hold has ended.
             boolean held =
                     SeamStreaming.holdsArrival(run.site().two(), run.site().centre());
             if (held) {
