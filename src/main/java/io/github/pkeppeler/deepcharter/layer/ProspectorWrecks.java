@@ -44,8 +44,8 @@ import net.minecraft.world.phys.Vec3;
  *     loose round it, dark; <li>its hold split open on the {@code +v} side: ore it was carrying and the Company's steel
  *     crates ({@link CaveCrateBlock}); <li>on the {@code -v} side the camp the crew made while they waited: a prop
  *     under the cracked roof with the foreman's notice (N11) at its foot, a lunch pail on a cold fire's scorch, two
- *     bedrolls and the crew's locker ({@code loot_table/chests/wreck_locker.json}); <li>torn hull plate and grating over
- *     the rest of the floor.
+ *     bedrolls and the crew's locker ({@code loot_table/chests/wreck_locker.json}); <li>torn hull plate and grating
+ *     over the rest of the floor.
  * </ul>
  *
  * Only PROSPECTOR-0002's site is lit ({@link #light}): an ordinary site is dark until a lamp comes in.
