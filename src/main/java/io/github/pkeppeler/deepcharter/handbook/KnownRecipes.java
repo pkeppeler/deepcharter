@@ -47,8 +47,8 @@ public final class KnownRecipes {
     private KnownRecipes() {}
 
     /**
-     * Polls what players hold and what step they are on, and syncs the recipe book when a charter's or a player's set changes.
-     * Tells each client what unlocks each recipe ({@link RecipeUnlocksPayload}) on joining and after a reload.
+     * Polls what players hold and what step they are on, and syncs the recipe book when a charter's or a player's set
+     * changes. Tells each client what unlocks each recipe ({@link RecipeUnlocksPayload}) on joining and after a reload.
      */
     static void register() {
         RecipeUnlocksPayload.register();

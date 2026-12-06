@@ -163,8 +163,8 @@ final class RecipeConsole {
     }
 
     /**
-     * Each item of the shown recipe and its cell: the grid, the result and the have/need rows. While no recipe is shown,
-     * the item that unlocks one, when there is one and room for it.
+     * Each item of the shown recipe and its cell: the grid, the result and the have/need rows. While no recipe is
+     * shown, the item that unlocks one, when there is one and room for it.
      */
     List<Hit> hits(Card base) {
         KnownRecipe recipe = state.shownRecipe(catalogue);
@@ -355,7 +355,10 @@ final class RecipeConsole {
         return TextWrap.lines(text -> termWidth(font, text), line, card.right() - card.left());
     }
 
-    /** The cell of the item that unlocks the looked-up recipe, under {@link #noRecipeLines}; null with none, or no room. */
+    /**
+     * The cell of the item that unlocks the recipe looked up, under {@link #noRecipeLines}; null when there is none or
+     * no room for it.
+     */
     private @Nullable Hit unlockHit(Card card) {
         if (!(unlock() instanceof RecipeUnlocks.Unlock.Hold hold)) {
             return null;

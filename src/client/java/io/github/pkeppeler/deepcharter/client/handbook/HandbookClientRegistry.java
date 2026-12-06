@@ -12,7 +12,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.resources.Identifier;
 
-/** Receives the handbook, Notes, pencil path and recipe unlock syncs, and forgets them when the client leaves a world. */
+/** Receives the handbook, Notes, pencil path and recipe unlock syncs; forgets them when the client leaves a world. */
 public final class HandbookClientRegistry {
     private HandbookClientRegistry() {}
 
