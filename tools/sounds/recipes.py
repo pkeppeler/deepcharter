@@ -25,13 +25,19 @@ def cycles(count, length, whole, phase=0.0):
     return dsp.sine(count, whole / length, phase)
 
 
-def _loop(length, voice):
-    """A stereo loop of `length` seconds: `voice(count, side)` makes one channel, a crossfade longer than the loop."""
+def _loop(length, voice, mono=False):
+    """A loop of `length` seconds: `voice(count, side)` makes one channel, a crossfade longer than the loop. A `mono` loop (one the
+    game plays at a place, MONO below) uses side 0 for both channels."""
     extra = dsp.seconds(min(2.0, length / 2))
     count = dsp.seconds(length)
-    return dsp.normalize(
-        Clip(dsp.loopify(voice(count + extra, 0), count), dsp.loopify(voice(count + extra, 1), count)), 0.6
-    )
+    left = dsp.loopify(voice(count + extra, 0), count)
+    right = left if mono else dsp.loopify(voice(count + extra, 1), count)
+    return dsp.normalize(Clip(left, list(right)), 0.6)
+
+
+def _same(signal):
+    """One signal in both channels: a sound the game plays at a place (MONO below)."""
+    return Clip(list(signal), list(signal))
 
 
 def _gust(count, length, side):
@@ -120,8 +126,9 @@ def layer_2_loop():
     return _loop(length, voice)
 
 
-def _creak(seed, length, freqs, rates, q):
-    """A creak: sparse stick-slip pulses, rung by a narrow band that slides, swelling and fading."""
+def _creak(seed, length, freqs, rates, q, mono=False):
+    """A creak: sparse stick-slip pulses, rung by a narrow band that slides, swelling and fading. A `mono` one is also played at a place
+    (MONO below)."""
     rng = random.Random(seed)
     count = dsp.seconds(length)
     phase = 0.0
@@ -134,11 +141,13 @@ def _creak(seed, length, freqs, rates, q):
         else:
             pulses.append(0.0)
     ring = dsp.times(dsp.filt(pulses, "bp", dsp.ramp(count, *freqs), q), dsp.swell(count, 1.5))
-    return dsp.normalize(dsp.widen(dsp.reverb(ring, 1.5, 0.3), 11), 0.6)
+    roomed = dsp.reverb(ring, 1.5, 0.3)
+    return dsp.normalize(_same(roomed) if mono else dsp.widen(roomed, 11), 0.6)
 
 
 def layer_1_creak():
-    return _creak(2493, 3.0, (300, 180), (45, 18), 12)
+    # Also the lampless figure's approach (creature.approach), played where the figure stands.
+    return _creak(2493, 3.0, (300, 180), (45, 18), 12, mono=True)
 
 
 def layer_2_creak():
@@ -249,7 +258,7 @@ def engine_idle():
         body = dsp.times(_harmonics(count, length, 90, 6, 1.0), _pulsed(count, length, 12, 0.5))
         return dsp.plus(body, dsp.scale(dsp.filt(dsp.noise(rng, count), "lp", 200, 0.7), 0.6))
 
-    return _loop(length, voice)
+    return _loop(length, voice, mono=True)
 
 
 def engine_drive():
@@ -262,7 +271,7 @@ def engine_drive():
         wash = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", 700, 1.0), _pulsed(count, length, 22, 0.4))
         return dsp.plus(body, dsp.scale(wash, 1.2), dsp.scale(cycles(count, length, 840, side), 0.08))
 
-    return _loop(length, voice)
+    return _loop(length, voice, mono=True)
 
 
 def _drill_loop(seed, base, rate, grind):
@@ -276,7 +285,7 @@ def _drill_loop(seed, base, rate, grind):
         grit = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", grind, 1.2), chop)
         return dsp.plus(body, dsp.scale(grit, 3.0))
 
-    return _loop(length, voice)
+    return _loop(length, voice, mono=True)
 
 
 def engine_drill_side():
@@ -301,7 +310,7 @@ def rotor():
             dsp.scale(dsp.filt(dsp.noise(rng, count), "hp", 2000, 0.7), 0.04),
         )
 
-    return _loop(length, voice)
+    return _loop(length, voice, mono=True)
 
 
 def _crunch(seed):
@@ -340,7 +349,7 @@ def blocked():
     partials = ((1.0, 1.0, 0.25), (2.76, 0.6, 0.15), (5.4, 0.4, 0.1), (8.93, 0.25, 0.06))
     bar = dsp.plus(*[dsp.times(dsp.scale(dsp.sine(count, 420 * ratio), gain), dsp.decay(count, tau)) for ratio, gain, tau in partials])
     tick = dsp.times(dsp.filt(dsp.noise(rng, count), "hp", 3000, 0.7), dsp.decay(count, 0.004))
-    return dsp.normalize(dsp.widen(dsp.plus(bar, dsp.scale(tick, 0.5)), 7), 0.7)
+    return dsp.normalize(_same(dsp.plus(bar, dsp.scale(tick, 0.5))), 0.7)
 
 
 def power_on():
@@ -350,7 +359,7 @@ def power_on():
     click = dsp.times(dsp.filt(dsp.noise(rng, count), "bp", 2200, 1.2), dsp.decay(count, 0.01))
     hum = dsp.plus(*[dsp.scale(dsp.sine(count, 100 * h), 1 / h) for h in (1, 2, 3)])
     rise = [min(1.0, i / dsp.seconds(0.7)) ** 2 for i in range(count)]
-    return dsp.normalize(dsp.widen(dsp.plus(dsp.scale(click, 1.5), dsp.times(dsp.scale(hum, 0.3), dsp.fade(rise, 0.0, 0.4))), 5), 0.6)
+    return dsp.normalize(_same(dsp.plus(dsp.scale(click, 1.5), dsp.times(dsp.scale(hum, 0.3), dsp.fade(rise, 0.0, 0.4)))), 0.6)
 
 
 def terminal_online():
@@ -369,22 +378,21 @@ def terminal_online():
         for i, v in enumerate(rung):
             out[start + i] += v
     quiet = [0.0] * dsp.seconds(0.7)
-    return dsp.normalize(dsp.widen(quiet + dsp.filt(out, "lp", 3500, 0.7), 5), 0.5)
+    return dsp.normalize(_same(quiet + dsp.filt(out, "lp", 3500, 0.7)), 0.5)
 
 
 def terminal_hum():
-    """A terminal waiting: a cabinet hum, a thin whine from the tube and the odd relay tick."""
+    """A terminal waiting: a low cabinet hum with soft harmonics over a dark room tone, swelling a little and never still (#1943). The
+    old hum sat on 800 Hz and its harmonics with a whine near 8 kHz, which playtesters found uncomfortable; this one keeps nothing
+    loud above 1 kHz."""
     length = 8.0
 
     def voice(count, side):
-        rng = random.Random(2515 + side)
-        ticks = [0.0] * count
-        for _ in range(6):
-            at = rng.randrange(count - dsp.seconds(0.05))
-            for i in range(dsp.seconds(0.02)):
-                ticks[at + i] += rng.uniform(-1, 1) * math.exp(-i / RATE / 0.004) * 0.25
-        hum = dsp.plus(*[dsp.scale(cycles(count, length, 800 * h, side), 0.5 / h) for h in (1, 2, 3)])
-        return dsp.plus(hum, dsp.scale(cycles(count, length, 63200), 0.01), dsp.filt(ticks, "hp", 1500, 0.7))
+        rng = random.Random(2516 + side)
+        hum = dsp.plus(*[dsp.scale(cycles(count, length, 8 * 55 * h, 0.4 * h * side), 1 / h**2) for h in (1, 2, 3, 4)])
+        swell = [0.85 + 0.15 * v for v in cycles(count, length, 1, 1.0 + side)]
+        room = dsp.filt(dsp.filt(dsp.noise(rng, count), "lp", 300, 0.7), "lp", 300, 0.7)
+        return dsp.filt(dsp.plus(dsp.times(hum, swell), dsp.scale(room, 0.8)), "lp", 900, 0.7)
 
     return _loop(length, voice)
 
@@ -866,6 +874,15 @@ MONO = frozenset(
         "creature/tally_break",
         "find_set/place",
         "find_set/complete",
+        "pod/engine_idle_loop",
+        "pod/engine_drive_loop",
+        "pod/engine_drill_side_loop",
+        "pod/engine_drill_down_loop",
+        "pod/rotor_loop",
+        "drill/blocked",
+        "terminal/power_on",
+        "terminal/online",
+        "ambient/layer_1_creak",
     }
 )
 

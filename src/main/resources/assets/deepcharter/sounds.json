@@ -76,7 +76,7 @@
 
 	"music.layer_1": { "sounds": [{ "name": "deepcharter:music/rest" }] },
 	"music.layer_2": { "sounds": [{ "name": "deepcharter:music/rest" }] },
-	"music.terminal": { "sounds": [{ "name": "deepcharter:terminal/hum_loop", "volume": 0.6, "stream": true }] },
+	"music.terminal": { "sounds": [{ "name": "deepcharter:terminal/hum_loop", "volume": 0.3, "stream": true }] },
 
 	"ambient.surface_loop": { "sounds": [{ "name": "deepcharter:ambient/surface_loop", "volume": 0.6, "stream": true }] },
 	"ambient.surface_groan": { "sounds": [{ "name": "deepcharter:ambient/surface_groan", "volume": 0.7 }], "subtitle": "subtitles.deepcharter.ambient.surface_groan" },

@@ -30,9 +30,15 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
@@ -41,6 +47,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.SoundManager;
@@ -77,17 +84,22 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     private static final int BURSTS = 12;
     private static final int BURST_TICKS = 5;
     private static final double BURST_BLOCKS = 0.5;
+    /** Vanilla's attenuation distance: another player's pod engine is silent past it (#1946). */
+    private static final float POD_RANGE = 16;
 
     /** Every sound the client starts, in order. */
     private static final class Heard implements SoundEventListener {
         private final List<Identifier> played = new CopyOnWriteArrayList<>();
         private final Set<SoundInstance> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        /** The range the engine gave each sound when it started it: past it, a mono sound in the world is silent. */
+        private final Map<SoundInstance, Float> ranges = Collections.synchronizedMap(new IdentityHashMap<>());
 
         @Override
         public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
             // The engine reports a looping sound again every few ticks, for the subtitles: count each instance once.
             if (seen.add(sound)) {
                 played.add(sound.getIdentifier());
+                ranges.put(sound, range);
             }
         }
 
@@ -172,6 +184,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             require(
                     heard.count("pod.rotor") == 0 && heard.count("pod.engine_drive") == 0,
                     "a pod at rest has no rotor or drive sound");
+            heardOnlyNear(context, heard);
 
             two.server().runOnServer(server -> two.mock().setInput(JUMP));
             await(
@@ -207,6 +220,68 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             await(context, heard, "pod.engine_drill_side", client -> heard.count("pod.engine_drill_side") > 0);
             two.server().runOnServer(server -> two.mock().releaseInput());
         }
+    }
+
+    /**
+     * #1946: another player's pod engine is a sound in the world, heard only near it. The real client stands on foot beside the mock's
+     * pod, so every pod loop it starts is another's: each must be placed at the pod, fade linearly to silence within {@link #POD_RANGE}
+     * blocks, and play a mono file, because OpenAL fades mono sources only and a stereo loop plays at full volume at any distance.
+     */
+    private static void heardOnlyNear(ClientGameTestContext context, Heard heard) {
+        context.runOnClient(client -> {
+            List<String> problems = new ArrayList<>();
+            List<SoundInstance> loops = heard.seen.stream()
+                    .filter(sound -> sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
+                            && sound.getIdentifier().getPath().startsWith("pod."))
+                    .toList();
+            for (SoundInstance loop : loops) {
+                String path = loop.getIdentifier().getPath();
+                float range = heard.ranges.getOrDefault(loop, Float.MAX_VALUE);
+                if (loop.isRelative() || loop.getAttenuation() != SoundInstance.Attenuation.LINEAR) {
+                    problems.add(path + " is not placed in the world (relative " + loop.isRelative() + ", attenuation "
+                            + loop.getAttenuation() + ")");
+                }
+                if (range > POD_RANGE) {
+                    problems.add(path + " is heard " + range + " blocks away, past " + POD_RANGE);
+                }
+                Sound resolved = loop.getSound();
+                if (resolved == null) {
+                    problems.add(path + " was never resolved to a sound file");
+                    continue;
+                }
+                Identifier file = resolved.getPath();
+                int channels = client.getResourceManager()
+                        .getResource(file)
+                        .map(resource -> {
+                            try (InputStream stream = resource.open()) {
+                                return oggChannels(stream.readNBytes(256));
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        })
+                        .orElse(-1);
+                if (channels != 1) {
+                    problems.add(path + " plays " + file + " with " + channels
+                            + " channels, heard at full volume at any distance");
+                }
+            }
+            require(!loops.isEmpty(), "the client started no loop for the mock's pod");
+            require(
+                    problems.isEmpty(),
+                    "another player's pod loops must fade within " + POD_RANGE + " blocks: " + problems);
+        });
+    }
+
+    /** The channel count in an OGG Vorbis file's identification header, or -1 when it has none. */
+    private static int oggChannels(byte[] head) {
+        byte[] magic = {1, 'v', 'o', 'r', 'b', 'i', 's'};
+        for (int i = 0; i + magic.length + 5 <= head.length; i++) {
+            if (Arrays.equals(head, i, i + magic.length, magic, 0, magic.length)) {
+                // The packet type and "vorbis" (7 bytes), the version (4), then the channel count (1).
+                return head[i + magic.length + 4] & 0xff;
+            }
+        }
+        return -1;
     }
 
     /** Bursts of movement with rests between them keep one drive loop: every burst is a real move, a rest is a few ticks. */

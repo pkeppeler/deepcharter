@@ -12,8 +12,8 @@
     "pcm_sha256": "ce98134263e3542ea5b7461b989dc13ac3197d3de09237d5852e9af3adb75315"
   },
   "ambient/layer_1_creak": {
-    "ogg_sha256": "3d06681e1334e584cef117bd7b903046a45aed40c7077f298d30f30b2fceb936",
-    "pcm_sha256": "6fbbc3382c9b9f78a8c9df622925df57a78d97967252b10ba9a81fe9520268ea"
+    "ogg_sha256": "6eff4f77a13b0ec5ed72f1384f66ff94fee7d1a7a2b387bc0d0f006081a1ef7e",
+    "pcm_sha256": "09a274e6596b17ab6b1fed930c7742a10021ac313cf808af0240186c901680d8"
   },
   "ambient/layer_1_knock": {
     "ogg_sha256": "b2b5d15573bc29d5d75b52a1798ee8ba6f359847feba19b640297bf584c2e552",
@@ -80,8 +80,8 @@
     "pcm_sha256": "611324b931a3bb1e61a63db1a95aef088b82998445ba99965fb8f76f9764cc3a"
   },
   "drill/blocked": {
-    "ogg_sha256": "e5f7226dc08b5da5ed91695f7ecc0dbdf4914c97a4a34c3bf9d3b17aca764553",
-    "pcm_sha256": "61a2da2ee2cb107a2936482fa55176c8f3117cd272871abe26a843bc509b2f5a"
+    "ogg_sha256": "fe33bfe4027ab7569718075445a73b1b0b0d6f265142e50c22a70d696cdeb5db",
+    "pcm_sha256": "c5ed2c6fceeb558c708bff973d40e5f1dc795ddd49961f095d8d70f7de07e033"
   },
   "drill/dig_1": {
     "ogg_sha256": "06642e5b7730957488296f03412c10cd90bb9033a127371124f35edf40325c3c",
@@ -132,36 +132,36 @@
     "pcm_sha256": "8bb1aa43060ae1ce0e30fe4361d83276839c195a3b7d2a95bf083f368f3ae86f"
   },
   "pod/engine_drill_down_loop": {
-    "ogg_sha256": "fb1d22bf180906c66f5a693674529e20a20c170823f1aaae62fd93e48455d79e",
-    "pcm_sha256": "8ae538df8f7cdac5d04343ffab972f9c8cbf9e9c431f07aa21507a950fec1d1a"
+    "ogg_sha256": "ad0d2df59870cc5dcae042f56036e47fa83b8599c50f3e98f92fcf4883a8f918",
+    "pcm_sha256": "523cade0642d525cd6dc32694d5565ff562af698ac60c09a03091d83ccf5682c"
   },
   "pod/engine_drill_side_loop": {
-    "ogg_sha256": "207ee6cad6199dc2ff7c9b4df9e10df6ba9881d100bdc8ebe4ad457bd9d2d19c",
-    "pcm_sha256": "1fd1e4f29c892063a24c56dd0212a19c479e874a9e1ccc9eab91be35ab639d64"
+    "ogg_sha256": "b7708fc1b64a1e1f8f67d59043889feaaa313f6cac52610cc1ceb6e4d52361e0",
+    "pcm_sha256": "e4808690f254a68847e7873773c431ce5b0d7a2ad95b427e839144f5f04064e8"
   },
   "pod/engine_drive_loop": {
-    "ogg_sha256": "8101eefb4228bf5fa667b79f652a74f855d2cf0a37d6e36596f7fe100b11b7b4",
-    "pcm_sha256": "5757f22481b4808a5cc56ec41d6a4b6a68ac3873ded5f847bcde0752d9734780"
+    "ogg_sha256": "f2c6ebc8b9ef4898c82f33efdb0eba945f0797c778cdf6cfc7b6671bf22cb18a",
+    "pcm_sha256": "f9ca5b5783ca7b76d60de917ebafc9b616582976999d20f00c6d7a857107e91e"
   },
   "pod/engine_idle_loop": {
-    "ogg_sha256": "74acff21486d29282ee08c5381bf4325668212f1d3b53ae2824a57babbf922d1",
-    "pcm_sha256": "9e4018e5b5c39cf233d81dd65a94c5cfe2de475469d816a34ce740dfccc7d2c3"
+    "ogg_sha256": "31c9bc5fef63cb1a354a4f26b1a60d188ba9813d46ffd6f4778327497f57d09f",
+    "pcm_sha256": "e97c158612affe3cccf46538a242c15bebaa6c272e5768d561d2d48455bf7f38"
   },
   "pod/rotor_loop": {
-    "ogg_sha256": "7b39ce426f31e74e18cc4058bd7c93af971346182b358eb804c65c1f4a820dd5",
-    "pcm_sha256": "f129baaf138e7fc2c1b4ec0b229899c3fc5b37b8bbc87c05061b967c55d3389e"
+    "ogg_sha256": "0e660e9a1f334d17822421e6b310732278f8d06b06b5406ceb8cf0be4edbfb4c",
+    "pcm_sha256": "0fb4831bea5f2633b2c30b4d0ed8a07cdc2f1b024ac975340a00c1af0eb8e36f"
   },
   "terminal/hum_loop": {
-    "ogg_sha256": "64c6c38d093760581afedf6b9fce716348da71cbff195020304bc09dfd89f465",
-    "pcm_sha256": "21b0470b9051f93f7fb0fc76d90e6946aa3127ab98dbb245fddf46b24f9c609f"
+    "ogg_sha256": "8125296887947cca2a166a732995d27c259506a04d3ef0fd4bf97febf708634c",
+    "pcm_sha256": "4f8cb5de201beaa6aa7af905ebabd1a48867efbe9a8d2de9bcbf7379e1ca26f0"
   },
   "terminal/online": {
-    "ogg_sha256": "d2acb40493d52bf624212e08f54d2114a204fd20cd85c8fa29b936f7923b61ec",
-    "pcm_sha256": "14606975155d7eec061c212cad485906c48e64dab10fb5c162b5534f5bc2de45"
+    "ogg_sha256": "5d46f439cb1c2a3d04f0384d752fca2fcb3eb3ff5135b1b3327faa8eed6c82cc",
+    "pcm_sha256": "f39d109774a2e84ea22a9b6cbcbb12225540d7e2f334742156b4a3b32ed2d523"
   },
   "terminal/power_on": {
-    "ogg_sha256": "229cfc972da246771e4ca98dfc230ce619e165ff51a7abc9dc76e9622bf00610",
-    "pcm_sha256": "f38f9b3993980a0b4d3b3c5355b21a8ca2285b68e36e43b11ca8ac0f635f37fa"
+    "ogg_sha256": "ded827f8e1061ce8c8a207a7dec46749e8e3d1e5af7a711308be46c32e56ebe6",
+    "pcm_sha256": "2dba9322f6088d041eefbe9c3492b39f8fabecaa1bc7522201f273d38a66f3da"
   },
   "ui/error": {
     "ogg_sha256": "ada5085bbd02d1b673fbbe432645fc55b30d7dcce64391600ebaa80af1d39ec8",

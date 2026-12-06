@@ -54,6 +54,9 @@ public class MachineAndChapterStingsTest {
     private static final int DRAIN_TICKS = 3;
     private static final int POLL_BUDGET_TICKS = 400;
     private static final Identifier POWER_ON = id("terminal.power_on");
+    /** The far player of #1946's acceptance test. */
+    private static final double FARAWAY_BLOCKS = 100;
+
     private static final Identifier ONLINE = id("terminal.online");
     private static final Identifier PHRASE = id("hymn.chapter");
     private static final Identifier SAMPLE_CHAPTER = id("sample");
@@ -194,10 +197,14 @@ public class MachineAndChapterStingsTest {
         MinecraftServer server = helper.getLevel().getServer();
         MockPlayer fitter = survivor(helper, "Fitter");
         MockPlayer onlooker = survivor(helper, "Onlooker");
+        // #1946: a player at the far side of a base hears the colony's machines not at all.
+        MockPlayer faraway = survivor(helper, "Faraway");
         found(helper, fitter);
         BlockPos pump = place(helper, TerminalTypes.FUEL_PUMP);
         Vec3 at = standBy(fitter, helper, pump, 2);
         standBy(onlooker, helper, pump, 3.5);
+        faraway.setViewDistance(2);
+        standBy(faraway, helper, pump, FARAWAY_BLOCKS);
         WorldData.with(server, RepairState.TYPE, new RepairState(), () -> {
             fit(helper, fitter, pump, TerminalTypes.FUEL_PUMP.parts());
             expect(helper, RepairState.get(server).repaired(TerminalTypes.FUEL_PUMP), "the pump should be repaired");
@@ -211,6 +218,12 @@ public class MachineAndChapterStingsTest {
                         name(mock),
                         heardAt(mock, at));
             }
+            expect(
+                    helper,
+                    heardAt(faraway, at).isEmpty(),
+                    "a player %s blocks away should hear neither, heard %s",
+                    FARAWAY_BLOCKS,
+                    heardAt(faraway, at));
             helper.succeed();
         });
     }
