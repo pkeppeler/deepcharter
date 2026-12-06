@@ -19,7 +19,7 @@ public final class CompanyLamp extends Block {
 
     private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 15, 12);
 
-    CompanyLamp(Properties properties) {
+    public CompanyLamp(Properties properties) {
         super(properties.lightLevel(state -> state.getValue(TextureProperties.ACTIVE) ? LIGHT : 0));
         registerDefaultState(stateDefinition.any().setValue(TextureProperties.ACTIVE, true));
     }

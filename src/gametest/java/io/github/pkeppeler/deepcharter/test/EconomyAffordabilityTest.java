@@ -857,7 +857,7 @@ public class EconomyAffordabilityTest {
 
     /**
      * #1679: the Prospector restore takes Einsteinium, not Cicatrium, and no advance. A Mole crew mines too little of
-     * it in layer 2 (Prospector's Run is the only zone that holds it), so each wreck bay's locker holds the restore's
+     * it in layer 2 (Prospector's Run is the only zone that holds it), so each wreck site's locker holds the restore's
      * Einsteinium (LootTableDropsTest). This pins the price and logs the ore's pace beside the money's.
      */
     @GameTest

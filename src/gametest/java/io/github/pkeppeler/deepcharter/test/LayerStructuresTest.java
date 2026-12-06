@@ -130,17 +130,48 @@ public class LayerStructuresTest {
                         1);
             case RAILS -> Map.of(Blocks.OAK_PLANKS, 1, Blocks.OAK_LOG, 1, Blocks.RAIL, 1);
             case KELLS_SHAFT -> Map.of(SlagBrick.BLOCK, 12, Blocks.OAK_PLANKS, 1, Blocks.RAIL, 1, Blocks.LAVA, 2);
-            case WRECK -> Map.of(Blocks.BLACKSTONE, 1, Blocks.DEEPSLATE_TILES, 1, Blocks.RAIL, 1);
+            case WRECK ->
+                Map.of(
+                        Blocks.BLACKSTONE,
+                        1,
+                        Blocks.RAIL,
+                        1,
+                        HandbookRegistry.NOTE,
+                        1,
+                        Blocks.BARREL,
+                        1,
+                        LayerBlocks.CAVE_CRATE,
+                        1,
+                        LayerBlocks.GREEN_SHALE_RUBBLE,
+                        WRECK_LEAST_RUBBLE,
+                        LayerBlocks.WRECK_LAMP,
+                        3,
+                        LayerBlocks.LUNCH_PAIL,
+                        1,
+                        Blocks.OAK_LOG,
+                        3);
         };
     }
 
-    /** The Note each kind holds; the numbers are permanent (ADR 0020). The rail line and the wreck site hold none. */
+    /**
+     * Rubble blocks a wreck site's heaps hold at least: the bank alone is about 25 when every roll falls against it.
+     */
+    private static final int WRECK_LEAST_RUBBLE = 20;
+
+    /**
+     * The Note each kind holds; the numbers are permanent (ADR 0020). The rail line holds none. Every wreck site holds
+     * the foreman's notice (N11) at its camp; PROSPECTOR-0002's also holds Ines's log ({@link #FAMOUS_WRECK_NOTE}).
+     */
     private static final Map<StructureKind, Integer> NOTES = Map.of(
             StructureKind.TOPSOIL_SHAFT, 5,
             StructureKind.BENCHES_SHAFT, 6,
             StructureKind.DEEP_SHAFT, 7,
             StructureKind.GALLERY, 8,
-            StructureKind.PUNCH_CLOCK, 9);
+            StructureKind.PUNCH_CLOCK, 9,
+            StructureKind.WRECK, 11);
+
+    /** Ines's log, on the table in PROSPECTOR-0002's site only. */
+    private static final int FAMOUS_WRECK_NOTE = 10;
 
     @GameTest
     public void zoneSpansPartitionTheLayer(GameTestHelper helper) {
@@ -418,6 +449,9 @@ public class LayerStructuresTest {
                 }
             }
         }
+        if (site.kind() == StructureKind.WRECK) {
+            notes.remove(FAMOUS_WRECK_NOTE);
+        }
         if (NOTES.containsKey(site.kind())) {
             int number = NOTES.get(site.kind());
             if (!notes.keySet().equals(Set.of(number))) {
@@ -615,9 +649,9 @@ public class LayerStructuresTest {
         helper.succeedWhen(() -> {
             LevelChunk chunk = loadedChunk(helper, level, site);
             if (level.getBlockState(floor).isAir()) {
-                throw failure(helper, "the floor of the wreck bay at %s was not drawn", floor.toShortString());
+                throw failure(helper, "the floor of the wreck site at %s was not drawn", floor.toShortString());
             }
-            // room-carver: tests the draw on a floor block of the wreck bay: one block, not a room
+            // room-carver: tests the draw on a floor block of the wreck site: one block, not a room
             level.setBlock(floor, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             ServerChunkEvents.CHUNK_LOAD.invoker().onChunkLoad(level, chunk, false);
             if (!level.getBlockState(floor).isAir()) {
@@ -807,11 +841,29 @@ public class LayerStructuresTest {
         }
     }
 
-    /** A cell of its own for the wreck bay's locker, which no other test draws. */
+    /** A cell of its own for the wreck site's size and camp, which no other test draws. */
     private static final int LOCKER_CELL = 10;
 
+    /** The Prospector is 3 blocks wide, deep and tall. */
+    private static final int POD_VOLUME = 27;
+
+    /** Times the pod's own volume a wreck site's hollow holds at least: the old bay held 31 (#1678: not a pocket). */
+    private static final int WRECK_POD_VOLUMES = 100;
+
+    /** Blocks from a wreck site's pod to either end of its scar (ProspectorWrecks). */
+    private static final int WRECK_HALF_U = 20;
+
+    /** Blocks the scar runs along the skid at least, end to end, in the row of the pod. */
+    private static final int WRECK_LEAST_LENGTH = 30;
+
+    /**
+     * #1678: a wreck site is a scar several times the pod's size, not a pocket round it: its hollow holds {@value
+     * #WRECK_POD_VOLUMES} times the pod's volume and runs {@value #WRECK_LEAST_LENGTH} blocks along the skid. The
+     * crew's camp on the pod's {@code -v} side holds the foreman's notice (N11) by its prop and the locker, at u 3, v
+     * -6, clear of the pod and the furrow, with its table and the site's seed.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
-    public void aWreckBayHoldsTheCrewsLockerInItsCornerClearOfThePodAndTheRail(GameTestHelper helper) {
+    public void aWreckSiteIsAScarSeveralTimesThePodsSizeWithTheCrewsCampAndLocker(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 2);
         LayerChain.Band levelBand = TestLayers.band(level, 2);
         StructureSite site = StructureSite.in(
@@ -822,52 +874,130 @@ public class LayerStructuresTest {
                 LOCKER_CELL,
                 LOCKER_CELL,
                 conduit(helper));
-        StructureSite again = StructureSite.in(
-                level.getSeed(),
-                StructureKind.WRECK,
-                levelBand.minY(),
-                levelBand.height(),
-                LOCKER_CELL,
-                LOCKER_CELL,
-                conduit(helper));
-        // The locker is at u 5, v -5 of the bay (StructureKind.WRECK); the bay turns along X or Z with the site.
-        BlockPos locker = site.origin().offset(site.alongZ() ? -5 : 5, 0, site.alongZ() ? 5 : -5);
-        if (!site.equals(again)
-                || !locker.equals(again.origin().offset(site.alongZ() ? -5 : 5, 0, site.alongZ() ? 5 : -5))) {
-            throw failure(helper, "the same seed gave two different sites: %s and %s", site, again);
-        }
         BlockPos pod = site.origin();
-        List<BlockPos> rail = new ArrayList<>();
-        for (int u = -6; u <= -3; u++) {
-            rail.add(site.origin().offset(site.alongZ() ? 0 : u, 0, site.alongZ() ? u : 0));
+        BlockPos locker = at(site, 3, 0, -6);
+        BlockPos note = at(site, -5, 1, -6);
+        if (locker.distSqr(pod) < 9) {
+            throw failure(helper, "the locker at %s is on the pod's spot %s", locker, pod);
         }
-        if (locker.equals(pod) || rail.contains(locker) || locker.distSqr(pod) < 9) {
-            throw failure(helper, "the locker at %s is on the pod's spot %s or the rail %s", locker, pod, rail);
+        for (ChunkPos chunk : chunksOf(site)) {
+            FarChunks.force(helper, level, chunk.x(), chunk.z());
         }
-        FarChunks.whenBlocksLoaded(
-                helper, FarChunks.overBlocks(level, locker.getX(), locker.getZ(), locker.getX(), locker.getZ()), () -> {
-                    BlockState state = level.getBlockState(locker);
-                    if (!state.is(Blocks.BARREL)) {
-                        throw failure(
-                                helper, "the corner of the wreck bay at %s holds %s, not the locker", locker, state);
-                    }
-                    if (!(level.getBlockEntity(locker) instanceof RandomizableContainerBlockEntity barrel)
-                            || barrel.getLootTable() == null
-                            || !barrel.getLootTable().identifier().getPath().equals("chests/wreck_locker")) {
-                        throw failure(helper, "the locker at %s has no loot table of the wreck locker", locker);
-                    }
-                    if (barrel.getLootTableSeed() != site.seed()) {
-                        throw failure(
-                                helper,
-                                "the locker's loot seed is %s, the site's is %s",
-                                barrel.getLootTableSeed(),
-                                site.seed());
-                    }
-                    helper.succeed();
-                });
+        FarChunks.Deadline deadline = FarChunks.deadline();
+        TestTicks.each(helper, () -> {
+            if (!loaded(level, site) || level.getBlockState(pod.below()).isAir()) {
+                deadline.await(
+                        helper, level, false, () -> "the wreck site at " + pod.toShortString() + " was not drawn");
+                return;
+            }
+            int hollow = census(level, site).getOrDefault(Blocks.AIR, 0);
+            if (hollow < WRECK_POD_VOLUMES * POD_VOLUME) {
+                throw failure(
+                        helper,
+                        "the wreck site at %s holds %d blocks of hollow, under %d times the pod's %d",
+                        pod.toShortString(),
+                        hollow,
+                        WRECK_POD_VOLUMES,
+                        POD_VOLUME);
+            }
+            int length = 0;
+            for (int u = -WRECK_HALF_U; u <= WRECK_HALF_U; u++) {
+                if (level.getBlockState(at(site, u, 3, 0)).isAir()) {
+                    length++;
+                }
+            }
+            if (length < WRECK_LEAST_LENGTH) {
+                throw failure(
+                        helper,
+                        "the wreck site at %s runs %d blocks along the skid, under %d",
+                        pod.toShortString(),
+                        length,
+                        WRECK_LEAST_LENGTH);
+            }
+            BlockState notice = level.getBlockState(note);
+            if (!notice.is(HandbookRegistry.NOTE) || notice.getValue(NoteBlock.NOTE) != 11) {
+                throw failure(helper, "the camp's prop at %s has %s, not the foreman's notice N11", note, notice);
+            }
+            BlockState state = level.getBlockState(locker);
+            if (!state.is(Blocks.BARREL)) {
+                throw failure(helper, "the crew's camp at %s holds %s, not the locker", locker, state);
+            }
+            if (!(level.getBlockEntity(locker) instanceof RandomizableContainerBlockEntity barrel)
+                    || barrel.getLootTable() == null
+                    || !barrel.getLootTable().identifier().getPath().equals("chests/wreck_locker")) {
+                throw failure(helper, "the locker at %s has no loot table of the wreck locker", locker);
+            }
+            if (barrel.getLootTableSeed() != site.seed()) {
+                throw failure(
+                        helper,
+                        "the locker's loot seed is %s, the site's is %s",
+                        barrel.getLootTableSeed(),
+                        site.seed());
+            }
+            helper.succeed();
+        });
     }
 
-    /** A cell of its own for an ordinary wreck bay, which has no phonograph. */
+    /**
+     * #1678: every structure, the wreck site's 9 rows of hollow among them, fits the usable heights of its zone in the
+     * campaign's layers, so {@code StructureSite.in} never refuses it at the first chunk that draws it. The heights
+     * depend on the kind and the band alone, not the cell, so one cell each settles it.
+     */
+    @GameTest
+    public void everyStructureFitsTheUsableHeightsOfItsZone(GameTestHelper helper) {
+        BlockPos conduit = conduit(helper);
+        for (StructureKind kind : StructureKind.values()) {
+            ServerLevel level = TestLayers.level(helper, kind.layer());
+            LayerChain.Band band = TestLayers.band(level, kind.layer());
+            BoundingBox box = StructureSite.in(level.getSeed(), kind, band.minY(), band.height(), 1, 1, conduit)
+                    .bounds();
+            if (box.minY() < band.minY() || box.maxY() >= band.minY() + band.height()) {
+                throw failure(helper, "%s at %s does not lie inside layer %d's band", kind, box, kind.layer());
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Cells along each axis that {@link #aWreckSiteNeverMeetsTheRailLineOrTheKellsShaftOfItsCell} reads. */
+    private static final int LINE_CELLS = 40;
+
+    /**
+     * #1678: a wreck site is drawn after the rail line and the Kells' shaft of its cell, so where they met it would
+     * carve through the line's timbering or the shaft's lining. Its placement passes over such a spot: no site, or the
+     * shell round it, meets either. Position arithmetic only, over {@value #LINE_CELLS} squared cells.
+     */
+    @GameTest
+    public void aWreckSiteNeverMeetsTheRailLineOrTheKellsShaftOfItsCell(GameTestHelper helper) {
+        BlockPos conduit = conduit(helper);
+        ServerLevel level = TestLayers.level(helper, 2);
+        LayerChain.Band band = TestLayers.band(level, 2);
+        for (int cellX = 0; cellX < LINE_CELLS; cellX++) {
+            for (int cellZ = 0; cellZ < LINE_CELLS; cellZ++) {
+                BoundingBox wreck = StructureSite.in(
+                                level.getSeed(), StructureKind.WRECK, band.minY(), band.height(), cellX, cellZ, conduit)
+                        .bounds()
+                        .inflatedBy(1);
+                for (StructureKind line : List.of(StructureKind.RAILS, StructureKind.KELLS_SHAFT)) {
+                    BoundingBox other = StructureSite.in(
+                                    level.getSeed(), line, band.minY(), band.height(), cellX, cellZ, conduit)
+                            .bounds();
+                    if (wreck.intersects(other)) {
+                        throw failure(
+                                helper,
+                                "the wreck site %s in cell (%d, %d) meets %s %s",
+                                wreck,
+                                cellX,
+                                cellZ,
+                                line,
+                                other);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A cell of its own for an ordinary wreck site, which has no phonograph. */
     private static final int WRECK_PHONOGRAPH_CELL = 11;
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
@@ -900,7 +1030,7 @@ public class LayerStructuresTest {
                     }
                     BlockState state = level.getBlockState(corner);
                     if (state.is(PhonographRegistry.WRECK_PHONOGRAPH)) {
-                        throw failure(helper, "an ordinary wreck bay at %s holds a cabin phonograph", corner);
+                        throw failure(helper, "an ordinary wreck site at %s holds a cabin phonograph", corner);
                     }
                     helper.succeed();
                 });
