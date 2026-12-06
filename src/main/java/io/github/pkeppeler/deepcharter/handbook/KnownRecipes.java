@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.protocol.game.ClientboundRecipeBookAddPacket;
@@ -45,8 +46,19 @@ import net.minecraft.world.item.crafting.display.RecipeDisplayId;
 public final class KnownRecipes {
     private KnownRecipes() {}
 
-    /** Polls what players hold and what step they are on, and syncs the recipe book when a charter's or a player's set changes. */
+    /**
+     * Polls what players hold and what step they are on, and syncs the recipe book when a charter's or a player's set changes.
+     * Tells each client what unlocks each recipe ({@link RecipeUnlocksPayload}) on joining and after a reload.
+     */
     static void register() {
+        RecipeUnlocksPayload.register();
+        ServerPlayerEvents.JOIN.register(
+                player -> RecipeUnlocksPayload.send(player.level().getServer(), player));
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
+            if (success) {
+                server.getPlayerList().getPlayers().forEach(player -> RecipeUnlocksPayload.send(server, player));
+            }
+        });
         CharterEvents.FOUNDED.register((server, charter) -> syncCharter(server, charter));
         CharterEvents.REVIVED.register((server, charter, director) -> syncCharter(server, charter));
         CharterEvents.JOINED.register((server, charter, player) -> syncCharter(server, charter));
