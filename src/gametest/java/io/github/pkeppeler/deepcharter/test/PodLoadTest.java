@@ -55,16 +55,21 @@ public class PodLoadTest {
     private static final double CLIMBED = 0.1;
     /** The no-brake warning's lang key (#1971). */
     private static final String NO_BRAKE = "deepcharter.pod.no_brake";
-    /** Blocks a pod drops from in the brake tests: a load over the brake limit lands well past the hard-landing speed from here. */
+    /**
+     * Blocks a pod drops from in the brake tests: a load over the brake limit lands well past the hard-landing speed
+     * from here.
+     */
     private static final double DROP = 24;
     /**
-     * Ticks after which a pilot over the brake limit has been told: the line's wait and two more. A drop of {@link #DROP} with a load of 83
-     * has fallen about 13 blocks by then, so the pod is still in the air.
+     * Ticks after which a pilot over the brake limit has been told: the line's wait and two more. A drop of {@link
+     * #DROP} with a load of 83 has fallen about 13 blocks by then, so the pod is still in the air.
      */
     private static final int TOLD_BY_TICKS = PodCuesTuning.DEFAULT.noBrakeDelayTicks() + 2;
     /** Ticks a drop of {@link #DROP} takes to land and settle, with time to spare at the slowest held-rotor sink. */
     private static final int DROP_TICKS = 120;
-    /** Ticks of a simulated fall in the brake-limit sum: about 60 time constants of the drag, so the sink has settled. */
+    /**
+     * Ticks of a simulated fall in the brake-limit sum: about 60 time constants of the drag, so the sink has settled.
+     */
     private static final int SETTLE_TICKS = 3000;
 
     /** A pod on a small stone floor with a mock pilot seated. */
@@ -403,8 +408,8 @@ public class PodLoadTest {
     // ---- the brake limit (#1971) and the straining rotor (#1963) ----
 
     /**
-     * The fastest sink of a fall from rest with the rotor held all the way, under {@code load} on a pod of {@code stats}, run tick by tick
-     * through {@link PodTuning.Movement#fall} as {@code PodMovement} runs it.
+     * The fastest sink of a fall from rest with the rotor held all the way, under {@code load} on a pod of {@code
+     * stats}, run tick by tick through {@link PodTuning.Movement#fall} as {@code PodMovement} runs it.
      */
     private static double heldFallSink(PodStats stats, float load) {
         PodTuning.Movement tuning = PodTuning.DEFAULT.movement();
@@ -419,9 +424,9 @@ public class PodLoadTest {
     }
 
     /**
-     * #1971: the brake limit is the load at which a held rotor stops holding a fall to a safe landing. Half a unit under it, the sink of a fall
-     * of any height settles under the hard-landing speed; half a unit over, it passes it. A stock Mole's is about 59, over its climb limit of 50
-     * and under its engine.
+     * #1971: the brake limit is the load at which a held rotor stops holding a fall to a safe landing. Half a unit
+     * under it, the sink of a fall of any height settles under the hard-landing speed; half a unit over, it passes it.
+     * A stock Mole's is about 59, over its climb limit of 50 and under its engine.
      */
     @GameTest
     public void theBrakeLimitIsWhereAHeldRotorStopsHoldingAFall(GameTestHelper helper) {
@@ -462,9 +467,9 @@ public class PodLoadTest {
     }
 
     /**
-     * A pod dropped {@link #DROP} blocks with the rotor held from the first tick, under {@code load}. Under the brake limit it lands soft and the
-     * pilot is told nothing of brakes; over it, it lands hard, and the pilot was told once, in the LOAD gauge's whole figures, while the pod was
-     * still in the air.
+     * A pod dropped {@link #DROP} blocks with the rotor held from the first tick, under {@code load}. Under the brake
+     * limit it lands soft and the pilot is told nothing of brakes; over it, it lands hard, and the pilot was told once,
+     * in the LOAD gauge's whole figures, while the pod was still in the air.
      */
     private static void heldDrop(GameTestHelper helper, Function<PodLoad, Float> load, boolean overBrake) {
         Rig rig = Rig.build(helper, "brake pilot " + overBrake, PodRegistry.POD, DROP);
@@ -526,8 +531,9 @@ public class PodLoadTest {
     }
 
     /**
-     * #1963: a held rotor that cannot climb strains, so the pod is seen to try. Under the climb limit it flies and does not strain; over it,
-     * with lift left, it strains; past the engine, with no lift at all, it strains still and the pod stays down; let go, it stops.
+     * #1963: a held rotor that cannot climb strains, so the pod is seen to try. Under the climb limit it flies and does
+     * not strain; over it, with lift left, it strains; past the engine, with no lift at all, it strains still and the
+     * pod stays down; let go, it stops.
      */
     @GameTest(maxTicks = 60)
     public void aHeldRotorStrainsWhileTheLoadCannotClimb(GameTestHelper helper) {

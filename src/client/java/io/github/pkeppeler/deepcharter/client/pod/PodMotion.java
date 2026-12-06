@@ -14,11 +14,14 @@ public final class PodMotion {
     private static final float MOUNT_DEGREES = 8f;
     private static final float ROTOR_FLYING_DEGREES = 60f;
     /**
-     * The rotor's mean speed while it strains under a load it cannot climb with (#1963), degrees per tick: half its flying speed, so a
-     * pilot holding jump sees it try and fail.
+     * The rotor's mean speed while it strains under a load it cannot climb with (#1963), degrees per tick: half its
+     * flying speed, so a pilot holding jump sees it try and fail.
      */
     private static final float ROTOR_STRAIN_DEGREES = 30f;
-    /** How far a straining rotor's speed surges each side of its mean, degrees per tick: the engine labours rather than hums. */
+    /**
+     * How far a straining rotor's speed surges each side of its mean, degrees per tick: the engine labours rather than
+     * hums.
+     */
     private static final float ROTOR_STRAIN_SURGE = 12f;
     /** Ticks between two surges of a straining rotor. */
     private static final float ROTOR_STRAIN_PERIOD = 12f;
@@ -137,8 +140,8 @@ public final class PodMotion {
     }
 
     /**
-     * The speed the rotor heads for: none while drilling; a surging half speed while it strains under a load it cannot climb with, which
-     * wins over flying, since a pod with some lift left still sinks; full speed while it flies.
+     * The speed the rotor heads for: none while drilling; a surging half speed while it strains under a load it cannot
+     * climb with, which wins over flying, since a pod with some lift left still sinks; full speed while it flies.
      */
     private static float rotorTarget(PodEntity pod, boolean drilling, boolean straining, float age) {
         if (drilling) {

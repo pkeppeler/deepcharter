@@ -239,8 +239,9 @@ public class PodLoadClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1963: the pilot holds jump through the real key binding on a pod with no lift. The server marks the rotor straining and the client sees
-     * it, the pod stays on its floor, and the rotor the client draws folds out and turns: the pod is seen to try and fail. Let go, it stops.
+     * #1963: the pilot holds jump through the real key binding on a pod with no lift. The server marks the rotor
+     * straining and the client sees it, the pod stays on its floor, and the rotor the client draws folds out and turns:
+     * the pod is seen to try and fail. Let go, it stops.
      */
     private static void aHeldJumpWithNoLiftStrainsTheRotor(ClientGameTestContext context) {
         double startY =

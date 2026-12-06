@@ -24,17 +24,20 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "pod-strain" (#1963, #1971): a pilot boards a Mole loaded past its brake limit (three einsteinium, 60 against about 59)
- * and is told, before any drop, that a fall would land hard; the plate says it while it holds. Then two more einsteinium take the
- * engine's whole lift, and the pilot holds jump in the chase view: the rotor folds out and labours while the pod stays down. It uses only
- * what main has too, so the same scenario records the before.
+ * Evidence scenario "pod-strain" (#1963, #1971): a pilot boards a Mole loaded past its brake limit (three einsteinium,
+ * 60 against about 59) and is told, before any drop, that a fall would land hard; the plate says it while it holds.
+ * Then two more einsteinium take the engine's whole lift, and the pilot holds jump in the chase view: the rotor folds
+ * out and labours while the pod stays down. It uses only what main has too, so the same scenario records the before.
  */
 public class PodStrainScenario extends EvidenceScenario {
     private static final int X = 5700;
     private static final int Z = 5400;
     private static final int FLOOR_Y = LAYER_ROOM_Y;
     private static final int ROOM_HEIGHT = 10;
-    /** Frames of a state, one a tick, before its still: on boarding, past the second the no-brake line waits, and before it fades. */
+    /**
+     * Frames of a state, one a tick, before its still: on boarding, past the second the no-brake line waits, and before
+     * it fades.
+     */
     private static final int BOARD_FRAMES = 30;
     /** Frames of held jump, one a tick: three seconds at the recording's 15 frames a second. */
     private static final int HOLD_FRAMES = 45;

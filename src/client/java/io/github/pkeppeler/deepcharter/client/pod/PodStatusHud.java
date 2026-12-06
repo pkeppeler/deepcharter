@@ -172,9 +172,10 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown, steady, while the load is at or over the climb limit ({@link PodLoad#cannotClimb}, #1449): the held rotor cannot climb, though the pod
-     * still drives. At or over the brake limit it also says a fall lands hard, rotor held or not (#1971). It labels the cockpit's overloaded lamp, and is the plain
-     * HUD's only overload cue.
+     * The warning line shown, steady, while the load is at or over the climb limit ({@link PodLoad#cannotClimb},
+     * #1449): the held rotor cannot climb, though the pod still drives. At or over the brake limit it also says a fall
+     * lands hard, rotor held or not (#1971). It labels the cockpit's overloaded lamp, and is the plain HUD's only
+     * overload cue.
      */
     public static Optional<Component> overloadedLine(PodEntity pod) {
         PodLoad load = PodLoad.of(pod);
