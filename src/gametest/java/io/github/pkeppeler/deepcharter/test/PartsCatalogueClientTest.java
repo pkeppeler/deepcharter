@@ -1243,8 +1243,7 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         require(clicked.mode() == CatalogueState.Mode.USES, "a right click shows its uses");
         require(context.computeOnClient(client -> client.gui.screen()) == screen, "no click closed the screen");
         // The result cell of a lookup and an unknown item: nothing is made up. This world loads no diamond sword
-        // recipe (no diamonds), so the console says it is not crafted (#1955; CatalogueUnlockClientTest follows a
-        // chain).
+        // recipe (no diamonds), so the console says it is not crafted (#1955).
         context.runOnClient(
                 client -> panel.state().look(panel.catalogue(), Items.DIAMOND_SWORD, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
