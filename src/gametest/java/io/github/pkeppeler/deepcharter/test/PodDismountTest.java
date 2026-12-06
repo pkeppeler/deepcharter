@@ -170,8 +170,8 @@ public class PodDismountTest {
     }
 
     /**
-     * #1973: the same Mole turned round to drive home, so the dead end is behind it. The rider steps out ahead, into the
-     * tunnel, not onto the roof, where a three-tall tunnel puts its head in the rock.
+     * #1973: the same Mole turned round to drive home, so the dead end is behind it. The rider steps out ahead, into
+     * the tunnel, not onto the roof, where a three-tall tunnel puts its head in the rock.
      */
     @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
     public void inItsOwnTunnelFacingOutTheRiderStepsOutAhead(GameTestHelper helper) {
@@ -190,8 +190,8 @@ public class PodDismountTest {
     /**
      * Carves a two-wide, three-tall tunnel running north from a dead end at z {@link #TUNNEL_END}, puts a Mole at its
      * end facing {@code yaw}, lets its pilot off and checks, {@link #HURT_WINDOW} ticks later, that the pilot stands on
-     * the tunnel's floor clear of the rock and the pod, north of the pod in the open tunnel, and took no damage. The rock
-     * runs up to the structure's top, so a pilot put on the roof has its eyes in it.
+     * the tunnel's floor clear of the rock and the pod, north of the pod in the open tunnel, and took no damage. The
+     * rock runs up to the structure's top, so a pilot put on the roof has its eyes in it.
      */
     private static void outOfItsOwnTunnel(GameTestHelper helper, float yaw) {
         floor(helper);
