@@ -56,7 +56,22 @@ public final class TerminalEvents {
                 }
             });
 
+    /**
+     * A pod came to rest with terminals in reach of {@code player}, seated in it, and they were told which
+     * ({@link InReachCue}). A listener that throws stops the call.
+     */
+    public static final Event<InReach> IN_REACH = EventFactory.createArrayBacked(InReach.class, listeners -> player -> {
+        for (InReach listener : listeners) {
+            listener.onInReach(player);
+        }
+    });
+
     private TerminalEvents() {}
+
+    @FunctionalInterface
+    public interface InReach {
+        void onInReach(ServerPlayer player);
+    }
 
     @FunctionalInterface
     public interface Acted {

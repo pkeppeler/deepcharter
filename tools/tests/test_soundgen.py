@@ -338,5 +338,33 @@ class HullAlarmTest(unittest.TestCase):
         self.assertEqual([{"name": f"deepcharter:{self.NAME}"}], sounds["alarm.hull_critical"]["sounds"])
 
 
+class TerminalHumTest(unittest.TestCase):
+    """#1943: the hum a terminal screen plays is low and soft, with nothing harsh in the 2 to 5 kHz band, and it sits under the screen's
+    own sounds."""
+
+    NAME = "terminal/hum_loop"
+
+    @staticmethod
+    def rms(signal):
+        return math.sqrt(sum(v * v for v in signal) / len(signal))
+
+    @staticmethod
+    def volume(event):
+        sounds = json.loads((SOUNDS.parent.parent / "src/main/resources/assets/deepcharter/sounds.json").read_text())
+        return sounds[event]["sounds"][0].get("volume", 1.0)
+
+    def test_nothing_above_two_kilohertz_is_more_than_a_trace(self):
+        # The old hum's relay ticks and its whine near 8 kHz held 2% of its level up there; this hum holds about a tenth of a percent.
+        left = recipes.render(self.NAME).left
+        bright = dsp.filt(dsp.filt(left, "hp", 2000, 0.7), "hp", 2000, 0.7)
+        self.assertLess(self.rms(bright), 0.005 * self.rms(left))
+
+    def test_it_sits_well_under_the_screens_own_sounds(self):
+        hum = self.rms(recipes.render(self.NAME).left) * self.volume("music.terminal")
+        for event, name in (("ui.purchase", "ui/purchase"), ("ui.sale", "ui/sale"), ("ui.error", "ui/error")):
+            ui = self.rms(recipes.render(name).left) * self.volume(event)
+            self.assertLess(hum, ui / 3, event)
+
+
 if __name__ == "__main__":
     unittest.main()
