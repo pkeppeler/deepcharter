@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
+import io.github.pkeppeler.deepcharter.surface.SurfaceTuning;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -231,6 +232,30 @@ public class SalvageBootstrapTest {
                 throw helper.assertionException(
                         "the yard holds %s crates beyond the colony pad, expected at least %s",
                         beyondThePad.size(), CRATES_BEYOND_THE_PAD / 2);
+            }
+            // #1945: six players' lots alone hold their six Moles and scanners, so the yard's own crates are left for
+            // the terminals, the tier 1 units and the crates nobody finds; the yard and the lots hold the whole group.
+            int players = SalvageLotsTest.playersCrates(level);
+            int group = SalvageLotsTest.groupCrates(level);
+            int lots = SalvageLotsTest.GROUP * SurfaceTuning.DEFAULT.lotCrates();
+            LOGGER.info(
+                    "[salvage] {} players' lots hold {} crates against their Moles' and scanners' {}; with the yard's {}, {}"
+                            + " against the group's {} (9 starts in 10)",
+                    SalvageLotsTest.GROUP,
+                    lots,
+                    players,
+                    crates.size(),
+                    crates.size() + lots,
+                    group);
+            if (lots < players) {
+                throw helper.assertionException(
+                        "%s lots of %s crates fall short of the %s six players need for their Moles and scanners",
+                        SalvageLotsTest.GROUP, SurfaceTuning.DEFAULT.lotCrates(), players);
+            }
+            if (crates.size() + lots < group) {
+                throw helper.assertionException(
+                        "the yard's %s crates and %s in lots fall short of the %s six players need",
+                        crates.size(), lots, group);
             }
             if (nearestOutside > 0) {
                 throw helper.assertionException(

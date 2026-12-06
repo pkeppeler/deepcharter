@@ -172,13 +172,18 @@ public final class PodStatusHud {
     }
 
     /**
-     * The warning line shown, steady, while the load is at or over the climb limit ({@link PodLoad#cannotClimb}, #1449): the held rotor cannot climb, though the pod
-     * still drives. It labels the cockpit's overloaded lamp, and is the plain HUD's only overload cue.
+     * The warning line shown, steady, while the load is at or over the climb limit ({@link PodLoad#cannotClimb},
+     * #1449): the held rotor cannot climb, though the pod still drives. At or over the brake limit it also says a fall
+     * lands hard, rotor held or not (#1971). It labels the cockpit's overloaded lamp, and is the plain HUD's only
+     * overload cue.
      */
     public static Optional<Component> overloadedLine(PodEntity pod) {
-        return PodLoad.of(pod).cannotClimb()
-                ? Optional.of(Component.translatable("hud.deepcharter.pod.overloaded"))
-                : Optional.empty();
+        PodLoad load = PodLoad.of(pod);
+        if (!load.cannotClimb()) {
+            return Optional.empty();
+        }
+        return Optional.of(Component.translatable(
+                load.cannotBrake() ? "hud.deepcharter.pod.overloaded_falls" : "hud.deepcharter.pod.overloaded"));
     }
 
     /**
@@ -342,6 +347,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.brace_working", Kind.INFO),
             Map.entry("hud.deepcharter.pod.burning", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.overloaded", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.overloaded_falls", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.loose", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_holding", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.glaze_spent", Kind.ALERT),

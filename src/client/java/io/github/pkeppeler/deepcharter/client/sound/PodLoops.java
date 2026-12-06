@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.sound;
 
 import io.github.pkeppeler.deepcharter.client.layer.SeamSwapEvents;
+import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
@@ -37,7 +38,8 @@ public final class PodLoops {
     private enum Channel {
         /** Idle or driving; the drill replaces it while drilling. */
         ENGINE(PodLoops::engine),
-        ROTOR(pod -> pod.flying() ? Optional.of(DeepSound.POD_ROTOR) : Optional.empty());
+        /** Flying, or straining under a load it cannot climb with (#1963), when it plays lower. */
+        ROTOR(pod -> pod.flying() || pod.straining() ? Optional.of(DeepSound.POD_ROTOR) : Optional.empty());
 
         private final Function<PodEntity, Optional<DeepSound>> sound;
 
@@ -188,6 +190,9 @@ public final class PodLoops {
             // The drill sounds hollow over the last rows before it breaks into a drop that lands hard (#1387).
             if (key.sound() == DeepSound.POD_ENGINE_DRILL_DOWN) {
                 pitch = VoidBelow.hollow(pod) ? VoidBelowTuning.DEFAULT.hollowPitch() : 1f;
+            }
+            if (key.sound() == DeepSound.POD_ROTOR) {
+                pitch = pod.straining() ? PodCuesTuning.DEFAULT.strainPitch() : 1f;
             }
             if (!wanted && volume == 0f) {
                 stop();

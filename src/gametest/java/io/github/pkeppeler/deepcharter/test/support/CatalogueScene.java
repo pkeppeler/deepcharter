@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
@@ -290,6 +291,34 @@ public final class CatalogueScene {
     public static void parkCursor(ClientGameTestContext context, CatalogueLayout layout) {
         ClientCursor.moveTo(
                 context, layout.inventory().x() + 2, layout.inventory().y() + 2);
+    }
+
+    /** Whether the recipe panel of {@code panel} draws {@code item} in a cell, read from the panel's own hit test. */
+    public static boolean consoleShows(ClientGameTestContext context, CataloguePanel panel, Item item) {
+        return context.computeOnClient(client -> {
+            CatalogueLayout layout = panel.layout();
+            if (layout == null) {
+                return false;
+            }
+            Rect glass = layout.recipeGlass();
+            for (int y = glass.y(); y < glass.bottom(); y += 2) {
+                for (int x = glass.x(); x < glass.right(); x += 2) {
+                    if (panel.itemAt(x, y) == item) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
+    }
+
+    /** The catalogue's line naming {@code item} to carry to learn a recipe (#1955), as the console says it. */
+    public static String carryLine(Item item) {
+        return Component.translatable(
+                        "deepcharter.catalogue.unlock.carry",
+                        new ItemStack(item).getHoverName().getString())
+                .getString()
+                .toUpperCase(Locale.ROOT);
     }
 
     /** Moves the cursor onto the centre of {@code cell}. */

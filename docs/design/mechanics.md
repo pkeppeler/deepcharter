@@ -886,7 +886,7 @@ A free fall wrecks a stock pod from about 47 blocks, a 40-block fall costs about
 **Knobs.** `PodTuning.Movement` `hullDamagePerSpeed` (70); `theme/cockpit.json` `ribbonWarn`, `sinkShowShare` (0.6), `sinkWarnShare` (0.75), `sinkBarW`, `sinkBarH`, `sinkSegments` (4), `sinkLimit` (3), `sinkBarGap`, `sinkHoldTicks` (20).
 
 **Open question.**
-- Should a loaded pod's rotor brake less? Left to #1449's load against lift.
+- Should a loaded pod's rotor brake less? It does: past the brake limit (#1971) it cannot brake a fall to a safe landing, see [The straining rotor and the brake limit](#the-straining-rotor-and-the-brake-limit-1963-1971-a).
 
 ## The void under a broken breach crust (#333, interim)
 
@@ -1832,6 +1832,47 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 - Should a pressed crate be told from the yard's, for a pack that wants to (a stencil, a different lid)? Today it is the same block and item.
 - Should the press take spoil from the player's pack as well as from parked pods? Spoil is a pod attachment, so it does not today.
 - Spore regrowth (A) would still give stalks back to a world with a crew camped by a crater. It is a follow-up if play shows wood, not metal, to be the gap.
+
+## Salvage lots (#1945, A)
+
+**Problem.** A friends' server of five players in three charters found the crates short on a new map, and two players asked for more. Every player's first pod comes from the yard: the colony's terminals once a world, and a Mole each (the four hangar parts repair the founding Mole or craft each other member's own, [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md)), with a scanner beside it. The press ([#470](#renewable-salvage-470-a)) needs a working pod and a hopper, so it does not help before the first pod. The host asked for crates sized for a group of about six, in as many charters as they found.
+
+**Measured** (`SalvageLotsTest` from the shipped recipes and the real loot table over 1,500 starts; `SalvageBootstrapTest`'s 12-chunk survey of the sample world):
+
+| | Needs (iron, copper, redstone) | Crates: mean, 90th percentile |
+|---|---|---|
+| The four terminals (once a world) | 23, 21, 13 | 27.0, 30 |
+| A Mole (four hangar parts) | 14, 6, 4 | 14.4, 18 |
+| A Mole and a scanner | 18, 8, 6 | 18.4, 23 |
+| One charter: terminals, Mole, scanner | 41, 29, 19 | 42.4, 49 |
+| Six players: terminals, six Moles and scanners | 131, 69, 49 | 131.4, 144 |
+| A new world's yard (measured, survey) | | 169 to 173 crates (two runs) |
+| The yard and six lots of 24 | | 313 to 317 crates |
+
+On paper the yard alone holds about 1.2 times the six players' need. In play it holds less: the crates lie over about 49,000 square blocks of ring in patches a chunk or two apart, whoever finds a patch takes it, and the crafted tier 1 units (a drill, tank, bay, hull and engine take 30 iron a pod) draw on the same stock before any press runs. The margin a group of six has is one bad patch.
+
+**Pick: a lot for each player.** The first time a player is on a charter (founding, joining or reviving one), the Company sets down a lot of 24 crates of their own in the yard: three patches of 8, each round a point drawn over the ring's area, kept far enough inside its edges that its spread stays in it. 24 is a Mole and a scanner for 9 players in 10. A player has one lot, ever, saved by their UUID, so leaving and founding again brings none. The lot's crates are the yard's crates (cache 0, the yard's loot), anyone may break them, and a broken crate never comes back: the yard grows with the crew, it does not refill. The player is told in chat where the patches lie, by compass point from the square: "Salvage lot: 24 more crates join the yard north-east, south and west of the square as you come near." They cannot be told apart from the yard's own crates once set down, so the line names directions, not crates.
+
+- **It helps a world that exists.** A member of a charter in a world from an older build gets their lot at their next login, so the friends' current map gains five lots (120 crates) the day the host updates.
+- **It lands on the yard's own ground.** A patch waits, saved with its owner, until every chunk under its spread ticks, then goes only on the yard's biome, on the surface's own blocks (regolith, packed regolith, ochre regolith, regolith rock, basalt), within 2 blocks of its centre's height: never on a build, in a shaft, outside the ring or in an unloaded chunk. One whose ground takes too few crates moves the rest to a new centre, up to 16 times; then it is given up, with an error in the log naming the owner, and the owner is told how many crates were lost. A world whose overworld cannot place the yard (a superflat) records the lot but tells nobody and sets nothing down.
+- **The press stays the long game.** A lot covers a first pod, not the tier 1 units or a tow cable for six; those come from what is left and from the press.
+
+**Alternatives.**
+
+| | What | Why not |
+|---|---|---|
+| A. More crates per new world (a denser or wider yard) | Raise `salvage_litter`'s rarity or widen `yard.json` | Helps new chunks only: the friends' ring is generated. A fixed count is sized for one crew size, wrong for two players and for ten. A worldgen change also needs a cost pair. |
+| B. Crates that come back over time | A broken crate regrows after a while | The issue's Done when keeps "never respawn", and a regrowing crate makes the press pointless. |
+| C. A top-up when a charter is founded | Crates per charter | Moles are one per member, not per charter: six players in one charter would get one top-up for six Moles. |
+| D. A lot per player (the pick) | 24 crates the first time a player signs on | Grows with the crew, helps a running world, keeps "never respawn". Costs a saved record and a second-a-tick check of the pending patches. |
+
+**The ladder** is unchanged: by hand (the yard and the lots), the pod (hopper, press), and no mastery needed.
+
+**Trade-offs.** A lot is free metal, so it makes the first hour of a big group easier than on main: a group of six had about 170 crates for a 144-crate need, and now has about 315. A solo player gains 24 crates over the yard's 170, which changes little. An alt account brings a lot too; on a friends' server that is the host's business.
+
+**Knobs.** `SurfaceTuning.lotCrates` (24), `lotPatchCrates` (8), `lotSpread` (4), `lotRerolls` (16), and `yardInner` and `yardOuter`, which a test holds equal to `yard.json`.
+
+**Open questions.** Should the lot's crates be marked as the player's for a while? Today they are shared stock like the rest of the yard, as the co-op rule asks.
 
 ## The crafted scanner (#483, A)
 
@@ -3500,6 +3541,29 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Load-scaled burn: declined.** A playtester asked whether a heavier pod should burn more fuel per second. It does not, and will not for now: the user's call (2026-11-26) is that fuel is right as it is, after [#1437](https://github.com/pkeppeler/deepcharter/issues/1437) (fuel too dear) closed. Mass already costs fuel: it cuts lift, so a heavy pod climbs slower and holds the rotor longer for the same climb, and the burn is per second of rotor. A second, per-second charge for the same mass would make a full bay dearer twice. Reopen it only with a fuel table that makes the light case cheaper, not the full case dearer.
 
+## The straining rotor and the brake limit (#1963, #1971, A)
+
+**Problem.** Two blind spots in the load against lift. #1963: past the whole engine the load leaves no lift, so a held jump did nothing at all and the rotor stayed folded and still; a playtester on the floor of a deep shaft read it as a broken animation. #1971: between the climb limit and the engine the held rotor still thrusts, but not enough to brake a fall, so a heavy tug (packs and a towed wreck, about 83) landed hard enough to wreck it with the rotor held all the way down, and nothing said so beforehand.
+
+**The straining rotor (A).** While the pilot holds jump and the load is at or over the climb limit, the server marks the pod straining (`PodData.STRAINING`, worked out each tick in `PodMovement`, not saved). The client folds the blades out and turns the rotor at half its flying speed, surging 12 degrees a tick either way on a 12-tick beat, and the rotor loop plays at pitch 0.7: the same rotor working harder, not a new sound. It strains with lift left too (a pod at 50 to 100 sinks however it thrusts), so straining wins over flying in the animation. A straining rotor burns fuel as a flying one does: the engine works as hard, it only lifts less. That burn follows the pilot's input (jump held), not the load, so it is not the load-scaled burn declined under Pack ore and load. The overload line (#854) names the cause and the fix on every held press, and now points at the gauge: `Over LOAD: open pod (E), drop ore (Q)`, `Over LOAD: the rotor can't lift this load. Lighten the pod`, or `Over LOAD with pack ore: rack it in the hold (E)`. The figures stay on the LOAD gauge: with the widest key names (`Right Control`) the line has no room for them. The first-overload chat hint (#1456) uses the same words, so the player meets one wording.
+
+**The brake limit (A).** `PodMovement`'s fall with thrust t settles at a sink of `drag / (1 - drag) * (gravity - t)`, 49 times the net pull at drag 0.98. The rotor brakes a fall of any height to a safe landing while that sink stays at or under the hard-landing speed, so `PodLoad.brakeLimit()` is the load at which `t = gravity - hardLandingSpeed * (1 - drag) / drag`, worked out from `PodMovement.thrust`, the one rule the movement itself runs: about 59 for a stock Mole (thrust 0.16, gravity 0.08, hard landing 0.7 a tick), between its climb limit of 50 and its engine of 100. An engine part raises it with the power; a hull or landing part that raises the hard-landing speed raises it too. A lining pod, held by the arm and not its weight, gets the engine's power, as for the climb limit.
+
+**What the pilot is told.** Option one of #1971: tell, do not cap or cushion. The danger stays real, a heavy pod that drops lands hard, but it is readable before the drop:
+- The LOAD gauge marks the brake limit with a line in the SINK readout's amber, beside the climb limit's red mark (about two segments apart on a stock Mole), so a pilot loading up sees the limit coming before they reach it. The bar's red already says OVERLOADED from 50; the amber mark is where it starts to cost a landing.
+- Past the brake limit the plate's OVERLOADED becomes OVERLOADED: FALLS LAND HARD for as long as it holds.
+- Once, a second after the load reaches it with a pilot aboard, the action bar says `Can't brake a fall: LOAD 83, brake limit 58. Lighten the pod`, with the overload chime at pitch 0.6 in the pilot's ears (a load cue, not the hull alarm: the hull is whole until the drop). The load is written as the gauge writes it (rounded) and the limit as the whole number under `brakeLimit - 0.5`; the plate and the line both warn when the first is over the second (`PodLoad.cannotBrake`). So the line never reads a load at or under its limit, and no load at or over the true limit goes unwarned; a load up to a unit short of it may be warned early. The second's wait keeps it from being lost under vanilla's dismount hint when the pilot boards a pod already past the limit. For 60 ticks after it, the time vanilla shows a line, the overload line does not repeat over it. A load that drops under the limit and comes back is told again.
+- In the fall itself the SINK gauge (#1432) shows the sink passing the buffer, as for any fall.
+
+Capping the load the rotor accepts (option two) would turn a heavy haul into a refusal with no play in it, and a rotor that holds any load (option three) would make the climb limit the only cost of weight and empty the SINK gauge of meaning for a loaded pod. Neither fits "a death should feel earned".
+
+**Ladder.** By hand: lighten (dump ore, rack pack ore in the hold, drop the tow) or go down by drilling, not dropping. An engine part raises both limits. Later: the planned breakout arrest (#1393) and cavity sensing (#1392) answer the drop itself.
+
+**Knobs.** `PodCuesTuning` `strainPitch` (0.7), `noBrakeDelayTicks` (20), `noBrakeHoldTicks` (60), `noBrakePitch` (0.6); `PodMotion` `ROTOR_STRAIN_DEGREES` (30), `ROTOR_STRAIN_SURGE` (12), `ROTOR_STRAIN_PERIOD` (12). The brake limit itself follows `PodTuning.Movement` and the pod's stats, with no knob of its own.
+
+**Open question.**
+- With an engine part the two marks keep their places (both scale with the power); a hull or landing part that raises the hard-landing speed moves the amber mark right, and past the bar's end (65 on a stock Mole) it is not drawn. No such part exists yet.
+
 ## One Mole each, and the wreck keeps the place (#1595, user decision)
 
 **Problem.** A later charter bought a refurbished Mole at a growing fee, so a friend who joined late started a step behind. A free spare would have let a pilot stuck deep skip the rescue.
@@ -3509,6 +3573,8 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 **The ladder.** By hand: tow the wreck home with a tow line or a crewmate (#425), then restore it (money, and catalysts above the Mole: a Mole restore is money only) or scrap it (free, parts and hold come back). A tool that automates it: the rescue tug (#1627, below). Mastery: none, the rescue stays the player's job ([ADR 0104](../adr/0104-a-stranded-pod-is-the-players-to-get-home-and-the-company-sends-no-crew.md)). A write-off is the way out of a wreck nobody can reach (lava, the void): $2,000 and one in-game day (24,000 ticks: 20 minutes of real time), confirmed by a second press, and the wreck, its parts, its cargo and the crew's stores are gone.
 
 **Trade-offs.** A wreck's fitted upgrades, its ore and what the crew carried (moved into the wreck when the hull runs out, so nothing drops, and handed back to each pilot, or to the Mole's owner if they are away) wait for the owner, so a rescue is worth more than a replacement. A write-off costs more than a Prospector's restore money, so nobody writes off a wreck they could tow. A pod that still works cannot be written off, so a stuck pilot cannot buy a spare to skip the climb.
+
+**A Mole for a crewmate (#1951, playtest ask).** A member may assemble a Mole for an online crewmate of the same charter who holds no place: the four parts come from the presser's pack and the Mole fills the crewmate's place, not the presser's. A `NEXT PILOT >` switch at the end of the console's status line picks whom; it shows only while such a crewmate is online, and lists no one with a Mole, a wreck or a filed write-off. It starts on the presser while they have no Mole, else on the first crewmate, and then the status (`FOR ALEX, NO FEE:`) and the button (`MOLE FOR ALEX`) both name them. The crewmate is told in chat who built it and hears the console's cue. One Mole a player stays the rule: this only lets someone else fill a free place, so a crew can pool parts and get a late joiner digging at once. The crewmate must be online, so a place is never filled for someone who does not know (A).
 
 **Knobs.** `HangarTuning.writeOffCost` ($2,000), `writeOffTicks` (24,000, one in-game day, picked because a Minecraft day is 24,000 ticks and so 20 minutes of real time, long enough that no one writes off a wreck a crewmate could tow). `/deepcharter hangar release <player>` frees a place by hand. The four parts' recipes in `data/deepcharter/recipe`. See [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md).
 
