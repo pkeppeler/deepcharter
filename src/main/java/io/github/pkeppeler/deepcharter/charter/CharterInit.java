@@ -13,5 +13,6 @@ public final class CharterInit {
         CharterRegistry.register();
         CharterCommands.init();
         ContractTerminalInit.init();
+        CharterSidebar.init();
     }
 }

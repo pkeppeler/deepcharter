@@ -24,7 +24,8 @@ import net.minecraft.world.item.Items;
  * Evidence scenario "catalogue-unlock" for #1955: the parts catalogue with only a tow cable ever held, so its recipe is
  * known and the lead's is not. Stills of the tow cable's recipe ({@code tow-cable}), of the lead looked up from it
  * ({@code lead}: carry string to learn it, with the string to click), of the string ({@code string}: carry salvage
- * cloth), of the cloth ({@code cloth}: not crafted), and of the widest unlock line this world draws ({@code longest}).
+ * cloth), of the cloth ({@code cloth}: not crafted, and where it is found, #1984), and of the widest unlock line this
+ * world draws ({@code longest}).
  */
 public class CatalogueUnlockScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 8;
@@ -75,7 +76,7 @@ public class CatalogueUnlockScenario extends EvidenceScenario {
     /** The item whose unlock line this world draws widest: the line most likely to crowd out its cell. */
     private static Item longest(Minecraft client, CataloguePanel panel) {
         PartsCatalogue catalogue = panel.catalogue();
-        return RecipeUnlocks.sent().keySet().stream()
+        return RecipeUnlocks.sent().unlockers().keySet().stream()
                 .filter(item -> ObtainableItems.isObtainable(new ItemStack(item))
                         && catalogue.recipesFor(item).isEmpty()
                         && RecipeUnlocks.of(item, catalogue) instanceof RecipeUnlocks.Unlock.Carry)

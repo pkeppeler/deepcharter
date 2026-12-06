@@ -45,6 +45,9 @@ CampaignSurfaceParityTest 3
 CampaignTerrainTest 16
 CampaignWorldHashTest 1
 CharterCoreTest 5
+# CharterSidebarTest: not yet measured in CI (#1940). Three default-environment tests that each finish in their first tick,
+# about 1 s together in a local run; refresh from CI.
+CharterSidebarTest 1
 ChunkUnloadTest 1
 ClaimFeaturesTest 41
 ClientTestWatchdogTest 2
@@ -94,6 +97,9 @@ HandbookChaptersOneToFiveTest 3
 HandbookChaptersSixToNineTest 2
 HandbookCoreTest 5
 HymnMomentsTest 2
+# ItemSourcesTest: not yet measured in CI (#1984). Four default-environment tests; one holds the server thread about 1.1 s
+# in a local run, the rest are near-instant; refresh from CI.
+ItemSourcesTest 2
 KellsShaftBoreTest 10
 KnownRecipesTest 4
 LamplessFigureTest 3
@@ -137,6 +143,9 @@ PodAttachmentTest 4
 PodBraceTest 4
 PodCargoFuelTest 5
 PodChunkLoadTest 1
+# PodCollisionTest: not yet measured in CI (#1660). Seven default-environment tests in one batch, each under 3 s of game
+# time, about 1 s together in a local run; refresh from CI.
+PodCollisionTest 1
 PodComponentsTest 5
 PodDrillTest 23
 PodDriveStepTest 1
