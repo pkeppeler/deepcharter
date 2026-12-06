@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
@@ -214,11 +216,17 @@ public final class TestSites {
     }
 
     /**
-     * The test class on the calling stack, or the one whose {@link #attributed} callback is running; empty when
-     * neither. Walks the stack, so call it once per test, not per block.
+     * Every test class on the calling stack (a helper class such as {@code ChassisChecks} holds claims of its own), and
+     * the one whose {@link #attributed} callback is running; empty when there are none. Walks the stack, so call it
+     * once per test, not per block.
      */
-    public static Optional<String> callingOwner() {
-        return ownerOf(stack()).or(() -> Optional.ofNullable(SCOPED.get()));
+    public static Set<String> callingOwners() {
+        Set<String> owners = new LinkedHashSet<>();
+        stack().stream()
+                .filter(c -> c.getPackageName().equals(TEST_PACKAGE))
+                .forEach(c -> owners.add(outer(c).getSimpleName()));
+        Optional.ofNullable(SCOPED.get()).ifPresent(owners::add);
+        return owners;
     }
 
     /** Answers whether a block's column is in one owner's claims: {@link #claimsOf}. */
@@ -228,13 +236,13 @@ public final class TestSites {
     }
 
     /**
-     * Whether a block's column is in one of {@code owner}'s claims, in any layer: the owner's own to leave as it likes,
+     * Whether a block's column is in one of the claims of {@code owners}, in any layer: theirs to leave as they like,
      * since a room's shell, a shaft or the ground over it reaches past the claim's layer. Built once, so a per-block
-     * check scans only the owner's own boxes. Only the shared levels hold claims ({@link #isShared}).
+     * check scans only the owners' own boxes. Only the shared levels hold claims ({@link #isShared}).
      */
-    public static Claims claimsOf(String owner) {
+    public static Claims claimsOf(Set<String> owners) {
         List<Site> own =
-                SITES.stream().filter(site -> site.owner().equals(owner)).toList();
+                SITES.stream().filter(site -> owners.contains(site.owner())).toList();
         return pos -> own.stream().anyMatch(site -> site.contains(pos.getX(), pos.getX(), pos.getZ(), pos.getZ()));
     }
 

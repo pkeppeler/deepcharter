@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import io.github.pkeppeler.deepcharter.terminal.RepairState;
+import io.github.pkeppeler.deepcharter.terminal.TerminalActivity;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -133,6 +135,10 @@ public final class WorldData {
             return () -> {
                 ACTIVE.merge(type, -1, Integer::sum);
                 server.getDataStorage().set(type, original);
+                if (type == RepairState.TYPE) {
+                    // A terminal repaired under the swap shows it; it shows the world's record again (#1970).
+                    TerminalActivity.syncAllLoaded();
+                }
             };
         }
     }

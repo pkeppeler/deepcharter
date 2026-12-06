@@ -7,10 +7,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,7 +30,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>{@code GameTestInfoMixin} marks which test is ticking, and {@code LevelSetBlockMixin} hands each of its writes
  * here. The first write to a block outside the test's structure records what the world had there, unless the block is
- * in the test's {@link TestSites} claims, which are its own. When the test succeeds, after its
+ * in a column the test claims in {@link TestSites}, in any layer, which is its own, or in the structure of any test
+ * (the runner clears those), or in a level the tests do not share ({@link TestSites#isShared}). When the test succeeds, after its
  * {@link TestCleanups}, each recorded block must hold what it held before, or the test fails, naming the blocks. What
  * the game changes later in its own tick (a fluid flowing on, a random tick) is not the test's write and is not seen.
  */
@@ -36,6 +40,14 @@ public final class AbsoluteWrites {
     private static final int NAMED = 5;
 
     private static final Map<GameTestInfo, Watch> WATCHES = new HashMap<>();
+
+    /**
+     * The structure of every test that has ticked in this run, by each chunk it covers: the runner clears that space
+     * itself when it places a test there, so a write into another test's structure is no leak (a repair lights every
+     * loaded terminal of its type, those other tests' terminals too). Server thread only.
+     */
+    private static final Map<Long, List<AABB>> STRUCTURES = new HashMap<>();
+
     private static @Nullable Watch ticking;
 
     private AbsoluteWrites() {}
@@ -62,7 +74,7 @@ public final class AbsoluteWrites {
         }
 
         void record(ServerLevel level, BlockPos pos) {
-            if (info.isDone() || bounds.contains(Vec3.atCenterOf(pos)) || !TestSites.isShared(level)) {
+            if (info.isDone() || !TestSites.isShared(level) || inAnyStructure(level, pos)) {
                 return;
             }
             Spot spot = new Spot(level, pos.immutable());
@@ -72,16 +84,33 @@ public final class AbsoluteWrites {
             before.put(spot, level.getBlockState(pos));
         }
 
+        private boolean inAnyStructure(ServerLevel level, BlockPos pos) {
+            if (level != info.getLevel()) {
+                return false;
+            }
+            List<AABB> near = STRUCTURES.get(ChunkPos.pack(pos));
+            if (near == null) {
+                return false;
+            }
+            Vec3 centre = Vec3.atCenterOf(pos);
+            for (AABB structure : near) {
+                if (structure.contains(centre)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /** The test's claims, found from the calling stack on its first write outside the structure. */
         private TestSites.Claims claims() {
             if (claims == null) {
-                Optional<String> owner = unresolvedTick == info.getTick() ? Optional.empty() : TestSites.callingOwner();
-                if (owner.isEmpty()) {
+                Set<String> owners = unresolvedTick == info.getTick() ? Set.of() : TestSites.callingOwners();
+                if (owners.isEmpty()) {
                     // No test frame names the owner (a game callback): check the block, and walk again next tick.
                     unresolvedTick = info.getTick();
                     return pos -> false;
                 }
-                claims = TestSites.claimsOf(owner.get());
+                claims = TestSites.claimsOf(owners);
             }
             return claims;
         }
@@ -132,8 +161,23 @@ public final class AbsoluteWrites {
             }
             watch = new Watch(info, bounds);
             WATCHES.put(info, watch);
+            index(bounds);
         }
         ticking = watch;
+    }
+
+    private static void index(AABB bounds) {
+        for (int chunkX = SectionPos.blockToSectionCoord(bounds.minX);
+                chunkX <= SectionPos.blockToSectionCoord(bounds.maxX);
+                chunkX++) {
+            for (int chunkZ = SectionPos.blockToSectionCoord(bounds.minZ);
+                    chunkZ <= SectionPos.blockToSectionCoord(bounds.maxZ);
+                    chunkZ++) {
+                STRUCTURES
+                        .computeIfAbsent(ChunkPos.pack(chunkX, chunkZ), chunk -> new ArrayList<>())
+                        .add(bounds);
+            }
+        }
     }
 
     /** Stops attributing writes; called as the test's tick returns. */
@@ -179,10 +223,10 @@ public final class AbsoluteWrites {
         String more = changed.size() > NAMED ? " and %s more".formatted(changed.size() - NAMED) : "";
         return Optional.of(("%s left %s block(s) changed outside its structure %s: %s%s. The runner clears only the"
                         + " structure, so they stay in the shared world and fail a later test that scans there (#1970)."
-                        + " Put each back before the test ends: record what the world had and restore it with"
-                        + " TestCleanups.onFinish(helper, ...), which runs however the test ends; or build inside the"
-                        + " structure (helper.setBlock, a larger structure) or in a site the test claims in"
-                        + " TestSiteTable.")
+                        + " Put each back before the test ends: call AbsoluteWrites.restoreOnFinish(helper) before the"
+                        + " writes, or record what the world had and restore it with TestCleanups.onFinish(helper, ...),"
+                        + " both of which run however the test ends; or build inside the structure (helper.setBlock, a"
+                        + " larger structure) or in a site the test claims in TestSiteTable.")
                 .formatted(info.id(), changed.size(), watch.bounds, named, more));
     }
 

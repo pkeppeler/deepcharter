@@ -6,6 +6,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -72,8 +73,19 @@ public final class TerminalActivity {
 
     /** {@link #sync(ServerLevel, BlockPos)} for every loaded terminal of {@code type}, wherever it stands. */
     static void syncLoaded(TerminalType type) {
+        syncLoadedWhere(terminal -> terminal.type() == type);
+    }
+
+    // test-seam: a test that swaps the repair record puts the world's back, and its terminals must show it again, or
+    // they keep the swapped look in the shared world (#1970)
+    /** {@link #sync(ServerLevel, BlockPos)} for every loaded terminal, for when the whole repair record is replaced. */
+    public static void syncAllLoaded() {
+        syncLoadedWhere(terminal -> true);
+    }
+
+    private static void syncLoadedWhere(Predicate<TerminalBlockEntity> which) {
         for (TerminalBlockEntity terminal : List.copyOf(LOADED)) {
-            if (!terminal.isRemoved() && terminal.getLevel() instanceof ServerLevel level && terminal.type() == type) {
+            if (!terminal.isRemoved() && terminal.getLevel() instanceof ServerLevel level && which.test(terminal)) {
                 sync(level, terminal.getBlockPos());
             }
         }
