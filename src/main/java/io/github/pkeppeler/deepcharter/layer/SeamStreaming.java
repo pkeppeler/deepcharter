@@ -113,14 +113,26 @@ public final class SeamStreaming {
         private final ResourceKey<Level> level;
         private final ChunkPos centre;
         private final Set<UUID> riders;
+        private final long crossedTick;
         private long refreshedTick;
 
-        Arrival(ResourceKey<Level> level, ChunkPos centre, Set<UUID> riders, long refreshedTick) {
+        Arrival(ResourceKey<Level> level, ChunkPos centre, Set<UUID> riders, long crossedTick) {
             this.level = level;
             this.centre = centre;
             this.riders = riders;
-            this.refreshedTick = refreshedTick;
+            this.crossedTick = crossedTick;
+            this.refreshedTick = crossedTick;
         }
+    }
+
+    /** What becomes of a crossing's hold on its arrival ticket ({@link #arrivalRelease}). */
+    public enum ArrivalRelease {
+        /** The riders' own tickets do not yet hold the area: the ticket is taken again. */
+        KEEP,
+        /** The riders' own tickets hold the area, or none of the riders is left in the level: the ticket lapses. */
+        RELEASE,
+        /** The hold reached {@link LayerTuning#seamArrivalHoldTicks()}: the ticket lapses, and it is logged. */
+        CAPPED
     }
 
     /** The arrival areas held since a crossing ({@link #holdArrival}). Server thread only. */
@@ -259,7 +271,8 @@ public final class SeamStreaming {
     /**
      * Keeps the arrival ticket on {@code centre} of {@code to} after {@code riders} crossed into it, until each rider
      * still in {@code to} has a ticket of its own on every chunk of the area sent ahead within the view distance, or
-     * none is left there; then the ticket lapses on its timeout as before. Without it the ticket lapsed 100 ticks
+     * none is left there, or {@link LayerTuning#seamArrivalHoldTicks()} have passed; then the ticket lapses on its
+     * timeout as before. Without it the ticket lapsed 100 ticks
      * after the crossing, and on a loaded server vanilla had given only the nearest of those chunks their tickets by
      * then (#1994: 14 of 49 on one core), so the rest stopped ticking and, as each got its ticket, were sent again in
      * full to every player tracking them, a chunk the rider already had among them.
@@ -274,11 +287,17 @@ public final class SeamStreaming {
         ARRIVALS.add(new Arrival(to.dimension(), centre, ids, to.getServer().getTickCount()));
     }
 
-    /** Whether a crossing still holds the arrival ticket on {@code centre} of {@code level} ({@link #holdArrival}). */
-    // test-seam: SeamStreamingTest checks the ticket is never taken again once the hold has ended
-    public static boolean holdsArrival(ServerLevel level, ChunkPos centre) {
-        return ARRIVALS.stream()
-                .anyMatch(arrival -> arrival.level.equals(level.dimension()) && arrival.centre.equals(centre));
+    /**
+     * What becomes of a crossing's hold on its arrival ticket {@code heldTicks} after the crossing: kept while riders
+     * are in the level and {@code chunksLacking} chunks of the area lack their own tickets, up to {@link
+     * LayerTuning#seamArrivalHoldTicks()}.
+     */
+    public static ArrivalRelease arrivalRelease(
+            boolean ridersHere, int chunksLacking, long heldTicks, LayerTuning tuning) {
+        if (!ridersHere || chunksLacking == 0) {
+            return ArrivalRelease.RELEASE;
+        }
+        return heldTicks >= tuning.seamArrivalHoldTicks() ? ArrivalRelease.CAPPED : ArrivalRelease.KEEP;
     }
 
     /** Refreshes the ticket of each arrival in {@code level} that is still held, and drops the rest. */
@@ -295,31 +314,46 @@ public final class SeamStreaming {
                     here.add(player);
                 }
             }
-            if (here.isEmpty() || heldByRiders(level, arrival.centre, here)) {
-                return true;
-            }
-            if (now - arrival.refreshedTick >= tuning.seamRefreshTicks()) {
-                level.getChunkSource()
-                        .addTicketWithRadius(LayerRegistry.SEAM_ARRIVAL, arrival.centre, tuning.seamRadius());
-                arrival.refreshedTick = now;
-            }
-            return false;
+            int lacking = here.isEmpty() ? 0 : chunksLacking(level, arrival.centre, here);
+            return switch (arrivalRelease(!here.isEmpty(), lacking, now - arrival.crossedTick, tuning)) {
+                case RELEASE -> true;
+                case CAPPED -> {
+                    DeepCharter.LOGGER.warn(
+                            "The arrival ticket on {} of {} is let go {} ticks after the crossing of {}: {} chunks of"
+                                    + " the area still lack the riders' own tickets",
+                            arrival.centre,
+                            level.dimension().identifier(),
+                            now - arrival.crossedTick,
+                            arrival.riders,
+                            lacking);
+                    yield true;
+                }
+                case KEEP -> {
+                    if (now - arrival.refreshedTick >= tuning.seamRefreshTicks()) {
+                        level.getChunkSource()
+                                .addTicketWithRadius(LayerRegistry.SEAM_ARRIVAL, arrival.centre, tuning.seamRadius());
+                        arrival.refreshedTick = now;
+                    }
+                    yield false;
+                }
+            };
         });
     }
 
     /**
-     * Whether every chunk of the area sent ahead around {@code centre} that is within the view distance of one of
-     * {@code riders} has a {@code PLAYER_LOADING} ticket of its own. Vanilla gives one to each chunk within the view
+     * How many chunks of the area sent ahead around {@code centre} that are within the view distance of one of {@code
+     * riders} lack a {@code PLAYER_LOADING} ticket of their own. Vanilla gives one to each chunk within the view
      * distance of a player, at the entity-ticking level, so such a chunk, and through it each chunk next to it, keeps
      * ticking when the arrival ticket goes. A chunk further out gets no ticket of the player's, so it stops ticking
      * and is not sent again.
      */
-    private static boolean heldByRiders(ServerLevel level, ChunkPos centre, List<ServerPlayer> riders) {
+    private static int chunksLacking(ServerLevel level, ChunkPos centre, List<ServerPlayer> riders) {
         TicketStorage tickets = level.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
         // The distance vanilla's player ticket tracker uses: ChunkMap.setServerViewDistance clamps it to 2..32 (a
         // GameTest server reports 0).
         int view = Mth.clamp(level.getServer().getPlayerList().getViewDistance(), 2, 32);
         int radius = SeamSender.SEND_RADIUS;
+        int lacking = 0;
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 ChunkPos pos = new ChunkPos(centre.x() + dx, centre.z() + dz);
@@ -328,11 +362,11 @@ public final class SeamStreaming {
                 if (viewed
                         && tickets.getTickets(pos.pack()).stream()
                                 .noneMatch(ticket -> ticket.getType() == TicketType.PLAYER_LOADING)) {
-                    return false;
+                    lacking++;
                 }
             }
         }
-        return true;
+        return lacking;
     }
 
     private static int areaChunks() {

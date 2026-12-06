@@ -36,6 +36,8 @@ import java.util.Arrays;
  * @param seamMissedWindowTicks ticks after a crossing that the server keeps the chunks it skipped, for a client that reports them missing
  * @param seamSwapRadius    chunks out from the arrival chunk that a rider must hold before the crossing may be a swap
  *     (#1229); at most the chunks the server can send ahead, {@code seamRadius} less 1
+ * @param seamArrivalHoldTicks ticks at most that a crossing keeps the arrival ticket while its riders' own tickets do
+ *     not yet hold the area (#1994, ADR 0178); at least {@code seamTicketTimeout}
  * @param handBreak       how hand tools fare against rock with depth: the slowdown and the drills (#1647, ADR 0131)
  */
 public record LayerTuning(
@@ -65,6 +67,7 @@ public record LayerTuning(
         int seamBytesPerTick,
         int seamMissedWindowTicks,
         int seamSwapRadius,
+        int seamArrivalHoldTicks,
         HandBreakTuning handBreak) {
     public static final LayerTuning DEFAULT = new LayerTuning(
             63,
@@ -93,6 +96,7 @@ public record LayerTuning(
             49_152,
             100,
             3,
+            6_000,
             HandBreakTuning.DEFAULT);
 
     public LayerTuning {
@@ -113,6 +117,11 @@ public record LayerTuning(
         if (seamSwapRadius < 1 || seamSwapRadius > seamRadius - 1) {
             throw new IllegalArgumentException("seamSwapRadius must be from 1 to the send radius " + (seamRadius - 1)
                     + " (seamRadius less 1), got " + seamSwapRadius);
+        }
+        if (seamArrivalHoldTicks < seamTicketTimeout) {
+            throw new IllegalArgumentException("seamArrivalHoldTicks must be at least seamTicketTimeout "
+                    + seamTicketTimeout + ", or the hold ends before the ticket would have lapsed; got "
+                    + seamArrivalHoldTicks);
         }
         if (seamRecentreChunks < 1) {
             throw new IllegalArgumentException("seamRecentreChunks must be at least 1, got " + seamRecentreChunks);

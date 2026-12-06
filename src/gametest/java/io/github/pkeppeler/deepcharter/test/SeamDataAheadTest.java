@@ -782,12 +782,9 @@ public class SeamDataAheadTest {
      * when it starts, and fails naming what is still busy: how long a hold or a watch lasts is how long the light
      * engine takes, which no tick count bounds (#1985: a 2,000-tick cap failed on a loaded server).
      *
-     * <p>Only the chunks the server could send at the report are counted: those are the ones a report inside the
-     * window resends ({@code missed} sends what {@code getChunkToSend} gives). A chunk of the area that is not
-     * sendable then, because it does not tick yet or its send is held, is sent when vanilla offers it as it comes to
-     * tick: the report says the client holds none of the skipped chunks, so the rider holds none from then on (#1770).
-     * That is the first copy the client keeps, not a resend. Under load the area's rim comes to tick thousands of ticks
-     * after the crossing, and one doing so inside the count failed this test (#1994).
+     * <p>Only chunks sendable at the report are counted, the ones a report inside the window resends: a chunk that
+     * comes to tick after it is sent by vanilla's offer, the first copy a client that reported the seam missing keeps
+     * (#1770, #1994).
      */
     @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aMissedReportAfterTheWindowResendsNothing(GameTestHelper helper) {
@@ -1011,7 +1008,7 @@ public class SeamDataAheadTest {
                 helper,
                 FIRST_INDEX + 16,
                 "seam-data-hold",
-                run -> PlayerTicketGate.close(run.site().two(), gatedOf(run)),
+                run -> PlayerTicketGate.close(helper, run.site().two(), gatedOf(run)),
                 (run, mock, ticks) -> {
                     ServerLevel two = run.site().two();
                     ChunkPos gated = gatedOf(run);
