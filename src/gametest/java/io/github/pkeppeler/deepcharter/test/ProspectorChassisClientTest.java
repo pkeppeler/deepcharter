@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
@@ -21,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -29,6 +31,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +40,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Client GameTest on a real dedicated server: a mock player pilots a Prospector and the real client rides it as the navigator. Both
  * show on the client, the navigator's screen holds the scanner (its marker fills all three cells of the Prospector) and not the pod
- * status lines, and when the pilot gets off the client takes the controls and the status lines come back.
+ * status lines, and when the pilot gets off the client takes the controls and the status lines come back. It keeps them while the pod's seat list
+ * still names the old pilot, whom it sees off the pod (#1927), and gives them back when that pilot is not loaded on the client (#1088).
  */
 public class ProspectorChassisClientTest implements FabricClientGameTest {
     private static final int X = 1200;
@@ -127,6 +132,51 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
             require(
                     hullBarPixels(pilot) != 0,
                     "With the pilot gone the client takes the controls and should see the Ribbon's lit hull bar");
+
+            // #1927: a pod in a chunk that ticks no entities keeps its old seat list after the pilot gets off, since
+            // only the pod's own tick rewrites it. Once the server's one-seat list has landed, so nothing overwrites
+            // it, the client gets the old list back: it sees the old pilot loaded and off the pod, so it keeps the
+            // pilot's seat, the readout and the pilot's sounds.
+            UUID realId = context.computeOnClient(client -> ClientSession.player(client).getUUID());
+            ClientWait.until(
+                    context,
+                    "the server's one-seat list on the client",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && Versioned.readable(pod, PodSeats.STATE)
+                                    .filter(state -> state.riders().equals(List.of(realId)))
+                                    .isPresent(),
+                    ProspectorChassisClientTest::seats);
+            context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                    .setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(mockId, realId), true))));
+            String behind = context.computeOnClient(client -> {
+                Player oldPilot = ClientLight.clientLevel(client).getPlayerByUUID(mockId);
+                if (oldPilot == null || oldPilot.getVehicle() != null) {
+                    return "the old pilot should be loaded and off the pod on the client: " + oldPilot;
+                }
+                PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                return CockpitHud.showsReadout(client)
+                                && PodSeats.pilot(pod).filter(realId::equals).isPresent()
+                        ? ""
+                        : "with the seat list a pod tick behind, the client should still hold the pilot's seat and the"
+                                + " readout, pilot " + PodSeats.pilot(pod) + ": " + seats(client);
+            });
+            require(behind.isEmpty(), behind);
+            // #1088 stays: a listed rider the client has not loaded (its chunk still queued) keeps its seat, so the
+            // client is the navigator again once the old pilot is gone from its level.
+            int oldPilotId =
+                    two.server().computeOnServer(server -> two.mock().player().getId());
+            context.runOnClient(
+                    client -> ClientLight.clientLevel(client).removeEntity(oldPilotId, Entity.RemovalReason.DISCARDED));
+            String queued = context.computeOnClient(client -> {
+                PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                return PodSeat.isNavigator(pod, ClientSession.player(client))
+                                && !CockpitHud.showsReadout(client)
+                                && PodSeats.pilot(pod).filter(mockId::equals).isPresent()
+                        ? ""
+                        : "a listed pilot the client has not loaded should keep its seat, pilot " + PodSeats.pilot(pod)
+                                + ": " + seats(client);
+            });
+            require(queued.isEmpty(), queued);
         }
     }
 
