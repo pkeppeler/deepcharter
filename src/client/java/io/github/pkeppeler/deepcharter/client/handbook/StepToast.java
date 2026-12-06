@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.handbook;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewScreen;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
@@ -37,7 +38,8 @@ import org.jspecify.annotations.Nullable;
  * QuestMapTuning#toastWaitMillis} are up. While a transmission or the scanner's full view (#1507) is on screen it waits
  * too, without a limit, so the step founding a charter completes shows after the Company's welcome, not under it
  * (#1585), and a step done with the full view open shows once it closes. The toast manager still queues it, times it
- * and clears it. The transmission's dismiss key also clears every slip on screen ({@link #dismissShown}, #1949).
+ * and clears it. The transmission's dismiss key also clears every one on screen ({@link #dismissShown}, #1949), and
+ * the head names that key where it fits.
  */
 public final class StepToast implements Toast {
     private static final List<StepToast> PLACED = new ArrayList<>();
@@ -60,7 +62,7 @@ public final class StepToast implements Toast {
     private long heldMillis;
 
     private boolean gaveUp;
-    /** Set by the dismiss key: the slip slides out at once. */
+    /** Set by the dismiss key: the popup slides out at once. */
     private boolean dismissed;
 
     private StepToast(List<String> lines, Component head, int width, int minHeight, int millis) {
@@ -190,7 +192,7 @@ public final class StepToast implements Toast {
     }
 
     /**
-     * Clears every slip on screen now (#1949): each slides out as if its time were up. A slip still waiting for a place
+     * Clears every popup on screen now (#1949): each slides out as if its time were up. One still waiting for a place
      * or behind a transmission is not on screen and shows later as usual. Client thread.
      */
     public static void dismissShown() {
@@ -305,6 +307,20 @@ public final class StepToast implements Toast {
                 q.cardHeadTop(),
                 Colors.opaque(t.faintInkColor()),
                 false);
+        // The key that clears it (#1949), at the right of the head, in the player's binding; left out when a long
+        // binding would run into the head.
+        Component cue = Component.translatable(
+                "deepcharter.handbook.toast.dismiss", TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage());
+        int cueX = w - q.toastInset() - font.width(cue);
+        if (cueX >= left + font.width(head) + font.width(" ")) {
+            graphics.text(
+                    font,
+                    PaperDraw.ink(cue, t.faintInkColor()),
+                    cueX,
+                    q.cardHeadTop(),
+                    Colors.opaque(t.faintInkColor()),
+                    false);
+        }
         graphics.fill(1, q.cardHeadRule(), w - 1, q.cardHeadRule() + 1, t.stampColor());
         int y = textTop();
         for (String line : lines) {

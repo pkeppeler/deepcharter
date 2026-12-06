@@ -30,7 +30,7 @@ public final class TransmissionRegistry {
         CharterEvents.REVIVED.register((server, charter, director) ->
                 Transmissions.deliver(server, TransmissionData.get(server), charter.id()));
         CharterEvents.JOINED.register((server, charter, player) ->
-                Transmissions.fileOnJoin(server, TransmissionData.get(server), charter.id(), player));
+                Transmissions.onJoined(server, TransmissionData.get(server), charter.id(), player));
         CharterEvents.LEFT.register((server, charter, player) ->
                 Transmissions.forget(server, TransmissionData.get(server), charter.id(), player));
         BreachEvents.CROSSED.register(TransmissionTriggers::onCrossed);

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -42,8 +43,12 @@ public final class TransmissionHud {
         into.add(new HudKeepClear.Rect("transmission", panel.left(), panel.top(), panel.width(), panel.height()));
     }
 
-    /** Where the panel is and the lines of the whole text in it, which is sized for all of it so the letters appear in a panel that does not grow. */
-    private record Panel(List<String> lines, int left, int top, int width, int height) {}
+    /**
+     * Where the panel is, the lines of the whole text in it, which is sized for all of it so the letters appear in a
+     * panel that does not grow, and the dim lines under the text: the joiner's note and the key hint, each wrapped so a
+     * long binding stays inside the panel.
+     */
+    private record Panel(List<String> lines, List<String> footer, int left, int top, int width, int height) {}
 
     private static Panel panel(Font font, int guiWidth, int guiHeight) {
         CrtTuning tuning = CrtTuning.current();
@@ -52,10 +57,31 @@ public final class TransmissionHud {
         int width = Math.min(look.maxWidth(), guiWidth - 2 * look.screenMargin());
         int step = font.lineHeight + tuning.lineSpacing();
         List<String> lines = wrap(font, TransmissionOverlay.bodyFull(), width - 2 * padding);
-        // One more step for the key hint under the text.
-        int height = 2 * padding + step + look.headerGap() + (lines.size() + 1) * step;
+        List<String> footer = new ArrayList<>();
+        int filed = TransmissionOverlay.filed();
+        if (filed > 0) {
+            // A member who joined later hears only the latest: say how many came before it and where they are (#1954).
+            footer.addAll(wrap(
+                    font,
+                    Component.translatable(
+                                    "deepcharter.transmission.filed_hint",
+                                    filed + 1,
+                                    TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
+                            .getString(),
+                    width - 2 * padding));
+        }
+        // With the player's own bindings: how to dismiss it (#1949) and how to read it again (#1615).
+        footer.addAll(wrap(
+                font,
+                Component.translatable(
+                                "deepcharter.transmission.log_hint",
+                                TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage(),
+                                TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
+                        .getString(),
+                width - 2 * padding));
+        int height = 2 * padding + step + look.headerGap() + (lines.size() + footer.size()) * step;
         int top = Math.max(look.screenMargin(), Math.round(guiHeight * (float) look.centerY() - height / 2f));
-        return new Panel(lines, (guiWidth - width) / 2, top, width, height);
+        return new Panel(lines, List.copyOf(footer), (guiWidth - width) / 2, top, width, height);
     }
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
@@ -108,13 +134,11 @@ public final class TransmissionHud {
         if (!TransmissionOverlay.typed()) {
             graphics.fill(lastX + 1, lastY, lastX + font.width("W"), lastY + font.lineHeight - 1, look.textColor());
         }
-        // The panel says, with the player's own bindings, how to dismiss it (#1949) and how to read it again (#1615).
-        String hint = Component.translatable(
-                        "deepcharter.transmission.log_hint",
-                        TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage(),
-                        TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
-                .getString();
-        CrtDraw.glowText(graphics, font, hint, x, bottom - padding - font.lineHeight, tuning.dimColor());
+        int footerY = bottom - padding - font.lineHeight - (panel.footer().size() - 1) * step;
+        for (String line : panel.footer()) {
+            CrtDraw.glowText(graphics, font, line, x, footerY, tuning.dimColor());
+            footerY += step;
+        }
 
         graphics.enableScissor(left, top, right, bottom);
         CrtDraw.scanlines(graphics, graphics.guiWidth(), graphics.guiHeight());

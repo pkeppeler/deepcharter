@@ -10,7 +10,8 @@ import net.minecraft.client.KeyMapping;
 /**
  * Dismisses what the charter put on screen (#1949): Z by default, from the world with no screen open, seated or on
  * foot. One press drops the transmission on screen with its sound, and the next one waiting starts; the comms log
- * keeps it. The same press clears any step or spec sheet slip on screen, which never shows beside a transmission.
+ * keeps it. The same press clears every Directive complete or New spec sheet popup on screen ({@link
+ * StepToast#dismissShown}): those held behind a transmission are not on screen yet and are left alone.
  */
 public final class TransmissionDismissKeys {
     public static final KeyMapping DISMISS = new KeyMapping(

@@ -11,7 +11,7 @@ public final class TransmissionEvents {
     /**
      * A transmission was sent to one online charter member. Fires once per member per transmission, in queue order, whether or not the
      * player's client can show it (a player without the mod gets the event and no packet). The queue has been emptied before it fires.
-     * A transmission filed straight into a joining member's log ({@link Transmissions#fileOnJoin}) is not sent and
+     * A transmission filed straight into a joining member's log ({@link Transmissions#onJoined}) is not sent and
      * fires nothing.
      */
     public static final Event<Delivered> DELIVERED =

@@ -43,7 +43,7 @@ public final class TransmissionOverlay {
     private static final String PARAGRAPH = "\n\n";
 
     /** One transmission being typed. */
-    private record Current(Transmission transmission, Typewriter header, Typewriter body) {}
+    private record Current(Transmission transmission, Typewriter header, Typewriter body, int filed) {}
 
     private static final Deque<TransmissionPayload> PENDING = new ArrayDeque<>();
     /** The transmissions already reported as dropped, so that one broken id logs once. */
@@ -183,6 +183,14 @@ public final class TransmissionOverlay {
         return Optional.ofNullable(current).map(Current::transmission);
     }
 
+    /**
+     * How many earlier transmissions went straight into the comms log ahead of the one on screen, for a member who
+     * joined later (#1954); 0 otherwise, and when nothing is on screen.
+     */
+    public static int filed() {
+        return current == null ? 0 : current.filed();
+    }
+
     /** The header typed so far, or empty when nothing is on screen. */
     public static String headerShown() {
         return current == null ? "" : current.header().visible();
@@ -240,7 +248,7 @@ public final class TransmissionOverlay {
         String header = header(transmission);
         String body = body(payload);
         Typewriter.LetterHook hook = (index, letter) -> letterTyped |= !Character.isWhitespace(letter);
-        return new Current(transmission, new Typewriter(header, hook), new Typewriter(body, hook));
+        return new Current(transmission, new Typewriter(header, hook), new Typewriter(body, hook), payload.filed());
     }
 
     private static String translate(String key) {

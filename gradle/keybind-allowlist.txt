@@ -13,5 +13,5 @@ key.deepcharter.scanner_view  opens the scan full screen from a seat, as Xaero's
 key.deepcharter.sonar_ping  the navigator pings the sonar on demand; vanilla has no sonar action and the clicks aboard belong to piloting
 key.deepcharter.sonar_mark  marks or clears the echo being looked at, beside the ping key; vanilla has no equivalent and the clicks aboard belong to piloting
 key.deepcharter.transmission_log  opens the comms log from the world, seated or on foot, to re-read a transmission; vanilla has no message-history key (chat scrolls away) and the log must not be a handbook page (SPEC section 5)
-key.deepcharter.transmission_dismiss  drops the transmission or slip on screen from the world, seated or on foot (#1949); vanilla has no dismiss key, Esc opens the pause menu, and every click is spent on digging, steering or drilling
+key.deepcharter.transmission_dismiss  drops the transmission or Directive popup on screen from the world, seated or on foot (#1949); vanilla has no dismiss key, Esc opens the pause menu, and every click is spent on digging, steering or drilling
 key.deepcharter.wreck_locator  folds the wreck locator panel beside the scanner to its title and opens it again (#1676); vanilla has no key for a HUD panel of a mod, and a click aboard steers or drills
