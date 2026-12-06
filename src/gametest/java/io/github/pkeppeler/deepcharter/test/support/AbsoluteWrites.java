@@ -61,10 +61,11 @@ public final class AbsoluteWrites {
 
     private record Spot(ServerLevel level, BlockPos pos) {
         /**
-         * The block now, or empty when its chunk is no longer loaded: read without loading it. By the time a test that
-         * succeeded is judged, its {@code finish} has released its forced chunks; the release takes effect when the
-         * chunk map next runs its updates, so the chunk is still here, but a read must never load one on the server
-         * thread, nor a write land in one that has gone.
+         * The block now, or empty when its chunk is no longer loaded: read without loading it, since a load on the
+         * server thread stalls every test. A test's forced chunks are released in its {@code finish}, which runs before
+         * the guard judges a test that succeeded; the release takes effect when the chunk map next runs its updates, so
+         * those chunks are still here. A chunk the test loaded only for a moment may have gone already; then the last
+         * state written there is what the chunk was saved with.
          */
         Optional<BlockState> state() {
             boolean loaded = level.getChunkSource()
@@ -92,6 +93,9 @@ public final class AbsoluteWrites {
         private final int maxY;
         private final int maxZ;
         private final Map<Spot, BlockState> before = new LinkedHashMap<>();
+        /** The last state the test wrote at each recorded block: what holds there once its chunk has unloaded. */
+        private final Map<Spot, BlockState> written = new HashMap<>();
+
         private TestSites.@Nullable Claims claims;
         private int unresolvedTick = -1;
         private boolean restore;
@@ -108,16 +112,32 @@ public final class AbsoluteWrites {
             maxZ = (int) Math.ceil(bounds.maxZ);
         }
 
-        /** Called for every write while the test ticks, so it allocates nothing for a write inside the structure. */
-        void record(ServerLevel level, BlockPos pos) {
-            if (info.isDone() || inOwnStructure(level, pos) || !TestSites.isShared(level)) {
+        /**
+         * Called for every write while the test ticks, so it allocates nothing for a write inside the structure. A block
+         * already recorded keeps its first state and takes the latest one written, also from a cleanup that runs once
+         * the test is done; a new one is recorded only while the test runs.
+         */
+        void record(ServerLevel level, BlockPos pos, BlockState state) {
+            if (inOwnStructure(level, pos) || !TestSites.isShared(level)) {
                 return;
             }
             Spot spot = new Spot(level, pos.immutable());
-            if (before.containsKey(spot) || claims().contain(pos)) {
+            if (before.containsKey(spot)) {
+                written.put(spot, state);
                 return;
             }
-            before.put(spot, level.getBlockState(pos));
+            if (info.isDone()) {
+                return;
+            }
+            BlockState now = level.getBlockState(pos);
+            // A repair re-syncs the look of every loaded terminal of its type, those in other tests' structures too
+            // (MoleSlotTest's repair, beside hangar tests that clear their own console when they end). Such a write
+            // changes nothing to judge, and recording it would blame the repairing test for the owner's own cleanup.
+            if (sameLook(now, state) || claims().contain(pos)) {
+                return;
+            }
+            before.put(spot, now);
+            written.put(spot, state);
         }
 
         private boolean inOwnStructure(ServerLevel level, BlockPos pos) {
@@ -149,12 +169,15 @@ public final class AbsoluteWrites {
         Optional<String> leaks() {
             List<String> changed = new ArrayList<>();
             for (Map.Entry<Spot, BlockState> entry : before.entrySet()) {
-                Optional<BlockState> now = entry.getKey().state();
-                if (now.isEmpty()) {
-                    changed.add("%s was %s and its chunk is no longer loaded, so it could not be checked"
-                            .formatted(entry.getKey(), entry.getValue()));
-                } else if (!sameLook(entry.getValue(), now.get())) {
-                    changed.add("%s was %s, now %s".formatted(entry.getKey(), entry.getValue(), now.get()));
+                Spot spot = entry.getKey();
+                Optional<BlockState> now = spot.state();
+                BlockState last = now.orElseGet(() -> written.getOrDefault(spot, entry.getValue()));
+                if (!sameLook(entry.getValue(), last)) {
+                    changed.add(
+                            now.isPresent()
+                                    ? "%s was %s, now %s".formatted(spot, entry.getValue(), last)
+                                    : "%s was %s, last set to %s, and its chunk has unloaded with it, so it cannot be put back here"
+                                            .formatted(spot, entry.getValue(), last));
                 }
             }
             if (changed.isEmpty()) {
@@ -243,11 +266,14 @@ public final class AbsoluteWrites {
         ticking = null;
     }
 
-    /** Records a write the ticking test makes to {@code pos}, before it lands; called by {@code LevelSetBlockMixin}. */
-    public static void beforeWrite(Level level, BlockPos pos) {
+    /**
+     * Records a write of {@code state} the ticking test makes to {@code pos}, before it lands; called by
+     * {@code LevelSetBlockMixin}.
+     */
+    public static void beforeWrite(Level level, BlockPos pos, BlockState state) {
         Watch watch = ticking;
         if (watch != null && level instanceof ServerLevel server) {
-            watch.record(server, pos);
+            watch.record(server, pos, state);
         }
     }
 

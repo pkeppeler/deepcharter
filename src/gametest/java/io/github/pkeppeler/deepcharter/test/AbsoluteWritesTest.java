@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -204,6 +205,44 @@ public class AbsoluteWritesTest {
                 helper,
                 !AbsoluteWrites.sameLook(Blocks.AIR.defaultBlockState(), Blocks.STONE.defaultBlockState()),
                 "stone where there was air counts as unchanged");
+        helper.succeed();
+    }
+
+    /**
+     * A repair re-syncs the look of every loaded terminal of its type, other tests' too: such a write is not recorded,
+     * so when the terminal's owner later clears it the writer is not blamed; a write that turns the terminal is
+     * recorded, and the same clearing is then named. The terminal is set and cleared straight on the chunk, as another
+     * test's own blocks are to this one: not through the level, so not as this test's writes. Caught: a guard that
+     * records a look-only write (MoleSlotTest's repair was blamed for hangar tests clearing their consoles) and one
+     * that skips every write to a terminal.
+     */
+    @GameTest
+    public void aWriteThatOnlyRelightsATerminalIsNotRecorded(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        GameTestInfo info = MockPlayers.testInfo(helper);
+        BlockPos past = past(helper);
+        // sync-load: the chunk beside the test's own structure, which the runner has loaded
+        LevelChunk chunk = level.getChunkAt(past);
+        BlockState before = level.getBlockState(past);
+        BlockState dark = TerminalTypes.FUEL_PUMP.block().defaultBlockState().setValue(TextureProperties.ACTIVE, false);
+        chunk.setBlockState(past, dark, 0);
+        level.setBlock(past, dark.setValue(TextureProperties.ACTIVE, true), Block.UPDATE_CLIENTS);
+        chunk.setBlockState(past, before, 0);
+        Optional<String> relit = AbsoluteWrites.leaks(info);
+        chunk.setBlockState(past, dark, 0);
+        level.setBlock(
+                past, dark.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST), Block.UPDATE_CLIENTS);
+        chunk.setBlockState(past, before, 0);
+        Optional<String> turned = AbsoluteWrites.leaks(info);
+        expect(helper, relit.isEmpty(), "relighting a terminal its owner then cleared was named: %s", relit);
+        expect(
+                helper,
+                turned.isPresent() && turned.get().contains(place(past)),
+                "turning a terminal its owner then cleared should be named at %s, got: %s",
+                place(past),
+                turned);
+        // The turned terminal stands recorded, and the world holds what it had: end the watch so it is not judged.
+        AbsoluteWrites.settle(info);
         helper.succeed();
     }
 

@@ -21,6 +21,6 @@ public abstract class LevelSetBlockMixin {
             at = @At("HEAD"))
     private void deepcharter$recordWrite(
             BlockPos pos, BlockState state, int flags, int updateLimit, CallbackInfoReturnable<Boolean> result) {
-        AbsoluteWrites.beforeWrite((Level) (Object) this, pos);
+        AbsoluteWrites.beforeWrite((Level) (Object) this, pos, state);
     }
 }

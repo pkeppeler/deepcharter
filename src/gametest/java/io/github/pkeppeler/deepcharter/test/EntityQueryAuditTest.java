@@ -16,7 +16,6 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
-import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -48,7 +47,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -301,7 +302,6 @@ public class EntityQueryAuditTest {
      */
     @GameTest(maxTicks = CYCLE_TICKS)
     public void handsGivenAtOneStatueLeaveThePairAtAnotherStanding(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
         ColonySite first = shifted(ColonySite.get(server), 40_000, 40_000);
@@ -314,7 +314,14 @@ public class EntityQueryAuditTest {
                 statue,
                 new UnloadedChunk.Stages(
                         () -> WorldData.with(server, ColonySite.TYPE, first, () -> FounderStatue.restoreHands(server)),
-                        () -> WorldData.with(server, ColonySite.TYPE, second, () -> FounderStatue.restoreHands(server)),
+                        () -> WorldData.with(server, ColonySite.TYPE, second, () -> {
+                            // The hands mark the second plinth with a block in a chunk loaded only for this tick: put
+                            // it back now, before the chunk unloads with it.
+                            BlockPos marker = FounderStatue.markerPos(server).orElseThrow();
+                            BlockState unmarked = level.getBlockState(marker);
+                            FounderStatue.restoreHands(server);
+                            level.setBlock(marker, unmarked, Block.UPDATE_CLIENTS);
+                        }),
                         entitiesLoaded(level, statue),
                         () -> "the first pair of hands",
                         () -> {
