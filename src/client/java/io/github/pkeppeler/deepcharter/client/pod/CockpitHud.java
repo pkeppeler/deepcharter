@@ -558,6 +558,7 @@ public final class CockpitHud {
     /**
      * The load gauge: the load as a share of the bar, which runs to {@code segments / loadLimit} of the climb limit, in the gauge's colour under the limit and the limit
      * colour at and over it, and the limit's mark, a line in the limit colour through the gap before segment {@code loadLimit} and a pixel past the bar each side.
+     * The brake limit's mark ({@link #brakeMark}) is a line the same height in the SINK warning colour.
      */
     private static void loadGauge(
             GuiGraphicsExtractor graphics,
@@ -580,6 +581,27 @@ public final class CockpitHud {
         int top = gauge.area().top(graphics.guiHeight());
         int mark = left + layout.loadLimit() * gauge.area().width() / gauge.segments() - 1;
         graphics.fill(mark, top - 1, mark + 1, top + gauge.area().height() + 1, look.lowColor());
+        int brake = brakeMark(gauge, layout, reading, left);
+        if (brake >= 0) {
+            graphics.fill(
+                    brake,
+                    top - 1,
+                    brake + 1,
+                    top + gauge.area().height() + 1,
+                    look.sink().warnColor());
+        }
+    }
+
+    /**
+     * The x of the brake limit's mark on the load gauge (#1971): where the brake limit falls on the bar, in the SINK
+     * readout's warning colour, since it is the load past which a fall lands hard. -1 when the limit is past the bar's
+     * end, or on the climb limit's own mark.
+     */
+    public static int brakeMark(Gauge gauge, Layout layout, CockpitReading reading, int left) {
+        int width = gauge.area().width();
+        int at = left + (int) Math.round(reading.brake() * layout.loadLimit() * width / gauge.segments()) - 1;
+        int climb = left + layout.loadLimit() * width / gauge.segments() - 1;
+        return at > climb && at < left + width ? at : -1;
     }
 
     /**

@@ -15,6 +15,15 @@ public final class PodMovement {
 
     public static void init() {}
 
+    /**
+     * The held rotor's upward acceleration with {@code lift} of the engine's power left: it scales with the lift, full
+     * thrust at a lift equal to the engine's power. The one rule for the rotor's push: {@link PodLoad}'s climb and
+     * brake limits are worked out from it.
+     */
+    public static double thrust(PodStats stats, float lift) {
+        return stats.enginePower() > 0f ? stats.thrustAcceleration() * lift / stats.enginePower() : 0.0;
+    }
+
     /** Called every pod tick, on the server only. */
     public static void tick(PodEntity pod, PodStats stats) {
         if (pod.cargoMass() < 0) {
@@ -41,16 +50,19 @@ public final class PodMovement {
         double vx = facing.x * throttle;
         double vz = facing.z * throttle;
 
-        float lift = PodLoad.of(pod, stats).lift();
+        PodLoad load = PodLoad.of(pod, stats);
+        float lift = load.lift();
         boolean thrusting = input.jump() && lift > 0f;
         double vy = pod.getDeltaMovement().y;
         if (thrusting) {
-            vy += stats.thrustAcceleration() * lift / stats.enginePower();
+            vy += thrust(stats, lift);
         }
         // No gravity drops only the gravity term: thrust, drag and the climb cap still apply.
         vy = Math.min(tuning.fall(vy, pod.gravityPull(tuning.gravity())), stats.maxClimbSpeed());
 
         pod.setFlying(thrusting);
+        // A held rotor that cannot climb still labours, with or without lift left, so the pilot sees it try (#1963).
+        pod.setStraining(input.jump() && load.cannotClimb());
         pod.setDeltaMovement(vx, vy, vz);
         // noPhysics makes Entity.move skip block collision; only this hook sets it on a pod.
         pod.noPhysics = PodEvents.ignoresBlockCollision(pod);

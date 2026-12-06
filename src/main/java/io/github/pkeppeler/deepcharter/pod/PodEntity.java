@@ -210,6 +210,15 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         entityData.set(PodData.FLYING, flying);
     }
 
+    /** Whether the pilot holds the rotor and the load keeps the pod from climbing ({@link PodData#STRAINING}). */
+    public boolean straining() {
+        return entityData.get(PodData.STRAINING);
+    }
+
+    public void setStraining(boolean straining) {
+        entityData.set(PodData.STRAINING, straining);
+    }
+
     public boolean drilling() {
         return entityData.get(PodData.DRILLING);
     }
@@ -255,6 +264,7 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         setStranded(required(input, STRANDED_KEY, Codec.BOOL));
         // Flying, drilling and the drill direction are transient: a loaded pod starts idle.
         setFlying(false);
+        setStraining(false);
         setDrilling(false);
         setDrillDirection(Direction.DOWN);
         cargo.load(input, this);

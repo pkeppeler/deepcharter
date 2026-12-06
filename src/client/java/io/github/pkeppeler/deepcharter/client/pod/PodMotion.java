@@ -13,6 +13,18 @@ public final class PodMotion {
     private static final float DRILL_SPIN_DEGREES = 40f;
     private static final float MOUNT_DEGREES = 8f;
     private static final float ROTOR_FLYING_DEGREES = 60f;
+    /**
+     * The rotor's mean speed while it strains under a load it cannot climb with (#1963), degrees per tick: half its
+     * flying speed, so a pilot holding jump sees it try and fail.
+     */
+    private static final float ROTOR_STRAIN_DEGREES = 30f;
+    /**
+     * How far a straining rotor's speed surges each side of its mean, degrees per tick: the engine labours rather than
+     * hums.
+     */
+    private static final float ROTOR_STRAIN_SURGE = 12f;
+    /** Ticks between two surges of a straining rotor. */
+    private static final float ROTOR_STRAIN_PERIOD = 12f;
     /** How fast the rotor's speed changes, degrees per tick, per tick. */
     private static final float ROTOR_SPIN_UP = 3f;
     /** How fast the rotor folds out or in, as a share of the whole fold per tick: half a second. */
@@ -97,14 +109,15 @@ public final class PodMotion {
         // while the drill bites.
         // A pod first seen takes the pose its state asks for, so one that is already in the air or on the ground is not
         // seen unfolding.
-        boolean rotorOutTarget = !drilling && (pod.flying() || !pod.onGround());
+        boolean straining = pod.straining() && !drilling;
+        boolean rotorOutTarget = !drilling && (pod.flying() || straining || !pod.onGround());
         rotorOut = firstFrame
                 ? (rotorOutTarget ? 1f : 0f)
                 : Mth.approach(rotorOut, rotorOutTarget ? 1f : 0f, FOLD_PER_TICK * step);
         rotorSpeed =
-                Mth.approach(rotorSpeed, pod.flying() && !drilling ? ROTOR_FLYING_DEGREES : 0f, ROTOR_SPIN_UP * step);
+                Mth.approach(rotorSpeed, rotorTarget(pod, drilling, straining, state.ageInTicks), ROTOR_SPIN_UP * step);
         // rotorSpeed is 0 while drilling and rotorOut scales it, so the rotor turns only with its blades out and the
-        // engine lifting.
+        // engine lifting or straining.
         rotorSpin = (rotorSpin + rotorSpeed * rotorOut * step) % 360f;
         if (powered) {
             fanSpin = (fanSpin + FAN_DEGREES * step) % 360f;
@@ -124,5 +137,19 @@ public final class PodMotion {
         state.flying = pod.flying();
         state.drilling = drilling;
         state.lit = powered;
+    }
+
+    /**
+     * The speed the rotor heads for: none while drilling; a surging half speed while it strains under a load it cannot
+     * climb with, which wins over flying, since a pod with some lift left still sinks; full speed while it flies.
+     */
+    private static float rotorTarget(PodEntity pod, boolean drilling, boolean straining, float age) {
+        if (drilling) {
+            return 0f;
+        }
+        if (straining) {
+            return ROTOR_STRAIN_DEGREES + ROTOR_STRAIN_SURGE * Mth.sin(age / ROTOR_STRAIN_PERIOD * Mth.TWO_PI);
+        }
+        return pod.flying() ? ROTOR_FLYING_DEGREES : 0f;
     }
 }

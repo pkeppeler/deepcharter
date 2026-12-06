@@ -67,6 +67,7 @@ deepcharter.pod.lining.stopped  2300 | 2300
 deepcharter.pod.overloaded  @key.keyboard.right.control | @key.keyboard.right.control
 deepcharter.pod.overloaded_load
 deepcharter.pod.overloaded_loose  @key.keyboard.right.control
+deepcharter.pod.no_brake  188 | 118
 deepcharter.pod.screen.refusal.gone
 deepcharter.pod.screen.refusal.not_yours
 deepcharter.pod.tug.no_drill
