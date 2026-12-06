@@ -343,8 +343,8 @@ public class PodCollisionTest {
     }
 
     /**
-     * A third crew pod that drops onto a towed pod is charged its own speed alone: the cable places the towed pod, so it
-     * has no velocity of its own (mechanics.md, Velocity, not distance). Both lose the hull for that speed, the tug
+     * A third crew pod that drops onto a towed pod is charged its own speed alone: the cable places the towed pod, so
+     * it has no velocity of its own (mechanics.md, Velocity, not distance). Both lose the hull for that speed, the tug
      * nothing, and the charter's report states that speed.
      */
     @GameTest(maxTicks = DROP_TICKS)
