@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -47,6 +48,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
@@ -61,6 +63,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.Music;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -121,11 +124,27 @@ public class SoundWiringClientTest implements FabricClientGameTest {
         Heard heard = new Heard();
         context.runOnClient(client -> client.getSoundManager().addListener(heard));
         try {
+            windOnWeather(context);
             podLoops(context, heard);
             terminalsAndUi(context, heard);
         } finally {
             context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
+    }
+
+    /**
+     * #1942: the surface's wind, a biome loop vanilla files under Ambient/Environment, reports the Weather slider instead, so turning
+     * Weather down quiets it; a layer's drone, another biome loop, stays on Ambient/Environment.
+     */
+    private static void windOnWeather(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            SoundSource wind =
+                    new BiomeAmbientSoundsHandler.LoopSoundInstance(DeepSound.AMBIENT_SURFACE_LOOP.event()).getSource();
+            SoundSource drone =
+                    new BiomeAmbientSoundsHandler.LoopSoundInstance(DeepSound.AMBIENT_LAYER_1_LOOP.event()).getSource();
+            require(wind == SoundSource.WEATHER, "the surface wind should be on the Weather slider, is on " + wind);
+            require(drone == SoundSource.AMBIENT, "a layer's drone should stay on Ambient/Environment, is on " + drone);
+        });
     }
 
     /** A mock pilot's pod: the real client hears its engine, rotor and drill, once each while the state lasts. */
