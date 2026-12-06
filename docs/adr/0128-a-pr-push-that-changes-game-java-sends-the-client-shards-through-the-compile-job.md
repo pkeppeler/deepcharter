@@ -29,7 +29,7 @@ Any Java change counts, ABI or not: telling them apart needs a compile, and a no
 
 A game-Java push's client run is now the changes job, the compile job and one wave of shards in a row: about 14 to 18 s, then 175 to 195 s, then 153 to 226 s (the changes, `client-compile` and shard jobs of runs 46429050265 and 46432228268), so 6 to 7 minutes to green, against about 4 minutes when the shards compiled from a warm cache. That breaks the 5-minute total-to-green rule ([ADR 0115](0115-no-ci-job-runs-longer-than-five-minutes.md)), and **the user accepted it as an exception on 2026-11-30** (PR #1800): a push that changes game Java may take 6 to 7 minutes to green, because the alternative was a red run on every ABI change and a `full-ci` relabel to get past it (about 17 minutes). Every job still fits its five minutes. #1801 wins about 45 s back by overlapping the shards' setup with the compile job (below). The exception the user accepted stays as accepted, 6 to 7 minutes; such a push now measures about 5 to 6.
 
-The server shards and `build-checks` in `ci.yml` still compile for themselves on a warm cache; their overhead has not run out of time yet. If it does, the same flag extends to them.
+The server shards and `build-checks` in `ci.yml` still compile for themselves on a warm cache; their overhead has not run out of time yet. If it does, the same flag extends to them. (It did: `build-checks` ran out of time on PR #2019, and [ADR 0176](0176-build-checks-runs-as-two-jobs-and-a-game-java-push-takes-the-compile-jobs-output.md) sends `ci.yml`'s jobs through its compile job on a game-Java push, by `game-java`.)
 
 ## Considered options
 

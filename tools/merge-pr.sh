@@ -38,7 +38,7 @@
 # a failure.
 # Refuses with [pr-tier] unless the head's CI ran the full suites: a PR push runs only the GameTest classes its change can affect, and a
 # batch PR (head ref batch/*) or a change that can reach every test runs them all (ADR 0116). --check takes either tier and prints which.
-# Refuses with [stale-base] unless the newest non-skipped build, tool-tests (and each build-shard, build-checks and
+# Refuses with [stale-base] unless the newest non-skipped build, tool-tests (and each build-shard, build-checks, build-health and
 # client-gametest-shard, when they ran) runs each recorded exactly the current origin/main as the main they merged (see the
 # check below; #979), or main differs from it only by a generated path (tools/lib/generated-paths.sh).
 # A failing-check refusal carries [client-only] when every check that is not passing is a failed, timed-out or cancelled
