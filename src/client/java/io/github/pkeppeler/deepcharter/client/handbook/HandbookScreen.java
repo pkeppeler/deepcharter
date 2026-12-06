@@ -42,14 +42,13 @@ import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Employee Handbook: a paper booklet, with a Handbook tab (cover, issue slip, Founder's letter, contents, the
- * chapters and the end page) and a Notes tab. All text is the vanilla italic font in coloured ink.
+ * The Employee Handbook: a paper booklet, with a Handbook tab (cover, issue slip, Founder's letter, contents, the chapters and the
+ * end page) and a Notes tab. All text is the vanilla italic font in coloured ink.
  *
- * <p>What each chapter shows is decided by {@link HandbookVisibility}, before the screen is made: this class only draws
- * the pages it is given. It reports a chapter the first time the player flips to it, if the chapter is fully visible
- * and not yet read, and the owner of the screen sends that to the server ({@link #open}). The Notes tab lists the Notes
- * the charter has found, unread ones marked; opening a Note shows its text and reports it the same way, once, if it is
- * not read yet.
+ * <p>What each chapter shows is decided by {@link HandbookVisibility}, before the screen is made: this class only draws the pages
+ * it is given. It reports a chapter the first time the player flips to it, if the chapter is fully visible and not yet read, and
+ * the owner of the screen sends that to the server ({@link #open}). The Notes tab lists the Notes the charter has found, unread ones
+ * marked; opening a Note shows its text and reports it the same way, once, if it is not read yet.
  */
 public final class HandbookScreen extends Screen {
     /** The Fuel Is Life page on the rescue tug, which quotes its price. */
@@ -167,10 +166,7 @@ public final class HandbookScreen extends Screen {
         this(pages, isRead, onViewed, notes, new HandbookMemory());
     }
 
-    /**
-     * As above, opening on the page {@code memory} holds, with the flowcharts as it holds them; the screen keeps it up
-     * to date.
-     */
+    /** As above, opening on the page {@code memory} holds, with the flowcharts as it holds them; the screen keeps it up to date. */
     public HandbookScreen(
             List<HandbookPage> pages,
             Predicate<Identifier> isRead,
@@ -214,10 +210,7 @@ public final class HandbookScreen extends Screen {
         this.notes = List.copyOf(notes);
     }
 
-    /**
-     * Opens the handbook with the chapters the server synced and the progress it last sent. Marks a viewed chapter read
-     * on the server.
-     */
+    /** Opens the handbook with the chapters the server synced and the progress it last sent. Marks a viewed chapter read on the server. */
     public static void open(Minecraft client) {
         open(client, null);
     }
@@ -243,8 +236,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Opens the handbook on {@code note}, because the player used its block in the world. The Note is listed even when
-     * the charter has not found it, so it can be read all the same.
+     * Opens the handbook on {@code note}, because the player used its block in the world. The Note is listed even when the charter has
+     * not found it, so it can be read all the same.
      */
     public static void openNoteFromWorld(Minecraft client, Identifier note) {
         if (client.player == null || client.getConnection() == null || !Notes.exists(note)) {
@@ -276,27 +269,23 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The lang key of the margin note of a chapter: {@code deepcharter.handbook.chapter.<namespace>.<path>.margin},
-     * with each
+     * The lang key of the margin note of a chapter: {@code deepcharter.handbook.chapter.<namespace>.<path>.margin}, with each
      * {@code /} of the path turned into a dot, so that two namespaces never share a note.
      */
     public static String marginKey(Identifier chapter) {
         return chapterKey(chapter) + ".margin";
     }
 
-    /**
-     * The lang key of page {@code part} (from 1) of the text of a chapter: the chapter's key, then
-     * {@code .text.<part>}.
-     */
+    /** The lang key of page {@code part} (from 1) of the text of a chapter: the chapter's key, then {@code .text.<part>}. */
     public static String textKey(Identifier chapter, int part) {
         return chapterKey(chapter) + ".text." + part;
     }
 
     /**
      * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the rescue tug's page
-     * gives the tug's price (#1627), so a retune cannot leave the page behind, the lava loop's page the lining key as
-     * bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page its
-     * burn and radius (#1614).
+     * gives the tug's price (#1627), so a retune cannot leave the page behind, the lava loop's page the lining key
+     * as bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page
+     * its burn and radius (#1614).
      */
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
@@ -412,10 +401,7 @@ public final class HandbookScreen extends Screen {
         return !isRead.test(note);
     }
 
-    /**
-     * Opens {@code note} on the Notes tab. Reports it as viewed the first time, if it is not read yet. An id the tab
-     * does not list is ignored.
-     */
+    /** Opens {@code note} on the Notes tab. Reports it as viewed the first time, if it is not read yet. An id the tab does not list is ignored. */
     public void openNote(Identifier note) {
         if (notes.stream().noneMatch(entry -> entry.id().equals(note))) {
             return;
@@ -436,8 +422,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The rows of the Notes list that fit on the sheet from the scroll position, top to bottom. Needs the screen to be
-     * initialised. The same boxes are drawn and are the click targets.
+     * The rows of the Notes list that fit on the sheet from the scroll position, top to bottom. Needs the screen to be initialised.
+     * The same boxes are drawn and are the click targets.
      */
     public List<NoteRow> noteRows() {
         List<NoteRow> rows = new ArrayList<>();
@@ -542,9 +528,9 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The tabs down the right edge of the sheet, stepped as far as the sheet is tall: the intro's first, then one for
-     * each chapter, then the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's
-     * opens its map, the last opens the pencil sheet. A tab is at index {@link #section} of the list.
+     * The tabs down the right edge of the sheet, stepped as far as the sheet is tall: the intro's first, then one for each chapter, then
+     * the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's opens its map, the last opens the
+     * pencil sheet. A tab is at index {@link #section} of the list.
      */
     private List<PaperButton> chapterTabs() {
         QuestMapTuning q = QuestMapTuning.current();
@@ -586,9 +572,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The section of the book the open page belongs to, whose tab reads as selected: 0 for the intro (cover, slip,
-     * letter and contents), a chapter's number for its text and map, the pencil sheet's own tab after the chapters, or
-     * -1 for the end pages and the Notes tab, which have no tab.
+     * The section of the book the open page belongs to, whose tab reads as selected: 0 for the intro (cover, slip, letter and
+     * contents), a chapter's number for its text and map, the pencil sheet's own tab after the chapters, or -1 for the end pages and the Notes tab, which have no tab.
      */
     public int section() {
         if (notesTab) {
@@ -604,10 +589,7 @@ public final class HandbookScreen extends Screen {
         return page < firstChapterPage ? 0 : -1;
     }
 
-    /**
-     * The next button turns a page of the handbook, or a sheet of an open Note, and from the last sheet of a Note goes
-     * back to its first.
-     */
+    /** The next button turns a page of the handbook, or a sheet of an open Note, and from the last sheet of a Note goes back to its first. */
     private void pressNext() {
         if (notesTab) {
             turnNote((notePage + 1)
@@ -623,10 +605,7 @@ public final class HandbookScreen extends Screen {
         return openNote == null ? 0 : notePages(note(openNote));
     }
 
-    /**
-     * Turns the open Note to sheet {@code sheet}, from 0, stopping at its first and last sheet. Does nothing while no
-     * Note is open.
-     */
+    /** Turns the open Note to sheet {@code sheet}, from 0, stopping at its first and last sheet. Does nothing while no Note is open. */
     public void turnNote(int sheet) {
         if (openNote == null) {
             return;
@@ -917,8 +896,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The entries of one contents page, top to bottom, every one on one line. Needs the screen to be initialised. The
-     * same boxes are drawn and are the click targets.
+     * The entries of one contents page, top to bottom, every one on one line. Needs the screen to be initialised. The same boxes
+     * are drawn and are the click targets.
      */
     public List<ContentsEntry> contentsEntries(HandbookPage.Contents contents) {
         List<ContentsEntry> entries = new ArrayList<>();
@@ -1141,10 +1120,7 @@ public final class HandbookScreen extends Screen {
         }
     }
 
-    /**
-     * The map's mouse-facing geometry: the heading it hangs under, the view the flowchart is clipped to, and the corner
-     * it grows from.
-     */
+    /** The map's mouse-facing geometry: the heading it hangs under, the view the flowchart is clipped to, and the corner it grows from. */
     private record MapFrame(int headingBottom, QuestMap.Rect clip, int originX, int originY) {}
 
     private int mapWidth() {
@@ -1386,10 +1362,7 @@ public final class HandbookScreen extends Screen {
         }
     }
 
-    /**
-     * The pencil sheet: its heading and rule, then a row for each path on it. The page is fixed: nothing on it drags or
-     * zooms.
-     */
+    /** The pencil sheet: its heading and rule, then a row for each path on it. The page is fixed: nothing on it drags or zooms. */
     private void drawPencil(GuiGraphicsExtractor graphics, HandbookPage.Pencil pencil) {
         int y = PaperDraw.wrapped(
                 graphics,
@@ -1614,10 +1587,7 @@ public final class HandbookScreen extends Screen {
         return noteStarts(note).size();
     }
 
-    /**
-     * A previous miner's note in pencil, in the margin column, if the sheet has one and the language file has a note
-     * for it.
-     */
+    /** A previous miner's note in pencil, in the margin column, if the sheet has one and the language file has a note for it. */
     private void margin(GuiGraphicsExtractor graphics, String key, int y) {
         if (marginWidth <= 0 || !Language.getInstance().has(key)) {
             return;

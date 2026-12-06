@@ -25,13 +25,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Sends a {@link Tally} to a pod that holds ore, or a person who carries it, in layer 1 or 2 near the Conduit's casing
- * (#917). Every {@link TallyTuning#checkIntervalTicks} each such mark within {@link TallyTuning#casingRangeBlocks} of
- * the casing's axis rolls once; a mark that already has a Tally near it rolls nothing. A Tally appears in dark open air
- * near its mark, clear of every player. Nothing is saved.
+ * Sends a {@link Tally} to a pod that holds ore, or a person who carries it, in layer 1 or 2 near the Conduit's casing (#917). Every
+ * {@link TallyTuning#checkIntervalTicks} each such mark within {@link TallyTuning#casingRangeBlocks} of the casing's axis rolls once; a mark
+ * that already has a Tally near it rolls nothing. A Tally appears in dark open air near its mark, clear of every player. Nothing is saved.
  *
- * <p>The casing is solid rock, so the Tally is met where the casing is, not made of it: it comes along the bore the pod
- * made, and never breaks a block (ADR 0072, Moloch's family takes and never breaks).
+ * <p>The casing is solid rock, so the Tally is met where the casing is, not made of it: it comes along the bore the pod made, and never
+ * breaks a block (ADR 0072, Moloch's family takes and never breaks).
  */
 public final class Tallies {
     /** Tries at finding a dark, open place for a Tally round its mark before the check passes. */
@@ -47,10 +46,7 @@ public final class Tallies {
         ServerTickEvents.END_LEVEL_TICK.register(Tallies::tick);
     }
 
-    /**
-     * The layer (1 or 2) a Tally may come in at {@code y} in {@code level}, or empty: the surface, unbuilt depth and
-     * every other level have none.
-     */
+    /** The layer (1 or 2) a Tally may come in at {@code y} in {@code level}, or empty: the surface, unbuilt depth and every other level have none. */
     private static Optional<Integer> layerAt(ServerLevel level, int y) {
         return LamplessFigures.bandAt(level, y)
                 .filter(Band::isLayer)
@@ -95,10 +91,7 @@ public final class Tallies {
         }
     }
 
-    /**
-     * What a person draws a Tally as: their pod when they ride one that draws, else themselves when they carry ore,
-     * else nothing.
-     */
+    /** What a person draws a Tally as: their pod when they ride one that draws, else themselves when they carry ore, else nothing. */
     private static @Nullable Entity markOf(Player person) {
         if (person.getVehicle() instanceof PodEntity pod) {
             return Tally.draws(pod) ? pod : null;

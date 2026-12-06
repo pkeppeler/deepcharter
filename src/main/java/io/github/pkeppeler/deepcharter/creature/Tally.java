@@ -36,13 +36,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A Tally (#917, CREATURES.md): a brass Company counting drone that rides the Conduit's casing and clicks over ore.
- * Moloch's family: it takes and never breaks, never hurts a person or a hull, and never touches a block. A Tally that
- * finds a pod holding ore, or a person carrying some, trails it; one that has trailed it for
- * {@link TallyTuning#trailTicks} (about 30 s) clamps to the cargo hatch, or to the person's pack, and after a short
- * hold takes one ore, the cheapest it finds, as a "quality sample" and flies off. The pod's cutter bites it on the
- * hatch while the pod drills; on foot, one blow breaks it, and a light in hand ({@link HandLights}) keeps one off. It
- * drops nothing. Not saved: a Tally whose chunk unloads is gone.
+ * A Tally (#917, CREATURES.md): a brass Company counting drone that rides the Conduit's casing and clicks over ore. Moloch's family: it takes
+ * and never breaks, never hurts a person or a hull, and never touches a block. A Tally that finds a pod holding ore, or a person carrying
+ * some, trails it; one that has trailed it for {@link TallyTuning#trailTicks} (about 30 s) clamps to the cargo hatch, or to the person's pack,
+ * and after a short hold takes one ore, the cheapest it finds, as a "quality sample" and flies off. The pod's cutter bites it on the hatch while the pod drills; on
+ * foot, one blow breaks it, and a light in hand ({@link HandLights}) keeps one off. It drops nothing. Not saved: a
+ * Tally whose chunk unloads is gone.
  */
 public final class Tally extends PathfinderMob {
     /** Whether the Tally holds a hatch or a pack. Synced, for the client's pose. */
@@ -121,10 +120,10 @@ public final class Tally extends PathfinderMob {
     }
 
     /**
-     * Whether a pod draws a Tally: a survival pilot aboard, power, no lights, and ore in the bay. A parked pod is left
-     * alone, and so is a wreck, a lit pod, a pod flown by a creative player and a pod whose bay holds nothing to
-     * sample. A pod within the reach of a burning flare ({@link DrawSources}) counts as lit, though it frees no Tally
-     * already clamped; one in a light tower's light ({@link TowerLight}) draws none, and a Tally there lets go.
+     * Whether a pod draws a Tally: a survival pilot aboard, power, no lights, and ore in the bay. A parked pod is left alone, and so is a wreck, a lit
+     * pod, a pod flown by a creative player and a pod whose bay holds nothing to sample. A pod within the reach of a burning flare
+     * ({@link DrawSources}) counts as lit, though it frees no Tally already clamped; one in a light tower's light
+     * ({@link TowerLight}) draws none, and a Tally there lets go.
      */
     public static boolean draws(PodEntity pod) {
         return pod.getFirstPassenger() instanceof Player pilot
@@ -222,10 +221,7 @@ public final class Tally extends PathfinderMob {
         }
     }
 
-    /**
-     * Follows its mark at a few blocks; clamps on once it has trailed it long enough, forgets it when it is lost for
-     * long.
-     */
+    /** Follows its mark at a few blocks; clamps on once it has trailed it long enough, forgets it when it is lost for long. */
     private void trail() {
         TallyTuning tuning = TallyTuning.DEFAULT;
         Entity followed = mark;
@@ -280,10 +276,7 @@ public final class Tally extends PathfinderMob {
                                 : "creature.deepcharter.tally_clamp_foot"));
     }
 
-    /**
-     * Holds the hatch or the pack. The cutter bites it while its pod drills; at the end of the hold it takes its
-     * sample.
-     */
+    /** Holds the hatch or the pack. The cutter bites it while its pod drills; at the end of the hold it takes its sample. */
     private void clamp() {
         TallyTuning tuning = TallyTuning.DEFAULT;
         Entity held = mark;
@@ -306,10 +299,7 @@ public final class Tally extends PathfinderMob {
         }
     }
 
-    /**
-     * The pod's cutter bites the Tally on its hatch: the first bite as the drill starts, then one each
-     * {@code biteTicks}.
-     */
+    /** The pod's cutter bites the Tally on its hatch: the first bite as the drill starts, then one each {@code biteTicks}. */
     private void cut(PodEntity pod, TallyTuning tuning) {
         if (biteIn-- > 0) {
             return;
@@ -356,10 +346,7 @@ public final class Tally extends PathfinderMob {
         setYBodyRot(yaw);
     }
 
-    /**
-     * Takes one ore, the cheapest in the bay or the pack, tells the owner, and flies off. Takes nothing from an empty
-     * bay.
-     */
+    /** Takes one ore, the cheapest in the bay or the pack, tells the owner, and flies off. Takes nothing from an empty bay. */
     private void sample(Entity held) {
         Component name = held instanceof PodEntity pod ? takeFromBay(pod) : takeFromPack((Player) held);
         if (name != null) {
@@ -372,10 +359,7 @@ public final class Tally extends PathfinderMob {
         leaving = 0;
     }
 
-    /**
-     * The cheapest ore in the bay, the oldest of equals: a sample is a pinch, and the Company counts, it does not pick
-     * the best.
-     */
+    /** The cheapest ore in the bay, the oldest of equals: a sample is a pinch, and the Company counts, it does not pick the best. */
     private static @Nullable Component takeFromBay(PodEntity pod) {
         PodCargo cargo = pod.cargo();
         if (!cargo.isReadable() || cargo.entries().isEmpty()) {
