@@ -1874,6 +1874,47 @@ On paper the yard alone holds about 1.2 times the six players' need. In play it 
 
 **Open questions.** Should the lot's crates be marked as the player's for a while? Today they are shared stock like the rest of the yard, as the co-op rule asks.
 
+## Metal from the dig (#1959, A)
+
+**Problem.** The host asked, in chat on the friends' server, to mine iron and copper underground and smelt them. All metal came from the surface: the yard's crates, a player's lot ([#1945](#salvage-lots-1945-a)) and the press ([#470](#renewable-salvage-470-a)), and in a multi-charter session iron and copper were the bottleneck for tools, terminal parts and Mole parts. Layer 1's ores are sale ores and do not smelt.
+
+**Pick: buried scrap.** A block in layer 1's rock, the first claims' rusted junk: a bent strap, a nut and a curl of copper wire in the host rock. It breaks, by hand or by the pod's drill, to one or two of the yard's own scrap iron (3 in 5) or scrap copper (2 in 5), which the furnace melts as before. It thins with depth, since the old claims worked the top of the Claim: the Topsoil Claims 2.5% of the rock, the Stone Benches 1.6%, the Deep Claim 0.8%, from the zone fill's ore list (so a block it takes rolls no hazard). The drill keeps it in the hold, stacked by kind as a pack stacks a pickup (`PodCargo.tryAddSalvage`), so a run's scrap takes at most a slot of each kind, not one a scrap as ore does; a full hold loses it as it loses ore. It sells for nothing, has no weight, and the scanner draws it as the rock it sits in. The pilot's first scrap into the hold says once, in chat, what it is and to smelt it at the colony.
+
+**Alternatives.**
+
+| | What | Why not |
+|---|---|---|
+| A. A cheap metal ore that smelts to an ingot | A new `OreType` worth a few dollars | A new ore is a new rung of the price ladder, a scanner colour, a market row and a sale the economy tests price; a smeltable ore beside sale ores muddies "ore is the dig's, metal is the yard's" (#1445). |
+| B. Make Ironium and Bronzium smelt | Their items smelt to iron and copper | The issue keeps them as sale ores; every ore smelted is money not earned, so the economy's prices would read against metal. |
+| C. Buried scrap (the pick) | A junk block that drops the yard's scrap | One item chain, one furnace rule, one loot table; no money moves. Lore fits the claims (the Buried Tools find is the same ground). |
+
+**Measured and modelled** (`DigMetalTest`; a run is `EarlyRunModel`'s pricing run of a stock Mole, a seventh of the old tank, so the rows are modelled from its slabs, the Mole's 4 cells a slab and its 0.7 yield; the block's chance is the fill's, which `OrePlacementTest` counts in the campaign world (measured, 5 sigma); a block's and a crate's contents are from the real loot tables over 4,000 seeds (measured)):
+
+| | Iron | Copper | By |
+|---|---|---|---|
+| A block of buried scrap | 0.90 | 0.60 | measured |
+| A yard crate | 1.00 | 1.00 | measured |
+| A stock run in the Topsoil Claims (16 slabs, 1.1 blocks of scrap) | 1.01 | 0.67 | modelled |
+| A stock run in the Stone Benches (9 slabs) | 0.36 | 0.24 | modelled |
+| A stock run in the Deep Claim (4 slabs) | 0.08 | 0.05 | modelled |
+| The press, a hopper run of the Topsoil Claims (1.75 crates) | 1.75 | 1.75 | modelled (#470) |
+| A Mole's 14 iron by the dig alone | 14 runs | | modelled |
+| A tow cable's 6 iron by the dig alone | 6 runs | | modelled |
+
+In the campaign world (`OrePlacementTest`, 36 chunks a zone, measured): 8,810 of 352,998 rock blocks of the Topsoil Claims are buried scrap (2.50%), 8,947 of 553,639 of the Stone Benches (1.62%), 4,102 of 521,132 of the Deep Claim (0.79%), and none below layer 1.
+
+A real trip that fills the stock hold of 7 is about three pricing runs, so about three scrap iron and two copper. The deeper zones give less a run because a stock pod's run there is short, and the junk is thinner.
+
+**Neither pointless crates nor a flood.** The dig gives no wood, cloth or redstone, and needs a pod, which needs the yard: a charter's first Mole and its four terminals still come from crates (a group of six needs about 144 crates of the yard's 170 and the lots' 144, [#1945](#salvage-lots-1945-a); four charters of one player each need about 27 + 4 x 18 = 101 crates, the terminals once and a Mole and a scanner each, of the yard's 170 and the lots' 96). From the first pod on, the dig adds a crate's metal a short run, under the press's 1.75 crates, so the hopper keeps its reason; a pod with both gets both. A Mole's iron by the dig alone takes 14 runs, so the yard's first hour is unchanged. `DigMetalTest` asserts each bound.
+
+**The ladder.** By hand: pick buried scrap off a cave wall in the Topsoil Claims, where a pick is fast. The pod: the drill takes it as it bores, at no cost but a hold slot or two. Mastery: none needed; the press stays the bigger renewable source.
+
+**Trade-offs.** A slot or two of the hold that ore could take on a full run; the scrap rides to the colony and is taken out by hand from the pod screen. No default is harder than on main: nothing a player had before costs more.
+
+**Knobs.** The chance in `feature/fill_topsoil_claims.json`, `fill_stone_benches.json` and `fill_deep_claim.json`; the drop in `loot_table/blocks/buried_scrap.json` (one or two, iron 3 to copper 2); the look in `tools/textures` (`scrap` shape, `buried_scrap_look`, `buried_scrap_wire`).
+
+**Open questions.** Should the scanner show buried scrap, say from tier 2, so a pilot can steer for it? Today it reads as rock, which keeps the scanner about money. Should the hold's scrap come out at the ore processor with the sale, rather than by hand?
+
 ## The crafted scanner (#483, A)
 
 **Problem.** Until now the scanner was a $200 purchase at the upgrade terminal with no free tier: a Mole showed no scanner until its charter had earned two layer 1 runs blind. The user decided on 2026-10-11 (M2 demo, #200) that the first scanner is a crafted item, like the first-tier pieces of the first mining pod, and every tier after it is a purchase, so that mining by hand, which is too slow by then, pushes the player into the pod and its economy.

@@ -250,7 +250,8 @@ class TexturePacksTest(unittest.TestCase):
 
     def test_a_find_never_looks_like_an_ore_of_its_layer(self):
         """#1883 review: the mean colour of a find block's flecks is MIN_FIND_ORE_DELTA_E or more from that of every ore a zone
-        fill of the find's layer places, so a find in the wall is not taken for ore. The layer is the one whose fills place it."""
+        fill of the find's layer places, so a find in the wall is not taken for ore. The layer is the one whose fills place it. Buried
+        scrap (#1959), which sells for nothing, is held to the same, so it is not taken for a sale ore either."""
         shipped = texgen.shipped()
         body = json.loads(texgen.OVERLAYS.read_text())
 
@@ -270,8 +271,8 @@ class TexturePacksTest(unittest.TestCase):
             fill = json.loads(path.read_text())
             placed_by_layer.setdefault(fill["layer"], set()).update(
                 entry["block"].removeprefix("deepcharter:") for entry in fill["ores"])
-        finds = [block for block in body["blocks"] if block.endswith("_find")]
-        self.assertEqual(len(finds), 3)
+        finds = [block for block in body["blocks"] if not block.endswith("_ore")]
+        self.assertEqual(len(finds), 4)
         for find in finds:
             layers = [layer for layer, placed in placed_by_layer.items() if find in placed]
             self.assertEqual(len(layers), 1, f"{find} places in layers {layers}")
@@ -286,8 +287,8 @@ class TexturePacksTest(unittest.TestCase):
         the block's edge. So an edge pixel is clear, or one of the shades of the ore ramps its recipe draws with: a vein or a seam
         running out to the edge."""
         shipped = texgen.shipped()
-        # The find blocks (#1659) are overlays too, and keep the same edge.
-        targets = [("the mod", shipped, [key for key in shipped.keys if re.search(r"_(ore|find)_overlay_", key)])]
+        # The find blocks (#1659) and buried scrap (#1959) are overlays too, and keep the same edge.
+        targets = [("the mod", shipped, [key for key in shipped.keys if re.search(r"_(ore|find|scrap)_overlay_", key)])]
         for name, entry in sorted(texgen.variants().items()):
             if "overlays" in entry:
                 targets.append((name, texgen.variant(name), None))
@@ -307,7 +308,7 @@ class TexturePacksTest(unittest.TestCase):
         """No glow recipe, no emissive or light property in an ore's models or blockstates, and only clear or opaque pixels: 26.3 puts
         a face in the cutout layer from its sprite's transparency, so a half-clear pixel would make the overlay translucent."""
         shipped = texgen.shipped()
-        keys = [key for key in shipped.keys if re.search(r"_(ore|find)_overlay_", key)]
+        keys = [key for key in shipped.keys if re.search(r"_(ore|find|scrap)_overlay_", key)]
         self.assertTrue(keys)
         for key in keys:
             with self.subTest(texture=key):
@@ -324,9 +325,9 @@ class TexturePacksTest(unittest.TestCase):
             return []
 
         assets = MOD_ASSETS / "deepcharter"
-        files = [assets / "models/block/ore_overlay.json", *ore_models(MOD_ASSETS), *sorted(assets.glob("blockstates/*ium_ore.json")),
-                 *sorted(assets.glob("blockstates/*_find.json"))]
         body = json.loads(texgen.OVERLAYS.read_text())
+        files = [assets / "models/block/ore_overlay.json", *ore_models(MOD_ASSETS),
+                 *(assets / f"blockstates/{block}.json" for block in body["blocks"])]
         self.assertEqual(1 + len(body["blocks"]) * len(body["hosts"]) * body["variants"] + len(body["blocks"]), len(files))
         for path in files:
             with self.subTest(file=path.name):

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
@@ -272,6 +273,47 @@ final class TextureTestWorld {
             view(FindBlocks.layerOf(kind), find.add(0, 0, -2.4), find, 40);
             still(variant + "-find-" + kind.name().toLowerCase(Locale.ROOT));
         }
+    }
+
+    /** The zones of layer 1 the buried scrap walls stand in (#1959): its top, where the junk is thickest, and its middle. */
+    private static final List<Integer> SCRAP_ZONE_SIXTHS = List.of(5, 3);
+
+    /**
+     * #1959: for each of {@link #SCRAP_ZONE_SIXTHS}, a sealed room in layer 1 whose south wall holds Ironium and
+     * Bronzium, with buried scrap between them when {@code withScrap} and plain rock when not, lit two blocks out: the
+     * close-up a player has of the junk beside the two ores it must not be taken for.
+     */
+    void buildScrapWalls(boolean withScrap) {
+        serverDo(server -> {
+            ServerLevel level = TestLayers.level(server, 1);
+            LayerChain.Band band = TestLayers.band(server, 1);
+            for (int i = 0; i < SCRAP_ZONE_SIXTHS.size(); i++) {
+                BlockPos room = scrapRoom(band, i);
+                Map<BlockPos, Block> blocks = new HashMap<>();
+                blocks.put(new BlockPos(1, 2, 0), OreBlocks.of(OreType.IRONIUM));
+                blocks.put(new BlockPos(-1, 2, 0), OreBlocks.of(OreType.BRONZIUM));
+                if (withScrap) {
+                    blocks.put(new BlockPos(0, 2, 0), BuriedScrap.BLOCK);
+                }
+                buildWall(level, room, 3, blocks);
+                level.setBlock(room.offset(0, 2, WALL - 2), lamp(LAMP), Block.UPDATE_ALL);
+            }
+        });
+    }
+
+    /** Each buried scrap wall close up, named {@code <variant>-scrap-<sixth>}. */
+    void scrapWalls(String variant) {
+        for (int i = 0; i < SCRAP_ZONE_SIXTHS.size(); i++) {
+            int index = i;
+            BlockPos room = serverGet(server -> scrapRoom(TestLayers.band(server, 1), index));
+            Vec3 middle = Vec3.atBottomCenterOf(room).add(0, 2.5, WALL);
+            view(1, middle.add(0, 0, -2.4), middle, 40);
+            still(variant + "-scrap-" + SCRAP_ZONE_SIXTHS.get(i));
+        }
+    }
+
+    private static BlockPos scrapRoom(LayerChain.Band band, int index) {
+        return new BlockPos(2600, band.minY() + band.height() * SCRAP_ZONE_SIXTHS.get(index) / 6, 2720 + 30 * index);
     }
 
     /**
