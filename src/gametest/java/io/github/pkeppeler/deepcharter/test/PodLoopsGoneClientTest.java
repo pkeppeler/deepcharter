@@ -40,34 +40,22 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for #1941, on a dedicated server with a second player, as the playtest was: no pod loop plays on
- * after its pod leaves the client's world, whether it docks, is discarded or is unloaded, and nothing of a pod far away
- * is heard in its place.
- *
- * <p>The playtester docked the rescue tug and heard an engine play on after the tug had gone. The tug's own loops
- * stopped; what played on was another pod's. The pod loops then shipped as stereo files, and OpenAL fades mono sources
- * only, so every piloted pod in tracking range was heard at full volume (#1946, fixed by #1953). While the pilot flew
- * the tug its own cab loop covered the far one; once it docked, the far one was what was left. So the docking leg has
- * a pod piloted by the mock {@link #FAR} blocks away, and judges every pod loop still playing: one at the ears, one
- * from a stereo file or one within its range is heard where the player stands. With the stereo loops from before #1953
- * that check fails on the far pod's loop.
+ * Client GameTest for #1941, on a dedicated server: no pod loop plays on after its pod docks, is discarded or is
+ * unloaded, and after docking no pod loop is heard where the player stands. A far pod's loop counts as heard when its
+ * file is stereo, since OpenAL fades only mono sources with distance (#1946).
  */
 public class PodLoopsGoneClientTest implements FabricClientGameTest {
     /** Blocks over the bay's floor the tug starts at: out of the bay, so the hangar marks it launched. */
     private static final int OVER_THE_BAY = 6;
-    /**
-     * Blocks east of the bay the mock's pod stands: three times a mono loop's range, and inside the test client's
-     * render distance of 5 chunks, which bounds what the server sends it.
-     */
+    /** Blocks east of the bay the mock's pod stands: inside the test client's 5-chunk render distance. */
     private static final int FAR = 48;
     /** Blocks east the player goes to leave the mock's pod out of its world: past the server's view distance. */
     private static final int AWAY = 3000;
     /** Blocks over the ground the mock waits while its chunk loads: nothing there to land on. */
     private static final int MOCK_WAITS_OVER = 64;
     /**
-     * Client ticks after a pod left the client's world by which the sound engine must have let go of every loop of
-     * it: vanilla's {@code SoundEngine.MIN_SOURCE_LIFETIME} (20) holds a loop that started just before on its channel,
-     * stopped, until that many ticks after its start, and a stopped loop's channel is freed over the next sound ticks.
+     * Client ticks after a pod left by which the engine has let go of its loops: vanilla's {@code
+     * SoundEngine.MIN_SOURCE_LIFETIME} (20) keeps a stopped loop active until 20 ticks after it started.
      */
     private static final int STOP_TICKS = 30;
     /** Blocks a positional loop may be from its pod: it takes the pod's position each tick. */
