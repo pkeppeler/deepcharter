@@ -3476,7 +3476,7 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Trade-offs.** Money and a trip; it reaches only the bores already dug, and only as deep as its tank; the pilot's pack is lost if the tug is.
 
-**Docking is told (#1941, A).** A pilot who stopped by the hangar and saw the tug vanish took docking for a fault. A launched tug that comes into the bay now tells its pilot on that tick, with an action-bar line and a chime, and docks only once it rests on the floor and `dockSettleTicks` (two seconds) have passed since it came in. The line always comes before the dock, by at least that margin, so no tug is used up unannounced; a pilot who did not mean to dock lifts off or drives out in that time.
+**Docking is told (#1941, A).** A pilot who stopped by the hangar and saw the tug vanish took docking for a fault. Each player aboard a launched tug in the bay is now told, with an action-bar line that gives the wait and the way out and a chime, on the tick it comes in or the tick they board it there. It docks only once it rests on the floor and `dockSettleTicks` (two seconds, whole seconds since the line says it) have passed since a player aboard was last told. A tug in the bay with nobody aboard waits for a player, so no one boards a tug that docks under them unwarned. A pilot who did not mean to dock lifts off or drives out in that time; leaving the bay starts the wait again on return.
 
 **Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
 
