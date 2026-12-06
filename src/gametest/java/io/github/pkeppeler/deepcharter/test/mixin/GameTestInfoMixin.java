@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.mixin;
 
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -9,9 +10,13 @@ import io.github.pkeppeler.deepcharter.test.support.SlowTests;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import java.util.Collection;
+import java.util.Optional;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,14 +43,43 @@ public abstract class GameTestInfoMixin implements PendingWork {
     @Unique
     private long deepcharter$tickStartNanos;
 
+    @Shadow
+    public abstract void fail(GameTestException error);
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void deepcharter$startTick(GameTestRunner runner, CallbackInfo ci) {
         deepcharter$tickStartNanos = System.nanoTime();
+        AbsoluteWrites.enter((GameTestInfo) (Object) this);
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void deepcharter$reportSlowTick(GameTestRunner runner, CallbackInfo ci) {
+        AbsoluteWrites.exit();
         SlowTests.tick((GameTestInfo) (Object) this, System.nanoTime() - deepcharter$tickStartNanos);
+    }
+
+    /**
+     * A test that would succeed with a block left changed outside its structure fails instead ({@link
+     * AbsoluteWrites}). Its cleanups run first, which {@code finish} would run next anyway, so a block a cleanup puts
+     * back counts as put back; a failure is reported on the test's next tick, as the runner reports every one.
+     */
+    @Inject(method = "succeed", at = @At("HEAD"), cancellable = true)
+    private void deepcharter$failOnLeftBlocks(CallbackInfo ci) {
+        GameTestInfo info = (GameTestInfo) (Object) this;
+        if (info.getError() != null || info.isDone()) {
+            return;
+        }
+        TestCleanups.run(info.getStructureBounds());
+        Optional<String> leaks = AbsoluteWrites.leaks(info);
+        if (leaks.isPresent()) {
+            ci.cancel();
+            fail(new GameTestAssertException(Component.literal(leaks.get()), info.getTick()));
+        }
+    }
+
+    @Inject(method = "finish", at = @At("TAIL"))
+    private void deepcharter$finishWrites(CallbackInfo ci) {
+        AbsoluteWrites.finish((GameTestInfo) (Object) this);
     }
 
     @Inject(method = "finish", at = @At("TAIL"))

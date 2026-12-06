@@ -213,6 +213,39 @@ public final class TestSites {
         return EXEMPT.contains(owner) ? Optional.empty() : Optional.of(owner);
     }
 
+    /**
+     * The test class on the calling stack, or the one whose {@link #attributed} callback is running; empty when
+     * neither. Walks the stack, so call it once per test, not per block.
+     */
+    public static Optional<String> callingOwner() {
+        return ownerOf(stack()).or(() -> Optional.ofNullable(SCOPED.get()));
+    }
+
+    /** Answers whether a block's column is in one owner's claims: {@link #claimsOf}. */
+    @FunctionalInterface
+    public interface Claims {
+        boolean contain(BlockPos pos);
+    }
+
+    /**
+     * Whether a block's column is in one of {@code owner}'s claims, in any layer: the owner's own to leave as it likes,
+     * since a room's shell, a shaft or the ground over it reaches past the claim's layer. Built once, so a per-block
+     * check scans only the owner's own boxes. Only the shared levels hold claims ({@link #isShared}).
+     */
+    public static Claims claimsOf(String owner) {
+        List<Site> own =
+                SITES.stream().filter(site -> site.owner().equals(owner)).toList();
+        return pos -> own.stream().anyMatch(site -> site.contains(pos.getX(), pos.getX(), pos.getZ(), pos.getZ()));
+    }
+
+    /**
+     * Whether tests share {@code level}: the overworld and the campaign sample level. The guards leave every other
+     * dimension to the one test that stages there.
+     */
+    public static boolean isShared(ServerLevel level) {
+        return shared(level);
+    }
+
     private static boolean shared(ServerLevel level) {
         return level.dimension().equals(Level.OVERWORLD)
                 || level.dimension()
