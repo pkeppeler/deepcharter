@@ -115,28 +115,8 @@ repositories {
 	}
 }
 
-// Stands in for FAIL_ON_PROJECT_REPOS (see settings.gradle.kts): only Loom's repositories and GeckoLib's may exist. On GitHub
-// Actions, gradle/ci-central-mirror.init.gradle.kts gives Central's repository the URL of Google's mirror of it (ADR 0101),
-// so there Central itself is refused and only the mirror is allowed: a rewrite that stops matching fails here, not silently.
-// Elsewhere the mirror is refused, so the init script reaching a dev machine fails here too.
-val onGitHubActions = providers.environmentVariable("GITHUB_ACTIONS").orNull == "true"
-val allowedRepositoryUrls = setOf(
-	"https://maven.fabricmc.net/",
-	"https://libraries.minecraft.net/",
-	if (onGitHubActions) "https://maven-central.storage-download.googleapis.com/maven2/" else "https://repo.maven.apache.org/maven2/",
-	"https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/",
-)
-gradle.projectsEvaluated {
-	val unexpected = repositories.filter { repo ->
-		!repo.name.startsWith("LoomLocal") && !repo.name.startsWith("LoomGlobal") &&
-			(repo as? MavenArtifactRepository)?.url?.toString() !in allowedRepositoryUrls
-	}
-	check(unexpected.isEmpty()) {
-		"Project repositories outside Loom's own and GeckoLib's: ${unexpected.map { it.name }}. " +
-			"Declare dependencies from Fabric's, Mojang's or Maven Central only, or audit the new repository and list it here. " +
-			"On GitHub Actions, Central must be the mirror ADR 0101 names."
-	}
-}
+// Only Loom's repositories and GeckoLib's may exist, and Central is the ADR 0101 mirror wherever its init script applies.
+apply(from = "gradle/repository-allow-list.gradle.kts")
 
 // The Fabric API modules each source set compiles against, as buildHealth (dependency-analysis) reports them.
 // api: the module's types appear in our public signatures. A source set lists every module its own code uses; the client and
