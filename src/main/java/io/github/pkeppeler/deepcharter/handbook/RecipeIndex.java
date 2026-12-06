@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
  * vanilla's (ADR 0070).
  *
  * <p>An item <em>touches</em> a recipe when the recipe makes it, or when it is one of the recipe's ingredients (every item an
- * ingredient tag names). It <em>produces</em> a recipe when the recipe makes it.
+ * ingredient tag names). It <em>produces</em> a recipe when the recipe makes it. An item's <em>unlockers</em> are the
+ * ingredients of the recipes that produce it: holding any of them makes one of its recipes known.
  */
 public final class RecipeIndex {
     private static @Nullable RecipeIndex cached;
@@ -30,6 +31,8 @@ public final class RecipeIndex {
     private final RecipeManager manager;
     private final Map<Item, Set<Identifier>> touching = new HashMap<>();
     private final Map<Item, Set<Identifier>> producing = new HashMap<>();
+    private final Map<Item, Set<Item>> unlockers = new HashMap<>();
+    private @Nullable RecipeUnlocksPayload unlocksPayload;
     private final Map<Identifier, ResourceKey<Recipe<?>>> keys = new HashMap<>();
 
     private RecipeIndex(MinecraftServer server, RecipeManager manager) {
@@ -38,10 +41,12 @@ public final class RecipeIndex {
         for (RecipeHolder<?> holder : manager.getLearnableRecipes()) {
             Identifier id = holder.id().identifier();
             keys.put(id, holder.id());
+            Set<Item> ingredients = new HashSet<>();
             for (Ingredient ingredient : holder.value().placementInfo().ingredients()) {
                 for (ItemStack stack : ingredient.display().resolveForStacks(context)) {
                     touching.computeIfAbsent(stack.getItem(), ignored -> new HashSet<>())
                             .add(id);
+                    ingredients.add(stack.getItem());
                 }
             }
             manager.listDisplaysForRecipe(holder.id(), entry -> {
@@ -52,6 +57,9 @@ public final class RecipeIndex {
                         producing
                                 .computeIfAbsent(result.getItem(), ignored -> new HashSet<>())
                                 .add(id);
+                        unlockers
+                                .computeIfAbsent(result.getItem(), ignored -> new HashSet<>())
+                                .addAll(ingredients);
                     }
                 }
             });
@@ -90,6 +98,21 @@ public final class RecipeIndex {
     /** The recipes that make {@code item}. */
     Set<Identifier> producing(Item item) {
         return producing.getOrDefault(item, Set.of());
+    }
+
+    /** Every item a recipe makes, each with the ingredients of the recipes that make it. */
+    Map<Item, Set<Item>> unlockers() {
+        return unlockers;
+    }
+
+    /** What the client is told unlocks each recipe, built on first use and kept with this index. */
+    RecipeUnlocksPayload unlocksPayload() {
+        RecipeUnlocksPayload payload = unlocksPayload;
+        if (payload == null) {
+            payload = RecipeUnlocksPayload.build(this);
+            unlocksPayload = payload;
+        }
+        return payload;
     }
 
     /** The key of the recipe with {@code id}, if it exists and can be in a recipe book. */

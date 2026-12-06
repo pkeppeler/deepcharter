@@ -4,7 +4,7 @@ status: accepted
 
 # The server recipe book holds exactly the known recipes, and the vanilla recipe packets carry it
 
-Builds on [ADR 0066](0066-we-build-our-own-parts-catalogue-and-the-server-sends-each-player-only-their-charters-known-recipes.md) (known recipes per charter) and [ADR 0065](0065-the-handbooks-directives-are-a-quest-map-and-earlier-miners-pencil-paths-continue-it-past-layer-2.md) (progress carries into a charter). ADR 0066 inferred that known recipes fit Minecraft's recipe sync since 1.21.2. This records how 26.3 does it, and what we do with it.
+Builds on [ADR 0066](0066-we-build-our-own-parts-catalogue-and-the-server-sends-each-player-only-their-charters-known-recipes.md) (known recipes per charter) and [ADR 0065](0065-the-handbooks-directives-are-a-quest-map-and-earlier-miners-pencil-paths-continue-it-past-layer-2.md) (progress carries into a charter). ADR 0066 inferred that known recipes fit Minecraft's recipe sync since 1.21.2. This records how 26.3 does it, and what we do with it. Amended by issue #1955: the client is also told, for each item a recipe makes, a few of the ingredients that teach it (see [Amendment](#amendment-1955-the-client-is-told-what-unlocks-each-recipe)).
 
 ## How recipe sync works in 26.3 (read from the jar)
 
@@ -21,7 +21,7 @@ Builds on [ADR 0066](0066-we-build-our-own-parts-catalogue-and-the-server-sends-
 - **Our adds are quiet**: we add to the book with `ServerRecipeBook.add` and send add packets with no toast and no highlight, not through `addRecipes`. A step can teach a dozen recipes at once; the catalogue, not a toast, is how the player learns of them.
 - **Triggers**: a poll at `HandbookTuning.progressPollTicks` (like directive progress) adds, for each online player, the recipes of every item in their inventory or on their cursor whose result or ingredient it is (every item an ingredient tag names), and, for the charter's current step, the recipes that make each item the step `needs`. Every recipe follows the rule, vanilla's too. The step the charter is on is the first directive, in handbook order, that it has not completed, which is the one the quest map circles (`HandbookChapters.current`). A step's `needs` are data in its chapter; a step with none teaches nothing by itself. Held items count wherever they sit in the inventory, not inside a bundle or shulker box.
 - **Before a charter**: a player on no charter keeps their own set, as #843 keeps Notes (and kept directives, until [ADR 0132](0132-the-charter-step-comes-first-and-a-charter-has-always-done-it.md) made a charter the first step). `ProgressCarry.carry` adds it to the charter on founding, joining and reviving. It stays after, so leaving gives it back, and never the charter's.
-- **Vanilla's unlocks do not leak**: `handbook/mixin/ServerRecipeBookMixin` targets `ServerRecipeBook.addRecipes` and `sendInitialRecipeBook`. The first passes on only the recipes the player knows, so `/recipe give`, an advancement reward or another mod cannot put an unknown one in the book; one the player knows still goes through. The second makes the book match what the player knows before the whole book is sent, so a recipe saved in the player's data is not sent. A recipe the player knows may still be unlocked by vanilla, which adds nothing the player was not already shown.
+- **Vanilla's unlocks do not leak** (into the recipe book; the #1955 amendment sends a few ingredient names, never a recipe): `handbook/mixin/ServerRecipeBookMixin` targets `ServerRecipeBook.addRecipes` and `sendInitialRecipeBook`. The first passes on only the recipes the player knows, so `/recipe give`, an advancement reward or another mod cannot put an unknown one in the book; one the player knows still goes through. The second makes the book match what the player knows before the whole book is sent, so a recipe saved in the player's data is not sent. A recipe the player knows may still be unlocked by vanilla, which adds nothing the player was not already shown.
 - **Unreadable**: while the saved charters or known recipes are unreadable, no recipe is known and the book is emptied, so the privacy rule holds. The saved data is kept, and a build that can read it gets the recipes back.
 - **The client**: the client's known set is its `ClientRecipeBook`. The parts catalogue (#846) reads `getCollections()` and needs nothing else from us; the vanilla recipe-book button is hidden there.
 
@@ -31,7 +31,7 @@ Builds on [ADR 0066](0066-we-build-our-own-parts-catalogue-and-the-server-sends-
 - **Polling the book and removing strays, no mixin**: rejected. A vanilla unlock would reach the client for a poll interval, and the book saved in player data would be sent in full at login before any poll.
 - **Turning on `limited_crafting`**: rejected. Unknown recipes still craft (SPEC).
 - **Advancement-driven discovery** (recipe advancements, as vanilla does): rejected. It has no per-charter set, and ADR 0067's removal of vanilla advancements would take it away.
-- **A client-side filter over a full book**: rejected. The server must not send what the player does not know.
+- **A client-side filter over a full book**: rejected. The server must not send what the player does not know: no recipe, its shape or its counts. The #1955 amendment below is the one exception, a few item names per made item.
 
 ## Consequences
 
@@ -40,3 +40,12 @@ Builds on [ADR 0066](0066-we-build-our-own-parts-catalogue-and-the-server-sends-
 - The poll also reconciles each player's book, so a recipe taken out of it from outside (`/recipe take`) comes back while the charter knows it.
 - A recipe a datapack removes on `/reload` leaves no display to remove, so its key stays in the server book until the next resend, which the mixin conforms. Every learnable recipe in 26.3 has at least one ingredient, so each can be known by an ingredient as well as by its result.
 - The index is dropped when the server stops, so it never keeps a stopped server's recipes alive.
+
+## Amendment (#1955): the client is told what unlocks each recipe
+
+The user's issue (pkeppeler, #1955): from the tow cable's recipe, the lead opened nothing until someone had held string, so the host could not learn how to make a lead; the catalogue should say "Hold string to learn this recipe" and link string's recipe. Saying that names an ingredient of a recipe the player does not know, so it is a disclosure this ADR did not allow.
+
+- **What is sent**: `RecipeUnlocksPayload`, on joining and after a successful `/reload`, to every player alike: for each item a learnable recipe makes, up to 3 of the ingredients whose carrying teaches one of its recipes (the trigger above), less the item itself and what the world does not yield, those no recipe makes first, then by id. Item ids only, as registry numbers. An empty list says only the item itself teaches it; an item absent from the map is made by no recipe.
+- **What is not sent**: any recipe, its shape, its counts, its other ingredients, or which recipes the charter knows. The recipe book stays exactly the known set, and the parts catalogue still shows only known recipes.
+- **Why every made item, not only the ingredients of known recipes**: the line chains (lead, then string, then cloth), and string is in no recipe the charter knows when the lead's line names it. A set kept to the closure of known recipes would grow and resend with the book for little privacy, since each line names only one item.
+- **Size**: built once per recipe manager and kept with `RecipeIndex`. One item's entry encodes to at most 13 bytes, so 65,000 made items fit the 1 MiB clientbound payload limit; `KnownRecipesTest` holds a full list for every registered item to that budget.
