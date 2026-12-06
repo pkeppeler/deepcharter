@@ -309,6 +309,7 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Manipulator arm | operator | the Badger | pries off clingers, cuts clamps, grabs | Limpets, masks, Recovery clamps | nothing |
 | Charge launcher | operator | the Badger | fires bought charges at range: dynamite, plastic, blasting and shaped charges | everything; the only ranged pod damage before layer 6 | the charges |
 | Flare rounds | operator | layer 4 | a burst of light | Moloch's | the round |
+| Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |
 | Decoy rounds | operator | layer 4 | a noise far off | the Sleeper's | the round |
 | Damped drill head | a drill part | layer 5 | crystal rings less | Listeners | the part, drill speed |
 | Company turret | operator | layer 6 | rivet fire | machines; poor on the Sleeper's; nothing on bronze | the part, rounds |
@@ -332,7 +333,7 @@ SPEC section 10's rule stays: hazards never delete player-built blocks. Creature
 
 ### One rule per family
 
-- **Moloch's things take; they never break.** The Retained come to a dark outpost and drain its stored fuel. In act 3, Recovery units carry off stored ore. Lights keep the Retained away. Moloch's things never break a block or open a door, so any closed shell keeps them out, rated or not.
+- **Moloch's things take; they never break.** The Retained come to a dark outpost and drain its stored fuel. In act 3, Recovery units carry off stored ore. Lights keep the Retained away. A light tower keeps every one of Moloch's things out of 24 blocks for as long as it burns (#1614). Moloch's things never break a block or open a door, so any closed shell keeps them out, rated or not.
 - **The Sleeper's things break foreign blocks.** They come to an outpost's noise (pads, machines, a parked pod's engine) and break any **exposed** block not rated for that depth. Rated blocks they leave alone: the body accepts its own. The rated material that makes an outpost habitable (SPEC section 11) also makes it safe.
 - **Gnawers chew through anything to reach ore.** Nothing is rated in the uncharted, so a camp there lasts only while it is defended.
 - **Damping blocks** muffle noise: fungal felt from layer 3, damped crystal from layer 5. A pad walled in damping draws nothing, so the layout matters.

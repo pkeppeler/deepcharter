@@ -23,6 +23,7 @@
     "deepcharter:colony_relics_find",
     "deepcharter:fossils_find",
     "deepcharter:cave_crate",
-    "deepcharter:cicatrium_ore"
+    "deepcharter:cicatrium_ore",
+    "deepcharter:light_tower"
   ]
 }
