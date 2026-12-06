@@ -1,16 +1,24 @@
 """Every class a worldgen path calls is a cost path too, or says why it costs no chunk (#1947).
 
-`tools/cost-paths.txt` decides which PRs owe the merge gate a paired cost run (ADR 0124). It listed `LayerStructures` but not
-the builders it calls, so a rewrite of `ProspectorWrecks` escaped the gate. This derives each listed Java file's direct callees
-from its source (the classes of `src/main/java` it names in code, through an import, its own package or a qualified name) and
-fails a callee that is neither a cost path nor in `tools/cost-callees-exempt.txt` with a reason. Because a callee that is added
-becomes a listed file, its own callees are checked in turn, so the closure of the generators is covered.
+`tools/cost-paths.txt` decides which PRs owe the merge gate a paired cost run (ADR 0124). It listed
+`LayerStructures` but not the builders it calls, so a rewrite of `ProspectorWrecks` escaped the gate. This derives
+each listed Java file's direct callees from its source (the classes of `src/main/java` it names in code, through an
+import, a wildcard or static import, its own package or a qualified name) and fails a callee that is neither a cost
+path nor in `tools/cost-callees-exempt.txt` with a reason. Because a callee that is added becomes a listed file, its
+own callees are checked in turn, so the closure of the generators is covered.
 
-It also fails a class that declares a worldgen type (a feature, density function, biome source, placement modifier, surface
-rule or chunk generator) and is no cost path: those are what the game calls by id, from data no Java file names.
+It also fails a class that declares a worldgen type (`WORLDGEN_TYPE`: a feature, density function, biome source,
+placement, surface rule, chunk generator, structure, structure piece or processor, block state provider, tree
+placer, carver or value provider) and is no cost path: those are what the game calls by id, from data no Java file
+names.
 
-A name in code is a reference whether it is called or not, so the derivation over-counts (a type in a signature counts); it
-never misses a class named only in code. A comment or string literal is no reference. Pure Python, so CI's `tool-tests` runs it.
+A name in code is a reference whether it is called or not (a method reference, a generic argument and a type in a
+signature all count), so the derivation over-counts. A comment or string literal is no reference. Known blind spots:
+- one top-level class is indexed per file, the one the file is named for;
+- a nested class used by its simple name from the same package, without its outer class, is not resolved;
+- an escaped quote triple inside a text block ends the block early, so text after it reads as code.
+
+Pure Python, so CI's `tool-tests` runs it.
 """
 
 import fnmatch
@@ -32,7 +40,10 @@ HEADER = re.compile(r"^\s*(?:package|import)\b[^;]*;", re.M)
 QUALIFIED = re.compile(r"\b[a-z]\w*(?:\.[a-z]\w*)+(?:\.[A-Z]\w*)+")
 WORLDGEN_TYPE = re.compile(
     r"\b(?:extends|implements)\s+(?:[\w.]+\.)?"
-    r"(?:Feature|DensityFunction|BiomeSource|PlacementModifier|ChunkGenerator|RuleSource|NoiseBasedChunkGenerator)\b"
+    r"(?:Feature|DensityFunction|BiomeSource|PlacementModifier|ChunkGenerator|RuleSource|NoiseBasedChunkGenerator"
+    r"|Structure|StructurePiece|StructurePlacement|StructureProcessor|StructureProcessorType|BlockStateProvider"
+    r"|TrunkPlacer|FoliagePlacer|RootPlacer|TreeDecorator|WorldCarver|CarverConfiguration|HeightProvider|IntProvider"
+    r"|FloatProvider)\b"
     r"|@Mixin\s*\(\s*(?:value\s*=\s*)?\{?\s*[\w.]*ChunkGenerator\.class"
 )
 
@@ -75,8 +86,8 @@ def classes(root: Path) -> dict[str, str]:
 
 def code_of(source: str) -> str:
     """The source with its comments and string and char literals gone."""
-    # Literals first would miss a quote inside a comment; comments first would miss `//` inside a literal. Take whichever
-    # starts first, in one pass.
+    # Literals first would miss a quote inside a comment; comments first would miss `//` inside a literal. Take
+    # whichever starts first, in one pass.
     either = re.compile(f"{LITERAL.pattern}|{COMMENT.pattern}", re.S)
     return either.sub(lambda match: '""' if match.group(0)[0] in "\"'" else " ", source)
 
@@ -92,7 +103,7 @@ def owning_class(name: str, known: dict[str, str]) -> str | None:
 
 
 def callees(path: str, root: Path, known: dict[str, str]) -> set[str]:
-    """The repo-relative paths of the `src/main/java` classes that the file at `path` names in its code, itself excluded."""
+    """The repo-relative paths of the `src/main/java` classes the file at `path` names in its code, itself excluded."""
     code = code_of((root / path).read_text(encoding="utf-8"))
     package_match = PACKAGE.search(code)
     package = package_match.group(1) if package_match else ""
@@ -178,7 +189,8 @@ class FixtureTest(unittest.TestCase):
 
     @staticmethod
     def java(package: str, name: str, body: str, imports: str = "") -> str:
-        return f"package io.github.pkeppeler.deepcharter.{package};\n{imports}\npublic final class {name} {{\n{body}\n}}\n"
+        head = f"package io.github.pkeppeler.deepcharter.{package};\n{imports}\n"
+        return f"{head}public final class {name} {{\n{body}\n}}\n"
 
     def test_a_new_builder_the_generator_calls_fails(self) -> None:
         root = self.tree(
@@ -195,7 +207,10 @@ class FixtureTest(unittest.TestCase):
         files = {
             f"{PKG}/layer/Gen.java": self.java("layer", "Gen", "void draw() { Builder.carve(); }"),
             f"{PKG}/layer/Builder.java": self.java(
-                "layer", "Builder", "static void carve() { Holder.X.y(); }", "import io.github.pkeppeler.deepcharter.ore.Holder;"
+                "layer",
+                "Builder",
+                "static void carve() { Holder.X.y(); }",
+                "import io.github.pkeppeler.deepcharter.ore.Holder;",
             ),
             f"{PKG}/ore/Holder.java": self.java("ore", "Holder", "static final Object X = null;"),
         }
@@ -218,7 +233,10 @@ class FixtureTest(unittest.TestCase):
         self.assertEqual(violations(root), [])
 
     def test_a_nested_import_and_a_qualified_name_resolve_to_their_class(self) -> None:
-        imports = "import io.github.pkeppeler.deepcharter.ore.Chain.Band;\nimport static io.github.pkeppeler.deepcharter.sound.Bell.ring;"
+        imports = (
+            "import io.github.pkeppeler.deepcharter.ore.Chain.Band;\n"
+            "import static io.github.pkeppeler.deepcharter.sound.Bell.ring;"
+        )
         body = "Band b; void f() { io.github.pkeppeler.deepcharter.pod.Pod.make(); ring(); }"
         root = self.tree(
             {
@@ -231,6 +249,46 @@ class FixtureTest(unittest.TestCase):
         )
         called = sorted(line.split(" calls ")[1].split(",")[0] for line in violations(root))
         self.assertEqual(called, [f"{PKG}/ore/Chain.java", f"{PKG}/pod/Pod.java", f"{PKG}/sound/Bell.java"])
+
+    def called(self, files: dict[str, str]) -> list[str]:
+        """The callees of `layer/Gen.java`, the one listed file, that the rule refuses."""
+        root = self.tree(files, [f"{PKG}/layer/Gen.java"])
+        return sorted(line.split(" calls ")[1].split(",")[0] for line in violations(root))
+
+    def test_a_wildcard_import_resolves_only_the_classes_used(self) -> None:
+        imports = "import io.github.pkeppeler.deepcharter.ore.*;"
+        files = {
+            f"{PKG}/layer/Gen.java": self.java("layer", "Gen", "Holder h;", imports),
+            f"{PKG}/ore/Holder.java": self.java("ore", "Holder", ""),
+            f"{PKG}/ore/Unused.java": self.java("ore", "Unused", ""),
+        }
+        self.assertEqual(self.called(files), [f"{PKG}/ore/Holder.java"])
+
+    def test_a_static_wildcard_import_resolves_to_its_class(self) -> None:
+        imports = "import static io.github.pkeppeler.deepcharter.sound.Bell.*;"
+        files = {
+            f"{PKG}/layer/Gen.java": self.java("layer", "Gen", "void f() { ring(); }", imports),
+            f"{PKG}/sound/Bell.java": self.java("sound", "Bell", "static void ring() {}"),
+        }
+        self.assertEqual(self.called(files), [f"{PKG}/sound/Bell.java"])
+
+    def test_a_method_reference_and_a_generic_argument_are_calls(self) -> None:
+        imports = "import io.github.pkeppeler.deepcharter.ore.Rock;\nimport java.util.List;"
+        body = "List<Rock> rocks; Runnable r = Shape::grow;"
+        files = {
+            f"{PKG}/layer/Gen.java": self.java("layer", "Gen", body, imports),
+            f"{PKG}/layer/Shape.java": self.java("layer", "Shape", "static void grow() {}"),
+            f"{PKG}/ore/Rock.java": self.java("ore", "Rock", ""),
+        }
+        self.assertEqual(self.called(files), [f"{PKG}/layer/Shape.java", f"{PKG}/ore/Rock.java"])
+
+    def test_an_unlisted_structure_processor_fails(self) -> None:
+        source = self.java("hangar", "BayProcessor", "").replace(
+            "final class BayProcessor", "final class BayProcessor extends StructureProcessor"
+        )
+        root = self.tree({f"{PKG}/hangar/BayProcessor.java": source}, [])
+        expected = f"{PKG}/hangar/BayProcessor.java declares a worldgen type, but no glob of {COST_PATHS} matches it"
+        self.assertEqual(violations(root), [expected])
 
     def test_an_unlisted_feature_fails(self) -> None:
         root = self.tree(
