@@ -1,6 +1,10 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
+import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -8,6 +12,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -19,23 +24,29 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
- * Client GameTest for #222, #1595, #1681 and #1627: the hangar console shows the price of every action, the state of
- * the player's Mole, and the Move Parts and rescue tug rows, no two buttons overlapping, inside the screen, at the GUI
- * size of an 854 by 480 window (about 427 by 240) and at 320 by 240, the smallest GUI.
+ * Client GameTest for #222, #1595, #1681, #1627 and #1944: the hangar console shows the price of every action, the state
+ * of the player's Mole, the parts a Mole takes while the player has none, and the Move Parts and rescue tug rows, no two
+ * buttons overlapping, inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240) and at 320 by 240,
+ * the smallest GUI.
  */
 public class HangarClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        try (TestSingleplayerContext _ = context.worldBuilder().create()) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             // Each state of the player's Mole has its own status line, which must fit as the others do.
@@ -75,7 +86,95 @@ public class HangarClientTest implements FabricClientGameTest {
                 }
             }
             context.setScreen(() -> null);
+            partsNamed(context, singleplayer);
         }
+    }
+
+    /**
+     * #1944: with no Mole and no parts held, the console names the four parts a Mole takes before any press; a part the
+     * player holds is marked, as it is on the founding Mole's repair screen; and a name opens its recipe.
+     */
+    private static void partsNamed(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        TerminalView none = new TerminalView(
+                BlockPos.ZERO,
+                HangarTerminal.TYPE.id(),
+                Optional.<TerminalFeature>of(
+                        new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD)),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> new HangarScreen(none));
+        ClientWait.screen(context, HangarScreen.class);
+        ClientChecks.requireNone(
+                "the console's Mole row with no parts held",
+                context.computeOnClient(client -> partsProblem(
+                        ClientChecks.buttons(ClientSession.screen(client, HangarScreen.class)), Set.of())));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .add(new ItemStack(HangarParts.ROTOR_HUB)));
+        ClientWait.until(
+                context,
+                "the rotor hub in the client's pack",
+                client -> ClientSession.player(client).getInventory().countItem(HangarParts.ROTOR_HUB) > 0);
+        context.setScreen(() -> new HangarScreen(none));
+        ClientWait.screen(context, HangarScreen.class);
+        ClientChecks.requireNone(
+                "the console's Mole row with a rotor hub held",
+                context.computeOnClient(client -> partsProblem(
+                        ClientChecks.buttons(ClientSession.screen(client, HangarScreen.class)),
+                        Set.of(HangarParts.ROTOR_HUB))));
+        // The founding Mole's repair is the console's own repair screen: the same names, the same mark.
+        context.setScreen(() -> {
+            LocalPlayer player = ClientSession.player(Minecraft.getInstance());
+            return new RepairScreen(
+                    new RepairMenu(
+                            1,
+                            player.getInventory(),
+                            new RepairMenu.Opening(BlockPos.ZERO, HangarTerminal.TYPE.id(), true)),
+                    player.getInventory(),
+                    Component.translatable(HangarTerminal.TYPE.block().getDescriptionId()));
+        });
+        ClientWait.screen(context, RepairScreen.class);
+        ClientWait.until(
+                context,
+                "the repair screen's part names",
+                client -> partsProblem(
+                                ClientChecks.buttons(ClientSession.screen(client, RepairScreen.class)),
+                                Set.of(HangarParts.ROTOR_HUB))
+                        .isEmpty());
+        // A name opens the part's recipe over the screen.
+        String tread = label(HangarParts.TREAD_ASSEMBLY, false);
+        context.clickScreenButton(tread);
+        ClientWait.screen(context, RecipeConsoleScreen.class);
+        context.setScreen(() -> null);
+    }
+
+    /** What is wrong with the part links among {@code buttons}, when {@code held} are the parts in the pack. */
+    private static Optional<String> partsProblem(List<Button> buttons, Set<Item> held) {
+        List<String> labels =
+                buttons.stream().map(button -> button.getMessage().getString()).toList();
+        for (Item part : HangarParts.ALL) {
+            String label = label(part, held.contains(part));
+            Optional<Button> link = buttons.stream()
+                    .filter(button -> button.getMessage().getString().equals(label))
+                    .findFirst();
+            if (link.isEmpty()) {
+                return Optional.of("no link reads '" + label + "' among " + labels);
+            }
+            if (link.get() instanceof CrtButton crt && !crt.active) {
+                return Optional.of("the link '" + label + "' cannot be pressed at this window's size");
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The label of a part's link, marked when held. */
+    private static String label(Item part, boolean held) {
+        return (held ? "[X] " : "[ ] ")
+                + new ItemStack(part).getHoverName().getString().toUpperCase(Locale.ROOT);
     }
 
     /**

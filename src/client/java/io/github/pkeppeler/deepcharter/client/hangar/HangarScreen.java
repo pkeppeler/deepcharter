@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.hangar;
 
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.sound.TypewriterSound;
+import io.github.pkeppeler.deepcharter.client.terminal.PartLinks;
 import io.github.pkeppeler.deepcharter.client.terminal.PodSwitch;
 import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.ui.AboutTip;
@@ -11,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
@@ -27,13 +29,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 
 /**
  * The online screen of the hangar console: assemble the player's one Mole from four parts, restore or scrap the wreck
  * nearest the console, write off the player's own wreck, move the charter's parts to its bigger parked pod, or open the
  * paint shop ({@link HangarPaintScreen}) for the parked pod the header's switch names. The
  * prices are the tuning's, and the server decides every press. A line under the prices says where the player's Mole
- * stands. The server's answer to an action is a new view, which this screen takes in place.
+ * stands, and with no Mole yet the parts that assemble one follow it, each marked when held and linked to its recipe. The server's answer to an action is a new view, which this screen takes in place.
  */
 public final class HangarScreen extends CrtScreen implements TerminalViewScreen {
     private static final int MARGIN = 24;
@@ -149,7 +152,23 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         List<String> status = wrap(moleLine(hangar));
         List<String> wrapped = wrap(prices);
         int lineHeight = font.lineHeight + CrtTuning.current().lineSpacing();
-        int moleY = closeY - GAP - status.size() * lineHeight;
+        // With no Mole yet, the four parts it takes are named under the status, two to a row, before any press (#1944).
+        boolean listParts = !armed() && hangar.mole() == HangarView.MoleState.NONE;
+        int partRows = listParts ? (HangarParts.ALL.size() + 1) / 2 : 0;
+        int moleY = closeY - GAP - (status.size() + partRows) * lineHeight;
+        if (listParts) {
+            int partsY = moleY + status.size() * lineHeight;
+            for (int i = 0; i < HangarParts.ALL.size(); i++) {
+                Item part = HangarParts.ALL.get(i);
+                addRenderableWidget(PartLinks.link(
+                        this,
+                        font,
+                        part,
+                        PartLinks.held(part),
+                        left + (i % 2) * (HALF_WIDTH + GAP),
+                        partsY + (i / 2) * lineHeight));
+            }
+        }
         // A blank line's gap above the status, so it reads apart from the prices.
         int pricesY = moleY - GAP - wrapped.size() * lineHeight;
         priceLines = placed(wrapped, pricesY, lineHeight);

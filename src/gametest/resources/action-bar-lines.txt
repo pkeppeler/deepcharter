@@ -204,6 +204,7 @@ deepcharter.hangar.painted_free  PROSPECTOR-0042 | @deepcharter.pod.paint.cobalt
 deepcharter.hangar.tug_bought  TUG-0042 | 2,500
 deepcharter.hangar.tug_docked
 deepcharter.hangar.tug_docked_empty
+deepcharter.hangar.tug_over_bay
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.assembled  MOLE | MOLE-0042
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30

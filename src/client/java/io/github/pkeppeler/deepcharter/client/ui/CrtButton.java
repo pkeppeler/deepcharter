@@ -17,6 +17,7 @@ import net.minecraft.network.chat.Component;
 public final class CrtButton extends Button implements PanelButton {
     private boolean marked;
     private boolean selected;
+    private boolean link;
     private Optional<Component> about = Optional.empty();
     private OptionalInt swatch = OptionalInt.empty();
     private int swatchBorder;
@@ -50,6 +51,16 @@ public final class CrtButton extends Button implements PanelButton {
     public CrtButton swatch(int fill, int border) {
         this.swatch = OptionalInt.of(fill);
         this.swatchBorder = border;
+        return this;
+    }
+
+    /**
+     * Draws this button as a line of text with no box, from its left edge: bright while it is marked or pointed at,
+     * dim otherwise, and a hover fill behind it while pointed at. A list of names that each open something (the parts
+     * a Mole or a terminal takes, #1944) reads as text and still takes clicks, keys and tips.
+     */
+    public CrtButton link() {
+        this.link = true;
         return this;
     }
 
@@ -87,6 +98,22 @@ public final class CrtButton extends Button implements PanelButton {
         CrtTuning tuning = CrtTuning.current();
         boolean lit = (isHoveredOrFocused() || marked || selected) && active;
         Font font = Minecraft.getInstance().font;
+        if (link) {
+            if (isHoveredOrFocused() && active) {
+                graphics.fill(getX(), getY(), getRight(), getBottom(), tuning.hoverFillColor());
+            }
+            int y = getY() + (getHeight() - font.lineHeight) / 2;
+            // A marked link stays bright when it cannot be pressed: the mark says what the player holds.
+            boolean bright = marked || (isHoveredOrFocused() && active);
+            CrtDraw.glowText(
+                    graphics,
+                    font,
+                    getMessage().getString(),
+                    getX(),
+                    y,
+                    bright ? tuning.phosphorColor() : tuning.dimColor());
+            return;
+        }
         PanelLook panel = PanelLook.current();
         Screen drawn = PanelLook.drawnScreen();
         if (drawn != null) {

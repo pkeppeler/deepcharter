@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTug;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalEvents;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -28,18 +29,23 @@ import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -71,6 +77,11 @@ public final class Hangar {
     private static final double BAY_EDGE = 1.5;
     /** Blocks above or below the bay's floor a tug may stand and count as in the bay. */
     private static final double BAY_HEIGHT = 2.0;
+    /**
+     * The game tick each launched tug came into the bay, server thread only. Weak, so a tug that goes another way holds
+     * nothing; not saved, so a tug in the bay after a restart is told again and docks a moment later.
+     */
+    private static final Map<PodEntity, Long> CAME_IN = new WeakHashMap<>();
 
     private static final Identifier AFTER_UNLOADS =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hangar_after_unloads");
@@ -264,7 +275,8 @@ public final class Hangar {
 
     /**
      * After each tick of a rescue tug (#1627, ADR 0129): a tug out of the bay is marked launched, and a launched tug
-     * back on the bay's floor docks. Docking uses it up: its pilot steps out, what it carries drops in the bay, the
+     * back in the bay docks once it rests on the floor and {@link HangarTuning#dockSettleTicks} have passed since it
+     * came in. Its pilot is told on the tick it comes in, with a line and a chime (#1941). Docking uses it up: its pilot steps out, what it carries drops in the bay, the
      * wreck it tows comes off the cable in reach of the console, to restore or scrap, and the tug is gone at the end of
      * the tick. A tug the player has not yet taken out of the bay stays. Never throws.
      */
@@ -282,11 +294,38 @@ public final class Hangar {
         }
         if (!inBay(level, server, anchor.get(), pod)) {
             PodTug.markLaunched(pod);
+            CAME_IN.remove(pod);
             return;
         }
-        if (!PodTug.launched(pod) || !pod.onGround()) {
+        if (!PodTug.launched(pod)) {
             return;
         }
+        long now = level.getGameTime();
+        Long cameIn = CAME_IN.get(pod);
+        if (cameIn == null) {
+            // The pilot hears it on the tick the tug comes in, so docking never takes them unawares (#1941).
+            CAME_IN.put(pod, now);
+            for (Entity member : pod.getPassengers()) {
+                if (member instanceof ServerPlayer player) {
+                    // action-bar: deepcharter.hangar.tug_over_bay
+                    player.sendOverlayMessage(Component.translatable("deepcharter.hangar.tug_over_bay"));
+                    player.connection.send(new ClientboundSoundPacket(
+                            BuiltInRegistries.SOUND_EVENT.wrapAsHolder(DeepSound.UI_CONFIRM.event()),
+                            SoundSource.NEUTRAL,
+                            player.getX(),
+                            player.getY(),
+                            player.getZ(),
+                            1f,
+                            1f,
+                            level.getRandom().nextLong()));
+                }
+            }
+            return;
+        }
+        if (!pod.onGround() || now - cameIn < HangarTuning.DEFAULT.dockSettleTicks()) {
+            return;
+        }
+        CAME_IN.remove(pod);
         // A wreck on the cable is in the console's reach wherever the tug docks: see farthestDockedWreck.
         boolean towing = !PodTowing.towed(pod).isEmpty();
         List<Entity> crew = List.copyOf(pod.getPassengers());

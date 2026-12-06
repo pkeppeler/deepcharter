@@ -22,9 +22,9 @@ import net.minecraft.world.inventory.Slot;
 public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractContainerScreen<M> implements PanelScreen {
     private static final int MARGIN = 24;
     private static final double SECONDS_PER_TICK = 1.0 / 20.0;
-    private static final int SLOT = 18;
+    protected static final int SLOT = 18;
     /** Pixels from a typed slot's left edge to the name beside it. */
-    private static final int LABEL_X = SLOT + 4;
+    protected static final int LABEL_X = SLOT + 4;
     /** Pixels from the top of the content to the first line of the intro: the title and its rule. */
     private static final int INTRO_Y = 23;
 
