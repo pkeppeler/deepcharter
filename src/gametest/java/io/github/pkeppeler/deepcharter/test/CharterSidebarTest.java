@@ -37,12 +37,15 @@ import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for #1940: every charter has a row on the charters' sidebar objective, its name and its balance.
  * Founding a charter adds its row at $0, a sale at the ore processor moves the row to the new balance, a charter whose
- * last member left keeps its row, and a rebuild drops a row whose charter is gone. The scoreboard is the world's,
- * shared by every test, so each test reads only its own charter's row.
+ * last member left keeps its row, and a rebuild drops a row whose charter is gone. The sidebar slot stays as a host
+ * left it, and a long name is cut without splitting an emoji (#2012). The scoreboard is the world's, shared by every
+ * test, so each test reads only its own charter's row.
  */
 public class CharterSidebarTest {
     @GameTest
@@ -132,6 +135,104 @@ public class CharterSidebarTest {
         helper.succeed();
     }
 
+    /**
+     * A host's own objective in the sidebar slot survives the mod remaking its objective (ADR 0173): the host removes
+     * the charters' objective, a balance change makes it again, and the slot still holds the host's. Mutation run:
+     * without the empty-slot guard in {@link CharterSidebar#objective} the remade objective takes the slot and this
+     * fails (#2012). All in one tick, and the slot is put back after, so no other test sees the change.
+     */
+    @GameTest
+    public void remakingTheObjectiveLeavesAHostObjectiveInTheSlot(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Scoreboard scoreboard = server.getScoreboard();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Charter charter = foundOffline(helper, server, "Host slot " + suffix);
+        Objective host = scoreboard.addObjective(
+                "host_" + suffix,
+                ObjectiveCriteria.DUMMY,
+                Component.literal("Host"),
+                ObjectiveCriteria.RenderType.INTEGER,
+                false,
+                null);
+        Runnable restore = slotRestorer(scoreboard);
+        try {
+            scoreboard.removeObjective(CharterSidebar.objective(scoreboard));
+            scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, host);
+            deposit(helper, server, charter, 5);
+            expectRow(helper, server, charter, 5, "after the objective was remade");
+            expectSlot(helper, scoreboard, host, "remaking the charters' objective");
+        } finally {
+            restore.run();
+            scoreboard.removeObjective(host);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A sidebar slot a host cleared stays clear while the charters' objective exists (ADR 0173): neither a server
+     * start's rebuild nor a balance change puts the objective back in it. This pins the early return in
+     * {@link CharterSidebar#objective} when the objective already exists; it does not test the empty-slot guard, which
+     * runs only when the objective is made (the host-objective case above does). All in one tick, and the slot is put
+     * back after, so no other test sees the change.
+     */
+    @GameTest
+    public void aClearedSlotStaysClearAcrossARebuildAndAChange(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Scoreboard scoreboard = server.getScoreboard();
+        Charter charter = foundOffline(
+                helper, server, "Clear slot " + UUID.randomUUID().toString().substring(0, 8));
+        Runnable restore = slotRestorer(scoreboard);
+        try {
+            scoreboard.setDisplayObjective(DisplaySlot.SIDEBAR, null);
+            CharterSidebar.rebuild(server);
+            expectSlot(helper, scoreboard, null, "a server start's rebuild");
+            deposit(helper, server, charter, 5);
+            expectRow(helper, server, charter, 5, "after a change with the slot cleared");
+            expectSlot(helper, scoreboard, null, "a balance change");
+        } finally {
+            restore.run();
+        }
+        helper.succeed();
+    }
+
+    /** Puts the sidebar slot back on the objective it shows now, found again by name in case it was remade. */
+    private static Runnable slotRestorer(Scoreboard scoreboard) {
+        @Nullable Objective before = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
+        @Nullable String name = before == null ? null : before.getName();
+        return () -> scoreboard.setDisplayObjective(
+                DisplaySlot.SIDEBAR, name == null ? null : scoreboard.getObjective(name));
+    }
+
+    private static void expectSlot(
+            GameTestHelper helper, Scoreboard scoreboard, @Nullable Objective expected, String after) {
+        @Nullable Objective shown = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
+        if (shown != expected) {
+            throw failure(
+                    helper,
+                    "%s should leave the sidebar slot %s, got %s",
+                    after,
+                    expected == null ? "clear" : "on the host's objective " + expected.getName(),
+                    shown == null ? "clear" : shown.getName());
+        }
+    }
+
+    /**
+     * A long name is cut by code points, so an emoji whose two UTF-16 units are the name's 13th and 14th is kept whole
+     * before the ellipsis, never split into a lone surrogate (#2012). Mutation run: the old {@code substring(0, 13)}
+     * cut fails it.
+     */
+    @GameTest
+    public void aCutNameNeverSplitsAnEmoji(GameTestHelper helper) {
+        String emoji = "\uD83D\uDE00";
+        String name = "A".repeat(12) + emoji + "tail";
+        String shown = CharterSidebar.shownName(name);
+        String expected = "A".repeat(12) + emoji + "\u2026";
+        if (!shown.equals(expected)) {
+            throw failure(helper, "%s should be cut to %s, got %s", name, expected, shown);
+        }
+        helper.succeed();
+    }
+
     private static Charter foundOffline(GameTestHelper helper, MinecraftServer server, String name) {
         UUID founder = UUID.randomUUID();
         if (Charters.found(server, founder, name).isPresent()) {
@@ -183,8 +284,8 @@ public class CharterSidebarTest {
         Component money = format == null ? Component.empty() : format.format(row.value());
         Component expectedMoney = CharterSidebar.money(balance);
         String expectedName = CharterSidebar.shownName(charter.name());
-        if (charter.name().length() > CharterSidebar.NAME_CHARS
-                && (expectedName.length() != CharterSidebar.NAME_CHARS || !expectedName.endsWith("\u2026"))) {
+        if (codePoints(charter.name()) > CharterSidebar.NAME_CHARS
+                && (codePoints(expectedName) != CharterSidebar.NAME_CHARS || !expectedName.endsWith("\u2026"))) {
             throw failure(
                     helper,
                     "%s: a long name should be cut to %s characters, got %s",
@@ -204,5 +305,9 @@ public class CharterSidebarTest {
                     money,
                     row.value());
         }
+    }
+
+    private static int codePoints(String text) {
+        return text.codePointCount(0, text.length());
     }
 }
