@@ -33,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * and after its light has spread, a wide view of the lit circle, and a Retained walking in from the dark that turns at
  * the light's edge.
  *
- * <p>Stills: {@code dark-before}, {@code lit-after}, {@code lit-wide}, {@code figure-at-edge}. Clip:
+ * <p>Stills: {@code dark-before}, {@code lit-after}, {@code lit-wide}, {@code tower-near}, {@code figure-at-edge}. Clip:
  * {@code light-tower-edge}, the figure walking up to the edge and turning.
  */
 public class LightTowerScenario extends EvidenceScenario {
@@ -44,7 +44,7 @@ public class LightTowerScenario extends EvidenceScenario {
     /** Where the tower stands, along the chamber. */
     private static final int TOWER_X = 30;
     /** Where the camera stands for the before and after stills, along the chamber, and its eye height. */
-    private static final double CAMERA_X = 2.5;
+    private static final double CAMERA_X = 12.5;
 
     private static final double EYE_HEIGHT = 3; // fixed-pos: a height over the chamber floor, not a world Y
     /** Where the figure starts, in the dark east of the light. */
@@ -115,10 +115,14 @@ public class LightTowerScenario extends EvidenceScenario {
                 screenshot(context, "lit-after");
 
                 chamber.look(
-                        RetainedChamber.at(TOWER_X - TUNING.radius() - 2, HEIGHT - 1, HALF_WIDTH - 1),
-                        RetainedChamber.at(TOWER_X + 6, 0, -6));
+                        RetainedChamber.at(TOWER_X - 20, HEIGHT - 2, HALF_WIDTH - 12),
+                        RetainedChamber.at(TOWER_X + 0.5, 0, 0.5));
                 chamber.settle();
                 screenshot(context, "lit-wide");
+
+                chamber.look(RetainedChamber.at(TOWER_X - 3.5, 2.2, 3.5), RetainedChamber.at(TOWER_X + 0.5, 1.6, 0.5));
+                chamber.settle();
+                screenshot(context, "tower-near");
 
                 edge(context, chamber);
             } finally {
@@ -171,8 +175,9 @@ public class LightTowerScenario extends EvidenceScenario {
                 context,
                 "the figure on the client",
                 client -> client.level != null && client.level.getEntity(figureId) instanceof LamplessFigure);
-        double edgeX = TOWER_X + 0.5 + TUNING.radius();
-        chamber.look(RetainedChamber.at(edgeX - 12, 2.5, -8), RetainedChamber.at(edgeX + 3, 1, 0.5));
+        double edge = TOWER_X + 0.5 + TUNING.radius();
+        double edgeX = RetainedChamber.at(edge, 0, 0).x;
+        chamber.look(RetainedChamber.at(edge - 12, 2.5, -8), RetainedChamber.at(edge + 3, 1, 0.5));
         chamber.settle();
         double nearest = Double.MAX_VALUE;
         boolean stillTaken = false;
