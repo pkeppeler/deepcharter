@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.scanner.SurveyMarks;
 import io.github.pkeppeler.deepcharter.scanner.SurveySlipItem;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -50,6 +51,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public class SurveySlipTest {
     @GameTest
     public void aReadSlipMarksTheNearestFindAndIsUsedUp(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         MockPlayer mock = MockPlayers.join(helper, "Surveyor");
         ServerPlayer reader = mock.player();
         reader.setGameMode(GameType.SURVIVAL);

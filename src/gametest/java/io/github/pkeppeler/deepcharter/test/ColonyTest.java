@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -753,11 +754,13 @@ public class ColonyTest {
 
     @GameTest(maxTicks = DRILL_MAX_TICKS)
     public void aPodCannotDrillTheConduitInLayerOne(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         podMeetsTheConduit(helper, 1);
     }
 
     @GameTest(maxTicks = DRILL_MAX_TICKS)
     public void aPodCannotDrillTheConduitInLayerTwo(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         podMeetsTheConduit(helper, 2);
     }
 

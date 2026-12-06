@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Server GameTests for #1970's guard ({@link AbsoluteWrites}): a block a test sets straight on the level outside its
  * structure, and leaves changed, is named in the failure the test would end with; put back, it is not; and
  * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each reads the verdict the runner would act on when the
- * test succeeds ({@code AbsoluteWrites.leaks}), then leaves the world as it found it, so the test passes.
+ * test succeeds, then leaves the world as it found it, so the test itself passes.
  */
 public class AbsoluteWritesTest {
     /**
@@ -51,6 +51,24 @@ public class AbsoluteWritesTest {
     }
 
     /**
+     * A block put back in a {@code finally} after {@code succeed()} is back before the runner judges: this test passes
+     * only if the guard judges once the tick's test code has unwound. Caught: a guard that judges inside
+     * {@code succeed()}, which failed ScannerTiersTest's scenes, put back the same way.
+     */
+    @GameTest
+    public void aBlockPutBackAfterSucceedPasses(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos past = past(helper);
+        BlockState before = level.getBlockState(past);
+        level.setBlock(past, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        try {
+            helper.succeed();
+        } finally {
+            level.setBlock(past, before, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /**
      * A block written inside the structure through the level is the runner's to clear, so it is not named. Caught: a
      * guard that judges every write, which would fail every test that builds in its own structure.
      */
@@ -67,8 +85,9 @@ public class AbsoluteWritesTest {
     }
 
     /**
-     * After {@code restoreOnFinish}, the verdict finds the block back as it was, written over twice. Caught: a put-back
-     * that restores the last state written instead of the first one seen.
+     * After {@code restoreOnFinish}, ending the watch as the runner does once the test succeeds ({@code settle}) puts
+     * the block back as it was, though it was written over twice, and finds nothing left. Caught: a put-back that
+     * restores the last state written instead of the first one seen, and a settle that forgets to put back.
      */
     @GameTest
     public void restoreOnFinishPutsTheBlockBack(GameTestHelper helper) {
@@ -78,7 +97,7 @@ public class AbsoluteWritesTest {
         AbsoluteWrites.restoreOnFinish(helper);
         level.setBlock(past, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         level.setBlock(past, Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_CLIENTS);
-        Optional<String> leaks = AbsoluteWrites.leaks(MockPlayers.testInfo(helper));
+        Optional<String> leaks = AbsoluteWrites.settle(MockPlayers.testInfo(helper));
         expect(helper, leaks.isEmpty(), "restoreOnFinish left: %s", leaks);
         expect(
                 helper,

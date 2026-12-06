@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ColonyChunks;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -300,6 +301,7 @@ public class EntityQueryAuditTest {
      */
     @GameTest(maxTicks = CYCLE_TICKS)
     public void handsGivenAtOneStatueLeaveThePairAtAnotherStanding(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = server.overworld();
         ColonySite first = shifted(ColonySite.get(server), 40_000, 40_000);
