@@ -6,4 +6,12 @@ import net.minecraft.client.gui.Font;
 public interface PanelButton {
     /** The width of the widest line of this button's label in the terminal font. */
     int panelLabelWidth(Font font);
+
+    /**
+     * Whether the button draws a face for its label to sit clear of: false for a text link ({@link CrtButton#link()}),
+     * whose text is the whole button, drawn from its left edge.
+     */
+    default boolean drawsFace() {
+        return true;
+    }
 }
