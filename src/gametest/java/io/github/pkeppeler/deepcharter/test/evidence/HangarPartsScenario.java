@@ -1,0 +1,172 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
+import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.hangar.HangarParts;
+import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.terminal.PodChoice;
+import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
+import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
+import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Evidence scenario "m2-hangar-parts" for #1944 and #1941: the hangar console's Mole row with no Mole and no parts
+ * held, then with a rotor hub in the pack; the founding Mole's repair screen with the same part held; and a rescue tug
+ * sinking back into the hangar bay, with the action bar's line the tick it comes in. Written against what main already
+ * has, so the same scenario records the before stills on main.
+ */
+public class HangarPartsScenario extends EvidenceScenario {
+    /** Blocks over the bay's floor the tug hovers at before it sinks: out of the bay, so it counts as launched. */
+    private static final int OVER_THE_BAY = 6;
+    /** Ticks the scenario waits for the tug to come into the bay and say so; on main it docks with no line first. */
+    private static final int SINK_TICKS = 200;
+
+    private static final String OVER_BAY = "deepcharter.hangar.tug_over_bay";
+
+    @Override
+    protected String name() {
+        return "m2-hangar-parts";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            awaitWorld(context);
+            TerminalView none = new TerminalView(
+                    BlockPos.ZERO,
+                    HangarTerminal.TYPE.id(),
+                    Optional.<TerminalFeature>of(
+                            new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD)),
+                    List.of(),
+                    PodChoice.NONE);
+            showConsole(context, none);
+            screenshot(context, "console-mole-row-no-parts");
+
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> server.getPlayerList()
+                            .getPlayers()
+                            .getFirst()
+                            .getInventory()
+                            .add(new ItemStack(HangarParts.ROTOR_HUB)));
+            ClientWait.until(
+                    context,
+                    "the rotor hub in the client's pack",
+                    client -> ClientSession.player(client).getInventory().countItem(HangarParts.ROTOR_HUB) > 0);
+            showConsole(context, none);
+            screenshot(context, "console-mole-row-rotor-hub-held");
+
+            context.setScreen(() -> {
+                LocalPlayer player = ClientSession.player(Minecraft.getInstance());
+                return new RepairScreen(
+                        new RepairMenu(
+                                1,
+                                player.getInventory(),
+                                new RepairMenu.Opening(BlockPos.ZERO, HangarTerminal.TYPE.id(), true)),
+                        player.getInventory(),
+                        Component.translatable(HangarTerminal.TYPE.block().getDescriptionId()));
+            });
+            RepairScreen repair = context.computeOnClient(client -> ClientSession.screen(client, RepairScreen.class));
+            ClientWait.until(
+                    context,
+                    "the repair screen typed",
+                    client -> repair.typewriter().done());
+            context.waitTicks(5); // tick-wait: the part names follow the pack on the screen's tick
+            screenshot(context, "founding-repair-parts");
+            context.setScreen(() -> null);
+
+            tugComesHome(context, singleplayer);
+        }
+    }
+
+    private static void showConsole(ClientGameTestContext context, TerminalView view) {
+        context.setScreen(() -> new HangarScreen(view));
+        HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
+        ClientWait.until(
+                context,
+                "the hangar console typed",
+                client -> screen.typewriter().done());
+    }
+
+    /** A launched tug sinks into the bay with its pilot; the still is taken as it comes in, before it can dock. */
+    private void tugComesHome(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        Vec3 over = singleplayer
+                .getServer()
+                .computeOnServer(server -> Vec3.atBottomCenterOf(Colony.anchor(server, ColonyAnchor.HANGAR)
+                                .orElseThrow(() -> new AssertionError("the colony has no hangar")))
+                        .add(0, OVER_THE_BAY, 0));
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.teleportTo(server.overworld(), over.x, over.y, over.z, Set.of(), 0f, 30f, true);
+        });
+        ClientWait.arrived(context, singleplayer.getServer());
+        int tugId = singleplayer.getServer().computeOnServer(server -> {
+            ServerLevel level = server.overworld();
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity tug = TestEntities.create(PodRegistry.TUG, level);
+            tug.setPos(over);
+            tug.setNoGravity(true);
+            tug.setFuel(100f);
+            level.addFreshEntity(tug);
+            if (!player.startRiding(tug, true, false)) {
+                throw new AssertionError("the player could not board the tug");
+            }
+            return tug.getId();
+        });
+        ClientWait.until(
+                context,
+                "the pilot in the tug",
+                client -> ClientSession.player(client).getVehicle() != null);
+        context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+        context.waitTicks(20); // tick-wait: the hangar marks the hovering tug launched as it ticks out of the bay
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity tug = TestEntities.require(server.overworld(), tugId, PodEntity.class);
+            tug.setNoGravity(false);
+        });
+        double floor = over.y - OVER_THE_BAY;
+        for (int i = 0; i < SINK_TICKS; i++) {
+            tickFrames(context, 1);
+            // Main says nothing as the tug comes in: there the still is taken as it reaches the floor instead.
+            boolean in = context.computeOnClient(client -> {
+                LocalPlayer player = ClientSession.player(client);
+                Component bar = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+                return (bar != null
+                                && bar.getContents() instanceof TranslatableContents line
+                                && line.getKey().equals(OVER_BAY))
+                        || player.getVehicle() == null
+                        || player.getVehicle().getY() - floor <= 0.5;
+            });
+            if (in) {
+                break;
+            }
+        }
+        screenshot(context, "tug-over-the-bay");
+        // On to the dock, for the recording.
+        tickFrames(context, 60);
+        context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+    }
+}

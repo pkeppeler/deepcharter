@@ -64,6 +64,12 @@ public final class CrtButton extends Button implements PanelButton {
         return this;
     }
 
+    /** Whether this button draws as a line of text ({@link #link()}), with no face for a label to sit clear of. */
+    // test-seam: the panel layout test holds a button's face to the sprite's margins, which a text link has none of
+    public boolean isLink() {
+        return link;
+    }
+
     /** Sets what the row does, which {@link AboutTip} shows while the player points at the button, before the press. */
     public CrtButton about(Component about) {
         this.about = Optional.of(about);

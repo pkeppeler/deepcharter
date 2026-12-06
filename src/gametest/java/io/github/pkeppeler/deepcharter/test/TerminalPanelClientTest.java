@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.PanelButton;
@@ -214,6 +215,10 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                     || box.right() > rect.right()
                     || box.bottom() > rect.bottom()) {
                 problems.add(when + ": " + ClientChecks.labelOf(button) + " at " + box + " leaves the content " + rect);
+            }
+            if (button instanceof CrtButton crt && crt.isLink()) {
+                // A text link (#1944) has no face: its text is the whole button, drawn from its left edge.
+                continue;
             }
             // The label stays clear of both edges of its button, where the panel starts it (the screen draws a pip on
             // every button or on none): 4 pixels, which is
