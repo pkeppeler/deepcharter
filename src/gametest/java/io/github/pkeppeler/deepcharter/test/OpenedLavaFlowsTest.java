@@ -90,8 +90,7 @@ public class OpenedLavaFlowsTest {
     /**
      * The fill leaves no lava source facing a cell it could flow into: in a fresh chunk of layer 2, every lava source
      * has rock below it and on each side, none of them air, growth or another block lava replaces, so none hangs still
-     * on a cave wall. The chunk has lava and open cells both, so the case is met. Before #1966 this chunk held 5
-     * sources facing cave air, none with a tick scheduled and all still dry after {@link #FLOW_TICKS}.
+     * on a cave wall. The chunk has lava and open cells both, so the case is met.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void theFillLeavesNoLavaFacingACave(GameTestHelper helper) {
@@ -174,8 +173,7 @@ public class OpenedLavaFlowsTest {
             int now = ++ticks[0];
             expect(
                     helper,
-                    level.getFluidState(found.lava()).isSource()
-                            && level.getFluidState(found.lava()).is(FluidTags.LAVA),
+                    level.getFluidState(found.lava()).isSourceOfType(Fluids.LAVA),
                     "the lava source at %s is gone after %d ticks",
                     found.lava(),
                     now);
