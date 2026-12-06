@@ -1069,8 +1069,8 @@ public final class PodTowing {
     }
 
     /**
-     * What a message calls {@code pod}: its serial and its paint, as the pod terminals name it (#1601), so a person tells
-     * two pods apart by more than colour. A wreck wears no paint, and an unregistered pod has no serial.
+     * What a message calls {@code pod}: its serial and its paint, as the pod terminals name it (#1601), so a person
+     * tells two pods apart by more than colour. A wreck wears no paint, and an unregistered pod has no serial.
      */
     public static Component nameOf(PodEntity pod) {
         Optional<String> serial = PodComponents.registration(pod).map(PodComponents.Registration::serial);
