@@ -11,6 +11,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -23,17 +25,37 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Clientbound (#1955, ADR 0070's amendment): for each item a recipe makes, up to {@link #MAX_UNLOCKERS} obtainable
  * ingredients whose carrying teaches one of its recipes, so the catalogue can name what unlocks a recipe it cannot
- * show. An empty list means only carrying the item itself teaches it; an item not listed is made by no recipe.
+ * show. An empty list means only carrying the item itself teaches it; an item not listed is made by no recipe. For an
+ * item no recipe makes, {@code sources} names up to {@link #MAX_PLACES} places it is found ({@link ItemSources},
+ * #1984); an item with no known place is not in it.
  */
-public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers) implements CustomPacketPayload {
+public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, List<Component>> sources)
+        implements CustomPacketPayload {
     /** The most unlockers sent for one item: enough to choose one the player can follow, few enough to stay small. */
     public static final int MAX_UNLOCKERS = 3;
 
+    /** The most places sent for one item: the catalogue names two and says when there are more. */
+    public static final int MAX_PLACES = 3;
+
     /**
      * The most bytes one item's entry encodes to (registry ids are VarInts of at most 3 bytes below 2^21 items, and the
-     * list's length one byte), so a registry of 65,000 made items still fits the 1 MiB clientbound payload limit.
+     * list's length one byte), so a registry of 65,000 made items still fits the 1 MiB clientbound payload limit beside
+     * the sources.
      */
     public static final int MAX_ENTRY_BYTES = 3 + 1 + 3 * MAX_UNLOCKERS;
+
+    /**
+     * The most items sent with places. The shipped game has a few dozen; the codec refuses more, and {@link #build}
+     * keeps the first by id.
+     */
+    public static final int MAX_SOURCED_ITEMS = 512;
+
+    /**
+     * The most bytes one item's places are allowed to encode to: its id, the list's length and three short names.
+     * {@code KnownRecipesTest} measures every shipped entry against it, and checks that 65,000 unlocker entries and
+     * {@link #MAX_SOURCED_ITEMS} entries this size fit the 1 MiB limit together.
+     */
+    public static final int MAX_SOURCE_ENTRY_BYTES = 256;
 
     public static final Type<RecipeUnlocksPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "recipe_unlocks"));
@@ -43,10 +65,35 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers) implements C
                     ByteBufCodecs.registry(Registries.ITEM),
                     ByteBufCodecs.registry(Registries.ITEM).apply(ByteBufCodecs.list(MAX_UNLOCKERS))),
             RecipeUnlocksPayload::unlockers,
+            ByteBufCodecs.map(
+                    HashMap::new,
+                    ByteBufCodecs.registry(Registries.ITEM),
+                    ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.apply(ByteBufCodecs.list(MAX_PLACES)),
+                    MAX_SOURCED_ITEMS),
+            RecipeUnlocksPayload::sources,
             RecipeUnlocksPayload::new);
 
+    /**
+     * Refuses sources {@link #build} never makes, so a decoded payload is one the server could send: an item with no
+     * places, more than {@link #MAX_PLACES} places or more than {@link #MAX_SOURCED_ITEMS} items, and an item that a
+     * recipe makes (it is in {@code unlockers}) sent with places as well.
+     */
     public RecipeUnlocksPayload {
         unlockers = Map.copyOf(unlockers);
+        sources = Map.copyOf(sources);
+        if (sources.size() > MAX_SOURCED_ITEMS) {
+            throw new IllegalArgumentException(sources.size() + " items sent with places, over " + MAX_SOURCED_ITEMS);
+        }
+        for (Map.Entry<Item, List<Component>> entry : sources.entrySet()) {
+            Identifier item = BuiltInRegistries.ITEM.getKey(entry.getKey());
+            if (entry.getValue().isEmpty() || entry.getValue().size() > MAX_PLACES) {
+                throw new IllegalArgumentException(
+                        item + " is sent with " + entry.getValue().size() + " places, not 1 to " + MAX_PLACES);
+            }
+            if (unlockers.containsKey(entry.getKey())) {
+                throw new IllegalArgumentException(item + " is made by a recipe and sent with places");
+            }
+        }
     }
 
     /** Registers the payload type. */
@@ -61,9 +108,11 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers) implements C
 
     /**
      * Built from {@code index}: each made item's ingredients, less itself and what the world does not yield, those no
-     * recipe makes first (they end a chain), then by id, cut to {@link #MAX_UNLOCKERS}.
+     * recipe makes first (they end a chain), then by id, cut to {@link #MAX_UNLOCKERS}; and the first places of each
+     * item in {@code places} that no recipe makes, cut to {@link #MAX_PLACES}, for the first
+     * {@link #MAX_SOURCED_ITEMS} such items by id.
      */
-    static RecipeUnlocksPayload build(RecipeIndex index) {
+    static RecipeUnlocksPayload build(RecipeIndex index, Map<Item, List<ItemSources.Place>> places) {
         Map<Item, List<Item>> unlockers = new HashMap<>();
         for (Map.Entry<Item, Set<Item>> entry : index.unlockers().entrySet()) {
             Item made = entry.getKey();
@@ -78,7 +127,28 @@ public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers) implements C
                             .limit(MAX_UNLOCKERS)
                             .toList());
         }
-        return new RecipeUnlocksPayload(unlockers);
+        List<Map.Entry<Item, List<ItemSources.Place>>> unmade = places.entrySet().stream()
+                .filter(entry -> index.producing(entry.getKey()).isEmpty()
+                        && !entry.getValue().isEmpty())
+                .sorted(Comparator.comparing(
+                        entry -> BuiltInRegistries.ITEM.getKey(entry.getKey()).toString()))
+                .toList();
+        if (unmade.size() > MAX_SOURCED_ITEMS) {
+            DeepCharter.LOGGER.warn(
+                    "{} items no recipe makes have places; the catalogue names those of the first {}",
+                    unmade.size(),
+                    MAX_SOURCED_ITEMS);
+        }
+        Map<Item, List<Component>> sources = new HashMap<>();
+        unmade.stream()
+                .limit(MAX_SOURCED_ITEMS)
+                .forEach(entry -> sources.put(
+                        entry.getKey(),
+                        entry.getValue().stream()
+                                .limit(MAX_PLACES)
+                                .map(ItemSources.Place::name)
+                                .toList()));
+        return new RecipeUnlocksPayload(unlockers, sources);
     }
 
     /** Sends {@code player}, if they can receive it, what unlocks each recipe of the server's. */
