@@ -11,21 +11,22 @@ import io.github.pkeppeler.deepcharter.colony.Conduit;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.gen.CrateCaveClearance;
+import io.github.pkeppeler.deepcharter.layer.gen.CrateCaveFeature;
 import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -35,57 +36,50 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /**
  * Server GameTests for #1899: a crate cave never touches the Conduit's casing or its wall. The casing is set on a
  * chunk's load, after the cave was carved, so the load fills the part of a crate cave within
- * {@link FindClearance#BLOCKS} of the casing with the layer's rock.
+ * {@link FindClearance#BLOCKS} of the casing with the layer's rock, and leaves every other hollow alone.
  */
 public class ConduitCrateCaveTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
 
-    /** A row of layer 1 the test carves in: rock, far from the band's crust and the colony's buildings. */
-    private static final int CAVE_ROW = CampaignBands.LAYER_1.minY() + 60;
+    /** A row of layer 1 the Conduit case carves in: rock, far from the band's crust and the colony's buildings. */
+    private static final int CONDUIT_ROW = CampaignBands.LAYER_1.minY() + 60;
 
-    /** The row of the cave beside the casing: above the one on its axis, so the two never meet. */
-    private static final int BESIDE_ROW = CAVE_ROW + 6;
+    /** The low corner of the chunk the clearance case builds in: claimed in layer 1 for this test alone. */
+    private static final int SITE = 212992;
 
-    /** The bore's lowest row: above both caves, so the hollows never meet. */
-    private static final int BORE_ROW = BESIDE_ROW + 6;
+    /** The lowest row of the clearance case's hollows, in layer 1. */
+    private static final int SITE_ROW = CampaignBands.LAYER_1.minY() + 40;
 
-    /** The bore's height: taller than any crate cave, so it is no cave, crate or not. */
-    private static final int BORE_HEIGHT = 12;
+    /** How many rows over {@link #SITE_ROW} the clearance case fills with rock and builds its hollows in. */
+    private static final int SITE_ROWS = 62;
 
-    /** Half the test caves' width along x and z, and their height: small, so each fits inside its chunk. */
-    private static final int HALF_WIDTH = 2;
+    /** The middle column of the casing the clearance case clears round: the middle of its chunk. */
+    private static final int MIDDLE = SITE + 8;
 
-    private static final int HALF_HEIGHT = 1;
+    /** The largest cave the feature carves, in layer 1. */
+    private static final CrateCaveFeature.Cave LARGEST = new CrateCaveFeature.Cave(
+            1, 0, 0, 2, 3, 1.0F, 1, CrateCaveFeature.MAX_HALF_WIDTH, CrateCaveFeature.MAX_HALF_HEIGHT);
 
     /**
-     * A cave carved on the casing's axis and one beside it, each a sealed hollow of air with a cave crate as the
-     * feature cuts one, are kept out of the casing and its ring when their chunks load: the ring is the layer's rock
-     * and the casing is whole, while the beside cave's cells and crate beyond the ring stay. A crate in a bore beside
-     * the casing, taller than any crate cave, is no cave and stays. The mutations run: no clearance (the ring keeps the
-     * caves' air), filling every hollow in the ring (the bore is filled), and a ring one block narrower (the wall is
-     * left open).
+     * The largest cave the feature can carve, carved by its own code as near the real Conduit's column as it moves a
+     * cave in its chunk, is filled where it lies in the casing or its ring when the chunks load: the casing is whole,
+     * the ring is the layer's rock, and the cave beyond the ring is as it was. Mutation run: no clearance call in
+     * {@code Conduit.place} (the ring keeps the cave's air).
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
-    public void aCrateCaveNeverTouchesTheConduitOrItsRing(GameTestHelper helper) {
+    public void theLargestCaveByTheConduitIsFilledInItsRing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ColonySite.Placed colony = Colony.placed(level.getServer())
                 .orElseThrow(() -> failure(helper, "the colony was not built when the server started"));
-        BlockPos centre = TestColony.anchor(colony, ColonyAnchor.CONDUIT).atY(CAVE_ROW);
-        int radius = ColonyTuning.DEFAULT.conduitRadius();
-        int ring = radius + FindClearance.BLOCKS;
-        int reach = ring + 2 * HALF_WIDTH + 4;
+        BlockPos centre = TestColony.anchor(colony, ColonyAnchor.CONDUIT).atY(CONDUIT_ROW);
         FarChunks.whenBlocksLoaded(
                 helper,
                 FarChunks.overBlocks(
-                        level,
-                        centre.getX() - reach,
-                        centre.getZ() - reach,
-                        centre.getX() + reach,
-                        centre.getZ() + reach),
+                        level, centre.getX() - 16, centre.getZ() - 16, centre.getX() + 16, centre.getZ() + 16),
                 () -> {
                     Map<BlockPos, BlockState> was = new LinkedHashMap<>();
                     try {
-                        check(helper, level, colony, centre, radius, ring, was);
+                        checkAtTheConduit(helper, level, colony, centre, was);
                     } finally {
                         was.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
                     }
@@ -93,142 +87,238 @@ public class ConduitCrateCaveTest {
                 });
     }
 
-    private static void check(
+    private static void checkAtTheConduit(
             GameTestHelper helper,
             ServerLevel level,
             ColonySite.Placed colony,
             BlockPos centre,
-            int radius,
-            int ring,
             Map<BlockPos, BlockState> was) {
-        BlockState rock = LayerBlocks.layerGroundOf(level, CAVE_ROW)
-                .orElseThrow(() -> failure(helper, "row %s is in no layer", CAVE_ROW))
-                .defaultBlockState();
-        // On the axis: centred on the casing's column, moved in from its chunk's sides as the feature moves a cave.
-        BlockPos axis = inChunk(centre, ChunkPos.containing(centre));
-        // Beside: one block of its half width in the ring, the rest outside it, on a side whose chunk holds it.
-        Direction side = null;
-        for (Direction each : Direction.Plane.HORIZONTAL) {
-            if (fitsAlong(centre.relative(each, ring + HALF_WIDTH - 1), each)) {
-                side = each;
-                break;
+        int radius = ColonyTuning.DEFAULT.conduitRadius();
+        int ring = radius + FindClearance.BLOCKS;
+        ChunkPos home = ChunkPos.containing(centre);
+        int halfHeight = CrateCaveFeature.MAX_HALF_HEIGHT;
+        // Rock all through the cave's rows of the casing's chunk, so the feature has room for its largest cave.
+        for (int x = home.getMinBlockX(); x <= home.getMaxBlockX(); x++) {
+            for (int z = home.getMinBlockZ(); z <= home.getMaxBlockZ(); z++) {
+                for (int y = CONDUIT_ROW - halfHeight - 1; y <= CONDUIT_ROW + halfHeight + 1; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    was.putIfAbsent(pos, level.getBlockState(pos));
+                    level.setBlock(pos, rock(helper, level, y), Block.UPDATE_CLIENTS);
+                }
             }
         }
-        if (side == null) {
-            throw failure(helper, "no side of the Conduit at %s has room for a cave in one chunk", centre);
-        }
-        BlockPos besideAt = centre.relative(side, ring + HALF_WIDTH - 1).atY(BESIDE_ROW);
-        BlockPos beside = inChunk(besideAt, ChunkPos.containing(besideAt));
-        BlockPos crate = beside.relative(side, HALF_WIDTH).below(HALF_HEIGHT);
-        Set<BlockPos> hollow = new HashSet<>();
-        carveCave(level, axis, rock, was, hollow);
-        carveCave(level, beside, rock, was, hollow);
-        set(level, axis.below(HALF_HEIGHT), LayerBlocks.CAVE_CRATE.in(1, Direction.NORTH), was);
-        set(level, crate, LayerBlocks.CAVE_CRATE.in(1, Direction.NORTH), was);
-        // The bore: a column of air in the ring's outer row on the same side, over the beside cave's footprint (so in
-        // its chunk, off the sides) and as near the casing's middle as that allows, with a crate at its foot.
-        BlockPos ringRow = centre.relative(side, ring);
-        BlockPos bore = side.getAxis() == Direction.Axis.X
-                ? new BlockPos(
-                        ringRow.getX(),
-                        BORE_ROW,
-                        Math.clamp(centre.getZ(), beside.getZ() - HALF_WIDTH, beside.getZ() + HALF_WIDTH))
-                : new BlockPos(
-                        Math.clamp(centre.getX(), beside.getX() - HALF_WIDTH, beside.getX() + HALF_WIDTH),
-                        BORE_ROW,
-                        ringRow.getZ());
-        for (int dy = -1; dy <= BORE_HEIGHT; dy++) {
-            for (Direction around : Direction.Plane.HORIZONTAL) {
-                set(level, bore.above(dy).relative(around), rock, was);
-            }
-            set(level, bore.above(dy), dy < 0 || dy == BORE_HEIGHT ? rock : Blocks.AIR.defaultBlockState(), was);
-        }
-        set(level, bore, LayerBlocks.CAVE_CRATE.in(1, Direction.NORTH), was);
+        carveLargest(helper, loaded(helper, level, home.x(), home.z()), centre);
+        Map<BlockPos, BlockState> carved = hollow(level, home, CONDUIT_ROW - halfHeight, CONDUIT_ROW + halfHeight);
         // The load: Conduit.place on every chunk the ring reaches, as a chunk's load runs it.
         for (int chunkX = (centre.getX() - ring) >> 4; chunkX <= (centre.getX() + ring) >> 4; chunkX++) {
             for (int chunkZ = (centre.getZ() - ring) >> 4; chunkZ <= (centre.getZ() + ring) >> 4; chunkZ++) {
-                LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
-                if (chunk == null) {
-                    throw failure(helper, "chunk %s, %s is not loaded", chunkX, chunkZ);
-                }
-                Conduit.place(level, chunk, colony, LayerChain.SURFACE);
+                Conduit.place(level, loaded(helper, level, chunkX, chunkZ), colony, LayerChain.SURFACE);
             }
         }
-        // Every cell the caves held in the casing or its ring: the casing's columns are casing, the ring is rock.
         List<String> faults = new ArrayList<>();
-        for (BlockPos pos : hollow) {
+        int inRing = 0;
+        for (Map.Entry<BlockPos, BlockState> cell : carved.entrySet()) {
+            BlockPos pos = cell.getKey();
             int dx = Math.abs(pos.getX() - centre.getX());
             int dz = Math.abs(pos.getZ() - centre.getZ());
-            if (dx > ring || dz > ring) {
-                continue;
-            }
             BlockState state = level.getBlockState(pos);
-            if ((dx <= radius && dz <= radius) ? !state.is(ColonyBlocks.CONDUIT) : state != rock) {
-                faults.add(pos + " is " + state);
+            BlockState want;
+            if (dx <= radius && dz <= radius) {
+                want = ColonyBlocks.CONDUIT.defaultBlockState();
+            } else if (dx <= ring && dz <= ring) {
+                want = rock(helper, level, pos.getY());
+            } else {
+                want = cell.getValue();
+            }
+            inRing += dx <= ring && dz <= ring ? 1 : 0;
+            if (state != want) {
+                faults.add(pos + " is " + state + ", not " + want);
             }
         }
-        if (!faults.isEmpty()) {
+        if (inRing == 0) {
             throw failure(
-                    helper,
-                    "after the load the casing or its ring holds a cave at %d cells, first %s",
-                    faults.size(),
-                    faults.subList(0, Math.min(4, faults.size())));
+                    helper, "the cave carved by the Conduit at %s reaches neither its casing nor its ring", centre);
         }
-        BlockPos outside = beside.relative(side, HALF_WIDTH - 1);
-        if (!level.getBlockState(outside).isAir() || !level.getBlockState(crate).is(LayerBlocks.CAVE_CRATE)) {
-            throw failure(
-                    helper,
-                    "the beside cave's cells outside the ring were filled: %s is %s, its crate at %s is %s",
-                    outside,
-                    level.getBlockState(outside),
-                    crate,
-                    level.getBlockState(crate));
+        expectNone(helper, faults, "by the Conduit, after the load,");
+    }
+
+    /**
+     * The clearance fills only crate caves, and only their part in the casing or its ring, round a casing in the
+     * middle of a chunk built for it:
+     *
+     * <ul>
+     *   <li>the largest cave the feature carves, on the casing's axis, is filled in the ring and keeps its cells
+     *       beyond;
+     *   <li>a small cave beside the casing is filled in the ring and keeps its cells and its crate beyond;
+     *   <li>left alone: a hollow with no crate; a tunnel with a crate that reaches its chunk's side; one wider than the
+     *       largest cave; a bore taller than it, with a crate at its foot and its top; a cave a pilot opened onto a
+     *       shaft.
+     * </ul>
+     *
+     * <p>Mutations run, each failing it: the crate rule off (the hollow with no crate is filled); the chunk-side rule
+     * off (the tunnel to the side); the width rule off (the wide tunnel); the height rule off (the bore and the opened
+     * cave); a search that meets a cell an earlier search judged skips it instead of stopping (the bore's top, which
+     * its first search did not reach, is filled); the whole cave filled, not its part in the ring (the beside cave's
+     * crate); the ring one block narrower (both caves keep a ring cell).
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void theClearanceFillsOnlyCrateCavesInTheRing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        FarChunks.whenBlocksLoaded(helper, FarChunks.overBlocks(level, SITE, SITE, SITE + 15, SITE + 15), () -> {
+            checkTheClearance(helper, level);
+            helper.succeed();
+        });
+    }
+
+    private static void checkTheClearance(GameTestHelper helper, ServerLevel level) {
+        int radius = ColonyTuning.DEFAULT.conduitRadius();
+        int ring = radius + FindClearance.BLOCKS;
+        ChunkPos site = ChunkPos.containing(new BlockPos(SITE, SITE_ROW, SITE));
+        for (int x = SITE; x <= SITE + 15; x++) {
+            for (int z = SITE; z <= SITE + 15; z++) {
+                for (int y = SITE_ROW - 1; y <= SITE_ROW + SITE_ROWS; y++) {
+                    level.setBlock(new BlockPos(x, y, z), rock(helper, level, y), Block.UPDATE_CLIENTS);
+                }
+            }
         }
-        if (!level.getBlockState(bore).is(LayerBlocks.CAVE_CRATE)
-                || !level.getBlockState(bore.above()).isAir()) {
-            throw failure(
-                    helper,
-                    "the bore in the ring, taller than a crate cave, was filled: %s is %s",
-                    bore,
-                    level.getBlockState(bore));
+        LevelChunk chunk = loaded(helper, level, site.x(), site.z());
+        int edge = MIDDLE - ring;
+        carveLargest(helper, chunk, new BlockPos(MIDDLE, SITE_ROW + 4, MIDDLE));
+        // Beside: one cell of its width in the ring, two beyond it, with its crate on the far one.
+        BlockPos beside = new BlockPos(edge - 1, SITE_ROW + 12, MIDDLE);
+        box(level, beside, 1, 0);
+        BlockPos besideCrate = beside.west();
+        crate(level, besideCrate);
+        // No crate: a cave's size and shape, partly in the ring.
+        box(level, new BlockPos(edge, SITE_ROW + 18, MIDDLE), 1, 0);
+        // To the chunk's side: a short tunnel from the ring's outer row to the chunk's west side, a crate in it.
+        int sideRow = SITE_ROW + 23;
+        for (int x = SITE; x <= edge; x++) {
+            air(level, new BlockPos(x, sideRow, MIDDLE));
+        }
+        crate(level, new BlockPos(SITE + 3, sideRow, MIDDLE));
+        // Too wide: a tunnel along the ring's outer row, one cell longer than the widest cave, off the chunk's sides.
+        int wideRow = SITE_ROW + 28;
+        for (int z = SITE + 3; z <= SITE + 3 + 2 * (CrateCaveFeature.MAX_HALF_WIDTH + 1) + 1; z++) {
+            air(level, new BlockPos(edge, wideRow, z));
+        }
+        crate(level, new BlockPos(edge, wideRow, MIDDLE));
+        // Too tall: a bore in the ring's outer row, with a crate at its foot and its top.
+        int boreFoot = SITE_ROW + 33;
+        int boreTop = boreFoot + 11;
+        for (int y = boreFoot; y <= boreTop; y++) {
+            air(level, new BlockPos(edge, y, MIDDLE));
+        }
+        crate(level, new BlockPos(edge, boreFoot, MIDDLE));
+        crate(level, new BlockPos(edge, boreTop, MIDDLE));
+        // Opened: a small cave partly in the ring, with a crate, and a pilot's shaft rising from its roof.
+        BlockPos opened = new BlockPos(edge, SITE_ROW + 50, MIDDLE);
+        box(level, opened, 1, 1);
+        crate(level, opened.below());
+        for (int y = opened.getY() + 2; y <= opened.getY() + 9; y++) {
+            air(level, new BlockPos(opened.getX() - 1, y, opened.getZ()));
+        }
+        Map<BlockPos, BlockState> before = hollow(level, site, SITE_ROW, SITE_ROW + SITE_ROWS - 1);
+        CrateCaveClearance.clear(
+                level,
+                chunk,
+                new BlockPos(MIDDLE - radius, SITE_ROW - 1, MIDDLE - radius),
+                new BlockPos(MIDDLE + radius, SITE_ROW + SITE_ROWS, MIDDLE + radius));
+        // The two caves lie at and below the beside cave's row; every hollow above them is no cave.
+        List<String> faults = new ArrayList<>();
+        for (Map.Entry<BlockPos, BlockState> cell : before.entrySet()) {
+            BlockPos pos = cell.getKey();
+            boolean inRing = Math.abs(pos.getX() - MIDDLE) <= ring && Math.abs(pos.getZ() - MIDDLE) <= ring;
+            BlockState want = inRing && pos.getY() <= beside.getY() ? rock(helper, level, pos.getY()) : cell.getValue();
+            if (level.getBlockState(pos) != want) {
+                faults.add(pos + " is " + level.getBlockState(pos) + ", not " + want);
+            }
+        }
+        if (!level.getBlockState(besideCrate).is(LayerBlocks.CAVE_CRATE)) {
+            faults.add("the beside cave's crate beyond the ring is " + level.getBlockState(besideCrate));
+        }
+        expectNone(helper, faults, "in the built chunk, after the clearance,");
+    }
+
+    /**
+     * Carves the largest cave {@link CrateCaveFeature} makes round {@code at} with its own code: a random whose two
+     * width draws both add their block.
+     */
+    private static void carveLargest(GameTestHelper helper, LevelChunk chunk, BlockPos at) {
+        long seed = 0;
+        while (!widest(seed)) {
+            seed++;
+        }
+        LayerChain.Band band = LayerChain.layerAt(chunk.getLevel(), at.getY())
+                .orElseThrow(() -> failure(helper, "row %s is in no layer", at.getY()));
+        if (!CrateCaveFeature.carve(chunk, RandomSource.create(seed), at, LARGEST, band)) {
+            throw failure(helper, "the feature would not carve its largest cave at %s", at);
         }
     }
 
-    /** {@code at} moved in from {@code chunk}'s sides so a test cave's air and its shell stay inside it. */
-    private static BlockPos inChunk(BlockPos at, ChunkPos chunk) {
-        int margin = HALF_WIDTH + 2;
-        return new BlockPos(
-                Math.clamp(at.getX(), chunk.getMinBlockX() + margin, chunk.getMaxBlockX() - margin),
-                at.getY(),
-                Math.clamp(at.getZ(), chunk.getMinBlockZ() + margin, chunk.getMaxBlockZ() - margin));
+    /** Whether a random of {@code seed} gives both of a cave's width draws their extra block. */
+    private static boolean widest(long seed) {
+        RandomSource random = RandomSource.create(seed);
+        int alongX = random.nextInt(2);
+        int alongZ = random.nextInt(2);
+        return alongX == 1 && alongZ == 1;
     }
 
-    /** Whether a cave centred on {@code at} fits in its chunk without moving along {@code side}. */
-    private static boolean fitsAlong(BlockPos at, Direction side) {
-        BlockPos moved = inChunk(at, ChunkPos.containing(at));
-        return side.getAxis() == Direction.Axis.X ? moved.getX() == at.getX() : moved.getZ() == at.getZ();
-    }
-
-    /** A box of air round {@code at} in a shell of {@code rock} one block thick; its air cells join {@code hollow}. */
-    private static void carveCave(
-            ServerLevel level, BlockPos at, BlockState rock, Map<BlockPos, BlockState> was, Set<BlockPos> hollow) {
-        for (int dx = -HALF_WIDTH - 1; dx <= HALF_WIDTH + 1; dx++) {
-            for (int dy = -HALF_HEIGHT - 1; dy <= HALF_HEIGHT + 1; dy++) {
-                for (int dz = -HALF_WIDTH - 1; dz <= HALF_WIDTH + 1; dz++) {
-                    boolean shell =
-                            Math.abs(dx) > HALF_WIDTH || Math.abs(dy) > HALF_HEIGHT || Math.abs(dz) > HALF_WIDTH;
-                    set(level, at.offset(dx, dy, dz), shell ? rock : Blocks.AIR.defaultBlockState(), was);
-                    if (!shell) {
-                        hollow.add(at.offset(dx, dy, dz));
+    /** Every cell of {@code chunk} from row {@code fromY} to {@code toY} that is air or a cave crate, as it is now. */
+    private static Map<BlockPos, BlockState> hollow(ServerLevel level, ChunkPos chunk, int fromY, int toY) {
+        Map<BlockPos, BlockState> cells = new LinkedHashMap<>();
+        for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
+            for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
+                for (int y = fromY; y <= toY; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.isAir() || state.is(LayerBlocks.CAVE_CRATE)) {
+                        cells.put(pos, state);
                     }
                 }
             }
         }
+        return cells;
     }
 
-    /** Sets {@code state} at {@code pos}, first keeping what was there for the test's end. */
-    private static void set(ServerLevel level, BlockPos pos, BlockState state, Map<BlockPos, BlockState> was) {
-        was.putIfAbsent(pos.immutable(), level.getBlockState(pos));
-        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+    /** A box of air {@code halfWidth} out from {@code at} along x and z and {@code halfHeight} along y. */
+    private static void box(ServerLevel level, BlockPos at, int halfWidth, int halfHeight) {
+        for (BlockPos pos : BlockPos.betweenClosed(
+                at.offset(-halfWidth, -halfHeight, -halfWidth), at.offset(halfWidth, halfHeight, halfWidth))) {
+            air(level, pos);
+        }
+    }
+
+    private static void air(ServerLevel level, BlockPos pos) {
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    private static void crate(ServerLevel level, BlockPos pos) {
+        level.setBlock(pos, LayerBlocks.CAVE_CRATE.in(1, Direction.NORTH), Block.UPDATE_CLIENTS);
+    }
+
+    private static BlockState rock(GameTestHelper helper, ServerLevel level, int y) {
+        return LayerBlocks.layerGroundOf(level, y)
+                .orElseThrow(() -> failure(helper, "row %s is in no layer", y))
+                .defaultBlockState();
+    }
+
+    private static LevelChunk loaded(GameTestHelper helper, ServerLevel level, int chunkX, int chunkZ) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
+        if (chunk == null) {
+            throw failure(helper, "chunk %s, %s is not loaded", chunkX, chunkZ);
+        }
+        return chunk;
+    }
+
+    private static void expectNone(GameTestHelper helper, List<String> faults, String where) {
+        if (!faults.isEmpty()) {
+            throw failure(
+                    helper,
+                    "%s %d cells are wrong, first %s",
+                    where,
+                    faults.size(),
+                    faults.subList(0, Math.min(4, faults.size())));
+        }
     }
 }

@@ -25,8 +25,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  *
  * <p>A crate cave is told from other air by its shape alone, since nothing records it: the hollow it belongs to,
  * through air and crates face to face, holds a cave crate, fits in the largest box {@link CrateCaveFeature.Cave} can
- * carve, and never reaches its chunk's side (a cave keeps its air off it). A cavern, a shaft, a wreck or a pilot's
- * bore fails the box and is left alone; so is a crate cave a pilot has opened onto a bore.
+ * carve, and keeps {@link CrateCaveFeature#EDGE} blocks from its chunk's sides, as a cave's air does. A cavern, a
+ * shaft, a wreck's chamber or a pilot's bore fails that and is left alone; so is a crate cave a pilot has opened onto a
+ * bore. Every rule is a guard against filling a hollow that is not a cave; the search never reads past the chunk.
  */
 public final class CrateCaveClearance {
     private CrateCaveClearance() {}
@@ -114,10 +115,10 @@ public final class CrateCaveClearance {
             if (maxX - minX >= CrateCaveFeature.MAX_SPAN
                     || maxZ - minZ >= CrateCaveFeature.MAX_SPAN
                     || maxY - minY >= CrateCaveFeature.MAX_HEIGHT
-                    || x == at.getMinBlockX()
-                    || x == at.getMaxBlockX()
-                    || z == at.getMinBlockZ()
-                    || z == at.getMaxBlockZ()
+                    || x < at.getMinBlockX() + CrateCaveFeature.EDGE
+                    || x > at.getMaxBlockX() - CrateCaveFeature.EDGE
+                    || z < at.getMinBlockZ() + CrateCaveFeature.EDGE
+                    || z > at.getMaxBlockZ() - CrateCaveFeature.EDGE
                     || y == chunk.getMinY()
                     || y == chunk.getMinY() + chunk.getHeight() - 1) {
                 cave = false;
