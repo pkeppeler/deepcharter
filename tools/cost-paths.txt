@@ -2,16 +2,38 @@
 # `Cost pair (<sha>): ...` body line from tools/cost-pair.sh (ADR 0124; tools/lib/cost-paths.sh reads this, and
 # tools/lib/pr-body-checks.sh's check_cost_pair applies it). One glob a line, matched against a repo-relative path;
 # `*` also spans `/`. Add a path when worldgen code moves or grows: a generator, feature, density function, structure,
-# dimension or anything a chunk runs while it generates.
+# dimension or anything a chunk runs while it generates, and every class a listed Java path calls: test_cost_paths.py
+# fails a direct callee that is neither listed here nor in tools/cost-callees-exempt.txt with why it costs no chunk.
 src/main/resources/data/*/worldgen/*
 src/main/resources/data/*/dimension/*
 src/main/resources/data/*/dimension_type/*
 src/main/resources/data/*/structure/*
-src/main/java/io/github/pkeppeler/deepcharter/layer/gen/*
-src/main/java/io/github/pkeppeler/deepcharter/layer/mixin/NoiseBasedChunkGeneratorMixin.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/CampaignBands.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/CrustBoundaries.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/FloorCrust.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/LayerChain.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/LayerStructures.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/LayerTuning.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/ProspectorWrecks.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/RoomSeal.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/StructureKind.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/StructurePlan.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/StructureSite.java
 src/main/java/io/github/pkeppeler/deepcharter/layer/Zones.java
+src/main/java/io/github/pkeppeler/deepcharter/layer/gen/*
+src/main/java/io/github/pkeppeler/deepcharter/layer/mixin/NoiseBasedChunkGeneratorMixin.java
+src/main/java/io/github/pkeppeler/deepcharter/ore/FindClearance.java
 src/main/java/io/github/pkeppeler/deepcharter/ore/ZoneFillFeature.java
+src/main/java/io/github/pkeppeler/deepcharter/ore/ZoneFillHosts.java
 src/main/java/io/github/pkeppeler/deepcharter/surface/*Feature.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/GiantFungus.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/GiantFungusTuning.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/GiantLayout.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/GiantPiece.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/GreatStalk.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/GreatStalkBraid.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/GreatStalkLayout.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/ParasolShape.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/RodPiece.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/SpireShape.java
+src/main/java/io/github/pkeppeler/deepcharter/surface/SurfaceTuning.java
