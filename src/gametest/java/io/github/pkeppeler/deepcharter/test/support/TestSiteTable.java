@@ -671,6 +671,7 @@ final class TestSiteTable {
         exempt("PencilPathsTest", spawn);
         exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
+        exempt("SalvageLotsTest", spawn);
         exempt("TugDockingTest", spawn);
         exempt("ServiceApronTest", spawn);
         String structure =
