@@ -144,7 +144,7 @@ public final class HangarTerminal {
                         .map(pod -> paintOffer(pod, charter.get()))
                         .orElse(HangarView.PaintOffer.NO_POD);
         if (data.isEmpty() || charter.isEmpty()) {
-            return new HangarView(HangarView.MoleState.NONE, 0, 0, paint);
+            return HangarView.noMole(paint);
         }
         Optional<HangarData.Slot> slot = data.get().slotOf(player.getUUID());
         long now = server.overworld().getGameTime();

@@ -163,8 +163,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                                 .getString()
                                 .toUpperCase(Locale.ROOT))
                 .getString();
-        HangarView hangar = view.feature(HangarView.class)
-                .orElse(new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD));
+        HangarView hangar = view.feature(HangarView.class).orElse(HangarView.noMole(HangarView.PaintOffer.NO_POD));
         Optional<HangarView.Crewmate> target = target(hangar);
         boolean offersCrewmates = !hangar.crewmates().isEmpty();
         // With no Mole yet, or a crewmate picked, the four parts it takes are named under the status, two to a row,

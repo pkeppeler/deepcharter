@@ -32,9 +32,12 @@ public record HangarView(
                 UUIDUtil.STREAM_CODEC, Crewmate::id, ByteBufCodecs.STRING_UTF8, Crewmate::name, Crewmate::new);
     }
 
-    /** A view with no crewmate to build for: a player alone on the roster, or every crewmate offline or holding one. */
-    public HangarView(MoleState mole, int writeOffTicksLeft, int armedTicksLeft, PaintOffer paint) {
-        this(mole, writeOffTicksLeft, armedTicksLeft, paint, List.of());
+    /**
+     * The view of a player with no Mole and no crewmate to build for: shown when the records cannot be read, the viewer
+     * has no charter, or before the server's first view arrives.
+     */
+    public static HangarView noMole(PaintOffer paint) {
+        return new HangarView(MoleState.NONE, 0, 0, paint, List.of());
     }
 
     /** What a pick at the paint shop would do to the served pod, so the screen shows a price only where one applies. */
