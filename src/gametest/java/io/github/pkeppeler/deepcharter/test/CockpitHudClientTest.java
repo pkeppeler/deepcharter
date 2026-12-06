@@ -285,6 +285,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         Set<String> expected = Stream.of(
                         "burning",
                         "overloaded",
+                        "overloaded_falls",
                         "stranded",
                         "crust_ahead",
                         "crust_in",
@@ -310,7 +311,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 .collect(Collectors.toSet());
         if (!alerts.equals(expected)) {
             throw new AssertionError(
-                    "The warnings that light the fourth lamp are the burning hull, overloaded, the glaze that holds or"
+                    "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
+                            + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
                             + " landing, the hollows' alarm and loose ore in a pack: got "
                             + alerts);
@@ -1622,6 +1624,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         List<PodStatusHud.Line> alerts = List.of(
                 line("burning"),
                 line("overloaded"),
+                line("overloaded_falls"),
                 line("loose"),
                 line("stranded"),
                 line("crust_ahead", 7, 20, 24),

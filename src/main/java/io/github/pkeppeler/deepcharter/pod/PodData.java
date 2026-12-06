@@ -27,6 +27,11 @@ public final class PodData {
     public static final EntityDataAccessor<Direction> DRILL_DIRECTION = define(EntityDataSerializers.DIRECTION);
     /** Slag brick the heat shield can still burn now (#482); the server works it out each tick for a shielded pod, and it is not saved. */
     public static final EntityDataAccessor<Integer> GLAZE_BRICKS = define(EntityDataSerializers.INT);
+    /**
+     * The pilot holds the rotor but the load is at or over the climb limit (#1963): the rotor labours and the pod stays
+     * down. {@link PodMovement} works it out each tick, and it is not saved.
+     */
+    public static final EntityDataAccessor<Boolean> STRAINING = define(EntityDataSerializers.BOOLEAN);
 
     private PodData() {}
 
@@ -47,6 +52,7 @@ public final class PodData {
         builder.define(HOLDS_ORE, false);
         builder.define(DRILL_DIRECTION, Direction.DOWN);
         builder.define(GLAZE_BRICKS, 0);
+        builder.define(STRAINING, false);
     }
 
     private static <T> EntityDataAccessor<T> define(EntityDataSerializer<T> serializer) {

@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Server GameTests for pod spawn, mount, dismount, seats and save/load. */
 public class PodShellTest {
-    private static final int EXPECTED_DATA_FIELDS = 12;
+    private static final int EXPECTED_DATA_FIELDS = 13;
 
     @GameTest
     public void podSpawnsWithMoleHitboxAndFullGauges(GameTestHelper helper) {
@@ -164,6 +164,7 @@ public class PodShellTest {
             pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.IRONIUM), 5.5f);
         }
         pod.setFlying(true);
+        pod.setStraining(true);
         pod.setDrilling(true);
         pod.setDrillDirection(Direction.NORTH);
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
@@ -195,10 +196,14 @@ public class PodShellTest {
                         copy.cargoUsed(),
                         copy.cargoMass());
             }
-            if (copy.flying() || copy.drilling() || copy.hullBurning() || copy.drillDirection() != Direction.DOWN) {
+            if (copy.flying()
+                    || copy.straining()
+                    || copy.drilling()
+                    || copy.hullBurning()
+                    || copy.drillDirection() != Direction.DOWN) {
                 throw failure(
                         helper,
-                        "flying, drilling, hull burning and drill direction are transient and must reset on load");
+                        "flying, straining, drilling, hull burning and drill direction are transient and must reset on load");
             }
             helper.succeed();
         } finally {

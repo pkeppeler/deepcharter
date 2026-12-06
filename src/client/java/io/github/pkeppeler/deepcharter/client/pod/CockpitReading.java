@@ -19,6 +19,8 @@ import net.minecraft.world.level.Level;
  * @param heat 1 when the hull burns and 0 when it does not, eased between
  * @param load the pod's load as a share of its climb limit, from 0 to {@link #MOST_LOAD}: 1 is the limit
  * @param overloaded the load is at or over the climb limit: the held rotor cannot climb
+ * @param brake the brake limit ({@link PodLoad#brakeLimit}, #1971) as a share of the climb limit, from 0 to
+ *     {@link #MOST_LOAD}: past it the held rotor cannot brake a fall to a safe landing
  * @param sink the pod's sink as a share of its hard-landing buffer (#1432), up to {@link #MOST_SINK}: 1 is the buffer,
  *     and 0 on the ground or rising
  * @param sinkSpeed the sink itself, in blocks a tick, that {@code sink} is a share of: the SINK plate's value (#1625)
@@ -30,6 +32,7 @@ public record CockpitReading(
         double heat,
         double load,
         boolean overloaded,
+        double brake,
         double sink,
         double sinkSpeed) {
     /** The most fuel the tank holds, in the percent the pod counts it in. */
@@ -52,6 +55,7 @@ public record CockpitReading(
                 clamp(heat),
                 loadShare(load),
                 load.cannotClimb(),
+                share(load.brakeLimit(), load.climbLimit()),
                 sinkShare(pod),
                 sinkSpeed(pod));
     }
@@ -75,10 +79,15 @@ public record CockpitReading(
     }
 
     private static double loadShare(PodLoad load) {
-        if (load.climbLimit() <= 0f) {
-            return load.load() > 0f ? MOST_LOAD : 0.0;
+        return share(load.load(), load.climbLimit());
+    }
+
+    /** {@code mass} as a share of {@code climbLimit}, at most {@link #MOST_LOAD}. */
+    private static double share(float mass, float climbLimit) {
+        if (climbLimit <= 0f) {
+            return mass > 0f ? MOST_LOAD : 0.0;
         }
-        return Math.min(MOST_LOAD, (double) load.load() / load.climbLimit());
+        return Math.min(MOST_LOAD, (double) mass / climbLimit);
     }
 
     private static double clamp(double share) {
