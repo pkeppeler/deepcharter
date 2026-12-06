@@ -61,7 +61,7 @@ public class HandChargeTest {
     private static final int DYNAMITE_X = 8992;
     private static final int WALL_LINE_X = 9056;
     private static final int PLASTIC_X = 9120;
-    private static final int SCRAP_X = 8480;
+    private static final int SCRAP_X = 9888;
 
     private interface Verify {
         void check(GameTestHelper helper, ThrowRoom room);

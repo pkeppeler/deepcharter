@@ -165,7 +165,7 @@ final class TestSiteTable {
         claim("HandDepthTest", 1, 41596, 41607, 41295, 41305);
 
         row("HandChargeTest", 1, 8519, 8569, 64, 10, 5375, 5425);
-        claim("HandChargeTest", 1, 8455, 8505, 5375, 5425);
+        claim("HandChargeTest", 1, 9863, 9913, 5375, 5425);
 
         claim("HandbookChaptersSixToNineTest", 0, 7200, 7215, 7200, 7215);
         claim("HandbookChaptersSixToNineTest", 1, 12992, 13007, 12992, 13007);
