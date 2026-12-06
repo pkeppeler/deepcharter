@@ -151,8 +151,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                                     .filter(state -> state.riders().equals(List.of(realId)))
                                     .isPresent(),
                     ProspectorChassisClientTest::seats);
-            context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
-                    .setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(mockId, realId), true))));
+            listSeats(context, List.of(mockId, realId));
             String behind = context.computeOnClient(client -> {
                 Player oldPilot = ClientLight.clientLevel(client).getPlayerByUUID(mockId);
                 if (oldPilot == null || oldPilot.getVehicle() != null) {
@@ -169,10 +168,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
             // The listed pilot got off and the next listed rider is not loaded on the client: the synced flag says
             // nothing of that rider, so the pod has no pilot until its next tick, and the client keeps its place.
             UUID notLoaded = UUID.randomUUID();
-            context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
-                    .setAttached(
-                            PodSeats.STATE,
-                            Versioned.of(new PodSeats.State(List.of(mockId, notLoaded, realId), true))));
+            listSeats(context, List.of(mockId, notLoaded, realId));
             String noPilot = context.computeOnClient(client -> {
                 PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
                 return PodSeats.pilot(pod).isEmpty() && PodSeat.isNavigator(pod, ClientSession.player(client))
@@ -197,8 +193,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                                 + PodSeat.find(fresh, listed) + ", pilot " + PodSeats.pilot(fresh);
             });
             require(early.isEmpty(), early);
-            context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
-                    .setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(mockId, realId), true))));
+            listSeats(context, List.of(mockId, realId));
             // #1088 stays: a listed rider the client has not loaded (its chunk still queued) keeps its seat, so the
             // client is the navigator again once the old pilot is gone from its level.
             int oldPilotId =
@@ -216,6 +211,12 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
             });
             require(queued.isEmpty(), queued);
         }
+    }
+
+    /** Overwrites the seat list the client holds for its pod, as a pod tick behind the passengers would leave it. */
+    private static void listSeats(ClientGameTestContext context, List<UUID> riders) {
+        context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                .setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(riders, true))));
     }
 
     /** Builds a closed stone room and puts both players in it. */
