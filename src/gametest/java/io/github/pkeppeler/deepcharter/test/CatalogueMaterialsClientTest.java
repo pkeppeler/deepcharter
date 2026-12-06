@@ -246,7 +246,10 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         CatalogueScene.parkCursor(context, CatalogueScene.layout(context, panel));
         RealInput.key(context, InputConstants.KEY_M, 0);
         List<Drawn> drawn = drawn(context, screen);
-        requireDrawn(drawn, "NO KNOWN RECIPE", "redstone has no known recipe");
+        require(
+                drawn.stream().anyMatch(each -> each.text().startsWith("HOLD ")),
+                "redstone has no known recipe, so the console says what unlocks one (#1955), drew "
+                        + drawn.stream().map(Drawn::text).toList());
         require(find(drawn, "TOTAL MATERIALS").isEmpty(), "so there are no materials to show");
         require(!context.computeOnClient(client -> panel.state().materials()), "and M switches nothing");
     }

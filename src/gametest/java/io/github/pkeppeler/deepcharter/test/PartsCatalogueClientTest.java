@@ -1242,13 +1242,17 @@ public class PartsCatalogueClientTest implements FabricClientGameTest {
         CatalogueState.Lookup clicked = context.computeOnClient(client -> lookedAt(panel.state()));
         require(clicked.mode() == CatalogueState.Mode.USES, "a right click shows its uses");
         require(context.computeOnClient(client -> client.gui.screen()) == screen, "no click closed the screen");
-        // The result cell of a lookup and an unknown item: nothing is made up.
+        // The result cell of a lookup and an unknown item: nothing is made up, and the console says what unlocks its
+        // recipe or that none makes it (#1955; CatalogueUnlockClientTest follows the chain).
         context.runOnClient(
                 client -> panel.state().look(panel.catalogue(), Items.DIAMOND_SWORD, CatalogueState.Mode.RECIPES));
         context.waitTicks(1);
+        List<String> unknown = context.computeOnClient(client -> texts(client, screen));
         require(
-                context.computeOnClient(client -> texts(client, screen)).contains("NO KNOWN RECIPE"),
-                "an item with no known recipe says so");
+                unknown.stream().anyMatch(text -> text.startsWith("HOLD "))
+                        || unknown.contains(Component.translatable("deepcharter.catalogue.none.crafted")
+                                .getString()),
+                "an item with no known recipe says what unlocks one, drew " + unknown);
         require(
                 context.computeOnClient(client -> texts(client, screen)).contains("DIAMOND SWORD"),
                 "and the panel is titled with the item");

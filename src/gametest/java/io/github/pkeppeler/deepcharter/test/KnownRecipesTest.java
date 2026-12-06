@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
 import io.github.pkeppeler.deepcharter.handbook.RecipeIndex;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
@@ -224,6 +225,31 @@ public class KnownRecipesTest {
         player.containerMenu.setCarried(new ItemStack(Items.BUCKET));
 
         helper.succeedWhen(() -> expectKnows(helper, server, player, BUCKET, true));
+    }
+
+    /**
+     * #1955: what the client is told unlocks each recipe. The lead, which the tow cable takes, is unlocked by string;
+     * string by salvage cloth; and cloth, which no recipe makes, is not listed, so the catalogue can say it is not
+     * crafted.
+     */
+    @GameTest
+    public void theClientIsToldWhatUnlocksEachRecipe(GameTestHelper helper) {
+        Map<Identifier, List<Identifier>> unlockers =
+                RecipeUnlocksPayload.of(helper.getLevel().getServer()).unlockers();
+        Identifier lead = Identifier.withDefaultNamespace("lead");
+        Identifier string = Identifier.withDefaultNamespace("string");
+        Identifier cloth = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "salvage_cloth");
+        if (!List.of(string).equals(unlockers.get(lead))) {
+            throw helper.assertionException("string alone should unlock the lead's recipe, got " + unlockers.get(lead));
+        }
+        if (!unlockers.getOrDefault(string, List.of()).contains(cloth)) {
+            throw helper.assertionException(
+                    "salvage cloth should unlock string's recipe, got " + unlockers.get(string));
+        }
+        if (unlockers.containsKey(cloth)) {
+            throw helper.assertionException("no recipe makes salvage cloth, got " + unlockers.get(cloth));
+        }
+        helper.succeed();
     }
 
     @GameTest
