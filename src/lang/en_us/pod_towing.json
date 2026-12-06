@@ -7,7 +7,7 @@
   "message.deepcharter.towing.being_towed": "Your pod is being towed",
   "message.deepcharter.towing.detached": "Cable taken off",
   "message.deepcharter.towing.lapsed": "The cable slipped off the pod. Right-click a pod to start again",
-  "message.deepcharter.towing.picked": "Picked %s. Within 30 s, click the pod to tow",
+  "message.deepcharter.towing.picked": "Picked %s. In 30 s, click the pod to tow",
   "message.deepcharter.towing.picked_more": "Picked %s. Sneak-click to pick the next",
   "message.deepcharter.towing.pod_painted": "%s %s",
   "message.deepcharter.towing.pod_unregistered": "an unregistered pod",

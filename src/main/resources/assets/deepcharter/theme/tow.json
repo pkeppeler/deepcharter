@@ -4,5 +4,6 @@
   "linkOverlap": 1.35,
   "tint": "#FFFFFF",
   "minBlockLight": 7,
-  "pickOutline": "#FFC857"
+  "pickOutline": "#FFC857",
+  "pickOutlineWidth": 2.5
 }

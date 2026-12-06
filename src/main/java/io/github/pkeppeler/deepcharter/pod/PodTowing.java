@@ -68,6 +68,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * cable leaving the hands, the person boarding a pod, the pod going, or {@link TowTuning#pickTicks}; a refused second
  * click keeps it.
  *
+ * <p>Pods can overlap (one parked on another's roof, or through it), so a click is read against every pod under the
+ * crosshair ({@link #underCrosshair}, #1961): the first click picks the nearest that may tow, a sneak-click picks the
+ * next, and the second click hooks the nearest that is not the picked pod. The pick never lands on a pod the person's
+ * charter cannot tow, the line names the pod ({@link #nameOf}), and the client outlines it for the person alone.
+ *
  * <p>The link is one versioned attachment on the towed pod, {@link #STATE}, holding the tower's UUID. It is saved and synced, and a
  * pod keeps its UUID when a breach recreates it, so the link outlives unloading and crossing. While the tower is in the towed pod's
  * level the towed pod passes through blocks ({@link PodEvents#IGNORES_BLOCK_COLLISION}), hangs or trails on a line of

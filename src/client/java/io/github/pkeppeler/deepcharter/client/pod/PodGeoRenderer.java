@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.beam.BeamDraw;
 import io.github.pkeppeler.deepcharter.client.beam.PodBeams;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
-import io.github.pkeppeler.deepcharter.client.theme.TowChainLook;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -222,11 +221,6 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
         // The server steers the pod, so the model faces the entity's yaw.
         state.addGeckolibData(DataTickets.ENTITY_BODY_YAW, state.heading);
         state.beam = PodBeams.beamFor(pod, state);
-        if (TowPickLineRenderer.pickedByLocalPlayer(pod)) {
-            // Set after the vanilla extract, which writes the glowing outline first: the picked pod is outlined as a
-            // glowing entity is, for the person who picked it alone.
-            state.outlineColor = TowChainLook.current().pickOutline();
-        }
     }
 
     /** The pod, then its headlamp beam, which stands in the pod's own space and is no part of the model (#248). */

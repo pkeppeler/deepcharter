@@ -279,7 +279,7 @@ public class ThemeLooksTest {
         expect(
                 helper,
                 "tow",
-                new TowChainLook(0.28, 0.2, 1.35, 0xFFFFFFFF, 7, 0xFFFFC857),
+                new TowChainLook(0.28, 0.2, 1.35, 0xFFFFFFFF, 7, 0xFFFFC857, 2.5),
                 TowChainLook.of(area("tow", null)));
         expect(
                 helper,
