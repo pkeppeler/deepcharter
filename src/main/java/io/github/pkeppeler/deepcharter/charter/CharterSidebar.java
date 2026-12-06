@@ -84,8 +84,8 @@ public final class CharterSidebar {
 
     /**
      * Writes {@code charter}'s row as it is now. When the objective is gone (a host removed it) or holds another number
-     * of rows than there are charters (a host reset some), every row is rebuilt instead, so the sidebar never lists only
-     * the charters that changed since.
+     * of rows than there are charters (a host reset some), every row is rebuilt instead, so the sidebar never lists
+     * only the charters that changed since.
      */
     public static void show(MinecraftServer server, Charter charter) {
         Scoreboard scoreboard = server.getScoreboard();
@@ -105,9 +105,9 @@ public final class CharterSidebar {
     }
 
     /**
-     * The objective, made when it is missing and then put in the sidebar slot if the slot is empty. A slot a host cleared
-     * or filled while the objective exists is never touched; a host who removes the objective gets it back, rows and
-     * all, on the next change, in the slot only if the slot is empty.
+     * The objective, made when it is missing and then put in the sidebar slot if the slot is empty. A slot a host
+     * cleared or filled while the objective exists is never touched; a host who removes the objective gets it back,
+     * rows and all, on the next change, in the slot only if the slot is empty.
      */
     public static Objective objective(Scoreboard scoreboard) {
         @Nullable Objective existing = scoreboard.getObjective(OBJECTIVE);

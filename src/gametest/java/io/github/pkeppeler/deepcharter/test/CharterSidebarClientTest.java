@@ -53,8 +53,8 @@ import net.minecraft.world.scores.PlayerScoreEntry;
  * kept clear) and shows it again. In the pilot's seat: on the narrowest GUI its box meets the cockpit, so it draws no
  * green and keeps nothing, and B says it shows again when the pilot leaves; on a 640 x 360 GUI it fits under the
  * scanner's bezel and draws there; out of the seat it is back. With more charters than vanilla shows and a name of the
- * most characters, all W, at $9,999,999, it shows 15 rows, cuts the name with an ellipsis, and on the narrowest GUI stays
- * inside the GUI and off the crosshair and vanilla's rows.
+ * most characters, all W, at $9,999,999, it shows 15 rows, cuts the name with an ellipsis, and on the narrowest GUI
+ * stays inside the GUI and off the crosshair and vanilla's rows.
  */
 public class CharterSidebarClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
