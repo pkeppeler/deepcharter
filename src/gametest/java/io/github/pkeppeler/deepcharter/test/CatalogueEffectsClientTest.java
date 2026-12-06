@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
 import io.github.pkeppeler.deepcharter.test.support.DrawnSprites.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -367,7 +368,7 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
                             .equals(List.of(List.of(
                                     name + " IV",
                                     "Mass 20, walking 40% slower",
-                                    "Ore, coal, charcoal and biofuel count",
+                                    "Ore, coal, charcoal and biofuel in your pack add to it",
                                     "Stow it in your pod to walk freely"))),
                     "hovering the icon shows the name and level of " + name + ", its load and its cost, got "
                             + over.tooltips());
@@ -444,9 +445,24 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
                                                 .getDisplayName()
                                                 .getString() + " IV",
                                 "Mass 20, walking 40% slower",
-                                "Ore, coal, charcoal and biofuel count",
+                                "Ore, coal, charcoal and biofuel in your pack add to it",
                                 "Stow it in your pod to walk freely"))),
                         "vanilla's list shows Ore/Fuel's load as its one tooltip, got " + over);
+                // Under the name, the list draws the slowdown in place of the "∞" of an endless status.
+                List<DrawnText.Drawn> texts = DrawnText.of(screen);
+                DrawnText.Drawn name = texts.stream()
+                        .filter(d -> d.text().startsWith("Ore/Fuel"))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("vanilla's list draws the Ore/Fuel name, drew " + texts));
+                List<String> under = texts.stream()
+                        .filter(d -> d.box().x() == name.box().x()
+                                && d.box().y() > name.box().y()
+                                && d.box().y() <= name.box().y() + name.box().height() + 2)
+                        .map(DrawnText.Drawn::text)
+                        .toList();
+                require(
+                        under.equals(List.of("40% slower")),
+                        "vanilla's list draws '40% slower' under Ore/Fuel, not the time left, drew " + under);
             });
         } finally {
             context.runOnClient(client -> {

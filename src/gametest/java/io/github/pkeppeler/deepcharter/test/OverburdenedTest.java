@@ -418,6 +418,7 @@ public class OverburdenedTest {
                 "effect.deepcharter.overburdened",
                 "effect.deepcharter.overburdened.load",
                 "effect.deepcharter.overburdened.counts",
+                "effect.deepcharter.overburdened.slower",
                 "effect.deepcharter.overburdened.grip",
                 "effect.deepcharter.overburdened.fix")) {
             if (!lang.has(key) || lang.get(key).getAsString().isBlank()) {

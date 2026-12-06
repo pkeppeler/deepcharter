@@ -102,7 +102,7 @@ public class OreFuelLoadScenario extends EvidenceScenario {
     }
 
     /** Puts the cursor on the centre of the Ore/Fuel icon the open screen draws. */
-    private static void hoverStatus(ClientGameTestContext context) {
+    static void hoverStatus(ClientGameTestContext context) {
         double[] cursor = context.computeOnClient(client -> {
             InventoryScreen screen = ClientSession.screen(client, InventoryScreen.class);
             Identifier sprite = Hud.getMobEffectSprite(OreRegistry.OVERBURDENED);

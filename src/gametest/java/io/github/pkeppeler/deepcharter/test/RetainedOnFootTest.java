@@ -287,7 +287,15 @@ public class RetainedOnFootTest {
     /** The speed alone: a person seated in a pod shows no status, as a pod carries its pilot at its own speed. */
     private static void expectOreSpeed(GameTestHelper helper, Room room, float speedFree) {
         OreTuning ore = OreTuning.DEFAULT;
-        double slowdown = ore.slowdown(FOOT.loadMass());
+        // A grip of 20 at 2% a unit is 40%, over the felt threshold and under the cap: pinned, to check the formula.
+        double slowdown = 0.4;
+        if (FOOT.loadMass() != 20f || Math.abs(ore.slowdown(FOOT.loadMass()) - slowdown) > 1e-9) {
+            throw failure(
+                    helper,
+                    "the pinned grip slowdown is 40%% for a grip of 20, got a grip of %s slowing %s",
+                    FOOT.loadMass(),
+                    ore.slowdown(FOOT.loadMass()));
+        }
         float expected = (float) (speedFree * (1 - slowdown));
         float speed = (float) room.player().getAttributeValue(Attributes.MOVEMENT_SPEED);
         if (Math.abs(speed - expected) > EPSILON) {

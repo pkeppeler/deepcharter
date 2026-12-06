@@ -113,7 +113,7 @@ public class OverburdenedClientTest implements FabricClientGameTest {
                             ore.getHoverName().getString(),
                             "Mass 20",
                             "Sells for $2,000 at the colony, $1,600 at an outpost",
-                            "Heavy: it slows you while you carry it.",
+                            "Heavy: a load of it slows you.",
                             "Won't stack. Haul it in your pod's cargo bay.")),
                     "an ore tooltip should give its mass, its price, say it is heavy and where to haul it, listed "
                             + lines);
@@ -190,7 +190,7 @@ public class OverburdenedClientTest implements FabricClientGameTest {
                         "Ore/Fuel",
                         "Mass " + OreEncumbrance.shown(OreEncumbrance.tenths(mass)) + ", walking " + percent
                                 + "% slower",
-                        "Ore, coal, charcoal and biofuel count",
+                        "Ore, coal, charcoal and biofuel in your pack add to it",
                         "Stow it in your pod to walk freely")),
                 "a light load's tooltip gives its small mass and slowdown, listed " + lines);
     }

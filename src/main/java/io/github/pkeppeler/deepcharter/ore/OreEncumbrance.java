@@ -134,8 +134,10 @@ public final class OreEncumbrance {
     private static void apply(ServerPlayer player) {
         OreTuning tuning = OreTuning.DEFAULT;
         // The slowdown is worked from the tenths the tooltip shows, so its percent is always the one these masses give.
+        // EXTRA_MASS listeners never throw, and a value under nothing must not make this tick throw either.
         OreLoad load = new OreLoad(
-                tenths(carriedMass(player)), tenths(EXTRA_MASS.invoker().of(player)));
+                tenths(carriedMass(player)),
+                tenths(Math.max(0f, EXTRA_MASS.invoker().of(player))));
         if (Versioned.readable(player, OreRegistry.ORE_LOAD)
                 .filter(load::equals)
                 .isEmpty()) {

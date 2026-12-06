@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -21,8 +22,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 
 /**
- * Evidence scenario "retained-on-foot" (#916): a Retained comes to a person on foot in the dark, clings, slows them as ore does and drains
- * their hunger; two blows of a sword kill it and free them. A second figure comes to the same person holding a torch, and does not take hold.
+ * Evidence scenario "retained-on-foot" (#916): a Retained comes to a person on foot in the dark, clings, slows them as
+ * ore does and drains their hunger, and the inventory's Ore/Fuel tooltip names the grip's share ({@code
+ * retained-foot-grip-tooltip}, #1952); two blows of a sword kill it and free them. A second figure comes to the same
+ * person holding a torch, and does not take hold.
  *
  * <p>The scene is the Retained's sealed chamber of layer 2's rock, dark, with night vision for the camera. The player is in survival and in third
  * person with the HUD on, so the hunger bar and the Overburdened status read. The segments are logged as
@@ -202,6 +205,18 @@ public class RetainedFootScenario extends EvidenceScenario {
             System.out.println("[retained-foot] food " + foodAtGrab + " at the grab, " + food() + " after "
                     + DRAIN_FRAMES + " frames of the grip");
             System.out.println("[retained-foot-segment] retained-foot-grab " + first + "-" + framesTaken);
+            gripTooltip();
+        }
+
+        /** #1952: the inventory's Ore/Fuel tooltip names the grip's share of the load. */
+        private void gripTooltip() {
+            CatalogueScene.openInventory(ctx);
+            ctx.runOnClient(client -> CatalogueScene.panelNow(client).state().toggleHidden());
+            ctx.waitTicks(2); // tick-wait: the panels are gone and vanilla's list is the one drawn
+            OreFuelLoadScenario.hoverStatus(ctx);
+            screenshot(ctx, "retained-foot-grip-tooltip");
+            ctx.runOnClient(client -> CatalogueScene.panelNow(client).state().toggleHidden());
+            ctx.setScreen(() -> null);
         }
 
         /** The person strikes with a sword: two blows kill it, and the weight goes. */
