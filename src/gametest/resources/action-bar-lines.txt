@@ -80,11 +80,12 @@ deepcharter.pod.sonar.not_navigator
 deepcharter.pod.sonar.unreadable
 
 # Towing and the tether
-message.deepcharter.towing.attached
+message.deepcharter.towing.attached  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.being_towed
 message.deepcharter.towing.detached
 message.deepcharter.towing.lapsed
-message.deepcharter.towing.picked
+message.deepcharter.towing.picked  PROSPECTOR-0042 cobalt
+message.deepcharter.towing.picked_more  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.put_away
 message.deepcharter.towing.towing_now
 message.deepcharter.towing.refused.*

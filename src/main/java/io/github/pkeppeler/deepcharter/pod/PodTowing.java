@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -927,6 +928,10 @@ public final class PodTowing {
             return refuse(person, Refusal.UNREADABLE);
         }
         Optional<Charter> charter = Charters.readableCharterOf(server, person.getUUID());
+        List<PodEntity> under = underCrosshair(person, target);
+        if (person.isShiftKeyDown()) {
+            return pickNext(person, under, charter);
+        }
         if (isTowed(target)) {
             if (!mayFree(target, charter)) {
                 return refuse(person, Refusal.NOT_ALLOWED_TO_FREE);
@@ -937,51 +942,141 @@ public final class PodTowing {
             return InteractionResult.SUCCESS;
         }
         Optional<PodEntity> first = picked(person);
-        return first.isEmpty() ? pickFirst(person, target, charter) : hookSecond(person, first.get(), target, charter);
+        return first.isEmpty() ? pickNext(person, under, charter) : hookSecond(person, first.get(), under, charter);
     }
 
-    /** The first click: picks {@code target} as the tower, if it may tow. */
-    private static InteractionResult pickFirst(ServerPlayer person, PodEntity target, Optional<Charter> charter) {
-        Optional<Refusal> refusal = Optional.empty();
-        if (Versioned.readable(target, STATE).isEmpty()) {
-            refusal = Optional.of(Refusal.UNREADABLE);
-        } else if (!PodComponents.mayAccess(target, charter)) {
-            refusal = Optional.of(Refusal.NOT_ALLOWED_TO_TOW);
-        } else if (PodTether.isWrecked(target)) {
-            refusal = Optional.of(Refusal.TOWER_IS_WRECK);
-        } else if (!towedBy(target, TowTuning.DEFAULT).isEmpty()) {
-            refusal = Optional.of(Refusal.ALREADY_TOWING);
+    /**
+     * The pods under the person's crosshair, nearest first, so that two pods that overlap (one parked on or through
+     * the other) are both on offer (#1961). The ray is the person's look as the server has it, out to their reach and
+     * stopped by the first block. The client's own hit, {@code clicked}, is first when the server's ray misses it (a
+     * look the server has not caught up with): the ray is trusted only where it agrees with the click.
+     */
+    public static List<PodEntity> underCrosshair(ServerPlayer person, PodEntity clicked) {
+        Vec3 eye = person.getEyePosition();
+        Vec3 end = eye.add(person.getViewVector(1f).scale(person.entityInteractionRange()));
+        BlockHitResult block = person.level()
+                .clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, person));
+        if (block.getType() != HitResult.Type.MISS) {
+            end = block.getLocation();
         }
-        if (refusal.isPresent()) {
-            return refuse(person, refusal.get());
+        Map<PodEntity, Double> along = new HashMap<>();
+        // entity-query: the reach of the acting player's own crosshair, which is loaded wherever they stand
+        for (PodEntity pod : person.level()
+                .getEntitiesOfClass(PodEntity.class, new AABB(eye, end).inflate(1.0), pod -> !pod.isRemoved())) {
+            AABB box = pod.getBoundingBox().inflate(pod.getPickRadius());
+            Optional<Vec3> at = box.contains(eye) ? Optional.of(eye) : box.clip(eye, end);
+            at.ifPresent(point -> along.put(pod, eye.distanceToSqr(point)));
         }
-        pick(person, target);
-        person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.picked"));
+        if (!along.containsKey(clicked)) {
+            return List.of(clicked);
+        }
+        return along.keySet().stream()
+                .sorted(Comparator.comparingDouble(along::get))
+                .toList();
+    }
+
+    /** Why {@code pod} cannot be picked as the pod that tows, or empty. */
+    private static Optional<Refusal> towerRefusal(PodEntity pod, Optional<Charter> charter) {
+        if (Versioned.readable(pod, STATE).isEmpty()) {
+            return Optional.of(Refusal.UNREADABLE);
+        }
+        if (!PodComponents.mayAccess(pod, charter)) {
+            return Optional.of(Refusal.NOT_ALLOWED_TO_TOW);
+        }
+        if (PodTether.isWrecked(pod)) {
+            return Optional.of(Refusal.TOWER_IS_WRECK);
+        }
+        if (isTowed(pod)) {
+            return Optional.of(Refusal.TOWER_IS_TOWED);
+        }
+        if (!towedBy(pod, TowTuning.DEFAULT).isEmpty()) {
+            return Optional.of(Refusal.ALREADY_TOWING);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The first click, or a sneak-click to switch: picks, of the pods {@code under} the crosshair that may tow, the one
+     * after the pod picked now, or the nearest when the pick is not among them. With none that may tow, says why the
+     * nearest cannot and keeps the pick as it is.
+     */
+    private static InteractionResult pickNext(ServerPlayer person, List<PodEntity> under, Optional<Charter> charter) {
+        List<PodEntity> towers = under.stream()
+                .filter(pod -> towerRefusal(pod, charter).isEmpty())
+                .toList();
+        if (towers.isEmpty()) {
+            return refuse(person, towerRefusal(under.getFirst(), charter).orElseThrow());
+        }
+        Optional<UUID> now = pickedPodId(person);
+        int at = now.map(id -> indexOf(towers, id)).orElse(-1);
+        PodEntity next = towers.get((at + 1) % towers.size());
+        pick(person, next);
+        String key = towers.size() > 1 ? "picked_more" : "picked";
+        // action-bar: message.deepcharter.towing.picked message.deepcharter.towing.picked_more
+        person.sendOverlayMessage(Component.translatable("message.deepcharter.towing." + key, nameOf(next)));
         return InteractionResult.SUCCESS;
     }
 
-    /** The second click: hooks {@code target} to the pod picked first. A refusal keeps the pick. */
+    private static int indexOf(List<PodEntity> pods, UUID id) {
+        for (int i = 0; i < pods.size(); i++) {
+            if (pods.get(i).getUUID().equals(id)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The second click: hooks to the pod picked first the nearest pod {@code under} the crosshair, other than it, that
+     * it may tow, so a click on two stacked pods hooks the one not picked. With none, says why the nearest cannot be
+     * towed. A refusal keeps the pick.
+     */
     private static InteractionResult hookSecond(
-            ServerPlayer person, PodEntity tower, PodEntity target, Optional<Charter> charter) {
-        if (tower == target) {
+            ServerPlayer person, PodEntity tower, List<PodEntity> under, Optional<Charter> charter) {
+        List<PodEntity> others = under.stream().filter(pod -> pod != tower).toList();
+        if (others.isEmpty()) {
             return refuse(person, Refusal.SAME_POD);
         }
-        if (!PodComponents.mayAccess(target, charter)) {
-            return refuse(person, Refusal.NOT_ALLOWED_TO_TOW);
+        Optional<PodEntity> target = others.stream()
+                .filter(pod -> hookRefusal(tower, pod, charter).isEmpty())
+                .findFirst();
+        if (target.isEmpty()) {
+            return refuse(person, hookRefusal(tower, others.getFirst(), charter).orElseThrow());
+        }
+        PodEntity towed = target.get();
+        attach(tower, towed);
+        clearPick(person);
+        person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.attached", nameOf(towed)));
+        tell(tower, "towing_now");
+        tell(towed, "being_towed");
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Why the person cannot hook {@code towed} to {@code tower}, or empty. */
+    private static Optional<Refusal> hookRefusal(PodEntity tower, PodEntity towed, Optional<Charter> charter) {
+        if (!PodComponents.mayAccess(towed, charter)) {
+            return Optional.of(Refusal.NOT_ALLOWED_TO_TOW);
         }
         if (PodTether.isWrecked(tower)) {
-            return refuse(person, Refusal.TOWER_IS_WRECK);
+            return Optional.of(Refusal.TOWER_IS_WRECK);
         }
-        Optional<Refusal> refusal = refusal(tower, target);
-        if (refusal.isPresent()) {
-            return refuse(person, refusal.get());
+        return refusal(tower, towed);
+    }
+
+    /**
+     * What a message calls {@code pod}: its serial and its paint, as the pod terminals name it (#1601), so a person tells
+     * two pods apart by more than colour. A wreck wears no paint, and an unregistered pod has no serial.
+     */
+    public static Component nameOf(PodEntity pod) {
+        Optional<String> serial = PodComponents.registration(pod).map(PodComponents.Registration::serial);
+        if (serial.isEmpty()) {
+            return Component.translatable("message.deepcharter.towing.pod_unregistered");
         }
-        attach(tower, target);
-        clearPick(person);
-        person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.attached"));
-        tell(tower, "towing_now");
-        tell(target, "being_towed");
-        return InteractionResult.SUCCESS;
+        String shown = serial.get().toUpperCase(Locale.ROOT);
+        Optional<HullPaint> paint = PodTether.isWrecked(pod) ? Optional.empty() : PodCoat.paintOf(pod);
+        return paint.<Component>map(worn -> Component.translatable(
+                        "message.deepcharter.towing.pod_painted", shown, Component.translatable(worn.nameKey())))
+                .orElseGet(() -> Component.literal(shown));
     }
 
     private static InteractionResult refuse(ServerPlayer person, Refusal refusal) {

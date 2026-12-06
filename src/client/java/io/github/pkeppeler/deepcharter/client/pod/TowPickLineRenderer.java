@@ -70,6 +70,16 @@ public final class TowPickLineRenderer {
     }
 
     /**
+     * True when {@code pod} is the one the local player has picked with the cable (#1961): its renderer outlines it, for
+     * them alone, so a wrong pick among overlapping pods is seen before the second click.
+     */
+    public static boolean pickedByLocalPlayer(PodEntity pod) {
+        Player person = Minecraft.getInstance().player;
+        return person != null
+                && PodTowing.pickedPodId(person).filter(pod.getUUID()::equals).isPresent();
+    }
+
+    /**
      * The line from the pod {@code person} picked to them, built for this frame, or null when they picked none or it is
      * not among {@code pods}.
      */
@@ -97,7 +107,12 @@ public final class TowPickLineRenderer {
         TowChainLook plain = TowChainLook.current();
         // Thicker and fully lit, so the picked pod reads at a glance, in a dark layer too.
         TowChainLook bold = new TowChainLook(
-                plain.linkLength(), plain.linkWidth() * BOLD, plain.linkOverlap(), plain.tint(), FULL_LIGHT);
+                plain.linkLength(),
+                plain.linkWidth() * BOLD,
+                plain.linkOverlap(),
+                plain.tint(),
+                FULL_LIGHT,
+                plain.pickOutline());
         return TetherLineRenderer.chainBetween(
                 CHAINS, person, bold, level, podId, pods, partial, new Vec3(cameraX, cameraY, cameraZ), hands, 0.0);
     }

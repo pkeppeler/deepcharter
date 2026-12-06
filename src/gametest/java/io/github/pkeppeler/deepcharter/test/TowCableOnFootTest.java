@@ -6,6 +6,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HullPaint;
+import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -17,12 +19,14 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -48,6 +52,12 @@ public class TowCableOnFootTest {
 
     private static final Vec3 FIRST = new Vec3(1.5, 2, 1.5);
     private static final Vec3 SECOND = new Vec3(1.5, 2, 4.5);
+
+    /** Two pods parked through each other along z, and where a person stands south of them to face both (#1961). */
+    private static final Vec3 NEAR = new Vec3(1.5, 2, 3.5);
+
+    private static final Vec3 THROUGH = new Vec3(1.5, 2, 4.5);
+    private static final Vec3 STAND = new Vec3(1.5, 2, 1.0);
 
     @GameTest
     public void twoRightClicksOnFootHookTheFirstPodToTheSecond(GameTestHelper helper) {
@@ -416,9 +426,123 @@ public class TowCableOnFootTest {
         });
     }
 
+    /**
+     * #1961: two pods parked through each other, both under the crosshair. The first click picks the near one and says
+     * a sneak-click picks the next; a sneak-click picks the far one, and another wraps back. A click on the same spot
+     * then hooks the pod not picked, never the picked one.
+     */
+    @GameTest
+    public void twoPodsUnderTheCrosshairArePickedInTurnAndTheOtherIsHooked(GameTestHelper helper) {
+        PodEntity near = helper.spawn(PodRegistry.POD, NEAR);
+        PodEntity far = helper.spawn(PodRegistry.POD, THROUGH);
+        MockPlayer person = facingTheStack(helper);
+        CharterId charter = charterOf(helper, person);
+        PodComponents.register(near, charter);
+        PodComponents.register(far, charter);
+        List<PodEntity> under = PodTowing.underCrosshair(person.player(), near);
+        expect(
+                helper,
+                under.equals(List.of(near, far)),
+                "both pods should be under the crosshair, near first, got %s",
+                under);
+        use(person, near);
+        expect(helper, picked(person, near), "the first click picks the near pod");
+        person.player().setShiftKeyDown(true);
+        use(person, near);
+        expect(helper, picked(person, far), "a sneak-click picks the next pod under the crosshair");
+        use(person, near);
+        expect(helper, picked(person, near), "and the next wraps back to the first");
+        use(person, near);
+        person.player().setShiftKeyDown(false);
+        expect(helper, picked(person, far), "the far pod is picked again");
+        use(person, near);
+        expect(
+                helper,
+                Optional.of(far.getUUID()).equals(PodTowing.towerId(near)),
+                "a click on the stack hooks the pod not picked to the picked one, got %s",
+                PodTowing.towerId(near));
+        helper.runAfterDelay(2, () -> {
+            Component more = say("picked_more");
+            expectMessages(helper, person, List.of(more, more, more, more, say("attached")));
+            expectNamed(helper, person, 0, near);
+            expectNamed(helper, person, 1, far);
+            expectNamed(helper, person, 4, near);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * #1961: the pick never lands on a pod the person's charter cannot tow. With another charter's pod nearest, the
+     * click passes it for the one behind; with only it under the crosshair, the refusal says why.
+     */
+    @GameTest
+    public void thePickPassesAPodThePersonCannotTowAndARefusalSaysWhy(GameTestHelper helper) {
+        PodEntity foreign = helper.spawn(PodRegistry.POD, NEAR);
+        PodEntity open = helper.spawn(PodRegistry.POD, THROUGH);
+        PodComponents.register(foreign, someCharter(helper));
+        MockPlayer person = facingTheStack(helper);
+        use(person, foreign);
+        expect(helper, picked(person, open), "the pick passes the foreign pod for the open one behind it");
+        person.player().setShiftKeyDown(true);
+        use(person, foreign);
+        expect(helper, picked(person, open), "a sneak-click has no other pod to switch to");
+        person.player().setShiftKeyDown(false);
+        open.discard();
+        helper.runAfterDelay(2, () -> {
+            use(person, foreign);
+            expect(helper, PodTowing.pickedPodId(person.player()).isEmpty(), "the foreign pod is never picked");
+            helper.runAfterDelay(2, () -> {
+                expectMessages(
+                        helper,
+                        person,
+                        List.of(say("picked"), say("picked"), say("lapsed"), refused("not_allowed_to_tow")));
+                expectNamed(helper, person, 0, open);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** #1961: the line names the pod by its serial and paint, as a pod terminal does. */
+    @GameTest
+    public void thePickNamesThePodBySerialAndPaint(GameTestHelper helper) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, FIRST);
+        MockPlayer person = onFoot(helper);
+        PodComponents.register(pod, charterOf(helper, person));
+        PodCoat.paint(pod, HullPaint.COBALT);
+        Component name = PodTowing.nameOf(pod);
+        String serial = PodComponents.registration(pod).orElseThrow().serial();
+        expect(
+                helper,
+                name.getString()
+                        .equals(serial.toUpperCase(Locale.ROOT) + " "
+                                + Component.translatable(HullPaint.COBALT.nameKey())
+                                        .getString()),
+                "the name should be the serial and the paint, got %s",
+                name.getString());
+        use(person, pod);
+        helper.runAfterDelay(2, () -> {
+            expectNamed(helper, person, 0, pod);
+            helper.succeed();
+        });
+    }
+
+    /** A person standing south of the two overlapping pods, facing them level, so the crosshair runs through both. */
+    private static MockPlayer facingTheStack(GameTestHelper helper) {
+        MockPlayer person = onFoot(helper);
+        person.teleportTo(helper.getLevel(), helper.absoluteVec(STAND), 0f, 0f);
+        return person;
+    }
+
+    private static boolean picked(MockPlayer person, PodEntity pod) {
+        return Optional.of(pod.getUUID()).equals(PodTowing.pickedPodId(person.player()));
+    }
+
     private static MockPlayer onFoot(GameTestHelper helper) {
         MockPlayer person = MockPlayers.join(helper, "tow-foot-" + NAMES.incrementAndGet());
         person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+        // Facing north, away from the pods the tests lay out to the south, so the crosshair offers only the pod a test
+        // clicks (#1961): a test that wants two under it says so.
+        person.teleportTo(helper.getLevel(), helper.absoluteVec(MockPlayers.STRUCTURE_SPAWN), 180f, 0f);
         return person;
     }
 
@@ -441,14 +565,38 @@ public class TowCableOnFootTest {
         return Component.translatable("message.deepcharter.towing.refused." + key);
     }
 
+    /**
+     * The person was told {@code expected}, line by line, compared by lang key: the pick and hook lines name the pod,
+     * which {@link #expectNamed} checks.
+     */
     private static void expectMessages(GameTestHelper helper, MockPlayer person, List<Component> expected) {
-        if (!expected.equals(person.actionBarMessages())) {
+        List<String> got = person.actionBarMessages().stream()
+                .map(TowCableOnFootTest::keyOf)
+                .toList();
+        if (!expected.stream().map(TowCableOnFootTest::keyOf).toList().equals(got)) {
             throw failure(
                     helper,
                     "the person should be told what each click did: %s, got %s",
                     expected,
                     person.actionBarMessages());
         }
+    }
+
+    /** The {@code index}th line the person was told names {@code pod} as {@link PodTowing#nameOf} does. */
+    private static void expectNamed(GameTestHelper helper, MockPlayer person, int index, PodEntity pod) {
+        Component line = person.actionBarMessages().get(index);
+        Object[] args = line.getContents() instanceof TranslatableContents words ? words.getArgs() : new Object[0];
+        expect(
+                helper,
+                args.length > 0 && PodTowing.nameOf(pod).equals(args[0]),
+                "line %s should name %s, got %s",
+                index,
+                PodTowing.nameOf(pod),
+                line);
+    }
+
+    private static String keyOf(Component line) {
+        return line.getContents() instanceof TranslatableContents words ? words.getKey() : line.getString();
     }
 
     private static CharterId someCharter(GameTestHelper helper) {

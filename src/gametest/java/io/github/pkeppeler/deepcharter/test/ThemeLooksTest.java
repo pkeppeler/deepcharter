@@ -276,7 +276,11 @@ public class ThemeLooksTest {
                 new TransmissionLook(0xEA050A06, 0xFF7CFC9A, 0xFF7CFC9A, 0xFFFFC857, 0xFFFF5A4F, 320, 16, 0.4, 6, 100),
                 TransmissionLook.of(area("transmission", null)));
         expect(helper, "breach", new BreachLook(20, 8, 4, 10, 3, 0xFF000000), BreachLook.of(area("breach", null)));
-        expect(helper, "tow", new TowChainLook(0.28, 0.2, 1.35, 0xFFFFFFFF, 7), TowChainLook.of(area("tow", null)));
+        expect(
+                helper,
+                "tow",
+                new TowChainLook(0.28, 0.2, 1.35, 0xFFFFFFFF, 7, 0xFFFFC857),
+                TowChainLook.of(area("tow", null)));
         expect(
                 helper,
                 "beam",
