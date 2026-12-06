@@ -7,6 +7,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -28,7 +31,8 @@ import net.minecraft.world.phys.Vec3;
  * a view of rock, while the tug's own box stood clear of the wall. A real client seats its player in a tug whose tail
  * is flush with the wall of a bore two blocks square, where the seat bone alone would put the pilot's eyes in the rock,
  * and holds it there in first person and in the chase view: the pilot takes no harm, the client never draws its eyes
- * in the rock (which would cover a first-person view with it), and a still of each view is kept.
+ * in the rock (which would cover a first-person view with it), and a still of each view is kept. Then the tug creeps off
+ * the wall and back onto it, and the pilot slides off its seat bone and back with no jump in the view.
  */
 public class TugPilotHeadroomClientTest implements FabricClientGameTest {
     private static final int FEET_Y = TestLayers.worldY(1, 10);
@@ -46,10 +50,30 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
     private static final double EYE_HALF = 0.24;
     /** Ticks each view is held: vanilla suffocation takes one health in every ten, so a buried pilot loses some. */
     private static final int HELD_TICKS = 40;
+    /**
+     * How far the tug creeps each tick, off the wall and back onto it: slow, so a seat that jumped between its bone and
+     * the wall would jump several times farther than the tug moved that tick.
+     */
+    private static final double CREEP = 0.02;
+    /** Ticks of creep each way: the tug ends 0.3 off the wall, past the 0.14 its pilot's eyes reach behind its box. */
+    private static final int CREEP_TICKS = 15;
+    /** Ticks the client is given to bring its tug to where the server put it, after a creep. */
+    private static final int CATCH_UP_TICKS = 40;
+    /** How near the server's tug the client's counts as arrived: a move packet carries a position in 4096ths. */
+    private static final double ARRIVED = 1e-3;
+    /** Float error allowed in the creep's comparisons. */
+    private static final double SLACK = 1e-6;
+
+    /**
+     * The client on one tick of the creep: where its tug was, how far its pilot sat from the tug's middle and from its
+     * seat bone, along z, and whether the pilot's eyes were in rock.
+     */
+    private record Sample(double tugZ, double offset, double offSeat, boolean inWall) {}
 
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        PodEntity[] creeping = {null};
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40); // tick-wait: the world settles before the bore is carved
             singleplayer.getServer().runOnServer(server -> carveBore(TestLayers.level(server, 1)));
@@ -64,6 +88,7 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
                 ServerLevel one = TestLayers.level(server, 1);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 PodEntity tug = TestEntities.create(PodRegistry.TUG, one);
+                creeping[0] = tug;
                 // Facing south, its tail flush with the north wall: the pilot's seat is behind the middle.
                 tug.setPos(BORE_LOW + BORE_WIDTH / 2.0, FEET_Y, BORE_LOW + tug.getBbWidth() / 2);
                 tug.setYRot(0f);
@@ -95,6 +120,12 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
                             + player.getEyePosition());
                 }
             });
+            PodEntity tug = creeping[0];
+            List<Sample> samples = new ArrayList<>();
+            samples.add(context.computeOnClient(TugPilotHeadroomClientTest::sample));
+            creep(context, singleplayer, tug, CREEP, samples);
+            creep(context, singleplayer, tug, -CREEP, samples);
+            expectASmoothSeat(samples);
         }
     }
 
@@ -139,6 +170,90 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
                 client -> client.gui.screen() == null && client.levelRenderer.hasRenderedAllSections());
         context.takeScreenshot(still);
         context.runOnClient(client -> expectEyesClearOfTheWall(client, view));
+    }
+
+    /**
+     * The server moves {@code tug} by {@code step} along z each tick for {@link #CREEP_TICKS}, as its movement would, and
+     * the client is sampled each tick until its tug is where the server's is.
+     */
+    private static void creep(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            PodEntity tug,
+            double step,
+            List<Sample> samples) {
+        for (int i = 0; i < CREEP_TICKS; i++) {
+            singleplayer.getServer().runOnServer(server -> tug.setPos(tug.getX(), tug.getY(), tug.getZ() + step));
+            context.waitTick(); // tick-wait: one step of the creep each tick
+            samples.add(context.computeOnClient(TugPilotHeadroomClientTest::sample));
+        }
+        double to = singleplayer.getServer().computeOnServer(server -> tug.getZ());
+        for (int i = 0; Math.abs(samples.getLast().tugZ() - to) > ARRIVED; i++) {
+            if (i == CATCH_UP_TICKS) {
+                throw new AssertionError("The client's tug is at z "
+                        + samples.getLast().tugZ() + " " + CATCH_UP_TICKS + " ticks after the server put it at " + to);
+            }
+            context.waitTick(); // tick-wait: the client glides its tug to the server's last move, sampled each tick
+            samples.add(context.computeOnClient(TugPilotHeadroomClientTest::sample));
+        }
+    }
+
+    private static Sample sample(Minecraft client) {
+        var player = ClientSession.player(client);
+        if (!(player.getVehicle() instanceof PodEntity tug)) {
+            throw new AssertionError("The pilot left the tug during the creep: " + ClientWait.describe(client));
+        }
+        Vec3 seat =
+                tug.getType().getDimensions().attachments().getClamped(EntityAttachment.PASSENGER, 0, tug.getYRot());
+        double offset = player.getZ() - tug.getZ();
+        return new Sample(tug.getZ(), offset, offset - seat.z, player.isInWall());
+    }
+
+    /**
+     * Across the creep off the wall and back, the pilot's eyes stay out of the rock, its place in the tug moves no faster
+     * than the tug does (so leaving its seat bone at the wall, and coming back to it, never jumps the view), and it leaves
+     * the bone once and comes back once, with no flicker between the two.
+     */
+    private static void expectASmoothSeat(List<Sample> samples) {
+        int switches = 0;
+        for (int i = 0; i < samples.size(); i++) {
+            Sample now = samples.get(i);
+            if (now.inWall()) {
+                throw new AssertionError(String.format(
+                        Locale.ROOT,
+                        "Tick %d of the creep: the client draws the pilot's eyes in the wall, the tug at z %.4f",
+                        i,
+                        now.tugZ()));
+            }
+            if (i == 0) {
+                continue;
+            }
+            Sample was = samples.get(i - 1);
+            double moved = Math.abs(now.tugZ() - was.tugZ());
+            double shifted = Math.abs(now.offset() - was.offset());
+            if (shifted > moved + SLACK) {
+                throw new AssertionError(String.format(
+                        Locale.ROOT,
+                        "Tick %d of the creep: the pilot shifts %.4f in the tug while the tug moves %.4f, a jump in"
+                                + " the view (the tug at z %.4f, the pilot %.4f off its seat bone)",
+                        i,
+                        shifted,
+                        moved,
+                        now.tugZ(),
+                        now.offSeat()));
+            }
+            if (onSeat(now) != onSeat(was)) {
+                switches++;
+            }
+        }
+        if (switches != 2) {
+            throw new AssertionError("Off the wall and back, the pilot left its seat bone or came back to it "
+                    + switches + " times, not once each way: " + samples);
+        }
+    }
+
+    private static boolean onSeat(Sample sample) {
+        return Math.abs(sample.offSeat()) <= SLACK;
     }
 
     private static void expectEyesClearOfTheWall(Minecraft client, CameraType view) {

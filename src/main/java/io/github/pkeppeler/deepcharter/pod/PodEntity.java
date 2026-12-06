@@ -357,7 +357,7 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
                 && (level().isClientSide() || PodEvents.canMount(this, passenger));
     }
 
-    /** A seat that would put its rider's eyes in rock gives way, inside the pod's own box ({@link PodHeadroom}). */
+    /** A seat that would put its rider's eyes in rock gives way: the eyes stop at the rock ({@link PodHeadroom}). */
     @Override
     public Vec3 getPassengerRidingPosition(Entity passenger) {
         return PodHeadroom.ridingPosition(this, passenger, super.getPassengerRidingPosition(passenger));

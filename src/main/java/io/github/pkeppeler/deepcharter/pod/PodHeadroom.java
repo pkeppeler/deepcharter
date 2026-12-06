@@ -1,14 +1,16 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Where a rider sits so that its eyes are never in rock (#1956). A seat is its chassis model's seat bone, and it turns
@@ -17,42 +19,54 @@ import net.minecraft.world.phys.shapes.Shapes;
  * them; the tug's pilot sits 0.375 behind the middle of a box 0.95 wide, so that box reached 0.615 out, 0.14 past the
  * tug's. Backed or turned against a shaft wall, the tug stood clear of it and its pilot suffocated, the view all rock.
  *
- * <p>When the seat would put its rider's eyes in a block, the rider sits as near the seat as the pod's own box allows,
- * which the pod's movement keeps clear of blocks. Anywhere else, the open air of every seat check, the rider sits on
- * the seat bone itself. A pod's box is taller than its riders' eyes, so only the two level axes give way.
+ * <p>So a rider's eyes slide from over the pod's middle, which the pod's own box keeps clear, toward its seat, and stop
+ * at the first block that would suffocate them. In the open they reach the seat, and the rider sits on the seat bone
+ * itself. Against a wall they rest at its face, so as a pod backs in its rider's view stops at the wall while the tub
+ * slides on under it, and as the pod pulls away the rider glides back to its seat: no step either way. A pod's box is
+ * taller than its riders' eyes, so only the two level axes give way.
  */
 final class PodHeadroom {
     /** The share of a rider's width that vanilla's suffocation test spans round its eyes ({@code Entity.isInWall}). */
     private static final float EYE_SHARE = 0.8f;
 
-    /** How far inside the pod's box a rider's eyes are kept, so a box flush with a wall leaves them clear of it. */
+    /** How far short of a wall a rider's eyes stop, so they never end touching its face. */
     private static final double CLEARANCE = 1e-3;
 
     private PodHeadroom() {}
 
     /** Where {@code pod} seats {@code rider}, from the riding position its seat gives, {@code seat}. */
     static Vec3 ridingPosition(PodEntity pod, Entity rider, Vec3 seat) {
-        double half = rider.getBbWidth() * EYE_SHARE / 2;
-        Vec3 eyes = seat.subtract(rider.getVehicleAttachmentPoint(pod)).add(0, rider.getEyeHeight(), 0);
-        if (!inRock(pod.level(), eyes, half)) {
+        // A rider's vehicle attachment point lies straight under its eyes (no x or z), so they stand over its seat.
+        double eyeY = seat.y - rider.getVehicleAttachmentPoint(pod).y + rider.getEyeHeight();
+        double span = rider.getBbWidth() * EYE_SHARE + 2 * CLEARANCE;
+        AABB eyes = AABB.ofSize(new Vec3(pod.getX(), eyeY, pod.getZ()), span, 1.0E-6, span);
+        double dx = seat.x - pod.getX();
+        double dz = seat.z - pod.getZ();
+        List<VoxelShape> rock = rock(pod.level(), eyes.expandTowards(dx, 0, dz));
+        if (rock.isEmpty()) {
             return seat;
         }
-        double room = Math.max(0, pod.getBbWidth() / 2 - half - CLEARANCE);
-        return new Vec3(
-                pod.getX() + Mth.clamp(seat.x - pod.getX(), -room, room),
-                seat.y,
-                pod.getZ() + Mth.clamp(seat.z - pod.getZ(), -room, room));
+        dx = Shapes.collide(Direction.Axis.X, eyes, rock, dx);
+        dz = Shapes.collide(Direction.Axis.Z, eyes.move(dx, 0, 0), rock, dz);
+        return new Vec3(pod.getX() + dx, seat.y, pod.getZ() + dz);
     }
 
-    /** Vanilla's suffocation test for eyes at {@code eyes}: a suffocating block whose shape meets the box round it. */
-    private static boolean inRock(Level level, Vec3 eyes, double half) {
-        AABB box = AABB.ofSize(eyes, half * 2, 1.0E-6, half * 2);
-        return BlockPos.betweenClosedStream(box).anyMatch(pos -> {
-            BlockState state = level.getBlockState(pos);
-            return !state.isAir()
-                    && state.isSuffocating(level, pos)
-                    && Shapes.joinIsNotEmpty(
-                            state.getCollisionShape(level, pos).move(pos), Shapes.create(box), BooleanOp.AND);
-        });
+    /**
+     * The shapes in {@code box} that vanilla's suffocation test counts: a suffocating block's collision shape. A block
+     * in a chunk that is not loaded counts as air, so seating a rider never loads one.
+     */
+    private static List<VoxelShape> rock(Level level, AABB box) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        return BlockPos.betweenClosedStream(box)
+                .<VoxelShape>mapMulti((pos, out) -> {
+                    BlockState state = blocks.getBlockState(pos);
+                    if (!state.isAir() && state.isSuffocating(blocks, pos)) {
+                        VoxelShape shape = state.getCollisionShape(blocks, pos);
+                        if (!shape.isEmpty()) {
+                            out.accept(shape.move(pos));
+                        }
+                    }
+                })
+                .toList();
     }
 }
