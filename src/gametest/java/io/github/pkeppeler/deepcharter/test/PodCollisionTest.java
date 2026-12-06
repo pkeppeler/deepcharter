@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -60,14 +61,17 @@ public class PodCollisionTest {
     private static final String REPORT_LINE = "deepcharter.pod.collision.report";
 
     private static final AtomicInteger CHARTERS = new AtomicInteger();
-    /** Pods to move once by the given step inside their own next tick, after their move, as a tow step or slot does. */
-    private static final Map<UUID, Vec3> PLACE_IN_TICK = new ConcurrentHashMap<>();
+    /**
+     * Pods to set down once inside their own next tick, after their move, as a tow step, rock escape or slot does: the
+     * function takes the pod's position and gives where it is put.
+     */
+    private static final Map<UUID, UnaryOperator<Vec3>> PLACE_IN_TICK = new ConcurrentHashMap<>();
 
     static {
         PodEvents.AFTER_TICK.register(pod -> {
-            Vec3 step = PLACE_IN_TICK.remove(pod.getUUID());
-            if (step != null) {
-                pod.setPos(pod.position().add(step));
+            UnaryOperator<Vec3> place = PLACE_IN_TICK.remove(pod.getUUID());
+            if (place != null) {
+                pod.setPos(place.apply(pod.position()));
             }
         });
     }
@@ -346,7 +350,7 @@ public class PodCollisionTest {
         CharterId crew = charter(helper);
         PodEntity parked = hovering(helper, new Vec3(5.5, DROP_Y, 2.5), Optional.of(crew));
         PodEntity placed = hovering(helper, new Vec3(8.5, DROP_Y, 2.5), Optional.of(crew));
-        PLACE_IN_TICK.put(placed.getUUID(), new Vec3(-6, 0, 0));
+        PLACE_IN_TICK.put(placed.getUUID(), at -> at.add(-6, 0, 0));
         helper.succeedWhen(() -> {
             if (PLACE_IN_TICK.containsKey(placed.getUUID()) || placed.getX() > parked.getX()) {
                 throw failure(helper, "waiting for the placed pod to cross the parked one");
@@ -360,6 +364,44 @@ public class PodCollisionTest {
             }
             parked.discard();
             placed.discard();
+        });
+    }
+
+    /**
+     * A pod falling near its terminal sink and set down inside its tick, after its own move, sunk half a block into a
+     * crew pod's top, as a rock escape can put one (#2011): it starts the tick where it ends, so neither loses hull.
+     * Swept from its end less its velocity, a place it never was, the two would meet at about 3.8 blocks a tick and
+     * both be wrecked.
+     */
+    @GameTest(maxTicks = DROP_TICKS)
+    public void aFallingPodSetDownOnACrewPodInsideItsTickCostsNothing(GameTestHelper helper) {
+        CharterId crew = charter(helper);
+        PodEntity struck = hovering(helper, new Vec3(2.5, DROP_Y, 2.5), Optional.of(crew));
+        // Two lanes over and high above, so its own fall meets nothing before it is set down.
+        PodEntity falling = hovering(helper, new Vec3(2.5 + 2 * LANE, DROP_Y + 20, 2.5), Optional.of(crew));
+        falling.setDeltaMovement(0, -LETHAL, 0);
+        Vec3 setDown = struck.position().add(0, struck.getBbHeight() - 0.5, 0);
+        PLACE_IN_TICK.put(falling.getUUID(), at -> setDown);
+        helper.succeedWhen(() -> {
+            if (PLACE_IN_TICK.containsKey(falling.getUUID())) {
+                throw failure(helper, "waiting for the falling pod to be set down on the crew pod");
+            }
+            try {
+                // One or two ticks of drag off LETHAL: well past the 0.7 a tick that costs hull.
+                if (falling.getDeltaMovement().y > -3.5) {
+                    throw failure(helper, "the set-down pod should still be falling fast, at %s", falling.getDeltaMovement().y);
+                }
+                if (struck.hull() != FULL_HULL || falling.hull() != FULL_HULL) {
+                    throw failure(
+                            helper,
+                            "a falling pod set down on a crew pod inside its tick should cost nothing; hulls %s and %s",
+                            struck.hull(),
+                            falling.hull());
+                }
+            } finally {
+                struck.discard();
+                falling.discard();
+            }
         });
     }
 

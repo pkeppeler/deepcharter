@@ -13,6 +13,12 @@ import net.minecraft.world.phys.Vec3;
 public final class PodMovement {
     private PodMovement() {}
 
+    /**
+     * A pod's move under its own drive and weight: the velocity it set out with, before blocks cut it short, and where
+     * the move ran from and to, on the level's game tick {@code gameTime}. A placement ({@code setPos}) is not one.
+     */
+    record OwnMove(Vec3 velocity, Vec3 from, Vec3 to, long gameTime) {}
+
     public static void init() {}
 
     /**
@@ -66,8 +72,10 @@ public final class PodMovement {
         pod.setDeltaMovement(vx, vy, vz);
         // noPhysics makes Entity.move skip block collision; only this hook sets it on a pod.
         pod.noPhysics = PodEvents.ignoresBlockCollision(pod);
-        pod.setMoveVelocity(pod.getDeltaMovement());
-        pod.move(MoverType.SELF, pod.getDeltaMovement());
+        Vec3 velocity = pod.getDeltaMovement();
+        Vec3 from = pod.position();
+        pod.move(MoverType.SELF, velocity);
+        pod.setOwnMove(new OwnMove(velocity, from, pod.position(), pod.level().getGameTime()));
         // Entity.move leaves the speed it ran into. Clear it only if it still points into the surface, so a
         // bounce survives.
         double after = pod.getDeltaMovement().y;
