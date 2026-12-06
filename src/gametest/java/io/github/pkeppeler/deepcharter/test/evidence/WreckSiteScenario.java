@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Objects;
@@ -71,29 +73,35 @@ public class WreckSiteScenario extends EvidenceScenario {
                         MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
             });
-            StructureSite site = prepare(singleplayer);
-            ResourceKey<Level> layer =
-                    singleplayer.getServer().computeOnServer(s -> TestLayers.dimension(s, StructureKind.WRECK.layer()));
-            descend(context, singleplayer, layer, site);
-            still(context, singleplayer, layer, at(site, -19, 5, 0), at(site, 0, 1, 0), "scar-from-the-breach");
-            still(context, singleplayer, layer, at(site, 8, 4.5, 0), at(site, -12, 1, 0), "scar-from-the-bank");
-            still(context, singleplayer, layer, at(site, -1, 2.5, -2), at(site, -3, 0.5, -6.5), "crew-camp");
-            still(context, singleplayer, layer, at(site, -1, 2.5, 1.5), at(site, -5, 0.5, 5), "split-hold");
-            still(context, singleplayer, layer, at(site, -3, 2.5, -3), at(site, 0, 1, 0), "pod-from-the-camp");
-            locker(context, singleplayer, layer, site);
-            StructureSite famous = LayerStructuresScenario.prepare(singleplayer, StructureKind.WRECK);
-            singleplayer
-                    .getServer()
-                    .runOnServer(server ->
-                            server.getPlayerList().getPlayers().getFirst().removeEffect(MobEffects.NIGHT_VISION));
-            still(
-                    context,
-                    singleplayer,
-                    layer,
-                    at(famous, 6, 2.5, 6),
-                    at(famous, 0, 1, 0),
-                    "prospector-0002-in-its-light");
+            // The Handbook in the hand, its name and the vignette would cover the view.
+            EvidencePins.handsHidden = true;
+            EvidencePins.itemNameHidden = true;
+            EvidencePins.vignetteHidden = true;
+            try {
+                tour(context, singleplayer);
+            } finally {
+                EvidencePins.reset();
+            }
         }
+    }
+
+    private void tour(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        StructureSite site = prepare(singleplayer);
+        ResourceKey<Level> layer =
+                singleplayer.getServer().computeOnServer(s -> TestLayers.dimension(s, StructureKind.WRECK.layer()));
+        descend(context, singleplayer, layer, site);
+        still(context, singleplayer, layer, at(site, -13, 6, 0), at(site, 0, 1, 0), "scar-from-the-breach");
+        still(context, singleplayer, layer, at(site, 8, 4.5, 0), at(site, -12, 1, 0), "scar-from-the-bank");
+        still(context, singleplayer, layer, at(site, -1, 2.5, -2), at(site, -3, 0.5, -6.5), "crew-camp");
+        still(context, singleplayer, layer, at(site, -1, 2.5, 1.5), at(site, -5, 0.5, 5), "split-hold");
+        still(context, singleplayer, layer, at(site, -3, 2.5, -3), at(site, 0, 1, 0), "pod-from-the-camp");
+        locker(context, singleplayer, layer, site);
+        StructureSite famous = LayerStructuresScenario.prepare(singleplayer, StructureKind.WRECK);
+        singleplayer
+                .getServer()
+                .runOnServer(
+                        server -> server.getPlayerList().getPlayers().getFirst().removeEffect(MobEffects.NIGHT_VISION));
+        still(context, singleplayer, layer, at(famous, 6, 2.5, 6), at(famous, 0, 1, 0), "prospector-0002-in-its-light");
     }
 
     /**
@@ -138,7 +146,7 @@ public class WreckSiteScenario extends EvidenceScenario {
             context.waitTicks(i == 0 ? SETTLE_TICKS : TICKS_PER_FRAME * 4);
             frame(context);
         }
-        screenshot(context, "approach-from-the-bore");
+        ClientChecks.withHudHidden(context, () -> screenshot(context, "approach-from-the-bore"));
     }
 
     private void still(
@@ -150,7 +158,7 @@ public class WreckSiteScenario extends EvidenceScenario {
             String shot) {
         LayerStructuresScenario.fly(singleplayer, layer, at, target);
         context.waitTicks(SETTLE_TICKS);
-        screenshot(context, shot);
+        ClientChecks.withHudHidden(context, () -> screenshot(context, shot));
         frame(context);
     }
 
