@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -24,7 +25,8 @@ import net.minecraft.world.phys.Vec3;
  * Server GameTests for #1683: where a rider stands after leaving its seat. A rider steps out on its own seat's side of
  * the pod (the Mole's pilot and the Prospector's pilot to the pod's left, the Prospector's navigator to its right),
  * onto the ground beside the pod: clear of the pod's box, never on its roof, and never off a ledge. Only where no side
- * has room, as in a bore, does it climb out on the roof.
+ * has room, as in a bore, does it climb out on the roof. Every chassis, the tug included, gets out through this one
+ * path ({@code PodEntity.getDismountLocationForPassenger}), so the Mole and the Prospector stand for them all.
  */
 public class PodDismountTest {
     /** The structure, 9 by 9, so the floor and the strips beside the pod stay symmetric about {@link #MIDDLE}. */
@@ -166,7 +168,7 @@ public class PodDismountTest {
      */
     @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
     public void inItsOwnTunnelFacingTheEndTheRiderStepsOutBehind(GameTestHelper helper) {
-        outOfItsOwnTunnel(helper, 0f);
+        outOfItsOwnTunnel(helper, 0f, Direction.NORTH);
     }
 
     /**
@@ -175,7 +177,7 @@ public class PodDismountTest {
      */
     @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
     public void inItsOwnTunnelFacingOutTheRiderStepsOutAhead(GameTestHelper helper) {
-        outOfItsOwnTunnel(helper, 180f);
+        outOfItsOwnTunnel(helper, 180f, Direction.NORTH);
     }
 
     /**
@@ -184,32 +186,51 @@ public class PodDismountTest {
      */
     @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
     public void inItsOwnTunnelHalfTurnedTheRiderStillStepsOutIntoTheTunnel(GameTestHelper helper) {
-        outOfItsOwnTunnel(helper, 150f);
+        outOfItsOwnTunnel(helper, 150f, Direction.NORTH);
     }
 
     /**
-     * Carves a two-wide, three-tall tunnel running north from a dead end at z {@link #TUNNEL_END}, puts a Mole at its
-     * end facing {@code yaw}, lets its pilot off and checks, {@link #HURT_WINDOW} ticks later, that the pilot stands on
-     * the tunnel's floor clear of the rock and the pod, north of the pod in the open tunnel, and took no damage. The
-     * rock runs up to the structure's top, so a pilot put on the roof has its eyes in it.
+     * #1973: the half-turned Mole in a tunnel that runs west, the last of the box's faces tried, mirrored across the
+     * diagonal from {@link #inItsOwnTunnelHalfTurnedTheRiderStillStepsOutIntoTheTunnel}. Every way before it is rock.
      */
-    private static void outOfItsOwnTunnel(GameTestHelper helper, float yaw) {
+    @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
+    public void inATunnelRunningWestHalfTurnedTheRiderStepsOutWest(GameTestHelper helper) {
+        outOfItsOwnTunnel(helper, 120f, Direction.WEST);
+    }
+
+    /**
+     * Carves a two-wide, three-tall tunnel running {@code open} (north or west) from a dead end {@link #TUNNEL_END}
+     * blocks in, puts a Mole at its end facing {@code yaw}, lets its pilot off and checks, {@link #HURT_WINDOW} ticks
+     * later, that the pilot stands on the tunnel's floor clear of the rock and the pod, {@code open} of the pod in the
+     * tunnel, and took no damage. The rock runs up to the structure's top, so a pilot put on the roof has its eyes in
+     * the rock.
+     */
+    private static void outOfItsOwnTunnel(GameTestHelper helper, float yaw, Direction open) {
+        // A west tunnel is the north one with x and z swapped.
+        boolean west = open == Direction.WEST;
         floor(helper);
         for (int y = FLOOR_TOP; y < STRUCTURE_HEIGHT; y++) {
             for (int x = 0; x < FLOOR_SIZE; x++) {
                 for (int z = 0; z < FLOOR_SIZE; z++) {
-                    boolean tunnel =
-                            y < FLOOR_TOP + TUNNEL_HEIGHT && (x == MIDDLE || x == MIDDLE + 1) && z < TUNNEL_END;
+                    int across = west ? z : x;
+                    int along = west ? x : z;
+                    boolean tunnel = y < FLOOR_TOP + TUNNEL_HEIGHT
+                            && (across == MIDDLE || across == MIDDLE + 1)
+                            && along < TUNNEL_END;
                     helper.setBlock(new BlockPos(x, y, z), tunnel ? Blocks.AIR : Blocks.STONE);
                 }
             }
         }
         // On the line between the tunnel's two columns, so the 1.9-wide box clears both walls.
-        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(MIDDLE + 1, FLOOR_TOP, TUNNEL_END - 1.5));
+        double middle = MIDDLE + 1;
+        double nearEnd = TUNNEL_END - 1.5;
+        PodEntity pod = helper.spawn(
+                PodRegistry.POD, west ? new Vec3(nearEnd, FLOOR_TOP, middle) : new Vec3(middle, FLOOR_TOP, nearEnd));
         pod.setYRot(yaw);
         pod.yRotO = yaw;
         MockPlayer rider = MockPlayers.join(helper, "TunnelPilot");
         ServerPlayer player = rider.player();
+        // A creative or spectator rider takes no in-wall damage, which would hide the roof's cost.
         player.setGameMode(GameType.SURVIVAL);
         expect(helper, player.startRiding(pod), "the pilot boards the Mole");
         float health = player.getHealth();
@@ -243,12 +264,14 @@ public class PodDismountTest {
                         "the pilot stands at %s, inside the Mole's box %s",
                         player.position(),
                         pod.getBoundingBox());
-                double along = pod.getZ() - player.getZ();
+                double out = player.position().subtract(pod.position()).dot(Vec3.atLowerCornerOf(open.getUnitVec3i()));
                 expect(
                         helper,
-                        along > pod.getBbWidth() / 2,
-                        "the pilot should step out into the tunnel north of the Mole, it is %s north of its middle",
-                        along);
+                        out > pod.getBbWidth() / 2,
+                        "the pilot should step out into the tunnel %s of the Mole, it is %s %s of its middle",
+                        open,
+                        out,
+                        open);
                 helper.succeed();
             } finally {
                 rider.leave();
