@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -23,6 +24,10 @@ import net.minecraft.world.phys.Vec3;
  *       flare's reach draws none. The flare is also a block of real light, which the light rules that read block light see on their own; the reach is
  *       the part of the rule that a block cannot carry, because a pod's lights are not block light. The block is the truth: a flare whose block is
  *       gone (broken, burnt out, replaced) keeps nothing off, however long its entry here would have run.
+ *   <li>A <b>light tower</b> (#1614) lights the dark within its radius for as long as it burns, and Moloch's things
+ *       keep out of that light: nothing in it draws them, none appears in it, and one inside it walks out
+ *       ({@link TowerLight}). The tower is a block of real light too, through its glows; the radius is the rule. A
+ *       tower whose block is gone keeps nothing off.
  *   <li>A <b>decoy</b> is a noise. A creature drawn to the drill (the Sleeper's: Drifters, Listeners, the Hush) asks {@link #noiseTarget} where to
  *       head and goes to the decoy when one sounds within its pull, to the drill otherwise.
  * </ul>
@@ -35,8 +40,14 @@ public final class DrawSources {
 
     private record Decoy(Vec3 pos, double pull, long until) {}
 
+    /**
+     * A burning light tower: its block at {@code pos}, and the sphere of light it holds.
+     */
+    private record Tower(BlockPos pos, Block block, Light light) {}
+
     private static final Map<ResourceKey<Level>, List<Flare>> FLARES = new HashMap<>();
     private static final Map<ResourceKey<Level>, List<Decoy>> DECOYS = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Map<BlockPos, Tower>> TOWERS = new HashMap<>();
 
     private DrawSources() {}
 
@@ -48,6 +59,75 @@ public final class DrawSources {
     public static void clear() {
         FLARES.clear();
         DECOYS.clear();
+        TOWERS.clear();
+    }
+
+    /**
+     * A light tower, the block {@code block} at {@code pos}, burns and lights the sphere of {@code radius} blocks round
+     * {@code centre} until {@link #darkTower} is called for it, or its block is gone.
+     */
+    public static void lightTower(ServerLevel level, BlockPos pos, Block block, Vec3 centre, double radius) {
+        TOWERS.computeIfAbsent(level.dimension(), key -> new HashMap<>())
+                .put(pos.immutable(), new Tower(pos.immutable(), block, new Light(centre, radius)));
+    }
+
+    /** The tower at {@code pos} has gone dark, or is gone. */
+    public static void darkTower(ServerLevel level, BlockPos pos) {
+        Map<BlockPos, Tower> towers = TOWERS.get(level.dimension());
+        if (towers != null) {
+            towers.remove(pos);
+        }
+    }
+
+    /** Whether {@code at} is in the light of a burning tower whose block still stands, in a loaded chunk. */
+    public static boolean inTowerLight(ServerLevel level, Vec3 at) {
+        return towerLighting(level, at).isPresent();
+    }
+
+    /**
+     * The lamp of a burning tower whose light holds {@code at}, the nearest when several do, and its radius; empty in
+     * the dark.
+     */
+    public static Optional<Light> towerLighting(ServerLevel level, Vec3 at) {
+        Map<BlockPos, Tower> towers = TOWERS.get(level.dimension());
+        if (towers == null || towers.isEmpty()) {
+            return Optional.empty();
+        }
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        Tower nearest = null;
+        for (Tower tower : towers.values()) {
+            if (tower.light().covers(at)
+                    && blocks.getBlockState(tower.pos()).is(tower.block())
+                    && (nearest == null
+                            || tower.light().centre().distanceToSqr(at)
+                                    < nearest.light().centre().distanceToSqr(at))) {
+                nearest = tower;
+            }
+        }
+        return nearest == null ? Optional.empty() : Optional.of(nearest.light());
+    }
+
+    /**
+     * Whether {@code at} is in the light of a burning tower other than the one at {@code self}: a tower going dark
+     * leaves the glows another tower's light still covers.
+     */
+    public static boolean inOtherTowerLight(ServerLevel level, Vec3 at, BlockPos self) {
+        Map<BlockPos, Tower> towers = TOWERS.get(level.dimension());
+        if (towers == null) {
+            return false;
+        }
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        return towers.values().stream()
+                .anyMatch(tower -> !tower.pos().equals(self)
+                        && tower.light().covers(at)
+                        && blocks.getBlockState(tower.pos()).is(tower.block()));
+    }
+
+    /** A tower's light: the sphere of {@code radius} blocks round its lamp at {@code centre}. */
+    public record Light(Vec3 centre, double radius) {
+        boolean covers(Vec3 at) {
+            return centre.distanceToSqr(at) <= radius * radius;
+        }
     }
 
     /**

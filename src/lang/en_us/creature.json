@@ -17,5 +17,6 @@
   "creature.deepcharter.foot_approach": "Something walks toward you. A light in hand keeps it off.",
   "creature.deepcharter.foot_grab": "Something holds you: slowed, hunger draining. Strike it off.",
   "creature.deepcharter.foot_dead": "It is gone. You are free of it.",
+  "creature.deepcharter.tower_release": "It lets go and backs out of the tower's light",
   "creature.deepcharter.foot_first": "The Retained come to anyone in the dark with no light in hand. One that holds you slows you as if you carried ore and drains your hunger down to a floor, never to starving. It never hurts you. It lets go only when it is killed, by a blow from you or a crewmate. A light in hand keeps one off, but does not free you once it has hold."
 }
