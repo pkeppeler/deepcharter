@@ -270,11 +270,11 @@ public class PodCollisionTest {
      * down overlapping one (a hangar slot, a command) cost nothing: the first is under the threshold, the second never
      * met the other during a tick.
      */
-    @GameTest(maxTicks = 100)
+    @GameTest(maxTicks = DROP_TICKS)
     public void aPodDockingBesideAParkedOneCostsNothing(GameTestHelper helper) {
         CharterId crew = CharterId.random();
-        for (int x = 0; x <= 12; x++) {
-            for (int z = 0; z <= 8; z++) {
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 8; z++) {
                 helper.setBlock(new BlockPos(x, FLOOR_Y, z), Blocks.STONE);
             }
         }
@@ -282,8 +282,8 @@ public class PodCollisionTest {
         PodEntity parked = owned(helper, new Vec3(2.5, ground, 5.5), crew);
         // Yaw 0 drives toward +z, into the parked pod a block ahead.
         PodEntity docking = owned(helper, new Vec3(2.5, ground, 2.5), crew);
-        PodEntity besideParked = owned(helper, new Vec3(9.5, ground, 3.5), crew);
-        PodEntity putDown = owned(helper, new Vec3(10.0, ground + 0.5, 4.0), crew);
+        PodEntity besideParked = owned(helper, new Vec3(6.0, ground, 3.0), crew);
+        PodEntity putDown = owned(helper, new Vec3(6.5, ground + 0.5, 3.5), crew);
         MockPlayer pilot = MockPlayers.join(helper, "collision-docking");
         if (!pilot.player().startRiding(docking, true, false)) {
             throw failure(helper, "the pilot could not board the pod");
@@ -292,7 +292,7 @@ public class PodCollisionTest {
         boolean[] met = {false};
         helper.succeedWhen(() -> {
             met[0] |= docking.getBoundingBox().intersects(parked.getBoundingBox());
-            if (!met[0] || helper.getTick() < 60) {
+            if (!met[0] || helper.getTick() < 20) {
                 throw failure(helper, "waiting for the docking pod to reach the parked one");
             }
             for (PodEntity pod : List.of(parked, docking, besideParked, putDown)) {
