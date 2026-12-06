@@ -664,6 +664,9 @@ final class TestSiteTable {
         exempt("ColonyPhonographTest", spawn);
         exempt("ColonyPlacementTest", spawn);
         exempt("ColonyRoadTest", spawn);
+        exempt(
+                "ConduitCrateCaveTest",
+                "stages at the Conduit, inside the spawn square, and puts back every block it sets within the one tick");
         claim("ColonyRoadTest", 0, 130000, 130015, 130000, 130015);
         claim("ColonyRoadTest", 0, 130040, 130131, 130000, 130031);
         // Each room is 83 blocks across with its shell, and its chunks are held 15 blocks further (TowerRoom).

@@ -105,7 +105,7 @@ public class ConduitCrateCaveTest {
                 .orElseThrow(() -> failure(helper, "row %s is in no layer", CAVE_ROW))
                 .defaultBlockState();
         // On the axis: centred on the casing's column, moved in from its chunk's sides as the feature moves a cave.
-        BlockPos axis = inChunk(centre, new ChunkPos(centre));
+        BlockPos axis = inChunk(centre, ChunkPos.containing(centre));
         // Beside: one block of its half width in the ring, the rest outside it, on a side whose chunk holds it.
         Direction side = null;
         for (Direction each : Direction.Plane.HORIZONTAL) {
@@ -118,7 +118,7 @@ public class ConduitCrateCaveTest {
             throw failure(helper, "no side of the Conduit at %s has room for a cave in one chunk", centre);
         }
         BlockPos besideAt = centre.relative(side, ring + HALF_WIDTH - 1).atY(BESIDE_ROW);
-        BlockPos beside = inChunk(besideAt, new ChunkPos(besideAt));
+        BlockPos beside = inChunk(besideAt, ChunkPos.containing(besideAt));
         BlockPos crate = beside.relative(side, HALF_WIDTH).below(HALF_HEIGHT);
         Set<BlockPos> hollow = new HashSet<>();
         carveCave(level, axis, rock, was, hollow);
@@ -163,7 +163,7 @@ public class ConduitCrateCaveTest {
                 continue;
             }
             BlockState state = level.getBlockState(pos);
-            if (dx <= radius && dz <= radius ? !state.is(ColonyBlocks.CONDUIT) : state != rock) {
+            if ((dx <= radius && dz <= radius) ? !state.is(ColonyBlocks.CONDUIT) : state != rock) {
                 faults.add(pos + " is " + state);
             }
         }
@@ -205,7 +205,7 @@ public class ConduitCrateCaveTest {
 
     /** Whether a cave centred on {@code at} fits in its chunk without moving along {@code side}. */
     private static boolean fitsAlong(BlockPos at, Direction side) {
-        BlockPos moved = inChunk(at, new ChunkPos(at));
+        BlockPos moved = inChunk(at, ChunkPos.containing(at));
         return side.getAxis() == Direction.Axis.X ? moved.getX() == at.getX() : moved.getZ() == at.getZ();
     }
 
