@@ -992,7 +992,7 @@ public class SeamDataAheadTest {
         });
     }
 
-    /** Ticks a crossing test watches the arrival ticket outlast its old lapse: its timeout and two refreshes past it. */
+    /** Ticks the hold test watches the arrival ticket outlast its old lapse: its timeout and two refreshes past it. */
     private static final int HOLD_WATCH_TICKS =
             LayerTuning.DEFAULT.seamTicketTimeout() + 2 * LayerTuning.DEFAULT.seamRefreshTicks();
 
