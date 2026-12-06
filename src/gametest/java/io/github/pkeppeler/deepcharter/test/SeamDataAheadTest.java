@@ -429,8 +429,14 @@ public class SeamDataAheadTest {
 
     /**
      * A mock held over the floor with the seam channels, sent the whole area ahead, then dropped through the floor: {@code beforeDrop}
-     * runs once the area is sent, on the tick before the drop, and {@code afterArrival} on each tick from the first one in layer 2, with
-     * the ticks since, and ends the test.
+     * runs once the area is sent and {@code LightSync} settles the light of none of its chunks, on the tick before the drop, and {@code
+     * afterArrival} on each tick from the first one in layer 2, with the ticks since, and ends the test.
+     *
+     * <p>The light wait is what the crossing's skip depends on (#1985). A chunk whose light {@code LightSync} is settling at the crossing
+     * is sent again, since its copy sent ahead may hold old light and the watch keeps no record of what the rider was sent while the rider
+     * is in layer 1. A rim chunk of the area that a light hold nearby left watched has its window reopened for 100 ticks by the send ahead
+     * itself, so on a slow server the drop came inside it, 3 or 4 rim chunks were sent again, and the floor of 40 skipped failed. The wait
+     * ends in wall time under the run's deadline.
      */
     private static void crossingScenario(
             GameTestHelper helper, int index, String name, Consumer<Run> beforeDrop, AfterArrival afterArrival) {
@@ -446,7 +452,19 @@ public class SeamDataAheadTest {
                 },
                 ticks -> {
                     if (phase[0] == 0) {
-                        if (mock.payloadsOf(SeamChunkPayload.class).size() >= SENT_CHUNKS) {
+                        if (mock.payloadsOf(SeamChunkPayload.class).size() < SENT_CHUNKS) {
+                            return;
+                        }
+                        List<ChunkPos> settling = area(run.site().centre()).stream()
+                                .filter(pos -> LightSync.watching(run.site().two(), pos))
+                                .toList();
+                        run.deadline()
+                                .await(
+                                        helper,
+                                        run.site().two(),
+                                        settling.isEmpty(),
+                                        () -> "the light of the area sent ahead is still being settled in " + settling);
+                        if (settling.isEmpty()) {
                             beforeDrop.accept(run);
                             phase[0] = 1;
                         }
@@ -504,8 +522,9 @@ public class SeamDataAheadTest {
     }
 
     /**
-     * A crossing sends again only the chunks near the pocket, which the carve changed and the light of which is still settling: at least
-     * 40 of the 49 chunks sent ahead are not sent a second time, and each that is, once, within a chunk of the pocket column. (The
+     * A crossing made when {@code LightSync} settles no light in the area ({@link #crossingScenario}) sends again only the chunks near the
+     * pocket, which the carve changed and the light of which is still settling: at least 40 of the 49 chunks sent ahead are not sent a
+     * second time, and each that is, once, within a chunk of the pocket column. (The
      * test server's view distance is the area's radius, so no chunk outside the area is in view to check.)
      */
     @GameTest(maxTicks = MAX_TICKS)
