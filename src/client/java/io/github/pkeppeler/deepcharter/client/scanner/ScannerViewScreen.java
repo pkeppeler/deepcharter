@@ -73,8 +73,8 @@ public final class ScannerViewScreen extends Screen {
 
     /**
      * The zoom on the wheel's ladder nearest {@code wanted} without passing it: any whole size up to full size, then a
-     * whole multiple of it, so a texture past full size scales by a whole factor and every texture pixel is as wide as
-     * the next. Never under 1 or past {@link #maxZoom}.
+     * whole multiple of it, so past full size the full-size picture, built as below it, is scaled up by a whole factor.
+     * Never under 1 or past {@link #maxZoom}.
      */
     public static int onLadder(int wanted, int guiScale) {
         int full = fullZoom(guiScale);
@@ -92,8 +92,9 @@ public final class ScannerViewScreen extends Screen {
     }
 
     /**
-     * The zoom the view opens at: the largest on the ladder that shows the whole area ({@code fit}), but a step short
-     * of the closest, so the wheel can always zoom in from it (#1948).
+     * The zoom the view opens at: the largest on the ladder that shows the whole area ({@code fit}), but never the
+     * closest, so the wheel can always zoom in from it (#1948). An area that fits only at 1 px opens there, with no
+     * zoom out left.
      */
     public static int opening(int fit, int guiScale) {
         return Math.min(onLadder(fit, guiScale), step(maxZoom(guiScale), -1, guiScale));
