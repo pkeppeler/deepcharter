@@ -56,7 +56,8 @@ public final class TransmissionHud {
         int padding = tuning.padding();
         int width = Math.min(look.maxWidth(), guiWidth - 2 * look.screenMargin());
         int step = font.lineHeight + tuning.lineSpacing();
-        List<String> lines = wrap(font, TransmissionOverlay.bodyFull(), width - 2 * padding);
+        int textWidth = width - 2 * padding;
+        List<String> lines = wrap(font, TransmissionOverlay.bodyFull(), textWidth);
         List<String> footer = new ArrayList<>();
         int filed = TransmissionOverlay.filed();
         if (filed > 0) {
@@ -68,7 +69,7 @@ public final class TransmissionHud {
                                     filed + 1,
                                     TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
                             .getString(),
-                    width - 2 * padding));
+                    textWidth));
         }
         // With the player's own bindings: how to dismiss it (#1949) and how to read it again (#1615).
         footer.addAll(wrap(
@@ -78,7 +79,7 @@ public final class TransmissionHud {
                                 TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage(),
                                 TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
                         .getString(),
-                width - 2 * padding));
+                textWidth));
         int height = 2 * padding + step + look.headerGap() + (lines.size() + footer.size()) * step;
         int top = Math.max(look.screenMargin(), Math.round(guiHeight * (float) look.centerY() - height / 2f));
         return new Panel(lines, List.copyOf(footer), (guiWidth - width) / 2, top, width, height);

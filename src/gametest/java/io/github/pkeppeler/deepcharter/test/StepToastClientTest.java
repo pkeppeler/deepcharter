@@ -78,14 +78,12 @@ public class StepToastClientTest implements FabricClientGameTest {
                         "deepcharter.handbook.toast.dismiss", TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage())
                 .getString();
         require(drawn.size() > 1 && drawn.get(1).text().equals(cue), "the popup's head names its key: '" + cue + "'");
+        require(
+                drawn.get(1).box().right() <= toast.width() - 1,
+                "the key cue '" + cue + "' stays inside the popup: "
+                        + drawn.get(1).box());
         List<String> body = new ArrayList<>();
-        for (Drawn line : drawn.subList(1, drawn.size())) {
-            if (line == drawn.get(1)) {
-                require(
-                        line.box().right() <= toast.width() - 1,
-                        "the key cue '" + line.text() + "' stays inside the popup: " + line.box());
-                continue;
-            }
+        for (Drawn line : drawn.subList(2, drawn.size())) {
             body.add(line.text());
             require(
                     line.box().x() >= 1

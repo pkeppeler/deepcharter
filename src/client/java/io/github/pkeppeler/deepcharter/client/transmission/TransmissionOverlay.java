@@ -119,14 +119,12 @@ public final class TransmissionOverlay {
 
     /**
      * Drops the transmission on screen at once and stops its sounds (#1949); the next one waiting starts on the next
-     * tick. Nothing is lost: the comms log reads from the server. False when nothing was on screen.
+     * tick. Nothing is lost: the comms log reads from the server. Does nothing when nothing is on screen.
      */
-    public static boolean dismiss() {
-        if (current == null) {
-            return false;
+    public static void dismiss() {
+        if (current != null) {
+            drop();
         }
-        drop();
-        return true;
     }
 
     private static void drop() {

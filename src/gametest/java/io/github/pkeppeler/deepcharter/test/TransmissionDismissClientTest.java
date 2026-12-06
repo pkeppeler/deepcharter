@@ -177,7 +177,7 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
         require(
                 pressedAfter < POPUP_PRESSED_WITHIN_MILLIS,
                 "the popup should be pressed away within " + POPUP_PRESSED_WITHIN_MILLIS
-                        + " ms of being added, so its own" + " life cannot be what clears it; it was " + pressedAfter
+                        + " ms of being added, so its own life cannot be what clears it; it was " + pressedAfter
                         + " ms");
         context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
         ClientWait.until(
