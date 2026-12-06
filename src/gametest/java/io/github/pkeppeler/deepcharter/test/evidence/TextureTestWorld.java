@@ -330,8 +330,7 @@ final class TextureTestWorld {
             ServerLevel level = TestLayers.level(server, 1);
             BlockPos room = hostSheetRoom(TestLayers.band(server, 1));
             OreBlock.Host[] hosts = OreBlock.Host.values();
-            int half = hosts.length;
-            buildWall(level, room, half, Map.of());
+            buildWall(level, room, hosts.length, Map.of());
             for (int i = 0; i < hosts.length; i++) {
                 // The camera looks south, so +x is on its left: the hosts run in their order, left to right.
                 int dx = (hosts.length - 1) - 2 * i;

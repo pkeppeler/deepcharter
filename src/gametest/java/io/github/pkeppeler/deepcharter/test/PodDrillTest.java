@@ -32,6 +32,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
@@ -630,10 +631,7 @@ public class PodDrillTest {
                             pod.cargoUsed());
                 }
             }
-            long told = rig.pilot.chatMessages().stream()
-                    .filter(line -> line.getContents() instanceof TranslatableContents contents
-                            && contents.getKey().equals("deepcharter.ore.first_buried_scrap"))
-                    .count();
+            long told = CueLines.told(rig.pilot.chatMessages(), "deepcharter.ore.first_buried_scrap");
             if (told == 0 && helper.getTick() - boredAt[0] < TOLD_TICKS) {
                 return;
             }
@@ -679,18 +677,13 @@ public class PodDrillTest {
                     throw failure(helper, "a full hold took scrap");
                 }
             }
-            boolean told = rig.pilot.actionBarMessages().stream()
-                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                            && contents.getKey().equals("deepcharter.ore.scrap_lost_hold_full"));
-            if (!told) {
+            if (CueLines.told(rig.pilot.actionBarMessages(), "deepcharter.ore.scrap_lost_hold_full") == 0) {
                 if (helper.getTick() - boredAt[0] < TOLD_TICKS) {
                     return;
                 }
                 throw failure(helper, "the pilot was not told the scrap was lost: %s", rig.pilot.actionBarMessages());
             }
-            if (rig.pilot.chatMessages().stream()
-                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                            && contents.getKey().equals("deepcharter.ore.first_buried_scrap"))) {
+            if (CueLines.told(rig.pilot.chatMessages(), "deepcharter.ore.first_buried_scrap") > 0) {
                 throw failure(helper, "the first-scrap line came though no scrap was kept");
             }
             pod.discard();

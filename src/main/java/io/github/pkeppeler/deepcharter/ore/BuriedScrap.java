@@ -18,9 +18,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  * Buried scrap (#1959): the first claims' rusted junk in layer 1's rock, the dig's source of metal (mechanics.md,
  * "Metal from the dig"). Only a pod's drill frees it ({@code #deepcharter:pod_drill_only}, which {@code HandBreak}
  * refuses a hand), to the yard's scrap iron or scrap copper by its loot table, and keeps that in the hold; a charge
- * shatters it. It is an {@link OreBlock}, so it sits in its host rock and a zone fill places it
- * from the ore list of its fill; it is not in {@code #c:ores} and sells for nothing, so nothing that reads ore takes it
- * for one, and the scanner draws it as the rock it sits in.
+ * shatters it. It is an {@link OreBlock}, so it sits in its host rock and a zone fill places it from the ore list of
+ * its fill; it is not in {@code #c:ores} and sells for nothing, so nothing that reads ore takes it for one, and the
+ * scanner draws it as the rock it sits in.
  */
 public final class BuriedScrap {
     public static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "buried_scrap");
