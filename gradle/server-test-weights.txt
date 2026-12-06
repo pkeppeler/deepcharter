@@ -62,6 +62,8 @@ CompanyRationsTest 2
 CompanyRecoveryTest 4
 CompanyRockBiteTest 17
 CompanyRockLookTest 14
+# ConduitCrateCaveTest: not yet measured in CI (#1899), a placeholder to re-measure from its first CI run. Two
+# campaign-environment-D tests, each one tick of work once its chunks load; the shards had no second to spare for more.
 ConduitCrateCaveTest 1
 ConnectedCasingTest 1
 ContinuityEventTest 2
