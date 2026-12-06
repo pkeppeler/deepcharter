@@ -13,9 +13,11 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.test.support.BlockReadoutStage;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import java.util.ArrayList;
 import java.util.List;
@@ -187,15 +189,43 @@ public class BlockReadoutClientTest implements FabricClientGameTest {
 
     /**
      * The block readout with its longest-standing hint, "Too hard by hand: hand drill or pod" under stone's name, and
-     * the charter's account line never share a pixel (#1871: they once drew as "$810Too hard by hand"), on the
-     * smallest plain-HUD GUI (213 x 120), the narrowest GUI (640 x 480 at GUI scale 2, 320 x 240), and every common
-     * window at every GUI scale. The account line is placed as {@link AccountHud#place} places it, whole and as the
-     * balance alone, for the charter in the issue's still and for the longest name with the widest balance the tests
-     * lay out and with the most an account holds; the readout's box is the one {@link BlockReadoutHud#box} draws in.
+     * the charter's account line never share a pixel (#1871: they once drew as "$810Too hard by hand"), on every GUI
+     * narrower than 320 from 213 x 120 up to 480 high (where the line leaves the row under chat for its fallback row),
+     * the narrowest GUI (320 x 240), and every common window at every GUI scale. The account line is placed as {@link
+     * AccountHud#place} places it, whole and as the balance alone, for the charter in the issue's still and for the
+     * longest name with the widest balance the tests lay out and with the most an account holds; the readout's box is
+     * the one {@link BlockReadoutHud#box} draws in. Both read the theme loaded now ({@code ReadoutLook.current()},
+     * {@code HudLook.current()}), so the check runs on the mod's own theme and again with {@link
+     * TestPacks#READOUT_FLOOR}, which puts the readout at the lowest a pack may ({@link ReadoutLook#CLEAR_OF_VANILLA}).
      */
     private static void expectTheHintClearsTheAccountLineOnEveryGui(ClientGameTestContext context) {
-        List<String> problems = context.computeOnClient(client -> {
-            List<int[]> guis = new ArrayList<>(List.of(new int[] {213, 120}, new int[] {320, 240}));
+        List<String> problems = new ArrayList<>(accountLineOnTheHint(context, "the mod's theme"));
+        ClientPacks.enable(context, TestPacks.READOUT_FLOOR);
+        try {
+            require(
+                    context.computeOnClient(client -> ReadoutLook.current().bottomOffset())
+                            == ReadoutLook.CLEAR_OF_VANILLA,
+                    "the readout floor pack should put the readout " + ReadoutLook.CLEAR_OF_VANILLA + " above the"
+                            + " bottom");
+            problems.addAll(accountLineOnTheHint(context, "the readout at its floor"));
+        } finally {
+            ClientPacks.disable(context, TestPacks.READOUT_FLOOR);
+        }
+        require(
+                problems.isEmpty(),
+                "the account line and the block readout's hint must never overlap (" + problems.size() + " cases): "
+                        + String.join("; ", problems.subList(0, Math.min(problems.size(), 12))));
+    }
+
+    /** Each checked GUI where the two overlap, under {@code theme}. */
+    private static List<String> accountLineOnTheHint(ClientGameTestContext context, String theme) {
+        return context.computeOnClient(client -> {
+            List<int[]> guis = new ArrayList<>(List.of(new int[] {320, 240}));
+            for (int width = 213; width < 320; width++) {
+                for (int height = 120; height <= 480; height++) {
+                    guis.add(new int[] {width, height});
+                }
+            }
             for (int[] window : CockpitHudClientTest.WINDOWS) {
                 for (int requested : CockpitHudClientTest.GUI_SCALES) {
                     guis.add(CockpitHudClientTest.guiSize(window[0], window[1], requested));
@@ -217,16 +247,13 @@ public class BlockReadoutClientTest implements FabricClientGameTest {
                     HudKeepClear.Rect account = AccountHud.place(client.font, line[0], line[1], gui[0], gui[1], covered)
                             .box();
                     if (account.overlaps(hint)) {
-                        found.add(gui[0] + " x " + gui[1] + ": the account line '" + line[0].getString() + "' "
-                                + account + " is on the block readout " + hint);
+                        found.add(theme + ", " + gui[0] + " x " + gui[1] + ": the account line '" + line[0].getString()
+                                + "' " + account + " is on the block readout " + hint);
                     }
                 }
             }
             return found;
         });
-        require(
-                problems.isEmpty(),
-                "the account line and the block readout's hint must never overlap: " + String.join("; ", problems));
     }
 
     /** The y of the block readout's name line, from the box the readout keeps clear. */

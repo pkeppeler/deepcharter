@@ -51,6 +51,8 @@ public final class TestPacks implements ModInitializer {
     public static final String SCANNER_STONE_MAGENTA = "scanner_stone_magenta";
     /** Stone whose model names a texture the pack does not have (#537): the scanner falls back to the theme's flat colour for it. */
     public static final String SCANNER_STONE_MISSING = "scanner_stone_missing";
+    /** The block readout as low as a pack may put it ({@code readout.json}'s {@code bottomOffset} 74), for #1871. */
+    public static final String READOUT_FLOOR = "readout_floor";
 
     @Override
     public void onInitialize() {
@@ -75,7 +77,8 @@ public final class TestPacks implements ModInitializer {
             SALVAGE_CRATE_B,
             TOW_CABLE_BRAID,
             SCANNER_STONE_MAGENTA,
-            SCANNER_STONE_MISSING
+            SCANNER_STONE_MISSING,
+            READOUT_FLOOR
         }) {
             ResourceLoader.registerBuiltinPack(
                     Identifier.fromNamespaceAndPath("deepcharter-test", pack),
