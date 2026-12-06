@@ -26,8 +26,8 @@ import net.minecraft.world.item.ItemStack;
  * Clientbound (#1955, ADR 0070's amendment): for each item a recipe makes, up to {@link #MAX_UNLOCKERS} obtainable
  * ingredients whose carrying teaches one of its recipes, so the catalogue can name what unlocks a recipe it cannot
  * show. An empty list means only carrying the item itself teaches it; an item not listed is made by no recipe. For an
- * item no recipe makes, {@code sources} names up to {@link #MAX_PLACES} places it is found ({@link ItemSources}, #1984);
- * an item with no known place is not in it.
+ * item no recipe makes, {@code sources} names up to {@link #MAX_PLACES} places it is found ({@link ItemSources},
+ * #1984); an item with no known place is not in it.
  */
 public record RecipeUnlocksPayload(Map<Item, List<Item>> unlockers, Map<Item, List<Component>> sources)
         implements CustomPacketPayload {

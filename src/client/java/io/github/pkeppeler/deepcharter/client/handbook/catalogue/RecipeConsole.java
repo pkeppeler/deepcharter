@@ -365,8 +365,8 @@ final class RecipeConsole {
     }
 
     /**
-     * Where an item no recipe makes is found, under {@link #noRecipeLines}, as many lines as {@code card}'s width needs;
-     * none when the server named no place.
+     * Where an item no recipe makes is found, under {@link #noRecipeLines}, as many lines as {@code card}'s width
+     * needs; none when the server named no place.
      */
     List<String> sourceLines(Card card) {
         if (!(unlock() instanceof RecipeUnlocks.Unlock.NotCrafted(List<Component> places)) || places.isEmpty()) {

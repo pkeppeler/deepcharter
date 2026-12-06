@@ -109,8 +109,9 @@ public final class RecipeIndex {
     }
 
     /**
-     * What the client is told unlocks each recipe and where each item no recipe makes is found, built on first use and
-     * kept with this index: {@code /reload} replaces the loot tables with the recipe manager, so a new index reads both.
+     * What the client is told unlocks each recipe and where each item no recipe makes is found, built on first use
+     * and kept with this index: {@code /reload} replaces the loot tables with the recipe manager, so a new index reads
+     * both.
      */
     RecipeUnlocksPayload unlocksPayload() {
         RecipeUnlocksPayload payload = unlocksPayload;
