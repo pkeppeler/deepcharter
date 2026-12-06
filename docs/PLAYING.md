@@ -75,6 +75,10 @@ You start with a few Company rations. When you run low, the canteen dispenser in
 - **Cost:** it rebuilds the chunks near a light each time the light moves. If the game stutters, open **Options, Video Settings**, find its **Dynamic Lights** setting and turn it down or off, or remove the jar.
 - **Reporting a bug:** reproduce it without the jar first. A flicker or stutter that only shows with it is LambDynamicLights' and not ours.
 
+## Sound settings
+
+Under **Options, Music & Sounds**: the surface wind follows **Weather**; the layers' drones, creaks and knocks follow **Ambient/Environment**; a terminal screen's hum follows **Music**. Pods, drills and terminals are heard within about 16 blocks of where they are; a sonar ping and a whole find set's bell carry about 32.
+
 ## Private audio pack
 
 The original game's sounds are not in the build. If the host gives you the audio pack (a `.zip` they build privately, see issue #57), drop it in your instance's `resourcepacks` folder (Prism: right-click the instance, **Folder**, **.minecraft/resourcepacks**), then enable it under **Options, Resource Packs**. Without it the game uses placeholder sounds. Never share the pack outside the group.
