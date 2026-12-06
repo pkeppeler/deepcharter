@@ -127,11 +127,18 @@ public final class PodCues {
         if (ticks != PodCuesTuning.DEFAULT.noBrakeDelayTicks()) {
             return;
         }
-        // The limit is written rounded down, so the line never reads a load equal to its limit: the load is past it.
-        pilot.sendOverlayMessage(Component.translatable(
-                "deepcharter.pod.no_brake", Math.round(load.load()), (int) Math.floor(load.brakeLimit())));
+        // action-bar: deepcharter.pod.no_brake
+        pilot.sendOverlayMessage(noBrakeLine(load));
         TOLD_NO_BRAKE.put(pod, pod.level().getGameTime());
         // The overload's chime, lower: a load warning, not the hull alarm (the hull is whole until the drop).
         SoundPackets.playTo(pilot, DeepSound.CARGO_FULL, SoundSource.NEUTRAL, PodCuesTuning.DEFAULT.noBrakePitch());
+    }
+
+    /**
+     * The no-brake line for {@code load}: its figures are {@link PodLoad#shownLoad} and {@link PodLoad#shownBrakeLimit},
+     * the pair {@link PodLoad#cannotBrake} compares, so the line never reads a load at or under its limit.
+     */
+    public static Component noBrakeLine(PodLoad load) {
+        return Component.translatable("deepcharter.pod.no_brake", load.shownLoad(), load.shownBrakeLimit());
     }
 }

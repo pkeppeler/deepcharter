@@ -136,12 +136,28 @@ public record PodLoad(float load, float limit, float climbLimit, float brakeLimi
     }
 
     /**
-     * Whether the held rotor cannot brake a fall to a safe landing: the load is at or over the brake limit. A long
+     * Whether the pilot is warned that the held rotor cannot brake a fall to a safe landing: the load as the LOAD gauge
+     * shows it ({@link #shownLoad}) is over the brake limit as the warning shows it ({@link #shownBrakeLimit}). A long
      * enough fall lands hard even with the rotor held, so the plate warns at once and the pilot is told a second later
-     * ({@link PodCues}).
+     * ({@link PodCues}). The two figures are whole, so the warning reads a load strictly over its limit; it can come up
+     * to a unit before the true limit, never after it: a load at or over {@code brakeLimit} rounds to at least
+     * {@code shownBrakeLimit() + 1}.
      */
     public boolean cannotBrake() {
-        return load >= brakeLimit;
+        return shownLoad() > shownBrakeLimit();
+    }
+
+    /** The load as the LOAD gauge writes it: whole, rounded. */
+    public int shownLoad() {
+        return Math.round(load);
+    }
+
+    /**
+     * The brake limit as the warning writes it (#1971): the whole number under {@code brakeLimit - 0.5}, so that every
+     * load at or over the true limit, rounded as the gauge rounds it, is over it.
+     */
+    public int shownBrakeLimit() {
+        return (int) Math.floor(brakeLimit - 0.5f);
     }
 
     /** The engine power the load leaves for the rotor, never below 0. */

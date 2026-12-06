@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Evidence scenario "pod-strain" (#1963, #1971): a pilot boards a Mole loaded past its brake limit (three einsteinium,
  * 60 against about 59) and is told, before any drop, that a fall would land hard; the plate says it while it holds.
- * The LOAD gauge is shot just under the brake limit (55) and just over it (60). Then two more einsteinium take the
+ * The LOAD gauge is shot short of the brake limit (50) and just over it (60). Then two more einsteinium take the
  * engine's whole lift, and the pilot holds jump in the chase view: the rotor folds
  * out and labours while the pod stays down. It uses only what main has too, so the same scenario records the before.
  */
@@ -102,8 +102,8 @@ public class PodStrainScenario extends EvidenceScenario {
                 context.waitTicks(1); // tick-wait: a frame without the cleared toast
                 screenshot(context, "pod-strain-boarded-over-brake");
 
-                // The LOAD gauge just under the brake limit (55: two einsteinium, a platinium) and just over it (60).
-                gaugeStill(context, singleplayer, 2, 1, "pod-strain-gauge-under-brake");
+                // The LOAD gauge short of the brake limit (50: an einsteinium, two platinium) and just over it (60).
+                gaugeStill(context, singleplayer, 1, 2, "pod-strain-gauge-under-brake");
                 gaugeStill(context, singleplayer, 3, 0, "pod-strain-gauge-over-brake");
 
                 singleplayer.getServer().runOnServer(server -> load(pod(server), 5, 0));

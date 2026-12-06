@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
+import io.github.pkeppeler.deepcharter.pod.PodCues;
 import io.github.pkeppeler.deepcharter.pod.PodCuesTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -552,14 +553,14 @@ public class PodLoadTest {
     /**
      * #1971's tug: a load of about 83, dropped {@link #DROP} blocks from rest with the rotor held from the first tick,
      * lands hard, and the pilot was told once while the pod was still in the air, with the load as the LOAD gauge
-     * rounds it and the brake limit rounded down.
+     * rounds it and the brake limit as the warning writes it.
      */
     @GameTest(maxTicks = DROP_TICKS + 20)
     public void aHeldRotorOverTheBrakeLimitLandsHardAndThePilotWasToldFirst(GameTestHelper helper) {
         Rig rig = Rig.build(helper, "brake pilot", PodRegistry.POD, DROP);
         rig.pod.setCargoMass(TUG_LOAD);
         PodLoad start = PodLoad.of(rig.pod);
-        List<List<Object>> expected = List.of(List.of(Math.round(start.load()), (int) Math.floor(start.brakeLimit())));
+        List<List<Object>> expected = List.of(List.of(start.shownLoad(), start.shownBrakeLimit()));
         rig.pilot.setInput(JUMP);
         helper.runAfterDelay(TOLD_BY_TICKS, () -> {
             List<List<Object>> told = lines(rig.pilot, NO_BRAKE);
@@ -626,6 +627,77 @@ public class PodLoadTest {
                     rig.finish();
                 }
             });
+        });
+    }
+
+    /** The arguments of {@code line}. */
+    private static List<Object> args(Component line) {
+        return List.of(((TranslatableContents) line.getContents()).getArgs());
+    }
+
+    /**
+     * The warning reads a load strictly over its limit and misses no load at or over the true limit: a load exactly at
+     * a whole limit (59 against 59) and a load just over a fractional one (59.45 against 59.4) are each warned, as
+     * "LOAD 59, brake limit 58", and a sweep of limits and loads finds no load at or over its limit unwarned and no
+     * warning whose load is not over its limit. A load up to a unit short of the limit may be warned early.
+     */
+    @GameTest
+    public void theNoBrakeWarningReadsALoadOverItsLimitAndMissesNoneAtIt(GameTestHelper helper) {
+        PodLoad whole = new PodLoad(59f, 100f, 50f, 59f);
+        PodLoad fractional = new PodLoad(59.45f, 100f, 50f, 59.4f);
+        expect(
+                helper,
+                whole.cannotBrake()
+                        && args(PodCues.noBrakeLine(whole)).equals(List.of(59, 58))
+                        && fractional.cannotBrake()
+                        && args(PodCues.noBrakeLine(fractional)).equals(List.of(59, 58)),
+                "a load at a whole limit and one just over a fractional limit are warned as 59 over 58: %s %s, %s %s",
+                whole.cannotBrake(),
+                args(PodCues.noBrakeLine(whole)),
+                fractional.cannotBrake(),
+                args(PodCues.noBrakeLine(fractional)));
+        for (int brakeTenths = 500; brakeTenths <= 700; brakeTenths++) {
+            float brake = brakeTenths / 10f;
+            for (int loadHundredths = 4000; loadHundredths <= 8000; loadHundredths++) {
+                PodLoad load = new PodLoad(loadHundredths / 100f, 100f, 50f, brake);
+                boolean missed = load.load() >= brake && !load.cannotBrake();
+                boolean misread = load.cannotBrake() && load.shownLoad() <= load.shownBrakeLimit();
+                boolean early = load.cannotBrake() && load.load() < brake - 1f;
+                if (missed || misread || early) {
+                    throw failure(
+                            helper,
+                            "%s: unwarned at or over its limit %s, warned with a load not over its limit %s, warned"
+                                    + " more than a unit early %s",
+                            load,
+                            missed,
+                            misread,
+                            early);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The real pod loaded exactly to its brake limit is told, with the figures the warning rule gives. */
+    @GameTest(maxTicks = 60)
+    public void aLoadExactlyAtTheBrakeLimitIsTold(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, "at brake pilot");
+        rig.pod.setCargoMass(PodLoad.of(rig.pod).brakeLimit());
+        PodLoad at = PodLoad.of(rig.pod);
+        helper.runAfterDelay(TOLD_BY_TICKS, () -> {
+            try {
+                List<List<Object>> told = lines(rig.pilot, NO_BRAKE);
+                expect(
+                        helper,
+                        told.equals(List.of(List.of(at.shownLoad(), at.shownBrakeLimit())))
+                                && at.shownLoad() > at.shownBrakeLimit(),
+                        "a load exactly at the brake limit (%s) is told once, a load over its limit: told %s",
+                        at,
+                        told);
+                helper.succeed();
+            } finally {
+                rig.finish();
+            }
         });
     }
 
