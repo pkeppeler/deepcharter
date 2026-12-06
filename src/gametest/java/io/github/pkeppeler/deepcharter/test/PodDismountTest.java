@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -39,12 +40,26 @@ public class PodDismountTest {
     private static final int MIDDLE = 4;
     /**
      * Ground beside a Prospector at {@link #MIDDLE} facing south (+z), as {minX, minZ, maxX, maxZ}: its box spans 3.05
-     * to 5.95 on both axes, so its left (+x), its right and behind it (-z) start a block clear of it.
+     * to 5.95 on both axes, so its left (+x), its right, behind it (-z) and ahead of it start a block clear of it.
      */
     private static final int[] LEFT = {6, 0, 8, 8};
 
     private static final int[] RIGHT = {0, 0, 2, 8};
     private static final int[] BEHIND = {0, 0, 8, 2};
+    private static final int[] AHEAD = {0, 6, 8, 8};
+    /** A Mole's own tunnel: two wide and three tall, as it bores. */
+    private static final int TUNNEL_HEIGHT = 3;
+    /** The structure's height: the tunnel's rock fills it to the top. */
+    private static final int STRUCTURE_HEIGHT = 8;
+    /** The first z of rock past the tunnel's dead end, in the test's coordinates. */
+    private static final int TUNNEL_END = 7;
+    /**
+     * How long after getting out the pilot is checked, in ticks: past vanilla's first in-wall hit, which lands on the
+     * rider's first tick in the rock, and short of the 40 after which it forgets its last damage.
+     */
+    private static final int HURT_WINDOW = 20;
+    /** A tunnel test's limit: the hurt window and room to spare. */
+    private static final int TUNNEL_TICKS = HURT_WINDOW + 20;
 
     @GameTest(structure = STRUCTURE)
     public void theMolesPilotStepsOutOnTheLeft(GameTestHelper helper) {
@@ -85,11 +100,11 @@ public class PodDismountTest {
         stepsOut(helper, PodRegistry.PROSPECTOR, 0f, 0, -1, h -> fill(h, LEFT, FLOOR_TOP - 1, Blocks.MAGMA_BLOCK));
     }
 
-    /** Lava on both sides and behind: no safe ground, so the rider climbs out on the roof. */
+    /** Lava on both sides, behind and ahead: no safe ground, so the rider climbs out on the roof. */
     @GameTest(structure = STRUCTURE)
     public void lavaAllRoundSendsTheRiderOutOnTheRoof(GameTestHelper helper) {
         floor(helper);
-        for (int[] area : List.of(LEFT, RIGHT, BEHIND)) {
+        for (int[] area : List.of(LEFT, RIGHT, BEHIND, AHEAD)) {
             fill(helper, area, FLOOR_TOP, Blocks.LAVA);
         }
         PodEntity pod = pod(helper, PodRegistry.PROSPECTOR, 0f);
@@ -143,6 +158,103 @@ public class PodDismountTest {
             rider.leave();
             pod.discard();
         }
+    }
+
+    /**
+     * #1973: a Mole that drilled into its own two-wide, three-tall tunnel and faces the dead end. No side has room, so
+     * the rider steps out behind it, into the tunnel it came down, onto the floor and unhurt.
+     */
+    @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
+    public void inItsOwnTunnelFacingTheEndTheRiderStepsOutBehind(GameTestHelper helper) {
+        outOfItsOwnTunnel(helper, 0f);
+    }
+
+    /**
+     * #1973: the same Mole turned round to drive home, so the dead end is behind it. The rider steps out ahead, into the
+     * tunnel, not onto the roof, where a three-tall tunnel puts its head in the rock.
+     */
+    @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
+    public void inItsOwnTunnelFacingOutTheRiderStepsOutAhead(GameTestHelper helper) {
+        outOfItsOwnTunnel(helper, 180f);
+    }
+
+    /**
+     * #1973: the Mole caught part way round, facing out at a slant. Its box does not turn, so the rider still finds the
+     * tunnel straight out from the box's face, though the pod's own ahead points into the wall.
+     */
+    @GameTest(structure = STRUCTURE, maxTicks = TUNNEL_TICKS)
+    public void inItsOwnTunnelHalfTurnedTheRiderStillStepsOutIntoTheTunnel(GameTestHelper helper) {
+        outOfItsOwnTunnel(helper, 150f);
+    }
+
+    /**
+     * Carves a two-wide, three-tall tunnel running north from a dead end at z {@link #TUNNEL_END}, puts a Mole at its
+     * end facing {@code yaw}, lets its pilot off and checks, {@link #HURT_WINDOW} ticks later, that the pilot stands on
+     * the tunnel's floor clear of the rock and the pod, north of the pod in the open tunnel, and took no damage. The rock
+     * runs up to the structure's top, so a pilot put on the roof has its eyes in it.
+     */
+    private static void outOfItsOwnTunnel(GameTestHelper helper, float yaw) {
+        floor(helper);
+        for (int y = FLOOR_TOP; y < STRUCTURE_HEIGHT; y++) {
+            for (int x = 0; x < FLOOR_SIZE; x++) {
+                for (int z = 0; z < FLOOR_SIZE; z++) {
+                    boolean tunnel =
+                            y < FLOOR_TOP + TUNNEL_HEIGHT && (x == MIDDLE || x == MIDDLE + 1) && z < TUNNEL_END;
+                    helper.setBlock(new BlockPos(x, y, z), tunnel ? Blocks.AIR : Blocks.STONE);
+                }
+            }
+        }
+        // On the line between the tunnel's two columns, so the 1.9-wide box clears both walls.
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(MIDDLE + 1, FLOOR_TOP, TUNNEL_END - 1.5));
+        pod.setYRot(yaw);
+        pod.yRotO = yaw;
+        MockPlayer rider = MockPlayers.join(helper, "TunnelPilot");
+        ServerPlayer player = rider.player();
+        player.setGameMode(GameType.SURVIVAL);
+        expect(helper, player.startRiding(pod), "the pilot boards the Mole");
+        float health = player.getHealth();
+        player.stopRiding();
+        helper.runAfterDelay(HURT_WINDOW, () -> {
+            try {
+                expect(helper, player.getVehicle() == null, "the pilot is off the Mole");
+                expect(
+                        helper,
+                        player.getLastDamageSource() == null && player.getHealth() >= health,
+                        "the pilot should take no damage getting out, took %s (health %s, was %s) at %s",
+                        player.getLastDamageSource(),
+                        player.getHealth(),
+                        health,
+                        player.position());
+                double floorY = helper.absoluteVec(new Vec3(0, FLOOR_TOP, 0)).y;
+                expect(
+                        helper,
+                        Math.abs(player.getY() - floorY) < TOLERANCE,
+                        "the pilot should stand on the tunnel's floor at y %s, not on the roof: at %s",
+                        floorY,
+                        player.position());
+                expect(
+                        helper,
+                        !player.isInWall() && helper.getLevel().noCollision(player, player.getBoundingBox()),
+                        "the pilot stands in the rock at %s",
+                        player.position());
+                expect(
+                        helper,
+                        !player.getBoundingBox().intersects(pod.getBoundingBox()),
+                        "the pilot stands at %s, inside the Mole's box %s",
+                        player.position(),
+                        pod.getBoundingBox());
+                double along = pod.getZ() - player.getZ();
+                expect(
+                        helper,
+                        along > pod.getBbWidth() / 2,
+                        "the pilot should step out into the tunnel north of the Mole, it is %s north of its middle",
+                        along);
+                helper.succeed();
+            } finally {
+                rider.leave();
+                pod.discard();
+            }
+        });
     }
 
     /**
