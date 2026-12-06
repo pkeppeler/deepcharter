@@ -27,6 +27,8 @@ import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -337,6 +339,57 @@ public class PodCollisionTest {
             }
             PodTowing.detach(drop.struck());
             drop.discard();
+        });
+    }
+
+    /**
+     * A third crew pod that drops onto a towed pod is charged its own speed alone: the cable places the towed pod, so it
+     * has no velocity of its own (mechanics.md, Velocity, not distance). Both lose the hull for that speed, the tug
+     * nothing, and the charter's report states that speed.
+     */
+    @GameTest(maxTicks = DROP_TICKS)
+    public void aCrewPodMeetingATowedPodIsChargedItsOwnSpeed(GameTestHelper helper) {
+        MockPlayer member = MockPlayers.join(helper, "collision-towed");
+        CharterId crew = charter(helper, member.player().getUUID());
+        Drop drop = drop(helper, 0, Optional.of(crew), Optional.of(crew), 1.8);
+        // Beside the towed pod, clear of the mover's fall, and within the cable's length so the tow holds it still.
+        PodEntity tug = hovering(helper, new Vec3(2.5, DROP_Y, 5.5), Optional.of(crew));
+        PodTowing.attach(tug, drop.struck());
+        double closing = drop.speed() * FIRST_TICK;
+        whenPassed(helper, List.of(drop), () -> {
+            try {
+                double want = expected(closing);
+                if (Math.abs(drop.moverLost() - want) > 0.01 || Math.abs(drop.struckLost() - want) > 0.01) {
+                    throw failure(
+                            helper,
+                            "a crew pod meeting a towed pod at %s blocks a tick should cost each %s hull; the mover"
+                                    + " lost %s, the towed pod %s",
+                            closing,
+                            want,
+                            drop.moverLost(),
+                            drop.struckLost());
+                }
+                if (tug.hull() != FULL_HULL) {
+                    throw failure(helper, "the tug was not met and should lose nothing; hull %s", tug.hull());
+                }
+                List<Component> reports = member.chatMessages().stream()
+                        .filter(line -> CueLines.keyOf(line).equals(REPORT_LINE))
+                        .toList();
+                Object stated = reports.size() == 1
+                        ? ((TranslatableContents) reports.get(0).getContents()).getArgs()[0]
+                        : null;
+                if (!Integer.valueOf((int) Math.round(closing * 20)).equals(stated)) {
+                    throw failure(
+                            helper,
+                            "the charter should hear one report at the mover's own %s m/s, heard %s",
+                            Math.round(closing * 20),
+                            member.chatMessages());
+                }
+            } finally {
+                PodTowing.detach(drop.struck());
+                tug.discard();
+                member.leave();
+            }
         });
     }
 
