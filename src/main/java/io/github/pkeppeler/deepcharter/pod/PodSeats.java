@@ -109,6 +109,7 @@ public final class PodSeats {
             return Optional.empty();
         }
         UUID first = order.getFirst();
+        // entity-query: client only; a rider not loaded falls to the synced flag below, which is the #1088 case
         Entity loaded = pod.level().getEntity(first);
         if (loaded != null) {
             return loaded instanceof Player ? Optional.of(first) : Optional.empty();
@@ -125,6 +126,7 @@ public final class PodSeats {
      * knows, so it keeps its seat.
      */
     private static boolean gotOff(PodEntity pod, UUID rider) {
+        // entity-query: client only; not loaded means its chunk may be queued, so the rider keeps its seat (#1088)
         Entity loaded = pod.level().getEntity(rider);
         if (loaded == null) {
             return false;
