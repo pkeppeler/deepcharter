@@ -38,7 +38,6 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -135,9 +134,13 @@ public class DimensionCrossingTest {
                 "the flat test overworld is not the surface of the chain");
         TreeSet<Integer> found = new TreeSet<>();
         for (ServerLevel level : server.getAllLevels()) {
-            Identifier type =
-                    level.dimensionTypeRegistration().unwrapKey().orElseThrow().identifier();
-            int layer = LayerChain.layerOf(type).orElse(TestLayers.SURFACE);
+            // A dimension type given inline (deepcharter:inline_type) has no key and is outside the chain.
+            int layer = level.dimensionTypeRegistration()
+                    .unwrapKey()
+                    .flatMap(type -> LayerChain.layerOf(type.identifier()).stream()
+                            .boxed()
+                            .findFirst())
+                    .orElse(TestLayers.SURFACE);
             if (layer == TestLayers.SURFACE) {
                 continue;
             }
