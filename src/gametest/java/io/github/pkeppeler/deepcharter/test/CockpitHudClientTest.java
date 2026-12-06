@@ -521,6 +521,9 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             ClientSession.player(client).setXRot(0f);
             client.gui.toastManager().clear();
             TransmissionOverlay.reset();
+            // A chat line (founding the charter can send one, #1957) is drawn over the status rows and is not the HUD
+            // under test; the bare shot hides it with the HUD, so clear it from both.
+            client.gui.hud.getChat().clearMessages(false);
         });
         ClientWait.until(
                 context, "every section in view rendered", client -> client.levelRenderer.hasRenderedAllSections());

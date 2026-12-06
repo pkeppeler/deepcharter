@@ -56,6 +56,10 @@ public final class ColonyKit {
     public static final Block LATTICE_GIRDER = pillar("lattice_girder", 16);
     public static final Block PIPE = pillar("pipe", 8);
     public static final Block PIPE_BRASS = pillar("pipe_brass", 8);
+    /** Where a brass pipe turns or branches: a knuckle with an arm to each pipe it joins ({@link KitJointBlock}). */
+    public static final Block PIPE_BRASS_JOINT = ColonyBlocks.register(
+            "pipe_brass_joint", SoundType.METAL, properties -> new KitJointBlock(properties.noOcclusion()));
+
     public static final Block CABLE = pillar("cable", 2);
 
     public static final Block ENAMEL_SIGN = ColonyBlocks.register(
