@@ -9,11 +9,16 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
+import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeIndex;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,17 +26,20 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
@@ -47,6 +55,9 @@ import net.minecraft.world.level.gamerules.GameRules;
  * (it names the scanner unit, not its ingredients).
  */
 public class KnownRecipesTest {
+    /** The most a clientbound custom payload may carry: vanilla's 1 MiB. */
+    private static final int MAX_CLIENTBOUND_PAYLOAD = 1 << 20;
+
     private static final Identifier BUCKET = Identifier.withDefaultNamespace("bucket");
     private static final Identifier CHEST = Identifier.withDefaultNamespace("chest");
     private static final Identifier STONE_PICKAXE = Identifier.withDefaultNamespace("stone_pickaxe");
@@ -224,6 +235,77 @@ public class KnownRecipesTest {
         player.containerMenu.setCarried(new ItemStack(Items.BUCKET));
 
         helper.succeedWhen(() -> expectKnows(helper, server, player, BUCKET, true));
+    }
+
+    /** #1955: string unlocks the lead (which the tow cable takes), cloth unlocks string, and no recipe makes cloth. */
+    @GameTest
+    public void theClientIsToldWhatUnlocksEachRecipe(GameTestHelper helper) {
+        Map<Item, List<Item>> unlockers =
+                RecipeUnlocksPayload.of(helper.getLevel().getServer()).unlockers();
+        Item cloth =
+                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "salvage_cloth"));
+        if (!List.of(Items.STRING).equals(unlockers.get(Items.LEAD))) {
+            throw helper.assertionException(
+                    "string alone should unlock the lead's recipe, got " + unlockers.get(Items.LEAD));
+        }
+        if (!unlockers.getOrDefault(Items.STRING, List.of()).contains(cloth)) {
+            throw helper.assertionException(
+                    "salvage cloth should unlock string's recipe, got " + unlockers.get(Items.STRING));
+        }
+        if (unlockers.containsKey(cloth)) {
+            throw helper.assertionException("no recipe makes salvage cloth, got " + unlockers.get(cloth));
+        }
+        for (Map.Entry<Item, List<Item>> entry : unlockers.entrySet()) {
+            List<Item> listed = entry.getValue();
+            if (listed.size() > RecipeUnlocksPayload.MAX_UNLOCKERS
+                    || listed.contains(entry.getKey())
+                    || !listed.stream().allMatch(item -> ObtainableItems.isObtainable(new ItemStack(item)))) {
+                throw helper.assertionException("at most "
+                        + RecipeUnlocksPayload.MAX_UNLOCKERS + " obtainable unlockers, never the item itself, for "
+                        + entry.getKey() + ", got " + listed);
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #1955: the payload stays under the 1 MiB clientbound limit however many items a modpack makes. Every registered
+     * item with a full list of unlockers encodes within {@link RecipeUnlocksPayload#MAX_ENTRY_BYTES} each.
+     */
+    @GameTest
+    public void theUnlocksPayloadStaysWithinItsByteBudget(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        List<Item> items = BuiltInRegistries.ITEM.stream().toList();
+        Map<Item, List<Item>> everything = new HashMap<>();
+        for (int i = 0; i < items.size(); i++) {
+            List<Item> unlockers = new ArrayList<>();
+            for (int k = 1; k <= RecipeUnlocksPayload.MAX_UNLOCKERS; k++) {
+                unlockers.add(items.get((i + k) % items.size()));
+            }
+            everything.put(items.get(i), unlockers);
+        }
+        int bytes = encodedSize(server, new RecipeUnlocksPayload(everything));
+        // The map's own length is one VarInt of at most 3 bytes.
+        int budget = items.size() * RecipeUnlocksPayload.MAX_ENTRY_BYTES + 3;
+        if (bytes > budget) {
+            throw helper.assertionException(
+                    items.size() + " items with full lists took " + bytes + " bytes, over the budget of " + budget);
+        }
+        int shipped = encodedSize(server, RecipeUnlocksPayload.of(server));
+        if (shipped >= MAX_CLIENTBOUND_PAYLOAD) {
+            throw helper.assertionException("the shipped payload takes " + shipped + " bytes");
+        }
+        helper.succeed();
+    }
+
+    private static int encodedSize(MinecraftServer server, RecipeUnlocksPayload payload) {
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess());
+        try {
+            RecipeUnlocksPayload.CODEC.encode(buffer, payload);
+            return buffer.readableBytes();
+        } finally {
+            buffer.release();
+        }
     }
 
     @GameTest

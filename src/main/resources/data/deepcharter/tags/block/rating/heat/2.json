@@ -9,6 +9,7 @@
     "deepcharter:lattice_girder",
     "deepcharter:pipe",
     "deepcharter:pipe_brass",
+    "deepcharter:pipe_brass_joint",
     "deepcharter:cable",
     "deepcharter:brace",
     "deepcharter:railing",

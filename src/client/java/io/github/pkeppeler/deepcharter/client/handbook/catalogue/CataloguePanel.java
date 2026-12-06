@@ -432,6 +432,13 @@ public final class CataloguePanel {
         return new Rect(shelf.left() + index * look.gridCell(), shelf.favouritesY(), look.slotSize(), look.slotSize());
     }
 
+    /** The item a panel draws at ({@code x}, {@code y}), or null. */
+    // test-seam: the client test finds the unlocker's cell on the recipe console to check it is drawn
+    public @Nullable Item itemAt(int x, int y) {
+        RecipeConsole.Hit hit = hitAt(x, y);
+        return hit == null ? null : hit.item();
+    }
+
     /** What the mouse is over in a panel, or null. */
     private RecipeConsole.@Nullable Hit hitAt(double x, double y) {
         CatalogueLayout now = layout;

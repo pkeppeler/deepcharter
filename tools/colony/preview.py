@@ -252,7 +252,7 @@ COLOURS = {
     "wall_lamp": (255, 200, 90), "floodlight": (255, 220, 120), "railing": (200, 160, 40), "steel_ladder": (200, 160, 40),
     "brace": (72, 82, 94), "mine_track": (90, 90, 96), "ore_car": (70, 60, 56),
     "steel_beam": (72, 82, 94), "lattice_girder": (72, 82, 94),
-    "pipe": (90, 100, 110), "pipe_brass": (190, 140, 60), "cable": (30, 26, 24),
+    "pipe": (90, 100, 110), "pipe_brass": (190, 140, 60), "pipe_brass_joint": (190, 140, 60), "cable": (30, 26, 24),
     "enamel_sign": (230, 220, 200), "colony_sculpture": (190, 140, 70), "minecraft:barrier": None, "minecraft:light": None,
     "company_lamp": (255, 200, 90), "note": (240, 236, 220),
     "minecraft:light_blue_concrete": (60, 150, 210), "minecraft:lectern": (120, 90, 60), "minecraft:bookshelf": (120, 90, 60),
