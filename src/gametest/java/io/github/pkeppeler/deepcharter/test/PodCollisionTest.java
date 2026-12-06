@@ -266,7 +266,8 @@ public class PodCollisionTest {
             }
             for (PodEntity pod : List.of(direct.mover(), direct.struck(), chained.mover(), middle, chained.struck())) {
                 if (pod.hull() != FULL_HULL) {
-                    throw failure(helper, "pods of one tow train should lose nothing meeting; a pod has %s", pod.hull());
+                    throw failure(
+                            helper, "pods of one tow train should lose nothing meeting; a pod has %s", pod.hull());
                 }
             }
             PodTowing.detach(direct.struck());
