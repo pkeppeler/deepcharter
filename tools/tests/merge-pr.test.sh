@@ -889,6 +889,24 @@ refusal "build shards: shards passed but the aggregate never ran" "lacks require
   "STUB_RUNS=$(runs tool-tests:3:success "build-shard 1:11:success" build-checks:13:success)"
 refusal "build shards: shards passed but the aggregate failed" "build (newest non-skipped run: failure)" \
   "STUB_RUNS=$(runs "${bs_specs[@]}" build:14:failure)"
+# buildHealth runs in its own `build-health` job (#2020): once the head has a run of it, it must pass like build-checks, and its notice is read.
+bh_specs=("${bs_specs[@]}" "build-health:15:success")
+run_script "STUB_RUNS=$(runs "${bh_specs[@]}")"
+exited "build-health: passing beside build-checks and the shards merges" 0
+logged "build-health: its annotations read" "$(annotations_of 15)"
+logged "build-health: build-checks's annotations still read" "$(annotations_of 13)"
+refusal "build-health: failed" "build-health (newest non-skipped run: failure)" \
+  "STUB_RUNS=$(runs "${bh_specs[@]}" "build-health:16:failure")"
+refusal "build-health: only skipped while build-checks passed" "build-health did not pass" \
+  "STUB_RUNS=$(runs "${bs_specs[@]}" "build-health:15:skipped")"
+refusal "build-health: merged an older main" "build-health run 15 merged main bbbbbbbbb" \
+  "STUB_RUNS=$(runs "${bh_specs[@]}")" "STUB_MERGED_MAIN_15=$OLD_MAIN" "STUB_DIFF=src/A.java"
+refusal "build-health: alone, with no build-checks run, still needs build-checks" "build-checks did not pass" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-shard 1:11:success" "build-health:15:success")"
+run_check "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-checks:13:skipped" "build-health:15:skipped")" STUB_GRADLE=skipped STUB_TIER=pr
+exited "build-health: skipped with build-checks on a push no Gradle task reads is accepted by --check" 0
+refusal "build-health: skipped with build-checks and no ci-gradle notice is refused" "build-checks did not pass" \
+  "STUB_RUNS=$(runs build:2:success tool-tests:3:success "build-checks:13:skipped" "build-health:15:skipped")"
 # CI from before #1327: one `build` job, no shard run, its own notice decides (the default runs are this shape).
 run_script "STUB_RUNS=$(runs build:2:success tool-tests:3:success)"
 exited "legacy single build job merges" 0
