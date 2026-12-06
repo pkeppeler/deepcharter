@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
 public class PodCollisionTest {
     private static final double FULL_HULL = PodTuning.DEFAULT.shell().fullHull();
     /** Helper-relative height of the struck pod: high above the structure, so the mover falls clear before it lands. */
-    private static final double DROP_Y = 40;
+    private static final double DROP_Y = TestLayers.worldY(TestLayers.SURFACE, 40.0);
     /** The mover starts this far above the struck pod's top, so they meet on the first tick. */
     private static final double DROP_GAP = 0.05;
     /** Blocks between lanes: wider than two pods. */
