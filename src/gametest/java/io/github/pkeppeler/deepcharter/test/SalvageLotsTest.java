@@ -76,8 +76,7 @@ public class SalvageLotsTest {
 
     private static final BlockPos PAD_NO_GROUND = new BlockPos(-92, 0, 92);
     private static final Identifier SAMPLE_ID = Identifier.parse(SAMPLE);
-    // Copies of SurfaceTuning's lot values, not reads of them, so a changed tuning fails these tests instead of moving
-    // them.
+    // Copies of SurfaceTuning's lot values, not reads of them: a changed tuning fails these tests, it does not move them.
     private static final int LOT_CRATES = 24;
     private static final int PATCH_CRATES = 8;
     private static final int PATCHES_PER_LOT = LOT_CRATES / PATCH_CRATES;
