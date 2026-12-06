@@ -430,7 +430,9 @@ public class ColonyRoadTest {
     /** The column past the edge the Mole drives to: on the open ground past the cut. */
     private static final int CUT_DRIVE_TO = 52;
     /** Ticks the drive through the cut may take: about 50 blocks from rest, with room to spare. */
-    private static final int CUT_DRIVE_TICKS = 2_400;
+    private static final int CUT_DRIVE_TICKS = 1_200;
+    /** The cut test's budget: its chunks' wait, then the drive, then a margin to fail with the drive's own message. */
+    private static final int CUT_MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + CUT_DRIVE_TICKS + 200;
 
     /**
      * The road cut (#1915) on graded ground this test makes, west of a pad that is not there: a dip right by the edge,
@@ -440,7 +442,7 @@ public class ColonyRoadTest {
      * dip, with banks no steeper than a block a column, and a Mole drives through it from the edge onto the open
      * ground without touching a block or flying.
      */
-    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = MAX_TICKS)
+    @GameTest(environment = "deepcharter-test:colony_road", maxTicks = CUT_MAX_TICKS)
     public void aMoleDrivesThroughTheRoadCutOnGradedGround(GameTestHelper helper) {
         ServerLevel level = helper.getLevel().getServer().overworld();
         int pad = ColonyTuning.DEFAULT.padSize();
@@ -448,10 +450,15 @@ public class ColonyRoadTest {
         // The pad's centre: the first column off its west edge is CUT_SITE_X.
         BlockPos flat = new BlockPos(CUT_SITE_X + pad / 2 + 1, 0, CUT_SITE_Z);
         List<BlockPos> route = new ArrayList<>();
+        // Every chunk the shaped ground touches, its north and south edges included, ticks before it is shaped.
         for (int beyond = 0; beyond <= CUT_SHAPED + 16; beyond += 16) {
-            route.add(column(flat, road, pad, beyond, 0));
+            for (int at : new int[] {-CUT_HALF, 0, CUT_HALF}) {
+                route.add(column(flat, road, pad, beyond, at));
+            }
         }
-        route.add(column(flat, road, pad, CUT_SHAPED + 16, 0));
+        for (int at : new int[] {-CUT_HALF, 0, CUT_HALF}) {
+            route.add(column(flat, road, pad, CUT_SHAPED + 16, at));
+        }
         Arrival<PodEntity> arrival = new Arrival<>("the Mole", "the cut's chunks tick");
         MockPlayer pilot = MockPlayers.join(helper, "cut-pilot");
         pilot.player().setGameMode(GameType.SURVIVAL);
@@ -548,7 +555,8 @@ public class ColonyRoadTest {
             GameTestHelper helper, ServerLevel level, BlockPos centre, ColonyRoad road, int pad, ColonyRoadCut cut) {
         for (int beyond = 1; beyond <= cut.length(); beyond++) {
             for (int at = road.low(); at <= road.high(); at++) {
-                int top = top(level, column(centre, road, pad, beyond, at));
+                BlockPos column = column(centre, road, pad, beyond, at);
+                int top = top(level, column);
                 expect(
                         helper,
                         top == centre.getY(),
@@ -557,6 +565,18 @@ public class ColonyRoadTest {
                         at,
                         centre.getY(),
                         top);
+                // The road's bed runs the cut's length, a stray plate on it now and then past the road's own length.
+                BlockState ground = level.getBlockState(column.atY(top));
+                boolean stray =
+                        beyond > road.length() && ColonyRoad.strayPlate(level.getSeed(), column.getX(), column.getZ());
+                expect(
+                        helper,
+                        ground.is(stray ? ColonyKit.CONCRETE_FOOTING : SurfaceBlocks.REGOLITH_PACKED),
+                        "the cut's road %s past the edge at %s should be %s, is %s",
+                        beyond,
+                        at,
+                        stray ? "a stray plate" : "the road's bed",
+                        ground);
             }
         }
         for (int beyond = 1; beyond <= cut.reach(); beyond++) {
@@ -605,6 +625,66 @@ public class ColonyRoadTest {
                     ground.name(),
                     cut.map(ColonyRoadCut::length),
                     cut.map(ColonyRoadCut::depth));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The road's level never rises going out, and where the ground ahead stays lower it comes down with it in steps,
+     * each a step up for a pod heading home: a one-block rise of the ring, then ground that falls a block, then five
+     * for good, out to the road's 16 blocks. Where the level drops four blocks at once, the bank beside the drop
+     * cannot be within a block of both sides, and the cut wins: the lower height, so nothing is raised.
+     */
+    @GameTest(environment = "deepcharter-test:colony_road")
+    public void theCutsLevelComesDownWithGroundThatStaysLower(GameTestHelper helper) {
+        ColonyRoad road = new ColonyRoad(Direction.WEST, -2, 2, 4, 8, 12, 16);
+        IntBinaryOperator stepped = (beyond, at) -> steppedGround(beyond);
+        ColonyRoadCut cut = ColonyRoadCut.plan(road, 0, CUT_MARGIN, stepped)
+                .orElseThrow(() -> failure(helper, "the ring's rise got no cut"));
+        expect(helper, cut.length() == 16, "the cut should end at the road's last plate, 16, ends at %s", cut.length());
+        for (int beyond = 1; beyond <= cut.length(); beyond++) {
+            int wanted = Math.min(0, steppedGround(beyond));
+            int level = cut.height(beyond, 0, Integer.MIN_VALUE);
+            expect(
+                    helper,
+                    level == wanted,
+                    "the road's level %s past the edge should be %s, is %s",
+                    beyond,
+                    wanted,
+                    level);
+        }
+        // Beside the drop from -1 to -5 between columns 12 and 13, a column the fill alone would raise to -3 stays at
+        // -4.
+        int bank = cut.height(13, road.high() + 1, -10);
+        expect(helper, bank == -4, "the bank beside the drop should be cut to -4, the lower bound, is %s", bank);
+        helper.succeed();
+    }
+
+    /** The stepped ground: level, a one-block rise from 5 to 8, a block down from 9 to 12, then five down for good. */
+    private static int steppedGround(int beyond) {
+        if (beyond >= 5 && beyond <= 8) {
+            return 1;
+        }
+        return beyond <= 8 ? 0 : beyond <= 12 ? -1 : -5;
+    }
+
+    /**
+     * A pit across the road short of a rise is filled to the pad's level as a causeway, with sides graded at a block
+     * a column: the level is the highest ground ahead, so a road never drops into a pit it must climb out of.
+     */
+    @GameTest(environment = "deepcharter-test:colony_road")
+    public void theCutFillsAPitShortOfARiseAsACauseway(GameTestHelper helper) {
+        ColonyRoad road = new ColonyRoad(Direction.WEST, -2, 2, 4, 8, 12, 16);
+        IntBinaryOperator pit =
+                (beyond, at) -> beyond >= 5 && beyond <= 10 ? -10 : beyond >= 12 && beyond <= 14 ? 1 : 0;
+        ColonyRoadCut cut = ColonyRoadCut.plan(road, 0, CUT_MARGIN, pit)
+                .orElseThrow(() -> failure(helper, "the pit and rise got no cut"));
+        expect(helper, cut.depth() == 10, "the causeway should fill the pit 10 deep, is %s", cut.depth());
+        for (int beyond = 5; beyond <= 10; beyond++) {
+            int causeway = cut.height(beyond, 0, -10);
+            expect(helper, causeway == 0, "the causeway %s past the edge is at %s", beyond, causeway);
+            int side = cut.height(beyond, road.high() + 3, -10);
+            expect(helper, side == -3, "the causeway's side three columns off the road should be at -3, is %s", side);
         }
         helper.succeed();
     }

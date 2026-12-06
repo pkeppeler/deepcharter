@@ -317,19 +317,30 @@ public final class ColonyBuilder {
                 if (block == null) {
                     continue;
                 }
-                int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
-                pos.set(x, top, z);
-                if (!level.getFluidState(pos).isEmpty() || !isRoadGround(level.getBlockState(pos))) {
+                if (placeRoadBlock(level, pos, x, z, block)) {
+                    laid++;
+                } else {
                     skipped++;
-                    continue;
                 }
-                if (!level.getBlockState(pos).equals(block)) {
-                    level.setBlock(pos, block, FLAGS);
-                }
-                laid++;
             }
         }
         return new RoadLaid(laid, skipped);
+    }
+
+    /**
+     * Replaces the ground block of the column at {@code x}, {@code z} with {@code block}, unless it holds fluid or its
+     * ground is not the surface's own ({@link #isRoadGround}). Whether it did.
+     */
+    private static boolean placeRoadBlock(
+            ServerLevel level, BlockPos.MutableBlockPos pos, int x, int z, BlockState block) {
+        pos.set(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
+        if (!level.getFluidState(pos).isEmpty() || !isRoadGround(level.getBlockState(pos))) {
+            return false;
+        }
+        if (!level.getBlockState(pos).equals(block)) {
+            level.setBlock(pos, block, FLAGS);
+        }
+        return true;
     }
 
     /** Whether a road may replace this ground block: the surface's own, or the road's, laid by an earlier try. */
@@ -436,8 +447,12 @@ public final class ColonyBuilder {
      * centred at {@code centre}, a road leaving across a margin {@code margin} blocks wide. The road's columns take the
      * level {@link ColonyRoadCut} plans, and the columns round them are cut or filled to within a block a column of it,
      * each topped and filled as the grade does ({@link #blendColumn}). A column that holds fluid is left as it is, and
-     * fluid that would border a cleared cell is sealed with rock first. The plan, or empty where the road needs none.
+     * fluid that would border a cleared cell is sealed with rock first. The road's own columns along the cut get the
+     * road's packed regolith bed, and past the road's length a stray plate now and then, so the cut reads as the road's
+     * to its end; {@link #layRoad} lays the plates over the bed afterwards. The plan, or empty where the road needs none.
      */
+    // test-seam: ColonyRoadTest cuts a hill it shapes west of a pad that is not there; the flat test world's colony has
+    // nothing to cut, so the build path never reaches a cut there
     public static Optional<ColonyRoadCut> cutRoad(ServerLevel level, BlockPos centre, ColonyRoad road, int margin) {
         return new ColonyBuilder(level, centre).cut(road, margin);
     }
@@ -496,6 +511,20 @@ public final class ColonyBuilder {
                             grade.surface()[i][j],
                             distanceFromPad(x, z));
                 }
+            }
+        }
+        long seed = level.getSeed();
+        for (int beyond = 1; beyond <= cut.length(); beyond++) {
+            for (int at = road.low(); at <= road.high(); at++) {
+                int x = centre.getX() + road.x(pad, beyond, at);
+                int z = centre.getZ() + road.z(pad, beyond, at);
+                boolean stray = beyond > road.length() && ColonyRoad.strayPlate(seed, x, z);
+                placeRoadBlock(
+                        level,
+                        pos,
+                        x,
+                        z,
+                        (stray ? ColonyKit.CONCRETE_FOOTING : SurfaceBlocks.REGOLITH_PACKED).defaultBlockState());
             }
         }
         return planned;

@@ -1,12 +1,15 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonyRoad;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -16,6 +19,8 @@ import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -34,11 +39,12 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "colony-road" for #1908, in the design tour's world: stills of the town as the West gate lays it
  * out (the square's north-west corner the apron gave back, from the views of the round 2 mock-ups' "today" stills, then
  * the apron off the west road, the dig yard, the gate, the road out over the graded ring and a pilot coming home along
- * it, and the road cut through the hill west of the town, #1915), then a Mole that drives from the apron's mouth west
+ * it, and the road cut through the hill west of the town, #1915), then a Mole with its lamps on that drives from the apron's mouth west
  * along the road, through the gate, through the cut and out onto the open plain where the ground meets the road, until
  * the plain's own relief rises a block in front of it (a pod has no step-up), with the pilot's keys and the chase
  * camera. It fails unless the Mole gets to the end of the ground the colony levelled and past the road's last plate.
- * The stills are lit with night vision so the road reads under the held night sky; the drive is not. ColonyRoadTest
+ * Last, from the plain at night, a still back into the cut's mouth. The stills before the drive are lit with night
+ * vision so the road reads under the held night sky; the drive and that last still are not. ColonyRoadTest
  * drives the same road on the flat test world and through a cut on ground it makes.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
@@ -55,6 +61,12 @@ public class ColonyRoadScenario extends EvidenceScenario {
     private static final int STALL_FRAMES = 20;
     /** Blocks west a frame must gain to count as progress. */
     private static final double STILL = 0.02;
+    /** Blocks west of the gate where the drive takes its night still inside the cut. */
+    private static final int IN_CUT = 120;
+    /** Blocks west of the gate of the eye for the still back into the cut's mouth: on the plain past the hill. */
+    private static final int MOUTH_EYE = 268;
+    /** Blocks west of the gate that still looks at: where the hill comes down to the plain. */
+    private static final int MOUTH_TARGET = 228;
     /** Ticks a still waits after the camera arrives, for the software renderer to draw the chunks. */
     private static final int SETTLE_TICKS = 60;
 
@@ -117,6 +129,14 @@ public class ColonyRoadScenario extends EvidenceScenario {
                 pod.setPos(start);
                 pod.setYRot(WEST);
                 level.addFreshEntity(pod);
+                // Its lamps, as a pilot drives at night: a lights part on a pod of the player's charter.
+                Charters.found(server, player(server).getUUID(), "Road Charter");
+                CharterId charter = Charters.charterOfOrThrow(
+                                server, player(server).getUUID())
+                        .orElseThrow()
+                        .id();
+                PodComponents.register(pod, charter);
+                PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.LIGHTS, 2, charter));
                 if (!player(server).startRiding(pod, true, false)) {
                     throw new AssertionError("the player could not board the Mole");
                 }
@@ -135,12 +155,18 @@ public class ColonyRoadScenario extends EvidenceScenario {
             double[] last = {start.x};
             int stalled = 0;
             boolean reached = false;
+            boolean inCut = false;
             for (int i = 0; i < DRIVE_FRAMES && !reached && stalled < STALL_FRAMES; i++) {
                 context.waitTicks(DRIVE_TICKS_PER_FRAME);
                 frame(context);
                 double x = singleplayer
                         .getServer()
                         .computeOnServer(server -> podOnServer(server, podId).getX());
+                if (!inCut && x <= gate.x - IN_CUT) {
+                    // Inside the cut at night, as the pilot sees it from the chase camera with the pod's lamps on.
+                    inCut = true;
+                    screenshot(context, "in-the-cut-night");
+                }
                 reached = x <= end;
                 stalled = x < last[0] - STILL ? 0 : stalled + 1;
                 last[0] = Math.min(last[0], x);
@@ -157,6 +183,19 @@ public class ColonyRoadScenario extends EvidenceScenario {
             }
             hold(context);
             screenshot(context, "drive-out-of-town");
+            // From the plain at night, looking back east into the cut's mouth, the Mole parked in it with its lamps on.
+            // A fixed place, so the same view of main's hill is the before.
+            singleplayer.getServer().runOnServer(server -> {
+                player(server).stopRiding();
+                player(server).setGameMode(GameType.SPECTATOR);
+            });
+            Vec3 plain = surface(singleplayer, gate.add(-MOUTH_EYE, 0, 0));
+            still(
+                    context,
+                    singleplayer,
+                    plain.add(0, 2.5, 0),
+                    new Vec3(gate.x - MOUTH_TARGET, mid.y + 1.5, gate.z),
+                    "cut-mouth-night");
         }
     }
 

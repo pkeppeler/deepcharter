@@ -5,14 +5,20 @@ import java.util.function.IntBinaryOperator;
 
 /**
  * The road cut (#1915, ADR 0153): where the ground along a {@link ColonyRoad} rises past the pad's level, the road
- * holds the level instead, as a cutting through the rise and a causeway over the dips before it, until the ground meets
- * it past the graded margin. A pod has no step-up, so a road that followed the grade would stop it at the first rise.
+ * holds the level instead, as a cutting through the rise and a causeway over the dips and pits before it, until the
+ * ground meets it past the graded margin and the road's last plate. A pod has no step-up, so a road that followed the
+ * grade would stop it at the first rise. The road's level never rises going out, so a pod drives the whole cut
+ * outbound. Coming home it drives the level part to the pad; where the level comes down with lower ground, each step
+ * down is a step up for a pod heading home, and the pilot lifts over it with the rotor.
  *
  * <p>Every column here is in the road's own terms: {@code beyond} blocks past the pad's edge (1 is the first column off
  * the pad) and {@code at} across it, the colony X or Z it spans ({@link ColonyRoad#x}, {@link ColonyRoad#z}). The
  * road's own columns, {@code low} to {@code high}, take the cut's level exactly. Every column round them is graded to
  * it at the steepest slope a player climbs, one block a column, so the cutting's banks and the causeway's sides are
  * walkable, and a column the rule leaves within reach keeps its ground: the cut blends into the ring with no seam.
+ * Where the level itself drops more than a block between two columns (the ground it follows falls that steeply), the
+ * banks beside the drop cannot be both within a block of the higher column and of the lower one: the cut wins there, so
+ * nothing is raised, and the bank steps as the road does.
  *
  * <p>The plan is a pure function of the ground it reads, so the same world builds the same cut.
  */
@@ -53,16 +59,16 @@ public final class ColonyRoadCut {
      * <p>The cut runs from the pad's edge to the column before the first one past both the graded margin ({@code
      * margin} blocks wide on the road's side) and the road's last plate ({@link ColonyRoad#length()}) where the ground
      * across the road holds the pad's level or lower for {@link ColonyTuning#roadCutMeet()} columns: there the ground
-     * meets it, with room for a pod to stop. So wherever the road lies, a pod can drive it. Along the cut, the road
-     * holds the pad's level where the ground ahead still rises to it, and comes down with the ground where the ground
-     * stays lower all the way to the end, so a road that leaves a pad above the land falls with the grade as it did
-     * before. Empty when the ground already holds the level (nothing to cut), and where the ground does not meet the
-     * road within {@link ColonyTuning#roadCutLength()} columns or the cut would be deeper than {@link
+     * meets it, with room for a pod to stop. So a pod heading out drives every column the road lies on. Along the cut,
+     * the road holds the pad's level where the ground ahead still rises to it, and comes down with the ground where the
+     * ground stays lower all the way to the end, so a road that leaves a pad above the land falls with the grade as it
+     * did before. Empty when the ground already holds the level (nothing to cut), and where the ground does not meet
+     * the road within {@link ColonyTuning#roadCutLength()} columns or the cut would be deeper than {@link
      * ColonyTuning#roadCutDepth()}: the road then follows the grade, and a pilot lifts over its rises with the rotor.
      *
      * @param padGround the pad's ground
      * @param ground the ground's height at {@code beyond}, {@code at}, as graded; read only along the road while
-     *     planning, from the pad out
+     *               planning, from the pad out
      */
     public static Optional<ColonyRoadCut> plan(ColonyRoad road, int padGround, int margin, IntBinaryOperator ground) {
         ColonyTuning tuning = ColonyTuning.DEFAULT;
@@ -111,11 +117,6 @@ public final class ColonyRoadCut {
     /** The most a column of the road is cut or filled. */
     public int depth() {
         return depth;
-    }
-
-    /** The level the road holds {@code beyond} blocks past the pad's edge, from 1 to {@link #length()}. */
-    public int level(int beyond) {
-        return level[beyond];
     }
 
     /** The farthest column past the pad's edge the cut may change: its banks reach {@link #depth()} past its end. */
