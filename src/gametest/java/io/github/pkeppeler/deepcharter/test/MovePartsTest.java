@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
+import io.github.pkeppeler.deepcharter.test.support.ItemSpawns;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -38,10 +39,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -135,7 +134,10 @@ public class MovePartsTest {
             PartLabel voidBay = fit(helper, prospector, ComponentTrack.CARGO_BAY, 1, other);
             Map<ComponentTrack, PartLabel> moleBefore = partsOf(mole);
 
+            // Only what the move spawns inside this test counts: a neighbouring test's drop may lie nearby (#1980).
+            ItemSpawns moveDrops = ItemSpawns.start(helper, helper.getBounds());
             expectDone(helper, act(pilot.player(), console, HangarTerminal.MOVE_PARTS), "moving the parts");
+            Map<String, Integer> dropped = moveDrops.stop();
 
             Map<ComponentTrack, PartLabel> onProspector = partsOf(prospector);
             Map<ComponentTrack, PartLabel> onMole = partsOf(mole);
@@ -174,9 +176,7 @@ public class MovePartsTest {
                     "the void cargo bay stays void on the Mole and the old drill works: bay %s, drill %s",
                     PodComponents.effectiveTier(mole, ComponentTrack.CARGO_BAY),
                     PodComponents.effectiveTier(mole, ComponentTrack.DRILL));
-            List<ItemEntity> dropped = helper.getLevel()
-                    .getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
-            expect(helper, dropped.isEmpty(), "a move drops no part, %s lie around", dropped);
+            expect(helper, dropped.isEmpty(), "a move drops no part, it dropped %s", moveDrops.spawns());
             helper.runAfterDelay(MESSAGE_TICKS, () -> {
                 expect(
                         helper,
