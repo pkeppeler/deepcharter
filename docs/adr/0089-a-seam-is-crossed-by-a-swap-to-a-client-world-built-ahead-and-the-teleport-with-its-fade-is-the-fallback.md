@@ -12,6 +12,8 @@ Amended 2026-11-25 (#1316): slice 1 streams a rise too. The "Nothing is sent to 
 
 Amended 2026-11-29 (#1694): the crossing's skip also covers vanilla's offer of a chunk as it comes to tick, which can come after the missed window. The crossing and mixin-target bullets say how.
 
+Amended 2026-12-06 (#1994): the arrival ticket no longer lapses on its timeout at the crossing; a crossing keeps it until the riders' own tickets hold the area ([ADR 0178](0178-a-crossing-keeps-its-arrival-ticket-until-the-riders-own-tickets-hold-the-area.md)). The release bullet's "lapses on its timeout, which keeps the arrival area through the swap" now starts once that hold ends.
+
 ## Decision
 
 - **The target is a seamless swap.** The server streams the next world's arrival area ahead of the crossing, the client builds a second world from it, and at the seam it switches to that world without vanilla's respawn path. Position, velocity, rotation and interpolation carry over.

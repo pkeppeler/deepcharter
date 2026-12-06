@@ -295,9 +295,10 @@ public final class SeamSender {
 
     /**
      * Whether vanilla's offer of {@code chunk} to {@code player} when the chunk comes to tick is skipped, because the
-     * player holds it from its crossing (#1694). A chunk sent ahead ticks at the crossing only if its ticket still
-     * holds it; under load the area's ticket can lapse before the player's own take over, and the chunk is offered to
-     * every player tracking it once it ticks again. That offer is skipped once: by a later one the chunk has stopped
+     * player holds it from its crossing (#1694). A chunk sent ahead ticks at the crossing only if a ticket still
+     * holds it. A crossing keeps the area's ticket until the player's own take over ({@link SeamStreaming#holdArrival},
+     * ADR 0178), so this covers a crossing whose approach held no ticket and a chunk that stops ticking for another
+     * reason; such a chunk is offered to every player tracking it once it ticks again. That offer is skipped once: by a later one the chunk has stopped
      * ticking since, and the rider is sent it. A chunk that ticked at the crossing is never offered, so it stays held
      * until it leaves the rider's view, changes, or the rider changes level or leaves. That is right, not a leak: the
      * client holds the chunk all that time, and a rider holds at most its seam's area. Do not expire it by time, which
