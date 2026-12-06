@@ -5,13 +5,13 @@ import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Predicate;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -38,10 +38,12 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * <p>A world made before this build gets the lots of its members when each next logs in, so a running server is helped
  * too.
  *
- * <p>A patch is set down only on ground that ticks, the yard's own biome and the surface's own ground, so it never
- * lands on a build, in an unloaded chunk or outside the ring. A patch whose ground takes too few crates moves the rest
- * to a new centre, up to {@link SurfaceTuning#lotRerolls()} times. A world whose overworld has no yard (a superflat or
- * another generator) grants no lots.
+ * <p>A patch is set down only once every chunk under its spread is entity-ticking, and only on the yard's own biome
+ * and the surface's own ground, so it never lands on a build, in an unloaded chunk or outside the ring, and a short
+ * patch means bad ground, not an edge of the loaded area. Its rest moves to a new centre, up to
+ * {@link SurfaceTuning#lotRerolls()} times; then it is given up, logged as an error with its owner, who is told. A
+ * level whose generator cannot place the yard (a superflat) sets down nothing and burns no reroll, and its players are
+ * told nothing.
  */
 public final class SalvageLots {
     private static final ResourceKey<Biome> YARD =
@@ -52,15 +54,16 @@ public final class SalvageLots {
     private static final int HEIGHT_SLACK = 2;
     /** Tries for each crate a patch owes: a try fails on a slope, a stalk or a crate already there. */
     private static final int TRIES_PER_CRATE = 6;
-    /**
-     * The ground a crate may stand on: the surface's own blocks (the surface material rule), never a player's build.
-     */
+    /** The ground a crate may stand on: the surface's own blocks (the surface material rule), never a player's build. */
     private static final Set<Block> GROUND = Set.of(
             SurfaceBlocks.REGOLITH,
             SurfaceBlocks.OCHRE_REGOLITH,
             SurfaceBlocks.REGOLITH_PACKED,
             SurfaceBlocks.REGOLITH_ROCK,
             SurfaceBlocks.BASALT_OUTCROP);
+    /** The eight points of the compass, from east round by south, as the angle of a patch from the square falls. */
+    private static final List<String> COMPASS =
+            List.of("east", "south_east", "south", "south_west", "west", "north_west", "north", "north_east");
 
     private SalvageLots() {}
 
@@ -69,10 +72,10 @@ public final class SalvageLots {
                 (server, charter) -> charter.director().ifPresent(player -> grant(server, player)));
         CharterEvents.JOINED.register((server, charter, player) -> grant(server, player));
         CharterEvents.REVIVED.register((server, charter, director) -> grant(server, director));
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            UUID player = handler.player.getUUID();
-            if (Charters.readableCharterOf(server, player).isPresent()) {
-                grant(server, player);
+        ServerPlayerEvents.JOIN.register(player -> {
+            MinecraftServer server = player.level().getServer();
+            if (Charters.readableCharterOf(server, player.getUUID()).isPresent()) {
+                grant(server, player.getUUID());
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -83,33 +86,37 @@ public final class SalvageLots {
     }
 
     /**
-     * Grants {@code player} their lot, if they have had none and the overworld has a yard, and tells them where it lies
-     * when they are online. Never throws: unreadable lots are logged once and skipped.
+     * Grants {@code player} their lot in the overworld, if they have had none, and tells them where it lies when they are
+     * online and the overworld has a yard. Never throws: unreadable lots are logged once and skipped.
      */
-    static void grant(MinecraftServer server, UUID player) {
-        grant(server, server.overworld(), player);
-    }
-
-    /**
-     * As {@link #grant(MinecraftServer, UUID)}, granting only when {@code level}, where the lot will lie, has a yard.
-     */
-    public static void grant(MinecraftServer server, ServerLevel level, UUID player) {
-        if (!hasYard(level)) {
-            return;
-        }
+    private static void grant(MinecraftServer server, UUID player) {
+        ServerLevel level = server.overworld();
         SalvageLotsData.readable(server).ifPresent(data -> {
-            if (data.grant(player, lot(level.getRandom()))) {
-                ServerPlayer online = server.getPlayerList().getPlayer(player);
-                if (online != null) {
-                    SurfaceTuning tuning = SurfaceTuning.DEFAULT;
-                    online.sendSystemMessage(Component.translatable(
-                            "message.deepcharter.surface.salvage_lot",
-                            tuning.lotCrates(),
-                            tuning.yardInner(),
-                            tuning.yardOuter()));
-                }
+            List<Patch> lot = lot(player, level.dimension().identifier(), level.getRandom());
+            if (!data.grant(player, lot) || !hasYard(level)) {
+                return;
+            }
+            ServerPlayer online = server.getPlayerList().getPlayer(player);
+            if (online != null) {
+                online.sendSystemMessage(Component.translatable(
+                        "message.deepcharter.surface.salvage_lot", SurfaceTuning.DEFAULT.lotCrates(), directions(lot)));
             }
         });
+    }
+
+    /** The compass points of the lot's patches from the square, in compass order, as "north, east and south-west". */
+    private static Component directions(List<Patch> lot) {
+        Set<Integer> points = new LinkedHashSet<>();
+        lot.stream()
+                .mapToInt(patch -> Math.floorMod(
+                        (int) Math.round(Math.atan2(patch.z(), patch.x()) / (Math.PI / 4)), COMPASS.size()))
+                .sorted()
+                .forEach(points::add);
+        List<Component> names = points.stream()
+                .map(point ->
+                        (Component) Component.translatable("message.deepcharter.surface.compass." + COMPASS.get(point)))
+                .toList();
+        return Component.translatable("message.deepcharter.surface.list." + names.size(), names.toArray());
     }
 
     /** True when the level's generator can place the yard. */
@@ -119,14 +126,14 @@ public final class SalvageLots {
     }
 
     /**
-     * A lot: its crates in patches of {@link SurfaceTuning#lotPatchCrates()}, each round a point of the ring round the
-     * origin.
+     * A lot for {@code owner} in {@code level}: its crates in patches of {@link SurfaceTuning#lotPatchCrates()}, each
+     * round a point of the ring round the origin.
      */
-    public static List<Patch> lot(RandomSource random) {
+    public static List<Patch> lot(UUID owner, Identifier level, RandomSource random) {
         SurfaceTuning tuning = SurfaceTuning.DEFAULT;
         List<Patch> patches = new ArrayList<>();
         for (int left = tuning.lotCrates(); left > 0; left -= tuning.lotPatchCrates()) {
-            patches.add(centred(random, Math.min(left, tuning.lotPatchCrates()), 0));
+            patches.add(centred(owner, level, random, Math.min(left, tuning.lotPatchCrates()), 0));
         }
         return patches;
     }
@@ -134,7 +141,7 @@ public final class SalvageLots {
     /**
      * A patch of {@code crates} at a new point of the ring, far enough inside its edges that its spread stays in it.
      */
-    private static Patch centred(RandomSource random, int crates, int rerolls) {
+    private static Patch centred(UUID owner, Identifier level, RandomSource random, int crates, int rerolls) {
         SurfaceTuning tuning = SurfaceTuning.DEFAULT;
         // A crate stands up to the spread past the centre's block each way, and flooring the centre moves it a block
         // more, so the patch's far corner lies up to (spread + 2) times root 2 from the point drawn.
@@ -146,6 +153,8 @@ public final class SalvageLots {
                 inner * (double) inner + random.nextDouble() * (outer * (double) outer - inner * (double) inner));
         double angle = random.nextDouble() * 2 * Math.PI;
         return new Patch(
+                owner,
+                level,
                 (int) Math.floor(radius * Math.cos(angle)),
                 (int) Math.floor(radius * Math.sin(angle)),
                 crates,
@@ -153,16 +162,17 @@ public final class SalvageLots {
     }
 
     /**
-     * Sets down each owed patch whose centre ticks, as {@link #init} does every {@link #CHECK_TICKS} ticks. Never
-     * throws: a bad patch is logged and kept.
+     * Sets down each owed patch whose spread is wholly entity-ticking, in a level with a yard, as {@link #init} does every
+     * {@link #CHECK_TICKS} ticks. Never throws: a bad patch is logged and kept.
      */
     public static void tick(MinecraftServer server) {
         SalvageLotsData.readable(server).ifPresent(data -> {
-            ServerLevel level = server.overworld();
             for (Patch patch : data.pending()) {
                 try {
-                    if (level.isPositionEntityTicking(new BlockPos(patch.x(), level.getSeaLevel(), patch.z()))) {
-                        data.settle(patch, rest(patch, setDown(level, patch, level.getRandom()), level.getRandom()));
+                    ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, patch.level()));
+                    if (level != null && hasYard(level) && ticks(level, patch)) {
+                        int placed = setDown(level, patch, level.getRandom());
+                        data.settle(patch, rest(server, patch, placed, level.getRandom()));
                     }
                 } catch (RuntimeException e) {
                     DeepCharter.LOGGER.error("[salvage-lots] patch {} failed and stays queued", patch, e);
@@ -171,45 +181,51 @@ public final class SalvageLots {
         });
     }
 
+    /** True when every chunk under the patch's spread is entity-ticking. */
+    private static boolean ticks(ServerLevel level, Patch patch) {
+        int spread = SurfaceTuning.DEFAULT.lotSpread();
+        for (int dx : new int[] {-spread, spread}) {
+            for (int dz : new int[] {-spread, spread}) {
+                // Only the column decides which chunk it is: any Y does.
+                if (!level.isPositionEntityTicking(new BlockPos(patch.x() + dx, level.getSeaLevel(), patch.z() + dz))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /**
      * What {@code patch} still owes after {@code placed} crates, at a new centre; empty when nothing, or when it ran
-     * out of rerolls.
+     * out of rerolls, which is logged as an error with its owner and told to them if they are online.
      */
-    private static Optional<Patch> rest(Patch patch, int placed, RandomSource random) {
+    private static Optional<Patch> rest(MinecraftServer server, Patch patch, int placed, RandomSource random) {
         int owed = patch.crates() - placed;
         if (owed <= 0) {
             return Optional.empty();
         }
         if (patch.rerolls() >= SurfaceTuning.DEFAULT.lotRerolls()) {
-            DeepCharter.LOGGER.warn(
-                    "[salvage-lots] gave up {} crates of a lot after {} new centres found no yard ground",
+            DeepCharter.LOGGER.error(
+                    "[salvage-lots] gave up {} crates of {}'s lot after {} new centres found no yard ground",
                     owed,
+                    patch.owner(),
                     patch.rerolls());
+            ServerPlayer owner = server.getPlayerList().getPlayer(patch.owner());
+            if (owner != null) {
+                owner.sendSystemMessage(Component.translatable("message.deepcharter.surface.salvage_lot_short", owed));
+            }
             return Optional.empty();
         }
-        return Optional.of(centred(random, owed, patch.rerolls() + 1));
+        return Optional.of(centred(patch.owner(), patch.level(), random, owed, patch.rerolls() + 1));
     }
 
     /**
-     * Sets down up to {@code patch.crates()} crates round its centre on ticking yard ground, as a worldgen patch
-     * spreads them, and returns how many. A centre outside the yard (the colony's road, a pack's other ring) sets down
-     * none.
+     * Sets down up to {@code patch.crates()} crates round its centre on yard ground, as a worldgen patch spreads them,
+     * and returns how many. A centre outside the yard (the colony's road, a pack's other ring) sets down none.
      */
-    static int setDown(ServerLevel level, Patch patch, RandomSource random) {
-        return setDown(level, patch, random, pos -> inYard(level, pos));
-    }
-
-    /** True when {@code pos} is in the yard's biome. */
-    public static boolean inYard(ServerLevel level, BlockPos pos) {
-        return level.getBiome(pos).is(YARD);
-    }
-
-    /** As {@link #setDown(ServerLevel, Patch, RandomSource)}, with the yard's bounds given by {@code inYard}. */
-    // test-seam: the yard biome lies only in the campaign ring that other tests survey; inYard is tested on its own
-    public static int setDown(ServerLevel level, Patch patch, RandomSource random, Predicate<BlockPos> inYard) {
+    private static int setDown(ServerLevel level, Patch patch, RandomSource random) {
         int centreY = level.getHeight(Heightmap.Types.WORLD_SURFACE, patch.x(), patch.z());
-        BlockPos centre = new BlockPos(patch.x(), centreY, patch.z());
-        if (!inYard.test(centre)) {
+        if (!inYard(level, new BlockPos(patch.x(), centreY, patch.z()))) {
             return 0;
         }
         int spread = SurfaceTuning.DEFAULT.lotSpread();
@@ -218,7 +234,7 @@ public final class SalvageLots {
             int x = patch.x() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             int z = patch.z() + random.nextInt(spread + 1) - random.nextInt(spread + 1);
             BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
-            if (fits(level, pos, centreY, inYard)) {
+            if (fits(level, pos, centreY)) {
                 level.setBlock(pos, crate(random), Block.UPDATE_ALL);
                 placed++;
             }
@@ -226,11 +242,15 @@ public final class SalvageLots {
         return placed;
     }
 
-    private static boolean fits(ServerLevel level, BlockPos pos, int centreY, Predicate<BlockPos> inYard) {
+    /** True when {@code pos} is in the yard's biome. */
+    public static boolean inYard(ServerLevel level, BlockPos pos) {
+        return level.getBiome(pos).is(YARD);
+    }
+
+    private static boolean fits(ServerLevel level, BlockPos pos, int centreY) {
         BlockPos below = pos.below();
         return Math.abs(pos.getY() - centreY) <= HEIGHT_SLACK
-                && level.isPositionEntityTicking(pos)
-                && inYard.test(pos)
+                && inYard(level, pos)
                 && level.getBlockState(pos).isAir()
                 && GROUND.contains(level.getBlockState(below).getBlock())
                 && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP);

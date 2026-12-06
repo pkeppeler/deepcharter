@@ -2,7 +2,10 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.surface.SalvageLotsData;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -52,6 +55,9 @@ public class SalvageLotsScenario extends EvidenceScenario {
     private static final int ARC_FROM = 90;
     private static final int ARC_TO = 140;
     private static final int NIGHT_VISION_TICKS = 20 * 600;
+    /** The ground-level still of a patch stands this many blocks south of its centre. */
+    private static final int PATCH_VIEW = 9;
+
     private static final int SETTLE_TICKS = 20;
 
     @Override
@@ -69,7 +75,13 @@ public class SalvageLotsScenario extends EvidenceScenario {
             Vec3 crateFloor = Vec3.atBottomCenterOf(crate);
             world.view(0, crateFloor.add(1.2, -HOLE_DEPTH + 1.6, 1.2), crateFloor.add(0, 0.2, 0), SETTLE_TICKS);
             world.still("crate-from-below");
-            world.serverDo(SalvageLotsScenario::signOnSix);
+            // The founder is online when the lot is granted: the chat line, over the plain, with the HUD shown.
+            world.view(0, plain.add(0, 1.6, 6), plain.add(0, 0.6, 0), SETTLE_TICKS);
+            BlockPos patch = world.serverGet(SalvageLotsScenario::signOnSix);
+            // Founding also plays the charter's first transmission over the screen: clear it so the line shows.
+            context.waitTicks(SETTLE_TICKS); // tick-wait: lets the transmission reach the client before it is cleared
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            ClientChecks.withHudShown(context, () -> world.still("chat-line"));
             for (int point = 0; point < HOVER_POINTS; point++) {
                 double angle = 2 * Math.PI * point / HOVER_POINTS;
                 int x = (int) Math.round(RING_MIDDLE * Math.cos(angle));
@@ -86,6 +98,11 @@ public class SalvageLotsScenario extends EvidenceScenario {
             arc(world, "yard-north", 0, -1);
             arc(world, "yard-east", 1, 0);
             arc(world, "yard-south", 0, 1);
+            // One of the founder's patches from the ground, as a player walking out meets it.
+            int patchGround = world.serverGet(server -> ground(server.overworld(), patch.getX(), patch.getZ()));
+            Vec3 patchFoot = new Vec3(patch.getX() + 0.5, patchGround, patch.getZ() + 0.5);
+            world.view(0, patchFoot.add(0, 3, PATCH_VIEW), patchFoot, SETTLE_TICKS);
+            world.still("lot-patch");
             frame(context);
         });
     }
@@ -145,8 +162,11 @@ public class SalvageLotsScenario extends EvidenceScenario {
                 Block.UPDATE_ALL);
     }
 
-    /** The player founds a charter and five crew apply and are approved: six players signed on. */
-    private static void signOnSix(MinecraftServer server) {
+    /**
+     * The player founds a charter and five crew apply and are approved: six players signed on. Returns the centre of
+     * the founder's first patch, read from the queue before the tick sets it down.
+     */
+    private static BlockPos signOnSix(MinecraftServer server) {
         UUID founder = server.getPlayerList().getPlayers().getFirst().getUUID();
         CharterId id = new CharterId(UUID.fromString("00000000-0000-4000-8000-000000001945"));
         Charters.found(server, founder, "Salvage Crew", id).ifPresent(refusal -> {
@@ -161,5 +181,10 @@ public class SalvageLotsScenario extends EvidenceScenario {
                 throw new AssertionError("crew " + crew + " was not approved: " + refusal);
             });
         }
+        SalvageLotsData.Patch first = SalvageLotsData.readable(server).orElseThrow().pending().stream()
+                .filter(queued -> queued.owner().equals(founder))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the founder's lot was not queued"));
+        return new BlockPos(first.x(), 0, first.z());
     }
 }

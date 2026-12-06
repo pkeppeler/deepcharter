@@ -34,13 +34,17 @@ public final class SalvageLotsData extends SavedData {
     /**
      * Crates still to set down round a point of the yard.
      *
+     * @param owner   the player whose lot it is: told if it is given up
+     * @param level   the level it is set down in, the overworld in a game
      * @param x       the patch's centre, east
      * @param z       the patch's centre, south
      * @param crates  how many crates it still owes
      * @param rerolls how many times it has moved to a new centre, because its ground took none or not all of them
      */
-    public record Patch(int x, int z, int crates, int rerolls) {
+    public record Patch(UUID owner, Identifier level, int x, int z, int crates, int rerolls) {
         static final Codec<Patch> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        UUIDUtil.CODEC.fieldOf("owner").forGetter(Patch::owner),
+                        Identifier.CODEC.fieldOf("level").forGetter(Patch::level),
                         Codec.INT.fieldOf("x").forGetter(Patch::x),
                         Codec.INT.fieldOf("z").forGetter(Patch::z),
                         Codec.intRange(1, Integer.MAX_VALUE).fieldOf("crates").forGetter(Patch::crates),
