@@ -70,8 +70,9 @@ public record StructureSite(StructureKind kind, BlockPos origin, boolean alongZ,
                 return site;
             }
         }
+        String clearOf = kind == StructureKind.WRECK ? ", the cell's rail line and its Kells' shaft" : "";
         throw new IllegalStateException(kind + " found no place in cell (" + cellX + ", " + cellZ
-                + ") clear of the Conduit at " + conduit.toShortString());
+                + ") clear of the Conduit at " + conduit.toShortString() + clearOf);
     }
 
     /**

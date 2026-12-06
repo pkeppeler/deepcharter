@@ -144,8 +144,10 @@ public class LayerStructuresTest {
                         1,
                         LayerBlocks.GREEN_SHALE_RUBBLE,
                         WRECK_LEAST_RUBBLE,
-                        Blocks.REDSTONE_LAMP,
+                        LayerBlocks.WRECK_LAMP,
                         3,
+                        LayerBlocks.LUNCH_PAIL,
+                        1,
                         Blocks.OAK_LOG,
                         3);
         };
@@ -934,6 +936,26 @@ public class LayerStructuresTest {
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * #1678: every structure, the wreck site's 9 rows of hollow among them, fits the usable heights of its zone in the
+     * campaign's layers, so {@code StructureSite.in} never refuses it at the first chunk that draws it. The heights
+     * depend on the kind and the band alone, not the cell, so one cell each settles it.
+     */
+    @GameTest
+    public void everyStructureFitsTheUsableHeightsOfItsZone(GameTestHelper helper) {
+        BlockPos conduit = conduit(helper);
+        for (StructureKind kind : StructureKind.values()) {
+            ServerLevel level = TestLayers.level(helper, kind.layer());
+            LayerChain.Band band = TestLayers.band(level, kind.layer());
+            BoundingBox box = StructureSite.in(level.getSeed(), kind, band.minY(), band.height(), 1, 1, conduit)
+                    .bounds();
+            if (box.minY() < band.minY() || box.maxY() >= band.minY() + band.height()) {
+                throw failure(helper, "%s at %s does not lie inside layer %d's band", kind, box, kind.layer());
+            }
+        }
+        helper.succeed();
     }
 
     /** Cells along each axis that {@link #aWreckSiteNeverMeetsTheRailLineOrTheKellsShaftOfItsCell} reads. */

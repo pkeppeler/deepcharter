@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -19,8 +20,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -41,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
  *     rubble, torn rails thrown aside; <li>the bank of rubble it stopped against, and the four lamps the crash shook
  *     loose round it, dark; <li>its hold split open on the {@code +v} side: ore it was carrying and the Company's steel
  *     crates ({@link CaveCrateBlock}); <li>on the {@code -v} side the camp the crew made while they waited: a prop
- *     under the cracked roof with the foreman's notice (N11) at its foot, a cold fire, two bedrolls and the crew's
+ *     under the cracked roof with the foreman's notice (N11) at its foot, a cold fire's scorch, two bedrolls and the crew's
  *     locker ({@code loot_table/chests/wreck_locker.json}); <li>torn hull plating over the rest of the floor.
  * </ul>
  *
@@ -61,10 +63,10 @@ final class ProspectorWrecks {
     static final int HEIGHT = 9;
 
     /** Where along the skid the pod came through the roof. */
-    static final int BREACH_U = -14;
+    private static final int BREACH_U = -14;
 
     /** The foreman's notice, nailed to the camp's prop: "not to follow Long-Term Staff into unlit workings". */
-    static final int CAMP_NOTE = 11;
+    private static final int CAMP_NOTE = 11;
 
     /** Ines's log, on the table by PROSPECTOR-0002. */
     private static final int FAMOUS_NOTE = 10;
@@ -73,14 +75,14 @@ final class ProspectorWrecks {
     private static final int EDGE_ROOF = 3;
 
     /** The prop that holds the cracked roof over the camp, and the notice nailed to it. */
-    static final int PROP_U = -6;
+    private static final int PROP_U = -6;
 
-    static final int PROP_V = -6;
+    private static final int PROP_V = -6;
 
     /** The crew's locker, at the camp. */
-    static final int LOCKER_U = 3;
+    private static final int LOCKER_U = 3;
 
-    static final int LOCKER_V = -6;
+    private static final int LOCKER_V = -6;
 
     /** The crew's locker: what the crew left, and the hold's best (#1678, #1679). */
     private static final ResourceKey<LootTable> WRECK_LOCKER = ResourceKey.create(
@@ -104,7 +106,11 @@ final class ProspectorWrecks {
         camp(p);
         plating(p);
         for (int[] lamp : LAMPS) {
-            p.set(lamp[0], 0, lamp[1], Blocks.REDSTONE_LAMP.defaultBlockState());
+            p.set(
+                    lamp[0],
+                    0,
+                    lamp[1],
+                    LayerBlocks.WRECK_LAMP.defaultBlockState().setValue(TextureProperties.ACTIVE, false));
         }
     }
 
@@ -238,16 +244,25 @@ final class ProspectorWrecks {
     }
 
     /**
-     * The crew's camp on the pod's {@code -v} side: a prop under the cracked roof with the foreman's notice (N11) on a
-     * plank at its foot, a fire long cold, two bedrolls and the locker, a barrel that fills from its table when first
-     * opened, the same for the same site.
+     * The crew's camp on the pod's {@code -v} side: a prop under the cracked roof, a timber and a plank taken from the
+     * rail line's oak, with the foreman's notice (N11) on the plank, a lunch pail on the scorch of a fire long out, two
+     * bedrolls and the locker, a barrel that fills from its table when first opened, the same for the same site.
      */
     private static void camp(StructurePlan p) {
         int top = Math.max(roofAt(p, PROP_U, PROP_V), EDGE_ROOF);
         p.box(PROP_U, 0, PROP_V, PROP_U, top, PROP_V, Blocks.OAK_LOG.defaultBlockState());
-        p.set(PROP_U + 1, 0, PROP_V, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        p.set(PROP_U + 1, 0, PROP_V, Blocks.OAK_PLANKS.defaultBlockState());
         p.set(PROP_U + 1, 1, PROP_V, NoteBlock.stateOf(CAMP_NOTE));
-        p.set(-3, 0, -6, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, false));
+        p.set(-3, -1, -6, Blocks.BLACKSTONE.defaultBlockState());
+        p.set(
+                -3,
+                0,
+                -6,
+                LayerBlocks.LUNCH_PAIL
+                        .defaultBlockState()
+                        .setValue(
+                                HorizontalDirectionalBlock.FACING,
+                                p.site().alongZ() ? Direction.EAST : Direction.SOUTH));
         p.box(0, 0, -7, 1, 0, -7, Blocks.CARPET.white().defaultBlockState());
         p.box(0, 0, -5, 1, 0, -5, Blocks.CARPET.white().defaultBlockState());
         p.set(LOCKER_U, 0, LOCKER_V, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
@@ -257,22 +272,15 @@ final class ProspectorWrecks {
         }
     }
 
-    /**
-     * Torn hull plating over the floor that nothing else of the site covers: flat panels, bent grilles and the odd
-     * whole plate.
-     */
+    /** Torn hull plating over the floor that nothing else of the site covers: riveted panels and bent grating. */
     private static void plating(StructurePlan p) {
         for (int u = -HALF_U; u <= HALF_U; u++) {
             for (int v = -HALF_V; v <= HALF_V; v++) {
                 if (roofAt(p, u, v) < 1 || reserved(u, v) || !p.roll(u, 2, v, 0.05)) {
                     continue;
                 }
-                BlockState plate = p.roll(u, 3, v, 0.5)
-                        ? Blocks.IRON_TRAPDOOR.defaultBlockState()
-                        : p.roll(u, 4, v, 0.5)
-                                ? Blocks.IRON_BARS.defaultBlockState()
-                                : Blocks.IRON_BLOCK.defaultBlockState();
-                p.set(u, 0, v, plate);
+                Block plate = p.roll(u, 3, v, 0.5) ? LayerBlocks.WRECK_GRATING : LayerBlocks.WRECK_PLATE;
+                p.set(u, 0, v, plate.defaultBlockState());
             }
         }
     }
@@ -328,8 +336,8 @@ final class ProspectorWrecks {
      * safety. No other site has one.
      */
     static void light(StructurePlan p) {
-        p.set(LAMPS[0][0], 0, LAMPS[0][1], Blocks.LANTERN.defaultBlockState());
-        p.set(0, 0, 4, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        p.set(LAMPS[0][0], 0, LAMPS[0][1], LayerBlocks.WRECK_LAMP.defaultBlockState());
+        p.set(0, 0, 4, Blocks.OAK_PLANKS.defaultBlockState());
         p.set(0, 1, 4, NoteBlock.stateOf(FAMOUS_NOTE));
         p.set(5, 0, 5, PhonographRegistry.WRECK_PHONOGRAPH.defaultBlockState());
     }

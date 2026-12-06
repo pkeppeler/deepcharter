@@ -130,6 +130,7 @@ public class LootTableDropsTest {
             covered.add("blocks/" + kind.blockId().getPath());
         }
         covered.add("blocks/cave_crate");
+        covered.add(TIER_2_UNIT);
         for (int layer = 1; layer <= 3; layer++) {
             covered.add("crates/deep_layer_" + layer);
         }
@@ -401,8 +402,8 @@ public class LootTableDropsTest {
             "deepcharter:hull_nanobots");
 
     /**
-     * #1678: the locker also holds the Prospector's hold's best, worth the dive to layer 2's floor: one or two
-     * Cicatrium, one high-tier consumable, and a part unit in 35% of lockers, which with the deep crate's 8% makes one
+     * #1678: the locker also holds the Prospector's hold's best, worth the dive to layer 2's floor: one
+     * Cicatrium (the restore's money), one high-tier consumable, and a part unit in 35% of lockers, which with the deep crate's 8% makes one
      * in about 0.40.
      */
     @GameTest(maxTicks = 400)
@@ -414,9 +415,8 @@ public class LootTableDropsTest {
                     .filter(stack -> id(stack).equals(HOLD_ORE))
                     .mapToInt(ItemStack::getCount)
                     .sum();
-            if (ore < 1 || ore > 2) {
-                throw helper.assertionException(
-                        "the wreck locker on seed %s holds %s Cicatrium, not 1 or 2", seed, ore);
+            if (ore != 1) {
+                throw helper.assertionException("the wreck locker on seed %s holds %s Cicatrium, not 1", seed, ore);
             }
             if (loot.stream().noneMatch(stack -> HOLD_CONSUMABLES.contains(id(stack)))) {
                 throw helper.assertionException("the wreck locker on seed %s holds no high-tier consumable", seed);
@@ -574,6 +574,38 @@ public class LootTableDropsTest {
             double[] shares = sharesOf(layer);
             expectShare(helper, "survey slips in layer " + layer + " crates", slips, shares[0], 0.04);
             expectShare(helper, "part units in layer " + layer + " crates", units, shares[1], 0.025);
+        }
+        helper.succeed();
+    }
+
+    /** The tier 2 part table that layer 2's crate and the wreck locker both draw on, so the two never drift apart. */
+    private static final String TIER_2_UNIT = "parts/tier_2_unit";
+
+    /**
+     * #1678: the shared tier 2 part table gives one part unit on every seed, of tier 2 and named so, and each of the six
+     * tracks between them.
+     */
+    @GameTest
+    public void theTier2PartTableGivesOneTier2UnitOfEachTrack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Set<String> seen = new TreeSet<>();
+        for (long seed = 1; seed <= SEEDS; seed++) {
+            List<ItemStack> loot = crateLoot(level, TIER_2_UNIT, seed, Vec3.ZERO);
+            if (loot.size() != 1 || PartUnits.trackOf(loot.getFirst()).isEmpty()) {
+                throw helper.assertionException("the tier 2 part table on seed %d gives %s", seed, loot);
+            }
+            ItemStack unit = loot.getFirst();
+            String name = unit.getHoverName().getString();
+            if (PartUnits.tierOf(unit) != 2 || !name.endsWith("Tier 2")) {
+                throw helper.assertionException(
+                        "the tier 2 part table gives a tier %d unit named '%s'", PartUnits.tierOf(unit), name);
+            }
+            seen.add(id(unit));
+        }
+        Set<String> tracks = new TreeSet<>(crateItemsOf(2));
+        tracks.removeIf(item -> !item.endsWith("_unit"));
+        if (!seen.equals(tracks)) {
+            throw helper.assertionException("the tier 2 part table gives %s, expected %s", seen, tracks);
         }
         helper.succeed();
     }

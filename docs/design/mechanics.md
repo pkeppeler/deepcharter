@@ -2376,35 +2376,41 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 | The rail line | intact from the -u rim to the heap; torn rails thrown on the floor beyond | what it fell across |
 | The furrow | scorched blackstone between ridges of layer 2 rubble, from the heap to the pod | the skid |
 | The bank | rubble 3 high just ahead of the pod, falling away | what stopped it |
-| The lamps | four dark lamps at the pod's corners | what the crash shook loose |
+| The lamps | four of the Prospector's caged lamps (the Company's lamp, breakable here) at the pod's corners, dark | what the crash shook loose |
 | The hold | the pod's +v side: goldium and platinium ore spilled (7 spots, each on a 60% roll, a third platinium), one Company steel crate always and a second on a roll | its cargo; each crate breaks into layer 2's deep crate table |
-| The camp | the pod's -v side: an oak prop to the cracked roof with the foreman's notice (N11) on a plank at its foot, a cold fire, two bedrolls, the locker | the crew who waited |
-| Plating | trapdoor panels, bent bars and plates on 5% of the free floor | the hull it shed |
+| The camp | the pod's -v side: an oak prop to the cracked roof with the foreman's notice (N11) on a plank at its foot (timber taken from the rail line), a lunch pail on the scorch of a cold fire, two bedrolls, the locker | the crew who waited |
+| Plating | torn riveted plate and bent grating (the colony's plate and grating by look, breakable) on 5% of the free floor | the hull it shed |
 
-Only PROSPECTOR-0002's site is lit: one of the four lamps is a lantern, and it keeps Ines's log (N10) on a table and the cabin phonograph (#861) at u 5, v 5, as before. An ordinary site is dark until a lamp comes in, after the art direction: dread is absence, a camp with nobody in it.
+Only PROSPECTOR-0002's site is lit: one of the four lamps is lit, and it keeps Ines's log (N10) on a plank and the cabin phonograph (#861) at u 5, v 5, as before. An ordinary site is dark until a lamp comes in, after the art direction: dread is absence, a camp with nobody in it.
 
-**N11.** The foreman's notice ("not to follow Long-Term Staff into unlit workings", Prospector's Run, nailed to a prop) was written for the slice but placed nowhere. It is layer 2's own Note, so it spoils nothing past what layer 2 reveals, and it gives every site a Note, not only PROSPECTOR-0002's. Every site holds the same N11, as every bay holds the same locker table: the first found files it for the charter, and later sites are worth their hold, not their Note.
+**N11.** The foreman's notice ("not to follow Long-Term Staff into unlit workings", Prospector's Run, nailed to a prop) was written for the slice but placed nowhere. It is layer 2's own Note, so it spoils nothing past what layer 2 reveals, and it gives every site a Note, not only PROSPECTOR-0002's. Every site holds the same N11, as every site holds the same locker table: the first found files it for the charter, and later sites are worth their hold, not their Note. Using a second copy opens the Note to read again and says `Your charter has this Note already.` in the action bar; it files nothing and sends no new-Note sync, so no new-Note cue plays (`Notes.find` returns `ALREADY_FOUND`, pinned by `NotesTest`).
 
 **The reward.** What a crew takes from a site, beside the Prospector to tow and restore:
 
 | Source | What | How often |
 |---|---|---|
 | Locker: Einsteinium | 1, the Prospector restore's catalyst (#1679) | always, exactly 1 |
-| Locker: the hold's ore | 1 or 2 Cicatrium, layer 2's dearest ($2,500 each) | always |
+| Locker: the hold's ore | 1 Cicatrium, layer 2's dearest ($2,500) | always, exactly 1 |
 | Locker: a high-tier consumable | a quantum teleporter, plastic explosives or a reserve fuel tank (2 each), or hull nanobots (1) | always, one |
-| Locker: a part | a tier 2 unit of the drill, hull, engine, fuel tank, cargo bay or scanner | 35%, and 8% more from the deep crate roll: about 40% |
+| Locker: a part | a tier 2 unit of the drill, hull, engine, fuel tank, cargo bay or scanner (`loot_table/parts/tier_2_unit.json`, shared with layer 2's deep crate) | 35%, and 8% more from the deep crate roll: about 40% |
 | Locker: a deep crate roll and a cylinder | as #1653 and #864 set them | as before |
 | Crates of the hold | one or two layer 2 deep crates | 1 always, a second in half |
 | Spilled ore | about 4 goldium or platinium ore blocks | each spot 60% |
 
-A quantum teleporter is a way home from the floor; plastic explosives and a fuel tank pay for the next dive. The Cicatrium is the money: $2,500 to $5,000, one to two Prospector restores' worth of cash for the crew that found the catalyst.
+A quantum teleporter is a way home from the floor; plastic explosives and a fuel tank pay for the next dive. The Cicatrium is the money: $2,500, the Prospector restore's cash, so the locker pays for restoring the pod that lies beside it.
+
+**Pacing.** Numbers are from the tables and `EconomyAffordabilityTest`'s run (a Mole with tier 2 parts, layer 2, nets $452 at the outpost):
+- Sites: one in each 384 by 384 block cell of Prospector's Run. A bore lands in a site's footprint about once in 190 (779 of 147,456 columns), so a run not aimed at one meets none; the tier 2 wreck locator (256 blocks) reaches about 1.4 cells' worth of floor, so a run aimed at a site reaches one, and the next is a cell, some 384 blocks of floor, away. A locker fills once, the first time anyone opens it.
+- Per site, expected: 1 Einsteinium; 1 Cicatrium ($2,500, 5.5 runs); 1 consumable; 0.40 tier 2 units from the locker and 0.12 from the hold's 1.5 crates, 0.52 in all ($260 at the $500 tier 2 price); 0.3 cylinders; about 4 blocks of spilled goldium or platinium. Per run, that is the same for a run that reaches a site and nothing for one that does not.
+- The locker's part over the hold's crate: the same tier and table, at 35% against a crate's 8%, so the locker is where a crew can expect a part; the crates are where the slips and the filler are.
+- Bands: the 35% is fixed. The site stands in layer 2 only, and a layer 3 site would get its own table at tier 3, as the crates do.
 
 **Trade-offs.**
 - A site's bounds hold about 7 times the old bay's blocks, so the chunks that draw it cost more; the cost pair in the PR measures it.
 - Every site pays the same, so a charter that finds several sites in a layer of 384-block cells earns several hauls. That is the reward for travel along the floor, the exploring the playtest asked to pay; Einsteinium stays at exactly one a locker, so no locker is a catalyst seam.
 - The pod is where it was (the origin), so the slice, the pencil path and the wreck locator are unchanged.
 
-**Knobs.** `ProspectorWrecks` (`HALF_U`, `HALF_V`, `HEIGHT`, `BREACH_U`, the spill spots and the camp's places); `loot_table/chests/wreck_locker.json`.
+**Knobs.** `ProspectorWrecks` (`HALF_U`, `HALF_V`, `HEIGHT`, `BREACH_U`, the spill spots and the camp's places); `loot_table/chests/wreck_locker.json` and `loot_table/parts/tier_2_unit.json`.
 
 **Open questions.**
 - The crates and the spilled ore show on the scanner as any ore and crate do; the site itself does not. Should the scanner name a wreck site at tier 3, as it names a crate cave?
@@ -2433,10 +2439,10 @@ A quantum teleporter is a way home from the floor; plastic explosives and a fuel
 
 **The pieces.**
 - **A phonograph** a player crafts from planks, an iron ingot and a copper ingot (what the salvage crates give). A wax cylinder in it plays; an empty hand stops and starts it; a sneaking empty hand takes the cylinder out; breaking it drops the cylinder and stops the sound. It plays at the block, audible about 24 blocks out, with no "Now playing" text. A player who walks into earshot while it plays hears it start again from the top; its stop reaches only the players it was sent to.
-- **Wax cylinders**, one recording each (Gamme de la Voix 1860, Jeune Jouvencelle 1857, Othello 1860), found in the lockers of wreck bays (about three in ten) and rarely in salvage crates (about one in twenty-five). Never crafted. "Au clair de la lune" is never one: it is the wreck's song (#861).
+- **Wax cylinders**, one recording each (Gamme de la Voix 1860, Jeune Jouvencelle 1857, Othello 1860), found in the lockers of wreck sites (about three in ten) and rarely in salvage crates (about one in twenty-five). Never crafted. "Au clair de la lune" is never one: it is the wreck's song (#861).
 - **The colony's phonograph** on the Lamp and Pick's counter: Company property that holds a rack of the three (and, since #946, the doll and the nursery rhyme below), which cannot be ejected or taken. Each play starts the next. The whole charter shares it. Rarely, at night, with nobody in the room, it starts by itself: a check every 12,000 ticks (ten minutes) in the third of the sky's cycle round its darkest point, a 4% chance each, at most once a night, so about one night in four. Atmosphere only.
 
-**Trade-offs.** None to pay: nothing here is power. The cost is the find (a wreck bay's corner, a lucky crate), and a phonograph is a luxury in a bootstrap that wants every ingot for a pump motor.
+**Trade-offs.** None to pay: nothing here is power. The cost is the find (a wreck site's camp, a lucky crate), and a phonograph is a luxury in a bootstrap that wants every ingot for a pump motor.
 
 **Knobs.** `SoundTuning.phonographRange`, the `ColonyTuning.phonograph*` fields, the crate pool's `random_chance` in `loot_table/blocks/salvage_crate.json`, the locker's in `loot_table/chests/wreck_locker.json`.
 
@@ -2467,7 +2473,7 @@ A quantum teleporter is a way home from the floor; plastic explosives and a fuel
 
 **The pieces.**
 - **Two variants**, both made by `tools/sounds/first_sounds.py` from one source (`SONGS`, never the cylinder set `RECORDINGS`): `song/wreck.ogg`, the phonograph's treatment on the whole 21.7 seconds, and `song/dark.ogg`, the opening line (0.1 to 4.1 s, up to the singer's first breath) low-passed and distant with a three-second tail and a long reverb, at about -30 LUFS (the ambience's faint and broken voices are -26 to -32; the wreck's is -19), with no wow, so that it is the same steady tune. Mono, credited in `CREDITS.md`, listed in `first_sounds.json` with its cut. They are the sound events `song.wreck` and `song.dark`: in no cylinder, no loot table and no random ambience pool.
-- **The wreck's phonograph** (`wreck_phonograph`) stands in a corner of PROSPECTOR-0002's bay alone (Prospector's Run, layer 2: the wreck with one lamp still lit, beside Ines's log; no ordinary bay has one, so the song stays rare and meaningful and the warning is not diluted), a block of the same Company grade as the colony's phonograph: unbreakable, no item, no loot, and no cylinder, so its song cannot be taken. A player within 14 blocks starts it (it is heard to 16); a player who walks in while it sings hears it from the top. A right click switches it off, or on again.
+- **The wreck's phonograph** (`wreck_phonograph`) stands in PROSPECTOR-0002's crash scar alone, on the far side of the pod from the breach (u 5, v 5) (Prospector's Run, layer 2: the wreck with one lamp still lit, beside Ines's log; no ordinary site has one, so the song stays rare and meaningful and the warning is not diluted), a block of the same Company grade as the colony's phonograph: unbreakable, no item, no loot, and no cylinder, so its song cannot be taken. A player within 14 blocks starts it (it is heard to 16); a player who walks in while it sings hears it from the top. A right click switches it off, or on again.
 - **Off lasts until nobody has been within 14 blocks for five minutes** (6,000 ticks, counted from the later of when it was spent and when anyone was last near, so a visitor who lingers and steps out and back is not sung to again). A song that ends by itself is the same: it does not start again while a visitor stays. The next visitor, or the same one much later, hears it start. *Why:* a player who switches it off is not sung to again on the way out, so the off switch is believed; and the tune stays learnable for everyone. The two saved values are the game times it was last spent and last had someone near, so leaving the chunk's simulation or restarting does not make a switched-off phonograph sing at once (a playback is not saved).
 - **The warning.** A Retained 16 to 32 blocks away that the player does not see (its head and its body centre are each outside a 70 degree view cone or behind rock) for two seconds, at most once per figure and once in 7.5 minutes (9,000 ticks), makes the dark's variant come from the figure, positional, as ambient sound. Per player, on the client, no server state, and the Retained are not touched: it reads them only. It is never random: with no figure near it cannot play. `RetainedWarning` (pure) decides; `AmbienceTicker` feeds it the figures and plays the sound, with the ambience's quiet rule (no overlap with the hymn, a phonograph, a transmission, a fragment or the song itself) and a longer one of its own: not for a minute after a wreck's phonograph sounds, which also restarts the two-second count. The song is learnt in the safe place first.
 - **The margin note**, "If you hear the song and there's no radio, leave. —R.", is beside the paragraph of "Recovering Company Property" (chapter 9), which opens when the breach into the Old Workings is made, where the wrecks are. It is Roz's: it says what to do and not why.

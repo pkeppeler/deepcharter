@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands.Band;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -27,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.BlockSurvey;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -50,7 +52,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -318,7 +320,8 @@ public class CampaignContentTest {
         BoundingBox box = site.bounds();
         for (BlockPos pos :
                 BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            if (level.getBlockState(pos).is(Blocks.LANTERN)) {
+            BlockState lamp = level.getBlockState(pos);
+            if (lamp.is(LayerBlocks.WRECK_LAMP) && lamp.getValue(TextureProperties.ACTIVE)) {
                 lanterns++;
             }
             if (level.getBlockState(pos).is(PhonographRegistry.WRECK_PHONOGRAPH)) {
@@ -326,7 +329,7 @@ public class CampaignContentTest {
             }
         }
         if (lanterns != (famous ? 1 : 0)) {
-            unmet.add(where + " has " + lanterns + " lanterns");
+            unmet.add(where + " has " + lanterns + " lit lamps");
         }
         // The cabin phonograph (#861) is the story bay's alone.
         if (phonographs != (famous ? 1 : 0)) {
