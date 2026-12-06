@@ -7,6 +7,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.continuity.RecentSoundsProbe;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -49,6 +50,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
@@ -64,6 +66,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -135,15 +138,24 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     /**
      * #1942: the surface's wind, a biome loop vanilla files under Ambient/Environment, reports the Weather slider
      * instead, so turning Weather down quiets it; a layer's drone, another biome loop, stays on Ambient/Environment.
+     * Off the Ambient slider, the wind is still a bed, not something that happened to the person: the Continuity
+     * Event's record (#1337) never skips on it, and still skips on a pod's crash.
      */
     private static void windOnWeather(ClientGameTestContext context) {
         context.runOnClient(client -> {
-            SoundSource wind =
-                    new BiomeAmbientSoundsHandler.LoopSoundInstance(DeepSound.AMBIENT_SURFACE_LOOP.event()).getSource();
+            SoundInstance windLoop =
+                    new BiomeAmbientSoundsHandler.LoopSoundInstance(DeepSound.AMBIENT_SURFACE_LOOP.event());
+            SoundSource wind = windLoop.getSource();
             SoundSource drone =
                     new BiomeAmbientSoundsHandler.LoopSoundInstance(DeepSound.AMBIENT_LAYER_1_LOOP.event()).getSource();
             require(wind == SoundSource.WEATHER, "the surface wind should be on the Weather slider, is on " + wind);
             require(drone == SoundSource.AMBIENT, "a layer's drone should stay on Ambient/Environment, is on " + drone);
+            windLoop.getOrResolve(client.getSoundManager());
+            SoundInstance crash = new SimpleSoundInstance(
+                    DeepSound.POD_CRASH.event(), SoundSource.NEUTRAL, 1f, 1f, RandomSource.create(), 0, 0, 0);
+            crash.getOrResolve(client.getSoundManager());
+            require(!RecentSoundsProbe.isEvent(windLoop), "the record must not count the surface wind as an event");
+            require(RecentSoundsProbe.isEvent(crash), "the record should count a pod's crash as an event");
         });
     }
 

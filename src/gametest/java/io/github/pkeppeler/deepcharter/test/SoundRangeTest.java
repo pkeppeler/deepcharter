@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,8 +42,10 @@ import org.slf4j.LoggerFactory;
  * <p>A sound heard at a place carries {@code attenuation_distance} (16 by default) times its volume when over 1, and
  * the server sends it to the players within 16 times its volume. Neither holds for a stereo file: OpenAL pans and fades
  * mono sources only, so a stereo sound plays at full volume wherever its client starts it. The pods' engine loops
- * shipped stereo and every client in tracking range heard them as if seated (#1946); so every file of ours that a sound
- * heard at a place plays must be mono.
+ * shipped stereo and every client in tracking range heard them as if seated (#1946).
+ *
+ * <p>So every sound counts as heard at a place, and every file of ours it plays must be mono, unless {@link #AT_EARS}
+ * lists it with the code or data that plays it at the listener's own ears. A wrong guess has to be written down there.
  */
 public class SoundRangeTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(SoundRangeTest.class);
@@ -54,153 +57,87 @@ public class SoundRangeTest {
     /** Ticks for the mocks to read the packets sent (they read on their own tick, a tick behind). */
     private static final int READ_TICKS = 5;
 
-    /** How a sound reaches a player. */
-    private enum Heard {
-        /** At a place in the world: it falls silent with distance. */
-        AT_PLACE,
-        /** By one player only, at their own ears (a screen, an alarm, a drone bed); no one else is sent it. */
-        TO_ONE,
-        /** Nothing plays it, neither the mod's code nor its data; the slot is kept for the private audio pack's map. */
-        NOT_PLAYED
-    }
-
     /**
-     * One sound's entry: how it is heard, the greatest volume any call plays it at, whether the server sends it (so its
-     * send range also bounds it) and, for a sound heard by one player, who and when.
+     * The sounds heard at the listener's own ears, never at a place, each with what plays it: only these may ship a
+     * stereo file. A sound nothing plays is here too, named as such, when its file is stereo.
      */
-    private record How(Heard heard, float volume, boolean sent, String who) {
-        static How sent(float volume) {
-            return new How(Heard.AT_PLACE, volume, true, "");
-        }
-
-        /** Started at the place by the client itself (a loop, the ambience), or sent to a server-picked audience. */
-        static How placed(float volume) {
-            return new How(Heard.AT_PLACE, volume, false, "");
-        }
-
-        static How toOne(String who) {
-            return new How(Heard.TO_ONE, 1f, false, who);
-        }
-
-        static How notPlayed() {
-            return new How(Heard.NOT_PLAYED, 1f, false, "");
-        }
-    }
-
-    /** Every sound, by how it is heard: read from the code that plays it. A new sound fails until it has a line. */
-    private static final Map<DeepSound, How> HOW = new EnumMap<>(DeepSound.class);
+    private static final Map<DeepSound, String> AT_EARS = new EnumMap<>(DeepSound.class);
+    /**
+     * The sounds some call plays louder than volume 1, at the loudest such volume. Copies of the play sites' constants:
+     * a louder call raises the range, so a change there must change this line.
+     */
+    private static final Map<DeepSound, Float> LOUDER = new EnumMap<>(DeepSound.class);
+    /**
+     * The place sounds the server does not send through vanilla's broadcast: a client starts them at the place itself,
+     * or a phonograph sends them to its own audience. No send range bounds them, only their attenuation.
+     */
+    private static final Set<DeepSound> NOT_BROADCAST = EnumSet.noneOf(DeepSound.class);
 
     static {
-        for (DeepSound loop : List.of(
+        for (DeepSound sound :
+                List.of(DeepSound.UI_TYPEWRITER, DeepSound.TRANSMISSION_INCOMING, DeepSound.TRANSMISSION_MENACE)) {
+            AT_EARS.put(sound, "TypewriterSound and TransmissionOverlay, SimpleSoundInstance.forUI");
+        }
+        for (DeepSound sound : List.of(DeepSound.UI_PURCHASE, DeepSound.UI_SALE, DeepSound.UI_ERROR)) {
+            AT_EARS.put(sound, "TerminalSounds, SoundPackets.playTo the player at the terminal, bound to them");
+        }
+        for (DeepSound sound : List.of(DeepSound.POD_SIGNAL_CRACKLE, DeepSound.POD_SIGNAL_LOST)) {
+            AT_EARS.put(sound, "SignalDecayCue, forUI in the cab");
+        }
+        for (DeepSound sound : List.of(DeepSound.FUEL_LOW, DeepSound.ALARM_FUEL_CRITICAL)) {
+            AT_EARS.put(sound, "LowFuelBeep, forUI in the cab");
+        }
+        AT_EARS.put(DeepSound.ALARM_HULL_CRITICAL, "HullAlarmCue, forUI in the cab");
+        AT_EARS.put(DeepSound.BREACH_RUMBLE, "BreachEffects, forUI to the crossing player");
+        AT_EARS.put(
+                DeepSound.CREATURE_ALARM_DRONE,
+                "DrifterAlarm, SoundPackets.playTo every player in a ringing band: a warning, meant to carry");
+        AT_EARS.put(DeepSound.CREATURE_RETAINED_DREAD, "DreadBed, Attenuation.NONE for the player a Retained holds");
+        AT_EARS.put(DeepSound.MUSIC_TERMINAL, "TerminalMusic, Attenuation.NONE while a terminal screen is open");
+        for (DeepSound sound : List.of(DeepSound.HYMN_COLONY, DeepSound.HYMN_LAYER_1, DeepSound.HYMN_LAYER_2)) {
+            AT_EARS.put(sound, "HymnMoments, SoundPackets.playTo the player who arrives, crosses or climbs out");
+        }
+        AT_EARS.put(
+                DeepSound.HYMN_CHAPTER,
+                "HymnMoments, SoundPackets.playTo every online member of the charter: meant to carry");
+        for (DeepSound sound : List.of(DeepSound.CONTINUITY_LAUGH, DeepSound.CONTINUITY_NEEDLE)) {
+            AT_EARS.put(sound, "ContinuityScreen, SequenceSound.atListener");
+        }
+        for (DeepSound sound : DeepSound.values()) {
+            if (sound.event().location().getPath().startsWith("ambient.")) {
+                AT_EARS.put(sound, "the biomes' ambient_sounds: vanilla's relative loop and additions");
+            }
+        }
+        for (DeepSound sound : List.of(DeepSound.MUSIC_LAYER_1, DeepSound.MUSIC_LAYER_2)) {
+            AT_EARS.put(sound, "the biomes' background_music: vanilla's music manager");
+        }
+        for (DeepSound sound :
+                List.of(DeepSound.DRILL_DIG, DeepSound.UI_HOVER, DeepSound.UI_SELECT, DeepSound.UI_REFUSED)) {
+            AT_EARS.put(sound, "played nowhere: the slot is kept for the private audio pack's map");
+        }
+
+        LOUDER.put(DeepSound.CREATURE_DRIFTER_HISS, 1.6f); // Drifter.HISS_VOLUME_DRAWN
+        LOUDER.put(DeepSound.CREATURE_DRIFTER_BURST, 1.5f); // Drifter's burst
+        LOUDER.put(DeepSound.SCANNER_PING, 2f); // PodSonar.PING_VOLUME: a sonar carries
+        LOUDER.put(DeepSound.FIND_SET_COMPLETE, 2f); // FindSets: the pit bell of a whole set rings across the colony
+
+        // PodLoops: placed at every other client's pod; the pilot hears it in the cab, with no position.
+        NOT_BROADCAST.addAll(List.of(
                 DeepSound.POD_ENGINE_IDLE,
                 DeepSound.POD_ENGINE_DRIVE,
                 DeepSound.POD_ENGINE_DRILL_SIDE,
                 DeepSound.POD_ENGINE_DRILL_DOWN,
-                DeepSound.POD_ROTOR)) {
-            // PodLoops: placed at every other client's pod; the pilot hears it in the cab, with no position.
-            HOW.put(loop, How.placed(1f));
-        }
-        for (DeepSound sound : List.of(
-                DeepSound.POD_CRASH,
-                DeepSound.POD_EXPLOSION,
-                DeepSound.POD_HULL_BURNING,
-                DeepSound.POD_LINING_PLACE,
-                DeepSound.POD_GLAZE_BURN,
-                DeepSound.POD_COOLANT_QUENCH,
-                DeepSound.POD_SEEP_HISS,
-                DeepSound.CREATURE_APPROACH,
-                DeepSound.CREATURE_HURT,
-                DeepSound.CREATURE_DEATH,
-                DeepSound.CREATURE_TALLY_CLICK,
-                DeepSound.CREATURE_TALLY_CLAMP,
-                DeepSound.CREATURE_TALLY_BREAK,
-                DeepSound.CREATURE_TALLY_TAKE,
-                DeepSound.DRILL_BLOCKED,
-                DeepSound.DRILL_DYNAMITE,
-                DeepSound.DRILL_PLASTIC,
-                DeepSound.CARGO_JETTISON,
-                DeepSound.CARGO_FULL,
-                DeepSound.FUEL_REFUEL,
-                DeepSound.REPAIR_NANOBOTS,
-                DeepSound.CAVE_IN_COLLAPSE,
-                DeepSound.TERMINAL_POWER_ON,
-                DeepSound.TERMINAL_ONLINE,
-                DeepSound.TERMINAL_TELEPORT,
-                DeepSound.CONTINUITY_LAMP_OUT,
-                DeepSound.FIND_SET_PLACE)) {
-            HOW.put(sound, How.sent(1f));
-        }
-        HOW.put(DeepSound.CREATURE_DRIFTER_HISS, How.sent(1.6f));
-        HOW.put(DeepSound.CREATURE_DRIFTER_BURST, How.sent(1.5f));
-        // PodSonar's ping: a sonar carries, to 32 blocks.
-        HOW.put(DeepSound.SCANNER_PING, How.sent(2f));
-        // FindSets: the pit bell of a whole set rings across the colony, to 32 blocks.
-        HOW.put(DeepSound.FIND_SET_COMPLETE, How.sent(2f));
-        // AmbienceTicker and the phonographs: placed by the client, or sent to the players in the phonograph's range.
+                DeepSound.POD_ROTOR));
+        // AmbienceTicker and the phonographs.
         for (DeepSound sound : DeepSound.values()) {
             String path = sound.event().location().getPath();
             if (path.startsWith("ambience.") || path.startsWith("phonograph.") || path.startsWith("song.")) {
-                HOW.put(sound, How.placed(1f));
+                NOT_BROADCAST.add(sound);
             }
-        }
-        for (DeepSound sound :
-                List.of(DeepSound.UI_TYPEWRITER, DeepSound.TRANSMISSION_INCOMING, DeepSound.TRANSMISSION_MENACE)) {
-            HOW.put(sound, How.toOne("the reader of a terminal or transmission, on their screen"));
-        }
-        for (DeepSound sound : List.of(DeepSound.UI_PURCHASE, DeepSound.UI_SALE, DeepSound.UI_ERROR)) {
-            HOW.put(sound, How.toOne("the player at the terminal, sent to them alone"));
-        }
-        for (DeepSound sound : List.of(
-                DeepSound.POD_SIGNAL_CRACKLE,
-                DeepSound.POD_SIGNAL_LOST,
-                DeepSound.FUEL_LOW,
-                DeepSound.ALARM_FUEL_CRITICAL,
-                DeepSound.ALARM_HULL_CRITICAL,
-                DeepSound.BREACH_RUMBLE)) {
-            HOW.put(sound, How.toOne("the pod's own crew, in the cab"));
-        }
-        HOW.put(
-                DeepSound.CREATURE_ALARM_DRONE,
-                How.toOne("every player inside a ringing Drifter alarm's band: a warning, meant to carry"));
-        HOW.put(DeepSound.CREATURE_RETAINED_DREAD, How.toOne("a player near a Retained, as a bed under everything"));
-        HOW.put(DeepSound.MUSIC_TERMINAL, How.toOne("the player with a terminal screen open"));
-        for (DeepSound sound : List.of(DeepSound.HYMN_COLONY, DeepSound.HYMN_LAYER_1, DeepSound.HYMN_LAYER_2)) {
-            HOW.put(sound, How.toOne("the player who arrives, crosses or climbs out"));
-        }
-        HOW.put(
-                DeepSound.HYMN_CHAPTER,
-                How.toOne("every online member of the charter that finished a chapter: meant to carry"));
-        for (DeepSound sound : List.of(DeepSound.CONTINUITY_LAUGH, DeepSound.CONTINUITY_NEEDLE)) {
-            HOW.put(sound, How.toOne("the player watching the Continuity Event's screen"));
-        }
-        for (DeepSound sound : DeepSound.values()) {
-            if (sound.event().location().getPath().startsWith("ambient.")) {
-                HOW.put(sound, How.toOne("the player standing in the biome (its ambient loop and additions)"));
-            }
-        }
-        for (DeepSound sound : List.of(
-                DeepSound.POD_TRANSFORM_LAND,
-                DeepSound.POD_TRANSFORM_LAUNCH,
-                DeepSound.DRILL_DIG,
-                DeepSound.DRILL_LAVA,
-                DeepSound.CARGO_COLLECT,
-                DeepSound.BREACH_CROSS,
-                DeepSound.SCANNER_SWEEP,
-                DeepSound.UI_HOVER,
-                DeepSound.UI_SELECT,
-                DeepSound.UI_CONFIRM,
-                DeepSound.UI_REFUSED,
-                DeepSound.MOTHERSHIP_ARRIVE,
-                DeepSound.MOTHERSHIP_IDLE,
-                DeepSound.MOTHERSHIP_LEAVE)) {
-            HOW.put(sound, How.notPlayed());
-        }
-        for (DeepSound sound : List.of(DeepSound.MUSIC_LAYER_1, DeepSound.MUSIC_LAYER_2)) {
-            HOW.put(sound, How.toOne("the player in the layer, as its biomes' background music"));
         }
     }
 
-    /** The pod and colony sounds the server sends from a place: each is played at a pod in the far-player test. */
+    /** The pod and colony sounds: each the server sends is played at a pod in the far-player test. */
     private static final Set<String> POD_AND_COLONY =
             Set.of("pod.", "drill.", "cargo.", "fuel.", "repair.", "scanner.", "terminal.", "find_set.");
 
@@ -209,23 +146,16 @@ public class SoundRangeTest {
     }
 
     @GameTest
-    public void everySoundIsListedAndOneHeardAtAPlaceIsMonoAndFallsSilentWithinAHundredBlocks(GameTestHelper helper)
+    public void aSoundIsMonoAndFallsSilentWithinAHundredBlocksUnlessListedAsHeardAtTheEars(GameTestHelper helper)
             throws IOException {
         JsonObject slots = soundsJson(helper);
         List<String> table = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         for (DeepSound sound : DeepSound.values()) {
-            How how = HOW.get(sound);
             String path = id(sound).getPath();
-            if (how == null) {
-                problems.add(path + " has no line in SoundRangeTest.HOW: say how it is heard");
-                continue;
-            }
-            if (how.heard() != Heard.AT_PLACE) {
-                table.add(path + ": "
-                        + (how.heard() == Heard.TO_ONE
-                                ? "at the listener's own ears, sent to: " + how.who()
-                                : "not played"));
+            String ears = AT_EARS.get(sound);
+            if (ears != null) {
+                table.add(path + ": at the listener's own ears: " + ears);
                 continue;
             }
             float worst = 0;
@@ -246,13 +176,14 @@ public class SoundRangeTest {
                 String file = "/assets/deepcharter/sounds/" + name.substring(DeepCharter.MOD_ID.length() + 1) + ".ogg";
                 int channels = oggChannels(helper, file);
                 if (channels != 1) {
-                    problems.add(path + " is heard at a place but " + file + " has " + channels
-                            + " channels: OpenAL fades mono sources only, so it plays at full volume at any distance");
+                    problems.add(path + " plays " + file + " with " + channels + " channels: OpenAL fades mono sources"
+                            + " only, so it plays at full volume at any distance; make it mono, or list it in AT_EARS"
+                            + " with what plays it at the listener's ears");
                 }
             }
-            float loudness = Math.max(how.volume(), 1f);
+            float loudness = Math.max(LOUDER.getOrDefault(sound, 1f), 1f);
             float range = worst * loudness;
-            if (how.sent()) {
+            if (!NOT_BROADCAST.contains(sound)) {
                 range = Math.min(range, DEFAULT_RANGE * loudness);
             }
             if (range >= FAR) {
@@ -288,20 +219,16 @@ public class SoundRangeTest {
                     ParticleTypes.POOF,
                     1);
             played.add(id(DeepSound.POD_CRASH));
-            for (Map.Entry<DeepSound, How> entry : HOW.entrySet()) {
-                String path = id(entry.getKey()).getPath();
-                if (entry.getValue().sent()
-                        && entry.getKey() != DeepSound.POD_CRASH
+            for (DeepSound sound : DeepSound.values()) {
+                String path = id(sound).getPath();
+                if (!AT_EARS.containsKey(sound)
+                        && !NOT_BROADCAST.contains(sound)
+                        && sound != DeepSound.POD_CRASH
                         && POD_AND_COLONY.stream().anyMatch(path::startsWith)) {
                     helper.getLevel()
                             .playSound(
-                                    null,
-                                    pod,
-                                    entry.getKey().event(),
-                                    SoundSource.NEUTRAL,
-                                    entry.getValue().volume(),
-                                    1f);
-                    played.add(id(entry.getKey()));
+                                    null, pod, sound.event(), SoundSource.NEUTRAL, LOUDER.getOrDefault(sound, 1f), 1f);
+                    played.add(id(sound));
                 }
             }
         });

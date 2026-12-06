@@ -152,8 +152,8 @@
     "pcm_sha256": "0fb4831bea5f2633b2c30b4d0ed8a07cdc2f1b024ac975340a00c1af0eb8e36f"
   },
   "terminal/hum_loop": {
-    "ogg_sha256": "8125296887947cca2a166a732995d27c259506a04d3ef0fd4bf97febf708634c",
-    "pcm_sha256": "4f8cb5de201beaa6aa7af905ebabd1a48867efbe9a8d2de9bcbf7379e1ca26f0"
+    "ogg_sha256": "d0f96a28d0b20ec393b378376a90eea81c0693f9b0d61f08562536095c29da2c",
+    "pcm_sha256": "bfb4d524803b3219a103f5cfc11ed787a1b1a04869fe326e218470a9f3fcab4a"
   },
   "terminal/online": {
     "ogg_sha256": "5d46f439cb1c2a3d04f0384d752fca2fcb3eb3ff5135b1b3327faa8eed6c82cc",

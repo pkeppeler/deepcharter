@@ -389,7 +389,7 @@ def terminal_hum():
 
     def voice(count, side):
         rng = random.Random(2516 + side)
-        hum = dsp.plus(*[dsp.scale(cycles(count, length, 8 * 55 * h, 0.4 * h * side), 1 / h**2) for h in (1, 2, 3, 4)])
+        hum = dsp.plus(*[dsp.scale(cycles(count, length, 8 * 55 * h, 0.4 * h * side), 1 / h) for h in (1, 2, 3, 4, 5, 6)])
         swell = [0.85 + 0.15 * v for v in cycles(count, length, 1, 1.0 + side)]
         room = dsp.filt(dsp.filt(dsp.noise(rng, count), "lp", 300, 0.7), "lp", 300, 0.7)
         return dsp.filt(dsp.plus(dsp.times(hum, swell), dsp.scale(room, 0.8)), "lp", 900, 0.7)

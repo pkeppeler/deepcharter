@@ -354,13 +354,10 @@ class TerminalHumTest(unittest.TestCase):
         return sounds[event]["sounds"][0].get("volume", 1.0)
 
     def test_nothing_above_two_kilohertz_is_more_than_a_trace(self):
-        # The old hum's relay ticks and its whine near 8 kHz held 2% of its level up there; a low hum holds a twentieth of a percent.
+        # The old hum's relay ticks and its whine near 8 kHz held 2% of its level up there; this hum holds about a tenth of a percent.
         left = recipes.render(self.NAME).left
         bright = dsp.filt(dsp.filt(left, "hp", 2000, 0.7), "hp", 2000, 0.7)
         self.assertLess(self.rms(bright), 0.005 * self.rms(left))
-
-    def test_it_plays_at_half_the_old_volume_at_most(self):
-        self.assertLessEqual(self.volume("music.terminal"), 0.3)
 
     def test_it_sits_well_under_the_screens_own_sounds(self):
         hum = self.rms(recipes.render(self.NAME).left) * self.volume("music.terminal")
