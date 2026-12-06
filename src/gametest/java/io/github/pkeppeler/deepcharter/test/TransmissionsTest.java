@@ -412,15 +412,19 @@ public class TransmissionsTest {
                     director.player().getUUID(),
                     second.player().getUUID(),
                     third.player().getUUID());
-            // The two crew members are offline when it fires. They keep the player objects they logged in with, which a
-            // login passes in.
+            // All three are sent the first while online, so each has a place: a member with none was approved while
+            // offline, and their login hears only the latest (#1954). A charter made directly skips the join that
+            // would give the crew their place.
+            Transmissions.fire(server, charter, id("t01"));
+            // The two crew members are offline when the next fires. They keep the player objects they logged in with,
+            // which a login passes in.
             second.leave();
             third.leave();
 
             Transmissions.fire(server, charter, id("t17"));
-            if (!deliveredTo(director).equals(ids("t17"))
-                    || !deliveredTo(second).isEmpty()
-                    || !deliveredTo(third).isEmpty()) {
+            if (!deliveredTo(director).equals(ids("t01", "t17"))
+                    || !deliveredTo(second).equals(ids("t01"))
+                    || !deliveredTo(third).equals(ids("t01"))) {
                 throw helper.assertionException(
                         "only the online member is sent it at once: %s, %s, %s",
                         deliveredTo(director), deliveredTo(second), deliveredTo(third));
@@ -428,7 +432,8 @@ public class TransmissionsTest {
 
             Transmissions.deliverOnLogin(server, second.player());
             Transmissions.deliverOnLogin(server, second.player());
-            if (!deliveredTo(second).equals(ids("t17")) || !deliveredTo(third).isEmpty()) {
+            if (!deliveredTo(second).equals(ids("t01", "t17"))
+                    || !deliveredTo(third).equals(ids("t01"))) {
                 throw helper.assertionException(
                         "the second member's login sends it once, and only to them: %s, %s",
                         deliveredTo(second), deliveredTo(third));
@@ -436,9 +441,9 @@ public class TransmissionsTest {
             Transmissions.fire(server, charter, id("t18"));
             Transmissions.deliverOnLogin(server, third.player());
             Transmissions.deliverOnLogin(server, second.player());
-            if (!deliveredTo(third).equals(ids("t17", "t18"))
-                    || !deliveredTo(second).equals(ids("t17", "t18"))
-                    || !deliveredTo(director).equals(ids("t17", "t18"))) {
+            if (!deliveredTo(third).equals(ids("t01", "t17", "t18"))
+                    || !deliveredTo(second).equals(ids("t01", "t17", "t18"))
+                    || !deliveredTo(director).equals(ids("t01", "t17", "t18"))) {
                 throw helper.assertionException(
                         "each member has been sent each once, in order: %s, %s, %s",
                         deliveredTo(director), deliveredTo(second), deliveredTo(third));
@@ -447,44 +452,126 @@ public class TransmissionsTest {
         helper.succeed();
     }
 
-    /** A member who joins later starts at the beginning and is sent the charter's story so far. Leaving forgets how far they were. */
+    /**
+     * #1954: a member who joins a charter with five transmissions on record has all five filed in their comms log and
+     * is sent only the latest to play, carrying the four filed before it, so its panel says so. The bonuses stay paid
+     * once. Leaving forgets their place; after two more fire, a return files all seven and plays the latest. The mock
+     * reads what it was sent on its own tick, so the payloads are checked after it.
+     */
     @GameTest
-    public void aMemberWhoJoinsLaterIsSentTheStorySoFar(GameTestHelper helper) {
+    public void aMemberWhoJoinsLaterHasTheStoryFiledAndHearsOnlyTheLatest(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        withFreshWorldData(helper, data -> {
-            UUID director = UUID.randomUUID();
-            CharterId charter = directCharter(helper, director);
-            Transmissions.fire(server, charter, id("t17"));
-            Transmissions.fire(server, charter, id("t18"));
+        MockPlayer crew = joinListening(helper, "tx-join");
+        helper.startSequence()
+                .thenExecute(() -> withFreshWorldData(helper, data -> {
+                    UUID director = UUID.randomUUID();
+                    CharterId charter = directCharter(helper, director);
+                    List<Identifier> story = ids("t02", "t09", "t17", "t18", "t03");
+                    story.forEach(fired -> Transmissions.fire(server, charter, fired));
+                    long paid = account(helper, charter);
 
-            MockPlayer crew = MockPlayers.join(helper, "tx-join");
-            UUID crewId = crew.player().getUUID();
-            expectDone(helper, Charters.apply(server, crewId, charter), "applying");
-            expectDone(helper, Charters.approve(server, director, crewId), "approving");
-            if (!deliveredTo(crew).equals(ids("t17", "t18"))) {
-                throw helper.assertionException(
-                        "joining sends the story so far, in order, once each: %s", deliveredTo(crew));
-            }
-            expectLog(helper, server, crew, ids("t17", "t18"), "a member who joins later reads the charter's log");
-            if (Objects.requireNonNull(
-                            data.progress(charter).cursors().get(crewId),
-                            "data.progress(charter).cursors().get(crewId) is absent")
-                    != 2) {
-                throw helper.assertionException("the member has been sent both: %s", data.progress(charter));
-            }
+                    UUID crewId = crew.player().getUUID();
+                    expectDone(helper, Charters.apply(server, crewId, charter), "applying");
+                    expectDone(helper, Charters.approve(server, director, crewId), "approving");
+                    expectDelivered(helper, crew, ids("t03"), "joining delivers only the latest");
+                    expectLog(helper, server, crew, story, "a member who joins later reads the charter's whole log");
+                    if (account(helper, charter) != paid) {
+                        throw helper.assertionException(
+                                "joining pays no bonus again: the account was %s and is %s",
+                                paid, account(helper, charter));
+                    }
 
-            expectDone(helper, Charters.leave(server, crewId), "leaving");
-            if (data.progress(charter).cursors().containsKey(crewId)) {
-                throw helper.assertionException("leaving should forget the member's place: %s", data.progress(charter));
-            }
-            expectDone(helper, Charters.apply(server, crewId, charter), "applying again");
-            expectDone(helper, Charters.approve(server, director, crewId), "approving again");
-            if (!deliveredTo(crew).equals(ids("t17", "t18", "t17", "t18"))) {
-                throw helper.assertionException(
-                        "a member who returns is sent the story again from the start: %s", deliveredTo(crew));
-            }
-        });
-        helper.succeed();
+                    expectDone(helper, Charters.leave(server, crewId), "leaving");
+                    if (data.progress(charter).cursors().containsKey(crewId)) {
+                        throw helper.assertionException(
+                                "leaving should forget the member's place: %s", data.progress(charter));
+                    }
+                    Transmissions.fire(server, charter, id("t04"));
+                    Transmissions.fire(server, charter, id("t05"));
+                    expectDone(helper, Charters.apply(server, crewId, charter), "applying again");
+                    expectDone(helper, Charters.approve(server, director, crewId), "approving again");
+                    expectDelivered(helper, crew, ids("t03", "t05"), "a member who returns hears only the latest");
+                    expectLog(
+                            helper,
+                            server,
+                            crew,
+                            ids("t02", "t09", "t17", "t18", "t03", "t04", "t05"),
+                            "a member who returns reads the whole log, the two fired while away included");
+                }))
+                .thenIdle(2)
+                .thenExecute(() -> expectSent(
+                        helper,
+                        crew,
+                        List.of(sent("t03", 4), sent("t05", 6)),
+                        "each join sends only the latest, with how many were filed before it"))
+                .thenSucceed();
+    }
+
+    /**
+     * #1954: one transmission on record plays as it is, with nothing filed. A member approved while offline is given no
+     * place, and their next login files the story and sends only the latest, with the count, as a join online does.
+     */
+    @GameTest
+    public void aSingleTransmissionPlaysAndAnOfflineJoinerHearsOnlyTheLatestOnLogin(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        MockPlayer single = joinListening(helper, "tx-join-one");
+        UUID awayId = UUID.randomUUID();
+        helper.startSequence()
+                .thenExecute(() -> withFreshWorldData(helper, data -> {
+                    UUID director = UUID.randomUUID();
+                    CharterId charter = directCharter(helper, director);
+                    Transmissions.fire(server, charter, id("t17"));
+
+                    UUID singleId = single.player().getUUID();
+                    expectDone(helper, Charters.apply(server, singleId, charter), "applying");
+                    expectDone(helper, Charters.approve(server, director, singleId), "approving");
+                    expectDelivered(helper, single, ids("t17"), "one transmission on record plays");
+
+                    Transmissions.fire(server, charter, id("t18"));
+                    Transmissions.fire(server, charter, id("t02"));
+                    expectDone(helper, Charters.apply(server, awayId, charter), "applying while offline");
+                    expectDone(helper, Charters.approve(server, director, awayId), "approving while offline");
+                    if (data.progress(charter).cursors().containsKey(awayId)) {
+                        throw helper.assertionException(
+                                "a member approved while offline has no place yet: %s", data.progress(charter));
+                    }
+                    // Back as a player who comes back to the server: the join runs the real login hook. The mock
+                    // announces no channel before it, so the payload and its count are not seen here; the count is
+                    // fileThenSend's, which the online join above checks.
+                    MockPlayer back = MockPlayers.join(helper, "tx-join-away", awayId);
+                    expectDelivered(helper, back, ids("t02"), "an offline joiner's login delivers only the latest");
+                    expectLog(helper, server, back, ids("t17", "t18", "t02"), "an offline joiner reads the whole log");
+                }))
+                .thenIdle(2)
+                .thenExecute(() -> expectSent(
+                        helper,
+                        single,
+                        List.of(sent("t17", 0), sent("t18", 0), sent("t02", 0)),
+                        "one on record plays with nothing filed, and later ones play as they fire"))
+                .thenSucceed();
+    }
+
+    /** A transmission as a member is sent it: its id and how many were filed before it. */
+    private record Sent(Identifier transmission, int filed) {}
+
+    private static Sent sent(String name, int filed) {
+        return new Sent(id(name), filed);
+    }
+
+    private static void expectDelivered(
+            GameTestHelper helper, MockPlayer member, List<Identifier> expected, String what) {
+        if (!deliveredTo(member).equals(expected)) {
+            throw helper.assertionException("%s: expected %s, delivered %s", what, expected, deliveredTo(member));
+        }
+    }
+
+    private static void expectSent(GameTestHelper helper, MockPlayer member, List<Sent> expected, String what) {
+        List<Sent> sent = member.payloadsOf(TransmissionPayload.class).stream()
+                .map(payload -> new Sent(payload.transmission(), payload.filed()))
+                .toList();
+        if (!sent.equals(expected)) {
+            throw helper.assertionException("%s: expected %s sent, was sent %s", what, expected, sent);
+        }
     }
 
     @GameTest

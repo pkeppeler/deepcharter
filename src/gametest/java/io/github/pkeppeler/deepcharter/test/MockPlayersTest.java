@@ -369,6 +369,9 @@ public class MockPlayersTest {
                 MockPlayers.join(level.getServer(), "retention-respawn", level, spawn, respawn::isDone);
         ServerPlayer dead = respawnMock.player();
         dead.setGameMode(GameType.SURVIVAL);
+        // The join handed it the starting rations; emptied first, the death drops nothing that would lie in a
+        // neighbouring test's area (#1980).
+        dead.getInventory().clearContent();
         dead.kill(level);
         dead.connection.handleClientCommand(
                 new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
