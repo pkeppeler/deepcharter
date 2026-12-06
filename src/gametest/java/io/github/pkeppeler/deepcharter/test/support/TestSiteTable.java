@@ -644,6 +644,9 @@ final class TestSiteTable {
         claim("TransmissionsTest", 1, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28368, 28447, 28368, 28447);
         claim("TransmissionsTest", 2, 28576, 28639, 28576, 28639);
+        // One Mole-wide bore a case, with its stone walls and their shell; the last rises into the surface band.
+        row("TugShaftDescentTest", 1, 11268, 11273, 32, 8, 11268, 11273);
+        claim("TugShaftDescentTest", 0, 11428, 11433, 11268, 11273);
 
         String spawn =
                 "stages inside the spawn square, which every test world shares (the colony, the content surveys)";
