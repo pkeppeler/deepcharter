@@ -18,6 +18,7 @@ creature.deepcharter.drifter_foot
 creature.deepcharter.drifter_pod
 creature.deepcharter.foot_approach
 creature.deepcharter.foot_dead
+creature.deepcharter.tower_release
 creature.deepcharter.foot_grab
 creature.deepcharter.grab
 creature.deepcharter.spores
@@ -178,6 +179,11 @@ message.deepcharter.outpost.occupied  Prospector_Jones
 message.deepcharter.outpost.occupied_items  Prospector_Jones
 message.deepcharter.outpost.overlaps
 message.deepcharter.outpost.unreadable
+message.deepcharter.light_tower.dark
+message.deepcharter.light_tower.full  5.5 | 6.0
+message.deepcharter.light_tower.low  1
+message.deepcharter.light_tower.out
+message.deepcharter.light_tower.status  30 | 6.0 | 6.0
 
 # Part fitting
 message.deepcharter.upgrade.fitting.fitted  @item.deepcharter.part_locator | 6

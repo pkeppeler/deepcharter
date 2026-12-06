@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,6 +57,8 @@ public final class HandbookScreen extends Screen {
     private static final String LAVA_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.3";
     /** The page on the hull's defences, which quotes the cells a coolant canister quenches. */
     private static final String COOLANT_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.4";
+    /** The light tower's page (#1614), which quotes its radius and how long a full tank burns. */
+    private static final String TOWER_PAGE = "deepcharter.handbook.chapter.deepcharter.staying_safe.text.9";
 
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
@@ -281,7 +284,8 @@ public final class HandbookScreen extends Screen {
     /**
      * Page {@code part} of the text of a chapter, with the tuned numbers and keys it quotes: the rescue tug's page
      * gives the tug's price (#1627), so a retune cannot leave the page behind, the lava loop's page the lining key
-     * as bound, and the hull's defences page the cells a coolant canister quenches (#1888).
+     * as bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page
+     * its burn and radius (#1614).
      */
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
@@ -293,6 +297,10 @@ public final class HandbookScreen extends Screen {
         }
         if (key.equals(COOLANT_PAGE)) {
             return Component.translatable(key, PodCoolantTuning.DEFAULT.quenchesPerCanister());
+        }
+        if (key.equals(TOWER_PAGE)) {
+            LightTowerTuning tower = LightTowerTuning.DEFAULT;
+            return Component.translatable(key, tower.minutesOf(tower.tankLitres()), tower.radius());
         }
         return Component.translatable(key);
     }

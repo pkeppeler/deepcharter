@@ -369,6 +369,7 @@
   "deepcharter.spec.item.ironium": "Refined ironium. The Company's everyday ore.",
   "deepcharter.spec.item.ironium_ore": "Ironium, as found. Plentiful, honest work.",
   "deepcharter.spec.item.lattice_girder": "A lattice girder for Company frames. Light and strong.",
+  "deepcharter.spec.item.light_tower": "Burns pod fuel to light 24 m round it. Keep it fed.",
   "deepcharter.spec.item.lights_unit": "Crafted unit. Use it on your pod to fit tier 1 lights.",
   "deepcharter.spec.item.liner_unit": "Crafted unit. Use it on your pod to fit a tier 1 liner.",
   "deepcharter.spec.item.locator_unit": "Crafted unit. Use it on your pod to fit a tier 1 wreck locator.",
@@ -527,5 +528,6 @@
   "key.deepcharter.handbook": "Open the Employee Handbook",
   "deepcharter.spec.item.part_listener": "A passive listener part: the navigator hears fast movers. No ping.",
   "deepcharter.spec.value.listener": "HEARS %s M",
-  "deepcharter.handbook.chapter.deepcharter.staying_safe.text.8": "Deeper down, some things hunt by sound. A ping shows the navigator what is near, but everything that listens hears it too. A passive listener, sold at the upgrade terminal for a pod with a navigator's seat, hears what moves fast near the pod and makes no sound of its own: the navigator's scope marks each one. A Drifter, which a ping takes for empty cave, is heard as it drifts in. Stop drilling, and it may drift past."
+  "deepcharter.handbook.chapter.deepcharter.staying_safe.text.8": "Deeper down, some things hunt by sound. A ping shows the navigator what is near, but everything that listens hears it too. A passive listener, sold at the upgrade terminal for a pod with a navigator's seat, hears what moves fast near the pod and makes no sound of its own: the navigator's scope marks each one. A Drifter, which a ping takes for empty cave, is heard as it drifts in. Stop drilling, and it may drift past.",
+  "deepcharter.handbook.chapter.deepcharter.staying_safe.text.9": "A light tower holds the dark back for as long as you feed it. Craft one from Einsteinium (Prospector's Run, at the floor of layer 2), Cobaltium (Shift Change), Platinium (the Deep Claim), a lights unit and a fuel valve, and stand it where your crew works: a camp, a hall, a wreck you mean to tow. Use coal, charcoal or biofuel on it to fill its tank. A full tank burns %s minutes, and an empty hand on it tells you what is left. It lights %s m round its lamp, and the Retained and the Tallies will not enter that light or keep hold of anything in it. It does nothing for what comes to noise. Let it run dry and the dark comes back."
 }

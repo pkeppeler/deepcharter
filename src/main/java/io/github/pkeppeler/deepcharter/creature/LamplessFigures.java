@@ -30,6 +30,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Puts a {@link LamplessFigure} on the rail site of Prospector's Run that a player is near, when the site has none: at most
@@ -245,7 +246,7 @@ public final class LamplessFigures {
     /**
      * Whether a figure may appear of itself with its feet at {@code pos}: in the band of layer 1 or 2, in the dark (under the light at which a
      * place counts as lit, by block light only: the server keeps sky light 15 in an open shaft), and on a solid floor with room to stand. Never
-     * the surface band, and never a lit space.
+     * the surface band, never a lit space, and never in a light tower's light.
      */
     public static boolean canAppearAt(ServerLevel level, BlockPos pos) {
         CreatureTuning tuning = CreatureTuning.DEFAULT;
@@ -253,7 +254,8 @@ public final class LamplessFigures {
                         .filter(band -> NATURAL_LAYERS.contains(band.layer()))
                         .isEmpty()
                 || !level.isPositionEntityTicking(pos)
-                || level.getBrightness(LightLayer.BLOCK, pos) >= tuning.litBlockLight()) {
+                || level.getBrightness(LightLayer.BLOCK, pos) >= tuning.litBlockLight()
+                || DrawSources.inTowerLight(level, Vec3.atBottomCenterOf(pos))) {
             return false;
         }
         BlockPos floor = pos.below();
@@ -286,6 +288,7 @@ public final class LamplessFigures {
                     && level.getBlockState(pos).is(BlockTags.RAILS)
                     && level.getBlockState(pos.above()).isAir()
                     && level.getBrightness(LightLayer.BLOCK, pos) < tuning.litBlockLight()
+                    && !DrawSources.inTowerLight(level, Vec3.atBottomCenterOf(pos))
                     && level.getNearestPlayer(
                                     pos.getX() + 0.5,
                                     pos.getY(),

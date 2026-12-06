@@ -2983,6 +2983,50 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Open questions.** Whether a decoy should wake the Retained's cousins (Tallies click toward noise); whether a thrown charge should break a creature's grip on a pod when it lands on the hull; a suit lamp that makes the flare optional on foot.
 
+## The light tower (#1614, A)
+
+**Problem.** A playtester asked for a hard-to-craft structure that lights a large region underground (#1614). Darkness is the dread (pillar 2, SPEC) and Moloch's things come to the dark (CREATURES section 2), so a light that ends the dark would end the dread. The user's decisions (2026-11-28): it lights a 24-block radius; it runs on a swappable battery of about 30 minutes or on fuel it burns (coal, charcoal, gas or the like), the PR picks; Moloch's things will not enter its light. The design keeps the light earned and kept: dear to craft, fixed in place, a small circle in caves that run for hundreds of blocks, and it goes dark when nobody feeds it.
+
+**What it is.** A two-high block, like a terminal: a concrete footing with a riveted fuel housing, a lattice mast and a caged lamp. It places where the lamp has room. The block entity is the footing's.
+
+- **Recipe (A).** Einsteinium over two Platinium beside a lights unit, over two Cobaltium beside a fuel valve: $5,900 of sale ore at the colony price, plus the two crafted parts. Einsteinium is the layer 2 floor ore, so the tower is a layer 2 purchase in practice: late-ish, after the outpost kit (layer 1 ores and parts), before a Prospector restore ($2,500 and an Einsteinium). It stacks to 1.
+- **Fuel, not a battery (A).** It burns pod fuel by its litres (`pod_fuel/*.json`): a litre burns 5 minutes, so a coal (2 L) burns 10, a charcoal (1 L) 5, a biofuel (3 L) 15. The tank holds 6 L: a full tank is the user's 30 minutes. A battery would be a new item, a charger and a recipe for something the game already has: the pod's solid fuels, which a crew carries anyway. Fuel is fed by using it on the tower, one item a click, as a pod is refuelled; a full tank refuses the item, says so and keeps it.
+- **Readout.** An empty hand on it: `Light tower: 23 min of fuel left (4.6 / 6.0 L)`, or, dry, `Light tower dark: feed it coal, charcoal or biofuel`. The item's tooltip gives the radius, the burn a litre, the tank and the creature rule. Each number has its unit.
+- **Light.** One vanilla block light reaches 14 blocks, so a 24-block radius needs a field. The tower keeps a cubic lattice of points 7 apart round its lamp (171 points within 24) and sets an invisible glow block (block light 15, no shape, replaceable, no drop) in the air cell of each point's 7 x 7 x 7 cube nearest the point, within the radius. A cube of rock gets none. In open air the darkest cell is 3 + 3 + 3 steps from a glow: block light 6. Measured in a flat room (`LightTowerTest`): one pass sets 86 glows and the darkest open floor cell in the radius reads 7, judged against `BlockLightOracle`; the floor 39 blocks out (the radius and the spill) reads 0. Glows are real block light, so every rule that reads block light sees them with no special case: the natural spawn, the outpost's dark hall (`OutpostVisits.Survey.dark`), a person on foot.
+- **Moloch's things keep out (the user's rule).** While it burns, the sphere of 24 blocks round its lamp is the tower's light (`DrawSources.towerLighting`; a place at exactly 24 is inside, at 25 outside, both pinned by the test). The Retained and the Tallies read it each tick (`creature/TowerLight`): nothing in it draws them (a pod, a person on foot), none appears in it, and one that finds itself inside lets go of what it holds (the pilot or person is told: `It lets go and backs out of the tower's light`). The two creatures let go differently, so each keeps its own step: a Retained releases a hull or a person and forgets its target; a Tally unclamps from a hatch or pack and forgets its mark, and one already leaving keeps leaving and walks straight out, away from the lamp, to 3 blocks past the edge. One walking the dark turns at the edge. The radius is the rule, not the glows: a cell the light has not reached yet, or a pocket it cannot reach, is still inside.
+- **Upkeep and warning.** Warned once at a minute left (`The light tower gutters: 1 min of fuel left. Feed it pod fuel`, with the fuel-low sound), then told when it goes dark (`The light tower is out of fuel and has gone dark`). Both lines go to everyone within 64 blocks of the lamp (`tellBlocks`), not only those in its light, so a pilot working just past the edge learns the light went out. Dry, it puts its glows out, 8 a tick, except a glow another burning tower's light covers: overlapping lights leave no gap. It burns by game time: a tower whose chunk was unloaded burns the minutes it missed when it next ticks, so nobody's absence keeps a light burning for free, and a dry tower fed after an absence owes nothing out of the new fuel.
+
+**The ladder.** By hand: a torch in hand or a thrown flare (90 s, $12) keeps the Retained off one person or pod for a moment. A part: the pod's lights keep them off one pod for good. Placed: the tower keeps a 24-block circle clear for half an hour a tank, for the whole crew and anything in it, frees what is already held, and is the first light that does. It is the charter's: a camp at a find, the outpost hall, a wreck site through a tow. The old tools keep their niche, since the tower does not move.
+
+**Trade-offs.** It costs a layer 2 haul to make and fuel to run, ties the crew to its circle, and does nothing about the Sleeper's things, which come to noise (CREATURES: "light keeps Moloch's things away; quiet keeps the Sleeper's away"). A drilling pod inside the circle still draws Drifters. Its fuel is the pod's fuel, so a crew that feeds the tower carries less for the dive.
+
+| What | Number | Measured or modelled |
+|---|---|---|
+| A litre burns | 301 s (5 min; tuning 300) | measured over 200 ticks, `LightTowerTest` |
+| A full tank (6 L) | 30 min | the measured burn times the tank |
+| A coal / charcoal / biofuel | 10 / 5 / 15 min | modelled: the item's litres times the measured burn |
+| An hour lit | 12 L: 6 coal, 12 charcoal or 4 biofuel | modelled |
+| Glows in a flat room 12 high | 86 | measured |
+| Darkest open floor cell in the radius | block light 7 (6 at worst in open air) | measured; the worst case modelled |
+| A figure placed 10 blocks in walks out | 137 ticks | measured |
+
+**Server cost.** A burning tower looks at 2 lattice points a tick (each a scan of at most 343 cells) and sets at most 2 glows, so its light spreads over about 4 seconds and the light engine sees at most 2 new sources a tick; going dark it removes 8 a tick. `LightTowerTest.aTowerCostsTheTickLittle` times a whole pass in one call on the wall clock: 171 points setting 107 glows took 1.2 to 3.4 ms, and a pass holding them 0.4 to 0.7 ms, so the shipped 2 points a tick cost about 14 to 40 microseconds, under a thousandth of a tick (the test fails at 1 ms). It never loads a chunk: a point whose cells are not loaded waits for the next pass. A glow its tower could not take away (an unloaded chunk) puts itself out on a random tick when no burning tower's light holds it.
+
+**Knobs.** `LightTowerTuning`: `radius` (24), `latticeSpacing` (7), `glowLevel` (15), `surveyPointsPerTick` (2), `glowRemovalsPerTick` (8), `tankLitres` (6), `secondsPerLitre` (300), `lowWarningSeconds` (60), `tellBlocks` (64). The recipe; the litres a fuel gives (`pod_fuel/*.json`).
+
+**Decisions (A).**
+- Fuel only, no battery: it reuses the pod's fuels and needs no charger. A battery stays open if a playtest finds feeding fiddly.
+- The light is a sphere, not a flood from the lamp: it passes through rock, as the creature rule does, so a sealed pocket inside the radius is lit too. A flood fill would cost a pass over up to 58,000 cells.
+- A tower frees a pod or a person a Retained or a Tally holds, where a pod's lights and a flare do not: the user's rule is that they will not enter its light, and one holding a pod inside it would be in it.
+- The light is the tower's own, not the charter's: any crew can feed it, and its light keeps things off everyone.
+- No placement limit (the surface too, where nothing of Moloch's lives). The recipe is the limit.
+- Fed by a click on the block, so a seated pilot gets out to feed it, as at the outpost's pump and sell terminal. A tower stands still beside work done on foot or from a parked pod, and feeding from the seat at a distance would be a new control for one block.
+- The going-dark sound is the vanilla extinguish the thrown flare already uses: no `DeepSound` is a light going out (the nearest, the terminal's power-on and the fuel-low cue, are used for lighting and the warning). One issue can move both the flare and the tower to a sound of our own.
+- To an unattended outpost's survey, a burning tower counts like any lamp, and its tank does not limit that protection: the survey reads the hall's block light while it is loaded, and a lamp already keeps a hall lit for free with no end ("By hand: light", above). The tower matters to the survey only if lamps someday cost fuel.
+- Where the player first meets it: the handbook's Staying Safe page names the tower, its parts and where each ore is mined (Einsteinium at the floor of layer 2, Cobaltium in Shift Change, Platinium in the Deep Claim), and the recipe book shows it like any recipe. Its tooltip and readout hint say what to do with it.
+
+**Open questions.** Whether a tower should be noise the Sleeper's things hear. A bigger tank or a battery tier as an upgrade.
+
 ## Pod hazard cues (#854, A)
 
 **Problem.** A gas blast and a hard landing cost hull, and an overloaded pod's jump did nothing, each with no cue of its own. A player could not tell what had happened, or that the cargo was the reason the rotor would not lift.
