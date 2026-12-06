@@ -99,7 +99,7 @@ public class DigMetalTest {
         return EarlyRunModel.run(zone, PodStats.base(), shaft);
     }
 
-    /** Blocks of buried scrap a run bores, in expectation: its slabs' cells, the share a player really gets, the chance. */
+    /** Blocks of buried scrap a run bores, in expectation: its slabs' cells, the share a player gets, the chance. */
     private static double scrapBlocks(int index, Run run) {
         double chance = EarlyRunModel.placedChance(layerOneZones().get(index), BuriedScrap.ID.toString());
         return run.slabs() * Chassis.MOLE.slabCells() * EarlyRunModel.YIELD * chance;

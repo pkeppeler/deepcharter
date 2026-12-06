@@ -275,7 +275,7 @@ final class TextureTestWorld {
         }
     }
 
-    /** The zones of layer 1 the buried scrap walls stand in (#1959): its top, where the junk is thickest, and its middle. */
+    /** Where the buried scrap walls stand (#1959), in sixths of layer 1 up from its floor: its top zone and middle. */
     private static final List<Integer> SCRAP_ZONE_SIXTHS = List.of(5, 3);
 
     /**

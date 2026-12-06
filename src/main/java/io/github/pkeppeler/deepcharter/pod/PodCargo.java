@@ -164,9 +164,9 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts drilled salvage (#1959, buried scrap's scrap iron and scrap copper) in the hold, onto a stack of
-     * the same item first and then in a free slot, as a pack takes a pickup, and returns what did not fit: empty when
-     * all of it went in. So a run's scrap takes at most a slot of each kind, not one an item as ore does.
+     * Server only: puts drilled salvage (#1959, buried scrap's scrap iron and scrap copper) in the hold, onto a stack
+     * of the same item first and then in a free slot, as a pack takes a pickup, and returns what did not fit: empty
+     * when all of it went in. So a run's scrap takes at most a slot of each kind, not one an item as ore does.
      */
     public ItemStack tryAddSalvage(PodEntity pod, ItemStack salvage) {
         requireOwnServerPod(pod);
