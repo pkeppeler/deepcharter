@@ -36,9 +36,9 @@ import org.jspecify.annotations.Nullable;
  * left. It burns by game time, so the minutes its chunk spent unloaded are burned when it next ticks.
  *
  * <p>Light costs the light engine, so a tower changes at most {@code surveyPointsPerTick} glows a tick while it burns,
- * and {@code glowRemovalsPerTick} while it goes dark: never the whole sphere in one tick. The one exception is the tower
- * broken or replaced, which puts out at once every glow whose chunk is loaded. It never loads a chunk: a point whose
- * cells are not loaded waits for the next pass.
+ * and {@code glowRemovalsPerTick} while it goes dark: never the whole sphere in one tick. The one exception is the
+ * tower broken or replaced, which puts out at once every glow whose chunk is loaded. It never loads a chunk: a point
+ * whose cells are not loaded waits for the next pass.
  *
  * <p>Saved as plain values of vanilla codecs, not through {@code Versioned}: it is neither a SavedData nor an
  * attachment, and its glows can be lost without harm (a glow no burning tower holds puts itself out).

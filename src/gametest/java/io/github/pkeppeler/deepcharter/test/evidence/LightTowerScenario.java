@@ -178,8 +178,8 @@ public class LightTowerScenario extends EvidenceScenario {
     }
 
     /**
-     * The pilot's pod beside the dry tower, held by a Retained. Fed from the seat, the tower lights, and the figure lets
-     * go: the still shows the pilot's line beside the figure.
+     * The pilot's pod beside the dry tower, held by a Retained. Fed from the seat, the tower lights, and the figure
+     * lets go: the still shows the pilot's line beside the figure.
      */
     private void release(ClientGameTestContext context, RetainedChamber chamber, TestSingleplayerContext world) {
         Vec3 podAt = RetainedChamber.at(POD_X, 1, 0.5);
