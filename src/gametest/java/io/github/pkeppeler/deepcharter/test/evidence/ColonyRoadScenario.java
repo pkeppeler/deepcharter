@@ -40,12 +40,12 @@ import net.minecraft.world.phys.Vec3;
  * out (the square's north-west corner the apron gave back, from the views of the round 2 mock-ups' "today" stills, then
  * the apron off the west road, the dig yard, the gate, the road out over the graded ring and a pilot coming home along
  * it, and the road cut through the hill west of the town, #1915), then a Mole with its lamps on that drives from the
- * apron's mouth west along the road, through the gate, through the cut and out onto the open plain where the ground meets the road, until
- * the plain's own relief rises a block in front of it (a pod has no step-up), with the pilot's keys and the chase
- * camera. It fails unless the Mole gets to the end of the ground the colony levelled and past the road's last plate.
- * Last, from the plain at night, a still back into the cut's mouth. The stills before the drive are lit with night
- * vision so the road reads under the held night sky; the drive and that last still are not. ColonyRoadTest
- * drives the same road on the flat test world and through a cut on ground it makes.
+ * apron's mouth west along the road, through the gate, through the cut and out onto the open plain where the ground
+ * meets the road, until the plain's own relief rises a block in front of it (a pod has no step-up), with the pilot's
+ * keys and the chase camera. It fails unless the Mole gets to the end of the ground the colony levelled and past the
+ * road's last plate. Last, from the plain at night, a still back into the cut's mouth. The stills before the drive are
+ * lit with night vision so the road reads under the held night sky; the drive and that last still are not.
+ * ColonyRoadTest drives the same road on the flat test world and through a cut on ground it makes.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
     private static final float WEST = 90f;
