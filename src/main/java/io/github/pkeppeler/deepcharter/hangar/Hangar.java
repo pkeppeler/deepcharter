@@ -278,7 +278,8 @@ public final class Hangar {
      * back in the bay docks once it rests on the floor and {@link HangarTuning#dockSettleTicks} have passed since it
      * came in. Its pilot is told on the tick it comes in, with a line and a chime (#1941). Docking uses it up: its
      * pilot steps out, what it carries drops in the bay, the wreck it tows comes off the cable in reach of the console,
-     * to restore or scrap, and the tug is gone at the end of the tick. A tug the player has not yet taken out of the bay stays. Never throws.
+     * to restore or scrap, and the tug is gone at the end of the tick. A tug the player has not yet taken out of the
+     * bay stays. Never throws.
      */
     private static void watchTug(PodEntity pod) {
         if (!pod.chassis().isTug()
