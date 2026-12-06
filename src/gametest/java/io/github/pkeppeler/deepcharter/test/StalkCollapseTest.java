@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.surface.GreatStalkLayout;
 import io.github.pkeppeler.deepcharter.surface.GreatStalkLayout.Cell;
 import io.github.pkeppeler.deepcharter.surface.GreatStalkLayout.Part;
 import io.github.pkeppeler.deepcharter.surface.SurfaceTuning;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.ItemSpawns;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -198,6 +199,7 @@ public class StalkCollapseTest {
      */
     @GameTest(maxTicks = COUNT_MAX_TICKS, environment = SINGLE_ALONE)
     public void breakingASegmentCollapsesEverythingAboveIt(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         Runnable countable = countable(helper);
         MockPlayer player = farPlayer(helper, "stalk-collapse");
@@ -257,6 +259,7 @@ public class StalkCollapseTest {
      */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void theColumnCollapsesInTheTickOfTheBreak(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = farPlayer(helper, "stalk-instant");
@@ -273,6 +276,7 @@ public class StalkCollapseTest {
     /** SPEC: the rules are never a mystery. The puff is atmosphere, so a player beside the stalk takes no damage and no status effect. */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void theCollapseDoesNothingToAPlayerBeside(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = MockPlayers.join(helper, "stalk-beside");
@@ -304,6 +308,7 @@ public class StalkCollapseTest {
      */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void aCollapseCoughsOnce(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = MockPlayers.join(helper, "stalk-cough");
@@ -330,6 +335,7 @@ public class StalkCollapseTest {
     /** Breaking the top block, or a block with nothing above it, starts no collapse; neither does a stalk lying on its side. */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void breakingTheTopOfAColumnLeavesTheRestStanding(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = farPlayer(helper, "stalk-top");
@@ -355,6 +361,7 @@ public class StalkCollapseTest {
      */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void aGreatStalkOnAChunkBorderIsWhole(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos here = helper.absolutePos(new BlockPos(0, BASE_ROW, 0)).above(SKY);
         BlockPos origin = new BlockPos(((here.getX() >> 4) << 4) + 15, here.getY(), here.getZ());
@@ -394,6 +401,7 @@ public class StalkCollapseTest {
      */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void aGreatStalkGrownInItsChunkStaysInIt(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos here = helper.absolutePos(new BlockPos(0, BASE_ROW, 0)).above(SKY);
         int chunkX = here.getX() >> 4;
@@ -459,6 +467,7 @@ public class StalkCollapseTest {
     /** No room above the ground for a trunk, and no great stalk: a block of stone where one of its trunks would stand. */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void aGreatStalkNeedsHeadroomForItsTrunks(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         GreatStalkLayout layout = layoutOf(1);
         Cell high = layout.parts().keySet().stream()
@@ -478,6 +487,7 @@ public class StalkCollapseTest {
     /** The feature that grows the stalks makes a great one rarely: more than never, and well under one in ten. */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void greatStalksAreRare(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         Feature feature = level.registryAccess()
                 .lookupOrThrow(Registries.FEATURE)
@@ -668,6 +678,7 @@ public class StalkCollapseTest {
      */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void aBraidKeepsItsPromises(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         Set<Integer> yields = new HashSet<>();
         for (long seed = 1; seed <= BRAID_SEEDS; seed++) {
             GreatStalkLayout layout = layoutOf(seed);
@@ -733,6 +744,7 @@ public class StalkCollapseTest {
      */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void aBraidNeedsGroundAndRoomForItsTrunks(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         {
             GreatStalkLayout layout = layoutOf(1);
@@ -901,6 +913,7 @@ public class StalkCollapseTest {
     /** A braid's trunk breaks: its upper part, with the shelves on it, falls; the other two trunks and the lower part stand. */
     @GameTest(maxTicks = COUNT_MAX_TICKS, environment = BRAID_TRUNK_ALONE)
     public void breakingOneTrunkOfABraidLeavesTheOthersStanding(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(
                 helper, BRAID_SEED, layout -> trunkCellsWithAbove(layout, 2, 7).getFirst(), true);
     }
@@ -935,12 +948,14 @@ public class StalkCollapseTest {
 
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void breakingTheKinkOfABraidTrunkLeavesNothingFloating(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(helper, BRAID_SEED, kinkOf(1), false);
     }
 
     /** A shelf breaks off its trunk's side: its outer half, no longer joined to anything, falls, and the strand hanging from a cap with it. */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void breakingAShelfBringsDownWhatOnlyHungFromIt(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(
                 helper,
                 BRAID_SEED,

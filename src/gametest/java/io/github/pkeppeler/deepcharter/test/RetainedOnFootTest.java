@@ -2,12 +2,15 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.FootGrips;
 import io.github.pkeppeler.deepcharter.creature.HandLights;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.OreLoad;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -273,12 +276,26 @@ public class RetainedOnFootTest {
         if (status == null) {
             throw failure(helper, "a held person shows no Overburdened status");
         }
+        // #1952: the status's tooltip names the grip's share of the load, from what the player was sent.
+        int gripTenths = OreEncumbrance.tenths(FOOT.loadMass());
+        OreLoad load = Versioned.readable(room.player(), OreRegistry.ORE_LOAD).orElse(OreLoad.NONE);
+        if (load.extraTenths() != gripTenths) {
+            throw failure(helper, "a held person's load should carry the grip's %s tenths, got %s", gripTenths, load);
+        }
     }
 
     /** The speed alone: a person seated in a pod shows no status, as a pod carries its pilot at its own speed. */
     private static void expectOreSpeed(GameTestHelper helper, Room room, float speedFree) {
         OreTuning ore = OreTuning.DEFAULT;
-        double slowdown = Math.min(ore.maxSlowdown(), FOOT.loadMass() * ore.slowdownPerMass());
+        // A grip of 20 at 2% a unit is 40%, over the felt threshold and under the cap: pinned, to check the formula.
+        double slowdown = 0.4;
+        if (FOOT.loadMass() != 20f || Math.abs(ore.slowdown(FOOT.loadMass()) - slowdown) > 1e-9) {
+            throw failure(
+                    helper,
+                    "the pinned grip slowdown is 40%% for a grip of 20, got a grip of %s slowing %s",
+                    FOOT.loadMass(),
+                    ore.slowdown(FOOT.loadMass()));
+        }
         float expected = (float) (speedFree * (1 - slowdown));
         float speed = (float) room.player().getAttributeValue(Attributes.MOVEMENT_SPEED);
         if (Math.abs(speed - expected) > EPSILON) {

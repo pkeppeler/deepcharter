@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
@@ -761,6 +762,7 @@ public class OrePlacementTest {
     /** SPEC section 9 and the note from #54: a mod ore in layer 2 is deep rock like any other. */
     @GameTest
     public void bareHandsCannotBreakAModOreInLayerTwo(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         MockPlayer mock = MockPlayers.join(helper, "ore-hands");
         ServerLevel one = TestLayers.level(helper, 1);
         ServerLevel two = TestLayers.level(helper, 2);
@@ -796,6 +798,7 @@ public class OrePlacementTest {
 
     @GameTest
     public void bareHandsCannotBreakCompanyRockInAnyLayer(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         MockPlayer mock = MockPlayers.join(helper, "company-hands");
         for (int layer = 1; layer <= 2; layer++) {
             BlockPos pos = TestLayers.pos(layer, 7300, 80, Z);
@@ -892,6 +895,7 @@ public class OrePlacementTest {
      */
     @GameTest
     public void handBreakingAGasPocketVentsIt(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = TestLayers.level(helper, 1);
         BlockPos centre = TestLayers.pos(1, 7400, 60, Z);
         stoneCube(level, centre, 3);
@@ -944,6 +948,7 @@ public class OrePlacementTest {
 
     @GameTest
     public void aPistonMovingAGasPocketDoesNotVentIt(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos gas = helper.absolutePos(new BlockPos(1, 4, 1));
         stoneCube(level, gas, 3);

@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -387,6 +388,7 @@ public class HandBreakTest {
     /** The campaign world's unbuilt depth counts as the layer below the last built: below every drill's reach. */
     @GameTest(environment = CampaignEnvironments.B, dimension = SAMPLE)
     public void unbuiltDepthIsBelowEveryDrillsReach(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         int y = CampaignBands.layer(CampaignBands.lastLayer()).minY() - 100;
         BlockPos pos = new BlockPos(X_CAMPAIGN, y, X_CAMPAIGN);

@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
 import io.github.pkeppeler.deepcharter.test.support.DrawnSprites.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -34,7 +35,6 @@ import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.Slot;
 import org.jspecify.annotations.Nullable;
@@ -42,10 +42,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * Client GameTest for #1290: the inventory lists every active effect, Ore/Fuel among them, with the parts catalogue
  * open at each window size and height, clear of the slots, the panels and the catalogue's button; the row's tooltip
- * names the effect, its level and the time left; a crowded row falls back to bare icons that stay in order inside it;
- * vanilla's own list is not drawn under the panels (and is when they are away); the crafting table keeps its old
- * minimum height; the HUD's top-right icons list Ore/Fuel with no screen open; and the status draws no swirl
- * particles, because its icon says it.
+ * names the effect, its level and the time left, or for Ore/Fuel its load and cost, as vanilla's list does (#1952); a
+ * crowded row falls back to bare icons that stay in order inside it; vanilla's own list is not drawn under the panels
+ * (and is when they are away); the crafting table keeps its old minimum height; the HUD's top-right icons list Ore/Fuel
+ * with no screen open; and the status draws no swirl particles, because its icon says it.
  */
 public class CatalogueEffectsClientTest implements FabricClientGameTest {
     private static final int WIDTH = 427;
@@ -100,7 +100,7 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
             theStatusDrawsNoSwirls(context);
             theHudListsOreLaden(context);
             theInventoryListsItWithTheCatalogueOpen(context);
-            theTooltipNamesTheEffect(context);
+            theTooltipNamesTheEffectAndItsLoad(context);
             for (String other : OTHERS) {
                 singleplayer.getServer().runCommand("effect give @p minecraft:" + other + " infinite 0");
             }
@@ -339,7 +339,7 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
 
     // ---------------------------------------------------------------- the tooltip
 
-    private static void theTooltipNamesTheEffect(ClientGameTestContext context) {
+    private static void theTooltipNamesTheEffectAndItsLoad(ClientGameTestContext context) {
         CatalogueScene.openInventory(context);
         AbstractContainerScreen<?> screen =
                 context.computeOnClient(client -> (AbstractContainerScreen<?>) shown(client));
@@ -361,16 +361,17 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
             require(away.tooltips().isEmpty(), "no effect tooltip with the mouse away, got " + away.tooltips());
             DrawnSprites.Frame over =
                     DrawnSprites.of(screen, icon.x() + icon.width() / 2, icon.y() + icon.height() / 2);
-            float rate =
-                    client.level == null ? 20f : client.level.tickRateManager().tickrate();
             String name = OreRegistry.OVERBURDENED.value().getDisplayName().getString();
+            // #1952: for this endless status the time left (a "∞") gives way to what it counts and costs.
             require(
                     over.tooltips()
                             .equals(List.of(List.of(
                                     name + " IV",
-                                    MobEffectUtil.formatDuration(effect, 1f, rate)
-                                            .getString()))),
-                    "hovering the icon shows the name, level and time left of " + name + ", got " + over.tooltips());
+                                    "Mass 20, walking 40% slower",
+                                    "Ore, coal, charcoal and biofuel in your pack add to it",
+                                    "Stow it in your pod to walk freely"))),
+                    "hovering the icon shows the name and level of " + name + ", its load and its cost, got "
+                            + over.tooltips());
             require(
                     Component.translatable("enchantment.level." + (effect.getAmplifier() + 1))
                             .getString()
@@ -427,6 +428,41 @@ public class CatalogueEffectsClientTest implements FabricClientGameTest {
                     tooltip = !DrawnSprites.of(screen, left, y).tooltips().isEmpty();
                 }
                 require(tooltip, "and so is its hover tooltip, on a name too long for the list");
+                // #1952: Ore/Fuel's name fits the list, where vanilla sets no tooltip, and still states its load.
+                Identifier sprite = Hud.getMobEffectSprite(OreRegistry.OVERBURDENED);
+                Box icon = DrawnSprites.of(screen).stream()
+                        .filter(d -> d.sprite().equals(sprite) && d.box().x() >= left)
+                        .map(Drawn::box)
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("vanilla's list draws the Ore/Fuel icon"));
+                List<List<String>> over = DrawnSprites.of(
+                                screen, icon.x() + icon.width() / 2, icon.y() + icon.height() / 2)
+                        .tooltips();
+                require(
+                        over.equals(List.of(List.of(
+                                OreRegistry.OVERBURDENED
+                                                .value()
+                                                .getDisplayName()
+                                                .getString() + " IV",
+                                "Mass 20, walking 40% slower",
+                                "Ore, coal, charcoal and biofuel in your pack add to it",
+                                "Stow it in your pod to walk freely"))),
+                        "vanilla's list shows Ore/Fuel's load as its one tooltip, got " + over);
+                // Under the name, the list draws the slowdown in place of the "∞" of an endless status.
+                List<DrawnText.Drawn> texts = DrawnText.of(screen);
+                DrawnText.Drawn name = texts.stream()
+                        .filter(d -> d.text().startsWith("Ore/Fuel"))
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("vanilla's list draws the Ore/Fuel name, drew " + texts));
+                List<String> under = texts.stream()
+                        .filter(d -> d.box().x() == name.box().x()
+                                && d.box().y() > name.box().y()
+                                && d.box().y() <= name.box().y() + name.box().height() + 2)
+                        .map(DrawnText.Drawn::text)
+                        .toList();
+                require(
+                        under.equals(List.of("40% slower")),
+                        "vanilla's list draws '40% slower' under Ore/Fuel, not the time left, drew " + under);
             });
         } finally {
             context.runOnClient(client -> {

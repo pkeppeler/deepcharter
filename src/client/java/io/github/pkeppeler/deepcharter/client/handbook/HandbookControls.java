@@ -146,6 +146,9 @@ public final class HandbookControls {
                                     "tow",
                                     List.of(
                                             new Row("hook", List.of(options -> options.keyUse)),
+                                            new Row(
+                                                    "switch",
+                                                    List.of(options -> options.keyShift, options -> options.keyUse)),
                                             // The window and the reach are the tuned ones, read when the line is built.
                                             new Row(
                                                     "limits",

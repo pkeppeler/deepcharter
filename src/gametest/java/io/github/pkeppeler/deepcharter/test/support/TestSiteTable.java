@@ -314,6 +314,7 @@ final class TestSiteTable {
         claim("LightSyncSafetyNetTest", 1, -38688, -38673, 40000, 40015);
         claim("LightSyncSafetyNetTest", 1, -38080, -38065, 40000, 40015);
         claim("LightSyncSafetyNetTest", 1, -38048, -38033, 40000, 40015);
+        claim("LightSyncSafetyNetTest", 1, -37488, -37377, 39968, 40047);
 
         claim("LightWatchReportTest", 0, -34410, -33700, 39990, 40030);
 
@@ -653,6 +654,8 @@ final class TestSiteTable {
         // The seat sweep: a bore for each pod, one over another, cut to fit it.
         claim("TugShaftDescentTest", 1, 11526, 11532, 11270, 11276);
 
+        // One surface column, AbsoluteWritesTest.CLAIMED_X and _Z: the column east of it is left unclaimed on purpose.
+        claim("AbsoluteWritesTest", 0, 70000, 70000, 70000, 70000);
         String spawn =
                 "stages inside the spawn square, which every test world shares (the colony, the content surveys)";
         exempt("CampaignAtmosphereTest", spawn);

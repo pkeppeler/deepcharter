@@ -212,10 +212,18 @@ public final class PodMenu extends SlottedMenu {
         refresh();
     }
 
-    /** Registers the way to open it from outside: sneak and use on the pod. The seat's way is on {@link PodEntity}. */
+    /**
+     * Registers the way to open it from outside: sneak and use on the pod. The seat's way is on {@link PodEntity}. With
+     * a tow cable in either hand the sneak-click is the cable's: it switches the pick between overlapping pods (#1961).
+     */
     public static void init() {
         UseEntityCallback.EVENT.register((user, level, hand, entity, hit) -> {
-            if (!(entity instanceof PodEntity target) || !user.isSecondaryUseActive() || user.isSpectator()) {
+            if (!(entity instanceof PodEntity target)
+                    || !user.isSecondaryUseActive()
+                    || user.isSpectator()
+                    // Either hand: with the cable in the off hand the main hand's event comes first.
+                    || user.getMainHandItem().is(PodRegistry.TOW_CABLE)
+                    || user.getOffhandItem().is(PodRegistry.TOW_CABLE)) {
                 return InteractionResult.PASS;
             }
             if (user instanceof ServerPlayer server) {

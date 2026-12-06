@@ -2,29 +2,39 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
+import io.github.pkeppeler.deepcharter.ore.LoadTooltip;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.OreLoad;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import java.util.List;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 
 /**
- * Client GameTest for #853: carried ore reaches the client as an Overburdened status with its own icon and name, and an ore stack's
- * tooltip says it is heavy, in the language file's words.
+ * Client GameTest for #853: carried ore reaches the client as an Overburdened status with its own icon and name, and an
+ * ore stack's tooltip says it is heavy, in the language file's words. #1952: a load too light to feel shows no status,
+ * and a light one that shows says how light.
  */
 public class OverburdenedClientTest implements FabricClientGameTest {
+    private static final int SETTLE_TICKS = 10;
     private static final Identifier ICON =
             Identifier.fromNamespaceAndPath("deepcharter", "textures/mob_effect/overburdened.png");
 
@@ -40,6 +50,7 @@ public class OverburdenedClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(context, "the player and level", client -> client.player != null && client.level != null);
+            aLightLoadReadsAsLight(context, singleplayer);
             singleplayer
                     .getServer()
                     .runOnServer(server -> server.getPlayerList()
@@ -47,10 +58,10 @@ public class OverburdenedClientTest implements FabricClientGameTest {
                             .getFirst()
                             .getInventory()
                             .setItem(0, OreRegistry.stack(OreType.EINSTEINIUM)));
-            ClientWait.until(
-                    context,
-                    "the Overburdened status on the client",
-                    client -> ClientSession.player(client).hasEffect(OreRegistry.OVERBURDENED));
+            ClientWait.until(context, "the Overburdened status for the Einsteinium on the client", client -> {
+                MobEffectInstance effect = ClientSession.player(client).getEffect(OreRegistry.OVERBURDENED);
+                return effect != null && effect.getAmplifier() == 3;
+            });
 
             MobEffectInstance shown = context.computeOnClient(
                     client -> ClientSession.player(client).getEffect(OreRegistry.OVERBURDENED));
@@ -102,7 +113,7 @@ public class OverburdenedClientTest implements FabricClientGameTest {
                             ore.getHoverName().getString(),
                             "Mass 20",
                             "Sells for $2,000 at the colony, $1,600 at an outpost",
-                            "Heavy: it slows you while you carry it.",
+                            "Heavy: a load of it slows you.",
                             "Won't stack. Haul it in your pod's cargo bay.")),
                     "an ore tooltip should give its mass, its price, say it is heavy and where to haul it, listed "
                             + lines);
@@ -124,5 +135,68 @@ public class OverburdenedClientTest implements FabricClientGameTest {
                         type + "'s tooltip should give its price under its mass, listed " + tooltip);
             }
         }
+    }
+
+    /**
+     * #1952: one coal is too light to feel, so it reaches the client as a load with no status; five coal show the
+     * status at level I, and its tooltip says how little that is.
+     */
+    private static void aLightLoadReadsAsLight(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        float coal = FuelTuning.DEFAULT.weight().coal();
+        int oneCoal = OreEncumbrance.tenths(coal);
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .setItem(0, new ItemStack(Items.COAL)));
+        ClientWait.until(
+                context,
+                "one coal's load on the client",
+                client -> loadOf(client).packTenths() == oneCoal);
+        context.waitTicks(SETTLE_TICKS);
+        require(
+                !context.computeOnClient(client -> ClientSession.player(client).hasEffect(OreRegistry.OVERBURDENED)),
+                "one coal (" + coal + ") slows by less than anyone feels, so it shows no status");
+
+        int few = 5;
+        float mass = few * coal;
+        require(OreTuning.DEFAULT.slowdown(mass) > 0, few + " coal should be a load a player feels");
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .getInventory()
+                        .setItem(0, new ItemStack(Items.COAL, few)));
+        ClientWait.until(
+                context,
+                "the status for " + few + " coal",
+                client -> ClientSession.player(client).hasEffect(OreRegistry.OVERBURDENED)
+                        && loadOf(client).packTenths() == OreEncumbrance.tenths(mass));
+        List<String> lines = context.computeOnClient(client -> {
+            MobEffectInstance effect = Objects.requireNonNull(
+                    ClientSession.player(client).getEffect(OreRegistry.OVERBURDENED), "the status is shown");
+            return LoadTooltip.lines(effect, effect.getEffect().value().getDisplayName(), ClientSession.player(client))
+                    .orElseThrow()
+                    .stream()
+                    .map(Component::getString)
+                    .toList();
+        });
+        String percent = Long.toString(Math.round(OreTuning.DEFAULT.slowdown(mass) * 100));
+        require(
+                lines.equals(List.of(
+                        "Ore/Fuel",
+                        "Mass " + OreEncumbrance.shown(OreEncumbrance.tenths(mass)) + ", walking " + percent
+                                + "% slower",
+                        "Ore, coal, charcoal and biofuel in your pack add to it",
+                        "Stow it in your pod to walk freely")),
+                "a light load's tooltip gives its small mass and slowdown, listed " + lines);
+    }
+
+    private static OreLoad loadOf(Minecraft client) {
+        return Versioned.readable(ClientSession.player(client), OreRegistry.ORE_LOAD)
+                .orElse(OreLoad.NONE);
     }
 }
