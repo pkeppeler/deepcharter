@@ -77,6 +77,11 @@ public class SalvageLotsTest {
 
     private static final BlockPos PAD_NO_GROUND = new BlockPos(-92, 0, 92);
     private static final Identifier SAMPLE_ID = Identifier.parse(SAMPLE);
+    /**
+     * A test that waits on far chunks: FarChunks' wall-clock budget, plus the real tick's checks once a second, a patch
+     * moved and set down again included.
+     */
+    private static final int FAR_WAIT_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 200;
     // Copies of SurfaceTuning's lot values, not reads: theTestsCopiesOfTheLotTuningMatchIt fails on a change to them.
     private static final int LOT_CRATES = 24;
     private static final int PATCH_CRATES = 8;
@@ -361,7 +366,7 @@ public class SalvageLotsTest {
         helper.succeed();
     }
 
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = 2_400)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FAR_WAIT_TICKS)
     public void theYardHoldsTheRingAndNotThePad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         if (!SalvageLots.hasYard(level)) {
@@ -431,7 +436,7 @@ public class SalvageLotsTest {
      * The real server tick sets down a queued patch on a pad of yard ground once its chunks tick, round its centre, on
      * the surface's own ground and never on a placed block, and the queue empties. The crates are cleared after.
      */
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = 2_400)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FAR_WAIT_TICKS)
     public void theRealTickSetsDownAQueuedPatchOnYardGround(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         UUID owner = UUID.randomUUID();
@@ -484,7 +489,7 @@ public class SalvageLotsTest {
     }
 
     /** A centre that ticks but is not yard ground (the colony's pad) moves the patch to a new centre, one reroll on. */
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = 2_400)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FAR_WAIT_TICKS)
     public void aCentreOffTheYardMovesThePatchOneRerollOn(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         UUID owner = UUID.randomUUID();
@@ -518,7 +523,7 @@ public class SalvageLotsTest {
      * A patch on its last reroll whose ground takes no crate (a pad of planks in the yard) is given up: the queue drops
      * it, the log names its owner as an error, and the owner, online, is told how many crates were lost.
      */
-    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = 2_400)
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FAR_WAIT_TICKS)
     public void aPatchOnItsLastRerollWithNoGroundIsGivenUpAndTold(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         UUID ownerId = UUID.randomUUID();
