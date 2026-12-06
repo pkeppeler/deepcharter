@@ -28,8 +28,13 @@ public record OreLoad(int packTenths, int extraTenths) {
         }
     }
 
+    /** The whole mass, in tenths. */
+    public int totalTenths() {
+        return packTenths + extraTenths;
+    }
+
     /** The whole mass, in pod units. */
     public float mass() {
-        return (packTenths + extraTenths) / 10f;
+        return totalTenths() / 10f;
     }
 }

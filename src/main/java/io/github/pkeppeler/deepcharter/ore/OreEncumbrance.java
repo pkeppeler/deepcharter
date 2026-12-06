@@ -132,7 +132,6 @@ public final class OreEncumbrance {
     }
 
     private static void apply(ServerPlayer player) {
-        OreTuning tuning = OreTuning.DEFAULT;
         // The slowdown is worked from the tenths the tooltip shows, so its percent is always the one these masses give.
         // EXTRA_MASS listeners never throw, and a value under nothing must not make this tick throw either.
         OreLoad load = new OreLoad(
@@ -143,7 +142,7 @@ public final class OreEncumbrance {
                 .isEmpty()) {
             player.setAttached(OreRegistry.ORE_LOAD, Versioned.of(load));
         }
-        double slowdown = tuning.slowdown(load.mass());
+        double slowdown = OreTuning.DEFAULT.slowdown(load.mass());
         AttributeInstance speed = Objects.requireNonNull(
                 player.getAttribute(Attributes.MOVEMENT_SPEED), "a player has no movement speed attribute");
         // Setting a modifier marks the attribute dirty, which sends a packet, even when the value is the same.

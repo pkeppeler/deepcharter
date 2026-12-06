@@ -50,9 +50,7 @@ public final class LoadTooltip {
         List<Component> lines = new ArrayList<>();
         lines.add(name);
         lines.add(Component.translatable(
-                "effect.deepcharter.overburdened.load",
-                OreEncumbrance.shown(load.packTenths() + load.extraTenths()),
-                percent(load)));
+                "effect.deepcharter.overburdened.load", OreEncumbrance.shown(load.totalTenths()), percent(load)));
         lines.add(
                 Component.translatable("effect.deepcharter.overburdened.counts").withStyle(ChatFormatting.GRAY));
         if (load.extraTenths() > 0) {
