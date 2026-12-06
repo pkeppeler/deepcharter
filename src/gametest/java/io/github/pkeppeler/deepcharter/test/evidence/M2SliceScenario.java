@@ -815,9 +815,9 @@ public class M2SliceScenario extends EvidenceScenario {
             still("32-layer-2-the-old-workings");
         }
 
-        /** A rail drift this long runs from the wreck bay's west wall, in the structure's own axis {@code u}, to where the figure starts. */
+        /** A rail drift this long runs from u -7, inside the wreck site's scar, out along the site's axis {@code u}. */
         private static final int DRIFT_LENGTH = 40;
-        /** Where the Mole is set in the drift, in {@code u}: the bay's west wall is at -7. */
+        /** Where the Mole is set in the drift, in {@code u}: the drift's open end is at -7, in the scar. */
         private static final double MOLE_AT_U = -10;
         /** Where the figure starts: the far end of the drift is lit by the lava behind it, so it starts where the drift is dark. */
         private static final int FIGURE_AT_U = -27;
@@ -828,7 +828,7 @@ public class M2SliceScenario extends EvidenceScenario {
 
         private void lamplessFigure() {
             say("11. SHORTCUT: the Mole is carried to Prospector's Run, the floor of layer 2, to a rail drift cut"
-                    + " beside a wreck bay.");
+                    + " beside a wreck site.");
             clearTransmission();
             StructureSite site =
                     onServer(server -> LayerStructures.prospector(TestLayers.level(server, StructureKind.WRECK.layer()))
@@ -962,7 +962,7 @@ public class M2SliceScenario extends EvidenceScenario {
             still("35-the-figure-is-gone");
         }
 
-        /** A 3 x 4 drift with a rail down it, from the bay's west wall out {@link #DRIFT_LENGTH} blocks. Its shell is sealed first. */
+        /** A 3 x 4 drift with a rail, from u -7 in the scar out {@link #DRIFT_LENGTH} blocks; shell sealed first. */
         private static void cutDrift(ServerLevel level, StructureSite site) {
             // The box that is cut: RoomCarver seals the shell round it, which is the floor, the ceiling, both walls
             // and the
@@ -984,7 +984,8 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void wreckSite() {
-            say("12. Handbook chapter 9. The Mole drives on along the rails, into the bay of PROSPECTOR-0002's wreck.");
+            say(
+                    "12. Handbook chapter 9. The Mole drives on along the rails, into the site of PROSPECTOR-0002's wreck.");
             StructureSite site =
                     onServer(server -> LayerStructures.prospector(TestLayers.level(server, StructureKind.WRECK.layer()))
                             .orElseThrow());
@@ -1009,7 +1010,7 @@ public class M2SliceScenario extends EvidenceScenario {
             recordUntil(
                     server -> pod(server, mole.get()).position().distanceTo(bay) < 7,
                     WAIT_TICKS,
-                    "The Mole did not drive into the wreck's bay at " + bay + " from " + moleAt + " facing "
+                    "The Mole did not drive into the wreck's site at " + bay + " from " + moleAt + " facing "
                             + yawToward(moleAt, bay),
                     () -> {});
             ctx.getInput().releaseKey(options -> options.keyUp);

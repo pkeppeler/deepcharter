@@ -42,7 +42,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 /**
  * Evidence scenario "phonograph-models" for #911: the real models of the phonograph and the Company PA horn. Stills of the colony's
  * phonograph on the counter of the Lamp and Pick, close and in the bar; a craftable phonograph empty and loaded on a slab in the sky; the
- * horn under the roof of the punch clock hall, close and in place; and the wreck phonograph in the corner of PROSPECTOR-0002's bay.
+ * horn under the roof of the punch clock hall, close and in place; and the wreck phonograph in PROSPECTOR-0002's site.
  *
  * <p>Every place comes from an anchor or a structure site. Each still names the block it shows and the state it must have, tries a list of
  * eyes in turn, and takes the first from which a ray to the block hits that block (so a wall in the way is never photographed); if none does,
@@ -241,7 +241,7 @@ public class PhonographModelsScenario extends EvidenceScenario {
                 "company-horn-in-the-punch-clock-hall");
     }
 
-    /** The wreck's phonograph stands in the corner of PROSPECTOR-0002's bay, 5 along and 5 across the site's own axes. */
+    /** The wreck's phonograph stands in PROSPECTOR-0002's site, 5 along and 5 across the site's own axes. */
     private void wreckPhonograph(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         StructureSite site = LayerStructuresScenario.prepare(singleplayer, StructureKind.WRECK);
         ResourceKey<Level> layer = singleplayer

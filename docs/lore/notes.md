@@ -74,7 +74,7 @@ A Note is found in the world. When any member of a charter picks one up, it goes
 >
 > CY 20. He didn't come back from the rail line. I'm leaving the Prospector at the end of it with the lights on, so he can find her. I'm taking our old shaft down on foot to find him.
 
-**N11 · Foreman's notice** · Prospector's Run, nailed to a prop
+**N11 · Foreman's notice** · Prospector's Run, nailed to a prop at the crew's camp in each wreck site
 > NOTICE TO STAFF
 > Staff are reminded not to follow Long-Term Staff into unlit workings. Long-Term Staff know where they are going.
 

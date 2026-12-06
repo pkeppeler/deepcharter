@@ -16,7 +16,7 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 - Against income (`EconomyAffordabilityTest`): a layer 2 run of a Mole with tier 2 parts nets about $452, so $2,500 is 5.5 runs, inside the 3 to 6 run band for the onboarding's last buy (it was 3.1 runs at $1,390). A write-off ($2,000) is no longer dearer than a Prospector restore; it is a Mole's way out, twenty Mole restores, so it still costs more than the tow it skips.
 
 **Where the Einsteinium comes from (A).** Einsteinium is in Prospector's Run only (0.0082% per block), so a Mole run there finds about 0.011 of one: one in about 91 runs, more than ten times the money's wait. The user's amount is one, so the amount cannot close that gap, and a rate ten times higher makes Einsteinium ($2,000) the best sale in layer 2. So there are two sources:
-- **Free, once per wreck:** every wreck bay's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
+- **Free, once per wreck:** every wreck site's locker holds exactly one Einsteinium (`loot_table/chests/wreck_locker.json`), beside its Prospector. The crew that reaches a wreck has reached its catalyst, and the handbook's Recovering Company Property says to take it before towing. The objection that killed a world source for Cicatrium (one per world, so only the first charter gets it) does not apply: there is one Einsteinium per wreck, and a wreck is as scarce as its locker.
 - **Bought, any time (orchestrator decision in review, A):** the repair station sells one Einsteinium for $3,000 (`HangarTuning.Catalyst.price`, `CatalystShop`). It covers what the locker cannot: a second restore of a Prospector that wrecked again, a locker whose Einsteinium was sold or looted, and a world whose wreck lockers were opened before this change (they rolled no Einsteinium). Nobody is ever locked out of a restore by the ore, only priced.
 
 **Trade-offs.**
@@ -157,7 +157,7 @@ A crate is worth opening before any scanner: a slip works at every tier.
 
 **Tiered units (A).** "Free part units at the layer's tier": units were tier 1 only, so a unit now carries an optional `deepcharter:unit_tier`, which its tooltip shows ("Tier 2 unit: fits over a tier 1 part"). A tier 2 or 3 unit fits over a working part of the tier below it, within the chassis's cap, and trades that part in, as the terminal sells the tier. Fitted with nothing under it, it is refused as "Fit a tier 1 Drill part first: this unit goes over it"; above the cap, as "Tier 3 Drill part: fit it to a bigger chassis". A crate's unit is one of the drill, hull, engine, fuel tank, cargo bay or scanner, the tracks whose ladders reach tier 3, and its name carries its tier, so a tier 2 unit reads as one in a chest.
 
-**The same tables underground.** The wreck locker (#1678's barrel, only in layer 2's wreck bays) holds its Einsteinium, its own cylinder in 30% of bays as before, and a layer 2 deep crate's roll in place of its old scrap, so a survey slip or a tier 2 unit can be in it, and now and then a second cylinder. A salvage crate a claim shaft stands below the surface (layer 1's caches) carries its layer in a `cache` state and adds that layer's deep crate roll to its own; one on the surface, or one a player places, has cache 0 and does not, so a pressed crate set underground is no slip farm.
+**The same tables underground.** The wreck locker (#1678's barrel, only in layer 2's wreck sites) holds its Einsteinium, its own cylinder in 30% of sites as before, and a layer 2 deep crate's roll in place of its old scrap, so a survey slip or a tier 2 unit can be in it, and now and then a second cylinder; #1678 adds the hold's best ([Prospector wreck sites](#prospector-wreck-sites-1678-a)). A salvage crate a claim shaft stands below the surface (layer 1's caches) carries its layer in a `cache` state and adds that layer's deep crate roll to its own; one on the surface, or one a player places, has cache 0 and does not, so a pressed crate set underground is no slip farm.
 
 **Out of this bundle.** Catalysts and crate-only consumables. Notes stay placed in the world.
 
@@ -2402,7 +2402,60 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 - Should a pod with the liner part (rung 2) skip the bulkheads' lava, since it lines as it drills? It lines only cells lava can reach, so it should: not measured.
 - Does a bare shaft cost enough hull (23 on average over 3 gaps) to make a shaft with no lining a real choice, or is it too cheap?
 - One of 30 lined Moles touched lava once, and why is not traced. It cost under 1 hull on average.
-- A wreck bay and a rail line can fall in one cell (a later write wins in a chunk), so a wreck bay could overwrite a shaft's drift or lining; the chance is small and unchecked.
+- ~~A wreck bay and a rail line can fall in one cell, so a wreck bay could overwrite a shaft's drift or lining.~~ Settled by #1678: a wreck site's placement passes over any spot where it, or its shell, meets the cell's rail line or Kells' shaft.
+
+## Prospector wreck sites (#1678, A)
+
+**Problem.** At the friends playtest a player who hunted down a Prospector wreck in Prospector's Run found it in a pocket a few blocks across: a 13 by 13 bay, 5 high, round a 3-block pod. The arrival after a long hunt to layer 2's floor read as nothing. The operator asked for the barrel there to hold good loot, and the user gave creative liberty on the site (2026-11-28).
+
+**The site.** One per spacing cell of Prospector's Run, where the bay was (ADR 0025), drawn by `ProspectorWrecks.draw`. The story is one crash: a Prospector broke through the roof of an old working, fell across the rail line, ploughed along the floor and stopped against what it pushed up. Its crew camped beside it and waited. In the site's own axes, `u` along the skid with the pod at the origin:
+
+| Part | Where | What it reads as |
+|---|---|---|
+| The scar | an oval 41 by 19 blocks; the roof 9 high over the pod falling to 4 at the rim, ragged | a low cave the crash opened, not a room: about 3,500 blocks of hollow, some 130 times the pod's volume and 4 times the old bay's 845 (the test asks for 100 times) |
+| The breach | a chimney 9 high at u -14, a heap of fallen roof 3 high under it, a torn cable hanging | where it came through |
+| The rail line | intact from the -u rim to the heap; torn rails thrown on the floor beyond | what it fell across |
+| The furrow | scorched blackstone between ridges of layer 2 rubble, from the heap to the pod | the skid |
+| The bank | rubble 3 high just ahead of the pod, falling away | what stopped it |
+| The lamps | four of the Prospector's caged lamps (the Company's lamp, breakable here) at the pod's corners, dark | what the crash shook loose |
+| The hold | the pod's +v side: goldium and platinium ore spilled (7 spots, each on a 60% roll, a third platinium), one Company steel crate always and a second on a roll | its cargo; each crate breaks into layer 2's deep crate table |
+| The camp | the pod's -v side: an oak prop to the cracked roof with the foreman's notice (N11) on a plank at its foot (timber taken from the rail line), a lunch pail on the scorch of a cold fire, two bedrolls, the locker | the crew who waited |
+| Plating | torn riveted plate and bent grating (the colony's plate and grating by look, breakable) on 5% of the free floor | the hull it shed |
+
+Only PROSPECTOR-0002's site is lit: one of the four lamps is lit, and it keeps Ines's log (N10) on a plank and the cabin phonograph (#861) at u 5, v 5, as before. An ordinary site is dark until a lamp comes in, after the art direction: dread is absence, a camp with nobody in it.
+
+**N11.** The foreman's notice ("not to follow Long-Term Staff into unlit workings", Prospector's Run, nailed to a prop) was written for the slice but placed nowhere. It is layer 2's own Note, so it spoils nothing past what layer 2 reveals, and it gives every site a Note, not only PROSPECTOR-0002's. Every site holds the same N11: the first found files it for the charter, and later sites are worth their hold, not their Note. Using a second copy opens the Note to read again and says `Your charter has this Note already.` in the action bar; it files nothing and sends no new-Note sync, so no new-Note cue plays (`Notes.find` returns `ALREADY_FOUND`, pinned by `NotesTest`).
+
+**The reward.** What a crew takes from a site, beside the Prospector to tow and restore:
+
+| Source | What | How often |
+|---|---|---|
+| Locker: Einsteinium | 1, the Prospector restore's catalyst (#1679) | always, exactly 1 |
+| Locker: the hold's ore | 1 Cicatrium, layer 2's dearest ($2,500) | always, exactly 1 |
+| Locker: a high-tier consumable | a quantum teleporter, plastic explosives or a reserve fuel tank (2 each), or hull nanobots (1) | always, one |
+| Locker: a part | a tier 2 unit of the drill, hull, engine, fuel tank, cargo bay or scanner (`loot_table/parts/tier_2_unit.json`, shared with layer 2's deep crate) | 35%, and 8% more from the deep crate roll: about 40% |
+| Locker: a deep crate roll and a cylinder | as #1653 and #864 set them | as before |
+| Crates of the hold | one or two layer 2 deep crates | 1 always, a second in half |
+| Spilled ore | about 4 goldium or platinium ore blocks | each spot 60% |
+
+A quantum teleporter is a way home from the floor; plastic explosives and a fuel tank pay for the next dive. The Cicatrium is the money: $2,500, the Prospector restore's cash, so the locker pays for restoring the pod that lies beside it.
+
+**Pacing.** Numbers are from the tables and `EconomyAffordabilityTest`'s run (a Mole with tier 2 parts, layer 2, nets $452 at the outpost):
+- Sites: one in each 384 by 384 block cell of Prospector's Run. A bore lands in a site's footprint about once in 190 (779 of 147,456 columns), so a run not aimed at one meets none; the tier 2 wreck locator (256 blocks) reaches about 1.4 cells' worth of floor, so a run aimed at a site reaches one, and the next is a cell, some 384 blocks of floor, away. A locker fills once, the first time anyone opens it.
+- Per site, expected: 1 Einsteinium; 1 Cicatrium ($2,500, 5.5 runs); 1 consumable; 0.40 tier 2 units from the locker and 0.12 from the hold's 1.5 crates, 0.52 in all ($260 at the $500 tier 2 price); 0.3 cylinders; about 4 blocks of spilled goldium or platinium. Per run, that is the same for a run that reaches a site and nothing for one that does not.
+- The locker's part over the hold's crate: the same tier and table, at 35% against a crate's 8%, so the locker is where a crew can expect a part; the crates are where the slips and the filler are.
+- Bands: the 35% is fixed. The site stands in layer 2 only, and a layer 3 site would get its own table at tier 3, as the crates do.
+
+**Trade-offs.**
+- A site's bounds hold about 7 times the old bay's blocks, so the chunks that draw it cost more; the cost pair in the PR measures it.
+- Every site pays the same, so a charter that finds several sites in a layer of 384-block cells earns several hauls. That is the reward for travel along the floor, the exploring the playtest asked to pay; Einsteinium stays at exactly one a locker, so no locker is a catalyst seam.
+- The pod is where it was (the origin), so the slice, the pencil path and the wreck locator are unchanged.
+
+**Knobs.** `ProspectorWrecks` (`HALF_U`, `HALF_V`, `HEIGHT`, `BREACH_U`, the spill spots and the camp's places); `loot_table/chests/wreck_locker.json` and `loot_table/parts/tier_2_unit.json`.
+
+**Open questions.**
+- The crates and the spilled ore show on the scanner as any ore and crate do; the site itself does not. Should the scanner name a wreck site at tier 3, as it names a crate cave?
+- A site placed against a cave of the zone opens into it. Nothing seals it, as no structure is sealed against air.
 
 ## The grained crust (#746, A)
 
@@ -2427,10 +2480,10 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 
 **The pieces.**
 - **A phonograph** a player crafts from planks, an iron ingot and a copper ingot (what the salvage crates give). A wax cylinder in it plays; an empty hand stops and starts it; a sneaking empty hand takes the cylinder out; breaking it drops the cylinder and stops the sound. It plays at the block, audible about 24 blocks out, with no "Now playing" text. A player who walks into earshot while it plays hears it start again from the top; its stop reaches only the players it was sent to.
-- **Wax cylinders**, one recording each (Gamme de la Voix 1860, Jeune Jouvencelle 1857, Othello 1860), found in the lockers of wreck bays (about three in ten) and rarely in salvage crates (about one in twenty-five). Never crafted. "Au clair de la lune" is never one: it is the wreck's song (#861).
+- **Wax cylinders**, one recording each (Gamme de la Voix 1860, Jeune Jouvencelle 1857, Othello 1860), found in the lockers of wreck sites (about three in ten) and rarely in salvage crates (about one in twenty-five). Never crafted. "Au clair de la lune" is never one: it is the wreck's song (#861).
 - **The colony's phonograph** on the Lamp and Pick's counter: Company property that holds a rack of the three (and, since #946, the doll and the nursery rhyme below), which cannot be ejected or taken. Each play starts the next. The whole charter shares it. Rarely, at night, with nobody in the room, it starts by itself: a check every 12,000 ticks (ten minutes) in the third of the sky's cycle round its darkest point, a 4% chance each, at most once a night, so about one night in four. Atmosphere only.
 
-**Trade-offs.** None to pay: nothing here is power. The cost is the find (a wreck bay's corner, a lucky crate), and a phonograph is a luxury in a bootstrap that wants every ingot for a pump motor.
+**Trade-offs.** None to pay: nothing here is power. The cost is the find (a wreck site's camp, a lucky crate), and a phonograph is a luxury in a bootstrap that wants every ingot for a pump motor.
 
 **Knobs.** `SoundTuning.phonographRange`, the `ColonyTuning.phonograph*` fields, the crate pool's `random_chance` in `loot_table/blocks/salvage_crate.json`, the locker's in `loot_table/chests/wreck_locker.json`.
 
@@ -2461,7 +2514,7 @@ Each column sums to 30 in the first four rows. The shafts are 50.7 blocks deep w
 
 **The pieces.**
 - **Two variants**, both made by `tools/sounds/first_sounds.py` from one source (`SONGS`, never the cylinder set `RECORDINGS`): `song/wreck.ogg`, the phonograph's treatment on the whole 21.7 seconds, and `song/dark.ogg`, the opening line (0.1 to 4.1 s, up to the singer's first breath) low-passed and distant with a three-second tail and a long reverb, at about -30 LUFS (the ambience's faint and broken voices are -26 to -32; the wreck's is -19), with no wow, so that it is the same steady tune. Mono, credited in `CREDITS.md`, listed in `first_sounds.json` with its cut. They are the sound events `song.wreck` and `song.dark`: in no cylinder, no loot table and no random ambience pool.
-- **The wreck's phonograph** (`wreck_phonograph`) stands in a corner of PROSPECTOR-0002's bay alone (Prospector's Run, layer 2: the wreck with one lamp still lit, beside Ines's log; no ordinary bay has one, so the song stays rare and meaningful and the warning is not diluted), a block of the same Company grade as the colony's phonograph: unbreakable, no item, no loot, and no cylinder, so its song cannot be taken. A player within 14 blocks starts it (it is heard to 16); a player who walks in while it sings hears it from the top. A right click switches it off, or on again.
+- **The wreck's phonograph** (`wreck_phonograph`) stands in PROSPECTOR-0002's crash scar alone, on the far side of the pod from the breach (u 5, v 5) (Prospector's Run, layer 2: the wreck with one lamp still lit, beside Ines's log; no ordinary site has one, so the song stays rare and meaningful and the warning is not diluted), a block of the same Company grade as the colony's phonograph: unbreakable, no item, no loot, and no cylinder, so its song cannot be taken. A player within 14 blocks starts it (it is heard to 16); a player who walks in while it sings hears it from the top. A right click switches it off, or on again.
 - **Off lasts until nobody has been within 14 blocks for five minutes** (6,000 ticks, counted from the later of when it was spent and when anyone was last near, so a visitor who lingers and steps out and back is not sung to again). A song that ends by itself is the same: it does not start again while a visitor stays. The next visitor, or the same one much later, hears it start. *Why:* a player who switches it off is not sung to again on the way out, so the off switch is believed; and the tune stays learnable for everyone. The two saved values are the game times it was last spent and last had someone near, so leaving the chunk's simulation or restarting does not make a switched-off phonograph sing at once (a playback is not saved).
 - **The warning.** A Retained 16 to 32 blocks away that the player does not see (its head and its body centre are each outside a 70 degree view cone or behind rock) for two seconds, at most once per figure and once in 7.5 minutes (9,000 ticks), makes the dark's variant come from the figure, positional, as ambient sound. Per player, on the client, no server state, and the Retained are not touched: it reads them only. It is never random: with no figure near it cannot play. `RetainedWarning` (pure) decides; `AmbienceTicker` feeds it the figures and plays the sound, with the ambience's quiet rule (no overlap with the hymn, a phonograph, a transmission, a fragment or the song itself) and a longer one of its own: not for a minute after a wreck's phonograph sounds, which also restarts the two-second count. The song is learnt in the safe place first.
 - **The margin note**, "If you hear the song and there's no radio, leave. —R.", is beside the paragraph of "Recovering Company Property" (chapter 9), which opens when the breach into the Old Workings is made, where the wrecks are. It is Roz's: it says what to do and not why.
@@ -3509,7 +3562,7 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck, with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
 
-**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
+**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
 
 **Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $500), 15.4 (tier 3, $1,250, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank layer 3's (831 m, about 11.5 L).
 
@@ -3517,7 +3570,9 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Trade-offs.** Money and a trip; it reaches only the bores already dug, and only as deep as its tank; the pilot's pack is lost if the tug is.
 
-**Knobs.** `HangarTuning.tugPrice` ($100); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
+**Docking is told (#1941, A).** A pilot who stopped by the hangar and saw the tug vanish took docking for a fault. Each player aboard a launched tug in the bay is now told, with an action-bar line that gives the wait and the way out and a chime, on the tick it comes in or the tick they board it there. It docks only once it rests on the floor and `dockSettleTicks` (two seconds, whole seconds since the line says it) have passed since a player aboard was last told. A tug in the bay with nobody aboard waits for a player, so no one boards a tug that docks under them unwarned. A pilot who did not mean to dock lifts off or drives out in that time; leaving the bay starts the wait again on return.
+
+**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**
 - Should a tug tow another charter's wreck? Today the cable's access rule decides, as for any tow.

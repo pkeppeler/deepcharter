@@ -39,6 +39,9 @@ import net.minecraft.resources.Identifier;
  * @param writeOffTicks    the game ticks from filing a write-off to its taking effect: one in-game day
  * @param tugPrice         what a rescue tug costs at the console, in dollars
  * @param repaintPrice     what painting a pod costs at the console after its free first coat, in dollars
+ * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
+ *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
+ *                         read the line, and to lift off or drive out to keep the tug (#1941)
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -48,7 +51,8 @@ public record HangarTuning(
         long writeOffCost,
         long writeOffTicks,
         long tugPrice,
-        long repaintPrice) {
+        long repaintPrice,
+        int dockSettleTicks) {
     public static final HangarTuning DEFAULT = new HangarTuning(
             Map.of(
                     "mole",
@@ -64,7 +68,8 @@ public record HangarTuning(
             2_000,
             24_000,
             100,
-            25);
+            25,
+            40);
 
     /** What restoring a wreck takes: dollars, the rare ore it uses up if any, and the transmission it fires. */
     public record RestoreCost(long money, Optional<Catalyst> catalyst, Optional<Identifier> transmission) {}
@@ -98,6 +103,11 @@ public record HangarTuning(
         if (repaintPrice <= 0) {
             throw new IllegalArgumentException(
                     "a repaint after the free first coat is a real cost, got $" + repaintPrice);
+        }
+        if (dockSettleTicks < 20 || dockSettleTicks % 20 != 0) {
+            throw new IllegalArgumentException(
+                    "a tug docks a whole number of seconds after its pilot is told, at least one, not "
+                            + dockSettleTicks + " ticks");
         }
         if (tugPrice <= 0) {
             throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);

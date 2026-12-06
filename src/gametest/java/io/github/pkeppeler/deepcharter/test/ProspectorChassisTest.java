@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
@@ -43,6 +44,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -405,8 +407,8 @@ public class ProspectorChassisTest {
                     "an ordinary wreck is unnamed and nobody owns it");
             expect(
                     helper,
-                    lanterns(level, ordinary) == 0 && notes(level, ordinary).isEmpty(),
-                    "an ordinary wreck site has no lamp burning and no Note: %s lanterns, notes %s",
+                    lanterns(level, ordinary) == 0 && notes(level, ordinary).equals(List.of(CAMP_NOTE)),
+                    "an ordinary wreck site has no lamp burning and only the camp's N11: %s lit lamps, notes %s",
                     lanterns(level, ordinary),
                     notes(level, ordinary));
 
@@ -424,13 +426,12 @@ public class ProspectorChassisTest {
                     lanterns(level, prospector));
             expect(
                     helper,
-                    notes(level, prospector).equals(List.of(10)),
-                    "PROSPECTOR-0002 holds Note N10 and no other, it holds %s",
+                    notes(level, prospector).stream().sorted().toList().equals(List.of(10, CAMP_NOTE)),
+                    "PROSPECTOR-0002 holds Note N10 and the camp's N11 and no other, it holds %s",
                     notes(level, prospector));
             expect(
                     helper,
-                    Notes.exists(Notes.id(10))
-                            && Notes.id(notes(level, prospector).getFirst()).equals(Notes.id(10)),
+                    Notes.exists(Notes.id(10)) && notes(level, prospector).contains(10),
                     "the lamp's Note is the Note %s, Ines's log",
                     Notes.id(10));
         });
@@ -1170,18 +1171,23 @@ public class ProspectorChassisTest {
         expect(
                 helper,
                 pod.position().equals(Vec3.atBottomCenterOf(site.origin())),
-                "the pod stands in the middle of the bay at %s, it is at %s",
+                "the pod stands in the middle of the site at %s, it is at %s",
                 Vec3.atBottomCenterOf(site.origin()),
                 pod.position());
         return pod;
     }
 
+    /** The foreman's notice at every wreck site's camp (#1678). */
+    private static final int CAMP_NOTE = 11;
+
+    /** The wreck lamps burning in {@code site}. */
     private static int lanterns(ServerLevel level, StructureSite site) {
         int found = 0;
         BoundingBox box = site.bounds();
         for (BlockPos pos :
                 BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            if (level.getBlockState(pos).is(Blocks.LANTERN)) {
+            BlockState lamp = level.getBlockState(pos);
+            if (lamp.is(LayerBlocks.WRECK_LAMP) && lamp.getValue(TextureProperties.ACTIVE)) {
                 found++;
             }
         }

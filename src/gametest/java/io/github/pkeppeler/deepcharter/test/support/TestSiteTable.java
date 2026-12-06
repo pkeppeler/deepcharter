@@ -549,7 +549,7 @@ final class TestSiteTable {
         row("ChassisChecks", 1, 11992, 12008, 48, 10, 8992, 9008);
 
         claim("StructureLightBorderTest", 1, 15456, 15503, 15456, 15519);
-        claim("StructureLightBorderTest", 1, 18128, 18175, 15472, 15535);
+        claim("StructureLightBorderTest", 1, 18464, 18527, 15584, 15647);
         claim("StructureLightBorderTest", 1, 16576, 16623, 15552, 15615);
         claim("StructureLightBorderTest", 1, 41488, 41551, 15584, 15631);
 
@@ -667,6 +667,7 @@ final class TestSiteTable {
         exempt("RescueTugHangarTest", spawn);
         exempt("SalvageBootstrapTest", spawn);
         exempt("SalvageLotsTest", spawn);
+        exempt("TugDockingTest", spawn);
         exempt("ServiceApronTest", spawn);
         String structure =
                 "stages at its own GameTest structure, which the runner places at a different spot of the world per run";

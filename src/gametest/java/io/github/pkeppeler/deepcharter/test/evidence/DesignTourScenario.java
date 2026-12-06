@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
@@ -65,6 +66,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TourShots;
 import io.github.pkeppeler.deepcharter.test.support.TourShots.Subject;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
+import io.github.pkeppeler.deepcharter.texture.TextureProperties;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -1267,16 +1269,18 @@ public class DesignTourScenario extends EvidenceScenario {
             still("structure-wreck-prospector-0002-side");
             view(2, at(prospector, -5, 2, 0), pod, 20);
             still("structure-wreck-prospector-0002-back");
-            // The burning lamp is the lantern at (3, 2): close, from the side away from the pod, so the pod is not
-            // in front
-            // of it.
+            // The burning lamp is the lit wreck lamp at (3, 2), seen close from beside the pod: the side away from it
+            // is the rubble bank since #1678.
             shoot(
                     "structure-wreck-the-lamp",
                     2,
-                    at(prospector, 5.5, 1.4, 3.8),
+                    at(prospector, 1.8, 1.5, 3.5),
                     at(prospector, 3, 0.6, 2),
                     20,
-                    new Subject("the burning lantern", state -> state.is(Blocks.LANTERN), 1.2));
+                    new Subject(
+                            "the burning wreck lamp",
+                            state -> state.is(LayerBlocks.WRECK_LAMP) && state.getValue(TextureProperties.ACTIVE),
+                            1.2));
             shoot(
                     "structure-wreck-note-n10-on-the-table",
                     2,
