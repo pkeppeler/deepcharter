@@ -137,9 +137,7 @@ public class DimensionCrossingTest {
             // A dimension type given inline (deepcharter:inline_type) has no key and is outside the chain.
             int layer = level.dimensionTypeRegistration()
                     .unwrapKey()
-                    .flatMap(type -> LayerChain.layerOf(type.identifier()).stream()
-                            .boxed()
-                            .findFirst())
+                    .map(type -> LayerChain.layerOf(type.identifier()).orElse(TestLayers.SURFACE))
                     .orElse(TestLayers.SURFACE);
             if (layer == TestLayers.SURFACE) {
                 continue;
