@@ -183,10 +183,9 @@ def joint_arm(texture: str) -> Model:
 
 def joint_item(texture: str) -> Model:
     """The joint as an item: an elbow, its knuckle with arms down and north."""
-    t = {"pipe": tex(texture), "flange": tex(texture + "_flange"), "particle": tex(texture)}
     north = [Box((5, 5, 0), (11, 11, 4), {"*": "#pipe", "south": None, "north": "#flange"}),
              Box((4, 4, 0), (12, 12, 1.5), {"*": "#flange"})]
-    return Model(t, joint_core(texture).boxes + _joint_arm_boxes() + north)
+    return Model(joint_arm(texture).textures, joint_core(texture).boxes + _joint_arm_boxes() + north)
 
 
 def cable() -> Model:
