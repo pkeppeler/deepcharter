@@ -1288,7 +1288,7 @@ public class M2SliceScenario extends EvidenceScenario {
             say("17. The mock crewmate hands in the other six, on the same charter.");
             onServer(server -> {
                 ServerPlayer mock = two.mock().player();
-                two.mock().teleportTo(server.overworld(), pad(-1, VIEW_DZ), 180f, 0f);
+                two.mock().teleportTo(server.overworld(), TestColony.beforeProcessor(site.colony()), 180f, 0f);
                 CompoundTag args = new CompoundTag();
                 args.putString(
                         WorkOrders.ORDER_KEY, WorkOrder.FOUNDERS_HANDS.id().toString());
