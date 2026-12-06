@@ -368,7 +368,7 @@ final class RecipeConsole {
      * Where an item no recipe makes is found, under {@link #noRecipeLines}, as many lines as {@code card}'s width
      * needs; none when the server named no place.
      */
-    List<String> sourceLines(Card card) {
+    private List<String> sourceLines(Card card) {
         if (!(unlock() instanceof RecipeUnlocks.Unlock.NotCrafted(List<Component> places)) || places.isEmpty()) {
             return List.of();
         }
@@ -376,7 +376,7 @@ final class RecipeConsole {
     }
 
     /** "FROM" and the first two places, saying when there are more. */
-    static String fromLine(List<Component> places) {
+    private static String fromLine(List<Component> places) {
         Component line = switch (places.size()) {
             case 1 -> Component.translatable("deepcharter.catalogue.from.one", places.getFirst());
             case 2 -> Component.translatable("deepcharter.catalogue.from.two", places.get(0), places.get(1));

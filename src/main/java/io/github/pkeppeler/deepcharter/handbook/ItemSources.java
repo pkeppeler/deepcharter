@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -134,31 +135,17 @@ public final class ItemSources {
         JsonObject object = json.getAsJsonObject();
         String type = string(object, "type");
         if (ITEM_ENTRY.equals(type)) {
-            String name = string(object, "name");
-            if (name != null) {
-                Identifier id = Identifier.tryParse(name);
-                if (id != null) {
-                    BuiltInRegistries.ITEM.getOptional(id).ifPresent(contents.items()::add);
-                }
-            }
+            id(object, "name").flatMap(BuiltInRegistries.ITEM::getOptional).ifPresent(contents.items()::add);
         } else if (TAG_ENTRY.equals(type)) {
-            String name = string(object, "name");
-            if (name != null) {
-                Identifier id = Identifier.tryParse(name);
-                if (id != null) {
-                    contents.tags().add(TagKey.create(Registries.ITEM, id));
-                }
-            }
+            id(object, "name").ifPresent(id -> contents.tags().add(TagKey.create(Registries.ITEM, id)));
         } else if (TABLE_ENTRY.equals(type)) {
-            String value = string(object, "value");
-            if (value != null) {
-                Identifier id = Identifier.tryParse(value);
-                if (id != null) {
-                    contents.tables().add(id);
-                }
-            }
+            id(object, "value").ifPresent(contents.tables()::add);
         }
         object.entrySet().forEach(entry -> walk(entry.getValue(), contents));
+    }
+
+    private static Optional<Identifier> id(JsonObject object, String key) {
+        return Optional.ofNullable(string(object, key)).map(Identifier::tryParse);
     }
 
     private static @Nullable String string(JsonObject object, String key) {
