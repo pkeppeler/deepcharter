@@ -152,7 +152,7 @@ public final class TowerRoom {
         return level.getBlockEntity(footing) instanceof LightTowerBlockEntity tower ? tower : null;
     }
 
-    /** Loads {@code tower} again from what it saved, as {@code edit} changed it: a chunk that unloaded and came back. */
+    /** Loads {@code tower} again from what it saved, as {@code edit} changed it: a chunk unloaded and come back. */
     public static void reload(ServerLevel level, LightTowerBlockEntity tower, Consumer<CompoundTag> edit) {
         CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
         edit.accept(saved);
