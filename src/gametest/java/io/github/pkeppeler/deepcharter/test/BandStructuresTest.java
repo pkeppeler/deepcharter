@@ -185,7 +185,7 @@ public class BandStructuresTest {
                         if (pods != 1) {
                             throw failure(
                                     helper,
-                                    "the wreck bay at %s holds %d pods after the pad was chosen twice",
+                                    "the wreck site at %s holds %d pods after the pad was chosen twice",
                                     site.origin().toShortString(),
                                     pods);
                         }

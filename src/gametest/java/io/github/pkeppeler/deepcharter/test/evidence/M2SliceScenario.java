@@ -828,7 +828,7 @@ public class M2SliceScenario extends EvidenceScenario {
 
         private void lamplessFigure() {
             say("11. SHORTCUT: the Mole is carried to Prospector's Run, the floor of layer 2, to a rail drift cut"
-                    + " beside a wreck bay.");
+                    + " beside a wreck site.");
             clearTransmission();
             StructureSite site =
                     onServer(server -> LayerStructures.prospector(TestLayers.level(server, StructureKind.WRECK.layer()))
@@ -984,7 +984,8 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void wreckSite() {
-            say("12. Handbook chapter 9. The Mole drives on along the rails, into the bay of PROSPECTOR-0002's wreck.");
+            say(
+                    "12. Handbook chapter 9. The Mole drives on along the rails, into the site of PROSPECTOR-0002's wreck.");
             StructureSite site =
                     onServer(server -> LayerStructures.prospector(TestLayers.level(server, StructureKind.WRECK.layer()))
                             .orElseThrow());
@@ -1009,7 +1010,7 @@ public class M2SliceScenario extends EvidenceScenario {
             recordUntil(
                     server -> pod(server, mole.get()).position().distanceTo(bay) < 7,
                     WAIT_TICKS,
-                    "The Mole did not drive into the wreck's bay at " + bay + " from " + moleAt + " facing "
+                    "The Mole did not drive into the wreck's site at " + bay + " from " + moleAt + " facing "
                             + yawToward(moleAt, bay),
                     () -> {});
             ctx.getInput().releaseKey(options -> options.keyUp);

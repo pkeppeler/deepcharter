@@ -649,9 +649,9 @@ public class LayerStructuresTest {
         helper.succeedWhen(() -> {
             LevelChunk chunk = loadedChunk(helper, level, site);
             if (level.getBlockState(floor).isAir()) {
-                throw failure(helper, "the floor of the wreck bay at %s was not drawn", floor.toShortString());
+                throw failure(helper, "the floor of the wreck site at %s was not drawn", floor.toShortString());
             }
-            // room-carver: tests the draw on a floor block of the wreck bay: one block, not a room
+            // room-carver: tests the draw on a floor block of the wreck site: one block, not a room
             level.setBlock(floor, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             ServerChunkEvents.CHUNK_LOAD.invoker().onChunkLoad(level, chunk, false);
             if (!level.getBlockState(floor).isAir()) {
@@ -997,7 +997,7 @@ public class LayerStructuresTest {
         helper.succeed();
     }
 
-    /** A cell of its own for an ordinary wreck bay, which has no phonograph. */
+    /** A cell of its own for an ordinary wreck site, which has no phonograph. */
     private static final int WRECK_PHONOGRAPH_CELL = 11;
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
@@ -1030,7 +1030,7 @@ public class LayerStructuresTest {
                     }
                     BlockState state = level.getBlockState(corner);
                     if (state.is(PhonographRegistry.WRECK_PHONOGRAPH)) {
-                        throw failure(helper, "an ordinary wreck bay at %s holds a cabin phonograph", corner);
+                        throw failure(helper, "an ordinary wreck site at %s holds a cabin phonograph", corner);
                     }
                     helper.succeed();
                 });
