@@ -11,5 +11,6 @@
   "block.deepcharter.stalk_planks": "Stalk Planks",
   "item.deepcharter.salvage_cloth": "Salvage Cloth",
   "item.deepcharter.scrap_copper": "Scrap Copper",
-  "item.deepcharter.scrap_iron": "Scrap Iron"
+  "item.deepcharter.scrap_iron": "Scrap Iron",
+  "message.deepcharter.surface.salvage_lot": "The Company has set down a salvage lot for you: %s more crates in the yard, %s to %s blocks out from the colony's centre. Anyone may break them, and they never come back."
 }

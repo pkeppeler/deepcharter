@@ -1833,6 +1833,47 @@ The first tuning went in as measured. A grip is a real cost: a slow crawl and a 
 - Should the press take spoil from the player's pack as well as from parked pods? Spoil is a pod attachment, so it does not today.
 - Spore regrowth (A) would still give stalks back to a world with a crew camped by a crater. It is a follow-up if play shows wood, not metal, to be the gap.
 
+## Salvage lots (#1945, A)
+
+**Problem.** A friends' server of five players in three charters found the crates short on a new map, and two players asked for more. Every player's first pod comes from the yard: the colony's terminals once a world, and a Mole each (the four hangar parts repair the founding Mole or craft each other member's own, [ADR 0117](../adr/0117-each-charter-member-crafts-one-mole-and-a-wreck-keeps-its-owners-place.md)), with a scanner beside it. The press ([#470](#renewable-salvage-470-a)) needs a working pod and a hopper, so it does not help before the first pod. The host asked for crates sized for a group of about six, in as many charters as they found.
+
+**Measured** (`SalvageLotsTest` from the shipped recipes and the real loot table over 1,500 starts; `SalvageBootstrapTest`'s 12-chunk survey of the sample world):
+
+| | Needs (iron, copper, redstone) | Crates: mean, 90th percentile |
+|---|---|---|
+| The four terminals (once a world) | 23, 21, 13 | 27.0, 30 |
+| A Mole (four hangar parts) | 14, 6, 4 | 14.4, 18 |
+| A Mole and a scanner | 18, 8, 6 | 18.4, 23 |
+| One charter: terminals, Mole, scanner | 41, 29, 19 | 42.4, 49 |
+| Six players: terminals, six Moles and scanners | 131, 69, 49 | 131.4, 144 |
+| A new world's yard (measured, survey) | | 169 to 173 crates (two runs) |
+| The yard and six lots of 24 | | 313 to 317 crates |
+
+On paper the yard alone holds about 1.2 times the six players' need. In play it holds less: the crates lie over about 49,000 square blocks of ring in patches a chunk or two apart, whoever finds a patch takes it, and the crafted tier 1 units (a drill, tank, bay, hull and engine take 30 iron a pod) draw on the same stock before any press runs. The margin a group of six has is one bad patch.
+
+**Pick: a lot for each player.** The first time a player is on a charter (founding, joining or reviving one), the Company sets down a lot of 24 crates of their own in the yard: three patches of 8, each round a point drawn over the ring's area, kept far enough inside its edges that its spread stays in it. 24 is a Mole and a scanner for 9 players in 10. A player has one lot, ever, saved by their UUID, so leaving and founding again brings none. The lot's crates are the yard's crates (cache 0, the yard's loot), anyone may break them, and a broken crate never comes back: the yard grows with the crew, it does not refill. The player is told in chat: "The Company has set down a salvage lot for you: 24 more crates in the yard, 100 to 160 blocks out from the colony's centre."
+
+- **It helps a world that exists.** A member of a charter in a world from an older build gets their lot at their next login, so the friends' current map gains five lots (120 crates) the day the host updates.
+- **It lands on the yard's own ground.** A patch is set down only on ground that ticks, in the yard's biome, on the surface's own blocks (regolith, packed regolith, ochre regolith, regolith rock, basalt), within 2 blocks of its centre's height, so never on a build, in a shaft, outside the ring or in an unloaded chunk. A patch waits, saved, until a player is near enough for its chunk to tick. One whose ground takes too few crates moves the rest to a new centre, up to 16 times, then gives up with a log line. A world whose overworld cannot place the yard (a superflat) grants none.
+- **The press stays the long game.** A lot covers a first pod, not the tier 1 units or a tow cable for six; those come from what is left and from the press.
+
+**Alternatives.**
+
+| | What | Why not |
+|---|---|---|
+| A. More crates per new world (a denser or wider yard) | Raise `salvage_litter`'s rarity or widen `yard.json` | Helps new chunks only: the friends' ring is generated. A fixed count is sized for one crew size, wrong for two players and for ten. A worldgen change also needs a cost pair. |
+| B. Crates that come back over time | A broken crate regrows after a while | The issue's Done when keeps "never respawn", and a regrowing crate makes the press pointless. |
+| C. A top-up when a charter is founded | Crates per charter | Moles are one per member, not per charter: six players in one charter would get one top-up for six Moles. |
+| D. A lot per player (the pick) | 24 crates the first time a player signs on | Grows with the crew, helps a running world, keeps "never respawn". Costs a saved record and a second-a-tick check of the pending patches. |
+
+**The ladder** is unchanged: by hand (the yard and the lots), the pod (hopper, press), and no mastery needed.
+
+**Trade-offs.** A lot is free metal, so it makes the first hour of a big group easier than on main: a group of six had about 170 crates for a 144-crate need, and now has about 315. A solo player gains 24 crates over the yard's 170, which changes little. An alt account brings a lot too; on a friends' server that is the host's business.
+
+**Knobs.** `SurfaceTuning.lotCrates` (24), `lotPatchCrates` (8), `lotSpread` (4), `lotRerolls` (16), and `yardInner` and `yardOuter`, which a test holds equal to `yard.json`.
+
+**Open questions.** Should the lot's crates be marked as the player's for a while? Today they are shared stock like the rest of the yard, as the co-op rule asks.
+
 ## The crafted scanner (#483, A)
 
 **Problem.** Until now the scanner was a $200 purchase at the upgrade terminal with no free tier: a Mole showed no scanner until its charter had earned two layer 1 runs blind. The user decided on 2026-10-11 (M2 demo, #200) that the first scanner is a crafted item, like the first-tier pieces of the first mining pod, and every tier after it is a purchase, so that mining by hand, which is too slow by then, pushes the player into the pod and its economy.
