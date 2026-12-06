@@ -165,7 +165,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         this,
                         font,
                         part,
-                        PartLinks.held(part),
+                        PartLinks.held(part) ? PartLinks.Have.HELD : PartLinks.Have.MISSING,
                         left + (i % 2) * (HALF_WIDTH + GAP),
                         partsY + (i / 2) * lineHeight));
             }

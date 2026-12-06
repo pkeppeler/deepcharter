@@ -10,14 +10,15 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 
 /**
  * An unrepaired terminal's screen: its part slots, each showing the part that goes there until it is in, over the
- * player's inventory. Beside each slot its part is named, marked when it is in or in the player's pack, and the name
- * shows the part's recipe ({@link PartLinks}, #1944). The text says to insert every part, or, while the terminal before
+ * player's inventory. Beside each slot its part is named, marked fitted, in the pack or neither, and the name shows the
+ * part's recipe ({@link PartLinks}, #1944); the line under the slots says so. The text says to insert every part, or, while the terminal before
  * it is broken, which to repair first, and it follows the server when that terminal is repaired while the screen is
  * open. Every placement is the server's to allow ({@link RepairMenu}).
  */
@@ -40,7 +41,7 @@ public final class RepairScreen extends CrtMenuScreen<RepairMenu> {
                 links.put(
                         slot,
                         addRenderableWidget(
-                                PartLinks.link(this, font, part, has(slot, part), leftPos + slot.x + LABEL_X, y)));
+                                PartLinks.link(this, font, part, have(slot, part), leftPos + slot.x + LABEL_X, y)));
             });
         }
     }
@@ -57,13 +58,28 @@ public final class RepairScreen extends CrtMenuScreen<RepairMenu> {
         retype(intro(menu));
         links.forEach((slot, link) -> {
             Item part = slot.rule().ghost().orElseThrow().icon().getItem();
-            PartLinks.show(link, part, has(slot, part));
+            PartLinks.show(link, part, have(slot, part));
         });
     }
 
-    /** Whether the part is in its slot or in the player's pack. */
-    private static boolean has(SlottedMenu.RuleSlot slot, Item part) {
-        return slot.hasItem() || PartLinks.held(part);
+    /** What the player has of the part: fitted in its slot, in the pack, or neither. */
+    private static PartLinks.Have have(SlottedMenu.RuleSlot slot, Item part) {
+        if (slot.hasItem()) {
+            return PartLinks.Have.FITTED;
+        }
+        return PartLinks.held(part) ? PartLinks.Have.HELD : PartLinks.Have.MISSING;
+    }
+
+    /**
+     * Under the slots, while no refusal stands there: what the marks mean and what a name does, since this screen
+     * draws no tips; on a window too small for the recipe console, where the recipes are instead.
+     */
+    @Override
+    protected Optional<Component> idleLine() {
+        return Optional.of(Component.translatable(
+                PartLinks.roomForRecipes(this)
+                        ? "screen.deepcharter.terminal.parts_hint"
+                        : "screen.deepcharter.terminal.parts_hint_no_room"));
     }
 
     private static Component intro(RepairMenu menu) {

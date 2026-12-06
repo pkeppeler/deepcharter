@@ -6,9 +6,11 @@ import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /**
  * A flat phosphor-outlined button, or with the machine panel on ({@link PanelLook}) a button drawn from the pack's button sprites. It
@@ -19,6 +21,7 @@ public final class CrtButton extends Button implements PanelButton {
     private boolean selected;
     private boolean link;
     private Optional<Component> about = Optional.empty();
+    private Optional<Component> narration = Optional.empty();
     private OptionalInt swatch = OptionalInt.empty();
     private int swatchBorder;
 
@@ -55,8 +58,8 @@ public final class CrtButton extends Button implements PanelButton {
     }
 
     /**
-     * Draws this button as a line of text with no box, from its left edge: bright while it is marked or pointed at,
-     * dim otherwise, and a hover fill behind it while pointed at. A list of names that each open something (the parts
+     * Draws this button as a line of text with no box, from its left edge, in the phosphor colour: underlined while it
+     * can be pressed, with a hover fill behind it while pointed at. A list of names that each open something (the parts
      * a Mole or a terminal takes, #1944) reads as text and still takes clicks, keys and tips.
      */
     public CrtButton link() {
@@ -64,10 +67,20 @@ public final class CrtButton extends Button implements PanelButton {
         return this;
     }
 
-    /** Whether this button draws as a line of text ({@link #link()}), with no face for a label to sit clear of. */
-    // test-seam: the panel layout test holds a button's face to the sprite's margins, which a text link has none of
-    public boolean isLink() {
-        return link;
+    @Override
+    public boolean drawsFace() {
+        return !link;
+    }
+
+    /** Sets what a screen reader says for the button in place of its label, which may be terse marks. */
+    public CrtButton narration(Component narration) {
+        this.narration = Optional.of(narration);
+        return this;
+    }
+
+    @Override
+    protected MutableComponent createNarrationMessage() {
+        return narration.map(AbstractWidget::wrapDefaultNarrationMessage).orElseGet(super::createNarrationMessage);
     }
 
     /** Sets what the row does, which {@link AboutTip} shows while the player points at the button, before the press. */
@@ -104,20 +117,20 @@ public final class CrtButton extends Button implements PanelButton {
         CrtTuning tuning = CrtTuning.current();
         boolean lit = (isHoveredOrFocused() || marked || selected) && active;
         Font font = Minecraft.getInstance().font;
-        if (link) {
-            if (isHoveredOrFocused() && active) {
+        if (!drawsFace()) {
+            boolean pointed = isHoveredOrFocused() && active;
+            if (pointed) {
                 graphics.fill(getX(), getY(), getRight(), getBottom(), tuning.hoverFillColor());
             }
+            String text = getMessage().getString();
             int y = getY() + (getHeight() - font.lineHeight) / 2;
-            // A marked link stays bright when it cannot be pressed: the mark says what the player holds.
-            boolean bright = marked || (isHoveredOrFocused() && active);
-            CrtDraw.glowText(
-                    graphics,
-                    font,
-                    getMessage().getString(),
-                    getX(),
-                    y,
-                    bright ? tuning.phosphorColor() : tuning.dimColor());
+            CrtDraw.glowText(graphics, font, text, getX(), y, tuning.phosphorColor());
+            if (active) {
+                // The underline says it can be pressed, as a link does.
+                int underline = y + font.lineHeight;
+                graphics.fill(
+                        getX(), underline, getX() + CrtText.width(font, text), underline + 1, tuning.phosphorColor());
+            }
             return;
         }
         PanelLook panel = PanelLook.current();

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelScreen;
 import io.github.pkeppeler.deepcharter.menu.SlotRule;
 import io.github.pkeppeler.deepcharter.menu.SlottedMenu;
 import java.util.Locale;
+import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -133,14 +134,25 @@ public abstract class CrtMenuScreen<M extends SlottedMenu> extends AbstractConta
             }
         }
         int refusalY = topPos + refusalTop(below);
-        menu.refusal()
-                .ifPresent(reason -> CrtDraw.glowText(
-                        graphics,
-                        font,
-                        reason.getString().toUpperCase(Locale.ROOT),
-                        leftPos,
-                        refusalY,
-                        tuning.refusalColor()));
+        Optional<Component> refusal = menu.refusal();
+        if (refusal.isPresent()) {
+            CrtDraw.glowText(
+                    graphics,
+                    font,
+                    refusal.get().getString().toUpperCase(Locale.ROOT),
+                    leftPos,
+                    refusalY,
+                    tuning.refusalColor());
+        } else {
+            idleLine()
+                    .ifPresent(line ->
+                            CrtDraw.glowText(graphics, font, line.getString(), leftPos, refusalY, tuning.dimColor()));
+        }
+    }
+
+    /** What the refusal line says while there is no refusal: nothing, unless the screen has a hint to give there. */
+    protected Optional<Component> idleLine() {
+        return Optional.empty();
     }
 
     /**

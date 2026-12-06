@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
@@ -14,16 +16,20 @@ import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.RepairMenu;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
+import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -35,15 +41,21 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "m2-hangar-parts" for #1944 and #1941: the hangar console's Mole row with no Mole and no parts
- * held, then with a rotor hub in the pack; the founding Mole's repair screen with the same part held; and a rescue tug
- * sinking back into the hangar bay, with the action bar's line the tick it comes in. Written against what main already
- * has, so the same scenario records the before stills on main.
+ * held, then with a rotor hub in the pack, a part's tip, its recipe on the recipe console and the way back; the founding
+ * Mole's repair screen with the same part held, also at the smallest GUI; and a rescue tug sinking back into the hangar
+ * bay, with the action bar's line the tick it comes in, then docked. The first stills of each part use only what main
+ * has, so the scenario's first version recorded the before stills on main.
  */
 public class HangarPartsScenario extends EvidenceScenario {
     /** Blocks over the bay's floor the tug hovers at before it sinks: out of the bay, so it counts as launched. */
     private static final int OVER_THE_BAY = 6;
     /** Ticks the scenario waits for the tug to come into the bay and say so; on main it docks with no line first. */
     private static final int SINK_TICKS = 200;
+
+    private static final int SMALLEST_WIDTH = 320;
+    private static final int SMALLEST_HEIGHT = 240;
+    /** Far off the window, so nothing is pointed at. */
+    private static final double OFF_SCREEN = -10_000;
 
     private static final String OVER_BAY = "deepcharter.hangar.tug_over_bay";
 
@@ -79,6 +91,21 @@ public class HangarPartsScenario extends EvidenceScenario {
                     client -> ClientSession.player(client).getInventory().countItem(HangarParts.ROTOR_HUB) > 0);
             showConsole(context, none);
             screenshot(context, "console-mole-row-rotor-hub-held");
+            // The pointer on a part's name: its tip says what the player has of it and what a click does.
+            pointAt(context, "[ ] TREAD ASSEMBLY");
+            context.waitTicks(2); // tick-wait: the tip draws on the next frames
+            screenshot(context, "console-link-tip");
+            // A click shows its recipe on the recipe console; Escape comes back to the console.
+            context.clickScreenButton("[ ] TREAD ASSEMBLY");
+            ClientWait.until(
+                    context, "the recipe console", client -> client.gui.screen() instanceof RecipeConsoleScreen);
+            context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
+            context.waitTicks(5); // tick-wait: the console draws its recipe
+            screenshot(context, "recipe-console-over-the-console");
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            ClientWait.until(context, "the console back", client -> client.gui.screen() instanceof HangarScreen);
+            context.waitTicks(2); // tick-wait: the console draws again
+            screenshot(context, "back-at-the-console");
 
             context.setScreen(() -> {
                 LocalPlayer player = ClientSession.player(Minecraft.getInstance());
@@ -97,10 +124,29 @@ public class HangarPartsScenario extends EvidenceScenario {
                     client -> repair.typewriter().done());
             context.waitTicks(5); // tick-wait: the part names follow the pack on the screen's tick
             screenshot(context, "founding-repair-parts");
+            context.runOnClient(client -> repair.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
+            context.waitTicks(2); // tick-wait: the screen draws at the smallest GUI
+            screenshot(context, "founding-repair-parts-at-320");
             context.setScreen(() -> null);
 
             tugComesHome(context, singleplayer);
         }
+    }
+
+    /** Puts the pointer on the middle of the button labelled {@code label} on the open screen. */
+    private static void pointAt(ClientGameTestContext context, String label) {
+        double[] at = context.computeOnClient(client -> {
+            Screen screen = Objects.requireNonNull(client.gui.screen(), "a screen is open");
+            Button button = ClientChecks.buttons(screen).stream()
+                    .filter(each -> each.getMessage().getString().equals(label))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no button reads " + label));
+            double scale = client.getWindow().getGuiScale();
+            return new double[] {
+                (button.getX() + button.getWidth() / 2.0) * scale, (button.getY() + button.getHeight() / 2.0) * scale
+            };
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
     }
 
     private static void showConsole(ClientGameTestContext context, TerminalView view) {
@@ -165,8 +211,18 @@ public class HangarPartsScenario extends EvidenceScenario {
             }
         }
         screenshot(context, "tug-over-the-bay");
-        // On to the dock, for the recording.
-        tickFrames(context, 60);
+        // On to the dock: the tug is used up two seconds after the line, and the bar says so.
+        for (int i = 0; i < SINK_TICKS; i++) {
+            tickFrames(context, 1);
+            boolean docked = context.computeOnClient(
+                    client -> ClientSession.player(client).getVehicle() == null);
+            if (docked) {
+                break;
+            }
+        }
+        tickFrames(context, 2);
+        screenshot(context, "tug-docked");
+        tickFrames(context, 20);
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
     }
 }

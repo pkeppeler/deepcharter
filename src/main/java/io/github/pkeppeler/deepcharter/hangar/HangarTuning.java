@@ -39,8 +39,9 @@ import net.minecraft.resources.Identifier;
  * @param writeOffTicks    the game ticks from filing a write-off to its taking effect: one in-game day
  * @param tugPrice         what a rescue tug costs at the console, in dollars
  * @param repaintPrice     what painting a pod costs at the console after its free first coat, in dollars
- * @param dockSettleTicks  the game ticks a launched tug spends in the bay before it may dock, two seconds: the pilot is
- *                         told on the tick it comes in, so the line is on the bar before the tug is used up (#1941)
+ * @param dockSettleTicks  the game ticks from telling a player aboard a launched tug that it is over the bay to its
+ *                         docking, two seconds, a whole number of seconds since the line says it in seconds: time to
+ *                         read the line, and to lift off or drive out to keep the tug (#1941)
  */
 public record HangarTuning(
         Map<String, RestoreCost> restoreCosts,
@@ -103,9 +104,10 @@ public record HangarTuning(
             throw new IllegalArgumentException(
                     "a repaint after the free first coat is a real cost, got $" + repaintPrice);
         }
-        if (dockSettleTicks < 1) {
+        if (dockSettleTicks < 20 || dockSettleTicks % 20 != 0) {
             throw new IllegalArgumentException(
-                    "a tug is told it is over the bay at least a tick before it docks, got " + dockSettleTicks);
+                    "a tug docks a whole number of seconds after its pilot is told, at least one, not "
+                            + dockSettleTicks + " ticks");
         }
         if (tugPrice <= 0) {
             throw new IllegalArgumentException("a rescue tug is a real cost, got $" + tugPrice);
