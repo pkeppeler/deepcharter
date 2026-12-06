@@ -61,8 +61,8 @@ public final class LayerChain {
     /**
      * The band that {@code y} in {@code level} falls in: in the campaign world the band of {@link CampaignBands} at {@code y}, empty in
      * unbuilt depth; the overworld of any other type is one surface band, told by {@link Level#OVERWORLD} and not by its type; a layer
-     * dimension is one band, whatever {@code y}; empty for a level that is not in the chain (the Nether, the End, a level whose dimension
-     * type a data pack or another mod gives inline, which has no key). It never throws.
+     * dimension is one band, whatever {@code y}; empty for a level that is not in the chain (the Nether, the End,
+     * a level whose dimension type a data pack or another mod gives inline, which has no key). It never throws.
      */
     public static Optional<Band> bandAt(Level level, int y) {
         if (isCampaign(level)) {
