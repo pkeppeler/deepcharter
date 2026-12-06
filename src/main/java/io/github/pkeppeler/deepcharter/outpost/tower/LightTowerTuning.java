@@ -18,7 +18,9 @@ package io.github.pkeppeler.deepcharter.outpost.tower;
  * @param glowRemovalsPerTick glows a tower that has gone dark puts out each tick
  * @param tankLitres litres the tower holds: a full tank burns {@code tankLitres * secondsPerLitre} seconds
  * @param secondsPerLitre seconds one litre of fuel burns
- * @param lowWarningSeconds seconds of fuel left at which the people in its light are warned once
+ * @param lowWarningSeconds seconds of fuel left at which the people near it are warned once
+ * @param tellBlocks blocks from the lamp within which a person is told it runs low or goes dark: past its light, so a
+ *     pilot working just outside it learns the light went out
  */
 public record LightTowerTuning(
         int radius,
@@ -28,8 +30,9 @@ public record LightTowerTuning(
         int glowRemovalsPerTick,
         float tankLitres,
         float secondsPerLitre,
-        int lowWarningSeconds) {
-    public static final LightTowerTuning DEFAULT = new LightTowerTuning(24, 7, 15, 2, 8, 6f, 300f, 60);
+        int lowWarningSeconds,
+        int tellBlocks) {
+    public static final LightTowerTuning DEFAULT = new LightTowerTuning(24, 7, 15, 2, 8, 6f, 300f, 60, 64);
 
     public LightTowerTuning {
         if (radius < 1
@@ -40,7 +43,8 @@ public record LightTowerTuning(
                 || glowRemovalsPerTick < 1
                 || !(tankLitres > 0)
                 || !(secondsPerLitre > 0)
-                || lowWarningSeconds < 0) {
+                || lowWarningSeconds < 0
+                || tellBlocks < radius) {
             throw new IllegalArgumentException("light tower tuning out of range: " + this);
         }
     }

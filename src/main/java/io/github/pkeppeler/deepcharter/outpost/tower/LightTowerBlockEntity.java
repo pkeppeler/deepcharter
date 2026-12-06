@@ -36,8 +36,7 @@ import org.jspecify.annotations.Nullable;
  * left. It burns by game time, so the minutes its chunk spent unloaded are burned when it next ticks.
  *
  * <p>Light costs the light engine, so a tower changes at most {@code surveyPointsPerTick} glows a tick while it burns,
- * and
- * {@code glowRemovalsPerTick} while it goes dark: never the whole sphere in one tick. The one exception is the tower
+ * and {@code glowRemovalsPerTick} while it goes dark: never the whole sphere in one tick. The one exception is the tower
  * broken or replaced, which puts out at once every glow whose chunk is loaded. It never loads a chunk: a point whose
  * cells are not loaded waits for the next pass.
  *
@@ -268,7 +267,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
         showLit(level, false);
         warned = false;
         level.playSound(null, lamp(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.8f, 0.6f);
-        tellInLight(level, Component.translatable("message.deepcharter.light_tower.out"));
+        tellNear(level, Component.translatable("message.deepcharter.light_tower.out"));
     }
 
     private void warnIfLow(ServerLevel level) {
@@ -277,15 +276,15 @@ public final class LightTowerBlockEntity extends BlockEntity {
         }
         warned = true;
         level.playSound(null, lamp(), DeepSound.FUEL_LOW.event(), SoundSource.BLOCKS, 1f, 0.8f);
-        tellInLight(level, Component.translatable("message.deepcharter.light_tower.low", tuning.minutesOf(litres)));
+        tellNear(level, Component.translatable("message.deepcharter.light_tower.low", tuning.minutesOf(litres)));
     }
 
-    /** Tells everyone in the tower's light. */
-    private void tellInLight(ServerLevel level, Component line) {
+    /** Tells everyone within {@link LightTowerTuning#tellBlocks} of the lamp, inside its light or just outside it. */
+    private void tellNear(ServerLevel level, Component line) {
         Vec3 centre = Vec3.atCenterOf(lamp());
-        double radius = tuning.radius();
+        double reach = tuning.tellBlocks();
         for (ServerPlayer player : level.players()) {
-            if (player.position().distanceToSqr(centre) <= radius * radius) {
+            if (player.position().distanceToSqr(centre) <= reach * reach) {
                 // action-bar: message.deepcharter.light_tower.out message.deepcharter.light_tower.low
                 player.sendOverlayMessage(line);
             }

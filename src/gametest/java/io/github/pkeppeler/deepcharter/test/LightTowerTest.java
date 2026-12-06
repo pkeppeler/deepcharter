@@ -114,7 +114,8 @@ public class LightTowerTest {
                 TUNING.glowRemovalsPerTick(),
                 TUNING.tankLitres(),
                 secondsPerLitre,
-                TUNING.lowWarningSeconds());
+                TUNING.lowWarningSeconds(),
+                TUNING.tellBlocks());
     }
 
     /** Places the tower and feeds it one coal by the person's hand; fails the test if either is refused. */
@@ -203,6 +204,18 @@ public class LightTowerTest {
                                 return;
                             }
                             judge(helper, room, field[0]);
+                            // A save and a load keep every glow the tower holds, so a tower loaded again can put
+                            // them out.
+                            List<BlockPos> held = tower.glows();
+                            CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
+                            tower.loadCustomOnly(
+                                    TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                            expect(
+                                    helper,
+                                    tower.glows().equals(held),
+                                    "a save and load kept %d of the tower's %d glows",
+                                    tower.glows().size(),
+                                    held.size());
                             helper.succeed();
                         }
                         default -> throw failure(helper, "no phase %d", phase[0]);
@@ -851,7 +864,8 @@ public class LightTowerTest {
                             TUNING.glowRemovalsPerTick(),
                             TUNING.tankLitres(),
                             TUNING.secondsPerLitre(),
-                            TUNING.lowWarningSeconds());
+                            TUNING.lowWarningSeconds(),
+                            TUNING.tellBlocks());
                     tower.useTuning(wholePass);
                     BlockPos pos = room.cell(0, 0, 0);
                     BlockState state = room.level().getBlockState(pos);
