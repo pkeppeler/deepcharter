@@ -254,8 +254,8 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
 
     /**
      * Across a sweep {@code where}, the camera goes to the eyes at most once for each of the {@code walls} the view
-     * crosses, and comes back no more often: a flicker at one angle would cut many times. In the middle of the bore it
-     * does go to the eyes, since a side wall stands about a block from the pilot.
+     * crosses: a flicker at one angle would cut in many times. In the middle of the bore it does go to the eyes, since
+     * a side wall stands about a block from the pilot.
      */
     private static void expectBoundedCuts(String where, List<Sample> samples, int walls) {
         int cuts = cutsIn(samples);

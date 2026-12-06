@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
  * seated the view's yaw turns with the pod by the pod's own turn each tick, as a vanilla boat adds its rotation to its
  * riders', so the mouse look the player has stays: it is not clamped, as a boat's is. In the third-person view the
  * angle also eases back behind a pod that is driving, once the mouse has been still for a moment. With no room behind
- * the rider for the chase view (a pod backed against a bore wall), its camera goes to the rider's eyes until there is
- * room again (#1972, ADR 0169). Client thread only.
+ * the rider for the chase view (a pod backed against a bore wall, or a view turned toward a side wall in a tight bore),
+ * its camera goes to the rider's eyes until there is room again (#1972, ADR 0169). Client thread only.
  */
 public final class PodChase {
     /** Ticks the mouse is still before the chase view starts to settle behind the pod. */
