@@ -60,7 +60,7 @@ public class SoundRangeTest {
         AT_PLACE,
         /** By one player only, at their own ears (a screen, an alarm, a drone bed); no one else is sent it. */
         TO_ONE,
-        /** Nothing in the mod plays it; the slot is kept for the private audio pack's map. */
+        /** Nothing plays it, neither the mod's code nor its data; the slot is kept for the private audio pack's map. */
         NOT_PLAYED
     }
 
@@ -192,10 +192,11 @@ public class SoundRangeTest {
                 DeepSound.UI_REFUSED,
                 DeepSound.MOTHERSHIP_ARRIVE,
                 DeepSound.MOTHERSHIP_IDLE,
-                DeepSound.MOTHERSHIP_LEAVE,
-                DeepSound.MUSIC_LAYER_1,
-                DeepSound.MUSIC_LAYER_2)) {
+                DeepSound.MOTHERSHIP_LEAVE)) {
             HOW.put(sound, How.notPlayed());
+        }
+        for (DeepSound sound : List.of(DeepSound.MUSIC_LAYER_1, DeepSound.MUSIC_LAYER_2)) {
+            HOW.put(sound, How.toOne("the player in the layer, as its biomes' background music"));
         }
     }
 
@@ -221,7 +222,10 @@ public class SoundRangeTest {
                 continue;
             }
             if (how.heard() != Heard.AT_PLACE) {
-                table.add(path + ": " + (how.heard() == Heard.TO_ONE ? "to one player: " + how.who() : "not played"));
+                table.add(path + ": "
+                        + (how.heard() == Heard.TO_ONE
+                                ? "at the listener's own ears, sent to: " + how.who()
+                                : "not played"));
                 continue;
             }
             float worst = 0;
