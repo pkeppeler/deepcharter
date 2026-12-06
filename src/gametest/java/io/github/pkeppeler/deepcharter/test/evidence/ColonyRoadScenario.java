@@ -1,12 +1,15 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.ColonyRoad;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
@@ -16,6 +19,8 @@ import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -34,10 +39,13 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "colony-road" for #1908, in the design tour's world: stills of the town as the West gate lays it
  * out (the square's north-west corner the apron gave back, from the views of the round 2 mock-ups' "today" stills, then
  * the apron off the west road, the dig yard, the gate, the road out over the graded ring and a pilot coming home along
- * it), then a Mole that drives from the apron's mouth west along the road, through the gate and out along the full
- * paving until it ends or the graded ground rises a block (a pod has no step-up), with the pilot's keys and the chase
- * camera. The stills are lit with night vision so the road reads under the held night sky; the drive is not.
- * ColonyRoadTest asserts the same drive.
+ * it, and the road cut through the hill west of the town, #1915), then a Mole with its lamps on that drives from the
+ * apron's mouth west along the road, through the gate, through the cut and out onto the open plain where the ground
+ * meets the road, until the plain's own relief rises a block in front of it (a pod has no step-up), with the pilot's
+ * keys and the chase camera. It fails unless the Mole gets to the end of the ground the colony levelled and past the
+ * road's last plate. Last, from the plain at night, a still back into the cut's mouth. The stills before the drive are
+ * lit with night vision so the road reads under the held night sky; the drive and that last still are not.
+ * ColonyRoadTest drives the same road on the flat test world and through a cut on ground it makes.
  */
 public class ColonyRoadScenario extends EvidenceScenario {
     private static final float WEST = 90f;
@@ -45,12 +53,20 @@ public class ColonyRoadScenario extends EvidenceScenario {
     private static final double EYE = 1.62;
     private static final int TICKS_PER_FRAME = 2;
     private static final int HOLD_FRAMES = 15;
-    /** Frames the drive may take before the scenario gives up on it. */
-    private static final int DRIVE_FRAMES = 800;
+    /** Frames the drive may take before the scenario gives up on it: about 300 blocks. */
+    private static final int DRIVE_FRAMES = 1_200;
+    /** Ticks a frame of the drive takes: the drive is long, so it is recorded at half the stills' rate. */
+    private static final int DRIVE_TICKS_PER_FRAME = 4;
     /** Frames without a block of progress west after which the Mole counts as stopped against a rise. */
     private static final int STALL_FRAMES = 20;
     /** Blocks west a frame must gain to count as progress. */
     private static final double STILL = 0.02;
+    /** Blocks west of the gate where the drive takes its night still inside the cut. */
+    private static final int IN_CUT = 120;
+    /** Blocks west of the gate of the eye for the still back into the cut's mouth: on the plain past the hill. */
+    private static final int MOUTH_EYE = 268;
+    /** Blocks west of the gate that still looks at: where the hill comes down to the plain. */
+    private static final int MOUTH_TARGET = 228;
     /** Ticks a still waits after the camera arrives, for the software renderer to draw the chunks. */
     private static final int SETTLE_TICKS = 60;
 
@@ -98,8 +114,10 @@ public class ColonyRoadScenario extends EvidenceScenario {
                 player.setGameMode(GameType.SURVIVAL);
             });
 
-            // The drive: from the road at the apron's mouth, west through the gate to the end of the full paving.
-            double end = centre.getX() + road.x(pad, road.full(), 0) + 0.5;
+            // The drive: from the road at the apron's mouth, west through the gate and the cut onto the plain.
+            int levelled =
+                    singleplayer.getServer().computeOnServer(server -> levelRun(server.overworld(), centre, road, pad));
+            double end = centre.getX() + road.x(pad, levelled, 0) + 0.5;
             singleplayer
                     .getServer()
                     .runOnServer(server -> player(server)
@@ -111,6 +129,14 @@ public class ColonyRoadScenario extends EvidenceScenario {
                 pod.setPos(start);
                 pod.setYRot(WEST);
                 level.addFreshEntity(pod);
+                // Its lamps, as a pilot drives at night: a lights part on a pod of the player's charter.
+                Charters.found(server, player(server).getUUID(), "Road Charter");
+                CharterId charter = Charters.charterOfOrThrow(
+                                server, player(server).getUUID())
+                        .orElseThrow()
+                        .id();
+                PodComponents.register(pod, charter);
+                PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.LIGHTS, 2, charter));
                 if (!player(server).startRiding(pod, true, false)) {
                     throw new AssertionError("the player could not board the Mole");
                 }
@@ -124,27 +150,52 @@ public class ColonyRoadScenario extends EvidenceScenario {
             hold(context);
             screenshot(context, "drive-start");
             context.getInput().holdKey(options -> options.keyUp);
-            // A pod has no step-up: where the graded ring rises a block, the Mole stops, and a pilot lifts over it with
-            // the rotor, as anywhere on the plain. The drive ends at the end of the full paving or at the first rise.
+            // A pod has no step-up: the cut holds the road level until the ground meets it, and past that the plain's
+            // own relief stops the Mole where it first rises a block, as anywhere on the plain.
             double[] last = {start.x};
             int stalled = 0;
             boolean reached = false;
+            boolean inCut = false;
             for (int i = 0; i < DRIVE_FRAMES && !reached && stalled < STALL_FRAMES; i++) {
-                context.waitTicks(TICKS_PER_FRAME);
+                context.waitTicks(DRIVE_TICKS_PER_FRAME);
                 frame(context);
                 double x = singleplayer
                         .getServer()
                         .computeOnServer(server -> podOnServer(server, podId).getX());
+                if (!inCut && x <= gate.x - IN_CUT) {
+                    // Inside the cut at night, as the pilot sees it from the chase camera with the pod's lamps on.
+                    inCut = true;
+                    screenshot(context, "in-the-cut-night");
+                }
                 reached = x <= end;
                 stalled = x < last[0] - STILL ? 0 : stalled + 1;
                 last[0] = Math.min(last[0], x);
             }
             context.getInput().releaseKey(options -> options.keyUp);
-            if (last[0] > gate.x) {
-                throw new AssertionError("the Mole stopped at x " + last[0] + " before the gate at " + gate.x);
+            double roadEnd = centre.getX() + road.x(pad, road.length(), 0) + 0.5;
+            DeepCharter.LOGGER.info(
+                    "colony-road: the road holds the pad's level {} blocks out; the Mole stopped {} blocks out",
+                    levelled,
+                    (int) (gate.x - last[0]));
+            if (last[0] > end + 2 || last[0] > roadEnd) {
+                throw new AssertionError("the Mole stopped at x " + last[0] + ", short of the plain: the level road"
+                        + " ends at " + end + " and the road's last plate lies at " + roadEnd);
             }
             hold(context);
             screenshot(context, "drive-out-of-town");
+            // From the plain at night, looking back east into the cut's mouth, the Mole parked in it with its lamps on.
+            // A fixed place, so the same view of main's hill is the before.
+            singleplayer.getServer().runOnServer(server -> {
+                player(server).stopRiding();
+                player(server).setGameMode(GameType.SPECTATOR);
+            });
+            Vec3 plain = surface(singleplayer, gate.add(-MOUTH_EYE, 0, 0));
+            still(
+                    context,
+                    singleplayer,
+                    plain.add(0, 2.5, 0),
+                    new Vec3(gate.x - MOUTH_TARGET, mid.y + 1.5, gate.z),
+                    "cut-mouth-night");
         }
     }
 
@@ -182,6 +233,10 @@ public class ColonyRoadScenario extends EvidenceScenario {
         Vec3 far = surface(singleplayer, gate.add(-34, 0, 0));
         still(context, singleplayer, far.add(0, 1.9, 0), park.add(0, 0.5, 0), "coming-home");
         still(context, singleplayer, gate.add(-30, 26, 14), gate.add(-40, 0, 0), "road-over-the-ring");
+        // The cut through the hill west of the town (#1915), from over its north bank, and from the road inside it.
+        still(context, singleplayer, gate.add(-100, 34, -34), gate.add(-150, 2, 0), "road-cut");
+        Vec3 inCut = surface(singleplayer, gate.add(-120, 0, 0));
+        still(context, singleplayer, inCut.add(0, 1.9, 0), inCut.add(-30, 1.9, 0), "in-the-cut");
     }
 
     private static void nightVision(ServerPlayer player) {
@@ -195,6 +250,26 @@ public class ColonyRoadScenario extends EvidenceScenario {
         pod.setYRot(NORTH);
         server.overworld().addFreshEntity(pod);
         return pod.getId();
+    }
+
+    /**
+     * How many columns past the pad's edge the ground along the road's middle holds the pad's level without a break:
+     * the road the Mole can drive, through the cut and onto the plain up to its first rise or drop.
+     */
+    private static int levelRun(ServerLevel level, BlockPos centre, ColonyRoad road, int pad) {
+        int at = (road.low() + road.high()) / 2;
+        int beyond = 0;
+        while (beyond < ColonyTuning.DEFAULT.roadCutLength() + ColonyTuning.DEFAULT.roadCutMeet()) {
+            int x = centre.getX() + road.x(pad, beyond + 1, at);
+            int z = centre.getZ() + road.z(pad, beyond + 1, at);
+            // The cut's far end lies out of view: its chunk is loaded to be read.
+            level.getChunk(x >> 4, z >> 4);
+            if (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) != centre.getY() + 1) {
+                break;
+            }
+            beyond++;
+        }
+        return beyond;
     }
 
     /** Logs at how many columns the ground along the road's middle rises and drops, from the gate out. */
