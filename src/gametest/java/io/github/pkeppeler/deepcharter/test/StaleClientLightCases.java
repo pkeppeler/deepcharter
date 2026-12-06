@@ -287,8 +287,8 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     /**
      * A colony piece that holds opaque blocks ({@link #REPLACED_PIECE}) is wiped and placed again from its structure
      * file, as {@code ColonyBuilder} places its pieces, with the player in the colony. (The build runs when the server
-     * starts, before any player is in range; this is the same placement with one in range.) Just before the wipe
-     * the client is sent the piece's light, and the wipe's blocks arrive while that light is still queued (#1890, ADR
+     * starts, before any player is in range; this is the same placement with one in range.) Just before the wipe the
+     * client is sent the piece's light, and the wipe's blocks arrive while that light is still queued (#1890, ADR
      * 0155).
      */
     private void colonyPieceReplaced(ClientGameTestContext context, TestServerContext server) {

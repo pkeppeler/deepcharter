@@ -28,8 +28,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p>So a block the server sets while the queue holds anything is checked again from the back of the queue: the queue
  * runs in order, so the check runs after every light the client was sent before the change. It first runs the light
  * engine, which stores that light only after the checks of a run, then recomputes the block's light from what the
- * client holds, as the server's engine did. Blocks set one after another, with nothing else
- * queued between them, share one entry. With the queue empty the engine's own check of the block stands.
+ * client holds, as the server's engine did. Blocks set one after another, with nothing else queued between them,
+ * share one entry. With the queue empty the engine's own check of the block stands.
  *
  * <p>Targets, each at its head: {@code setServerVerifiedBlockState(BlockPos, BlockState, int)V}, which every block the
  * server sends goes through ({@code handleBlockUpdate}, {@code handleChunkBlocksUpdate}), and {@code
