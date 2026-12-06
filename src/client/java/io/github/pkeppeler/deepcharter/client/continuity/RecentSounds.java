@@ -57,8 +57,9 @@ final class RecentSounds implements SoundEventListener {
     private RecentSounds() {}
 
     /**
-     * Whether {@code sound} is something that happened to the person, not the event's own sound, the score or a bed. A biome's ambient
-     * loop is a bed whatever slider it reports: the surface wind reports Weather (#1942), and Weather's rain and thunder still count.
+     * Whether {@code sound} is something that happened to the person, not the event's own sound, the score or a bed. A
+     * biome's ambient loop is a bed whatever slider it reports: the surface wind reports Weather (#1942), and Weather's
+     * rain and thunder still count.
      */
     static boolean isEvent(SoundInstance sound) {
         return sound.getSound() != null

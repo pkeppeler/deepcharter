@@ -6,7 +6,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 public final class RecentSoundsProbe {
     private RecentSoundsProbe() {}
 
-    /** Whether the record (#1337) would count {@code sound}, already resolved, as something that happened to the person. */
+    /** Whether the record (#1337) would count {@code sound}, already resolved, as something that happened to them. */
     public static boolean isEvent(SoundInstance sound) {
         return RecentSounds.isEvent(sound);
     }
