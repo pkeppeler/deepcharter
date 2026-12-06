@@ -44,8 +44,8 @@ import org.jspecify.annotations.Nullable;
  * Server GameTests for #1940: every charter has a row on the charters' sidebar objective, its name and its balance.
  * Founding a charter adds its row at $0, a sale at the ore processor moves the row to the new balance, a charter whose
  * last member left keeps its row, and a rebuild drops a row whose charter is gone. The sidebar slot stays as a host
- * left it, and a long name is cut without splitting an emoji (#2012). The scoreboard is the world's,
- * shared by every test, so each test reads only its own charter's row.
+ * left it, and a long name is cut without splitting an emoji (#2012). The scoreboard is the world's, shared by every
+ * test, so each test reads only its own charter's row.
  */
 public class CharterSidebarTest {
     @GameTest
