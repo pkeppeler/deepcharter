@@ -118,7 +118,9 @@ public final class AbsoluteWrites {
          * the test is done; a new one is recorded only while the test runs.
          */
         void record(ServerLevel level, BlockPos pos, BlockState state) {
-            if (inOwnStructure(level, pos) || !TestSites.isShared(level)) {
+            // Cheapest first, and nothing allocated, for the writes that are never recorded: the structure's, an
+            // unshared level's and a claimed column's (a light tower sets its glows there every tick).
+            if (inOwnStructure(level, pos) || !TestSites.isShared(level) || claims().contain(pos)) {
                 return;
             }
             Spot spot = new Spot(level, pos.immutable());
@@ -135,8 +137,7 @@ public final class AbsoluteWrites {
             // changes nothing to judge, and recording it would blame the repairing test for the owner's own cleanup.
             // A write of what is already there is still recorded: the game may change the block in its own tick, and
             // the test's next write must not take that for what the world had.
-            boolean relightsATerminal = now != state && sameLook(now, state);
-            if (relightsATerminal || claims().contain(pos)) {
+            if (now != state && sameLook(now, state)) {
                 return;
             }
             before.put(spot, now);

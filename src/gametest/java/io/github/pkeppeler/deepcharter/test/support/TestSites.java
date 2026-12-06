@@ -83,6 +83,9 @@ public final class TestSites {
     /** The owner of the test whose scheduled callback is running, for a callback with no test frame under it. */
     private static final ThreadLocal<String> SCOPED = new ThreadLocal<>();
 
+    /** Built once: {@link #isShared} runs on every block a test writes outside its structure. */
+    private static final Identifier CAMPAIGN_SAMPLE = Identifier.fromNamespaceAndPath("deepcharter", "campaign_sample");
+
     private static final List<Site> SITES = new ArrayList<>();
     private static final List<String> EXEMPT = new ArrayList<>();
 
@@ -243,7 +246,14 @@ public final class TestSites {
     public static Claims claimsOf(Set<String> owners) {
         List<Site> own =
                 SITES.stream().filter(site -> owners.contains(site.owner())).toList();
-        return pos -> own.stream().anyMatch(site -> site.contains(pos.getX(), pos.getX(), pos.getZ(), pos.getZ()));
+        return pos -> {
+            for (Site site : own) {
+                if (site.contains(pos.getX(), pos.getX(), pos.getZ(), pos.getZ())) {
+                    return true;
+                }
+            }
+            return false;
+        };
     }
 
     /**
@@ -256,9 +266,7 @@ public final class TestSites {
 
     private static boolean shared(ServerLevel level) {
         return level.dimension().equals(Level.OVERWORLD)
-                || level.dimension()
-                        .identifier()
-                        .equals(Identifier.fromNamespaceAndPath("deepcharter", "campaign_sample"));
+                || level.dimension().identifier().equals(CAMPAIGN_SAMPLE);
     }
 
     private static boolean inSpawn(int x0, int x1, int z0, int z1) {
