@@ -603,8 +603,7 @@ public class SeamDataAheadTest {
      * that drops within the 100 ticks a send ahead reopens a watch for. A light hold drawn on the area's corner on the
      * tick before the drop opens a watch on the four corner chunks inside the area: each is sent again, once. Every
      * other chunk sent again, once, was watched before the arrival or changed by the carve ({@link #carvedAround}), and
-     * the rest are skipped. Before #1985, a chunk of the carve's hold was sent twice here: by the ring offer and again
-     * by the hold's end.
+     * the rest are skipped.
      */
     @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aCrossingWhileLightIsSettlingSendsAgainOnlyTheWatchedChunks(GameTestHelper helper) {

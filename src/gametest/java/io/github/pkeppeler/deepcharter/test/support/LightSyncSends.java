@@ -17,20 +17,17 @@ import org.jspecify.annotations.Nullable;
  * {@link #watch}es a player, and it forgets the player on {@link #unwatch}.
  */
 public final class LightSyncSends {
-    private static final Map<UUID, Map<Long, BitSet>> SENT = new ConcurrentHashMap<>();
     /** The block light of each section in the last packet that carried it, by player, chunk and section. */
-    private static final Map<UUID, Map<Long, Map<Integer, byte[]>>> LAST = new ConcurrentHashMap<>();
+    private static final Map<UUID, Map<Long, Map<Integer, byte[]>>> SENT = new ConcurrentHashMap<>();
 
     private LightSyncSends() {}
 
     public static void watch(UUID player) {
         SENT.put(player, new ConcurrentHashMap<>());
-        LAST.put(player, new ConcurrentHashMap<>());
     }
 
     public static void unwatch(UUID player) {
         SENT.remove(player);
-        LAST.remove(player);
     }
 
     /**
@@ -38,47 +35,33 @@ public final class LightSyncSends {
      * {@code chunk} that carried it: all zeros for a section sent empty, null if none carried it.
      */
     public static byte @Nullable [] lastBlockLight(UUID player, ChunkPos chunk, int section) {
-        Map<Long, Map<Integer, byte[]>> chunks = LAST.get(player);
-        if (chunks == null) {
-            throw new IllegalStateException("player " + player + " is not watched");
-        }
-        Map<Integer, byte[]> sections = chunks.get(chunk.pack());
-        return sections == null ? null : sections.get(section);
+        return sections(player, chunk).get(section);
     }
 
     /** The light sections, counted from the lowest, that a packet to the player for {@code chunk} carried, empty or not. */
     public static BitSet sectionsCarried(UUID player, ChunkPos chunk) {
-        Map<Long, BitSet> chunks = SENT.get(player);
+        BitSet carried = new BitSet();
+        sections(player, chunk).keySet().forEach(carried::set);
+        return carried;
+    }
+
+    private static Map<Integer, byte[]> sections(UUID player, ChunkPos chunk) {
+        Map<Long, Map<Integer, byte[]>> chunks = SENT.get(player);
         if (chunks == null) {
             throw new IllegalStateException("player " + player + " is not watched");
         }
-        BitSet sections = chunks.get(chunk.pack());
-        if (sections == null) {
-            return new BitSet();
-        }
-        synchronized (sections) {
-            return (BitSet) sections.clone();
-        }
+        return chunks.getOrDefault(chunk.pack(), Map.of());
     }
 
     /** Called by the mixin: {@code LightSync} sends {@code light} to {@code player}. */
     public static void record(ServerPlayer player, ClientboundLightUpdatePacket light) {
-        Map<Long, BitSet> chunks = SENT.get(player.getUUID());
+        Map<Long, Map<Integer, byte[]>> chunks = SENT.get(player.getUUID());
         if (chunks == null) {
             return;
         }
         ClientboundLightUpdatePacketData data = light.lightData();
-        BitSet sections = chunks.computeIfAbsent(new ChunkPos(light.x(), light.z()).pack(), key -> new BitSet());
-        synchronized (sections) {
-            sections.or(data.blockYMask());
-            sections.or(data.emptyBlockYMask());
-        }
-        Map<Long, Map<Integer, byte[]>> lastByChunk = LAST.get(player.getUUID());
-        if (lastByChunk == null) {
-            return;
-        }
-        Map<Integer, byte[]> last = lastByChunk.computeIfAbsent(
-                new ChunkPos(light.x(), light.z()).pack(), key -> new ConcurrentHashMap<>());
+        Map<Integer, byte[]> last =
+                chunks.computeIfAbsent(new ChunkPos(light.x(), light.z()).pack(), key -> new ConcurrentHashMap<>());
         // The packet lists the data of the set bits of the mask, lowest first.
         Iterator<byte[]> updates = data.blockUpdates().iterator();
         for (int i = data.blockYMask().nextSetBit(0);
