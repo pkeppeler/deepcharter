@@ -94,6 +94,9 @@ HandbookChaptersOneToFiveTest 3
 HandbookChaptersSixToNineTest 2
 HandbookCoreTest 5
 HymnMomentsTest 2
+# ItemSourcesTest: not yet measured in CI (#1984). Four default-environment tests; one holds the server thread about 1.1 s
+# in a local run, the rest are near-instant; refresh from CI.
+ItemSourcesTest 2
 KellsShaftBoreTest 10
 KnownRecipesTest 4
 LamplessFigureTest 3
