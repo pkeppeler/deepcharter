@@ -424,6 +424,7 @@ public class ObtainableItemsTest {
                 "ore_processor",
                 "pipe",
                 "pipe_brass",
+                "pipe_brass_joint",
                 "railing",
                 "repair_station",
                 "riveted_plate",

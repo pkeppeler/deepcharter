@@ -11,5 +11,6 @@ public final class SurfaceInit {
         SurfaceRegistry.register();
         SurfaceWorldRules.init();
         SurfaceWrites.init();
+        SalvageLots.init();
     }
 }

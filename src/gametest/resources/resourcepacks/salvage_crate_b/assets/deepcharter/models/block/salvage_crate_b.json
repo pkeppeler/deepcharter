@@ -34,7 +34,8 @@
           "texture": "#side"
         },
         "down": {
-          "texture": "#side"
+          "texture": "#side",
+          "cullface": "down"
         }
       }
     },
@@ -66,7 +67,8 @@
           "texture": "#side"
         },
         "down": {
-          "texture": "#side"
+          "texture": "#side",
+          "cullface": "down"
         }
       }
     },

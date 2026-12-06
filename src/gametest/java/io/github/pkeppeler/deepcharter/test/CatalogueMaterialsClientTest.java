@@ -246,7 +246,13 @@ public class CatalogueMaterialsClientTest implements FabricClientGameTest {
         CatalogueScene.parkCursor(context, CatalogueScene.layout(context, panel));
         RealInput.key(context, InputConstants.KEY_M, 0);
         List<Drawn> drawn = drawn(context, screen);
-        requireDrawn(drawn, "NO KNOWN RECIPE", "redstone has no known recipe");
+        // #1955: no known recipe, so the console names the one item whose carrying teaches it, and draws its cell.
+        String joined = String.join(" ", drawn.stream().map(Drawn::text).toList());
+        String carry = context.computeOnClient(client -> CatalogueScene.carryLine(Items.REDSTONE_BLOCK));
+        require(joined.contains(carry), "redstone's console says '" + carry + "', drew " + joined);
+        require(
+                CatalogueScene.consoleShows(context, panel, Items.REDSTONE_BLOCK),
+                "and draws the block of redstone as a cell to click");
         require(find(drawn, "TOTAL MATERIALS").isEmpty(), "so there are no materials to show");
         require(!context.computeOnClient(client -> panel.state().materials()), "and M switches nothing");
     }

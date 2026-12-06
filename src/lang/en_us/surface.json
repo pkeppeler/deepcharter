@@ -11,5 +11,18 @@
   "block.deepcharter.stalk_planks": "Stalk Planks",
   "item.deepcharter.salvage_cloth": "Salvage Cloth",
   "item.deepcharter.scrap_copper": "Scrap Copper",
-  "item.deepcharter.scrap_iron": "Scrap Iron"
+  "item.deepcharter.scrap_iron": "Scrap Iron",
+  "message.deepcharter.surface.compass.east": "east",
+  "message.deepcharter.surface.compass.north": "north",
+  "message.deepcharter.surface.compass.north_east": "north-east",
+  "message.deepcharter.surface.compass.north_west": "north-west",
+  "message.deepcharter.surface.compass.south": "south",
+  "message.deepcharter.surface.compass.south_east": "south-east",
+  "message.deepcharter.surface.compass.south_west": "south-west",
+  "message.deepcharter.surface.compass.west": "west",
+  "message.deepcharter.surface.list.1": "%s",
+  "message.deepcharter.surface.list.2": "%s and %s",
+  "message.deepcharter.surface.list.3": "%s, %s and %s",
+  "message.deepcharter.surface.salvage_lot": "Salvage lot: %s more crates join the yard %s of the square as you come near.",
+  "message.deepcharter.surface.salvage_lot_short": "Salvage lot: %s of your crates found no yard ground and were not set down."
 }

@@ -1,0 +1,64 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "deepcharter:block/colony/pipe_brass_joint_core"
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "deepcharter:block/colony/pipe_brass_joint_arm"
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "deepcharter:block/colony/pipe_brass_joint_arm",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "deepcharter:block/colony/pipe_brass_joint_arm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "deepcharter:block/colony/pipe_brass_joint_arm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "deepcharter:block/colony/pipe_brass_joint_arm",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "deepcharter:block/colony/pipe_brass_joint_arm",
+        "x": 90,
+        "y": 270
+      }
+    }
+  ]
+}

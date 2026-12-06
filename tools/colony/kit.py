@@ -157,6 +157,37 @@ def pipe(texture: str) -> Model:
     ])
 
 
+# Each arm of a pipe joint is drawn pointing down; the blockstate turns it to each direction its state names.
+ARM_TURNS = {"down": {}, "up": {"x": 180}, "south": {"x": 90}, "north": {"x": 270}, "west": {"x": 90, "y": 90},
+             "east": {"x": 90, "y": 270}}
+
+
+def joint_core(texture: str) -> Model:
+    """A pipe joint's knuckle: a flanged cube a size up from the pipe, so a turn reads as a fitting, not two pipes meeting."""
+    t = {"flange": tex(texture + "_flange"), "particle": tex(texture)}
+    return Model(t, [Box((4, 4, 4), (12, 12, 12), {"*": "#flange"})])
+
+
+def _joint_arm_boxes() -> list:
+    """One arm, from the knuckle down to the block's face, with the pipe's flange ring where it meets the next pipe."""
+    return [
+        Box((5, 0, 5), (11, 4, 11), {"*": "#pipe", "up": None, "down": "#flange"}, cull=True),
+        Box((4, 0, 4), (12, 1.5, 12), {"*": "#flange"}, cull=True),
+    ]
+
+
+def joint_arm(texture: str) -> Model:
+    t = {"pipe": tex(texture), "flange": tex(texture + "_flange"), "particle": tex(texture)}
+    return Model(t, _joint_arm_boxes())
+
+
+def joint_item(texture: str) -> Model:
+    """The joint as an item: an elbow, its knuckle with arms down and north."""
+    north = [Box((5, 5, 0), (11, 11, 4), {"*": "#pipe", "south": None, "north": "#flange"}),
+             Box((4, 4, 0), (12, 12, 1.5), {"*": "#flange"})]
+    return Model(joint_arm(texture).textures, joint_core(texture).boxes + _joint_arm_boxes() + north)
+
+
 def cable() -> Model:
     t = {"cable": tex("cable"), "particle": tex("cable")}
     return Model(t, [Box((7, 0, 7), (9, 16, 9), {"*": "#cable"}, cull=True)], ambient_occlusion=False)
@@ -284,6 +315,20 @@ def ore_car(looted: bool = False) -> Model:
 
 # ---------------------------------------------------------------------------------------------------------------- the catalogue
 
+def _joint(name: str, english: str, texture: str) -> KitBlock:
+    """A pipe's joint (KitJointBlock): its knuckle always, and an arm to each direction whose property is true, as a fence."""
+    core, arm = f"{name}_core", f"{name}_arm"
+
+    def states():
+        parts = [{"apply": {"model": model_id(core)}}]
+        for direction, turn in ARM_TURNS.items():
+            parts.append({"when": {direction: "true"}, "apply": {"model": model_id(arm), **turn}})
+        return {"multipart": parts}
+
+    return KitBlock(name, english, {d: ("false", "true") for d in ARM_TURNS}, states,
+                    lambda: {core: joint_core(texture), arm: joint_arm(texture), name: joint_item(texture)}, model_id(name))
+
+
 def _signs() -> KitBlock:
     def states():
         variants = {}
@@ -340,6 +385,7 @@ CATALOGUE: dict[str, KitBlock] = {block.name: block for block in [
     pillar("lattice_girder", "Lattice Girder", lambda: lattice("lattice")),
     pillar("pipe", "Steel Pipe", lambda: pipe("pipe")),
     pillar("pipe_brass", "Brass Pipe", lambda: pipe("pipe_brass")),
+    _joint("pipe_brass_joint", "Brass Pipe Joint", "pipe_brass"),
     pillar("cable", "Winding Cable", cable),
     _signs(),
     _sculpture(),
