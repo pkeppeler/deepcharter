@@ -28,8 +28,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * The scanner's full view (#1507): the ridden pod's scan, the same one the cockpit window shows ({@link ScannerHud}),
  * on the whole screen. The controls copy the full-screen map mods (JourneyMap, Xaero's World Map): drag with any button
  * to pan, scroll to zoom round the pointer, {@value #CENTRE_KEY_NAME} to centre on the pod again, and the view's key or
- * Escape to close. Zoom comes in whole GUI pixels a cell, from 1 to the size that draws a block's 16-pixel texture at
- * full size on screen. The cell under the pointer is named under the map, as the block readout names a block.
+ * Escape to close. Zoom comes in whole GUI pixels a cell: a pixel a step from 1 to the size that draws a block's
+ * 16-pixel texture at full size on screen ({@link #fullZoom}), then whole multiples of that size up to {@value
+ * #MAGNIFY} times it (#1948), where the texture's pixels are drawn as blocks of screen pixels, nearest neighbour. The
+ * cell under the pointer is named under the map, as the block readout names a block.
  *
  * <p>It is not a pause screen, so the world goes on; as with any screen open, the pilot's keys reach the pod no more:
  * it stops on its treads and stops drilling, and one in the air falls.
@@ -39,8 +41,10 @@ public final class ScannerViewScreen extends Screen {
     public static final int CENTRE_KEY = InputConstants.KEY_C;
 
     private static final String CENTRE_KEY_NAME = "C";
-    /** The screen pixels of a block's texture: the closest zoom draws a cell this large. */
+    /** The screen pixels of a block's texture: the full-size zoom draws a cell this large, or just over. */
     private static final int TEXTURE_PIXELS = 16;
+    /** How many times full size the closest zoom draws a block's texture (#1948). */
+    public static final int MAGNIFY = 4;
 
     private static final int MARGIN = 4;
     private static final int LINE = 12;
@@ -57,9 +61,42 @@ public final class ScannerViewScreen extends Screen {
         super(Component.translatable("screen.deepcharter.scanner_view.title"));
     }
 
-    /** The closest zoom at GUI scale {@code guiScale}: a cell is a block's texture at full size, or just over. */
-    public static int maxZoom(int guiScale) {
+    /** The full-size zoom at GUI scale {@code guiScale}: a cell is a block's texture at full size, or just over. */
+    public static int fullZoom(int guiScale) {
         return Math.max(1, Math.ceilDiv(TEXTURE_PIXELS, Math.max(1, guiScale)));
+    }
+
+    /** The closest zoom at GUI scale {@code guiScale}: {@value #MAGNIFY} times full size. */
+    public static int maxZoom(int guiScale) {
+        return MAGNIFY * fullZoom(guiScale);
+    }
+
+    /**
+     * The zoom on the wheel's ladder nearest {@code wanted} without passing it: any whole size up to full size, then a
+     * whole multiple of it, so a texture past full size scales by a whole factor and every texture pixel is as wide as
+     * the next. Never under 1 or past {@link #maxZoom}.
+     */
+    public static int onLadder(int wanted, int guiScale) {
+        int full = fullZoom(guiScale);
+        return wanted <= full ? Math.max(1, wanted) : Math.min(wanted / full, MAGNIFY) * full;
+    }
+
+    /** The zoom one wheel step in ({@code steps} 1) or out (-1) from {@code zoom}, kept on the ladder. */
+    public static int step(int zoom, int steps, int guiScale) {
+        int full = fullZoom(guiScale);
+        int from = onLadder(zoom, guiScale);
+        if (steps > 0) {
+            return from < full ? from + 1 : Math.min(from + full, maxZoom(guiScale));
+        }
+        return from > full ? from - full : Math.max(1, from - 1);
+    }
+
+    /**
+     * The zoom the view opens at: the largest on the ladder that shows the whole area ({@code fit}), but a step short
+     * of the closest, so the wheel can always zoom in from it (#1948).
+     */
+    public static int opening(int fit, int guiScale) {
+        return Math.min(onLadder(fit, guiScale), step(maxZoom(guiScale), -1, guiScale));
     }
 
     @Override
@@ -70,13 +107,13 @@ public final class ScannerViewScreen extends Screen {
         }
         ScanArea area = scanned.area();
         int fit = Math.min(viewWidth() / area.columns(), viewHeight() / area.rows());
-        zoom = placed ? clampZoom(zoom) : clampZoom(fit);
+        zoom = placed ? onLadder(zoom, guiScale()) : opening(fit, guiScale());
         placed = true;
         centre(area);
     }
 
-    private int clampZoom(int wanted) {
-        return Math.clamp(wanted, 1, maxZoom(Minecraft.getInstance().getWindow().getGuiScale()));
+    private static int guiScale() {
+        return Minecraft.getInstance().getWindow().getGuiScale();
     }
 
     private int viewLeft() {
@@ -339,7 +376,7 @@ public final class ScannerViewScreen extends Screen {
     /** One zoom step in ({@code steps} 1) or out (-1), the point under ({@code x}, {@code y}) staying where it is. */
     private void zoomAt(double x, double y, int steps) {
         ScanSlice scanned = ScannerHud.slice();
-        int next = clampZoom(zoom + steps);
+        int next = step(zoom, steps, guiScale());
         if (scanned == null || next == zoom) {
             return;
         }

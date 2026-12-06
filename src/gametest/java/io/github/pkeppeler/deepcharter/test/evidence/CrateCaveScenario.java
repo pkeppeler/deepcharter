@@ -137,7 +137,7 @@ public class CrateCaveScenario extends EvidenceScenario {
         int y = pod[1] - cell[1] * zoom + zoom / 2;
         context.getInput().setCursorPos(x * scale + scale / 2.0, y * scale + scale / 2.0);
         context.waitTicks(5);
-        for (int step = zoom; step < Math.max(zoom, ScannerViewScreen.maxZoom(scale) - 1); step++) {
+        for (int step = zoom; step < Math.max(zoom, ScannerViewScreen.fullZoom(scale) - 1); step++) {
             context.getInput().scroll(1);
             context.waitTicks(3);
         }
