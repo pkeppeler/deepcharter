@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.layer.SeamMissedPayload;
 import io.github.pkeppeler.deepcharter.layer.SeamPreparePayload;
 import io.github.pkeppeler.deepcharter.layer.SeamSender;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.SeamSite.Run;
@@ -655,24 +656,32 @@ public class SeamDataAheadTest {
      * chunk pending again when a hold ends for a player who came into view during it (the swapped-in rider, once the
      * window has dropped its skipped chunks), and a hold ends in wall time, not in ticks (#1242). So the count starts
      * when {@code LightSync} has nothing left to settle for the area and the mock has nothing pending, on two ticks
-     * running (the mock reads a tick late). The wait fails at {@link #QUIET_CAP_TICKS}, naming what is still busy.
+     * running (the mock reads a tick late). The wait is a second one, under its own {@link FarChunks.Deadline} from
+     * when it starts, and fails naming what is still busy: how long a hold or a watch lasts is how long the light
+     * engine takes, which no tick count bounds (#1985: a 2,000-tick cap failed on a loaded server).
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aMissedReportAfterTheWindowResendsNothing(GameTestHelper helper) {
         int[] reportedAt = {-1};
         int[] quietTicks = {0};
+        FarChunks.Deadline[] quiet = {null};
         Map<ChunkPos, Integer> before = new HashMap<>();
         crossingScenario(helper, FIRST_INDEX + 11, "seam-data-late", run -> {}, (run, mock, ticks) -> {
             ResourceKey<Level> two = run.site().two().dimension();
             if (reportedAt[0] < 0) {
-                if (ticks >= LayerTuning.DEFAULT.seamMissedWindowTicks() + SETTLE_TICKS) {
-                    quietTicks[0] =
-                            lightIsQuiet(run.site().two(), mock, area(run.site().centre())) ? quietTicks[0] + 1 : 0;
+                if (ticks < LayerTuning.DEFAULT.seamMissedWindowTicks() + SETTLE_TICKS) {
+                    return;
                 }
-                if (quietTicks[0] < 2 && ticks >= QUIET_CAP_TICKS) {
-                    throw failBusy(
-                            helper, run.site().two(), mock, area(run.site().centre()), ticks);
+                quietTicks[0] =
+                        lightIsQuiet(run.site().two(), mock, area(run.site().centre())) ? quietTicks[0] + 1 : 0;
+                if (quiet[0] == null) {
+                    quiet[0] = FarChunks.deadline();
                 }
+                quiet[0].await(
+                        helper,
+                        run.site().two(),
+                        quietTicks[0] >= 2,
+                        () -> busy(run.site().two(), mock, area(run.site().centre())));
                 if (quietTicks[0] >= 2) {
                     area(run.site().centre()).forEach(pos -> before.put(pos, mock.timesSentIn(two, pos)));
                     mock.send(new SeamMissedPayload(two));
@@ -846,27 +855,13 @@ public class SeamDataAheadTest {
         });
     }
 
-    /**
-     * Ticks the late-report test waits for the light to go quiet before it fails with the busy state. A hold ends at
-     * the latest at {@code LightSync}'s 600-tick stuck limit, and the chunk's net watch closes 100 ticks after the last
-     * hold (checked every 10), so a normal run is quiet by about tick 140 + 600 + 100 + 10 = 850. The cap leaves more
-     * than twice that, and sits far under {@code MAX_TICKS}, so the diagnostic always fires before the generic timeout.
-     */
-    private static final int QUIET_CAP_TICKS = 2_000;
-
-    private static RuntimeException failBusy(
-            GameTestHelper helper, ServerLevel level, MockPlayer mock, Set<ChunkPos> chunks, int ticks) {
+    /** What keeps the light of {@code chunks} from being quiet, for the late-report test's timeout. */
+    private static String busy(ServerLevel level, MockPlayer mock, Set<ChunkPos> chunks) {
         List<ChunkPos> watching =
                 chunks.stream().filter(pos -> LightSync.watching(level, pos)).toList();
         List<ChunkPos> pending =
                 chunks.stream().filter(pos -> isPending(mock, pos)).toList();
-        return failure(
-                helper,
-                "light still busy at tick %d: watching %s, pending on the sender %s, held %s",
-                ticks,
-                watching,
-                pending,
-                LightSync.heldChunks());
+        return "the light is still busy: watching " + watching + ", pending on the sender " + pending;
     }
 
     /** Whether {@code LightSync} settles none of the chunks and the player has none of them waiting to be sent. */
