@@ -17,8 +17,8 @@ public final class PodMovement {
 
     /**
      * The held rotor's upward acceleration with {@code lift} of the engine's power left: it scales with the lift, full
-     * thrust at a lift equal to the engine's power. The one rule for the rotor's push: {@link PodLoad}'s climb and brake
-     * limits are worked out from it.
+     * thrust at a lift equal to the engine's power. The one rule for the rotor's push: {@link PodLoad}'s climb and
+     * brake limits are worked out from it.
      */
     public static double thrust(PodStats stats, float lift) {
         return stats.enginePower() > 0f ? stats.thrustAcceleration() * lift / stats.enginePower() : 0.0;

@@ -79,7 +79,8 @@ public record PodLoad(float load, float limit, float climbLimit, float brakeLimi
 
     /**
      * The load at which the held rotor's thrust ({@link PodMovement#thrust}) just pays {@code gravity}. A rotor with no
-     * thrust at all is held by something other than weight (the lining stops it): then only zero lift counts, as before.
+     * thrust at all is held by something other than weight (the lining stops it): then only zero lift counts, as
+     * before.
      */
     private static float climbLimit(PodStats stats, double gravity) {
         return limitForThrust(stats, gravity);

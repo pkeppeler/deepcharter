@@ -501,11 +501,11 @@ public class PodLoadTest {
     }
 
     /**
-     * The real pod near the brake limit, {@code offset} from it: it starts {@link #DROP} blocks up already sinking at the
-     * hard-landing speed, as a long fall leaves it, and the pilot holds the rotor from the first tick. Under the limit
-     * the held rotor slows it, so it lands at or under the hard-landing speed and loses no hull; over it the sink keeps
-     * growing, so it lands past that speed and loses hull. Starting at the speed a long fall has reached keeps the drop
-     * inside the test's room: from rest, half a unit off the limit takes about 70 blocks to tell apart.
+     * The real pod near the brake limit, {@code offset} from it: it starts {@link #DROP} blocks up already sinking at
+     * the hard-landing speed, as a long fall leaves it, and the pilot holds the rotor from the first tick. Under the
+     * limit the held rotor slows it, so it lands at or under the hard-landing speed and loses no hull; over it the sink
+     * keeps growing, so it lands past that speed and loses hull. Starting at the speed a long fall has reached keeps
+     * the drop inside the test's room: from rest, half a unit off the limit takes about 70 blocks to tell apart.
      */
     private static void heldDropNear(GameTestHelper helper, float offset) {
         Rig rig = Rig.build(helper, "near brake pilot " + (offset > 0 ? "over" : "under"), PodRegistry.POD, DROP);
@@ -658,9 +658,9 @@ public class PodLoadTest {
     }
 
     /**
-     * A straining rotor burns at the moving rate, as a flying one does; a pod at rest burns at the idle rate. The load is
-     * past the engine, so the rotor has no lift and the pod does not fly: only straining can count the held jump as work.
-     * The burn follows the pilot's input, not the load (the load-scaled burn is declined, mechanics.md).
+     * A straining rotor burns at the moving rate, as a flying one does; a pod at rest burns at the idle rate. The load
+     * is past the engine, so the rotor has no lift and the pod does not fly: only straining can count the held jump as
+     * work. The burn follows the pilot's input, not the load (the load-scaled burn is declined, mechanics.md).
      */
     @GameTest(maxTicks = 2 * BURN_TICKS + 20)
     public void aStrainingRotorBurnsAtTheMovingRateAndAPodAtRestAtTheIdleRate(GameTestHelper helper) {
