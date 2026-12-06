@@ -40,8 +40,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Client GameTest on a real dedicated server: a mock player pilots a Prospector and the real client rides it as the navigator. Both
  * show on the client, the navigator's screen holds the scanner (its marker fills all three cells of the Prospector) and not the pod
- * status lines, and when the pilot gets off the client takes the controls and the status lines come back. It keeps them while the pod's seat list
- * still names the old pilot, whom it sees off the pod (#1927), and gives them back when that pilot is not loaded on the client (#1088).
+ * status lines, and when the pilot gets off the client takes the controls and the status lines come back.
+ *
+ * <p>It keeps them while the pod's seat list still names the old pilot, whom it sees off the pod (#1927), and gives
+ * them back when that pilot is not loaded on the client (#1088).
  */
 public class ProspectorChassisClientTest implements FabricClientGameTest {
     private static final int X = 1200;
@@ -137,7 +139,8 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
             // only the pod's own tick rewrites it. Once the server's one-seat list has landed, so nothing overwrites
             // it, the client gets the old list back: it sees the old pilot loaded and off the pod, so it keeps the
             // pilot's seat, the readout and the pilot's sounds.
-            UUID realId = context.computeOnClient(client -> ClientSession.player(client).getUUID());
+            UUID realId = context.computeOnClient(
+                    client -> ClientSession.player(client).getUUID());
             ClientWait.until(
                     context,
                     "the server's one-seat list on the client",

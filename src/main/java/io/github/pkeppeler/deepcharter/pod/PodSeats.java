@@ -23,9 +23,10 @@ import net.minecraft.world.entity.player.Player;
  * still queued is missing from the client's passenger list, but still holds its seat. UUIDs, not entity ids, so a rider the client has not
  * loaded can still be matched when it arrives. The server writes it at the end of a pod tick, only when it changed.
  *
- * <p>A listed rider the client has loaded and does not see aboard gave up its seat (#1927): it got off, and the list is a pod tick behind, which a
- * pod in a chunk that ticks no entities can be for seconds. The client drops it at once, so the next rider takes the pilot's seat, its readout and
- * its alarms when the passenger change arrives. Only a rider the client has not loaded keeps its seat on the list's word.
+ * <p>A listed rider the client has loaded and sees riding no pod under this id gave up its seat (#1927): it got
+ * off, and the list is a pod tick behind, which a pod in a chunk that ticks no entities can be for seconds. The
+ * client drops it at once, so the next rider takes the pilot's seat, its readout and its alarms when the passenger
+ * change arrives. Only a rider the client has not loaded keeps its seat on the list's word.
  *
  * <p>A rider the client sees but the list has not reached yet (a new pod entity before its first tick, or a boarding after the pod's tick) takes the
  * next seat after the listed ones, so nobody is without a role for a tick. The pilot's seat counts only when its rider is a player, as the
@@ -70,9 +71,9 @@ public final class PodSeats {
     }
 
     /**
-     * The riders' UUIDs in seat order. On a client this is the server's synced assignment, less any listed rider the client has loaded and sees off
-     * the pod (#1927), then the visible riders it has not reached yet; on the server it is the pod's passengers, which the assignment is written
-     * from.
+     * The riders' UUIDs in seat order. On a client this is the server's synced assignment, less any listed rider
+     * that got off (#1927), then the visible riders it has not reached yet; on the server it is the pod's
+     * passengers, which the assignment is written from.
      */
     static List<UUID> order(PodEntity pod) {
         List<UUID> seen = pod.getPassengers().stream().map(Entity::getUUID).toList();
@@ -81,7 +82,7 @@ public final class PodSeats {
         }
         List<UUID> order = new ArrayList<>();
         for (UUID rider : synced(pod).riders()) {
-            if (seen.contains(rider) || pod.level().getEntity(rider) == null) {
+            if (!gotOff(pod, rider)) {
                 order.add(rider);
             }
         }
@@ -94,9 +95,10 @@ public final class PodSeats {
     }
 
     /**
-     * The UUID of the pilot's seat holder, loaded on this side or not; empty when the first rider is not a player. On a client a loaded first rider
-     * answers by its own class; one the client has not loaded answers by the synced flag when it is the listed pilot, and is no pilot otherwise
-     * (the listed pilot was seen getting off, and the flag says nothing of who follows it until the server's next tick rewrites the list).
+     * The UUID of the pilot's seat holder, loaded on this side or not; empty when the first rider is not a player.
+     * On a client a loaded first rider answers by its own class. One the client has not loaded answers by the
+     * synced flag when it is the listed pilot, and is no pilot otherwise: the listed pilot got off, and the flag
+     * says nothing of who follows it until the server's next tick rewrites the list.
      */
     public static Optional<UUID> pilot(PodEntity pod) {
         if (!pod.level().isClientSide()) {
@@ -112,8 +114,23 @@ public final class PodSeats {
             return loaded instanceof Player ? Optional.of(first) : Optional.empty();
         }
         State synced = synced(pod);
-        boolean listedPilot = !synced.riders().isEmpty() && synced.riders().getFirst().equals(first);
+        boolean listedPilot =
+                !synced.riders().isEmpty() && synced.riders().getFirst().equals(first);
         return listedPilot && synced.pilotIsPlayer() ? Optional.of(first) : Optional.empty();
+    }
+
+    /**
+     * Whether the client has {@code rider} loaded and riding no pod under this pod's id. A rider of another object
+     * under the same id (a copy a level swap or a re-add leaves behind, #1941) is still aboard as far as the server
+     * knows, so it keeps its seat.
+     */
+    private static boolean gotOff(PodEntity pod, UUID rider) {
+        Entity loaded = pod.level().getEntity(rider);
+        if (loaded == null) {
+            return false;
+        }
+        Entity vehicle = loaded.getVehicle();
+        return vehicle == null || vehicle.getId() != pod.getId();
     }
 
     private static State synced(PodEntity pod) {
