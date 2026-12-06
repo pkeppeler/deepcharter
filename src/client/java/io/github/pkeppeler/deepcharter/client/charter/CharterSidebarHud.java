@@ -20,11 +20,11 @@ import net.minecraft.world.scores.Scoreboard;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The charters' accounts in vanilla's scoreboard sidebar (#1940, ADR 0173), on this client. Vanilla draws it; this wraps
- * vanilla's element so that, while the sidebar shows the charters' objective ({@link CharterSidebar#OBJECTIVE}), it is
- * drawn only when the player has not hidden it ({@link CharterSidebarKeys}) and its box overlaps no other part of the
- * HUD that {@link HudKeepClear} lists: seated, the cockpit and the scanner's bezel take the right of the screen, so it
- * steps aside there and comes back on foot. A host's own objective in the slot is drawn as vanilla draws it.
+ * The charters' accounts in vanilla's scoreboard sidebar (#1940, ADR 0173), on this client. Vanilla draws it; this
+ * wraps vanilla's element so that, while the sidebar shows the charters' objective ({@link CharterSidebar#OBJECTIVE}),
+ * it is drawn only when the player has not hidden it ({@link CharterSidebarKeys}) and its box overlaps no other part of
+ * the HUD that {@link HudKeepClear} lists: seated, the cockpit and the scanner's bezel take the right of the screen, so
+ * it steps aside there and comes back on foot. A host's own objective in the slot is drawn as vanilla draws it.
  *
  * <p>The box is vanilla's own geometry (26.3's {@code Hud.displayScoreboardSidebar}): the widest of the title and
  * each row's name, ":" and score, 3 in from the right edge and 2 of backdrop round it; the rows end a third of their

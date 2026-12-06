@@ -53,8 +53,8 @@ public final class HudKeepClear {
     }
 
     /**
-     * As {@link #rects}, without {@code skip}'s: for a part that steps aside from the rest of the HUD, which must not ask
-     * its own source (and so itself) where it is.
+     * As {@link #rects}, without {@code skip}'s: for a part that steps aside from the rest of the HUD, which must not
+     * ask its own source (and so itself) where it is.
      */
     public static List<Rect> rectsExcept(@Nullable Source skip, Minecraft client, int guiWidth, int guiHeight) {
         List<Rect> rects = new ArrayList<>();

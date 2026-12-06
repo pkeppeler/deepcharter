@@ -28,15 +28,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * The controls of the handbook. The controls pages after the contents (#1260) hold what a player needs before the
- * Mole: the handbook, the quest cards, the parts catalogue, the comms log and the charter accounts sidebar. What the Mole brings is bound into a
- * chapter (#1414). A chapter shows its controls only while it is FULL, so each sheet goes to the chapter the player has
- * reached by the time they can first need it: flying her, her screen and her cockpit in Meet the Mole (boarding is its
- * first step); her fuel tab and towing in Fuel Is Life (her first flight); her cargo and the charges in Every Sale
- * Counts (the first sale, which pays for a charge); the scanner and the wreck locator, whose panel sits by it, in
- * Seeing Below. Every key a line names is read from the player's own binding when the line is built, so a rebind shows
- * on the next draw and no key letter is written into the language file. A key the game does not let the player rebind
- * (Ctrl+F, the arrow keys) is written out in the line.
+ * The controls of the handbook. The controls pages after the contents (#1260) hold what a player needs before the Mole:
+ * the handbook, the quest cards, the parts catalogue, the comms log and the charter accounts. What the Mole brings is
+ * bound into a chapter (#1414). A chapter shows its controls only while it is FULL, so each sheet goes to the chapter
+ * the player has reached by the time they can first need it: flying her, her screen and her cockpit in Meet the Mole
+ * (boarding is its first step); her fuel tab and towing in Fuel Is Life (her first flight); her cargo and the charges
+ * in Every Sale Counts (the first sale, which pays for a charge); the scanner and the wreck locator, whose panel sits
+ * by it, in Seeing Below. Every key a line names is read from the player's own binding when the line is built, so a
+ * rebind shows on the next draw and no key letter is written into the language file. A key the game does not let the
+ * player rebind (Ctrl+F, the arrow keys) is written out in the line.
  */
 public final class HandbookControls {
     /**

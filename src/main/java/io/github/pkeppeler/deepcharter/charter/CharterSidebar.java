@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Every charter's account on vanilla's scoreboard sidebar (#1940, ADR 0173): one row per charter, its name and balance,
- * highest first, dormant charters included. It is a friendly way to keep score; it does not replace SPEC's records board.
+ * highest first, dormant charters included. A friendly way to keep score, it does not replace SPEC's records board.
  *
  * <p>The rows live in a dummy objective, {@link #OBJECTIVE}, on the server's scoreboard, so vanilla sorts them, saves
  * them with the world and sends them to every player, a late joiner too. Each row's holder is the charter's id, never

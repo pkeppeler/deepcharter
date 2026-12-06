@@ -1,0 +1,29 @@
+---
+status: accepted
+---
+
+# Charter accounts show on vanilla's scoreboard sidebar
+
+The friends server's host asked for a sidebar listing every charter with its money, as a friendly score ([#1940](https://github.com/pkeppeler/deepcharter/issues/1940)). It must list dormant charters, move when a balance changes, reach a player who joins after the change, stay off the cockpit, the scanner and the other HUD panels, and let each player hide it.
+
+## Decision
+
+- **The rows are a vanilla scoreboard objective.** `CharterSidebar` keeps a dummy objective, `deepcharter_accounts`, on the server's scoreboard: one score per charter. Vanilla sorts the rows highest first, saves them with the world, and sends them to every player, including one who joins later, so the mod adds no payload and no client cache. In Minecraft "the sidebar" is this panel, which is what the host named.
+- **A row's holder is the charter's id.** The holder name is the charter's UUID, so no player name can share it, and it never starts with `#`, which vanilla hides. The row shows the charter's name as the score's display name and the exact balance, `$12,345` in green, as a fixed number format. The score itself only sorts: it is the balance capped at `Integer.MAX_VALUE`.
+- **One hook covers every balance change.** Every sale, purchase, repair, bonus and payroll goes through `Charters.deposit` or `Charters.spend`, which fire `CharterEvents.ACCOUNT_CHANGED`; founding fires `FOUNDED`. Server start rebuilds every row and drops rows whose charter is gone.
+- **The slot is claimed once.** The objective goes into the sidebar slot only when it is first made and only if the slot is empty. A host who puts their own objective there, or clears the slot, keeps that choice across restarts.
+- **The client gates vanilla's element; it does not redraw it.** `CharterSidebarHud` replaces `VanillaHudElements.SCOREBOARD` with a wrapper. While the slot shows the charters' objective, the wrapper calls vanilla's element only if the player has not hidden it (B, `CharterSidebarKeys`, which names itself on the action bar) and if its box overlaps no other `HudKeepClear` rectangle. The box is vanilla's own geometry from 26.3's `Hud.displayScoreboardSidebar`, registered with `HudKeepClear` while it draws. Seated, the cockpit and the scanner's bezel cover the right of the screen, so the sidebar steps aside there and comes back on foot. With no charter founded it draws nothing, not vanilla's empty title. A host's own objective in the slot draws as vanilla draws it.
+- **Hidden is per session.** Hiding lasts until the client restarts, as the wreck locator's fold does.
+
+## Considered options
+
+- **A mod HUD panel in the cockpit's style, with its own sync payload.** It would match the CRT look and could be placed anywhere. But it needs a payload sent to everyone on every change and on join, a client cache, its own sort and its own layout, all of which vanilla's scoreboard already has. It would also reinvent a control every Minecraft player knows, which the player-experience checklist warns against.
+- **Vanilla's sidebar, drawn as it is.** It cannot be hidden per player (display slots are world-wide), and it would sit on the cockpit in the seat.
+- **Move the sidebar down or up when it would cover something, instead of hiding it.** On the narrow GUIs the right half of the screen is the cockpit's when seated, so there is often no free place; stepping aside is simpler and the Done when accepts it.
+- **Claim the slot on every start or change.** It would undo a host who cleared the slot.
+
+## Consequences
+
+- The objective stays in `scoreboard.dat` if the mod is removed: harmless, and `/scoreboard objectives remove deepcharter_accounts` clears it.
+- The sidebar's look is vanilla's (white names on a dark backdrop), not the cockpit's theme. The money is green so it reads as money, not vanilla's red.
+- If a game update changes vanilla's sidebar geometry, the keep-clear box is wrong until `CharterSidebarHud` follows it. `CharterSidebarClientTest` checks the drawn box against the pixels vanilla paints.
