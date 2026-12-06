@@ -48,14 +48,15 @@ import net.minecraft.server.level.ServerPlayer;
  * Client GameTest for #1949 and the panel side of #1954.
  *
  * <ul>
- *   <li>The dismiss key drops the transmission on screen while it is still typing, asks its arrival sound to stop, and the
- *       next one waiting takes its place within a second. Without the key the dropped one would type on for seconds and
- *       hold for {@code holdTicks}, so the bound tells the key from the transmission ending by itself. The dropped one is
- *       still in the comms log.
- *   <li>The same key clears a Directive complete popup within a second of its showing; without the key it stays for
- *       {@code toastMillis}.
- *   <li>A joiner's transmission (#1954) says on its panel how many came before it, and with both keys bound to long names
- *       on the narrowest GUI (320 x 240), every line the panel draws stays inside it, and the panel on the screen.
+ *   <li>The dismiss key drops the transmission on screen while it is still typing, asks its arrival sound to stop,
+ *       and the next one waiting takes its place within a second. Without the key the dropped one would type on for
+ *       seconds and hold for {@code holdTicks}, so the bound tells the key from the transmission ending by itself.
+ *       The dropped one is still in the comms log.
+ *   <li>The same key clears a Directive complete popup within a second of its showing; without the key it stays
+ *       for {@code toastMillis}.
+ *   <li>A joiner's transmission (#1954) says on its panel how many came before it, and with both keys bound to long
+ *       names on the narrowest GUI (320 x 240), every line the panel draws stays inside it, and the panel on the
+ *       screen.
  * </ul>
  */
 public class TransmissionDismissClientTest implements FabricClientGameTest {
