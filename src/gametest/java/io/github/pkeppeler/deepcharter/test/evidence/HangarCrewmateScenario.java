@@ -21,9 +21,10 @@ import net.minecraft.core.BlockPos;
 
 /**
  * Evidence scenario "m2-hangar-crewmate" for #1951: the hangar console of a player whose Mole works, first with no
- * crewmate to build for (the screen as it was), then with two crewmates who have none: the switch names the first,
- * the parts are listed, its tip says what a click does, a press moves it to the next and back round to the player,
- * whose own status returns; and the crewmate case at the smallest GUI.
+ * crewmate to build for (the screen as it was), then with two crewmates who have none: the status and the Assemble
+ * button name the first, the parts are listed, the switch's tip says what a click does, a press moves on to the next
+ * and back round to the player, whose own status returns; and at the smallest GUI a crewmate with the longest name,
+ * cut short on the button.
  */
 public class HangarCrewmateScenario extends EvidenceScenario {
     private static final int SMALLEST_WIDTH = 320;
@@ -51,26 +52,29 @@ public class HangarCrewmateScenario extends EvidenceScenario {
             showConsole(context, view(CREWMATES));
             screenshot(context, "after-assemble-for-alex");
             tickFrames(context, 10);
-            pointAt(context, "ASSEMBLE FOR: ALEX  2/3 >");
+            pointAt(context, "NEXT PILOT >");
             context.waitTicks(2); // tick-wait: the tip draws on the next frames
             screenshot(context, "after-switch-tip");
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            context.clickScreenButton("ASSEMBLE FOR: ALEX  2/3 >");
+            context.clickScreenButton("NEXT PILOT >");
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             context.waitTicks(2); // tick-wait: the screen lays out anew
             screenshot(context, "after-assemble-for-sam");
             tickFrames(context, 10);
-            context.clickScreenButton("ASSEMBLE FOR: SAM  3/3 >");
+            context.clickScreenButton("NEXT PILOT >");
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
             context.waitTicks(2); // tick-wait: the screen lays out anew
             screenshot(context, "after-back-to-you");
             tickFrames(context, 10);
 
-            showConsole(context, view(CREWMATES));
+            showConsole(
+                    context,
+                    view(List.of(new HangarView.Crewmate(
+                            UUID.fromString("00000000-0000-0000-0000-00000000b0b0"), "Bartholomew_Vane"))));
             HangarScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             context.runOnClient(client -> screen.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
             context.waitTicks(2); // tick-wait: the screen draws at the smallest GUI
-            screenshot(context, "after-assemble-for-alex-at-320");
+            screenshot(context, "after-longest-name-at-320");
             context.setScreen(() -> null);
         }
     }

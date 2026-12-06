@@ -77,9 +77,9 @@ public class HangarClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             // Each state of the player's Mole has its own status line, which must fit as the others do.
-            // A crewmate with no Mole adds the switch of whom Assemble builds for, which must fit too (#1951): it
-            // stands in the status line's place over the parts (an empty key: no status line), and with a Mole of
-            // their own the player starts on the first crewmate, the widest name.
+            // A crewmate with no Mole adds the switch of whom Assemble builds for at the end of the status, which must
+            // fit too (#1951): the status then leads into the parts, and with a Mole of their own the player starts on
+            // the first crewmate, the widest name.
             record Shown(
                     HangarView.MoleState mole,
                     int writeOffTicksLeft,
@@ -100,8 +100,20 @@ public class HangarClientTest implements FabricClientGameTest {
                         "screen.deepcharter.hangar.mole.writing_off",
                         1,
                         List.of()),
-                new Shown(HangarView.MoleState.NONE, 0, 0, "", 0, List.of(WIDEST, SECOND)),
-                new Shown(HangarView.MoleState.WORKING, 0, 0, "", 0, List.of(WIDEST, SECOND))
+                new Shown(
+                        HangarView.MoleState.NONE,
+                        0,
+                        0,
+                        "screen.deepcharter.hangar.mole.for_you",
+                        0,
+                        List.of(WIDEST, SECOND)),
+                new Shown(
+                        HangarView.MoleState.WORKING,
+                        0,
+                        0,
+                        "screen.deepcharter.hangar.mole.for_crewmate",
+                        1,
+                        List.of(WIDEST, SECOND))
             }) {
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
@@ -136,8 +148,9 @@ public class HangarClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1951: with no Mole of their own the switch starts on the player; a press moves it to the first crewmate and
-     * names them, the parts stay listed, and a press past the last comes back round.
+     * #1951: with no Mole of their own the switch starts on the player; each press moves it on, the status and the
+     * Assemble button name whom the parts build for (a name too long for the button is cut short), the parts stay
+     * listed, and a press past the last crewmate comes back round to the player.
      */
     private static void forSwitch(ClientGameTestContext context) {
         TerminalView view = new TerminalView(
@@ -149,32 +162,48 @@ public class HangarClientTest implements FabricClientGameTest {
                 PodChoice.NONE);
         context.setScreen(() -> new HangarScreen(view));
         ClientWait.screen(context, HangarScreen.class);
-        String you = Component.translatable("screen.deepcharter.hangar.for_you").getString();
-        String[] labels = {
-            forLabel(you, 1), forLabel(WIDEST.name(), 2), forLabel(SECOND.name().toUpperCase(Locale.ROOT), 3)
+        String next =
+                Component.translatable("screen.deepcharter.hangar.next_pilot").getString();
+        String own =
+                Component.translatable("screen.deepcharter.hangar.assemble").getString();
+        String forWidest = Component.translatable("screen.deepcharter.hangar.assemble_for", "W")
+                .getString();
+        String forSecond = Component.translatable(
+                        "screen.deepcharter.hangar.assemble_for", SECOND.name().toUpperCase(Locale.ROOT))
+                .getString();
+        // What each press shows: the Assemble label it starts with, the status key and its argument.
+        record Step(String assemble, String status, int arguments) {}
+        Step[] steps = {
+            new Step(own, "screen.deepcharter.hangar.mole.for_you", 0),
+            new Step(forWidest, "screen.deepcharter.hangar.mole.for_crewmate", 1),
+            new Step(forSecond, "screen.deepcharter.hangar.mole.for_crewmate", 1)
         };
-        for (int press = 0; press <= labels.length; press++) {
-            String expected = labels[press % labels.length];
+        for (int press = 0; press <= steps.length; press++) {
+            Step step = steps[press % steps.length];
             ClientChecks.requireNone("the switch after " + press + " presses", context.computeOnClient(client -> {
                 HangarScreen screen = ClientSession.screen(client, HangarScreen.class);
                 List<Button> buttons = ClientChecks.buttons(screen);
-                if (buttons.stream()
-                        .noneMatch(button -> button.getMessage().getString().equals(expected))) {
-                    return Optional.of("no switch reads '" + expected + "' among "
-                            + buttons.stream()
-                                    .map(button -> button.getMessage().getString())
-                                    .toList());
+                List<String> labels = buttons.stream()
+                        .map(button -> button.getMessage().getString())
+                        .toList();
+                if (!labels.contains(next)) {
+                    return Optional.of("no switch reads '" + next + "' among " + labels);
                 }
-                return partsProblem(buttons, part -> MISSING);
+                Optional<Button> assemble = buttons.stream()
+                        .filter(button -> button.getMessage().getString().startsWith(step.assemble()))
+                        .findFirst();
+                if (assemble.isEmpty()) {
+                    return Optional.of("no Assemble button starts '" + step.assemble() + "' among " + labels);
+                }
+                if (HangarDrawn.moleLines(screen, step.status(), step.arguments())
+                        .isEmpty()) {
+                    return Optional.of("the status is not " + step.status() + ": " + DrawnText.of(screen));
+                }
+                return ClientChecks.labelClipped(assemble.get()).or(() -> partsProblem(buttons, part -> MISSING));
             }));
-            context.clickScreenButton(expected);
+            context.clickScreenButton(next);
         }
         context.setScreen(() -> null);
-    }
-
-    private static String forLabel(String name, int at) {
-        return Component.translatable("screen.deepcharter.hangar.for_cycle", name, at, 3)
-                .getString();
     }
 
     /**
@@ -417,9 +446,8 @@ public class HangarClientTest implements FabricClientGameTest {
             }
         }
         List<DrawnText.Drawn> priceLines = HangarDrawn.priceLines(screen);
-        List<DrawnText.Drawn> moleLines =
-                moleKey.isEmpty() ? List.of() : HangarDrawn.moleLines(screen, moleKey, moleArguments);
-        if (moleLines.isEmpty() && !moleKey.isEmpty()) {
+        List<DrawnText.Drawn> moleLines = HangarDrawn.moleLines(screen, moleKey, moleArguments);
+        if (moleLines.isEmpty()) {
             return Optional.of("the screen shows no line for " + moleKey);
         }
         if (priceLines.isEmpty()) {

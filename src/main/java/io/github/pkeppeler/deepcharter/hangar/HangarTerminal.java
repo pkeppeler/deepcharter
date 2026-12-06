@@ -16,6 +16,8 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.pod.Serials;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
 import io.github.pkeppeler.deepcharter.terminal.TerminalAction;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
@@ -43,6 +45,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -58,8 +61,7 @@ import net.minecraft.world.phys.Vec3;
  * ({@link #WRITE_OFF}), to move a charter's parts to its bigger pod ({@link #MOVE_PARTS}), and to paint a parked pod
  * ({@link #PAINT_POD}, #1601). Only the paint and the assembly take an argument, the paint's id and the crewmate the
  * Mole is for, which the server checks; every other action takes none, so the client sends nothing else the server must
- * trust. The console is a pod terminal
- * ({@link PodPick}): the pod it paints is the one its pod switch names.
+ * trust. The console is a pod terminal ({@link PodPick}): the pod it paints is the one its pod switch names.
  *
  * <p>An action does every check, and everything that can throw or refuse, before it takes money or the catalyst: a refusal
  * changes nothing. The catalyst and money go last.
@@ -232,16 +234,15 @@ public final class HangarTerminal {
         Optional<String> named = context.args().getString(FOR_KEY);
         Optional<ServerPlayer> crewmate = Optional.empty();
         if (named.isPresent() && !named.get().equals(player.getUUID().toString())) {
-            Optional<UUID> id = parseUuid(named.get());
-            if (id.isEmpty() || !charter.onRoster(id.get())) {
-                return refuse("crewmate_gone");
-            }
-            Optional<ServerPlayer> online =
-                    Optional.ofNullable(server.getPlayerList().getPlayer(id.get()));
+            // One refusal covers a malformed UUID, a player off the roster and an offline crewmate: the console's list
+            // was stale either way, and the fix is the same, pick another.
+            Optional<ServerPlayer> online = parseUuid(named.get())
+                    .filter(charter::onRoster)
+                    .flatMap(id -> Optional.ofNullable(server.getPlayerList().getPlayer(id)));
             if (online.isEmpty()) {
                 return refuse("crewmate_gone");
             }
-            if (data.get().slotOf(id.get()).isPresent()) {
+            if (data.get().slotOf(online.get().getUUID()).isPresent()) {
                 return refuse("crewmate_held", online.get().getName());
             }
             crewmate = online;
@@ -285,15 +286,17 @@ public final class HangarTerminal {
         for (Item part : HangarParts.ALL) {
             take(player.getInventory(), part, 1);
         }
-        String chassis = pod.chassis().id().toUpperCase(Locale.ROOT);
         if (crewmate.isEmpty()) {
-            player.sendOverlayMessage(Component.translatable("deepcharter.hangar.assembled", chassis, serial));
+            player.sendOverlayMessage(Component.translatable(
+                    "deepcharter.hangar.assembled", pod.chassis().id().toUpperCase(Locale.ROOT), serial));
         } else {
             player.sendOverlayMessage(
                     Component.translatable("deepcharter.hangar.assembled_for", serial, owner.getName()));
-            // Chat, not the action bar: the crewmate may be anywhere and should still find it when they look.
+            // Chat, not the action bar: the crewmate may be anywhere and should still find it when they look; the
+            // console's own cue tells them to look.
             owner.sendSystemMessage(
-                    Component.translatable("deepcharter.hangar.assembled_by", player.getName(), chassis, serial));
+                    Component.translatable("deepcharter.hangar.assembled_by", player.getName(), serial));
+            SoundPackets.playTo(owner, DeepSound.UI_PURCHASE, SoundSource.PLAYERS);
         }
         return Optional.empty();
     }
