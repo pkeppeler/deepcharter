@@ -13,7 +13,8 @@ public enum HullCause {
     CRUST_BORE("boring floor crust"),
     CUTTER_HEAT("rock cutter heat"),
     SPORES("drifter spores"),
-    CHARGE("charge blast");
+    CHARGE("charge blast"),
+    COLLISION("collision with a pod of its charter");
 
     private final String words;
 
