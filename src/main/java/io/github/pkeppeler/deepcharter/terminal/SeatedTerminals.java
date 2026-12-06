@@ -74,33 +74,52 @@ public final class SeatedTerminals {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         AABB box = pod.getBoundingBox();
-        return inReach(player, box.inflate(TerminalTuning.DEFAULT.maxDistance())).stream()
-                .filter(pos -> inSight(player, eye, pos))
+        return openable(player, pod).stream()
                 .min(Comparator.<BlockPos>comparingDouble(pos ->
                                 -look.dot(Vec3.atCenterOf(pos).subtract(eye).normalize()))
                         .thenComparingDouble(pos -> box.distanceToSqr(Vec3.atCenterOf(pos))));
     }
 
     /**
-     * Whether nothing solid stands between the eyes and the middle of the terminal at {@code pos}: the ray
-     * hits nothing, or that terminal's own blocks. Only the seated pick asks, so a pod under the colony cannot
-     * pick a terminal through the rock; reach itself ({@link Terminals#inReach}) stays a distance, as on foot.
+     * The terminals {@code player}, seated in {@code pod}, can open from the seat: in reach ({@link Terminals#inReach})
+     * and in sight. The seated pick chooses among them, and the in-reach cue ({@link InReachCue}) names them.
+     */
+    static List<BlockPos> openable(ServerPlayer player, PodEntity pod) {
+        return inReach(player, pod.getBoundingBox().inflate(TerminalTuning.DEFAULT.maxDistance())).stream()
+                .filter(pos -> inSight(player, pos))
+                .toList();
+    }
+
+    /**
+     * Whether nothing solid stands between the eyes and the middle of the terminal at {@code pos}: the ray hits
+     * nothing, or that terminal's own blocks. Only the seat asks (the pick and the cue), so a pod under the colony
+     * cannot pick a terminal through the rock; reach itself ({@link Terminals#inReach}) stays a distance, as on foot.
      * Entities do not block, so the pod round the eyes does not.
      */
-    private static boolean inSight(ServerPlayer player, Vec3 eye, BlockPos pos) {
+    static boolean inSight(ServerPlayer player, BlockPos pos) {
         BlockHitResult hit = player.level()
                 .clip(new ClipContext(
-                        eye, Vec3.atCenterOf(pos), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                        player.getEyePosition(),
+                        Vec3.atCenterOf(pos),
+                        ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE,
+                        player));
         return hit.getType() == HitResult.Type.MISS
                 || TerminalBlock.lowerHalf(player.level(), hit.getBlockPos()).equals(pos);
     }
 
+    /** The terminals in reach of {@code player} among those of {@link #terminalsIn}. */
+    static List<BlockPos> inReach(ServerPlayer player, AABB around) {
+        return terminalsIn(player.level(), around).stream()
+                .filter(pos -> Terminals.inReach(player, pos))
+                .toList();
+    }
+
     /**
-     * The terminals in reach of {@code player} among the block entities of the loaded chunks under {@code around}. A
-     * terminal's block entity sits in its lower half, so each terminal is found once.
+     * The terminals among the block entities of the loaded chunks under {@code around}, wherever they stand in those
+     * chunks. A terminal's block entity sits in its lower half, so each terminal is found once.
      */
-    private static List<BlockPos> inReach(ServerPlayer player, AABB around) {
-        ServerLevel level = player.level();
+    static List<BlockPos> terminalsIn(ServerLevel level, AABB around) {
         List<BlockPos> found = new ArrayList<>();
         for (int chunkX = SectionPos.posToSectionCoord(around.minX);
                 chunkX <= SectionPos.posToSectionCoord(around.maxX);
@@ -113,7 +132,7 @@ public final class SeatedTerminals {
                     continue;
                 }
                 for (BlockEntity entity : chunk.getBlockEntities().values()) {
-                    if (entity instanceof TerminalBlockEntity && Terminals.inReach(player, entity.getBlockPos())) {
+                    if (entity instanceof TerminalBlockEntity) {
                         found.add(entity.getBlockPos());
                     }
                 }

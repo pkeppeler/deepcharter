@@ -7,6 +7,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.continuity.RecentSoundsProbe;
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
@@ -18,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.RepairState;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
@@ -27,12 +29,18 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.OggHeader;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
@@ -41,6 +49,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.SoundManager;
@@ -54,6 +65,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.Music;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -77,17 +90,22 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     private static final int BURSTS = 12;
     private static final int BURST_TICKS = 5;
     private static final double BURST_BLOCKS = 0.5;
+    /** Vanilla's attenuation distance: another player's pod engine is silent past it (#1946). */
+    private static final float POD_RANGE = 16;
 
     /** Every sound the client starts, in order. */
     private static final class Heard implements SoundEventListener {
         private final List<Identifier> played = new CopyOnWriteArrayList<>();
         private final Set<SoundInstance> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        /** The range the engine gave each sound when it started it: past it, a mono sound in the world is silent. */
+        private final Map<SoundInstance, Float> ranges = Collections.synchronizedMap(new IdentityHashMap<>());
 
         @Override
         public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
             // The engine reports a looping sound again every few ticks, for the subtitles: count each instance once.
             if (seen.add(sound)) {
                 played.add(sound.getIdentifier());
+                ranges.put(sound, range);
             }
         }
 
@@ -109,11 +127,36 @@ public class SoundWiringClientTest implements FabricClientGameTest {
         Heard heard = new Heard();
         context.runOnClient(client -> client.getSoundManager().addListener(heard));
         try {
+            windOnWeather(context);
             podLoops(context, heard);
             terminalsAndUi(context, heard);
         } finally {
             context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
+    }
+
+    /**
+     * #1942: the surface's wind, a biome loop vanilla files under Ambient/Environment, reports the Weather slider
+     * instead, so turning Weather down quiets it; a layer's drone, another biome loop, stays on Ambient/Environment.
+     * Off the Ambient slider, the wind is still a bed, not something that happened to the person: the Continuity
+     * Event's record (#1337) never skips on it, and still skips on a pod's crash.
+     */
+    private static void windOnWeather(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            SoundInstance windLoop =
+                    new BiomeAmbientSoundsHandler.LoopSoundInstance(DeepSound.AMBIENT_SURFACE_LOOP.event());
+            SoundSource wind = windLoop.getSource();
+            SoundSource drone =
+                    new BiomeAmbientSoundsHandler.LoopSoundInstance(DeepSound.AMBIENT_LAYER_1_LOOP.event()).getSource();
+            require(wind == SoundSource.WEATHER, "the surface wind should be on the Weather slider, is on " + wind);
+            require(drone == SoundSource.AMBIENT, "a layer's drone should stay on Ambient/Environment, is on " + drone);
+            windLoop.getOrResolve(client.getSoundManager());
+            SoundInstance crash = new SimpleSoundInstance(
+                    DeepSound.POD_CRASH.event(), SoundSource.NEUTRAL, 1f, 1f, RandomSource.create(), 0, 0, 0);
+            crash.getOrResolve(client.getSoundManager());
+            require(!RecentSoundsProbe.isEvent(windLoop), "the record must not count the surface wind as an event");
+            require(RecentSoundsProbe.isEvent(crash), "the record should count a pod's crash as an event");
+        });
     }
 
     /** A mock pilot's pod: the real client hears its engine, rotor and drill, once each while the state lasts. */
@@ -172,6 +215,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             require(
                     heard.count("pod.rotor") == 0 && heard.count("pod.engine_drive") == 0,
                     "a pod at rest has no rotor or drive sound");
+            heardOnlyNear(context, heard);
 
             two.server().runOnServer(server -> two.mock().setInput(JUMP));
             await(
@@ -209,6 +253,57 @@ public class SoundWiringClientTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * #1946: another player's pod engine is a sound in the world, heard only near it. The real client stands on foot
+     * beside the mock's pod, so every pod loop it starts is another's: each must be placed at the pod, fade linearly to
+     * silence within {@link #POD_RANGE} blocks, and play a mono file, because OpenAL fades mono sources only and a
+     * stereo loop plays at full volume at any distance.
+     */
+    private static void heardOnlyNear(ClientGameTestContext context, Heard heard) {
+        context.runOnClient(client -> {
+            List<String> problems = new ArrayList<>();
+            List<SoundInstance> loops = heard.seen.stream()
+                    .filter(sound -> sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
+                            && sound.getIdentifier().getPath().startsWith("pod."))
+                    .toList();
+            for (SoundInstance loop : loops) {
+                String path = loop.getIdentifier().getPath();
+                float range = heard.ranges.getOrDefault(loop, Float.MAX_VALUE);
+                if (loop.isRelative() || loop.getAttenuation() != SoundInstance.Attenuation.LINEAR) {
+                    problems.add(path + " is not placed in the world (relative " + loop.isRelative() + ", attenuation "
+                            + loop.getAttenuation() + ")");
+                }
+                if (range > POD_RANGE) {
+                    problems.add(path + " is heard " + range + " blocks away, past " + POD_RANGE);
+                }
+                Sound resolved = loop.getSound();
+                if (resolved == null) {
+                    problems.add(path + " was never resolved to a sound file");
+                    continue;
+                }
+                Identifier file = resolved.getPath();
+                int channels = client.getResourceManager()
+                        .getResource(file)
+                        .map(resource -> {
+                            try (InputStream stream = resource.open()) {
+                                return OggHeader.channels(stream.readNBytes(256));
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        })
+                        .orElse(-1);
+                if (channels != 1) {
+                    problems.add(path + " plays " + file + " with " + channels
+                            + " channels, heard at full volume at any distance");
+                }
+            }
+            require(!loops.isEmpty(), "the client started no loop for the mock's pod");
+            require(
+                    problems.isEmpty(),
+                    "another player's pod loops must fade within " + POD_RANGE + " blocks: " + problems);
+        });
+    }
+
     /** Bursts of movement with rests between them keep one drive loop: every burst is a real move, a rest is a few ticks. */
     private static void movingHold(ClientGameTestContext context, Heard heard, TwoPlayerServer two, int podId) {
         // The loop of the last drive falls to silence before it stops (#961), and a drive that starts while it falls
@@ -237,8 +332,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The vanilla sound engine drops its loops on a level change without stopping them, so only the pod loops' own reset clears
-     * them: a pod that stayed behind must be heard again when the player comes back to its level.
+     * The vanilla sound engine drops its loops on a level change without stopping them, so only the pod loops' own
+     * reset clears them: a pod that stayed behind must be heard again when the player comes back to its level.
      */
     private static void levelRoundTrip(ClientGameTestContext context, Heard heard, TwoPlayerServer two, int podId) {
         await(
