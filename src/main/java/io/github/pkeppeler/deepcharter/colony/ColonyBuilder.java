@@ -449,7 +449,8 @@ public final class ColonyBuilder {
      * each topped and filled as the grade does ({@link #blendColumn}). A column that holds fluid is left as it is, and
      * fluid that would border a cleared cell is sealed with rock first. The road's own columns along the cut get the
      * road's packed regolith bed, and past the road's length a stray plate now and then, so the cut reads as the road's
-     * to its end; {@link #layRoad} lays the plates over the bed afterwards. The plan, or empty where the road needs none.
+     * to its end; {@link #layRoad} lays the plates over the bed afterwards. The plan, or empty where the road needs
+     * none.
      */
     // test-seam: ColonyRoadTest cuts a hill it shapes west of a pad that is not there; the flat test world's colony has
     // nothing to cut, so the build path never reaches a cut there
