@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  * QuestMapTuning#toastWaitMillis} are up. While a transmission or the scanner's full view (#1507) is on screen it waits
  * too, without a limit, so the step founding a charter completes shows after the Company's welcome, not under it
  * (#1585), and a step done with the full view open shows once it closes. The toast manager still queues it, times it
- * and clears it.
+ * and clears it. The transmission's dismiss key also clears every slip on screen ({@link #dismissShown}, #1949).
  */
 public final class StepToast implements Toast {
     private static final List<StepToast> PLACED = new ArrayList<>();
@@ -60,6 +60,8 @@ public final class StepToast implements Toast {
     private long heldMillis;
 
     private boolean gaveUp;
+    /** Set by the dismiss key: the slip slides out at once. */
+    private boolean dismissed;
 
     private StepToast(List<String> lines, Component head, int width, int minHeight, int millis) {
         this.lines = lines;
@@ -187,6 +189,19 @@ public final class StepToast implements Toast {
         return TransmissionOverlay.active() || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen;
     }
 
+    /**
+     * Clears every slip on screen now (#1949): each slides out as if its time were up. A slip still waiting for a place
+     * or behind a transmission is not on screen and shows later as usual. Client thread.
+     */
+    public static void dismissShown() {
+        for (StepToast slip : List.copyOf(PLACED)) {
+            if (slip.placement().isPresent()) {
+                slip.dismissed = true;
+                slip.visibility = Visibility.HIDE;
+            }
+        }
+    }
+
     @Override
     public Visibility getWantedVisibility() {
         return visibility;
@@ -209,11 +224,12 @@ public final class StepToast implements Toast {
                     waitedMillis,
                     String.join(" ", lines));
         }
-        visibility =
-                fullyVisibleForMs - waitedMillis - heldMillis < millis * manager.getNotificationDisplayTimeMultiplier()
-                                && waitedMillis < q.toastWaitMillis()
-                        ? Visibility.SHOW
-                        : Visibility.HIDE;
+        visibility = !dismissed
+                        && fullyVisibleForMs - waitedMillis - heldMillis
+                                < millis * manager.getNotificationDisplayTimeMultiplier()
+                        && waitedMillis < q.toastWaitMillis()
+                ? Visibility.SHOW
+                : Visibility.HIDE;
     }
 
     /** Slides in from the left edge in the left column, from the right edge in the right. Settles first: the manager asks for x before y. */

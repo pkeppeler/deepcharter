@@ -110,6 +110,7 @@
   "deepcharter.handbook.controls.catalogue.toggle": "%s or its button shows or hides it.",
   "deepcharter.handbook.controls.cockpit.readouts": "The bars up top are FUEL, HULL, LOAD, DEPTH and HEAT. The FUEL tab names the burning fuel, such as PUMP or COAL. Under each name is its value: litres of fuel and hull points (HP) over the most, load over lift, metres down over the deepest floor, heat in percent. A value turns red when FUEL or HULL runs low, or when LOAD reaches lift. A SINK plate shows a fast fall in metres a second. On the plate the cart is the ore in the bay over its slots.",
   "deepcharter.handbook.controls.cockpit.title": "Her cockpit",
+  "deepcharter.handbook.controls.comms.dismiss": "%s dismisses the transmission on screen, sound and all, and starts the next; it stays in the comms log. It also clears a step or spec sheet slip.",
   "deepcharter.handbook.controls.comms.log": "%s opens the comms log: read or replay any transmission your charter has had.",
   "deepcharter.handbook.controls.comms.title": "The comms log",
   "deepcharter.handbook.controls.console.back": "%s or the < knob goes back to the recipe before.",

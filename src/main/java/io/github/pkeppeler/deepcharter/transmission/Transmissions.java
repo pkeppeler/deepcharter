@@ -12,6 +12,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,7 +26,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A fired transmission joins the charter's fired set, and pays its bonus, once. Each member is sent the fired set in order, from
  * their own place in it: at once when the transmission fires if they are online, otherwise on their next login. A member who joins later
- * starts at the beginning and is sent the charter's story so far. A charter founded after a repair transmission first fired has it in
+ * has the charter's story so far filed straight into their comms log, and only its latest is sent to play on screen
+ * ({@link #fileOnJoin}, #1954). A charter founded after a repair transmission first fired has it in
  * its fired set from the start, with no bonus.
  *
  * <p>Nothing here throws because of saved data or a delivery: unreadable data does nothing and is logged once, a saved id that the data
@@ -36,6 +39,10 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Transmissions {
     private static final String UNKNOWN_DIRECTOR = "the Director";
+    /** The chat line of {@link #fileOnJoin}: how many transmissions the log holds, and the key that opens it. */
+    private static final String FILED_ON_JOIN = "deepcharter.transmission.filed_on_join";
+    /** The comms log's key, named by its binding so the client shows the player's own key. */
+    private static final String LOG_KEY = "key.deepcharter.transmission_log";
 
     /** The running server, for {@link #fire(CharterId, Identifier)}, whose frozen signature has no server. Set while one is running. */
     private static @Nullable MinecraftServer running;
@@ -111,6 +118,32 @@ public final class Transmissions {
     public static void deliver(MinecraftServer server, TransmissionData data, CharterId charter) {
         if (readable(server, data)) {
             deliver(server, data, requireCharter(server, charter));
+        }
+    }
+
+    /**
+     * {@code member} has just joined {@code charter} (#1954): every transmission the charter had before, but its
+     * latest, goes straight into their comms log, unplayed, and the latest is sent to play on screen, so a newcomer
+     * hears where the charter stands now and not its whole story in a row. When more than one came before, an online
+     * member is told in chat how many their log holds and which key opens it. Nothing is fired, so no bonus is paid
+     * again; a filed transmission is not delivered, so {@link TransmissionEvents#DELIVERED} does not fire for it. A
+     * member who is offline when they are approved has the same filed, and is sent the latest on their next login.
+     */
+    public static void fileOnJoin(MinecraftServer server, TransmissionData data, CharterId charter, UUID member) {
+        if (!readable(server, data)) {
+            return;
+        }
+        Charter found = requireCharter(server, charter);
+        TransmissionData.Progress progress = data.progress(charter);
+        int before = progress.unsent(member).size();
+        if (before > 1) {
+            data.markSent(charter, member, progress.fired().size() - 1);
+        }
+        deliver(server, data, found);
+        ServerPlayer player = server.getPlayerList().getPlayer(member);
+        if (before > 1 && player != null) {
+            player.sendSystemMessage(Component.translatable(
+                    FILED_ON_JOIN, before, Component.keybind(LOG_KEY).withStyle(ChatFormatting.YELLOW)));
         }
     }
 

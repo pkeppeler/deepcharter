@@ -5,6 +5,8 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
@@ -19,7 +21,9 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
@@ -29,6 +33,9 @@ import org.jspecify.annotations.Nullable;
  * player, in order, each row saying when it came, and none it has not been sent. The latest is chosen; its text reads
  * as it came, a garbled one still garbled. A row chooses another, and REPLAY closes the log and types the chosen one
  * out again on the overlay.
+ *
+ * <p>#1949: the dismiss key drops the transmission on screen and the next one waiting takes its place; the dropped
+ * one is still in the log. The same key clears a spec sheet slip on screen.
  */
 public class TransmissionLogClientTest implements FabricClientGameTest {
     private static final String CREW_NAME = "Comms Log Crew";
@@ -51,6 +58,22 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
                 }
             });
 
+            // The founding's welcome plays first, with the three fired behind it: the dismiss key drops it at once.
+            ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
+            Identifier dismissed = context.computeOnClient(
+                    client -> TransmissionOverlay.transmission().orElseThrow().id());
+            context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
+            ClientWait.until(
+                    context,
+                    "the next transmission on screen in place of " + dismissed,
+                    client -> TransmissionOverlay.transmission()
+                            .map(Transmission::id)
+                            .filter(shown -> !shown.equals(dismissed))
+                            .isPresent());
+            require(
+                    !context.computeOnClient(client -> TransmissionOverlay.typed()),
+                    "the next transmission starts typing from the beginning");
+
             context.getInput().pressKey(TransmissionLogKeys.OPEN);
             ClientWait.until(
                     context,
@@ -64,6 +87,7 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
                     listed.subList(listed.size() - 3, listed.size()).equals(List.of(id("t07"), id("t08"), id("t10"))),
                     "the log should end with what was fired last, in order: " + listed);
             require(listed.contains(id("t01")), "the log should hold the founding's welcome, t01: " + listed);
+            require(listed.contains(dismissed), "the log should still hold the dismissed " + dismissed + ": " + listed);
             require(!listed.contains(id("t09")), "the log must not show t09, which was never sent: " + listed);
             require(
                     TransmissionLogScreen.when(TransmissionCatalog.require(id("t07")))
@@ -109,6 +133,21 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
                             && TransmissionOverlay.transmission()
                                     .map(Transmission::id)
                                     .equals(Optional.of(id("t07"))));
+
+            // A spec sheet slip on screen clears with the same key; with no transmission on screen it is placed.
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            StepToast slip = context.computeOnClient(client -> {
+                StepToast added = StepToast.specSlip(Component.literal("Scanner"), Component.literal("J"));
+                client.gui.toastManager().addToast(added);
+                return added;
+            });
+            ClientWait.until(
+                    context,
+                    "the slip on screen",
+                    client -> slip.placement().isPresent() && slip.getWantedVisibility() == Toast.Visibility.SHOW);
+            context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
+            ClientWait.until(
+                    context, "the slip cleared", client -> slip.placement().isEmpty());
         }
     }
 
