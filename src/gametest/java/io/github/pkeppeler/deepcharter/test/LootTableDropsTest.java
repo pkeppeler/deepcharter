@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.sound.phonograph.PhonographRegistry;
@@ -35,14 +36,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -739,7 +739,9 @@ public class LootTableDropsTest {
 
     private static List<ItemStack> rollState(ServerLevel level, String path, BlockState state, long seed) {
         var block = BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
-        LootTable table = level.getServer().reloadableRegistries().getLootTable(block.getLootTable().orElseThrow());
+        LootTable table = level.getServer()
+                .reloadableRegistries()
+                .getLootTable(block.getLootTable().orElseThrow());
         LootParams.Builder builder = new LootParams.Builder(level)
                 .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
                 .withParameter(LootContextParams.BLOCK_STATE, state)

@@ -52,6 +52,7 @@ public class LightTowerScenario extends EvidenceScenario {
     private static final int EDGE_FRAMES = 90;
     /** Blocks from the light's edge at which the figure counts as at it. */
     private static final double NEAR_EDGE = 5;
+
     private static final int TICKS_PER_FRAME = 4;
     /** Ticks for the light to spread: one pass over the lattice, and a margin. */
     private static final int SPREAD_TICKS = TowerLattice.of(TUNING).size() / TUNING.surveyPointsPerTick() + 40;
