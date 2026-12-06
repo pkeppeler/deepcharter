@@ -136,8 +136,7 @@ public class SoundRangeTest {
         HOW.put(DeepSound.SCANNER_PING, How.sent(2f));
         // FindSets: the pit bell of a whole set rings across the colony, to 32 blocks.
         HOW.put(DeepSound.FIND_SET_COMPLETE, How.sent(2f));
-        // AmbienceTicker and the phonographs: placed by the client, or sent by the phonograph to the players in its
-        // range.
+        // AmbienceTicker and the phonographs: placed by the client, or sent to the players in the phonograph's range.
         for (DeepSound sound : DeepSound.values()) {
             String path = sound.event().location().getPath();
             if (path.startsWith("ambience.") || path.startsWith("phonograph.") || path.startsWith("song.")) {
