@@ -12,5 +12,7 @@ public final class CharterClientInit {
     public static void init() {
         CharterClientRegistry.register();
         ContractTerminalClientInit.init();
+        CharterSidebarHud.init();
+        CharterSidebarKeys.register();
     }
 }

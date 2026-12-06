@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarKeys;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueKeys;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
@@ -28,7 +29,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The controls of the handbook. The controls pages after the contents (#1260) hold what a player needs before the
- * Mole: the handbook, the quest cards, the parts catalogue and the comms log. What the Mole brings is bound into a
+ * Mole: the handbook, the quest cards, the parts catalogue, the comms log and the charter accounts sidebar. What the Mole brings is bound into a
  * chapter (#1414). A chapter shows its controls only while it is FULL, so each sheet goes to the chapter the player has
  * reached by the time they can first need it: flying her, her screen and her cockpit in Meet the Mole (boarding is its
  * first step); her fuel tab and towing in Fuel Is Life (her first flight); her cargo and the charges in Every Sale
@@ -86,7 +87,10 @@ public final class HandbookControls {
                     "comms",
                     List.of(
                             new Row("log", List.of(options -> TransmissionLogKeys.OPEN)),
-                            new Row("dismiss", List.of(options -> TransmissionDismissKeys.DISMISS)))));
+                            new Row("dismiss", List.of(options -> TransmissionDismissKeys.DISMISS)))),
+            new Sheet(
+                    "accounts",
+                    List.of(new Row("reads"), new Row("toggle", List.of(options -> CharterSidebarKeys.TOGGLE)))));
 
     /** The sheets bound into a chapter: the chapter's id, and its sheets in the order they are bound. */
     record ChapterSheets(Identifier chapter, List<Sheet> sheets) {}

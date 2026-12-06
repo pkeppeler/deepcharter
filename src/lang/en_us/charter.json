@@ -31,6 +31,9 @@
   "deepcharter.charter.refusal.not_the_director": "Only a Director can do that",
   "deepcharter.charter.revive.success": "Revived the charter %s: you are its Director",
   "deepcharter.charter.spend.success": "Took %s from %s",
+  "key.deepcharter.charter_sidebar": "Hide or show charter accounts",
+  "message.deepcharter.charter.sidebar_hidden": "Charter accounts hidden: %s shows them",
+  "message.deepcharter.charter.sidebar_shown": "Charter accounts shown: %s hides them",
   "screen.deepcharter.contract.apply": "APPLY: %s",
   "screen.deepcharter.contract.approve": "APPROVE %s",
   "screen.deepcharter.contract.deny": "DENY %s",
@@ -51,5 +54,7 @@
   "screen.deepcharter.contract.status.crew": "CREW OF %s.",
   "screen.deepcharter.contract.status.director": "DIRECTOR OF %s. APPLICATIONS WAITING: %s.",
   "screen.deepcharter.contract.status.none": "NO CHARTER ON FILE. FOUND ONE, OR APPLY TO ONE.",
-  "screen.deepcharter.contract.withdraw": "WITHDRAW"
+  "screen.deepcharter.contract.withdraw": "WITHDRAW",
+  "sidebar.deepcharter.charters.money": "$%s",
+  "sidebar.deepcharter.charters.title": "Charter accounts"
 }
