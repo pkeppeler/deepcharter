@@ -70,7 +70,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  *
  * <p>Pods can overlap (one parked on another's roof, or through it), so a click is read against every pod under the
  * crosshair ({@link #underCrosshair}, #1961): the first click picks the nearest that may tow, a sneak-click picks the
- * next, and the second click hooks the nearest that is not the picked pod. The pick never lands on a pod the person's
+ * next, and the second click hooks the nearest that is not the picked pod. Only a plain click that can neither hook nor
+ * pick takes the cable off the nearest towed pod under the crosshair. The pick never lands on a pod the person's
  * charter cannot tow, the line names the pod ({@link #nameOf}), and the client outlines it for the person alone.
  *
  * <p>The link is one versioned attachment on the towed pod, {@link #STATE}, holding the tower's UUID. It is saved and synced, and a
@@ -935,19 +936,31 @@ public final class PodTowing {
         Optional<Charter> charter = Charters.readableCharterOf(server, person.getUUID());
         List<PodEntity> under = underCrosshair(person, target);
         if (person.isShiftKeyDown()) {
-            return pickNext(person, under, charter);
+            return pickNext(person, under, charter)
+                    .map(refusal -> refuse(person, refusal))
+                    .orElse(InteractionResult.SUCCESS);
         }
-        if (isTowed(target)) {
-            if (!mayFree(target, charter)) {
-                return refuse(person, Refusal.NOT_ALLOWED_TO_FREE);
-            }
-            clearPick(person);
-            detach(target);
-            person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.detached"));
+        // One rule over every pod under the crosshair (#1961): a plain click hooks (with a pick) or picks (without);
+        // only when no pod there can be hooked or picked does it take the cable off the nearest towed one.
+        Optional<PodEntity> first = picked(person);
+        Optional<Refusal> refused =
+                first.isEmpty() ? pickNext(person, under, charter) : hookSecond(person, first.get(), under, charter);
+        if (refused.isEmpty()) {
             return InteractionResult.SUCCESS;
         }
-        Optional<PodEntity> first = picked(person);
-        return first.isEmpty() ? pickNext(person, under, charter) : hookSecond(person, first.get(), under, charter);
+        List<PodEntity> towed = under.stream().filter(PodTowing::isTowed).toList();
+        if (towed.isEmpty()) {
+            return refuse(person, refused.get());
+        }
+        Optional<PodEntity> freed =
+                towed.stream().filter(pod -> mayFree(pod, charter)).findFirst();
+        if (freed.isEmpty()) {
+            return refuse(person, Refusal.NOT_ALLOWED_TO_FREE);
+        }
+        clearPick(person);
+        detach(freed.get());
+        person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.detached"));
+        return InteractionResult.SUCCESS;
     }
 
     /**
@@ -976,7 +989,8 @@ public final class PodTowing {
             return List.of(clicked);
         }
         return along.keySet().stream()
-                .sorted(Comparator.comparingDouble(along::get))
+                // By UUID on a tie, so pods parked exactly through each other cycle in one order.
+                .sorted(Comparator.<PodEntity>comparingDouble(along::get).thenComparing(PodEntity::getUUID))
                 .toList();
     }
 
@@ -1002,15 +1016,15 @@ public final class PodTowing {
 
     /**
      * The first click, or a sneak-click to switch: picks, of the pods {@code under} the crosshair that may tow, the one
-     * after the pod picked now, or the nearest when the pick is not among them. With none that may tow, says why the
-     * nearest cannot and keeps the pick as it is.
+     * after the pod picked now, or the nearest when the pick is not among them. With none that may tow, returns why the
+     * nearest cannot, for the caller to say, and keeps the pick as it is.
      */
-    private static InteractionResult pickNext(ServerPlayer person, List<PodEntity> under, Optional<Charter> charter) {
+    private static Optional<Refusal> pickNext(ServerPlayer person, List<PodEntity> under, Optional<Charter> charter) {
         List<PodEntity> towers = under.stream()
                 .filter(pod -> towerRefusal(pod, charter).isEmpty())
                 .toList();
         if (towers.isEmpty()) {
-            return refuse(person, towerRefusal(under.getFirst(), charter).orElseThrow());
+            return towerRefusal(under.getFirst(), charter);
         }
         Optional<UUID> now = pickedPodId(person);
         int at = now.map(id -> indexOf(towers, id)).orElse(-1);
@@ -1019,7 +1033,7 @@ public final class PodTowing {
         String key = towers.size() > 1 ? "picked_more" : "picked";
         // action-bar: message.deepcharter.towing.picked message.deepcharter.towing.picked_more
         person.sendOverlayMessage(Component.translatable("message.deepcharter.towing." + key, nameOf(next)));
-        return InteractionResult.SUCCESS;
+        return Optional.empty();
     }
 
     private static int indexOf(List<PodEntity> pods, UUID id) {
@@ -1033,20 +1047,20 @@ public final class PodTowing {
 
     /**
      * The second click: hooks to the pod picked first the nearest pod {@code under} the crosshair, other than it, that
-     * it may tow, so a click on two stacked pods hooks the one not picked. With none, says why the nearest cannot be
-     * towed. A refusal keeps the pick.
+     * it may tow, so a click on two stacked pods hooks the one not picked. With none, returns why the nearest cannot
+     * be towed. A refusal keeps the pick.
      */
-    private static InteractionResult hookSecond(
+    private static Optional<Refusal> hookSecond(
             ServerPlayer person, PodEntity tower, List<PodEntity> under, Optional<Charter> charter) {
         List<PodEntity> others = under.stream().filter(pod -> pod != tower).toList();
         if (others.isEmpty()) {
-            return refuse(person, Refusal.SAME_POD);
+            return Optional.of(Refusal.SAME_POD);
         }
         Optional<PodEntity> target = others.stream()
                 .filter(pod -> hookRefusal(tower, pod, charter).isEmpty())
                 .findFirst();
         if (target.isEmpty()) {
-            return refuse(person, hookRefusal(tower, others.getFirst(), charter).orElseThrow());
+            return hookRefusal(tower, others.getFirst(), charter);
         }
         PodEntity towed = target.get();
         attach(tower, towed);
@@ -1054,7 +1068,7 @@ public final class PodTowing {
         person.sendOverlayMessage(Component.translatable("message.deepcharter.towing.attached", nameOf(towed)));
         tell(tower, "towing_now");
         tell(towed, "being_towed");
-        return InteractionResult.SUCCESS;
+        return Optional.empty();
     }
 
     /** Why the person cannot hook {@code towed} to {@code tower}, or empty. */

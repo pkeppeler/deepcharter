@@ -44,7 +44,8 @@ import org.jspecify.annotations.Nullable;
  * Client GameTest for #1961: two pods stacked, one parked on the other's roof, both under the crosshair. A real
  * right-click picks the near one: the client outlines it, and only it, and the action bar names it by serial and paint
  * and says a sneak-click picks the next. A sneak-click picks the other, and the outline moves to it. A plain click on
- * the stack then hooks the pod not picked to the picked one. Stills: before the click, after it, after the switch.
+ * the stack then hooks the pod not picked to the picked one, and a sneak-click on it after finds no pod that may tow
+ * and says why. Stills, about 8 m off: before the click, after it, after the switch, and the refusal.
  */
 public class TowCablePickClientTest implements FabricClientGameTest {
     private static final int X = 760;
@@ -60,8 +61,8 @@ public class TowCablePickClientTest implements FabricClientGameTest {
      * roof into the high one, so the crosshair line meets both, the low one first.
      */
     private static final Vec3 STAND_AT = LOW_AT.add(WIDTH / 2 + 0.5, 0, 0);
-    /** Where the person steps back to for a still: the whole stack in view, on the slab. */
-    private static final Vec3 VIEW_AT = LOW_AT.add(7, 0, 2);
+    /** Where the person steps back to for a still, about 8 m off: the whole stack in view, on the slab. */
+    private static final Vec3 VIEW_AT = LOW_AT.add(8, 0, 2);
     /** Blocks above the floor, inside the high pod, that the person looks at. */
     private static final double AIM_UP = HEIGHT + 0.4;
 
@@ -117,6 +118,23 @@ public class TowCablePickClientTest implements FabricClientGameTest {
                                     .isEmpty());
             requireLine(context, "message.deepcharter.towing.attached");
             context.runOnClient(client -> require(outlined(client) == null, "with the pick gone, no pod is outlined"));
+
+            // A sneak-click on the stack now finds no pod that may tow: the low one is on a cable and the high one
+            // tows it. The bar says why the nearest cannot, and nothing is picked.
+            context.getInput().holdKey(options -> options.keyShift);
+            ClientWait.until(
+                    context,
+                    "the server sees the person sneak again",
+                    () -> two.server()
+                            .computeOnServer(
+                                    server -> real(server.overworld(), two).isShiftKeyDown()),
+                    () -> "the server sees no sneak");
+            context.getInput().pressKey(options -> options.keyUse);
+            awaitLine(context, "message.deepcharter.towing.refused.tower_is_towed");
+            context.getInput().releaseKey(options -> options.keyShift);
+            context.runOnClient(client -> require(
+                    PodTowing.pickedPodId(ClientSession.player(client)).isEmpty(), "a refused pick picks nothing"));
+            still(context, two, "tow-pick-refused");
         }
     }
 
@@ -179,6 +197,17 @@ public class TowCablePickClientTest implements FabricClientGameTest {
 
     /** The action bar shows the line {@code key}, naming a pod by its serial and paint. */
     private static void requireLine(ClientGameTestContext context, String key) {
+        awaitLine(context, key);
+        context.runOnClient(client -> {
+            String shown = Objects.requireNonNull(overlay(client)).getString();
+            require(
+                    shown.contains("MOLE-") && shown.contains("cobalt") != shown.contains("plum"),
+                    "the line should name one pod by serial and paint, got '" + shown + "'");
+        });
+    }
+
+    /** Waits for the action bar to show the line {@code key}. */
+    private static void awaitLine(ClientGameTestContext context, String key) {
         ClientWait.until(
                 context,
                 "the action bar to show " + key,
@@ -188,12 +217,6 @@ public class TowCablePickClientTest implements FabricClientGameTest {
                                 instanceof TranslatableContents words
                         && words.getKey().equals(key),
                 client -> "the action bar shows " + overlay(client));
-        context.runOnClient(client -> {
-            String shown = Objects.requireNonNull(overlay(client)).getString();
-            require(
-                    shown.contains("MOLE-") && shown.contains("cobalt") != shown.contains("plum"),
-                    "the line should name one pod by serial and paint, got '" + shown + "'");
-        });
     }
 
     private static @Nullable Component overlay(Minecraft client) {
@@ -258,7 +281,7 @@ public class TowCablePickClientTest implements FabricClientGameTest {
     }
 
     private static void fill(ServerLevel level, int yFrom, int yTo, Block block) {
-        for (int x = X - 6; x <= X + 9; x++) {
+        for (int x = X - 6; x <= X + 10; x++) {
             for (int y = yFrom; y <= yTo; y++) {
                 for (int z = Z - 6; z <= Z + 6; z++) {
                     level.setBlock(new BlockPos(x, y, z), block.defaultBlockState(), 3);

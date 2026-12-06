@@ -24,14 +24,15 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -58,6 +59,12 @@ public class TowCableOnFootTest {
 
     private static final Vec3 THROUGH = new Vec3(1.5, 2, 4.5);
     private static final Vec3 STAND = new Vec3(1.5, 2, 1.0);
+    /** Off the line from {@link #STAND}, beside the stack. */
+    private static final Vec3 ASIDE = new Vec3(4.5, 2, 1.5);
+    /** Close enough that the far pod's face is in reach, and a block between at eye height. */
+    private static final Vec3 CLOSE = new Vec3(1.5, 2, 1.5);
+
+    private static final BlockPos WALL = new BlockPos(1, 3, 3);
 
     @GameTest
     public void twoRightClicksOnFootHookTheFirstPodToTheSecond(GameTestHelper helper) {
@@ -82,7 +89,7 @@ public class TowCableOnFootTest {
                 person.player().getItemInHand(InteractionHand.MAIN_HAND).is(PodRegistry.TOW_CABLE),
                 "the cable is a tool and is not used up");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(say("picked"), say("attached")));
+            expectMessages(helper, person, List.of(sayPicked(first), sayAttached(second)));
             helper.succeed();
         });
     }
@@ -132,7 +139,7 @@ public class TowCableOnFootTest {
             expectMessages(
                     helper,
                     person,
-                    List.of(say("picked"), refused("same_pod"), Refusal.TOO_FAR.message(), say("attached")));
+                    List.of(sayPicked(first), refused("same_pod"), Refusal.TOO_FAR.message(), sayAttached(second)));
             helper.succeed();
         });
     }
@@ -154,7 +161,7 @@ public class TowCableOnFootTest {
                 !Optional.of(third.getUUID()).equals(PodTowing.towerId(first)),
                 "a pod that tows cannot be towed");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(refused("already_towing"), say("picked"), refused("towed_tows")));
+            expectMessages(helper, person, List.of(refused("already_towing"), sayPicked(third), refused("towed_tows")));
             helper.succeed();
         });
     }
@@ -181,7 +188,9 @@ public class TowCableOnFootTest {
             helper.runAfterDelay(2, () -> {
                 Component outsider = refused("not_allowed_to_tow");
                 expectMessages(
-                        helper, stranger, List.of(say("picked"), outsider, say("put_away"), outsider, say("picked")));
+                        helper,
+                        stranger,
+                        List.of(sayPicked(open), outsider, say("put_away"), outsider, sayPicked(open)));
                 helper.succeed();
             });
         });
@@ -203,7 +212,7 @@ public class TowCableOnFootTest {
                     !PodTowing.isTowed(first) && !PodTowing.isTowed(second),
                     "a click on a pod after the cable was put away picks it, and hooks nothing");
             helper.runAfterDelay(2, () -> {
-                expectMessages(helper, person, List.of(say("picked"), say("put_away"), say("picked")));
+                expectMessages(helper, person, List.of(sayPicked(first), say("put_away"), sayPicked(second)));
                 helper.succeed();
             });
         });
@@ -232,7 +241,7 @@ public class TowCableOnFootTest {
             expectMessages(
                     helper,
                     person,
-                    List.of(refused("tower_is_wreck"), say("picked"), say("attached"), say("detached")));
+                    List.of(refused("tower_is_wreck"), sayPicked(working), sayAttached(wreck), say("detached")));
             helper.succeed();
         });
     }
@@ -268,7 +277,7 @@ public class TowCableOnFootTest {
                 "a charter-mate on foot should hook pods that crew sit in, got %s",
                 PodTowing.towerId(second));
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(say("picked"), say("attached")));
+            expectMessages(helper, person, List.of(sayPicked(first), sayAttached(second)));
             expectMessages(helper, towerCrew, List.of(say("towing_now")));
             expectMessages(helper, towedCrew, List.of(say("being_towed")));
             helper.succeed();
@@ -349,7 +358,7 @@ public class TowCableOnFootTest {
         use(person, second);
         expect(helper, !PodTowing.isTowed(second), "a pod that was removed tows nothing");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(say("picked"), say("lapsed"), say("picked")));
+            expectMessages(helper, person, List.of(sayPicked(first), say("lapsed"), sayPicked(second)));
             helper.succeed();
         });
     }
@@ -365,7 +374,7 @@ public class TowCableOnFootTest {
         use(person, second);
         expect(helper, !PodTowing.isTowed(second), "a pod that is being towed cannot tow");
         helper.runAfterDelay(2, () -> {
-            expectMessages(helper, person, List.of(say("picked"), refused("tower_is_towed")));
+            expectMessages(helper, person, List.of(sayPicked(first), refused("tower_is_towed")));
             helper.succeed();
         });
     }
@@ -419,8 +428,8 @@ public class TowCableOnFootTest {
             use(fumbler, second);
             expect(helper, !PodTowing.isTowed(second), "a pick that ended hooks nothing: the next click only picks");
             helper.runAfterDelay(2, () -> {
-                expectMessages(helper, slow, List.of(say("picked"), say("lapsed"), say("picked")));
-                expectMessages(helper, fumbler, List.of(say("picked"), say("picked")));
+                expectMessages(helper, slow, List.of(sayPicked(first), say("lapsed"), sayPicked(second)));
+                expectMessages(helper, fumbler, List.of(sayPicked(first), sayPicked(second)));
                 helper.succeed();
             });
         });
@@ -462,11 +471,11 @@ public class TowCableOnFootTest {
                 "a click on the stack hooks the pod not picked to the picked one, got %s",
                 PodTowing.towerId(near));
         helper.runAfterDelay(2, () -> {
-            Component more = say("picked_more");
-            expectMessages(helper, person, List.of(more, more, more, more, say("attached")));
-            expectNamed(helper, person, 0, near);
-            expectNamed(helper, person, 1, far);
-            expectNamed(helper, person, 4, near);
+            Component nearMore = sayPickedMore(near);
+            expectMessages(
+                    helper,
+                    person,
+                    List.of(nearMore, sayPickedMore(far), nearMore, sayPickedMore(far), sayAttached(near)));
             helper.succeed();
         });
     }
@@ -495,10 +504,98 @@ public class TowCableOnFootTest {
                 expectMessages(
                         helper,
                         person,
-                        List.of(say("picked"), say("picked"), say("lapsed"), refused("not_allowed_to_tow")));
-                expectNamed(helper, person, 0, open);
+                        List.of(sayPicked(open), sayPicked(open), say("lapsed"), refused("not_allowed_to_tow")));
                 helper.succeed();
             });
+        });
+    }
+
+    /**
+     * #1961: with the cable in hand a sneak-click on a pod is the cable's, not the pod screen's: it switches the pick
+     * and opens no menu, with the cable in the main hand or the off hand. With the cable in the off hand the main
+     * hand's use comes first, as a real click sends it, and must pass to the cable.
+     */
+    @GameTest
+    public void aSneakClickWithTheCableInEitherHandSwitchesThePickAndOpensNoPodScreen(GameTestHelper helper) {
+        PodEntity near = helper.spawn(PodRegistry.POD, NEAR);
+        PodEntity far = helper.spawn(PodRegistry.POD, THROUGH);
+        MockPlayer main = facingTheStack(helper);
+        MockPlayer off = facingTheStack(helper);
+        off.player().setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        off.player().setItemInHand(InteractionHand.OFF_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+        for (MockPlayer person : List.of(main, off)) {
+            person.player().setShiftKeyDown(true);
+            for (PodEntity wanted : List.of(near, far)) {
+                for (InteractionHand hand : InteractionHand.values()) {
+                    UseEntity.on(person.player(), near.level(), hand, near);
+                    if (picked(person, wanted)) {
+                        break;
+                    }
+                }
+                expect(
+                        helper,
+                        picked(person, wanted),
+                        "a sneak-click should pick %s, got %s",
+                        wanted.getUUID(),
+                        PodTowing.pickedPodId(person.player()));
+                expect(
+                        helper,
+                        person.player().containerMenu == person.player().inventoryMenu,
+                        "a sneak-click with the cable should open no pod screen, got %s",
+                        person.player().containerMenu);
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #1961: the crosshair line stops at the first block, so a pod behind a wall is not on offer; and the server's line
+     * is trusted only where it meets the clicked pod, so a click on a pod off it offers that pod alone.
+     */
+    @GameTest
+    public void theCrosshairStopsAtABlockAndAClickOffTheLineOffersTheClickedPodAlone(GameTestHelper helper) {
+        PodEntity near = helper.spawn(PodRegistry.POD, NEAR);
+        PodEntity far = helper.spawn(PodRegistry.POD, THROUGH);
+        PodEntity aside = helper.spawn(PodRegistry.POD, ASIDE);
+        MockPlayer person = onFoot(helper);
+        person.teleportTo(helper.getLevel(), helper.absoluteVec(CLOSE), 0f, 0f);
+        List<PodEntity> open = PodTowing.underCrosshair(person.player(), near);
+        expect(helper, open.equals(List.of(near, far)), "with nothing between, both pods are on offer, got %s", open);
+        List<PodEntity> offLine = PodTowing.underCrosshair(person.player(), aside);
+        expect(helper, offLine.equals(List.of(aside)), "a pod off the line is offered alone, got %s", offLine);
+        helper.setBlock(WALL, Blocks.STONE);
+        List<PodEntity> walled = PodTowing.underCrosshair(person.player(), near);
+        expect(helper, walled.equals(List.of(near)), "a block between hides the far pod, got %s", walled);
+        helper.succeed();
+    }
+
+    /**
+     * #1961, one rule from the pods under the crosshair: a plain click hooks (with a pick) or picks (without), and only
+     * when no pod there can be either does it take the cable off the nearest towed one. With a pick, a click on a stack
+     * whose near pod is towed hooks the free pod behind it; then, with nothing to hook or pick, a click frees the near.
+     */
+    @GameTest
+    public void aClickOnAStackHooksTheFreePodBehindATowedOneAndFreesOnlyWhenNothingElseFits(GameTestHelper helper) {
+        PodEntity near = helper.spawn(PodRegistry.POD, NEAR);
+        PodEntity far = helper.spawn(PodRegistry.POD, THROUGH);
+        PodEntity picked = helper.spawn(PodRegistry.POD, ASIDE);
+        PodEntity other = helper.spawn(PodRegistry.POD, new Vec3(4.5, 2, 4.5));
+        PodTowing.attach(other, near);
+        MockPlayer person = facingTheStack(helper);
+        use(person, picked);
+        use(person, near);
+        expect(
+                helper,
+                Optional.of(picked.getUUID()).equals(PodTowing.towerId(far)),
+                "the click should hook the free pod behind the towed one, got %s",
+                PodTowing.towerId(far));
+        expect(helper, PodTowing.isTowed(near), "and leave the towed one on its cable");
+        use(person, near);
+        expect(helper, !PodTowing.isTowed(near), "with nothing to hook or pick, the click frees the near pod");
+        expect(helper, PodTowing.isTowed(far), "and not the far one");
+        helper.runAfterDelay(2, () -> {
+            expectMessages(helper, person, List.of(sayPicked(picked), sayAttached(far), say("detached")));
+            helper.succeed();
         });
     }
 
@@ -521,7 +618,7 @@ public class TowCableOnFootTest {
                 name.getString());
         use(person, pod);
         helper.runAfterDelay(2, () -> {
-            expectNamed(helper, person, 0, pod);
+            expectMessages(helper, person, List.of(sayPicked(pod)));
             helper.succeed();
         });
     }
@@ -565,15 +662,8 @@ public class TowCableOnFootTest {
         return Component.translatable("message.deepcharter.towing.refused." + key);
     }
 
-    /**
-     * The person was told {@code expected}, line by line, compared by lang key: the pick and hook lines name the pod,
-     * which {@link #expectNamed} checks.
-     */
     private static void expectMessages(GameTestHelper helper, MockPlayer person, List<Component> expected) {
-        List<String> got = person.actionBarMessages().stream()
-                .map(TowCableOnFootTest::keyOf)
-                .toList();
-        if (!expected.stream().map(TowCableOnFootTest::keyOf).toList().equals(got)) {
+        if (!expected.equals(person.actionBarMessages())) {
             throw failure(
                     helper,
                     "the person should be told what each click did: %s, got %s",
@@ -582,21 +672,19 @@ public class TowCableOnFootTest {
         }
     }
 
-    /** The {@code index}th line the person was told names {@code pod} as {@link PodTowing#nameOf} does. */
-    private static void expectNamed(GameTestHelper helper, MockPlayer person, int index, PodEntity pod) {
-        Component line = person.actionBarMessages().get(index);
-        Object[] args = line.getContents() instanceof TranslatableContents words ? words.getArgs() : new Object[0];
-        expect(
-                helper,
-                args.length > 0 && PodTowing.nameOf(pod).equals(args[0]),
-                "line %s should name %s, got %s",
-                index,
-                PodTowing.nameOf(pod),
-                line);
+    /** The line of a pick that names {@code pod}, as {@link PodTowing#nameOf} does (#1961). */
+    private static Component sayPicked(PodEntity pod) {
+        return Component.translatable("message.deepcharter.towing.picked", PodTowing.nameOf(pod));
     }
 
-    private static String keyOf(Component line) {
-        return line.getContents() instanceof TranslatableContents words ? words.getKey() : line.getString();
+    /** The line of a pick with more than one pod under the crosshair. */
+    private static Component sayPickedMore(PodEntity pod) {
+        return Component.translatable("message.deepcharter.towing.picked_more", PodTowing.nameOf(pod));
+    }
+
+    /** The line of a hook that names the towed pod. */
+    private static Component sayAttached(PodEntity towed) {
+        return Component.translatable("message.deepcharter.towing.attached", PodTowing.nameOf(towed));
     }
 
     private static CharterId someCharter(GameTestHelper helper) {
