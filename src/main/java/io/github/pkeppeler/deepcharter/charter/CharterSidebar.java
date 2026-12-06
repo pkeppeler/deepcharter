@@ -46,7 +46,7 @@ public final class CharterSidebar {
     static final String TITLE_KEY = "sidebar.deepcharter.charters.title";
     static final String MONEY_KEY = "sidebar.deepcharter.charters.money";
 
-    /** The most characters of a charter's name the row shows. */
+    /** The most characters (code points, so an emoji is one) of a charter's name the row shows. */
     public static final int NAME_CHARS = 14;
 
     private CharterSidebar() {}
@@ -136,10 +136,14 @@ public final class CharterSidebar {
 
     /**
      * The name as the row shows it: at most {@link #NAME_CHARS} characters, the last an ellipsis when it is cut, so the
-     * sidebar stays clear of the crosshair on the narrowest GUI (320 wide) with a $9,999,999 balance.
+     * sidebar stays clear of the crosshair on the narrowest GUI (320 wide) with a $9,999,999 balance. It counts code
+     * points, so a cut never splits a surrogate pair (an emoji) and leaves half of it behind (#2012).
      */
     public static String shownName(String name) {
-        return name.length() <= NAME_CHARS ? name : name.substring(0, NAME_CHARS - 1) + "\u2026";
+        if (name.codePointCount(0, name.length()) <= NAME_CHARS) {
+            return name;
+        }
+        return name.substring(0, name.offsetByCodePoints(0, NAME_CHARS - 1)) + "\u2026";
     }
 
     /** The balance as the row shows it, "$12,345": exact past the score's int range. */
