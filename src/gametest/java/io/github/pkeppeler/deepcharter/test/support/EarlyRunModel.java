@@ -438,6 +438,20 @@ public final class EarlyRunModel {
         return OptionalDouble.empty();
     }
 
+    /**
+     * The chance that one block of the zone is {@code blockId} from its ore list (an ore, a find or buried scrap), read
+     * from the same JSON that the world generator reads; 0 for a zone with no entry for it.
+     */
+    public static double placedChance(String zoneName, String blockId) {
+        for (JsonElement entry : json("/data/deepcharter/worldgen/feature/fill_" + zoneName + ".json")
+                .getAsJsonArray("ores")) {
+            if (entry.getAsJsonObject().get("block").getAsString().equals(blockId)) {
+                return entry.getAsJsonObject().get("chance").getAsDouble();
+            }
+        }
+        return 0;
+    }
+
     /** The ids of the ore blocks (finds included) the shipped fill of zone {@code zoneName} places. */
     public static Set<String> placedOres(String zoneName) {
         Set<String> placed = new LinkedHashSet<>();

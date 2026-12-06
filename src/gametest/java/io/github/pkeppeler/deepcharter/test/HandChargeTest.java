@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -22,8 +23,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -58,6 +61,7 @@ public class HandChargeTest {
     private static final int DYNAMITE_X = 8992;
     private static final int WALL_LINE_X = 9056;
     private static final int PLASTIC_X = 9120;
+    private static final int SCRAP_X = 9888;
 
     private interface Verify {
         void check(GameTestHelper helper, ThrowRoom room);
@@ -526,6 +530,40 @@ public class HandChargeTest {
                                     "message.deepcharter.repair.charge_set_hand_floor",
                                     blocks(radius + 1 + TUNING.chargeReach()),
                                     TUNING.chargeFuseTicks() / 20));
+                });
+    }
+
+    /**
+     * #1959: a charge set by hand shatters buried scrap and leaves nothing, as every blast drops nothing, so a charge
+     * is no way round the pick's refusal: only a pod's drill brings scrap home.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void dynamiteSetByHandShattersBuriedScrapAndDropsNothing(GameTestHelper helper) {
+        int radius = TUNING.dynamiteRadius();
+        setThenBlast(
+                helper,
+                SCRAP_X,
+                room -> {
+                    for (int dx = -radius; dx <= radius; dx++) {
+                        for (int dz = -radius; dz <= radius; dz++) {
+                            set(room, dx, -1, dz, BuriedScrap.BLOCK);
+                        }
+                    }
+                },
+                Consumable.DYNAMITE,
+                new int[] {0, -1, 0},
+                Direction.UP,
+                new int[] {0, -1, 0},
+                (h, room) -> {
+                    for (int dx = -radius; dx <= radius; dx++) {
+                        for (int dz = -radius; dz <= radius; dz++) {
+                            expectAir(h, room, room.cell(dx, -1, dz), "buried scrap in the cube");
+                        }
+                    }
+                    // entity-query: the room's chunks tick, the person stood in them a fuse ago
+                    List<ItemEntity> drops = room.level()
+                            .getEntitiesOfClass(ItemEntity.class, new AABB(room.cell(0, -1, 0)).inflate(radius + 2));
+                    expect(h, drops.isEmpty(), "a blast over buried scrap dropped %s", drops);
                 });
     }
 }

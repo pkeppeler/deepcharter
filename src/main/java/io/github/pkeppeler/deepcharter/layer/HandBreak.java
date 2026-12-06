@@ -48,6 +48,13 @@ public final class HandBreak {
     private static final TagKey<Block> DEEP_ROCK =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "deep_rock"));
 
+    /**
+     * Blocks only a pod's drill frees, at any depth (#1959): buried scrap, which a pick would out-dig a pod for ten
+     * times over in the Topsoil Claims. A charge shatters one and leaves nothing.
+     */
+    private static final TagKey<Block> POD_DRILL_ONLY =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_drill_only"));
+
     /** The line for the first swing at rock that slows a hand tool. */
     public static final String HARDENING_KEY = "deepcharter.layer.hand.hardening";
     /** The action bar line while a hand tool mines rock that slows it; its argument is the slowdown. */
@@ -73,8 +80,8 @@ public final class HandBreak {
     }
 
     /**
-     * True for a block no vanilla hand tool breaks: crust, Company rock, and deep rock below layer 1. It reads only the
-     * level, so it works on the client.
+     * True for a block no vanilla hand tool breaks: crust, Company rock, buried scrap, and deep rock below layer 1. It
+     * reads only the level, so it works on the client.
      */
     public static boolean isPodOnly(Level level, BlockPos pos, BlockState state) {
         // Picking through a grained floor would skip the breach as surely as picking through breach crust.
@@ -84,11 +91,12 @@ public final class HandBreak {
         return state.is(DEEP_ROCK) && layerOf(level, pos) > 1;
     }
 
-    /** The crusts and Company rock: no hand tool of any tier cuts them. */
+    /** The crusts, Company rock and buried scrap: no hand tool of any tier cuts them. */
     private static boolean neverByHand(BlockState state) {
         return state.is(LayerBlocks.BREACH_CRUST)
                 || state.is(LayerBlocks.GRAINED_CRUST)
-                || state.is(HazardBlocks.UNDIGGABLE);
+                || state.is(HazardBlocks.UNDIGGABLE)
+                || state.is(POD_DRILL_ONLY);
     }
 
     /**
@@ -172,6 +180,9 @@ public final class HandBreak {
     public static Optional<HandRefusal> refusal(Player player, Level level, BlockPos pos, BlockState state) {
         if (!refuses(player, level, pos, state)) {
             return Optional.empty();
+        }
+        if (state.is(POD_DRILL_ONLY)) {
+            return Optional.of(HandRefusal.POD_DRILL_ONLY);
         }
         if (neverByHand(state)) {
             return Optional.of(HandRefusal.POD_ONLY);

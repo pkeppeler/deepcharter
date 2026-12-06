@@ -455,6 +455,9 @@ public class ObtainableItemsTest {
         for (String ground : List.of("breach_crust", "grained_crust", "company_rock", "gas_pocket", "overgrowth")) {
             why.put(ground, GROUND);
         }
+        why.put(
+                "buried_scrap",
+                "buried scrap (#1959): it breaks to scrap iron or scrap copper, and the world has no silk touch");
         why.put("great_stalk", "a giant fungus trunk: it breaks to fungal stalk");
         why.put("great_stalk_cap", "a giant fungus cap: it breaks to fungal stalk");
         why.put("note", "a Note is read where it lies (N01 to N10) and has no loot table");

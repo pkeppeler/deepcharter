@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.plinth.PlinthRegistry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
@@ -31,6 +32,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.FindBlocks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
@@ -576,6 +578,142 @@ public class PodDrillTest {
             pod.discard();
             helper.succeed();
         });
+    }
+
+    /** Slabs of buried scrap the drill pass bores, each the Mole's 2 x 2 cells. */
+    private static final int SCRAP_SLABS = 8;
+
+    /**
+     * #1959, the anchor of {@link DigMetalTest}'s model: a real pod bores {@value #SCRAP_SLABS} slabs of buried scrap,
+     * and every cell of each slab rides home in the hold as the scrap the loot table gives a block (the model's
+     * per-block figure, {@link DigMetalTest#scrapPerBlock}), stacked by kind in at most two slots. The pilot's first
+     * scrap says once what it is.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void drilledBuriedScrapRidesHomeAtTheModelsRateStackedAndThePilotIsToldOnce(GameTestHelper helper) {
+        int x = 4344;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x, floor, 4);
+        fillWithScrap(level, x, floor);
+        double perBlock = DigMetalTest.scrapPerBlock(helper);
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-scrap", SPRINT);
+        long[] boredAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (boredAt[0] < 0) {
+                if (count(level, x - 1, x, floor - SCRAP_SLABS, floor - 1, Z - 1, Z, Blocks.AIR)
+                        != Chassis.MOLE.slabCells() * SCRAP_SLABS) {
+                    return;
+                }
+                boredAt[0] = helper.getTick();
+                rig.pilot.releaseInput();
+                int blocks = Chassis.MOLE.slabCells() * SCRAP_SLABS;
+                int scrap = scrapInHold(helper, pod);
+                // Each block gives 1 or 2: the sum is blocks plus a binomial of blocks at 1/2; four sigma either way.
+                double sigma = Math.sqrt(blocks * 0.25);
+                double expected = blocks * perBlock;
+                if (scrap < blocks
+                        || scrap > 2 * blocks
+                        || Math.abs(scrap - expected) > 4 * sigma
+                        || pod.cargoUsed() > 2) {
+                    throw failure(
+                            helper,
+                            "%d blocks of buried scrap should give about %.1f scrap (the model's %.2f a block) in at"
+                                    + " most 2 slots, the hold has %d in %d",
+                            blocks,
+                            expected,
+                            perBlock,
+                            scrap,
+                            pod.cargoUsed());
+                }
+            }
+            long told = CueLines.told(rig.pilot.chatMessages(), "deepcharter.ore.first_buried_scrap");
+            if (told == 0 && helper.getTick() - boredAt[0] < TOLD_TICKS) {
+                return;
+            }
+            if (told != 1) {
+                throw failure(helper, "the pilot should be told once about buried scrap: %s", rig.pilot.chatMessages());
+            }
+            pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /** #1959: a full hold loses drilled scrap, as it does an ore, and the pilot is told which scrap was lost. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aFullHoldLosesDrilledScrapAndTellsThePilot(GameTestHelper helper) {
+        int x = 4408;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x, floor, 4);
+        for (int dx = -1; dx <= 0; dx++) {
+            for (int dz = -1; dz <= 0; dz++) {
+                level.setBlock(new BlockPos(x + dx, floor - 1, Z + dz), BuriedScrap.BLOCK.defaultBlockState(), 3);
+            }
+        }
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-scrap-full", SPRINT, pod -> {
+            // Weightless gear fills every slot, so the pod still drills.
+            for (int slot = 0; slot < PodStats.of(pod).cargoSlots(); slot++) {
+                pod.cargo().setAt(pod, slot, new ItemStack(Items.TORCH));
+            }
+        });
+        long[] boredAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (boredAt[0] < 0) {
+                if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
+                    return;
+                }
+                boredAt[0] = helper.getTick();
+                rig.pilot.releaseInput();
+                if (scrapInHold(helper, pod) != 0) {
+                    throw failure(helper, "a full hold took scrap");
+                }
+            }
+            if (CueLines.told(rig.pilot.actionBarMessages(), "deepcharter.ore.scrap_lost_hold_full") == 0) {
+                if (helper.getTick() - boredAt[0] < TOLD_TICKS) {
+                    return;
+                }
+                throw failure(helper, "the pilot was not told the scrap was lost: %s", rig.pilot.actionBarMessages());
+            }
+            if (CueLines.told(rig.pilot.chatMessages(), "deepcharter.ore.first_buried_scrap") > 0) {
+                throw failure(helper, "the first-scrap line came though no scrap was kept");
+            }
+            pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /** The {@value #SCRAP_SLABS} rows under the pod's 2 x 2 footprint, made buried scrap. */
+    private static void fillWithScrap(ServerLevel level, int x, int floor) {
+        for (int dy = 1; dy <= SCRAP_SLABS; dy++) {
+            for (int dx = -1; dx <= 0; dx++) {
+                for (int dz = -1; dz <= 0; dz++) {
+                    level.setBlock(new BlockPos(x + dx, floor - dy, Z + dz), BuriedScrap.BLOCK.defaultBlockState(), 3);
+                }
+            }
+        }
+    }
+
+    /** The scrap iron and scrap copper in the hold; anything else there fails the test. */
+    private static int scrapInHold(GameTestHelper helper, PodEntity pod) {
+        int scrap = 0;
+        for (int slot = 0; slot < pod.cargo().reach(); slot++) {
+            ItemStack stack = pod.cargo().stackAt(slot);
+            if (BuriedScrap.isScrap(stack)) {
+                scrap += stack.getCount();
+            } else if (!stack.isEmpty() && !stack.is(Items.TORCH)) {
+                throw failure(helper, "the hold took %s from buried scrap", stack);
+            }
+        }
+        return scrap;
     }
 
     /**

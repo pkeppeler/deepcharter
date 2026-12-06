@@ -250,6 +250,26 @@
           }
         ]
       }
+    },
+    "buried_scrap_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "scrap",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "buried_scrap_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1",
+            "rust": "buried_scrap_wire"
+          }
+        ]
+      }
     }
   },
   "recipes": {
@@ -614,6 +634,34 @@
       "template": "fossils_find_overlay",
       "args": {
         "seed": 47658,
+        "variant": 3
+      }
+    },
+    "block/buried_scrap_overlay_0": {
+      "template": "buried_scrap_overlay",
+      "args": {
+        "seed": 61237,
+        "variant": 0
+      }
+    },
+    "block/buried_scrap_overlay_1": {
+      "template": "buried_scrap_overlay",
+      "args": {
+        "seed": 69156,
+        "variant": 1
+      }
+    },
+    "block/buried_scrap_overlay_2": {
+      "template": "buried_scrap_overlay",
+      "args": {
+        "seed": 77075,
+        "variant": 2
+      }
+    },
+    "block/buried_scrap_overlay_3": {
+      "template": "buried_scrap_overlay",
+      "args": {
+        "seed": 84994,
         "variant": 3
       }
     }

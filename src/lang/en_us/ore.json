@@ -1,5 +1,6 @@
 {
   "block.deepcharter.bronzium_ore": "Bronzium Ore",
+  "block.deepcharter.buried_scrap": "Buried Scrap",
   "block.deepcharter.cicatrium_ore": "Cicatrium Ore",
   "block.deepcharter.claim_tools_find": "Buried Tools",
   "block.deepcharter.cobaltium_ore": "Cobaltium Ore",
@@ -21,9 +22,11 @@
   "deepcharter.find.lost_hold_full": "Hold full: %s lost. Free a slot to keep finds",
   "deepcharter.ore.company_rock_cutter_hot": "Densestone: the cutter runs hot, repair the hull first",
   "deepcharter.ore.company_rock_refused": "Densestone: can't drill",
+  "deepcharter.ore.first_buried_scrap": "Buried scrap: the old claims' rusted junk. It weighs nothing and sells for nothing; smelt it in a furnace at the colony.",
   "deepcharter.ore.first_fuel": "Coal, charcoal and biofuel are heavy too. A pack of them slows you down and cuts your pod's lift. Hover Ore/Fuel in your inventory to see how much, or stow them in your pod. The pump is lighter.",
   "deepcharter.ore.first_pickup": "Ore is heavy. It slows you down and won't stack. Haul it in your pod's cargo bay. Hover Ore/Fuel in your inventory to see how much it slows you.",
   "deepcharter.ore.gas_blast": "Gas blast: the hull took %s",
+  "deepcharter.ore.scrap_lost_hold_full": "Hold full: %s lost. Free a slot to keep scrap",
   "deepcharter.ore.tooltip.haul": "Won't stack. Haul it in your pod's cargo bay.",
   "deepcharter.ore.tooltip.heavy": "Heavy: a load of it slows you.",
   "deepcharter.ore.tooltip.mass": "Mass %s",
