@@ -31,12 +31,12 @@ public final class PodChase {
     private static final double DRIVING = 0.02;
 
     /**
-     * Blocks of room behind a rider's eyes under which the chase view's camera goes to the eyes: closer, the rider's head
-     * and the pod's tail fill the view.
+     * Blocks of room behind a rider's eyes under which the chase view's camera goes to the eyes: closer, the rider's
+     * head and the pod's tail fill the view.
      */
     static final double EYES_BELOW = 1.5;
 
-    /** Blocks of room the chase view needs again to leave the eyes: more than {@link #EYES_BELOW}, so it never flickers. */
+    /** Blocks of room the chase view needs to leave the eyes again: over {@link #EYES_BELOW}, so it never flickers. */
     public static final double CHASE_ABOVE = 2.0;
 
     /** Off only while a test or scenario that stages its own cockpit view runs, which {@link #setAutomatic} sets. */
@@ -109,9 +109,9 @@ public final class PodChase {
     }
 
     /**
-     * Whether the camera of {@code viewer}, in {@code view} with {@code room} blocks clear behind its eyes, stands at the
-     * eyes instead (ADR 0169): in the chase view of a pod's rider, when the room is under {@link #EYES_BELOW}, and until
-     * it is over {@link #CHASE_ABOVE} again. Asked by the camera on every frame.
+     * Whether the camera of {@code viewer}, in {@code view} with {@code room} blocks clear behind its eyes, stands at
+     * the eyes instead (ADR 0169): in the chase view of a pod's rider, when the room is under {@link #EYES_BELOW}, and
+     * until it is over {@link #CHASE_ABOVE} again. Asked by the camera on every frame.
      */
     public static boolean cameraAtEyes(Entity viewer, CameraType view, double room) {
         atEyes = view == CameraType.THIRD_PERSON_BACK

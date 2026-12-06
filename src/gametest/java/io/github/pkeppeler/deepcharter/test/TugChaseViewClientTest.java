@@ -56,7 +56,7 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
     private static final int CREEP_TICKS = 70;
     /** Ticks the tug waits at the wall and at its start, for the client to bring it to where the server put it. */
     private static final int HELD_TICKS = 20;
-    /** How near the pilot's eyes a camera at them stands: their place this frame and this tick differ by float error. */
+    /** How near the pilot's eyes a camera at them stands: their place this frame and this tick differ by rounding. */
     private static final double AT_EYES = 0.05;
     /** How far ahead of the pilot's eyes the bore must be open to the camera: past the tug's nose, short of the end. */
     private static final double OPEN_AHEAD = 4;
