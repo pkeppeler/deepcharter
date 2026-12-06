@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.netty.buffer.ByteBuf;
@@ -10,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -72,9 +72,11 @@ public final class PodSeats {
 
     /**
      * The riders each pod object has shown aboard on this client: only those can be seen getting off. Client thread
-     * only; weak, so a pod that leaves does not leak.
+     * only. Weak keys, so a pod that leaves does not leak, compared by identity: an entity's {@code equals} is its
+     * id, which a copy left behind shares (#1941) and a pod not yet in a level has not got.
      */
-    private static final Map<PodEntity, Set<UUID>> SHOWN_ABOARD = new WeakHashMap<>();
+    private static final Map<PodEntity, Set<UUID>> SHOWN_ABOARD =
+            new MapMaker().weakKeys().makeMap();
 
     private PodSeats() {}
 

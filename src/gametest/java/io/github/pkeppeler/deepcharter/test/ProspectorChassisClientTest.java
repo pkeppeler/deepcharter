@@ -184,8 +184,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
             require(noPilot.isEmpty(), noPilot);
             // A seat list that reaches the client before its passengers (a pod re-added in another level, whose
             // passengers follow a tracker tick later): the old pilot is loaded and on no vehicle, but this pod has
-            // never
-            // shown it aboard, so it keeps the seat the list gives it.
+            // never shown it aboard, so it keeps the seat the list gives it.
             String early = context.computeOnClient(client -> {
                 PodEntity fresh = TestEntities.create(PodRegistry.PROSPECTOR, ClientLight.clientLevel(client));
                 fresh.setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(mockId), true)));
