@@ -4,9 +4,13 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -23,10 +27,12 @@ import net.minecraft.world.entity.player.Player;
  * still queued is missing from the client's passenger list, but still holds its seat. UUIDs, not entity ids, so a rider the client has not
  * loaded can still be matched when it arrives. The server writes it at the end of a pod tick, only when it changed.
  *
- * <p>A listed rider the client has loaded and sees riding no pod under this id gave up its seat (#1927): it got
+ * <p>A listed rider the client saw aboard this pod, and now has loaded and off it, gave up its seat (#1927): it got
  * off, and the list is a pod tick behind, which a pod in a chunk that ticks no entities can be for seconds. The
  * client drops it at once, so the next rider takes the pilot's seat, its readout and its alarms when the passenger
- * change arrives. Only a rider the client has not loaded keeps its seat on the list's word.
+ * change arrives. A rider the client has not loaded keeps its seat on the list's word, and so does one it has never
+ * seen aboard: the list can arrive before the passengers, for a pod re-added in another level, whose new passengers
+ * are sent a tracker tick after the copied list.
  *
  * <p>A rider the client sees but the list has not reached yet (a new pod entity before its first tick, or a boarding after the pod's tick) takes the
  * next seat after the listed ones, so nobody is without a role for a tick. The pilot's seat counts only when its rider is a player, as the
@@ -64,6 +70,12 @@ public final class PodSeats {
             builder -> builder.initializer(() -> Versioned.of(State.EMPTY))
                     .syncWith(Versioned.streamCodec(VERSION, State.STREAM), AttachmentSyncPredicate.all()));
 
+    /**
+     * The riders each pod object has shown aboard on this client: only those can be seen getting off. Client thread
+     * only; weak, so a pod that leaves does not leak.
+     */
+    private static final Map<PodEntity, Set<UUID>> SHOWN_ABOARD = new WeakHashMap<>();
+
     private PodSeats() {}
 
     public static void init() {
@@ -72,7 +84,7 @@ public final class PodSeats {
 
     /**
      * The riders' UUIDs in seat order. On a client this is the server's synced assignment, less any listed rider
-     * that got off (#1927), then the visible riders it has not reached yet; on the server it is the pod's
+     * it saw get off (#1927), then the visible riders it has not reached yet; on the server it is the pod's
      * passengers, which the assignment is written from.
      */
     static List<UUID> order(PodEntity pod) {
@@ -80,9 +92,11 @@ public final class PodSeats {
         if (!pod.level().isClientSide()) {
             return seen;
         }
+        Set<UUID> shown = SHOWN_ABOARD.computeIfAbsent(pod, _ -> new HashSet<>());
+        shown.addAll(seen);
         List<UUID> order = new ArrayList<>();
         for (UUID rider : synced(pod).riders()) {
-            if (!gotOff(pod, rider)) {
+            if (!shown.contains(rider) || !gotOff(pod, rider)) {
                 order.add(rider);
             }
         }
@@ -109,7 +123,7 @@ public final class PodSeats {
             return Optional.empty();
         }
         UUID first = order.getFirst();
-        // entity-query: client only; a rider not loaded falls to the synced flag below, which is the #1088 case
+        // entity-query: client only; a miss falls to the synced flag below, so a queued pilot keeps its seat (#1088)
         Entity loaded = pod.level().getEntity(first);
         if (loaded != null) {
             return loaded instanceof Player ? Optional.of(first) : Optional.empty();
@@ -120,19 +134,11 @@ public final class PodSeats {
         return listedPilot && synced.pilotIsPlayer() ? Optional.of(first) : Optional.empty();
     }
 
-    /**
-     * Whether the client has {@code rider} loaded and riding no pod under this pod's id. A rider of another object
-     * under the same id (a copy a level swap or a re-add leaves behind, #1941) is still aboard as far as the server
-     * knows, so it keeps its seat.
-     */
+    /** Whether the client has {@code rider} loaded and riding something other than {@code pod}. */
     private static boolean gotOff(PodEntity pod, UUID rider) {
-        // entity-query: client only; not loaded means its chunk may be queued, so the rider keeps its seat (#1088)
+        // entity-query: client only; a miss keeps the seat, since its chunk may be queued (#1088)
         Entity loaded = pod.level().getEntity(rider);
-        if (loaded == null) {
-            return false;
-        }
-        Entity vehicle = loaded.getVehicle();
-        return vehicle == null || vehicle.getId() != pod.getId();
+        return loaded != null && loaded.getVehicle() != pod;
     }
 
     private static State synced(PodEntity pod) {

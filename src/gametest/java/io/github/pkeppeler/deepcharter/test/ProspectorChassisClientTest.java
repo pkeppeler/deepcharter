@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -42,8 +43,9 @@ import net.minecraft.world.phys.Vec3;
  * show on the client, the navigator's screen holds the scanner (its marker fills all three cells of the Prospector) and not the pod
  * status lines, and when the pilot gets off the client takes the controls and the status lines come back.
  *
- * <p>It keeps them while the pod's seat list still names the old pilot, whom it sees off the pod (#1927), and gives
- * them back when that pilot is not loaded on the client (#1088).
+ * <p>The client keeps the pilot's seat and the status lines while the pod's seat list still names the old pilot,
+ * whom it saw get off (#1927). A listed rider it has never seen aboard keeps its seat, as one does whose seat list
+ * arrives before its passengers, and so does a listed pilot it has not loaded (#1088).
  */
 public class ProspectorChassisClientTest implements FabricClientGameTest {
     private static final int X = 1200;
@@ -164,6 +166,40 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
                                 + " readout, pilot " + PodSeats.pilot(pod) + ": " + seats(client);
             });
             require(behind.isEmpty(), behind);
+            // The listed pilot got off and the next listed rider is not loaded on the client: the synced flag says
+            // nothing of that rider, so the pod has no pilot until its next tick, and the client keeps its place.
+            UUID notLoaded = UUID.randomUUID();
+            context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                    .setAttached(
+                            PodSeats.STATE,
+                            Versioned.of(new PodSeats.State(List.of(mockId, notLoaded, realId), true))));
+            String noPilot = context.computeOnClient(client -> {
+                PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                return PodSeats.pilot(pod).isEmpty() && PodSeat.isNavigator(pod, ClientSession.player(client))
+                        ? ""
+                        : "with the listed pilot off and the next listed rider not loaded, the pod should have no pilot"
+                                + " and the client should be the navigator, pilot " + PodSeats.pilot(pod) + ": "
+                                + seats(client);
+            });
+            require(noPilot.isEmpty(), noPilot);
+            // A seat list that reaches the client before its passengers (a pod re-added in another level, whose
+            // passengers follow a tracker tick later): the old pilot is loaded and on no vehicle, but this pod has
+            // never
+            // shown it aboard, so it keeps the seat the list gives it.
+            String early = context.computeOnClient(client -> {
+                PodEntity fresh = TestEntities.create(PodRegistry.PROSPECTOR, ClientLight.clientLevel(client));
+                fresh.setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(mockId), true)));
+                Player listed =
+                        Objects.requireNonNull(ClientLight.clientLevel(client).getPlayerByUUID(mockId));
+                return PodSeat.showsPodStatus(fresh, listed)
+                                && PodSeats.pilot(fresh).filter(mockId::equals).isPresent()
+                        ? ""
+                        : "a listed rider the pod has not shown aboard yet should keep its seat, seat "
+                                + PodSeat.find(fresh, listed) + ", pilot " + PodSeats.pilot(fresh);
+            });
+            require(early.isEmpty(), early);
+            context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                    .setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(mockId, realId), true))));
             // #1088 stays: a listed rider the client has not loaded (its chunk still queued) keeps its seat, so the
             // client is the navigator again once the old pilot is gone from its level.
             int oldPilotId =
