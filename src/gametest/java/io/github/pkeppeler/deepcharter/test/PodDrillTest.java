@@ -581,8 +581,8 @@ public class PodDrillTest {
     }
 
     /**
-     * #1959: a slab of buried scrap rides home in the hold as the scrap its loot table gives, stacked by kind (four
-     * blocks in at most two slots), and the pilot's first scrap says once what it is.
+     * #1959: a slab of buried scrap rides home in the hold as the scrap its loot table gives (one or two a block),
+     * stacked by kind (four blocks in at most two slots), and the pilot's first scrap says once what it is.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void drilledBuriedScrapStacksInTheHoldAndThePilotIsToldOnce(GameTestHelper helper) {
@@ -620,10 +620,11 @@ public class PodDrillTest {
                         scrap += stack.getCount();
                     }
                 }
-                if (scrap != 4 || pod.cargoUsed() > 2) {
+                if (scrap < 4 || scrap > 8 || pod.cargoUsed() > 2) {
                     throw failure(
                             helper,
-                            "four blocks of buried scrap should give 4 scrap in at most 2 slots, the hold has %d in %d",
+                            "four blocks of buried scrap should give 4 to 8 scrap in at most 2 slots, the hold has %d"
+                                    + " in %d",
                             scrap,
                             pod.cargoUsed());
                 }

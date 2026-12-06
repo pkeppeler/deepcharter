@@ -29,7 +29,7 @@
     },
     {
       "block": "deepcharter:buried_scrap",
-      "chance": 0.007
+      "chance": 0.008
     }
   ],
   "hazards": [
