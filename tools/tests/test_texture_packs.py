@@ -272,7 +272,7 @@ class TexturePacksTest(unittest.TestCase):
             placed_by_layer.setdefault(fill["layer"], set()).update(
                 entry["block"].removeprefix("deepcharter:") for entry in fill["ores"])
         finds = [block for block in body["blocks"] if not block.endswith("_ore")]
-        self.assertEqual(len(finds), 4)
+        self.assertEqual({"claim_tools_find", "colony_relics_find", "fossils_find", "buried_scrap"}, set(finds))
         for find in finds:
             layers = [layer for layer, placed in placed_by_layer.items() if find in placed]
             self.assertEqual(len(layers), 1, f"{find} places in layers {layers}")

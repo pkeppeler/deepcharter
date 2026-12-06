@@ -332,20 +332,28 @@ public final class PodDrill {
         }
 
         /**
-         * Buried scrap (#1959) rides home in the hold: what its loot table gives a hand, stacked as a pack stacks it.
-         * A full hold loses it, as it does an ore. The pilot's first scrap says what it is and where it goes.
+         * Buried scrap (#1959) rides home in the hold: the scrap its loot table gives, stacked as a pack stacks it. A
+         * full hold loses it, as it does an ore, and the pilot is told what was lost, as for a find. The pilot's first
+         * scrap kept says once what it is and where it goes.
          */
         private void keepScrap(PodEntity pod, BlockPos pos, BlockState state) {
             if (!pod.cargo().isReadable()) {
                 pod.cargo().logDiscardedOre(pod);
                 return;
             }
+            @Nullable ServerPlayer pilot =
+                    pod.getControllingPassenger() instanceof ServerPlayer player ? player : null;
             boolean kept = false;
             for (ItemStack drop : Block.getDrops(state, level, pos, null)) {
-                kept |= pod.cargo().tryAddSalvage(pod, drop).getCount() < drop.getCount();
+                ItemStack lost = pod.cargo().tryAddScrap(pod, drop);
+                kept |= lost.getCount() < drop.getCount();
+                if (!lost.isEmpty() && pilot != null) {
+                    pilot.sendOverlayMessage(
+                            Component.translatable("deepcharter.ore.scrap_lost_hold_full", lost.getHoverName()));
+                }
             }
             if (kept
-                    && pod.getControllingPassenger() instanceof ServerPlayer pilot
+                    && pilot != null
                     && ReadMarks.isReadable(pilot)
                     && !ReadMarks.isRead(pilot, BuriedScrap.FIRST_DRILLED_MARK)) {
                 ReadMarks.mark(pilot, BuriedScrap.FIRST_DRILLED_MARK);

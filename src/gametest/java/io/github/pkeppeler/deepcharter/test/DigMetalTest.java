@@ -28,7 +28,8 @@ import org.slf4j.LoggerFactory;
  * press makes of a hopper run's spoil. A run's bore comes from {@link EarlyRunModel} (modelled: its slabs, the Mole's
  * four cells a slab and its {@link EarlyRunModel#YIELD}), the chance of buried scrap from the shipped zone fill (which
  * {@code OrePlacementTest} counts in the world), and what a block or a crate holds from the real loot tables with fixed
- * seeds. No world is built.
+ * seeds. No world is built. {@code PodDrillTest} anchors the model: a real pod bores slabs of buried scrap and keeps
+ * every cell at {@link #scrapPerBlock}.
  */
 public class DigMetalTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(DigMetalTest.class);
@@ -43,13 +44,25 @@ public class DigMetalTest {
     private static final int TOW_CABLE_IRON = 6;
 
     /**
-     * The dig must not build a Mole fast: a Mole's iron from buried scrap alone takes at least this many stock layer 1
-     * runs, so the first pod stays the yard's and a player's lot.
+     * A Mole's iron from buried scrap alone takes this many stock layer 1 runs, both ends inclusive: no fewer, so the
+     * first pod stays the yard's and a player's lot, and no more, so the dig stays a source (the design log says 14).
      */
-    private static final int MIN_RUNS_FOR_A_MOLE = 10;
+    private static final int MIN_RUNS_FOR_A_MOLE = 12;
 
-    /** And it must be a source: a tow cable's iron comes within this many runs, with no hopper and no crate. */
-    private static final int MAX_RUNS_FOR_A_TOW_CABLE = 8;
+    private static final int MAX_RUNS_FOR_A_MOLE = 16;
+
+    /** A tow cable's iron from the dig alone takes this many runs, both ends inclusive (the design log says 6). */
+    private static final int MIN_RUNS_FOR_A_TOW_CABLE = 5;
+
+    private static final int MAX_RUNS_FOR_A_TOW_CABLE = 7;
+
+    /**
+     * A stock Topsoil run digs this share of a yard crate's metal, both ends inclusive (the design log says 0.84): about
+     * a crate's, never more than one.
+     */
+    private static final double MIN_CRATES_A_RUN = 0.7;
+
+    private static final double MAX_CRATES_A_RUN = 1.0;
 
     /** Scrap iron and scrap copper, each a mean count. */
     private record Metal(double iron, double copper) {
@@ -82,6 +95,11 @@ public class DigMetalTest {
             }
         }
         return new Metal((double) ironCount / SAMPLED, (double) copperCount / SAMPLED);
+    }
+
+    /** The mean scrap of a block of buried scrap, iron and copper: the model's per-block figure. */
+    static double scrapPerBlock(GameTestHelper helper) {
+        return perBreak(helper, BuriedScrap.BLOCK).total();
     }
 
     /** The layer 1 zones, top to bottom: the top is the old claims' ground, where the junk lies thickest. */
@@ -120,7 +138,8 @@ public class DigMetalTest {
 
     /**
      * The table of the PR and the design log: per zone, the run's slabs and the scrap it digs, beside a crate and the
-     * press. A run digs at least a scrap in the top zone.
+     * press. A run in the top zone digs at least a scrap, and {@value #MIN_CRATES_A_RUN} to {@value #MAX_CRATES_A_RUN} of
+     * a crate's metal.
      */
     @GameTest
     public void aLayerOneRunDigsAtLeastAScrap(GameTestHelper helper) {
@@ -152,9 +171,16 @@ public class DigMetalTest {
                 fmt(pressed.iron()),
                 fmt(pressed.copper()));
         Metal dug = dugInATopZoneRun(helper);
-        if (dug.total() < 1) {
+        double crates = dug.total() / crate.total();
+        if (dug.total() < 1 || crates < MIN_CRATES_A_RUN || crates > MAX_CRATES_A_RUN) {
             throw failure(
-                    helper, "a stock layer 1 run digs %.2f scrap; the dig should give at least one a run", dug.total());
+                    helper,
+                    "a stock layer 1 run digs %.2f scrap, %.2f of a crate's metal; expected at least one scrap and %.2f"
+                            + " to %.2f crates",
+                    dug.total(),
+                    crates,
+                    MIN_CRATES_A_RUN,
+                    MAX_CRATES_A_RUN);
         }
         helper.succeed();
     }
@@ -178,8 +204,9 @@ public class DigMetalTest {
     }
 
     /**
-     * Neither a flood nor a trickle: a Mole's iron from buried scrap alone takes at least {@value #MIN_RUNS_FOR_A_MOLE}
-     * runs, so the crates still build the first pod, and a tow cable's within {@value #MAX_RUNS_FOR_A_TOW_CABLE}.
+     * Neither a flood nor a trickle: a Mole's iron from buried scrap alone takes {@value #MIN_RUNS_FOR_A_MOLE} to
+     * {@value #MAX_RUNS_FOR_A_MOLE} runs, so the crates still build the first pod, and a tow cable's {@value
+     * #MIN_RUNS_FOR_A_TOW_CABLE} to {@value #MAX_RUNS_FOR_A_TOW_CABLE}.
      */
     @GameTest
     public void aMolesIronTakesManyRunsAndATowCablesAFew(GameTestHelper helper) {
@@ -187,26 +214,28 @@ public class DigMetalTest {
         int forAMole = (int) Math.ceil(MOLE_IRON / iron);
         int forACable = (int) Math.ceil(TOW_CABLE_IRON / iron);
         LOGGER.info("[dig-metal] by the dig alone: a Mole's iron in {} runs, a tow cable's in {}", forAMole, forACable);
-        if (forAMole < MIN_RUNS_FOR_A_MOLE || forACable > MAX_RUNS_FOR_A_TOW_CABLE) {
+        if (forAMole < MIN_RUNS_FOR_A_MOLE
+                || forAMole > MAX_RUNS_FOR_A_MOLE
+                || forACable < MIN_RUNS_FOR_A_TOW_CABLE
+                || forACable > MAX_RUNS_FOR_A_TOW_CABLE) {
             throw failure(
                     helper,
-                    "the dig gives a Mole's %d iron in %d runs (at least %d) and a tow cable's %d in %d (at most %d)",
+                    "the dig gives a Mole's %d iron in %d runs (%d to %d) and a tow cable's %d in %d (%d to %d)",
                     MOLE_IRON,
                     forAMole,
                     MIN_RUNS_FOR_A_MOLE,
+                    MAX_RUNS_FOR_A_MOLE,
                     TOW_CABLE_IRON,
                     forACable,
+                    MIN_RUNS_FOR_A_TOW_CABLE,
                     MAX_RUNS_FOR_A_TOW_CABLE);
         }
         helper.succeed();
     }
 
-    /**
-     * Iron leads, since tools, units and the Mole take more iron than copper, and the junk thins with depth: the old
-     * claims worked the top of the Claim.
-     */
+    /** Iron leads in what a block of buried scrap gives, since tools, units and the Mole take more iron than copper. */
     @GameTest
-    public void ironLeadsAndTheJunkThinsWithDepth(GameTestHelper helper) {
+    public void aBlockOfBuriedScrapGivesMoreIronThanCopper(GameTestHelper helper) {
         Metal perBlock = perBreak(helper, BuriedScrap.BLOCK);
         if (perBlock.iron() <= perBlock.copper()) {
             throw failure(
@@ -215,6 +244,12 @@ public class DigMetalTest {
                     perBlock.iron(),
                     perBlock.copper());
         }
+        helper.succeed();
+    }
+
+    /** The junk thins with depth, since the old claims worked the top of the Claim: each layer 1 zone has less. */
+    @GameTest
+    public void buriedScrapThinsWithDepthThroughLayerOne(GameTestHelper helper) {
         double above = Double.MAX_VALUE;
         for (String name : layerOneZones()) {
             double chance = EarlyRunModel.placedChance(name, BuriedScrap.ID.toString());

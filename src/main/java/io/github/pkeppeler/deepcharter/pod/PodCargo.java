@@ -8,6 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.command.FeatureCommands;
 import io.github.pkeppeler.deepcharter.ore.DrilledMass;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -164,14 +165,18 @@ public final class PodCargo {
     }
 
     /**
-     * Server only: puts drilled salvage (#1959, buried scrap's scrap iron and scrap copper) in the hold, onto a stack
-     * of the same item first and then in a free slot, as a pack takes a pickup, and returns what did not fit: empty
-     * when all of it went in. So a run's scrap takes at most a slot of each kind, not one an item as ore does.
+     * Server only: puts drilled scrap (#1959, the scrap iron and scrap copper buried scrap breaks to) in the hold, onto
+     * a stack of the same item first and then in free slots, a full stack at most to each, as a pack takes a pickup,
+     * and returns what did not fit: empty when all of it went in. So a run's scrap takes a slot of each kind, not one an
+     * item as ore does. Anything but scrap throws.
      */
-    public ItemStack tryAddSalvage(PodEntity pod, ItemStack salvage) {
+    public ItemStack tryAddScrap(PodEntity pod, ItemStack scrap) {
+        if (!BuriedScrap.isScrap(scrap)) {
+            throw new IllegalArgumentException("only scrap goes in by this way, not " + scrap);
+        }
         requireOwnServerPod(pod);
         requireReadable(pod);
-        ItemStack left = salvage.copy();
+        ItemStack left = scrap.copy();
         for (ItemStack stack : slots) {
             if (left.isEmpty()) {
                 break;
@@ -182,9 +187,8 @@ public final class PodCargo {
                 left.shrink(moved);
             }
         }
-        if (!left.isEmpty() && occupied() < PodStats.of(pod).cargoSlots()) {
-            put(firstFree(), left);
-            left = ItemStack.EMPTY;
+        while (!left.isEmpty() && occupied() < PodStats.of(pod).cargoSlots()) {
+            put(firstFree(), left.split(left.getMaxStackSize()));
         }
         sync(pod);
         return left;
