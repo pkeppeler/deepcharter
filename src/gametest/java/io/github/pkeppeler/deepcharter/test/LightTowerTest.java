@@ -30,9 +30,11 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -41,6 +43,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +66,9 @@ public class LightTowerTest {
     private static final int STAYS_OUT_TICKS = 200;
     /** Ticks a figure has to walk 4 blocks to a dark pod and grab it. */
     private static final int GRAB_TICKS = 10 * 20;
+
+    /** Ticks a tower's chunk is away in the catch-up case: five minutes, a litre. */
+    private static final int MISSED_TICKS = 6_000;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2_000;
 
@@ -268,10 +274,6 @@ public class LightTowerTest {
                             helper,
                             !level.getBlockState(room.lamp()).getValue(BlockStateProperties.LIT),
                             "a dry tower's lamp shows dark");
-                    expect(
-                            helper,
-                            heard(room.person(), "message.deepcharter.light_tower.out"),
-                            "the person in the light was not told the tower went dark");
                     boolean dark = tower.glows().isEmpty()
                             && room.glowsInRoom() == 0
                             && blockLight(level, room.cell(10, 0, 0)) == 0
@@ -283,6 +285,11 @@ public class LightTowerTest {
                             () -> "the dry tower's light never went: " + room.glowsInRoom() + " glows left, light "
                                     + blockLight(level, room.cell(10, 0, 0)) + " 10 blocks off");
                     if (dark) {
+                        // The mock reads what it was sent on its own tick: the line came a tick or more ago.
+                        expect(
+                                helper,
+                                heard(room.person(), "message.deepcharter.light_tower.out"),
+                                "the person in the light was not told the tower went dark");
                         helper.succeed();
                     }
                 });
@@ -291,13 +298,14 @@ public class LightTowerTest {
     /**
      * The tank takes pod fuel item by item (a coal is 2 litres) up to its size, and refuses the one that would overflow it, which stays in the
      * hand; anything that is not pod fuel goes in no tank. A litre burns {@code secondsPerLitre} seconds, measured over 200 ticks, so a full tank
-     * is the 30 minutes the readout promises.
+     * is the 30 minutes the readout promises. It burns by game time: loaded after five minutes away, it burns the litre it missed.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void itsTankTakesPodFuelToItsSizeAndBurnsAsItsTuningSays(GameTestHelper helper) {
         int measuredTicks = 200;
         float[] before = {0f};
         int[] since = {0};
+        float[] missed = {-1f};
         TowerRoom.start(
                 helper,
                 roomX(2),
@@ -315,14 +323,6 @@ public class LightTowerTest {
                     room.useOnTower(coal);
                     expect(helper, coal.getCount() == 3, "a coal went into a full tank");
                     expect(helper, tower.litres() == full, "a refused coal changed the tank");
-                    expect(
-                            helper,
-                            heard(room.person(), "message.deepcharter.light_tower.full"),
-                            "the person was not told the tank is full");
-                    expect(
-                            helper,
-                            heard(room.person(), "message.deepcharter.light_tower.status"),
-                            "feeding the tower did not say how long it burns");
                     before[0] = tower.litres();
                     since[0] = room.ticks();
                 },
@@ -332,9 +332,31 @@ public class LightTowerTest {
                         throw failure(helper, "the tower is gone");
                     }
                     int ticks = room.ticks() - since[0];
+                    if (missed[0] >= 0) {
+                        float caughtUp = missed[0] - tower.litres();
+                        float expected = MISSED_TICKS * TUNING.litresPerTick();
+                        expect(
+                                helper,
+                                Math.abs(caughtUp - expected) < 0.01f,
+                                "a tower loaded after %d ticks away burned %.3f litres, not the %.3f it missed",
+                                MISSED_TICKS,
+                                caughtUp,
+                                expected);
+                        helper.succeed();
+                        return;
+                    }
                     if (ticks < measuredTicks) {
                         return;
                     }
+                    // The mock reads what it was sent on its own tick, so the lines of the feeding are read here.
+                    expect(
+                            helper,
+                            heard(room.person(), "message.deepcharter.light_tower.full"),
+                            "the person was not told the tank is full");
+                    expect(
+                            helper,
+                            heard(room.person(), "message.deepcharter.light_tower.status"),
+                            "feeding the tower did not say how long it burns");
                     float burned = before[0] - tower.litres();
                     float secondsPerLitre = ticks / 20f / burned;
                     LOGGER.info(
@@ -354,7 +376,13 @@ public class LightTowerTest {
                             TUNING.minutesOf(TUNING.tankLitres()) == 30,
                             "a full tank burns %d minutes, not the user's 30",
                             TUNING.minutesOf(TUNING.tankLitres()));
-                    helper.succeed();
+                    // The chunk unloads for five minutes: the tower, loaded again, burns the litre it missed.
+                    ServerLevel level = room.level();
+                    CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
+                    saved.putLong("burned_to", level.getGameTime() - MISSED_TICKS);
+                    tower.loadCustomOnly(
+                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                    missed[0] = tower.litres();
                 });
     }
 
@@ -468,12 +496,12 @@ public class LightTowerTest {
                         expect(helper, room.ticks() - litAt[0] <= 2, "the figure held on in the tower's light");
                         return;
                     }
-                    expect(
-                            helper,
-                            heard(pilot[0], "creature.deepcharter.tower_release"),
-                            "the pilot was not told the figure let go");
                     double distance = horizontal(figure[0].position(), Vec3.atCenterOf(room.lamp()));
                     if (distance > TUNING.radius()) {
+                        expect(
+                                helper,
+                                heard(pilot[0], "creature.deepcharter.tower_release"),
+                                "the pilot was not told the figure let go");
                         pilot[0].leave();
                         pod[0].discard();
                         figure[0].discard();

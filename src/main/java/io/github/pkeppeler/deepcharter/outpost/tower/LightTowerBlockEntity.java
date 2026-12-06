@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * ({@link LightTowerTuning#litresPerTick}), its light holds Moloch's things off ({@link DrawSources#lightTower}), and it looks at a few points of
  * its {@link TowerLattice} each tick, setting a {@link TowerGlowBlock} in the air nearest each point that has none; a glow broken or built over
  * is set again at the next pass. When the tank runs dry it says so to everyone in its light and puts its glows out, a few a tick. It warns once
- * when a minute of fuel is left.
+ * when a minute of fuel is left. It burns by game time, so the minutes its chunk spent unloaded are burned when it next ticks.
  *
  * <p>Light costs the light engine, so a tower changes at most {@code surveyPointsPerTick} glows a tick while it burns, and
  * {@code glowRemovalsPerTick} while it goes dark: never the whole sphere in one tick. The one exception is the tower broken or replaced, which
@@ -44,6 +44,8 @@ import org.jspecify.annotations.Nullable;
 public final class LightTowerBlockEntity extends BlockEntity {
     /** A lattice point with no glow. */
     private static final long NONE = Long.MIN_VALUE;
+    /** A game time never reached. */
+    private static final long NEVER = Long.MIN_VALUE;
 
     private LightTowerTuning tuning = LightTowerTuning.DEFAULT;
     private TowerLattice lattice = TowerLattice.of(tuning);
@@ -56,6 +58,11 @@ public final class LightTowerBlockEntity extends BlockEntity {
     private int cursor;
     /** Whether the low-fuel warning has been given since the tank was last fed above it. */
     private boolean warned;
+    /**
+     * The game time the tank was last burned to, or {@link #NEVER}. A tower burns by game time, not by its own ticks, so one whose chunk was
+     * unloaded burns the time it missed when it next ticks: nobody's absence keeps a light burning for free.
+     */
+    private long burnedTo = NEVER;
 
     public LightTowerBlockEntity(BlockPos pos, BlockState state) {
         super(LightTowerRegistry.LIGHT_TOWER_ENTITY, pos, state);
@@ -114,16 +121,17 @@ public final class LightTowerBlockEntity extends BlockEntity {
 
     /** Server, each tick of the lower half. */
     void tick(ServerLevel level) {
+        long now = level.getGameTime();
+        long elapsed = burnedTo == NEVER ? 1 : Math.max(0, now - burnedTo);
+        burnedTo = now;
         if (burning()) {
-            litres = Math.max(0f, litres - tuning.litresPerTick());
+            litres = (float) Math.max(0.0, litres - elapsed * (double) tuning.litresPerTick());
             setChanged();
             if (!burning()) {
                 goDark(level);
                 return;
             }
-            DrawSources.lightTower(
-                    level, getBlockPos(), getBlockState().getBlock(), Vec3.atCenterOf(lamp()), tuning.radius());
-            showLit(level, true);
+            light(level);
             warnIfLow(level);
             putOutStrays(level, tuning.glowRemovalsPerTick());
             survey(level, tuning.surveyPointsPerTick());
@@ -131,6 +139,13 @@ public final class LightTowerBlockEntity extends BlockEntity {
             showLit(level, false);
             putOut(level, tuning.glowRemovalsPerTick());
         }
+    }
+
+    /** The tower burns: its light holds Moloch's things off from this tick, and its lamp shows lit. */
+    private void light(ServerLevel level) {
+        DrawSources.lightTower(
+                level, getBlockPos(), getBlockState().getBlock(), Vec3.atCenterOf(lamp()), tuning.radius());
+        showLit(level, true);
     }
 
     /** Looks at {@code points} lattice points, from the cursor on, and sets a glow at each that has none and has open air. */
@@ -285,7 +300,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
         server.playSound(null, getBlockPos(), DeepSound.FUEL_REFUEL.event(), SoundSource.BLOCKS, 1f, 1f);
         if (wasDark) {
             server.playSound(null, lamp(), DeepSound.TERMINAL_POWER_ON.event(), SoundSource.BLOCKS, 1f, 1f);
-            showLit(server, true);
+            light(server);
         }
         report(player);
     }
@@ -341,6 +356,9 @@ public final class LightTowerBlockEntity extends BlockEntity {
         output.store("glows", Codec.LONG.listOf(), Arrays.stream(glows).boxed().toList());
         output.store("strays", BlockPos.CODEC.listOf(), List.copyOf(strays));
         output.putBoolean("warned", warned);
+        if (burnedTo != NEVER) {
+            output.putLong("burned_to", burnedTo);
+        }
     }
 
     @Override
@@ -360,5 +378,6 @@ public final class LightTowerBlockEntity extends BlockEntity {
         }
         input.read("strays", BlockPos.CODEC.listOf()).ifPresent(strays::addAll);
         warned = input.getBooleanOr("warned", false);
+        burnedTo = input.getLongOr("burned_to", NEVER);
     }
 }

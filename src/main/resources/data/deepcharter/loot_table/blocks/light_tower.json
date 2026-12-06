@@ -5,23 +5,18 @@
     {
       "rolls": 1,
       "condition": {
-        "type": "minecraft:all_of",
-        "terms": [
-          {
-            "type": "minecraft:survives_explosion"
-          },
-          {
-            "type": "minecraft:block_state_property",
-            "block": "deepcharter:light_tower",
-            "properties": {
-              "half": "lower"
-            }
-          }
-        ]
+        "type": "minecraft:survives_explosion"
       },
       "entries": [
         {
           "type": "minecraft:item",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "deepcharter:light_tower",
+            "state": {
+              "half": "lower"
+            }
+          },
           "name": "deepcharter:light_tower"
         }
       ]
