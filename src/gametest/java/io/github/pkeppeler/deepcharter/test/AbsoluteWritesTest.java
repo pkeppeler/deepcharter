@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import it.unimi.dsi.fastutil.shorts.ShortList;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -26,14 +27,16 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for #1970's guard ({@link AbsoluteWrites}). The hook runs on every test, and the guard fails a test
  * through its info; a block set straight on the level outside the structure and left is named, and put back it is not;
  * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each exclusion (the test's own structure, a column it
- * claims, a level the tests do not share, a terminal's look, a chunk finishing its generation) has a case it keeps quiet and one just past it that is
- * still named. Every case puts the world back as it found it, so the test itself passes.
+ * claims, a level the tests do not share, a terminal's look, a chunk finishing its generation) has a case it keeps
+ * quiet and one just past it that is still named. Every case puts the world back as it found it, so the test itself
+ * passes.
  */
 public class AbsoluteWritesTest {
     /** The columns this class claims in {@code TestSiteTable}: one claimed, and the one east of it, unclaimed. */
@@ -179,7 +182,9 @@ public class AbsoluteWritesTest {
                             .getChunkNow(
                                     SectionPos.blockToSectionCoord(source.getX()),
                                     SectionPos.blockToSectionCoord(source.getZ()));
-                    expect(helper, chunk != null, "the chunk of %s is not loaded", place(source));
+                    if (chunk == null) {
+                        throw failure(helper, "the chunk of %s is not loaded", place(source));
+                    }
                     expect(
                             helper,
                             level.getBlockState(source).isAir()
@@ -190,7 +195,11 @@ public class AbsoluteWritesTest {
                             level.getBlockState(below));
                     // Straight into the chunk, as worldgen writes: no Level.setBlock, so the guard does not see it.
                     chunk.setBlockState(source, Blocks.LAVA.defaultBlockState(), 0);
-                    chunk.markPosForPostProcessing(source);
+                    // A full chunk's markPosForPostProcessing only logs a warning; the packed list is what a
+                    // chunk saved mid-generation brings back.
+                    chunk.addPackedPostProcess(
+                            ShortList.of(ProtoChunk.packOffsetCoordinates(source)),
+                            chunk.getSectionIndex(source.getY()));
                     chunk.postProcessGeneration(level);
                     boolean flowed = level.getFluidState(below).is(FluidTags.LAVA);
                     Optional<String> generated = AbsoluteWrites.leaks(info);

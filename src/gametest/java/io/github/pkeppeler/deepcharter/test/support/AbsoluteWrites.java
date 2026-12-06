@@ -34,12 +34,12 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code GameTestInfoMixin} marks which test is ticking, and {@code LevelSetBlockMixin} hands each of its writes
  * here. The first write to a block outside the test's own structure records what the world had there, unless the block
  * is in a column claimed in {@link TestSites} by a test class on the stack, in any layer, which is that test's own, or
- * in a level the tests do not share ({@link TestSites#isShared}). A write into another test's structure is recorded:
- * it is the damage this guard is for. When the test has succeeded and its code has unwound ({@link #afterTick}), after
- * its {@link TestCleanups}, each recorded block must hold what it held before, or the test fails ({@link #judge}),
- * naming the blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes
- * later in its own tick (a fluid flowing on, a random tick) is not the test's write and is not seen, and neither is what
- * a chunk writes as it finishes its generation ({@link #generating}), though the test's tick loaded it.
+ * in a level the tests do not share ({@link TestSites#isShared}). A write into another test's structure is recorded: it
+ * is the damage this guard is for. When the test has succeeded and its code has unwound ({@link #afterTick}), after its
+ * {@link TestCleanups}, each recorded block must hold what it held before, or the test fails ({@link #judge}), naming
+ * the blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes later in
+ * its own tick (a fluid flowing on, a random tick) is not the test's write and is not seen, and neither is what a chunk
+ * writes as it finishes its generation ({@link #generating}), though the test's tick loaded it.
  *
  * <p>Server thread only. {@code AbsoluteWritesTest} covers each exclusion and the hook.
  */
