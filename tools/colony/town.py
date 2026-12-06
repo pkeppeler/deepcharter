@@ -25,8 +25,6 @@ CLEAR_HEIGHT = 36
 
 CONDUIT = (-5, -15, -3, -13)
 CONDUIT_TOP = 10
-# Where the processor's pipe goes into the ground beside the Conduit's casing, on its south side (terminals, streets).
-CONDUIT_PIPE_DOWN = ((CONDUIT[0] + CONDUIT[2]) // 2, CONDUIT[3] + 2)
 # The colony's terminals: each stands on the ground at Y 1 and is two blocks high (its monitor is the upper half, at Y 2), and
 # faces the way its screen looks. The fuel pump, the ore processor and the repair station wrap the service apron (APRON), so a
 # pod parked there refuels, sells and is repaired without moving (#1435, the user's U-bay of 2026-11-26): the pump on its west
@@ -46,6 +44,15 @@ TERMINALS = {
 # terminals' reach of all three, its middle within their parking radius. It is #1435's U-bay turned a quarter, every distance kept.
 APRON = (-24, -13, -21, -9)
 APRON_PARK = (-22.0, -11.0)
+# The ore processor's brass pipe to the Conduit (#1938), the cells of its corners in order from the casing to the processor: out of
+# the casing's south face, up in front of the headframe's open south face, west at PIPE_RUN_Y over the square's edge and across the
+# west street, north past the apron's east side and west behind the processor, and down into the processor's monitor. Overhead, so
+# a pod on the west street passes under it with a block to spare over a 4-high bay, and it crosses no door, bay or the road.
+# PIPE_POSTS are the columns its steel posts stand in (none on the west street's paving, which it spans).
+PIPE_RUN_Y = 6
+PIPE_RUN = [(-4, 2, -12), (-4, 2, -10), (-4, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -15),
+            (-23, PIPE_RUN_Y, -15), (-23, 2, -15)]
+PIPE_POSTS = [(-10, -10), (-16, -10), (-19, -10), (-19, -15)]
 # The road out of town (#1908): a street from the west street to the pad's west edge (WEST_ROAD, low X, low Z, high X, high Z),
 # then ROADS past the edge, which ColonyBuilder lays on the graded ground after the build: full paving for `full` blocks past the
 # edge, then a fade (cracked and missing plates to `cracked`, scattered plates to `scattered`, a stray plate to `length`), a
@@ -142,25 +149,58 @@ def hands() -> Piece:
     return p
 
 
-def terminals() -> Piece:
-    """The Conduit's end of the processor's pipe: brass, out of the casing's south face and down to the ground, where it goes in
-    (the ground block it goes in by is the streets', CONDUIT_PIPE_DOWN). Its other end rises behind the ore processor (apron);
-    the run between them lies under the pad, not built. A piece of its own, of pipe alone above the ground: StaleClientLightCases
-    wipes the piece nearest the square, and wiping an opaque block or the ground row would meet #1890."""
-    p = Piece("terminals")
-    x, z = CONDUIT_PIPE_DOWN
-    p.set(x, 2, z - 1, state("pipe_brass", axis="z"))
-    p.set(x, 2, z, state("pipe_brass", axis="z"))
-    p.set(x, 1, z, state("pipe_brass", axis="y"))
+DIRECTIONS = {(1, 0, 0): "east", (-1, 0, 0): "west", (0, 1, 0): "up", (0, -1, 0): "down", (0, 0, 1): "south", (0, 0, -1): "north"}
+AXIS_OF = {"east": "x", "west": "x", "up": "y", "down": "y", "south": "z", "north": "z"}
+
+
+def pipe_cells(corners: list[tuple[int, int, int]]) -> list[tuple[int, int, int]]:
+    """Every cell of a run of pipe through its corners in order, each straight leg along one axis."""
+    cells = [corners[0]]
+    for (x0, y0, z0), (x1, y1, z1) in zip(corners, corners[1:]):
+        if sum(a != b for a, b in ((x0, x1), (y0, y1), (z0, z1))) != 1:
+            raise ValueError(f"a pipe leg from {(x0, y0, z0)} to {(x1, y1, z1)} is not along one axis")
+        steps = max(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0))
+        dx, dy, dz = (x1 - x0) // steps, (y1 - y0) // steps, (z1 - z0) // steps
+        cells += [(x0 + dx * i, y0 + dy * i, z0 + dz * i) for i in range(1, steps + 1)]
+    return cells
+
+
+def lay_pipe(p: Piece, corners: list[tuple[int, int, int]], first: str, last: str) -> None:
+    """A run of brass pipe through its corners: a straight pipe where it runs on, a joint with an arm each way where it turns.
+    first and last are the ways its two ends join what they serve (the face of the casing, the back of a terminal)."""
+    cells = pipe_cells(corners)
+    for i, (x, y, z) in enumerate(cells):
+        ways = set()
+        for j, end in ((i - 1, first), (i + 1, last)):
+            if 0 <= j < len(cells):
+                nx, ny, nz = cells[j]
+                ways.add(DIRECTIONS[(nx - x, ny - y, nz - z)])
+            else:
+                ways.add(end)
+        axes = {AXIS_OF[w] for w in ways}
+        if len(axes) == 1:
+            p.set(x, y, z, state("pipe_brass", axis=axes.pop()))
+        else:
+            p.set(x, y, z, state("pipe_brass_joint", **{w: str(w in ways).lower() for w in AXIS_OF}))
+
+
+def pipe_run() -> Piece:
+    """The ore processor's pipe to the Conduit (PIPE_RUN): brass, out of the casing's south face and overhead to the back of the
+    processor's monitor, a joint at each turn, on steel posts on concrete footings (PIPE_POSTS)."""
+    p = Piece("pipe_run")
+    # It joins the casing's south face northward, and the processor from behind, the way the processor faces.
+    lay_pipe(p, PIPE_RUN, "north", TERMINALS["ore_processor"][1])
+    for x, z in PIPE_POSTS:
+        p.set(x, 0, z, state("concrete_footing"))
+        p.fill(x, 1, z, x, PIPE_RUN_Y - 1, z, state("steel_beam", axis="y"))
     return p
 
 
 def apron() -> Piece:
     """The service apron the pump, the processor and the repair station face (APRON): a pad of footing concrete banded with
     hazard paint on its long sides, a brass stop line across its back (its north end), and a hazard-striped bollard at each corner,
-    beside the pump and the repair station, the bay and its three terminals on a footing that runs to the road. Behind the
-    processor, the processor's pipe comes up out of the ground into its monitor's back: the other end of the run under the pad
-    from the Conduit (terminals)."""
+    beside the pump and the repair station, the bay and its three terminals on a footing that runs to the road. The processor's
+    pipe comes down into its monitor's back from overhead (pipe_run)."""
     p = Piece("apron")
     x0, z0, x1, z1 = APRON
     for x in range(x0 - 1, x1 + 2):
@@ -173,12 +213,6 @@ def apron() -> Piece:
     for x in (x0 - 1, x1 + 1):
         for z in (z0, z1):
             p.set(x, 1, z, state("hazard_band"))
-    (px, py, pz), facing = TERMINALS["ore_processor"]
-    step_x, step_z = parts.FACING_DIR[facing]
-    bx, bz = px - step_x, pz - step_z
-    for y in (0, py):
-        p.set(bx, y, bz, state("pipe_brass", axis="y"))
-    p.set(bx, py + 1, bz, state("pipe_brass", axis="x" if step_z == 0 else "z"))
     return p
 
 
@@ -206,8 +240,6 @@ def streets() -> Piece:
     for x in range(10, 18):
         for z in range(-10, -4):
             p.set(x, 0, z, paving)
-    # The ground block the processor's pipe goes in by, beside the Conduit (terminals).
-    p.set(CONDUIT_PIPE_DOWN[0], 0, CONDUIT_PIPE_DOWN[1], state("pipe_brass", axis="y"))
     yard_x0, yard_z0, yard_x1, yard_z1 = DIG_YARD
     for x in range(yard_x0, yard_x1 + 2):
         for z in range(yard_z0 - 1, yard_z1 + 2):
@@ -517,7 +549,7 @@ def build() -> Town:
     doors: list[Door] = []
     built = [
         ("square", square()),
-        ("terminals", terminals()),
+        ("pipe_run", pipe_run()),
         ("apron", apron()),
         ("headframe", headframe(BIN_Y)),
         ("works", works(doors)),

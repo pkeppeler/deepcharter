@@ -464,6 +464,57 @@ class TownTest(unittest.TestCase):
     def owner(self, x: int, y: int, z: int) -> list[str]:
         return [path for path, piece in self.built.pieces if (x, y, z) in piece.blocks]
 
+    def pipe_ends(self, pos: tuple[int, int, int]) -> set[str]:
+        """The ways a brass pipe's cell joins its neighbours: both ways along a straight pipe's axis, a joint's arms; none for
+        any other cell."""
+        name, props = self.cells.get(pos, ("minecraft:air", {}))
+        if name == "deepcharter:pipe_brass":
+            return {way for way, axis in town.AXIS_OF.items() if axis == props["axis"]}
+        if name == "deepcharter:pipe_brass_joint":
+            return {way for way in town.AXIS_OF if props[way] == "true"}
+        return set()
+
+    def test_the_processors_pipe_joins_the_conduits_casing_to_the_processor(self):
+        """#1938: from the casing's south face, every cell of the processor's pipe joins the next and is joined back, and the run
+        ends in the back of the processor's monitor: no stub ends in the ground or the air at either end."""
+        step = {way: delta for delta, way in town.DIRECTIONS.items()}
+        opposite = {way: town.DIRECTIONS[tuple(-v for v in delta)] for delta, way in town.DIRECTIONS.items()}
+        x0, z0, x1, z1 = town.CONDUIT
+        at = ((x0 + x1) // 2, 2, z1 + 1)
+        self.assertIn("north", self.pipe_ends(at), f"no pipe leaves the casing's south face at {at}")
+        came = "north"
+        (px, py, pz), _ = town.TERMINALS["ore_processor"]
+        seen = {at}
+        while True:
+            onward = self.pipe_ends(at) - {came}
+            self.assertEqual(len(onward), 1, f"the pipe at {at} joins {sorted(onward)} onward, not one way")
+            way = onward.pop()
+            dx, dy, dz = step[way]
+            near = (at[0] + dx, at[1] + dy, at[2] + dz)
+            if (near[0], near[2]) == (px, pz) and near[1] in (py, py + 1):
+                break
+            self.assertIn(opposite[way], self.pipe_ends(near), f"the pipe at {at} runs {way} into {near}, which does not join it")
+            self.assertNotIn(near, seen, f"the pipe loops back at {near}")
+            seen.add(near)
+            at, came = near, opposite[way]
+        self.assertEqual(set(town.pipe_cells(town.PIPE_RUN)), seen, "the run's cells are not the ones walked")
+        self.assertFalse(any(y == 0 for _, y, _ in seen), "the pipe runs in the ground")
+
+    def test_a_pod_passes_under_the_pipe_where_it_crosses_the_west_street(self):
+        """#1938: the pipe spans the west street overhead, with no post on its paving and a 4-high bay's room under it."""
+        cells = town.pipe_cells(town.PIPE_RUN)
+        crossing = [(x, y, z) for x, y, z in cells if -15 <= x <= -11 and y == town.PIPE_RUN_Y]
+        self.assertEqual(len(crossing), 5, "the pipe does not cross the west street overhead")
+        for x, _, z in crossing:
+            self.assertEqual(self.cells[(x, 0, z)][0], "deepcharter:concrete_footing", f"{(x, z)} is not the street's paving")
+            for y in range(1, town.PIPE_RUN_Y):
+                self.assertTrue(self.free(x, y, z), f"{(x, y, z)} under the pipe is not open")
+        self.assertGreaterEqual(town.PIPE_RUN_Y - 1, 4, "a 4-high bay does not fit under the pipe")
+        for x, z in town.PIPE_POSTS:
+            self.assertFalse(-15 <= x <= -11, f"a post at {(x, z)} stands on the west street")
+            self.assertFalse(town.WEST_ROAD[0] <= x <= town.WEST_ROAD[2] and town.WEST_ROAD[1] <= z <= town.WEST_ROAD[3],
+                             f"a post at {(x, z)} stands on the road")
+
     def test_no_service_terminal_stands_on_a_street_the_road_or_the_square(self):
         """#1908: the old apron stood its processor in the square, in the walk to the north terminals. Each service terminal now
         stands on the apron's own footing, off every street, the road and the square."""

@@ -17,17 +17,17 @@
         0,
         -36
       ],
-      "blocks": 635,
+      "blocks": 634,
       "displays": 0
     },
     {
-      "structure": "deepcharter:colony/terminals",
+      "structure": "deepcharter:colony/pipe_run",
       "offset": [
-        -4,
-        1,
-        -12
+        -23,
+        0,
+        -15
       ],
-      "blocks": 3,
+      "blocks": 59,
       "displays": 0
     },
     {
@@ -35,9 +35,9 @@
       "offset": [
         -25,
         0,
-        -15
+        -14
       ],
-      "blocks": 43,
+      "blocks": 40,
       "displays": 0
     },
     {
