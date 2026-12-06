@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.CueLines.keyOf;
+import static io.github.pkeppeler.deepcharter.test.support.CueLines.names;
+import static io.github.pkeppeler.deepcharter.test.support.CueLines.told;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
@@ -11,14 +14,11 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -78,32 +78,6 @@ public class InReachCueTest {
     private static void move(PodEntity pod, MockPlayer pilot, Vec3 offset) {
         pod.setPos(pod.position().add(offset));
         pod.positionRider(pilot.player());
-    }
-
-    private static String keyOf(Component line) {
-        return line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
-    }
-
-    private static long told(List<Component> lines, String key) {
-        return lines.stream().filter(line -> keyOf(line).equals(key)).count();
-    }
-
-    /** The short-name keys in each list argument of a cue line, in order. A list of one name is that name. */
-    private static List<List<String>> names(Component line) {
-        return Arrays.stream(((TranslatableContents) line.getContents()).getArgs())
-                .map(arg -> {
-                    if (!(arg instanceof Component list)) {
-                        return List.<String>of();
-                    }
-                    if (!keyOf(list).isEmpty()) {
-                        return List.of(keyOf(list));
-                    }
-                    return list.getSiblings().stream()
-                            .map(InReachCueTest::keyOf)
-                            .filter(key -> !key.isEmpty())
-                            .toList();
-                })
-                .toList();
     }
 
     private static void expectCues(GameTestHelper helper, MockPlayer pilot, long cues, String when) {

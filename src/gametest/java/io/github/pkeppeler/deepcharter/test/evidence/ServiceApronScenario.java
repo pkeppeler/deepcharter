@@ -33,8 +33,8 @@ import net.minecraft.world.phys.Vec3;
  * its nose on the brass stop line between the fuel pump, the ore processor and the repair station, holds there, and
  * backs out to the street. The stills from the mouth and at the stop show the bay's hazard-striped bollards and the
  * action bar's in-reach cue the moment the Mole comes to rest (#1880): short of the processor at the mouth, all three
- * at the stop. Driven with the pilot's keys and the chase
- * camera, in the design tour's world. ServiceApronTest asserts the same drive.
+ * at the stop. Driven with the pilot's keys and the chase camera, in the design tour's world. ServiceApronTest asserts
+ * the same drive.
  */
 public class ServiceApronScenario extends EvidenceScenario {
     private static final float NORTH = 180f;

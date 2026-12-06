@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.CueLines.keyOf;
+import static io.github.pkeppeler.deepcharter.test.support.CueLines.names;
+import static io.github.pkeppeler.deepcharter.test.support.CueLines.told;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
@@ -29,7 +32,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -38,7 +40,6 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -316,32 +317,6 @@ public class ServiceApronTest {
                 pilot.actionBarMessages(),
                 pilot.soundsHeard());
         return true;
-    }
-
-    /** The short-name keys in each list argument of a cue line, in order. A list of one name is that name. */
-    private static List<List<String>> names(Component line) {
-        return Arrays.stream(((TranslatableContents) line.getContents()).getArgs())
-                .map(arg -> {
-                    if (!(arg instanceof Component list)) {
-                        return List.<String>of();
-                    }
-                    if (!keyOf(list).isEmpty()) {
-                        return List.of(keyOf(list));
-                    }
-                    return list.getSiblings().stream()
-                            .map(ServiceApronTest::keyOf)
-                            .filter(key -> !key.isEmpty())
-                            .toList();
-                })
-                .toList();
-    }
-
-    private static String keyOf(Component line) {
-        return line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
-    }
-
-    private static long told(List<Component> lines, String key) {
-        return lines.stream().filter(line -> keyOf(line).equals(key)).count();
     }
 
     private static List<Opened> openedBy(MockPlayer pilot) {

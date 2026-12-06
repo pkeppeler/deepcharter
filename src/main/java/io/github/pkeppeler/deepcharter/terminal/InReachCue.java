@@ -118,7 +118,7 @@ public final class InReachCue {
         if (seated.still == 0) {
             seated.done = false;
         }
-        if (!seated.cued.equals(Named.NONE) && now.distanceToSqr(seated.cuedAt) > RECUE_DISTANCE * RECUE_DISTANCE) {
+        if (now.distanceToSqr(seated.cuedAt) > RECUE_DISTANCE * RECUE_DISTANCE) {
             seated.cued = Named.NONE;
         }
         if (seated.done || seated.still < REST_TICKS || (seated.still - REST_TICKS) % LOOK_AGAIN_TICKS != 0) {
@@ -128,7 +128,7 @@ public final class InReachCue {
         if (inReach.isEmpty()) {
             return;
         }
-        List<BlockPos> closer = closer(player, pod, inReach);
+        List<BlockPos> closer = closer(player, pod);
         Named found = new Named(Set.copyOf(inReach), Set.copyOf(closer));
         seated.done = true;
         if (found.equals(seated.cued)) {
@@ -144,11 +144,10 @@ public final class InReachCue {
      * hull, out of reach, and in sight. A terminal in reach but behind a wall is not one: driving closer would never
      * open it.
      */
-    private static List<BlockPos> closer(ServerPlayer player, PodEntity pod, List<BlockPos> inReach) {
+    private static List<BlockPos> closer(ServerPlayer player, PodEntity pod) {
         double near = TerminalTuning.DEFAULT.maxDistance() * NEAR_REACHES;
         AABB box = pod.getBoundingBox();
         return SeatedTerminals.terminalsIn(player.level(), box.inflate(near)).stream()
-                .filter(pos -> !inReach.contains(pos))
                 .filter(pos -> box.distanceToSqr(Vec3.atCenterOf(pos)) <= near * near)
                 .filter(pos -> !Terminals.inReach(player, pos))
                 .filter(pos -> SeatedTerminals.inSight(player, pos))
