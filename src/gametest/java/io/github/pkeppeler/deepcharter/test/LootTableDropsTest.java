@@ -425,9 +425,9 @@ public class LootTableDropsTest {
             "deepcharter:hull_nanobots");
 
     /**
-     * #1678: the locker also holds the Prospector's hold's best, worth the dive to layer 2's floor: one
-     * Cicatrium (the restore's money), one high-tier consumable, and a part unit in 35% of lockers, which with the deep crate's 8% makes one
-     * in about 0.40.
+     * #1678: the locker also holds the Prospector's hold's best, worth the dive to layer 2's floor: one Cicatrium (the
+     * restore's money), one high-tier consumable, and a part unit in 35% of lockers, which with the deep crate's 8%
+     * makes one in about 0.40.
      */
     @GameTest(maxTicks = 400)
     public void aWreckLockerHoldsTheHoldsBest(GameTestHelper helper) {
@@ -605,8 +605,8 @@ public class LootTableDropsTest {
     private static final String TIER_2_UNIT = "parts/tier_2_unit";
 
     /**
-     * #1678: the shared tier 2 part table gives one part unit on every seed, of tier 2 and named so, and each of the six
-     * tracks between them.
+     * #1678: the shared tier 2 part table gives one part unit on every seed, of tier 2 and named so, and each of the
+     * six tracks between them.
      */
     @GameTest
     public void theTier2PartTableGivesOneTier2UnitOfEachTrack(GameTestHelper helper) {
