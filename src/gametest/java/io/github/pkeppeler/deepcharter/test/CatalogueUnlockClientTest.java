@@ -138,9 +138,15 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
         return null;
     }
 
+    /** Moves the cursor just off the console, so no cell is hovered and no name strip is drawn. */
+    private static void park(ClientGameTestContext context, RecipeConsoleScreen console) {
+        Rect casing = CatalogueScene.centredConsole(context, console).casing();
+        ClientCursor.moveTo(context, casing.x() - 2, casing.y() - 2);
+    }
+
     /** The console is titled with {@code item}: the click looked it up. */
     private static void requireLookup(ClientGameTestContext context, RecipeConsoleScreen console, Item item) {
-        ClientCursor.moveTo(context, 1, 1);
+        park(context, console);
         String name = context.computeOnClient(
                 client -> new ItemStack(item).getHoverName().getString().toUpperCase(Locale.ROOT));
         List<String> drawn = context.computeOnClient(client ->
@@ -155,7 +161,7 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
     private static void requireSays(
             ClientGameTestContext context, RecipeConsoleScreen console, String line, String why) {
         CatalogueLayout.Console layout = CatalogueScene.centredConsole(context, console);
-        ClientCursor.moveTo(context, 1, 1);
+        park(context, console);
         List<DrawnText.Drawn> drawn = context.computeOnClient(client -> DrawnText.atCursor(console));
         String joined =
                 String.join(" ", drawn.stream().map(DrawnText.Drawn::text).toList());
