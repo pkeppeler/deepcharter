@@ -560,6 +560,63 @@ public class ColonyTest {
         });
     }
 
+    /**
+     * #1938: a build that stopped half way under the layout of two pipe stubs finishes with the overhead run. The
+     * rebuild clears the pad and places every piece of the current layout, so the old stubs, out of the casing into the
+     * ground and out of the ground behind the processor, are gone, and the run leaves the casing and enters the
+     * processor.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aBuildThatStoppedHalfWayUnderTheOldPipeStubsFinishesWithTheRun(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        ServerLevel overworld = server.overworld();
+        ColonySite.Placed before = placed(helper);
+        BlockPos conduit = TestColony.anchor(before, ColonyAnchor.CONDUIT);
+        BlockPos processor = TestColony.anchor(before, ColonyAnchor.ORE_PROCESSOR);
+        // Main's stubs before #1938: two blocks south of the casing and down into the ground; up out of the ground
+        // behind the processor.
+        List<BlockPos> stubs = List.of(
+                conduit.offset(0, 1, 2),
+                conduit.offset(0, 1, 3),
+                conduit.offset(0, 0, 3),
+                conduit.offset(0, -1, 3),
+                processor.offset(0, -1, -1),
+                processor.offset(0, 0, -1));
+        whenThePadTicks(helper, before, () -> {
+            for (BlockPos stub : stubs) {
+                overworld.setBlockAndUpdate(stub, ColonyKit.PIPE_BRASS.defaultBlockState());
+            }
+            var spawn = server.getRespawnData();
+            WorldData.with(server, ColonySite.TYPE, unfinishedCopy(server), () -> {
+                try {
+                    if (!ColonyBuilder.buildIfNeeded(server)) {
+                        throw failure(helper, "an unfinished colony should be built again");
+                    }
+                    for (BlockPos stub : stubs) {
+                        if (overworld.getBlockState(stub).is(ColonyKit.PIPE_BRASS)) {
+                            throw failure(helper, "an old pipe stub is left at %s", stub.toShortString());
+                        }
+                    }
+                    BlockPos casingEnd = conduit.offset(-1, 1, 2);
+                    BlockPos processorEnd = processor.offset(0, 1, -1);
+                    if (!overworld.getBlockState(casingEnd).is(ColonyKit.PIPE_BRASS)
+                            || !overworld.getBlockState(processorEnd).is(ColonyKit.PIPE_BRASS_JOINT)) {
+                        throw failure(
+                                helper,
+                                "the run does not leave the casing at %s and enter the processor at %s: %s, %s",
+                                casingEnd.toShortString(),
+                                processorEnd.toShortString(),
+                                overworld.getBlockState(casingEnd),
+                                overworld.getBlockState(processorEnd));
+                    }
+                } finally {
+                    server.setRespawnData(
+                            LevelData.RespawnData.of(spawn.dimension(), spawn.pos(), spawn.yaw(), spawn.pitch()));
+                }
+            });
+        });
+    }
+
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aBuildThatStoppedHalfWayKeepsTheHangarConsoleItsRepairAndItsDerelict(GameTestHelper helper) {
         MinecraftServer server = server(helper);
