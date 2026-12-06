@@ -4,11 +4,13 @@ import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 
 /**
  * What the server last said unlocks each recipe ({@link RecipeUnlocksPayload}), so the recipe console can say what
- * would show a recipe it does not know (#1955). Read and written on the client thread.
+ * would show a recipe it does not know (#1955), and where an item no recipe makes is found (#1984). Read and written on
+ * the client thread.
  */
 public final class RecipeUnlocks {
     /** Why the console shows no recipe of an item. */
@@ -19,34 +21,34 @@ public final class RecipeUnlocks {
         /** A recipe makes it, and only carrying the item itself teaches that recipe. */
         record CarryItself() implements Unlock {}
 
-        /** No recipe makes it. */
-        record NotCrafted() implements Unlock {}
+        /** No recipe makes it; it is found at {@code places}, which is empty when the server named none. */
+        record NotCrafted(List<Component> places) implements Unlock {}
 
         /** The server has not said. */
         record Unsaid() implements Unlock {}
     }
 
-    private static Map<Item, List<Item>> unlockers = Map.of();
+    private static RecipeUnlocksPayload sent = new RecipeUnlocksPayload(Map.of(), Map.of());
     /** Moves on with each {@link #set} and {@link #forget}, so a cached answer knows it is stale. */
     private static int version;
 
     private RecipeUnlocks() {}
 
     /** Takes what the server sent. */
-    public static void set(Map<Item, List<Item>> sent) {
-        unlockers = Map.copyOf(sent);
+    public static void set(RecipeUnlocksPayload payload) {
+        sent = payload;
         version++;
     }
 
     /** Forgets it, as the client leaves a world. */
     public static void forget() {
-        set(Map.of());
+        set(new RecipeUnlocksPayload(Map.of(), Map.of()));
     }
 
     /** What the server last sent. */
-    // test-seam: the client test puts the server's map back after a made-up one
-    public static Map<Item, List<Item>> sent() {
-        return unlockers;
+    // test-seam: the client test puts the server's payload back after a made-up one
+    public static RecipeUnlocksPayload sent() {
+        return sent;
     }
 
     static int version() {
@@ -58,12 +60,13 @@ public final class RecipeUnlocks {
      * furthest: one whose own recipe is known, then one no recipe makes, then the server's first.
      */
     public static Unlock of(Item item, PartsCatalogue catalogue) {
+        Map<Item, List<Item>> unlockers = sent.unlockers();
         if (unlockers.isEmpty()) {
             return new Unlock.Unsaid();
         }
         List<Item> candidates = unlockers.get(item);
         if (candidates == null) {
-            return new Unlock.NotCrafted();
+            return new Unlock.NotCrafted(sent.sources().getOrDefault(item, List.of()));
         }
         return candidates.stream()
                 .min(Comparator.comparingInt(each -> rank(each, catalogue)))
@@ -76,6 +79,6 @@ public final class RecipeUnlocks {
         if (!catalogue.recipesFor(item).isEmpty()) {
             return 0;
         }
-        return unlockers.containsKey(item) ? 2 : 1;
+        return sent.unlockers().containsKey(item) ? 2 : 1;
     }
 }

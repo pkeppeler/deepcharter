@@ -321,6 +321,19 @@ public final class CatalogueScene {
                 .toUpperCase(Locale.ROOT);
     }
 
+    /**
+     * The catalogue's line under NOT CRAFTED naming where an item is found (#1984), as the console says it: the first
+     * two places, and that there are more.
+     */
+    public static String fromLine(List<Component> places) {
+        Component line = switch (places.size()) {
+            case 1 -> Component.translatable("deepcharter.catalogue.from.one", places.getFirst());
+            case 2 -> Component.translatable("deepcharter.catalogue.from.two", places.get(0), places.get(1));
+            default -> Component.translatable("deepcharter.catalogue.from.more", places.get(0), places.get(1));
+        };
+        return line.getString().toUpperCase(Locale.ROOT);
+    }
+
     /** Moves the cursor onto the centre of {@code cell}. */
     public static void hover(ClientGameTestContext context, Rect cell) {
         ClientCursor.moveTo(context, cell.x() + cell.width() / 2.0, cell.y() + cell.height() / 2.0);

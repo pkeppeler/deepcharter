@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.ui;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The parts of the HUD that a popup must never cover. Each HUD part registers a {@link Source} from its own init, next to the code
@@ -48,9 +49,19 @@ public final class HudKeepClear {
 
     /** Everything a popup must keep clear of on a GUI {@code guiWidth} x {@code guiHeight}, as the HUD draws it now. Client thread. */
     public static List<Rect> rects(Minecraft client, int guiWidth, int guiHeight) {
+        return rectsExcept(null, client, guiWidth, guiHeight);
+    }
+
+    /**
+     * As {@link #rects}, without {@code skip}'s: for a part that steps aside from the rest of the HUD, which must not
+     * ask its own source (and so itself) where it is.
+     */
+    public static List<Rect> rectsExcept(@Nullable Source skip, Minecraft client, int guiWidth, int guiHeight) {
         List<Rect> rects = new ArrayList<>();
         for (Source source : SOURCES) {
-            source.add(client, guiWidth, guiHeight, rects);
+            if (source != skip) {
+                source.add(client, guiWidth, guiHeight, rects);
+            }
         }
         return rects;
     }

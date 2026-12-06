@@ -93,7 +93,7 @@ Settled 2026-10-07. Canon and context: [LORE.md](../LORE.md); the handbook's rul
 
 ### 7. Staying Safe on the Claim (layer 1's hazards)
 
-> The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, and hard landings. Your hull takes the damage, so repair it at the colony. When it runs low, a falling whoop sounds at any depth, faster as it empties. Accidents happen! The Continuity Plan returns you to work at no cost to you.
+> The Claim is the friendliest ground we have, but it isn't harmless. Watch for undiggable rock, lava you can see, gas pockets you can't, hard landings and your colleagues. Two of your charter's pods that meet faster than a safe landing both lose hull. In a shared bore, go down one side and up the other. Your hull takes the damage, so repair it at the colony. When it runs low, a falling whoop sounds at any depth, faster as it empties. Accidents happen! The Continuity Plan returns you to work at no cost to you.
 >
 > *Directives (draft):* Repair your hull at the colony. · Reach the Deep Claim.
 >

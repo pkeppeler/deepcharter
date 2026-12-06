@@ -112,7 +112,11 @@ final class ScannerMap {
     /** Draws the known cells of {@code slice}, {@code cell} GUI pixels each, the top left of the area at ({@code left}, {@code top}). Air is left as it is. */
     void draw(GuiGraphicsExtractor graphics, ScanSlice slice, ScannerLook look, int cell, int left, int top) {
         ScanArea area = slice.area();
-        int pixels = cell * Minecraft.getInstance().getWindow().getGuiScale();
+        int guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        // Past full size (#1948) the picture stays at full size and the blit scales it up by a whole factor, nearest
+        // neighbour: a texture has no more pixels to show, and a picture built at 4 times full size would be 16 times
+        // as large.
+        int pixels = Math.min(cell, ScannerViewScreen.fullZoom(guiScale)) * guiScale;
         BlockStateModelSet models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
         // A rescan of unchanged rock reads the same: the picture is not rebuilt for it (#1507).
         ScanSlice shown = builtFrom;

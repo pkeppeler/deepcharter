@@ -27,7 +27,7 @@ public final class HandbookClientRegistry {
         ClientPlayNetworking.registerGlobalReceiver(
                 PencilSyncPayload.TYPE, (payload, context) -> ClientPencil.set(payload.completed()));
         ClientPlayNetworking.registerGlobalReceiver(
-                RecipeUnlocksPayload.TYPE, (payload, context) -> RecipeUnlocks.set(payload.unlockers()));
+                RecipeUnlocksPayload.TYPE, (payload, context) -> RecipeUnlocks.set(payload));
         ClientPlayNetworking.registerGlobalReceiver(
                 OpenNotePayload.TYPE,
                 (payload, context) -> HandbookScreen.openNoteFromWorld(context.client(), payload.note()));
