@@ -133,8 +133,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1942: the surface's wind, a biome loop vanilla files under Ambient/Environment, reports the Weather slider instead, so turning
-     * Weather down quiets it; a layer's drone, another biome loop, stays on Ambient/Environment.
+     * #1942: the surface's wind, a biome loop vanilla files under Ambient/Environment, reports the Weather slider
+     * instead, so turning Weather down quiets it; a layer's drone, another biome loop, stays on Ambient/Environment.
      */
     private static void windOnWeather(ClientGameTestContext context) {
         context.runOnClient(client -> {
@@ -242,9 +242,10 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #1946: another player's pod engine is a sound in the world, heard only near it. The real client stands on foot beside the mock's
-     * pod, so every pod loop it starts is another's: each must be placed at the pod, fade linearly to silence within {@link #POD_RANGE}
-     * blocks, and play a mono file, because OpenAL fades mono sources only and a stereo loop plays at full volume at any distance.
+     * #1946: another player's pod engine is a sound in the world, heard only near it. The real client stands on foot
+     * beside the mock's pod, so every pod loop it starts is another's: each must be placed at the pod, fade linearly to
+     * silence within {@link #POD_RANGE} blocks, and play a mono file, because OpenAL fades mono sources only and a
+     * stereo loop plays at full volume at any distance.
      */
     private static void heardOnlyNear(ClientGameTestContext context, Heard heard) {
         context.runOnClient(client -> {
@@ -331,8 +332,8 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The vanilla sound engine drops its loops on a level change without stopping them, so only the pod loops' own reset clears
-     * them: a pod that stayed behind must be heard again when the player comes back to its level.
+     * The vanilla sound engine drops its loops on a level change without stopping them, so only the pod loops' own
+     * reset clears them: a pod that stayed behind must be heard again when the player comes back to its level.
      */
     private static void levelRoundTrip(ClientGameTestContext context, Heard heard, TwoPlayerServer two, int podId) {
         await(

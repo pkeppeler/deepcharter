@@ -13,13 +13,13 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The biome ambient loops, two changes. The layer's drone ducks under the Retained's dread bed (#1450, ADR 0109). Target: the tail of
- * {@code BiomeAmbientSoundsHandler.LoopSoundInstance.tick()}, which sets the loop's volume afresh from its own fade each tick, so the
- * duck multiplies in once and never compounds.
+ * The biome ambient loops, two changes. The layer's drone ducks under the Retained's dread bed (#1450, ADR 0109).
+ * Target: the tail of {@code BiomeAmbientSoundsHandler.LoopSoundInstance.tick()}, which sets the loop's volume afresh
+ * from its own fade each tick, so the duck multiplies in once and never compounds.
  *
- * <p>And the surface's wind plays on the Weather slider, not Ambient/Environment (#1942): players turn Weather down to quiet it. It
- * stays the biome loop, so it keeps vanilla's fade between biomes; only the slider it reports changes. The sound engine reads the
- * source through {@code getSource()} each time, when it files the sound and for its volume.
+ * <p>And the surface's wind plays on the Weather slider, not Ambient/Environment (#1942): players turn Weather down to
+ * quiet it. It stays the biome loop, so it keeps vanilla's fade between biomes; only the slider it reports changes. The
+ * sound engine reads the source through {@code getSource()} each time, when it files the sound and for its volume.
  */
 @Mixin(BiomeAmbientSoundsHandler.LoopSoundInstance.class)
 public abstract class BiomeLoopDuckMixin extends AbstractTickableSoundInstance {

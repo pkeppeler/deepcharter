@@ -35,13 +35,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Server GameTests for #1946: every Deep Charter sound is listed with how far it is heard, and a pod or colony sound reaches no one
- * 100 blocks away.
+ * Server GameTests for #1946: every Deep Charter sound is listed with how far it is heard, and a pod or colony sound
+ * reaches no one 100 blocks away.
  *
- * <p>A sound heard at a place carries {@code attenuation_distance} (16 by default) times its volume when over 1, and the server sends
- * it to the players within 16 times its volume. Neither holds for a stereo file: OpenAL pans and fades mono sources only, so a stereo
- * sound plays at full volume wherever its client starts it. The pods' engine loops shipped stereo and every client in tracking range
- * heard them as if seated (#1946); so every file of ours that a sound heard at a place plays must be mono.
+ * <p>A sound heard at a place carries {@code attenuation_distance} (16 by default) times its volume when over 1, and
+ * the server sends it to the players within 16 times its volume. Neither holds for a stereo file: OpenAL pans and fades
+ * mono sources only, so a stereo sound plays at full volume wherever its client starts it. The pods' engine loops
+ * shipped stereo and every client in tracking range heard them as if seated (#1946); so every file of ours that a sound
+ * heard at a place plays must be mono.
  */
 public class SoundRangeTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(SoundRangeTest.class);
@@ -64,8 +65,8 @@ public class SoundRangeTest {
     }
 
     /**
-     * One sound's entry: how it is heard, the greatest volume any call plays it at, whether the server sends it (so its send range
-     * also bounds it) and, for a sound heard by one player, who and when.
+     * One sound's entry: how it is heard, the greatest volume any call plays it at, whether the server sends it (so its
+     * send range also bounds it) and, for a sound heard by one player, who and when.
      */
     private record How(Heard heard, float volume, boolean sent, String who) {
         static How sent(float volume) {
