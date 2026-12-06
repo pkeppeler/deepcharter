@@ -34,7 +34,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Client GameTest for the block readout (#859): the real crosshair hit puts the block's name, and for a terminal its hint, on the HUD; air, a
  * hidden HUD and an open screen read nothing. What the words are is {@code BlockReadoutsTest}'s; this checks the hit, the fade and the gates on the
- * real client. It reads the HUD's state, not its pixels. Its box and the account line's never overlap on any GUI (#1871).
+ * real client. It reads the HUD's state, not its pixels.
+ * Its box and the account line's never overlap on any GUI (#1871).
  */
 public class BlockReadoutClientTest implements FabricClientGameTest {
     /**
