@@ -121,6 +121,7 @@ NoVanillaAdvancementsTest 1
 NotesTest 4
 ObtainableItemsTest 1
 OddChassisTest 18
+OpenedLavaFlowsTest 3
 OreCargoTest 9
 OreHostTest 5
 OrePlacementTest 16

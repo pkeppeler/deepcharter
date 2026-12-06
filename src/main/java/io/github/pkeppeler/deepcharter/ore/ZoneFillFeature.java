@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -166,6 +168,9 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                             }
                         }
                         chunk.setBlockState(pos.set(firstX + x, y, firstZ + z), state, Block.UPDATE_CLIENTS);
+                        if (ore < 0 && opens(chunk, state, pos, x, z)) {
+                            chunk.markPosForPostProcessing(pos);
+                        }
                         placed = true;
                     }
                 }
@@ -173,6 +178,37 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
         }
         return placed;
     }
+
+    /**
+     * True when {@code state}, just placed at {@code pos} (column {@code x, z} of the chunk), is a fluid that can flow:
+     * a cell below it or beside it would take the fluid, or it stands on the chunk's edge, where that cell is in a
+     * neighbour this chunk does not read. Such a fluid is marked for post-processing, which ticks it when the chunk
+     * becomes full, as vanilla's noise fill does for the fluids of its aquifers. A fluid written into a chunk being
+     * generated gets no tick of its own, and only a neighbour's update gives it one later: lava the fill left facing a
+     * cave hung on the wall as a still source until something beside it changed (#1966). A fluid sealed in rock is not
+     * marked: it has nowhere to go, and the drill or a hand break that opens it updates it.
+     */
+    private static boolean opens(ChunkAccess chunk, BlockState state, BlockPos pos, int x, int z) {
+        FluidState fluid = state.getFluidState();
+        if (fluid.isEmpty()) {
+            return false;
+        }
+        if (x == 0 || x == 15 || z == 0 || z == 15) {
+            return true;
+        }
+        for (Direction side : FLOW_SIDES) {
+            BlockPos next = pos.relative(side);
+            if (next.getY() >= chunk.getMinY() && chunk.getBlockState(next).canBeReplaced(fluid.getType())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The cells a fluid can flow into: below and the four sides, never up. */
+    private static final Direction[] FLOW_SIDES = {
+        Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
+    };
 
     /** The running totals of the entries' chances, so that a roll finds its entry the way a sum over the list would. */
     private static double[] floors(List<? extends Entry<?>> entries) {
