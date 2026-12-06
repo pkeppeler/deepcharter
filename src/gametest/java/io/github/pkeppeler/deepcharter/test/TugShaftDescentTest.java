@@ -19,6 +19,8 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +31,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
@@ -43,8 +46,11 @@ import org.jspecify.annotations.Nullable;
  * wall, and was lost to one hard landing. Each case drives a pod down a vertical bore of a Mole's footprint (two blocks
  * square, so a tug has slack on every side) and checks, at the end of every tick, that the pod's box overlaps no block
  * of the bore and that it never sinks faster than {@link HardLanding#freeFallSpeed} gives for the height it has fallen
- * since it was last at rest, and at each landing that the hull it lost is no more than that speed costs. Two cases lose
- * a crewed tug the way the friends' two tugs were lost and read the wreck line the server logs.
+ * since it was last at rest, and at each landing that the hull it lost is no more than that speed costs. Each tick it
+ * also checks that no rider has its eyes in the rock (vanilla's {@code isInWall}, which suffocates it): the host
+ * suffocated in the tug, frozen in the wall, with the tug's own box clear of it. Two cases lose a crewed tug the way
+ * the friends' two tugs were lost and read the wreck line the server logs. A sweep presses every seat of every pod
+ * against each wall and corner of a bore cut to fit it.
  */
 public class TugShaftDescentTest {
     /** The first column of the first bore; each case has its own bore, {@link #STEP} blocks east of the one before. */
@@ -99,8 +105,27 @@ public class TugShaftDescentTest {
     /** Ticks each sideways push lasts before the pod turns to the next wall. */
     private static final int PUSH_TICKS = 16;
 
-    /** The ways each push faces: the four walls, then the four corners; a value of NaN steers with A or D instead. */
-    private static final float[] PUSH_YAWS = {0f, 90f, 180f, 270f, 45f, 135f, 225f, 315f, Float.NaN, Float.NaN};
+    /**
+     * The pushes of a drift, {@link #PUSH_TICKS} each, in turn: W into each wall and corner; W with A, then with D;
+     * S, backing the tail into each wall; then a bare A and a bare D, turning in place against the wall.
+     */
+    private static final List<Push> PUSHES = List.of(
+            Push.ahead(0f),
+            Push.ahead(90f),
+            Push.ahead(180f),
+            Push.ahead(270f),
+            Push.ahead(45f),
+            Push.ahead(135f),
+            Push.ahead(225f),
+            Push.ahead(315f),
+            new Push(Float.NaN, true, false, true, false),
+            new Push(Float.NaN, true, false, false, true),
+            Push.back(0f),
+            Push.back(90f),
+            Push.back(180f),
+            Push.back(270f),
+            new Push(Float.NaN, false, false, true, false),
+            new Push(Float.NaN, false, false, false, true));
 
     /** A released rotor stays released this many ticks before the pilot takes it again. */
     private static final int RELEASE_TICKS = 20;
@@ -120,6 +145,36 @@ public class TugShaftDescentTest {
 
     /** Ticks a case may take once its chunk ticks: the slowest descent here is about 400. */
     private static final int DESCENT_TICKS = 1200;
+
+    /** The seat sweep's bores, one over another: the first column, as {@link #BORE_X} is for the descents. */
+    private static final int SWEEP_X = 11528;
+    /** The first row of the seat sweep's bores. */
+    private static final int SWEEP_Z = 11272;
+    /** Degrees between the headings the seat sweep tries. */
+    private static final int SWEEP_YAW_STEP = 15;
+    /** Rows of air in a seat sweep bore: as tall as a Mole's own bore, which clears the tallest pod. */
+    private static final int SWEEP_ROWS = 3;
+    /** The widest a bore that clears a Prospector is (its chassis is 2.9 square). */
+    private static final int PROSPECTOR_BORE_WIDTH = 3;
+
+    /** One push of a drift: the heading it starts on (NaN keeps the pod's own) and the keys held through it. */
+    private record Push(float yaw, boolean forward, boolean backward, boolean left, boolean right) {
+        static Push ahead(float yaw) {
+            return new Push(yaw, true, false, false, false);
+        }
+
+        static Push back(float yaw) {
+            return new Push(yaw, false, true, false, false);
+        }
+    }
+
+    /** A pod in the seat sweep, the width of the bore cut to fit it, and its floor's rows over {@link #FLOOR_LOCAL}. */
+    private record Fitted(EntityType<PodEntity> type, int width, int floorAbove) {}
+
+    private static final List<Fitted> FITTED = List.of(
+            new Fitted(PodRegistry.TUG, BORE_WIDTH, 0),
+            new Fitted(PodRegistry.POD, BORE_WIDTH, 10),
+            new Fitted(PodRegistry.PROSPECTOR, PROSPECTOR_BORE_WIDTH, 20));
 
     /** Crossings from the surface into layer 1, per entity, so the crossing case can tell its tug crossed. */
     private static final Map<UUID, Integer> CROSSINGS = new ConcurrentHashMap<>();
@@ -291,11 +346,70 @@ public class TugShaftDescentTest {
     }
 
     /**
-     * The checks can fail: a pod put inside a wall, a pod sinking faster than its fall allows, and a landing that costs
-     * more than its fall are each noted.
+     * Every seat of every pod, at every heading {@value #SWEEP_YAW_STEP} degrees apart, pressed against each wall and
+     * each corner of a bore cut to fit the pod, keeps its rider's eyes out of the rock. The tug's pilot sits behind the
+     * middle of a box less than a block wide, so its eyes reached past the box: backed or turned against a wall, the
+     * tug stood clear and its pilot suffocated.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 20)
+    public void everySeatOfEveryPodKeepsItsRidersEyesOutOfTheWallsOfAFittingBoreAtAnyHeading(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int firstFloor = TestLayers.worldY(1, FLOOR_LOCAL);
+        Findings findings = new Findings();
+        List<MockPlayer> riders = new ArrayList<>();
+        for (Fitted fitted : FITTED) {
+            for (int seat = 0; seat < PodRegistry.chassisOf(fitted.type()).seats(); seat++) {
+                riders.add(MockPlayers.join(helper, "sweep-rider-" + riders.size()));
+            }
+        }
+        List<PodEntity> pods = new ArrayList<>();
+        int[] checked = {0};
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(SWEEP_X, firstFloor, SWEEP_Z), () -> {
+            Iterator<MockPlayer> free = riders.iterator();
+            for (Fitted fitted : FITTED) {
+                int floorTop = firstFloor + fitted.floorAbove();
+                chamber(level, fitted.width(), floorTop);
+                double middle = fitted.width() / 2.0;
+                PodEntity pod = spawn(level, fitted.type(), new Vec3(SWEEP_X + middle, floorTop + 1, SWEEP_Z + middle));
+                pods.add(pod);
+                for (int seat = 0; seat < pod.chassis().seats(); seat++) {
+                    board(helper, free.next(), level, pod);
+                }
+                checked[0] += sweep(findings, pod, fitted.width(), floorTop + 1);
+            }
+        });
+        helper.succeedWhen(() -> {
+            if (checked[0] == 0) {
+                throw failure(helper, "the seat sweep has not run");
+            }
+            findings.ensure(helper);
+            DeepCharter.LOGGER.info(String.format(
+                    Locale.ROOT, "#1956 seat sweep: %d seatings checked, no rider's eyes in a wall", checked[0]));
+            riders.forEach(MockPlayer::leave);
+            pods.forEach(PodEntity::discard);
+        });
+    }
+
+    /**
+     * The checks can fail: a rider with its eyes in a block beside a clear pod, a pod put inside a wall, a pod sinking
+     * faster than its fall allows, and a landing that costs more than its fall are each noted.
      */
     @GameTest(maxTicks = 20)
-    public void theDescentChecksNoteAClipAFastSinkAndAHardLanding(GameTestHelper helper) {
+    public void theDescentChecksNoteARiderInTheWallAClipAFastSinkAndAHardLanding(GameTestHelper helper) {
+        // A tug facing south seats its pilot north of its middle; the block put below is north of the tug's box,
+        // round the pilot's eyes.
+        MockPlayer rider = MockPlayers.join(helper, "control-rider");
+        PodEntity seated = helper.spawn(PodRegistry.TUG, new Vec3(6.5, 2, 4.5));
+        seated.setYRot(0f);
+        if (!rider.player().startRiding(seated, true, false)) {
+            throw failure(helper, "the control rider could not board the tug");
+        }
+        seated.positionRider(rider.player());
+        helper.setBlock(new BlockPos(6, 3, 3), Blocks.STONE);
+        expectNoted(helper, new Descent(seated, seated.getY()), "a tug's rider with its eyes in a block");
+        rider.leave();
+        seated.discard();
+        helper.setBlock(new BlockPos(6, 3, 3), Blocks.AIR);
         helper.setBlock(new BlockPos(4, 2, 4), Blocks.STONE);
         PodEntity clipped = helper.spawn(PodRegistry.TUG, new Vec3(4.5, 2.5, 4.5));
         expectNoted(helper, new Descent(clipped, clipped.getY()), "a tug inside a block");
@@ -327,10 +441,10 @@ public class TugShaftDescentTest {
     }
 
     /**
-     * Drives a pod of {@code type} down bore {@code index} from under its ceiling to its floor, pushing it into each
-     * wall and corner in turn with {@code rotor} deciding each tick whether the rotor is held, and checks it lands on
-     * the floor having never clipped or sunk faster than its fall allows. With {@code towsWreck} a Mole wreck hangs
-     * from the pod's cable from the start.
+     * Drives a pod of {@code type} down bore {@code index} from under its ceiling to its floor through {@link
+     * #PUSHES} in turn, with {@code rotor} deciding each tick whether the rotor is held, and checks it lands on the
+     * floor having never clipped, sunk faster than its fall allows or put its pilot's eyes in the wall. With {@code
+     * towsWreck} a Mole wreck hangs from the pod's cable from the start.
      */
     private static void drift(
             GameTestHelper helper, int index, EntityType<PodEntity> type, Rotor rotor, boolean towsWreck) {
@@ -364,14 +478,12 @@ public class TugShaftDescentTest {
                 return;
             }
             int t = tick[0]++;
-            int push = t / PUSH_TICKS;
-            float yaw = PUSH_YAWS[push % PUSH_YAWS.length];
-            boolean steerLeft = Float.isNaN(yaw) && push % 2 == 0;
-            boolean steerRight = Float.isNaN(yaw) && !steerLeft;
-            if (!Float.isNaN(yaw) && t % PUSH_TICKS == 0) {
-                watch.pod.setYRot(yaw);
+            Push push = PUSHES.get(t / PUSH_TICKS % PUSHES.size());
+            if (!Float.isNaN(push.yaw()) && t % PUSH_TICKS == 0) {
+                watch.pod.setYRot(push.yaw());
             }
-            pilot.setInput(new Input(true, false, steerLeft, steerRight, rotor.held(watch, t), false, false));
+            pilot.setInput(new Input(
+                    push.forward(), push.backward(), push.left(), push.right(), rotor.held(watch, t), false, false));
         });
         helper.succeedWhen(() -> {
             Descent watch = descent[0];
@@ -563,6 +675,18 @@ public class TugShaftDescentTest {
             if (pod.horizontalCollision) {
                 pushesIntoAWall++;
             }
+            for (Entity rider : pod.getPassengers()) {
+                if (rider.isInWall()) {
+                    findings.note(String.format(
+                            Locale.ROOT,
+                            "tick %d: %s rides the %s with its eyes in the bore wall at %s, the pod's box %s",
+                            ticks,
+                            rider.getName().getString(),
+                            pod,
+                            rider.getEyePosition(),
+                            box));
+                }
+            }
             apex = Math.max(apex, y);
             double fallen = apex - y;
             double allowed = HardLanding.freeFallSpeed(fallen + HEIGHT_SLACK) + TICK_SLACK;
@@ -621,6 +745,71 @@ public class TugShaftDescentTest {
                     worstLanding,
                     worstLandingCeiling));
         }
+    }
+
+    /**
+     * Presses {@code pod}, its feet at {@code feetY} in the sweep bore {@code width} blocks wide, against each wall and
+     * corner at each heading, seats its riders as a tick does, and notes a rider whose eyes are in the rock; returns
+     * the seatings checked.
+     */
+    private static int sweep(Findings findings, PodEntity pod, int width, double feetY) {
+        double half = pod.getBbWidth() / 2;
+        double[] across = {half, width / 2.0, width - half};
+        int checked = 0;
+        for (int i = 0; i < across.length; i++) {
+            for (int j = 0; j < across.length; j++) {
+                if (i == 1 && j == 1) {
+                    // The middle of the bore: the pod touches no wall.
+                    continue;
+                }
+                for (int yaw = 0; yaw < 360; yaw += SWEEP_YAW_STEP) {
+                    pod.setPos(SWEEP_X + across[i], feetY, SWEEP_Z + across[j]);
+                    pod.setYRot(yaw);
+                    if (!pod.level().noBlockCollision(pod, pod.getBoundingBox().deflate(OVERLAP_SLACK))) {
+                        findings.note(String.format(Locale.ROOT, "the sweep put the %s in the wall", pod));
+                    }
+                    List<Entity> seated = pod.getPassengers();
+                    for (int seat = 0; seat < seated.size(); seat++) {
+                        Entity rider = seated.get(seat);
+                        pod.positionRider(rider);
+                        checked++;
+                        if (rider.isInWall()) {
+                            findings.note(String.format(
+                                    Locale.ROOT,
+                                    "seat %d of a %s pressed to %+.3f %+.3f from the middle of its %d-wide bore at"
+                                            + " heading %d puts its rider's eyes in the wall at %s",
+                                    seat,
+                                    pod.chassis().id(),
+                                    across[i] - width / 2.0,
+                                    across[j] - width / 2.0,
+                                    width,
+                                    yaw,
+                                    rider.getEyePosition()));
+                        }
+                    }
+                }
+            }
+        }
+        return checked;
+    }
+
+    /**
+     * A sweep bore {@code width} blocks square at {@link #SWEEP_X}, {@link #SWEEP_Z}: a stone floor at {@code
+     * floorTop}, {@value #SWEEP_ROWS} rows of air and a stone roof, walled one block thick.
+     */
+    private static void chamber(ServerLevel level, int width, int floorTop) {
+        RoomCarver.carve(
+                level,
+                new BlockPos(SWEEP_X - 1, floorTop, SWEEP_Z - 1),
+                new BlockPos(SWEEP_X + width, floorTop + SWEEP_ROWS + 1, SWEEP_Z + width),
+                Blocks.STONE.defaultBlockState(),
+                Block.UPDATE_ALL);
+        RoomCarver.carve(
+                level,
+                new BlockPos(SWEEP_X, floorTop + 1, SWEEP_Z),
+                new BlockPos(SWEEP_X + width - 1, floorTop + SWEEP_ROWS, SWEEP_Z + width - 1),
+                Blocks.AIR.defaultBlockState(),
+                Block.UPDATE_ALL);
     }
 
     private static Input rotorOnly(boolean held) {

@@ -647,6 +647,8 @@ final class TestSiteTable {
         // One Mole-wide bore a case, with its stone walls and their shell; the last rises into the surface band.
         row("TugShaftDescentTest", 1, 11268, 11273, 32, 8, 11268, 11273);
         claim("TugShaftDescentTest", 0, 11428, 11433, 11268, 11273);
+        // The seat sweep: a bore for each pod, one over another, cut to fit it.
+        claim("TugShaftDescentTest", 1, 11526, 11532, 11270, 11276);
 
         String spawn =
                 "stages inside the spawn square, which every test world shares (the colony, the content surveys)";
