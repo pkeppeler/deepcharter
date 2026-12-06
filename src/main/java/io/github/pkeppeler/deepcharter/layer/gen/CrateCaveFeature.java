@@ -53,6 +53,18 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
      */
     private static final int EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
 
+    /** The most {@link Cave#halfWidth()} may be. */
+    private static final int MAX_HALF_WIDTH = 5;
+
+    /** The most {@link Cave#halfHeight()} may be. */
+    private static final int MAX_HALF_HEIGHT = 3;
+
+    /** The most cells a cave's air spans along x or z: its widest half width, the random block more, both sides. */
+    static final int MAX_SPAN = 2 * (MAX_HALF_WIDTH + 1) + 1;
+
+    /** The most rows a cave's air spans. */
+    static final int MAX_HEIGHT = 2 * MAX_HALF_HEIGHT + 1;
+
     /**
      * The crate cave of one layer.
      *
@@ -85,8 +97,10 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                         Codec.intRange(1, 6).fieldOf("max_crates").forGetter(Cave::maxCrates),
                         Codec.floatRange(0, 1).fieldOf("chance").forGetter(Cave::chance),
                         Codec.intRange(1, 64).fieldOf("tries").forGetter(Cave::tries),
-                        Codec.intRange(1, 5).fieldOf("half_width").forGetter(Cave::halfWidth),
-                        Codec.intRange(1, 3).fieldOf("half_height").forGetter(Cave::halfHeight))
+                        Codec.intRange(1, MAX_HALF_WIDTH).fieldOf("half_width").forGetter(Cave::halfWidth),
+                        Codec.intRange(1, MAX_HALF_HEIGHT)
+                                .fieldOf("half_height")
+                                .forGetter(Cave::halfHeight))
                 .apply(instance, Cave::new));
     }
 

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.colony;
 
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
+import io.github.pkeppeler.deepcharter.layer.gen.CrateCaveClearance;
 import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -49,8 +50,11 @@ public final class Conduit {
         place(level, chunk, placed.get(), layer.get());
     }
 
-    /** Sets the missing casing blocks that lie in {@code chunk}. */
-    static void place(ServerLevel level, LevelChunk chunk, ColonySite.Placed colony, int layer) {
+    /**
+     * Sets the missing casing blocks that lie in {@code chunk}, first clearing finds and crate caves from the casing
+     * and its wall.
+     */
+    public static void place(ServerLevel level, LevelChunk chunk, ColonySite.Placed colony, int layer) {
         BlockPos centre = ColonyAnchor.CONDUIT.in(colony.anchors());
         int radius = ColonyTuning.DEFAULT.conduitRadius();
         ChunkPos chunkPos = chunk.getPos();
@@ -66,12 +70,13 @@ public final class Conduit {
                 .mapToInt(Band::minY)
                 .min()
                 .orElse(level.getMinY());
-        // No find in the casing's wall (#1659): a pod boring beside the Conduit would meet it without a detour. The
-        // ring round the casing may lie in a chunk the casing does not.
-        FindClearance.clear(
-                chunk,
-                new BlockPos(centre.getX() - radius, bottom, centre.getZ() - radius),
-                new BlockPos(centre.getX() + radius, top, centre.getZ() + radius));
+        // No find and no crate cave in the casing's wall (#1659, #1899): a pod boring beside the Conduit would meet one
+        // without a detour, and the casing would cut a cave open. The ring round the casing may lie in a chunk the
+        // casing does not.
+        BlockPos min = new BlockPos(centre.getX() - radius, bottom, centre.getZ() - radius);
+        BlockPos max = new BlockPos(centre.getX() + radius, top, centre.getZ() + radius);
+        FindClearance.clear(chunk, min, max);
+        CrateCaveClearance.clear(level, chunk, min, max);
         if (fromX > toX || fromZ > toZ) {
             return;
         }
