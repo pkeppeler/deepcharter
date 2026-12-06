@@ -42,9 +42,8 @@ public class AbsoluteWritesTest {
     private static final int FAR_WAIT_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 200;
 
     /**
-     * The guard's hook after each tick's test code is applied and runs for this test. Caught: the
-     * {@code GameTestInfoMixin} inject removed, or its target no longer matched, which would leave every test unjudged
-     * while each case below, which calls the guard directly, stayed green.
+     * The guard's hook after each tick's test code is applied and runs for this test: each case below calls the guard
+     * directly, so this one stands for the hook. Caught: the after-tick hook's body removed.
      */
     @GameTest
     public void theGuardRunsAfterEveryTick(GameTestHelper helper) {
@@ -59,8 +58,7 @@ public class AbsoluteWritesTest {
     /**
      * A block one past the structure, set through the level and left, fails the test through its own info, with what
      * the world had there and how to put it back; once put back, nothing is named. The failure is taken back before
-     * the test goes on. Caught: a guard that stops recording, one that checks only the helper's writes, one that names
-     * the block but never fails the test, and one that keeps failing a block put back.
+     * the test goes on. Caught: {@code judge} not passing the failure to {@code info.fail}.
      */
     @GameTest
     public void aBlockLeftOutsideTheStructureFailsTheTest(GameTestHelper helper) {
@@ -89,8 +87,7 @@ public class AbsoluteWritesTest {
     }
 
     /**
-     * A block put back before the guard looks is not named. Caught: a guard that remembers the last state written
-     * instead of the first one seen.
+     * A block put back before the guard looks is not named: the guard compares with the first state it saw there.
      */
     @GameTest
     public void aBlockPutBackIsNotNamed(GameTestHelper helper) {
@@ -106,8 +103,7 @@ public class AbsoluteWritesTest {
 
     /**
      * A block put back in a {@code finally} after {@code succeed()} is back before the runner judges: this test passes
-     * only if the guard judges once the tick's test code has unwound. Caught: a guard that judges inside
-     * {@code succeed()}, which failed ScannerTiersTest's scenes, put back the same way.
+     * only if the guard judges once the tick's test code has unwound, as ScannerTiersTest's scenes are put back.
      */
     @GameTest
     public void aBlockPutBackAfterSucceedPasses(GameTestHelper helper) {
@@ -124,8 +120,7 @@ public class AbsoluteWritesTest {
 
     /**
      * A block written through the level on the structure's last cell is the runner's to clear and not named; the cell
-     * one past it is. Caught: a guard that judges every write, which would fail every test that builds in its own
-     * structure, and one whose structure check is off by a cell.
+     * one past it is. Caught: the structure's x bound off by one.
      */
     @GameTest
     public void aBlockInsideTheStructureIsNotNamed(GameTestHelper helper) {
@@ -151,8 +146,7 @@ public class AbsoluteWritesTest {
 
     /**
      * A column this class claims is its own: a block left there is not named, and one in the column east of it, which
-     * nothing claims, is. Caught: a guard that ignores the claims (every staging test would fail) and one that takes
-     * a claim to cover more than its columns.
+     * nothing claims, is. Caught: the claims ignored.
      */
     @GameTest(maxTicks = FAR_WAIT_TICKS)
     public void aClaimedColumnIsTheTestsOwn(GameTestHelper helper) {
@@ -168,8 +162,8 @@ public class AbsoluteWritesTest {
 
     /**
      * A level the tests do not share (the Nether) is left to the test that stages there: a block left in it is not
-     * named, and the same block one past the structure in the test's own level is. Caught: a guard that watches every
-     * level, and one that skips the shared ones.
+     * named, and the same block one past the structure in the test's own level is. Caught: the unshared levels
+     * watched.
      */
     @GameTest(maxTicks = FAR_WAIT_TICKS)
     public void anUnsharedLevelIsNotWatched(GameTestHelper helper) {
@@ -187,8 +181,7 @@ public class AbsoluteWritesTest {
 
     /**
      * A terminal that differs only in its {@code active} look counts as unchanged; one turned to face another way does
-     * not. Caught: a guard that fails every test whose repair re-syncs other tests' terminals, and one that lets any
-     * change to a terminal through.
+     * not, and neither does stone where there was air.
      */
     @GameTest
     public void aTerminalsLookAloneIsNotAChange(GameTestHelper helper) {
@@ -212,9 +205,8 @@ public class AbsoluteWritesTest {
      * A repair re-syncs the look of every loaded terminal of its type, other tests' too: such a write is not recorded,
      * so when the terminal's owner later clears it the writer is not blamed; a write that turns the terminal is
      * recorded, and the same clearing is then named. The terminal is set and cleared straight on the chunk, as another
-     * test's own blocks are to this one: not through the level, so not as this test's writes. Caught: a guard that
-     * records a look-only write (MoleSlotTest's repair was blamed for hangar tests clearing their consoles) and one
-     * that skips every write to a terminal.
+     * test's own blocks are to this one: not through the level, so not as this test's writes. Caught: the look-only
+     * skip removed (MoleSlotTest's repair was then blamed for hangar tests clearing their consoles).
      */
     @GameTest
     public void aWriteThatOnlyRelightsATerminalIsNotRecorded(GameTestHelper helper) {
@@ -249,8 +241,8 @@ public class AbsoluteWritesTest {
     /**
      * A write of what is already there is recorded: when the game then changes the block in its own tick (here set on
      * the chunk, as a salvage patch is set down) and the test clears it, the block is back as the world had it, and
-     * nothing is named. Caught: a guard that skips a write that changes nothing, which took the game's crates for what
-     * the world had and blamed SalvageLotsTest for clearing them.
+     * nothing is named. Caught: a write of what is already there skipped (it took the game's crates for what the world
+     * had and blamed SalvageLotsTest for clearing them).
      */
     @GameTest
     public void aWriteOfWhatIsThereIsRecorded(GameTestHelper helper) {
@@ -269,8 +261,7 @@ public class AbsoluteWritesTest {
 
     /**
      * After {@code restoreOnFinish}, ending the watch as the runner does once the test succeeds ({@code settle}) puts
-     * the block back as it was, though it was written over twice, and finds nothing left. Caught: a put-back that
-     * restores the last state written instead of the first one seen, and a settle that forgets to put back.
+     * the block back as it was, though it was written over twice, and finds nothing left.
      */
     @GameTest
     public void restoreOnFinishPutsTheBlockBack(GameTestHelper helper) {
