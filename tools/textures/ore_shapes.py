@@ -442,6 +442,29 @@ def bones(t, v):  # Fossils (#1659): a curve of vertebrae with a rib or two, bon
     t.outline(union)
 
 
+def scrap(t, v):  # Buried scrap (#1959): a bent strap and a nut, rusted, and a curl of copper wire, junk of the first claims
+    rng = t.rng
+    x0, y0, a, b = [(3, 3, 7, 6), (5, 3, 6, 7), (3, 4, 8, 5), (4, 3, 5, 7)][v % 4]
+    strap = {(x0 + i, y0 + j) for i in range(a) for j in range(2)}
+    strap |= {(x0 + a - 2 + i, y0 + j) for i in range(2) for j in range(b)}
+    strap = {p for p in strap if Tex.inside(p, 2)}
+    t.shade(strap, glints=1, lo=1, hi=4)
+    for p in rng.sample(sorted(strap), 3):
+        t.body(*p, t.ramp[1])
+    t.outline(strap)
+    nx, ny = [(5, 11), (10, 12), (11, 11), (5, 12)][v % 4]
+    nut = {p for p in disc(nx, ny, 1.9) if Tex.inside(p, 2)} - {(nx, ny)}
+    t.shade(nut, glints=0, lo=2, hi=4)
+    t.body(nx, ny, t.dark)
+    t.outline(nut)
+    wx, wy = [(11, 6), (2, 9), (11, 7), (10, 10)][v % 4]
+    for k, (dx, dy) in enumerate(((0, 0), (1, 1), (1, 2), (0, 3), (-1, 3), (-1, 4))):
+        p = (wx + dx, wy + dy)
+        if Tex.inside(p, 2):
+            t.body(*p, t.rust if k % 3 else t.ramp[5])
+            t.rim(p[0] + 1, p[1] + 1, t.dark)
+
+
 SHAPES = {
     "flecks": flecks,
     "beads": beads,
@@ -456,6 +479,7 @@ SHAPES = {
     "tools": tools,
     "relic": relic,
     "bones": bones,
+    "scrap": scrap,
 }
 
 

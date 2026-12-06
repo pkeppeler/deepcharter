@@ -23,6 +23,7 @@
     "cicatrium_ore",
     "claim_tools_find",
     "colony_relics_find",
-    "fossils_find"
+    "fossils_find",
+    "buried_scrap"
   ]
 }

@@ -114,6 +114,7 @@ public final class OreRegistry {
         ItemComponentTooltipProviderRegistry.addFirst(CARGO_WEIGHT);
         HazardBlocks.register();
         FindRegistry.register();
+        BuriedScrap.register();
         SlagBrick.register();
         Registry.register(
                 BuiltInRegistries.FEATURE_TYPE,

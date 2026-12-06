@@ -278,6 +278,8 @@ public class CampaignTerrainTest {
                 GREAT_STALK,
                 GREAT_STALK_CAP));
         layer1.addAll(CLAIM_SHAFT_BLOCKS);
+        // Buried scrap (#1959) is the Claim's only: the other layers' lists leave it out.
+        layer1.add("deepcharter:buried_scrap");
         expectOnly(helper, found, CampaignBands.SURFACE, SURFACE_BLOCKS);
         expectOnly(helper, found, CampaignBands.LAYER_1, layer1);
         expectOnly(helper, found, CampaignBands.LAYER_2, Set.of(GREEN_SHALE));
