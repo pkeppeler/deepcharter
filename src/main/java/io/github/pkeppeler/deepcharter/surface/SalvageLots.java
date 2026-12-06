@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterEvents;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.surface.SalvageLotsData.Patch;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -108,14 +107,12 @@ public final class SalvageLots {
 
     /** The compass points of the lot's patches from the square, in compass order, as "north, east and south-west". */
     private static Component directions(List<Patch> lot) {
-        Set<Integer> points = new LinkedHashSet<>();
-        lot.stream()
+        List<Component> names = lot.stream()
                 .mapToInt(patch -> Math.floorMod(
                         (int) Math.round(Math.atan2(patch.z(), patch.x()) / (Math.PI / 4)), COMPASS.size()))
+                .distinct()
                 .sorted()
-                .forEach(points::add);
-        List<Component> names = points.stream()
-                .map(point ->
+                .mapToObj(point ->
                         (Component) Component.translatable("message.deepcharter.surface.compass." + COMPASS.get(point)))
                 .toList();
         return Component.translatable("message.deepcharter.surface.list." + names.size(), names.toArray());

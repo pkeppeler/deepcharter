@@ -76,6 +76,13 @@ public class SalvageLotsTest {
 
     private static final BlockPos PAD_NO_GROUND = new BlockPos(-92, 0, 92);
     private static final Identifier SAMPLE_ID = Identifier.parse(SAMPLE);
+    // Copies of SurfaceTuning's lot values, not reads of them, so a changed tuning fails these tests instead of moving
+    // them.
+    private static final int LOT_CRATES = 24;
+    private static final int PATCH_CRATES = 8;
+    private static final int PATCHES_PER_LOT = LOT_CRATES / PATCH_CRATES;
+    private static final int SPREAD = 4;
+    private static final int LAST_REROLL = 16;
 
     /** The colony's four terminals: their parts are crafted once per world, by whichever charter gets there first. */
     static Needs terminals() {
@@ -108,22 +115,23 @@ public class SalvageLotsTest {
         return mole().plus(BootstrapCost.needs("scanner_unit"));
     }
 
-    /** The group's need: the colony's terminals once and a {@link #player} for each of six. */
-    static Needs group() {
-        Needs total = terminals();
+    /** Six players' own Moles and scanners. */
+    private static Needs players() {
+        Needs total = Needs.NONE;
         for (int member = 0; member < GROUP; member++) {
             total = total.plus(player());
         }
         return total;
     }
 
+    /** The group's need: the colony's terminals once and a {@link #player} for each of six. */
+    static Needs group() {
+        return terminals().plus(players());
+    }
+
     /** The crates six players need for their own Moles and scanners alone, for 9 starts in 10. */
     static int playersCrates(ServerLevel level) {
-        Needs total = Needs.NONE;
-        for (int member = 0; member < GROUP; member++) {
-            total = total.plus(player());
-        }
-        return BootstrapCost.crates(level, total).ninetieth();
+        return BootstrapCost.crates(level, players()).ninetieth();
     }
 
     /** The crates the group needs, for 9 starts in 10, from the real loot table. */
@@ -177,18 +185,17 @@ public class SalvageLotsTest {
         for (int round = 0; round < 200; round++) {
             List<Patch> lot = SalvageLots.lot(UUID.randomUUID(), SAMPLE_ID, random);
             int crates = lot.stream().mapToInt(Patch::crates).sum();
-            if (crates != tuning.lotCrates()) {
-                throw failure(helper, "a lot holds %s crates, not %s: %s", crates, tuning.lotCrates(), lot);
+            if (crates != LOT_CRATES) {
+                throw failure(helper, "a lot holds %s crates, not %s: %s", crates, LOT_CRATES, lot);
             }
             for (Patch patch : lot) {
                 // The patch's square of crates (its centre's block and its spread each way): nearest and farthest.
-                int spread = tuning.lotSpread();
                 double nearest = Math.hypot(
-                        Math.max(0, Math.abs(patch.x()) - spread), Math.max(0, Math.abs(patch.z()) - spread));
-                double farthest = Math.hypot(Math.abs(patch.x()) + spread + 1, Math.abs(patch.z()) + spread + 1);
-                if (patch.crates() > tuning.lotPatchCrates()
-                        || nearest < tuning.yardInner()
-                        || farthest >= tuning.yardOuter()) {
+                        Math.max(0, Math.abs(patch.x()) - SPREAD), Math.max(0, Math.abs(patch.z()) - SPREAD));
+                double farthest = Math.hypot(Math.abs(patch.x()) + SPREAD + 1, Math.abs(patch.z()) + SPREAD + 1);
+                if (patch.crates() > PATCH_CRATES
+                        || nearest < SalvageBootstrapTest.yardInnerRadius()
+                        || farthest >= SalvageBootstrapTest.yardRadius()) {
                     throw failure(
                             helper,
                             "the patch %s, %.1f to %.1f blocks out, does not keep its spread in the ring",
@@ -239,11 +246,6 @@ public class SalvageLotsTest {
         }
     }
 
-    private static int patchesPerLot() {
-        SurfaceTuning tuning = SurfaceTuning.DEFAULT;
-        return (tuning.lotCrates() + tuning.lotPatchCrates() - 1) / tuning.lotPatchCrates();
-    }
-
     private static void refused(GameTestHelper helper, Optional<CharterRefusal> refusal, String what) {
         refusal.ifPresent(reason -> {
             throw failure(helper, "%s was refused: %s", what, reason);
@@ -255,7 +257,7 @@ public class SalvageLotsTest {
     public void foundingJoiningAndRevivingEachGrantOneLot(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         SalvageLotsData lots = new SalvageLotsData();
-        int lot = patchesPerLot();
+        int lot = PATCHES_PER_LOT;
         WorldData.swap(server)
                 .with(CharterData.TYPE, new CharterData())
                 .with(SalvageLotsData.TYPE, lots)
@@ -292,7 +294,7 @@ public class SalvageLotsTest {
         UUID member = UUID.randomUUID();
         SalvageLotsData before = new SalvageLotsData();
         SalvageLotsData older = new SalvageLotsData();
-        int lot = patchesPerLot();
+        int lot = PATCHES_PER_LOT;
         WorldData.swap(server)
                 .with(CharterData.TYPE, new CharterData())
                 .with(SalvageLotsData.TYPE, before)
@@ -360,7 +362,7 @@ public class SalvageLotsTest {
 
     /** The four corners of a patch's spread round {@code centre}, a block past it, for the chunk waits. */
     private static List<BlockPos> corners(BlockPos centre) {
-        int edge = SurfaceTuning.DEFAULT.lotSpread() + 1;
+        int edge = SPREAD + 1;
         return List.of(
                 centre.offset(-edge, 0, -edge),
                 centre.offset(edge, 0, -edge),
@@ -374,7 +376,7 @@ public class SalvageLotsTest {
      */
     private static int pad(ServerLevel level, BlockPos centre, BlockState ground) {
         int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, centre.getX(), centre.getZ());
-        int edge = SurfaceTuning.DEFAULT.lotSpread() + 1;
+        int edge = SPREAD + 1;
         for (int dx = -edge; dx <= edge; dx++) {
             for (int dz = -edge; dz <= edge; dz++) {
                 for (int y = top - 4; y < top + 6; y++) {
@@ -390,7 +392,7 @@ public class SalvageLotsTest {
     }
 
     private static List<BlockPos> cratesOn(ServerLevel level, BlockPos centre, int top) {
-        int edge = SurfaceTuning.DEFAULT.lotSpread() + 1;
+        int edge = SPREAD + 1;
         List<BlockPos> crates = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(
                 new BlockPos(centre.getX() - edge, top - 3, centre.getZ() - edge),
@@ -410,8 +412,6 @@ public class SalvageLotsTest {
     public void theRealTickSetsDownAQueuedPatchOnYardGround(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         UUID owner = UUID.randomUUID();
-        int spread = SurfaceTuning.DEFAULT.lotSpread();
-        int crates = SurfaceTuning.DEFAULT.lotPatchCrates();
         int[] top = {0};
         BlockPos[] planks = {BlockPos.ZERO};
         boolean[] queued = {false};
@@ -425,14 +425,18 @@ public class SalvageLotsTest {
             }
             List<BlockPos> placed = cratesOn(level, PAD_SET_DOWN, top[0]);
             placed.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
-            if (placed.size() != crates) {
+            if (placed.size() != PATCH_CRATES) {
                 throw failure(
-                        helper, "the tick set down %s crates on the pad, not %s: %s", placed.size(), crates, placed);
+                        helper,
+                        "the tick set down %s crates on the pad, not %s: %s",
+                        placed.size(),
+                        PATCH_CRATES,
+                        placed);
             }
             for (BlockPos crate : placed) {
                 if (crate.getY() != top[0]
-                        || Math.abs(crate.getX() - PAD_SET_DOWN.getX()) > spread
-                        || Math.abs(crate.getZ() - PAD_SET_DOWN.getZ()) > spread
+                        || Math.abs(crate.getX() - PAD_SET_DOWN.getX()) > SPREAD
+                        || Math.abs(crate.getZ() - PAD_SET_DOWN.getZ()) > SPREAD
                         || crate.below().equals(planks[0])) {
                     throw failure(
                             helper,
@@ -450,7 +454,8 @@ public class SalvageLotsTest {
                     .orElseThrow()
                     .grant(
                             owner,
-                            List.of(new Patch(owner, SAMPLE_ID, PAD_SET_DOWN.getX(), PAD_SET_DOWN.getZ(), crates, 0)));
+                            List.of(new Patch(
+                                    owner, SAMPLE_ID, PAD_SET_DOWN.getX(), PAD_SET_DOWN.getZ(), PATCH_CRATES, 0)));
             queued[0] = true;
         });
     }
@@ -496,7 +501,6 @@ public class SalvageLotsTest {
         UUID ownerId = UUID.randomUUID();
         MockPlayer owner = MockPlayers.join(helper, "Unlucky", ownerId);
         LogCapture log = LogCapture.start(ownerId.toString());
-        int crates = SurfaceTuning.DEFAULT.lotPatchCrates();
         boolean[] queued = {false};
         helper.succeedWhen(() -> {
             if (!queued[0]) {
@@ -525,8 +529,8 @@ public class SalvageLotsTest {
                                     SAMPLE_ID,
                                     PAD_NO_GROUND.getX(),
                                     PAD_NO_GROUND.getZ(),
-                                    crates,
-                                    SurfaceTuning.DEFAULT.lotRerolls())));
+                                    PATCH_CRATES,
+                                    LAST_REROLL)));
             queued[0] = true;
         });
     }

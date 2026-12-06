@@ -25,7 +25,6 @@ status: accepted
 ## Consequences
 
 - A crash, or a throw part way through setting a patch down, leaves the patch queued with the crates already placed, so the next try places them again: a patch can only give extra crates, never fewer. Settling crate by crate would close that, at a save per crate; extra crates are the cheaper failure.
-
 - A group of six now has about 315 crates for a 144-crate need (90th percentile) instead of about 170, so the first hour of a big group is easier than on main. A solo player gains 24 crates.
 - An alternative account brings a lot too; on a friends' server that is the host's business.
 - `SalvageLotsData` is a new saved data: `WorldDataGuard` watches it, and `SalvageLotsTest` checks that unreadable data never throws on the tick or the grant.
