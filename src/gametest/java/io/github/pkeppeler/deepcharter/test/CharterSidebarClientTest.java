@@ -3,9 +3,13 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
+import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarHud;
 import io.github.pkeppeler.deepcharter.client.charter.CharterSidebarKeys;
+import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -31,6 +35,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,8 +50,11 @@ import net.minecraft.world.scores.PlayerScoreEntry;
  * scale 2, the sidebar draws: the money's green is on the screen inside the box {@link CharterSidebarHud} keeps clear
  * and not just left of it, the box is the one {@link HudKeepClear} lists, and on the two smallest GUIs it stays inside
  * the GUI and off vanilla's rows. The key, pressed through the real input path, hides it (no green in the box, nothing
- * kept clear) and shows it again. In the pilot's seat, on each GUI, it either draws clear of everything else the HUD
- * keeps clear (the cockpit, the scanner's bezel) or draws nothing and keeps nothing; out of the seat it is back.
+ * kept clear) and shows it again. In the pilot's seat: on the narrowest GUI its box meets the cockpit, so it draws no
+ * green and keeps nothing, and B says it shows again when the pilot leaves; on a 640 x 360 GUI it fits under the
+ * scanner's bezel and draws there; out of the seat it is back. With more charters than vanilla shows and a name of the
+ * most characters, all W, at $9,999,999, it shows 15 rows, cuts the name with an ellipsis, and on the narrowest GUI stays
+ * inside the GUI and off the crosshair and vanilla's rows.
  */
 public class CharterSidebarClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
@@ -54,6 +62,11 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
 
     private static final int ROOM_RADIUS = 4;
     private static final int[] SMALLEST = {854, 480};
+    /** The narrowest GUI, 320 x 240, where the seated sidebar meets the scanner's bezel. */
+    private static final int[] NARROW = {640, 480};
+    /** A 640 x 360 GUI, tall enough that the seated sidebar fits under the scanner's bezel. */
+    private static final int[] WIDE = {1280, 720};
+
     private static final int GUI_SCALE = 2;
     /** The narrowest GUI vanilla makes and the default window's at GUI scale 2. */
     private static final int[][] GUIS = {{320, 240}, {427, 240}};
@@ -61,6 +74,10 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
     private static final String NIGHT_SHIFT = "Night Shift";
     private static final String BRONZE_HANDS = "Bronze Hands";
     private static final String BOX = "charter accounts";
+    /** A name of the most characters a charter's may have, of the widest letter. */
+    private static final String LONG_NAME = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
+    /** Vanilla's sidebar shows at most this many rows. */
+    private static final int MAX_ROWS = 15;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -68,7 +85,7 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
         UUID[] pod = new UUID[1];
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40); // tick-wait: the new world's first ticks, as every cockpit test waits
-            window(context);
+            window(context, SMALLEST);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 server.getPlayerList().getPlayers().getFirst().setGameMode(GameType.SURVIVAL);
@@ -136,6 +153,11 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
                 });
                 ClientWait.until(context, "the Ribbon over the seated pilot", CockpitHud::showsReadout);
                 expectClearOrGoneSeated(context);
+                window(context, NARROW);
+                expectSteppedAsideSeatedOnTheNarrowestGui(context);
+                window(context, WIDE);
+                expectDrawnSeatedWhereItFits(context);
+                window(context, SMALLEST);
 
                 singleplayer
                         .getServer()
@@ -146,6 +168,18 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
                         "the pilot out of the seat",
                         client -> ClientSession.player(client).getVehicle() == null);
                 expectDrawnOnFoot(context, "out of the seat");
+
+                singleplayer.getServer().runOnServer(server -> {
+                    foundOffline(server, LONG_NAME, 9_999_999);
+                    for (int crew = 1; crew <= MAX_ROWS - 2; crew++) {
+                        foundOffline(server, "Crew " + crew, crew);
+                    }
+                });
+                ClientWait.until(
+                        context,
+                        "more charters than the sidebar shows",
+                        client -> names(client).size() > MAX_ROWS);
+                expectALongNameAndManyRowsFit(context);
             } finally {
                 CharterSidebarHud.setHidden(false);
             }
@@ -162,15 +196,16 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The smallest window at GUI scale 2, once the GUI has its size. */
-    private static void window(ClientGameTestContext context) {
-        context.getInput().resizeWindow(SMALLEST[0], SMALLEST[1]);
+    /** The window {@code size} at GUI scale 2, once the GUI has its size. */
+    private static void window(ClientGameTestContext context, int[] size) {
+        context.getInput().resizeWindow(size[0], size[1]);
         context.runOnClient(client -> client.options.guiScale().set(GUI_SCALE));
         ClientWait.until(
                 context,
-                "the GUI at scale 2",
+                "the GUI at scale 2 on " + size[0] + "x" + size[1],
                 client -> client.getWindow().getGuiScale() == GUI_SCALE
-                        && client.getWindow().getGuiScaledWidth() == SMALLEST[0] / GUI_SCALE);
+                        && client.getWindow().getGuiScaledWidth() == size[0] / GUI_SCALE
+                        && client.getWindow().getGuiScaledHeight() == size[1] / GUI_SCALE);
     }
 
     /** The rows' names on the client's sidebar, as vanilla orders them: highest score first. */
@@ -301,5 +336,115 @@ public class CharterSidebarClientTest implements FabricClientGameTest {
                     !CockpitHud.covers(client, GUIS[0][0], GUIS[0][1]).isEmpty(),
                     "seated: the cockpit is on screen, so the check above had something to clear");
         });
+    }
+
+    /**
+     * Seated on the narrowest GUI, the sidebar's box meets the cockpit's (the scanner's bezel and plate), so it draws
+     * nothing: no money green in its box, and nothing kept clear. This fails if {@code drawn()} stops asking what
+     * else the HUD keeps clear. Then B twice (hide, show) says the accounts show again when the pilot leaves the pod.
+     */
+    private static void expectSteppedAsideSeatedOnTheNarrowestGui(ClientGameTestContext context) {
+        clearPopups(context);
+        BufferedImage shot = ScreenInk.shot(context, "charter-sidebar-seated-narrow");
+        context.runOnClient(client -> {
+            int width = client.getWindow().getGuiScaledWidth();
+            int height = client.getWindow().getGuiScaledHeight();
+            HudKeepClear.Rect box = CharterSidebarHud.box(client, width, height).orElseThrow();
+            List<HudKeepClear.Rect> met = HudKeepClear.rects(client, width, height).stream()
+                    .filter(rect -> rect.overlaps(box))
+                    .toList();
+            require(
+                    !met.isEmpty(),
+                    "seated on " + width + " x " + height + ": the sidebar " + box + " meets the cockpit");
+            require(
+                    !CharterSidebarHud.drawn(client, width, height),
+                    "seated on " + width + " x " + height + ": the sidebar " + box + " steps aside from " + met);
+            int inside = ScreenInk.count(
+                    shot,
+                    client.getWindow().getGuiScale(),
+                    TextColor.GREEN.getValue(),
+                    box.x(),
+                    box.y(),
+                    box.width(),
+                    box.height());
+            require(inside == 0, "seated on the narrowest GUI: no money green in " + box + ", found " + inside);
+        });
+        context.getInput().pressKey(CharterSidebarKeys.TOGGLE);
+        ClientWait.until(context, "the sidebar hidden in the seat", client -> CharterSidebarHud.hidden());
+        context.getInput().pressKey(CharterSidebarKeys.TOGGLE);
+        ClientWait.until(context, "the sidebar shown in the seat", client -> !CharterSidebarHud.hidden());
+        String line = context.computeOnClient(client -> overlayKey(client));
+        require(
+                line.equals("message.deepcharter.charter.sidebar_shown_seated"),
+                "B in the seat, where the sidebar steps aside, says it shows when the pilot leaves; said " + line);
+        ScreenInk.shot(context, "charter-sidebar-seated-stepped-aside");
+    }
+
+    /** Seated on a 640 x 360 GUI the sidebar fits under the scanner's bezel, and draws there, clear of the cockpit. */
+    private static void expectDrawnSeatedWhereItFits(ClientGameTestContext context) {
+        clearPopups(context);
+        BufferedImage shot = ScreenInk.shot(context, "charter-sidebar-seated-fits");
+        context.runOnClient(client -> {
+            int width = client.getWindow().getGuiScaledWidth();
+            int height = client.getWindow().getGuiScaledHeight();
+            require(
+                    CharterSidebarHud.drawn(client, width, height),
+                    "seated on " + width + " x " + height + ": the sidebar draws, box "
+                            + CharterSidebarHud.box(client, width, height));
+            HudKeepClear.Rect box = CharterSidebarHud.box(client, width, height).orElseThrow();
+            for (HudKeepClear.Rect other : HudKeepClear.rects(client, width, height)) {
+                require(
+                        other.what().equals(BOX) || !other.overlaps(box),
+                        "seated: the sidebar " + box + " covers the " + other.what() + " " + other);
+            }
+            int inside = ScreenInk.count(
+                    shot,
+                    client.getWindow().getGuiScale(),
+                    TextColor.GREEN.getValue(),
+                    box.x(),
+                    box.y(),
+                    box.width(),
+                    box.height());
+            require(inside > 0, "seated where it fits: the money's green is in " + box);
+        });
+    }
+
+    /**
+     * With more charters than vanilla shows and the richest named with the most characters a name may have, of the
+     * widest letter, at $9,999,999: the sidebar shows 15 rows, the name cut with an ellipsis, and on the narrowest GUI
+     * its box stays inside the GUI and clear of the crosshair and vanilla's rows.
+     */
+    private static void expectALongNameAndManyRowsFit(ClientGameTestContext context) {
+        clearPopups(context);
+        ScreenInk.shot(context, "charter-sidebar-long-name-many-rows");
+        context.runOnClient(client -> {
+            String first = names(client).getFirst();
+            require(
+                    first.equals(CharterSidebar.shownName(LONG_NAME)) && first.endsWith("\u2026"),
+                    "the longest name leads, cut with an ellipsis, read " + first);
+            int[] gui = GUIS[0];
+            HudKeepClear.Rect box =
+                    CharterSidebarHud.box(client, gui[0], gui[1]).orElseThrow();
+            HudKeepClear.Rect crosshair = AccountHud.crosshair(gui[0], gui[1]);
+            require(
+                    box.height() == (MAX_ROWS + 1) * 9 + 1,
+                    "the sidebar is " + MAX_ROWS + " rows and the title high, box " + box);
+            require(
+                    !box.overlaps(crosshair)
+                            && box.x() >= 0
+                            && box.y() >= 0
+                            && box.right() <= gui[0]
+                            && box.bottom() <= gui[1],
+                    "on " + gui[0] + " x " + gui[1] + " the sidebar " + box
+                            + " stays inside the GUI and off the crosshair " + crosshair);
+            List<String> clashes = VanillaHudRows.clashes(box, gui[0], gui[1]);
+            require(clashes.isEmpty(), "the sidebar " + box + " runs into vanilla's " + clashes);
+        });
+    }
+
+    /** The translation key of the line on the action bar now, or "" with none. */
+    private static String overlayKey(Minecraft client) {
+        Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+        return line != null && line.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
     }
 }

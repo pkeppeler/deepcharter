@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
+import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
@@ -100,6 +102,50 @@ public class CharterSidebarTest {
         helper.succeed();
     }
 
+    /**
+     * A host who removes the objective, or resets its rows, gets every charter's row back on the next change, not only
+     * the changed charter's. A name past {@link CharterSidebar#NAME_CHARS} is cut, with an ellipsis. The test does all
+     * its work in one tick, so no other test sees the objective missing.
+     */
+    @GameTest
+    public void aChangeAfterAHostRemovesOrResetsTheRowsRebuildsEveryRow(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Scoreboard scoreboard = server.getScoreboard();
+        String suffix = UUID.randomUUID().toString().substring(0, 4);
+        Charter changed = foundOffline(helper, server, "Payer " + suffix);
+        String longName = ("Longwinded Ledger Keepers " + suffix + "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW")
+                .substring(0, CharterTuning.DEFAULT.maxNameLength());
+        Charter untouched = foundOffline(helper, server, longName);
+
+        scoreboard.removeObjective(CharterSidebar.objective(scoreboard));
+        deposit(helper, server, changed, 40);
+        expectRow(helper, server, changed, 40, "after the objective was removed");
+        expectRow(helper, server, untouched, 0, "an unchanged charter after the objective was removed");
+
+        Objective objective = CharterSidebar.objective(scoreboard);
+        for (PlayerScoreEntry entry : List.copyOf(scoreboard.listPlayerScores(objective))) {
+            scoreboard.resetSinglePlayerScore(ScoreHolder.forNameOnly(entry.owner()), objective);
+        }
+        deposit(helper, server, changed, 2);
+        expectRow(helper, server, changed, 42, "after the rows were reset");
+        expectRow(helper, server, untouched, 0, "an unchanged charter after the rows were reset");
+        helper.succeed();
+    }
+
+    private static Charter foundOffline(GameTestHelper helper, MinecraftServer server, String name) {
+        UUID founder = UUID.randomUUID();
+        if (Charters.found(server, founder, name).isPresent()) {
+            throw failure(helper, "founding %s should succeed", name);
+        }
+        return Charters.charterOfOrThrow(server, founder).orElseThrow();
+    }
+
+    private static void deposit(GameTestHelper helper, MinecraftServer server, Charter charter, long amount) {
+        if (Charters.deposit(server, charter.id(), amount).isPresent()) {
+            throw failure(helper, "depositing %s into %s should succeed", amount, charter.name());
+        }
+    }
+
     @GameTest
     public void aRebuildDropsARowWhoseCharterIsGone(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -136,12 +182,22 @@ public class CharterSidebarTest {
         NumberFormat format = row.numberFormat();
         Component money = format == null ? Component.empty() : format.format(row.value());
         Component expectedMoney = CharterSidebar.money(balance);
-        if (row.value() != balance || !shown.equals(charter.name()) || !money.equals(expectedMoney)) {
+        String expectedName = CharterSidebar.shownName(charter.name());
+        if (charter.name().length() > CharterSidebar.NAME_CHARS
+                && (expectedName.length() != CharterSidebar.NAME_CHARS || !expectedName.endsWith("\u2026"))) {
+            throw failure(
+                    helper,
+                    "%s: a long name should be cut to %s characters, got %s",
+                    when,
+                    CharterSidebar.NAME_CHARS,
+                    expectedName);
+        }
+        if (row.value() != balance || !shown.equals(expectedName) || !money.equals(expectedMoney)) {
             throw failure(
                     helper,
                     "%s: the row should read %s %s (score %s), got %s %s (score %s)",
                     when,
-                    charter.name(),
+                    expectedName,
                     expectedMoney,
                     balance,
                     shown,

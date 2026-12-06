@@ -33,7 +33,11 @@
   "deepcharter.charter.spend.success": "Took %s from %s",
   "key.deepcharter.charter_sidebar": "Hide or show charter accounts",
   "message.deepcharter.charter.sidebar_hidden": "Charter accounts hidden: %s shows them",
+  "message.deepcharter.charter.sidebar_off": "This server's sidebar is not showing charter accounts",
   "message.deepcharter.charter.sidebar_shown": "Charter accounts shown: %s hides them",
+  "message.deepcharter.charter.sidebar_shown_covered": "Charter accounts show again when their spot is clear",
+  "message.deepcharter.charter.sidebar_shown_empty": "Charter accounts show once a charter is founded",
+  "message.deepcharter.charter.sidebar_shown_seated": "Charter accounts show again when you leave the pod",
   "screen.deepcharter.contract.apply": "APPLY: %s",
   "screen.deepcharter.contract.approve": "APPROVE %s",
   "screen.deepcharter.contract.deny": "DENY %s",
@@ -56,5 +60,5 @@
   "screen.deepcharter.contract.status.none": "NO CHARTER ON FILE. FOUND ONE, OR APPLY TO ONE.",
   "screen.deepcharter.contract.withdraw": "WITHDRAW",
   "sidebar.deepcharter.charters.money": "$%s",
-  "sidebar.deepcharter.charters.title": "Charter accounts"
+  "sidebar.deepcharter.charters.title": "CHARTER ACCOUNTS"
 }

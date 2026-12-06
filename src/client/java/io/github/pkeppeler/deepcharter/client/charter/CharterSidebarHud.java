@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.client.charter;
 
 import io.github.pkeppeler.deepcharter.charter.CharterSidebar;
+import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -34,6 +36,11 @@ import org.jspecify.annotations.Nullable;
 public final class CharterSidebarHud {
     /** Vanilla shows at most this many rows. */
     private static final int MAX_ROWS = 15;
+
+    /** Vanilla's order of the rows (26.3's {@code Hud.SCORE_DISPLAY_ORDER}): highest score first, ties by holder. */
+    private static final Comparator<PlayerScoreEntry> VANILLA_ORDER = Comparator.comparingInt(PlayerScoreEntry::value)
+            .reversed()
+            .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER);
 
     private static final int LINE = 9;
     private static final int EDGE = 3;
@@ -107,6 +114,8 @@ public final class CharterSidebarHud {
         NumberFormat format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
         List<PlayerScoreEntry> rows = scoreboard.listPlayerScores(objective).stream()
                 .filter(entry -> !entry.isHidden())
+                .sorted(VANILLA_ORDER)
+                .limit(MAX_ROWS)
                 .toList();
         if (rows.isEmpty()) {
             return Optional.empty();
@@ -118,7 +127,7 @@ public final class CharterSidebarHud {
             int score = font.width(row.formatValue(format));
             widest = Math.max(widest, font.width(name) + (score > 0 ? colon + score : 0));
         }
-        int rowsHeight = Math.min(rows.size(), MAX_ROWS) * LINE;
+        int rowsHeight = rows.size() * LINE;
         int bottom = guiHeight / 2 + rowsHeight / 3;
         int left = guiWidth - widest - EDGE - BACKDROP;
         int right = guiWidth - EDGE + BACKDROP;
@@ -128,16 +137,19 @@ public final class CharterSidebarHud {
 
     /**
      * Whether the charters' sidebar is drawn now on a GUI {@code guiWidth} x {@code guiHeight}: it is shown, not
-     * hidden by the player, and clear of every other part of the HUD.
+     * hidden by the player, and clear of every other part of the HUD and of the crosshair, which a very wide row
+     * (a balance past billions on the narrowest GUI) could reach.
      */
     public static boolean drawn(Minecraft client, int guiWidth, int guiHeight) {
         if (hidden) {
             return false;
         }
         Optional<HudKeepClear.Rect> box = box(client, guiWidth, guiHeight);
-        return box.isPresent()
-                && HudKeepClear.rectsExcept(SOURCE, client, guiWidth, guiHeight).stream()
-                        .noneMatch(box.get()::overlaps);
+        if (box.isEmpty() || box.get().overlaps(AccountHud.crosshair(guiWidth, guiHeight))) {
+            return false;
+        }
+        return HudKeepClear.rectsExcept(SOURCE, client, guiWidth, guiHeight).stream()
+                .noneMatch(box.get()::overlaps);
     }
 
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
