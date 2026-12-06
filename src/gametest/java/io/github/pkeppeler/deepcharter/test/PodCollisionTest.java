@@ -377,8 +377,8 @@ public class PodCollisionTest {
     public void aFallingPodSetDownOnACrewPodInsideItsTickCostsNothing(GameTestHelper helper) {
         CharterId crew = charter(helper);
         PodEntity struck = hovering(helper, new Vec3(2.5, DROP_Y, 2.5), Optional.of(crew));
-        // Two lanes over and high above, so its own fall meets nothing before it is set down.
-        PodEntity falling = hovering(helper, new Vec3(2.5 + 2 * LANE, DROP_Y + 20, 2.5), Optional.of(crew));
+        // A lane over, so its own fall on the first tick meets nothing before it is set down.
+        PodEntity falling = hovering(helper, new Vec3(2.5 + LANE, DROP_Y, 2.5), Optional.of(crew));
         falling.setDeltaMovement(0, -LETHAL, 0);
         Vec3 setDown = struck.position().add(0, struck.getBbHeight() - 0.5, 0);
         PLACE_IN_TICK.put(falling.getUUID(), at -> setDown);
@@ -389,7 +389,10 @@ public class PodCollisionTest {
             try {
                 // One or two ticks of drag off LETHAL: well past the 0.7 a tick that costs hull.
                 if (falling.getDeltaMovement().y > -3.5) {
-                    throw failure(helper, "the set-down pod should still be falling fast, at %s", falling.getDeltaMovement().y);
+                    throw failure(
+                            helper,
+                            "the set-down pod should still be falling fast, at %s",
+                            falling.getDeltaMovement().y);
                 }
                 if (struck.hull() != FULL_HULL || falling.hull() != FULL_HULL) {
                     throw failure(

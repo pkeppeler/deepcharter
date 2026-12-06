@@ -43,8 +43,8 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
     // D was held last tick, so that one press starts one quarter turn (PodSteering). Server only.
     private @Nullable Direction turnTarget;
     private boolean turnKeyHeld;
-    // Neither saved nor synced: the pod's last move of its own, its velocity and where it ran from and to (PodCollisions
-    // reads it). Server only.
+    // Neither saved nor synced: the pod's last move of its own, its velocity and where it ran from and to
+    // (PodCollisions reads it). Server only.
     private PodMovement.@Nullable OwnMove ownMove;
 
     public PodEntity(EntityType<? extends PodEntity> type, Level level) {
