@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.colony.plinth.PlinthRegistry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
@@ -50,6 +51,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -572,6 +574,69 @@ public class PodDrillTest {
             float mass = OreEncumbrance.massOf(finds.getFirst());
             if (Math.abs(mass - FindKind.CLAIM_TOOLS.mass()) > 1e-4f) {
                 throw failure(helper, "the find weighs %s, its kind %s", mass, FindKind.CLAIM_TOOLS.mass());
+            }
+            pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * #1959: a slab of buried scrap rides home in the hold as the scrap its loot table gives, stacked by kind (four
+     * blocks in at most two slots), and the pilot's first scrap says once what it is.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void drilledBuriedScrapStacksInTheHoldAndThePilotIsToldOnce(GameTestHelper helper) {
+        int x = 4344;
+        int floor = FLOOR;
+        ServerLevel level = TestLayers.level(helper, 1);
+        room(level, x, floor, 4);
+        for (int dx = -1; dx <= 0; dx++) {
+            for (int dz = -1; dz <= 0; dz++) {
+                level.setBlock(new BlockPos(x + dx, floor - 1, Z + dz), BuriedScrap.BLOCK.defaultBlockState(), 3);
+            }
+        }
+        Rig rig = Rig.await(helper, level, new Vec3(x, floor, Z), 0f, "drill-scrap", SPRINT);
+        long[] boredAt = {-1};
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent()) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (boredAt[0] < 0) {
+                if (count(level, x - 1, x, floor - 1, floor - 1, Z - 1, Z, Blocks.AIR) != 4) {
+                    return;
+                }
+                boredAt[0] = helper.getTick();
+                rig.pilot.releaseInput();
+                int scrap = 0;
+                for (int slot = 0; slot < pod.cargo().reach(); slot++) {
+                    ItemStack stack = pod.cargo().stackAt(slot);
+                    if (!stack.isEmpty()) {
+                        String path =
+                                BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+                        if (!path.equals("scrap_iron") && !path.equals("scrap_copper")) {
+                            throw failure(helper, "the hold took %s from buried scrap", stack);
+                        }
+                        scrap += stack.getCount();
+                    }
+                }
+                if (scrap != 4 || pod.cargoUsed() > 2) {
+                    throw failure(
+                            helper,
+                            "four blocks of buried scrap should give 4 scrap in at most 2 slots, the hold has %d in %d",
+                            scrap,
+                            pod.cargoUsed());
+                }
+            }
+            long told = rig.pilot.chatMessages().stream()
+                    .filter(line -> line.getContents() instanceof TranslatableContents contents
+                            && contents.getKey().equals("deepcharter.ore.first_buried_scrap"))
+                    .count();
+            if (told == 0 && helper.getTick() - boredAt[0] < TOLD_TICKS) {
+                return;
+            }
+            if (told != 1) {
+                throw failure(helper, "the pilot should be told once about buried scrap: %s", rig.pilot.chatMessages());
             }
             pod.discard();
             helper.succeed();

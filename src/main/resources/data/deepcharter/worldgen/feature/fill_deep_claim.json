@@ -26,6 +26,10 @@
     {
       "block": "deepcharter:claim_tools_find",
       "chance": 0.00039
+    },
+    {
+      "block": "deepcharter:buried_scrap",
+      "chance": 0.007
     }
   ],
   "hazards": [

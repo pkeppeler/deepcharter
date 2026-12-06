@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.GrainedCrust;
@@ -9,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.layer.OvergrowthTuning;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
@@ -26,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -308,6 +311,9 @@ public final class PodDrill {
                             pod.cargo().logDiscardedOre(pod);
                         }
                     });
+                    if (state.is(BuriedScrap.BLOCK)) {
+                        keepScrap(pod, pos, state);
+                    }
                     if (state.is(SlagBrick.WASTE_ROCK)) {
                         PodLining.keepSpoil(pod);
                     }
@@ -322,6 +328,28 @@ public final class PodDrill {
             }
             if (crust) {
                 HullLosses.take(pod, HullCause.CRUST_BORE, stats.crustHullDamage());
+            }
+        }
+
+        /**
+         * Buried scrap (#1959) rides home in the hold: what its loot table gives a hand, stacked as a pack stacks it.
+         * A full hold loses it, as it does an ore. The pilot's first scrap says what it is and where it goes.
+         */
+        private void keepScrap(PodEntity pod, BlockPos pos, BlockState state) {
+            if (!pod.cargo().isReadable()) {
+                pod.cargo().logDiscardedOre(pod);
+                return;
+            }
+            boolean kept = false;
+            for (ItemStack drop : Block.getDrops(state, level, pos, null)) {
+                kept |= pod.cargo().tryAddSalvage(pod, drop).getCount() < drop.getCount();
+            }
+            if (kept
+                    && pod.getControllingPassenger() instanceof ServerPlayer pilot
+                    && ReadMarks.isReadable(pilot)
+                    && !ReadMarks.isRead(pilot, BuriedScrap.FIRST_DRILLED_MARK)) {
+                ReadMarks.mark(pilot, BuriedScrap.FIRST_DRILLED_MARK);
+                pilot.sendSystemMessage(Component.translatable("deepcharter.ore.first_buried_scrap"));
             }
         }
 

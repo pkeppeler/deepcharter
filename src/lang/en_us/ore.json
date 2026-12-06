@@ -1,6 +1,7 @@
 {
   "block.deepcharter.bronzium_ore": "Bronzium Ore",
   "block.deepcharter.cicatrium_ore": "Cicatrium Ore",
+  "block.deepcharter.buried_scrap": "Buried Scrap",
   "block.deepcharter.claim_tools_find": "Buried Tools",
   "block.deepcharter.cobaltium_ore": "Cobaltium Ore",
   "block.deepcharter.colony_relics_find": "Buried Relic",
@@ -21,6 +22,7 @@
   "deepcharter.find.lost_hold_full": "Hold full: %s lost. Free a slot to keep finds",
   "deepcharter.ore.company_rock_cutter_hot": "Densestone: the cutter runs hot, repair the hull first",
   "deepcharter.ore.company_rock_refused": "Densestone: can't drill",
+  "deepcharter.ore.first_buried_scrap": "Buried scrap: the old claims' rusted junk. It stacks in the hold and sells for nothing. Take it out at the colony and smelt it to iron or copper.",
   "deepcharter.ore.first_fuel": "Coal, charcoal and biofuel are heavy too. A pack of them slows you down and cuts your pod's lift. The pump is lighter.",
   "deepcharter.ore.first_pickup": "Ore is heavy. It slows you down and won't stack. Haul it in your pod's cargo bay.",
   "deepcharter.ore.gas_blast": "Gas blast: the hull took %s",

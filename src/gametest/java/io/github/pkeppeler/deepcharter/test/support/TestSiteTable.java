@@ -403,6 +403,7 @@ final class TestSiteTable {
         row("PodDrillTest", 1, 4019, 4030, 64, 3, 2995, 3005);
         claim("PodDrillTest", 1, 3509, 3515, 2997, 3003);
         claim("PodDrillTest", 1, 4275, 4286, 2995, 3005);
+        claim("PodDrillTest", 1, 4339, 4350, 2995, 3005);
         claim("PodDrillTest", 2, 3509, 3515, 2997, 3003);
         claim("PodDrillTest", LAST, 3573, 3579, 2997, 3003);
         claim("PodDrillTest", LAST, 4213, 4219, 2997, 3003);

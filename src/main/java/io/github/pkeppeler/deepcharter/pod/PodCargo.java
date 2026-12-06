@@ -163,6 +163,33 @@ public final class PodCargo {
         return true;
     }
 
+    /**
+     * Server only: puts drilled salvage (#1959, buried scrap's scrap iron and scrap copper) in the hold, onto a stack of
+     * the same item first and then in a free slot, as a pack takes a pickup, and returns what did not fit: empty when
+     * all of it went in. So a run's scrap takes at most a slot of each kind, not one an item as ore does.
+     */
+    public ItemStack tryAddSalvage(PodEntity pod, ItemStack salvage) {
+        requireOwnServerPod(pod);
+        requireReadable(pod);
+        ItemStack left = salvage.copy();
+        for (ItemStack stack : slots) {
+            if (left.isEmpty()) {
+                break;
+            }
+            if (ItemStack.isSameItemSameComponents(stack, left) && stack.getCount() < stack.getMaxStackSize()) {
+                int moved = Math.min(left.getCount(), stack.getMaxStackSize() - stack.getCount());
+                stack.grow(moved);
+                left.shrink(moved);
+            }
+        }
+        if (!left.isEmpty() && occupied() < PodStats.of(pod).cargoSlots()) {
+            put(firstFree(), left);
+            left = ItemStack.EMPTY;
+        }
+        sync(pod);
+        return left;
+    }
+
     /** The finds in the hold (#1659), in slot order, each slot's stack a copy; empty while the cargo is unreadable. */
     public List<ItemStack> finds() {
         return held().filter(stack -> FindRegistry.findOf(stack).isPresent())

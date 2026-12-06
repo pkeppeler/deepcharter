@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "deepcharter:blocks/buried_scrap",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:scrap_iron",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:scrap_copper",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}
