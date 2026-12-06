@@ -15,3 +15,4 @@ key.deepcharter.sonar_mark  marks or clears the echo being looked at, beside the
 key.deepcharter.transmission_log  opens the comms log from the world, seated or on foot, to re-read a transmission; vanilla has no message-history key (chat scrolls away) and the log must not be a handbook page (SPEC section 5)
 key.deepcharter.transmission_dismiss  drops the transmission or Directive popup on screen from the world, seated or on foot (#1949); vanilla has no dismiss key, Esc opens the pause menu, and every click is spent on digging, steering or drilling
 key.deepcharter.wreck_locator  folds the wreck locator panel beside the scanner to its title and opens it again (#1676); vanilla has no key for a HUD panel of a mod, and a click aboard steers or drills
+key.deepcharter.charter_sidebar  hides or shows the charter accounts sidebar on this screen only; vanilla has no key for the scoreboard sidebar (only F1, which hides the whole HUD) and a click in the world digs or uses

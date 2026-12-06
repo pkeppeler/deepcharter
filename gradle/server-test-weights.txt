@@ -45,6 +45,9 @@ CampaignSurfaceParityTest 3
 CampaignTerrainTest 16
 CampaignWorldHashTest 1
 CharterCoreTest 5
+# CharterSidebarTest: not yet measured in CI (#1940). Three default-environment tests that each finish in their first tick,
+# about 1 s together in a local run; refresh from CI.
+CharterSidebarTest 1
 ChunkUnloadTest 1
 ClaimFeaturesTest 41
 ClientTestWatchdogTest 2
