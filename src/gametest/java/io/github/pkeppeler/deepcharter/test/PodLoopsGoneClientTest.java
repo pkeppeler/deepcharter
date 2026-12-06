@@ -115,9 +115,7 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
      */
     private static void docked(ClientGameTestContext context, TwoPlayerServer two, Heard heard, Vec3 bay) {
         Vec3 over = bay.add(0, OVER_THE_BAY, 0);
-        two.server()
-                .runOnServer(server -> realPlayer(server, two)
-                        .teleportTo(server.overworld(), over.x, over.y, over.z, Set.of(), 0f, 0f, true));
+        teleportPlayer(two, over);
         ClientWait.arrived(context, two.server());
         int tugId = two.server().computeOnServer(server -> {
             ServerLevel level = server.overworld();
@@ -174,9 +172,7 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
         int podId = mockPilots(context, two, bay.add(FAR, 0, 0));
         List<SoundInstance> loops = awaitLoopsOf(context, heard, podId);
         Vec3 away = bay.add(AWAY, OVER_THE_BAY, 0);
-        two.server()
-                .runOnServer(server -> realPlayer(server, two)
-                        .teleportTo(server.overworld(), away.x, away.y, away.z, Set.of(), 0f, 0f, true));
+        teleportPlayer(two, away);
         awaitGone(context, podId, UNLOAD_SECONDS, "the client to unload the pod the player left behind");
         context.waitTicks(STOP_TICKS); // tick-wait: the engine lets go of a stopped loop: see STOP_TICKS
         List<String> left = context.computeOnClient(client -> describe(client, heard.playing(client, loops::contains)));
@@ -306,6 +302,12 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
         BlockPos anchor = Colony.anchor(server, ColonyAnchor.HANGAR)
                 .orElseThrow(() -> new AssertionError("the colony has no hangar"));
         return Vec3.atBottomCenterOf(anchor);
+    }
+
+    private static void teleportPlayer(TwoPlayerServer two, Vec3 to) {
+        two.server()
+                .runOnServer(server -> realPlayer(server, two)
+                        .teleportTo(server.overworld(), to.x, to.y, to.z, Set.of(), 0f, 0f, true));
     }
 
     private static ServerPlayer realPlayer(MinecraftServer server, TwoPlayerServer two) {
