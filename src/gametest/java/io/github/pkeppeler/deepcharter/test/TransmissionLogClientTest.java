@@ -62,6 +62,7 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
             ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
             Identifier dismissed = context.computeOnClient(
                     client -> TransmissionOverlay.transmission().orElseThrow().id());
+            context.takeScreenshot("transmission-before-dismiss");
             context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
             ClientWait.until(
                     context,
@@ -73,6 +74,7 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
             require(
                     !context.computeOnClient(client -> TransmissionOverlay.typed()),
                     "the next transmission starts typing from the beginning");
+            context.takeScreenshot("transmission-after-dismiss");
 
             context.getInput().pressKey(TransmissionLogKeys.OPEN);
             ClientWait.until(
@@ -145,6 +147,7 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
                     context,
                     "the slip on screen",
                     client -> slip.placement().isPresent() && slip.getWantedVisibility() == Toast.Visibility.SHOW);
+            context.takeScreenshot("slip-before-dismiss");
             context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
             ClientWait.until(
                     context, "the slip cleared", client -> slip.placement().isEmpty());
