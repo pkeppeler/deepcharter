@@ -962,7 +962,7 @@ public class M2SliceScenario extends EvidenceScenario {
             still("35-the-figure-is-gone");
         }
 
-        /** A 3 x 4 drift with a rail, from u -7 in the scar out {@link #DRIFT_LENGTH} blocks; its shell sealed first. */
+        /** A 3 x 4 drift with a rail, from u -7 in the scar out {@link #DRIFT_LENGTH} blocks; shell sealed first. */
         private static void cutDrift(ServerLevel level, StructureSite site) {
             // The box that is cut: RoomCarver seals the shell round it, which is the floor, the ceiling, both walls
             // and the
