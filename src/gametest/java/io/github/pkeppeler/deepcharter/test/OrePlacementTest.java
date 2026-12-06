@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
@@ -154,8 +155,11 @@ public class OrePlacementTest {
                 oreTotal += expected;
                 expectFrequency(helper, zone, counted, block, expected);
             }
-            double bare = 1 - oreTotal;
             String name = ZONE_NAMES[zone];
+            // Buried scrap (#1959) is on the fill's ore list, so a block it takes rolls no hazard.
+            double scrap = EarlyRunModel.placedChance(name, BuriedScrap.ID.toString());
+            expectFrequency(helper, zone, counted, BuriedScrap.BLOCK, scrap);
+            double bare = 1 - oreTotal - scrap;
             double gas =
                     EarlyRunModel.hazardChance(name, "deepcharter:gas_pocket").orElse(0);
             expectFrequency(
@@ -1162,6 +1166,7 @@ public class OrePlacementTest {
         // Columnar basalt is layer 3's rock that its lining turned (#972) after the fill rolled it.
         return state.is(LayerBlocks.GROUND)
                 || state.is(FindRegistry.FINDS)
+                || state.is(BuriedScrap.BLOCK)
                 || state.is(LayerBlocks.COLUMNAR_BASALT)
                 || state.is(LayerBlocks.CAVE_CRATE)
                 || state.is(HazardBlocks.COMPANY_ROCK)

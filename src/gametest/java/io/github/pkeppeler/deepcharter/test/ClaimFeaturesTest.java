@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CaveOreFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindClearance;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
@@ -215,8 +216,11 @@ public class ClaimFeaturesTest {
         for (int zone = 0; zone < Zones.COUNT; zone++) {
             ZoneFillFeature fill = (ZoneFillFeature) feature(level, fills[zone]);
             // The fill's ores, not its finds (#1659): a find is one block the fill places, never part of a seam.
+            // Buried scrap (#1959) is fill-only: a host the pod's drill breaks to scrap, sold for nothing, so no seam
+            // carries it and the seams compare against the fill's sale ores.
             Map<Block, Double> chances = fill.ores().stream()
                     .filter(entry -> FindRegistry.kindOf(entry.block()).isEmpty())
+                    .filter(entry -> entry.block() != BuriedScrap.BLOCK)
                     .collect(Collectors.toMap(ZoneFillFeature.Entry::block, ZoneFillFeature.Entry::chance));
             Map<Block, Integer> weights = seams.zones().get(zone).stream()
                     .collect(Collectors.toMap(CaveOreFeature.Weighted::ore, CaveOreFeature.Weighted::weight));

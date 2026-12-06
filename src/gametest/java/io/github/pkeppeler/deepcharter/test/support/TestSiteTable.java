@@ -165,6 +165,7 @@ final class TestSiteTable {
         claim("HandDepthTest", 1, 41596, 41607, 41295, 41305);
 
         row("HandChargeTest", 1, 8519, 8569, 64, 10, 5375, 5425);
+        claim("HandChargeTest", 1, 9863, 9913, 5375, 5425);
 
         claim("HandbookChaptersSixToNineTest", 0, 7200, 7215, 7200, 7215);
         claim("HandbookChaptersSixToNineTest", 1, 12992, 13007, 12992, 13007);
@@ -404,6 +405,8 @@ final class TestSiteTable {
         row("PodDrillTest", 1, 4019, 4030, 64, 3, 2995, 3005);
         claim("PodDrillTest", 1, 3509, 3515, 2997, 3003);
         claim("PodDrillTest", 1, 4275, 4286, 2995, 3005);
+        claim("PodDrillTest", 1, 4339, 4350, 2995, 3005);
+        claim("PodDrillTest", 1, 4403, 4414, 2995, 3005);
         claim("PodDrillTest", 2, 3509, 3515, 2997, 3003);
         claim("PodDrillTest", LAST, 3573, 3579, 2997, 3003);
         claim("PodDrillTest", LAST, 4213, 4219, 2997, 3003);

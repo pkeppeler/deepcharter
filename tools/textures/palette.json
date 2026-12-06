@@ -17,6 +17,8 @@
     "ore_shadow": ["#16110f", "#241b17"],
     "ironium_rust": "#8a4a2c",
     "claim_tools_look": ["#14201a", "#3c6650", "#64987a", "#8cc4a2", "#b4e2c6", "#e0f8ea"],
+    "buried_scrap_look": ["#24060a", "#701420", "#9c2028", "#c03438", "#e05a50", "#ff9c8c"],
+    "buried_scrap_wire": "#e08a48",
     "colony_relics_look": ["#1a0a1a", "#481e44", "#743870", "#9c5a96", "#c084ba", "#e2b4dc"],
     "fossils_look": ["#241a0c", "#5e4a2a", "#94784c", "#c0a46e", "#e0c894", "#f6e6c0"],
     "ironium_look": ["#1a1c20", "#3c4048", "#5c626c", "#7e8590", "#9aa0a8", "#b0b4b8"],
