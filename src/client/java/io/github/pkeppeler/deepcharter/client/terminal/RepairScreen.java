@@ -17,10 +17,10 @@ import net.minecraft.world.item.Item;
 
 /**
  * An unrepaired terminal's screen: its part slots, each showing the part that goes there until it is in, over the
- * player's inventory. Beside each slot its part is named, marked fitted, in the pack or neither, and the name shows the
- * part's recipe ({@link PartLinks}, #1944); the line under the slots says so. The text says to insert every part, or, while the terminal before
- * it is broken, which to repair first, and it follows the server when that terminal is repaired while the screen is
- * open. Every placement is the server's to allow ({@link RepairMenu}).
+ * player's inventory. Beside each slot its part is named, marked fitted, in the pack or neither, and the name shows
+ * the part's recipe ({@link PartLinks}, #1944); the line under the slots says so. The text says to insert every part,
+ * or, while the terminal before it is broken, which to repair first, and it follows the server when that terminal is
+ * repaired while the screen is open. Every placement is the server's to allow ({@link RepairMenu}).
  */
 public final class RepairScreen extends CrtMenuScreen<RepairMenu> {
     /** Each typed slot with a part, and the link that names it. */

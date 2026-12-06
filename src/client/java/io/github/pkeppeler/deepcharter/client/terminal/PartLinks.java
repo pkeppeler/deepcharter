@@ -39,7 +39,10 @@ public final class PartLinks {
 
     private PartLinks() {}
 
-    /** A link for {@code part} at ({@code x}, {@code y}), as wide as its widest label and one line high, over {@code screen}. */
+    /**
+     * A link for {@code part} at ({@code x}, {@code y}), as wide as its widest label and one line high, over {@code
+     * screen}.
+     */
     public static CrtButton link(Screen screen, Font font, Item part, Have have, int x, int y) {
         int width = Arrays.stream(Have.values())
                 .mapToInt(each -> CrtText.width(font, label(part, each).getString()))
