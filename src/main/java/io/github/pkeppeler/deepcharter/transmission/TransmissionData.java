@@ -26,7 +26,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  *
  * <ul>
  *   <li>Per charter: the transmissions it has fired, in order, and for each member how many of them that member has been sent (a
- *       cursor into the fired list). A member with no cursor has been sent none, so a member who joins later is sent the story so far.
+ *       cursor into the fired list). A member with no cursor has been sent none: a member who joins later has the story
+ *       so far filed and hears only its latest ({@link Transmissions#onJoined}, #1954).
  *   <li>Per charter: the bonuses that could not be credited yet because the account was full, to try again.
  *   <li>For the world: the repair transmissions fired live by any charter, in the order they first fired, for charters founded later.
  * </ul>

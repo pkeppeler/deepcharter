@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A fired transmission joins the charter's fired set, and pays its bonus, once. Each member is sent the fired set in order, from
  * their own place in it: at once when the transmission fires if they are online, otherwise on their next login. A member who joins later
- * starts at the beginning and is sent the charter's story so far. A charter founded after a repair transmission first fired has it in
+ * has the charter's story so far filed straight into their comms log, and only its latest is sent to play on screen
+ * ({@link #onJoined}, #1954). A charter founded after a repair transmission first fired has it in
  * its fired set from the start, with no bonus.
  *
  * <p>Nothing here throws because of saved data or a delivery: unreadable data does nothing and is logged once, a saved id that the data
@@ -114,7 +115,30 @@ public final class Transmissions {
         }
     }
 
-    /** Called when a player logs in: pays what is pending for their charter, and sends them what they missed. */
+    /**
+     * {@code member} has just joined {@code charter} (#1954). An online member has the charter's story so far filed
+     * in their comms log and hears only its latest ({@link #fileThenSend}). An offline one is left with no place in the
+     * story, so their next login does the same ({@link #deliverOnLogin}). Every other online member is then sent what
+     * they have not been sent, as on any delivery. Nothing is fired, so no bonus is paid again.
+     */
+    public static void onJoined(MinecraftServer server, TransmissionData data, CharterId charter, UUID member) {
+        if (!readable(server, data)) {
+            return;
+        }
+        Charter found = requireCharter(server, charter);
+        ServerPlayer player = server.getPlayerList().getPlayer(member);
+        if (player != null) {
+            fileThenSend(server, data, found, player);
+        }
+        deliver(server, data, found);
+    }
+
+    /**
+     * Called when a player logs in: pays what is pending for their charter, and sends them what they missed. A member
+     * with no place in the story yet was approved while offline: they hear only the latest, as a member who joins
+     * online does (#1954). Every member who has been sent anything has a place, since the charter's first transmission
+     * fires when it is founded.
+     */
     public static void deliverOnLogin(MinecraftServer server, ServerPlayer player) {
         TransmissionData data = TransmissionData.get(server);
         if (!data.isReadable()) {
@@ -122,7 +146,11 @@ public final class Transmissions {
         }
         Charters.readableCharterOf(server, player.getUUID()).ifPresent(charter -> {
             payPending(server, data, charter.id());
-            sendUnsent(server, data, charter, player);
+            if (data.progress(charter.id()).cursors().containsKey(player.getUUID())) {
+                sendUnsent(server, data, charter, player, 0);
+            } else {
+                fileThenSend(server, data, charter, player);
+            }
         });
     }
 
@@ -191,17 +219,33 @@ public final class Transmissions {
         for (UUID member : charter.roster()) {
             ServerPlayer player = server.getPlayerList().getPlayer(member);
             if (player != null) {
-                sendUnsent(server, data, charter, player);
+                sendUnsent(server, data, charter, player, 0);
             }
         }
     }
 
     /**
-     * Sends {@code player} each transmission after their place, in order. The place moves past a transmission only once it is sent, so a
+     * Files every transmission {@code player} has not been sent but the latest straight into their comms log, unplayed,
+     * and sends the latest carrying how many were filed, so its panel says so and names the log's key (#1954). A filed
+     * transmission is not sent, so {@link TransmissionEvents#DELIVERED} does not fire for it.
+     */
+    private static void fileThenSend(
+            MinecraftServer server, TransmissionData data, Charter charter, ServerPlayer player) {
+        TransmissionData.Progress progress = data.progress(charter.id());
+        int filed = progress.unsent(player.getUUID()).size() - 1;
+        if (filed > 0) {
+            data.markSent(charter.id(), player.getUUID(), progress.fired().size() - 1);
+        }
+        sendUnsent(server, data, charter, player, Math.max(filed, 0));
+    }
+
+    /**
+     * Sends {@code player} each transmission after their place, in order. The last one sent carries {@code filed}, how
+     * many {@link #fileThenSend} filed before it. The place moves past a transmission only once it is sent, so a
      * failure sends it again later and loses nothing; a listener that throws is logged and does not stop the rest.
      */
     private static void sendUnsent(
-            MinecraftServer server, TransmissionData data, Charter charter, ServerPlayer player) {
+            MinecraftServer server, TransmissionData data, Charter charter, ServerPlayer player, int filed) {
         TransmissionData.Progress progress = data.progress(charter.id());
         List<Identifier> unsent = progress.unsent(player.getUUID());
         if (unsent.isEmpty()) {
@@ -209,7 +253,8 @@ public final class Transmissions {
         }
         int sent = progress.fired().size() - unsent.size();
         String director = directorName(server, charter, player);
-        for (Identifier id : unsent) {
+        for (int i = 0; i < unsent.size(); i++) {
+            Identifier id = unsent.get(i);
             Optional<Transmission> transmission = TransmissionCatalog.find(id);
             if (transmission.isEmpty()) {
                 // A transmission removed from the data file: skip it for good, saying so once.
@@ -222,7 +267,10 @@ public final class Transmissions {
             } else {
                 try {
                     if (ServerPlayNetworking.canSend(player, TransmissionPayload.TYPE)) {
-                        ServerPlayNetworking.send(player, new TransmissionPayload(id, charter.name(), director));
+                        ServerPlayNetworking.send(
+                                player,
+                                new TransmissionPayload(
+                                        id, charter.name(), director, i == unsent.size() - 1 ? filed : 0));
                     }
                 } catch (RuntimeException e) {
                     DeepCharter.LOGGER.error(

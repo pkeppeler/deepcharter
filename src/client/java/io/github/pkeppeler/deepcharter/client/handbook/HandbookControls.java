@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.pod.SonarKeys;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
 import io.github.pkeppeler.deepcharter.client.wreck.WreckLocatorKeys;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -81,7 +82,11 @@ public final class HandbookControls {
                     List.of(new Row("show", List.of(options -> CatalogueKeys.MATERIALS)), new Row("held"))),
             new Sheet("spec", List.of(new Row("open", List.of(options -> CatalogueKeys.SPEC_SHEET)))),
             new Sheet("shelf", List.of(new Row("craftable"))),
-            new Sheet("comms", List.of(new Row("log", List.of(options -> TransmissionLogKeys.OPEN)))));
+            new Sheet(
+                    "comms",
+                    List.of(
+                            new Row("log", List.of(options -> TransmissionLogKeys.OPEN)),
+                            new Row("dismiss", List.of(options -> TransmissionDismissKeys.DISMISS)))));
 
     /** The sheets bound into a chapter: the chapter's id, and its sheets in the order they are bound. */
     record ChapterSheets(Identifier chapter, List<Sheet> sheets) {}
