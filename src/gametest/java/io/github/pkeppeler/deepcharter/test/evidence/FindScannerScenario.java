@@ -95,7 +95,7 @@ public class FindScannerScenario extends EvidenceScenario {
         int findY = pod[1] - FINDS[0][1] * zoom + zoom / 2;
         context.getInput().setCursorPos(findX * scale + scale / 2.0, findY * scale + scale / 2.0);
         context.waitTicks(5);
-        for (int step = zoom; step < Math.max(zoom, ScannerViewScreen.maxZoom(scale) - 1); step++) {
+        for (int step = zoom; step < Math.max(zoom, ScannerViewScreen.fullZoom(scale) - 1); step++) {
             context.getInput().scroll(1);
             context.waitTicks(3);
         }

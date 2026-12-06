@@ -17,9 +17,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "scanner-full-view" (#1507): in layer 2, a Mole with a tier 1 scanner and then a tier 2 one opens
- * the scanner's full view with its key, zooms in round an ore to the block textures at full size, pans with a drag,
- * zooms out to 1 px a block, centres on the pod with C and closes. The pointer hovers the gold, so the line under
- * the map names it.
+ * the scanner's full view with its key, zooms in round an ore to the block textures at full size and on to the
+ * closest zoom, four times that (#1948), pans with a drag, zooms out to 1 px a block, centres on the pod with C and
+ * closes. The pointer hovers the gold, so the line under the map names it.
  */
 public class ScannerViewScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 30;
@@ -82,11 +82,9 @@ public class ScannerViewScenario extends EvidenceScenario {
         context.waitTick();
         hold(context);
         screenshot(context, "scanner-view-tier-" + tier + "-open");
-        int maxZoom = ScannerViewScreen.maxZoom(scale);
-        for (int step = zoom; step < maxZoom; step++) {
-            context.getInput().scroll(1);
-            hold(context);
-        }
+        zoomTo(context, screen, ScannerViewScreen.fullZoom(scale), scale);
+        screenshot(context, "scanner-view-tier-" + tier + "-full-size");
+        zoomTo(context, screen, ScannerViewScreen.maxZoom(scale), scale);
         screenshot(context, "scanner-view-tier-" + tier + "-closest");
         context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
         for (int step = 0; step < DRAG_STEPS; step++) {
@@ -97,10 +95,7 @@ public class ScannerViewScenario extends EvidenceScenario {
         context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
         hold(context);
         screenshot(context, "scanner-view-tier-" + tier + "-panned");
-        for (int step = maxZoom; step > 1; step--) {
-            context.getInput().scroll(-1);
-            hold(context);
-        }
+        zoomTo(context, screen, 1, scale);
         screenshot(context, "scanner-view-tier-" + tier + "-farthest");
         context.getInput().pressKey(ScannerViewScreen.CENTRE_KEY);
         hold(context);
@@ -111,6 +106,23 @@ public class ScannerViewScenario extends EvidenceScenario {
                 "the player still riding",
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
         hold(context);
+    }
+
+    /**
+     * Scrolls one step at a time, in or out, until the view is at {@code target} px a cell, holding each step for the
+     * GIF. The whole ladder is at most {@code maxZoom} steps long, so more than that means a scroll did not land.
+     */
+    private void zoomTo(ClientGameTestContext context, ScannerViewScreen screen, int target, int scale) {
+        for (int step = 0; step <= ScannerViewScreen.maxZoom(scale); step++) {
+            int zoom = context.computeOnClient(client -> screen.zoom());
+            if (zoom == target) {
+                return;
+            }
+            context.getInput().scroll(zoom < target ? 1 : -1);
+            hold(context);
+        }
+        throw new AssertionError("the full view should have zoomed to %d px a cell, it stayed at %d"
+                .formatted(target, context.computeOnClient(client -> screen.zoom())));
     }
 
     private void hold(ClientGameTestContext context) {

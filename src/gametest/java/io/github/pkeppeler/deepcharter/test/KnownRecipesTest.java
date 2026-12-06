@@ -33,6 +33,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.VarInt;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -284,18 +286,107 @@ public class KnownRecipesTest {
             }
             everything.put(items.get(i), unlockers);
         }
-        int bytes = encodedSize(server, new RecipeUnlocksPayload(everything));
-        // The map's own length is one VarInt of at most 3 bytes.
-        int budget = items.size() * RecipeUnlocksPayload.MAX_ENTRY_BYTES + 3;
+        int bytes = encodedSize(server, new RecipeUnlocksPayload(everything, Map.of()));
+        // The map's own length is one VarInt of at most 3 bytes, and the empty sources map's one byte.
+        int budget = items.size() * RecipeUnlocksPayload.MAX_ENTRY_BYTES + 3 + 1;
         if (bytes > budget) {
             throw helper.assertionException(
                     items.size() + " items with full lists took " + bytes + " bytes, over the budget of " + budget);
         }
-        int shipped = encodedSize(server, RecipeUnlocksPayload.of(server));
+        RecipeUnlocksPayload real = RecipeUnlocksPayload.of(server);
+        int shipped = encodedSize(server, real);
         if (shipped >= MAX_CLIENTBOUND_PAYLOAD) {
             throw helper.assertionException("the shipped payload takes " + shipped + " bytes");
         }
+        int shippedUnlockers = encodedSize(server, new RecipeUnlocksPayload(real.unlockers(), Map.of()));
+        int unlockersBudget = real.unlockers().size() * RecipeUnlocksPayload.MAX_ENTRY_BYTES + 3 + 1;
+        if (shippedUnlockers > unlockersBudget) {
+            throw helper.assertionException(
+                    "the shipped unlockers take %s bytes, over %s", shippedUnlockers, unlockersBudget);
+        }
         helper.succeed();
+    }
+
+    /**
+     * #1984: the places sent for each item no recipe makes stay within their byte budget: every shipped entry encodes
+     * within {@link RecipeUnlocksPayload#MAX_SOURCE_ENTRY_BYTES}, and 65,000 full unlocker entries beside
+     * {@link RecipeUnlocksPayload#MAX_SOURCED_ITEMS} entries of that size fit the 1 MiB limit.
+     */
+    @GameTest
+    public void theSourcesStayWithinTheirByteBudget(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        long worst = 65_000L * RecipeUnlocksPayload.MAX_ENTRY_BYTES
+                + (long) RecipeUnlocksPayload.MAX_SOURCED_ITEMS * RecipeUnlocksPayload.MAX_SOURCE_ENTRY_BYTES
+                + 3
+                + 2;
+        if (worst >= MAX_CLIENTBOUND_PAYLOAD) {
+            throw helper.assertionException("the worst payload the budgets allow takes %s bytes", worst);
+        }
+        RecipeUnlocksPayload real = RecipeUnlocksPayload.of(server);
+        if (real.sources().isEmpty()) {
+            throw helper.assertionException("the shipped payload names no place for any item");
+        }
+        // Two empty maps take a byte each, so one entry alone is its payload less two bytes.
+        real.sources().forEach((item, places) -> {
+            int entry = encodedSize(server, new RecipeUnlocksPayload(Map.of(), Map.of(item, places))) - 2;
+            if (entry > RecipeUnlocksPayload.MAX_SOURCE_ENTRY_BYTES) {
+                throw helper.assertionException(
+                        "%s's places take %s bytes, over %s",
+                        BuiltInRegistries.ITEM.getKey(item), entry, RecipeUnlocksPayload.MAX_SOURCE_ENTRY_BYTES);
+            }
+        });
+        helper.succeed();
+    }
+
+    /**
+     * #1984: the payload refuses sources the server never builds, by its constructor and so by its decoder: an item
+     * with no places or too many, an item a recipe makes sent with places, and more items than the codec allows.
+     */
+    @GameTest
+    public void thePayloadRefusesSourcesTheServerNeverSends(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Component place = Component.literal("Somewhere");
+        expectRefused(
+                helper,
+                "an item with no places",
+                () -> new RecipeUnlocksPayload(Map.of(), Map.of(Items.FLINT, List.of())));
+        expectRefused(
+                helper,
+                "an item with too many places",
+                () -> new RecipeUnlocksPayload(Map.of(), Map.of(Items.FLINT, List.of(place, place, place, place))));
+        expectRefused(
+                helper,
+                "a made item sent with places",
+                () -> new RecipeUnlocksPayload(
+                        Map.of(Items.LEAD, List.of(Items.STRING)), Map.of(Items.LEAD, List.of(place))));
+        RecipeUnlocksPayload real = RecipeUnlocksPayload.of(server);
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess());
+        try {
+            RecipeUnlocksPayload.CODEC.encode(buffer, real);
+            if (!RecipeUnlocksPayload.CODEC.decode(buffer).equals(real)) {
+                throw helper.assertionException("the shipped payload does not decode to itself");
+            }
+            buffer.clear();
+            // No unlockers, then a sources map one longer than the codec allows.
+            VarInt.write(buffer, 0);
+            VarInt.write(buffer, RecipeUnlocksPayload.MAX_SOURCED_ITEMS + 1);
+            expectRefused(
+                    helper,
+                    "more sourced items than the codec allows",
+                    () -> RecipeUnlocksPayload.CODEC.decode(buffer));
+        } finally {
+            buffer.release();
+        }
+        helper.succeed();
+    }
+
+    private static void expectRefused(GameTestHelper helper, String what, Runnable build) {
+        try {
+            build.run();
+        } catch (RuntimeException expected) {
+            return;
+        }
+        throw helper.assertionException("the payload accepts %s", what);
     }
 
     private static int encodedSize(MinecraftServer server, RecipeUnlocksPayload payload) {

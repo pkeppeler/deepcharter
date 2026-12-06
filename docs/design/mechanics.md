@@ -888,6 +888,40 @@ A free fall wrecks a stock pod from about 47 blocks, a 40-block fall costs about
 **Open question.**
 - Should a loaded pod's rotor brake less? It does: past the brake limit (#1971) it cannot brake a fall to a safe landing, see [The straining rotor and the brake limit](#the-straining-rotor-and-the-brake-limit-1963-1971-a).
 
+## Pod collisions (#1660, A)
+
+**Problem.** At the friends playtest (2026-11-27) a player asked that two pods meeting in mid-air should both be wrecked. The operator's reason: a charter sharing one bore would have to bore it twice as wide and keep a traffic rule, down one side and up the other. SPEC section 6 says charters are friendly with no PvP, so a crash that kills could be used to grief another charter.
+
+**User decision (2026-11-28, #1660).** Two pods of the same charter that collide take hull damage by their closing speed, and a hard enough impact can kill, with no cap. Pods of different charters never damage each other, so SPEC section 6 stands. [ADR 0174](../adr/0174-pods-of-one-charter-that-collide-lose-hull-by-closing-speed.md) records the rule.
+
+**Rule (A).** `PodCollisions` notes every pod that ticks and, at the end of the level's tick, sweeps each pair from where the two were when the tick began to where they are now. A pair hits when their boxes start apart and meet during the tick; the closing speed is the difference of their velocities along the face they met on. Each pod loses `HardLanding.hullDamage` at that speed, by its own stats: free up to `hardLandingSpeed` (0.7 a tick, 14 blocks a second), then `hullDamagePerSpeed` (70, so 3.5 hull for each block a second over). Both pods take it, through `HullLosses` with `HullCause.COLLISION`, so a hull that runs out wrecks the pod and its crew dies by the wreck rule (CrewFate). Each seated player hears the crash (`pod.crash`) and reads "Crew pod hit at N m/s (safe 14): hull took N. Keep apart", which teaches the safe speed at the moment it is passed. When the hit strikes an empty pod or wrecks one, every online member of the charter is told in chat which two pods met, how fast, and what each lost or that it was wrecked, with the traffic rule; the wreck report alone does not name a cause. The Staying Safe chapter of the handbook names the hazard and the rule.
+
+- **The same curve as a hard landing.** Landing on a crewmate's pod costs what landing on rock at that speed costs, and one number (14 blocks a second) is the safe speed for both, which the hit's line repeats. The SINK gauge shows only the pod's own sink, so it covers a fall onto a crewmate's pod and not a horizontal or mixed meeting, whose closing speed depends on the other pod too.
+- **Velocity, not distance.** A pod's velocity is the one it set out with on its move, before a floor cut the move short, so a pod that drops through a crewmate's onto the ground in one tick hits it at its full sink speed. A towed pod has no velocity of its own: the cable places it, so only the other pod's speed counts against it.
+- **Once per contact.** A pair that was already overlapping when the tick began does not hit, however long the boxes then overlap. Faces that only touch do not meet, so a pod sliding down another's side is not a crash.
+- **A placement is not a move.** A pod's move counts only as far as its own velocity: blocks only shorten a move, so a longer one means something set the pod down inside the tick (a tow step, a rock escape, a hangar slot), which `setPos` does without moving the tick's start. A pod set 6 blocks across another costs nothing; counted as a move it would read as 120 blocks a second.
+- **Who can hurt whom.** Only two pods of one live charter. A pod that is unowned, or whose owner is dormant or gone, is anyone's (the pod screen opens for anyone), so it belongs to no charter and neither hurts nor is hurt, even by another pod of its dormant owner flown by someone else (components the build cannot read count the same). A wreck neither hurts nor is hurt: it has no hull left. A tug and the pods on its cables never hurt each other, nor do two pods on one tug's cables, because the lines drag them into each other on every turn; a towed pod can still be hit by any other pod of its charter.
+- **Pods stay passable.** Pods still pass through each other: the hit is hull, a crash and a line, not a stop. Making pods solid to each other would change towing, hangar slots and the tug's dock, which all place one pod next to or into another.
+
+| Meeting | Closing speed | Hull lost by each stock pod | Source |
+|---|---|---|---|
+| Two pods driving head on at 4 blocks a second | 8 blocks a second | 0 | modelled |
+| Two pods sprinting head on (8 blocks a second each) | 16 | 7 | modelled |
+| A pod climbing at full rotor (7) into one sinking at the safe limit (14) | 21 | 24.5 | modelled |
+| A drop meeting at 0.98, 1.37 and 1.76 blocks a tick | 19.6, 27.4, 35.3 | 19.6, 47.0, 74.5 | measured (`PodCollisionTest`) |
+| A free fall at terminal speed onto a parked pod | 76 | about 218: both wrecked | measured |
+
+The modelled rows assume the stock Mole's speeds (`PodTuning.Movement`): drive 0.2, sprint 0.4, climb 0.35 blocks a tick.
+
+**Ladder.** By hand: keep the traffic rule, watch the SINK gauge, and bore a shared shaft two pods wide. Later (open question): a proximity tone when a crewmate's pod is close above or below, from the sounder or sonar, and the landing-skid part of [Hard landings](#hard-landings-319-a), which would soften both.
+
+**Knobs.** `PodTuning.Movement` `hardLandingSpeed` and `hullDamagePerSpeed` (shared with hard landings), `PodCollisions.MAX_STEP` (a pair further apart than two of these at the end of a tick is not checked: a fall at terminal sink plus a block), `lang pod.json` `deepcharter.pod.collision` and `deepcharter.pod.collision.report`, the handbook's `staying_safe.text.1`.
+
+**Open questions.**
+- Should pods of one charter be solid to each other, so a slow touch stops a pod instead of passing through?
+- Should a proximity cue warn of a crewmate's pod in the same bore before the hit? The cockpit has no collision alert: a hard landing's HARD LANDING alert is predictive, from the pod's own sink, and a meeting's closing speed depends on a pod the cockpit does not track.
+- Should loose ore rattle in a collision as in a hard landing? It does not today.
+
 ## The void under a broken breach crust (#333, interim)
 
 **Interim.** Remove it with the tall world ([ADR 0029](../adr/0029-the-campaign-is-one-tall-world-and-the-uncharted-chain-joins-through-seams.md), #214 and #215), where a breach is physical crust between two Y bands and nothing is open below it.
@@ -1997,11 +2031,11 @@ In the player's units: a pod on the crafted scanner still has ore on its map on 
 
 - **A key opens the scan full screen from any seat** (M by default, Xaero's World Map's; `ScannerViewKeys`). It shows the same slice the cockpit window shows: the same tier range, the same lava and gas rules, nothing beyond range. Past the area's edge the screen is the out-of-range raster.
 - **Controls copy the full-screen map mods.** Drag with any button to pan, scroll to zoom round the pointer, C to centre on the pod again, the key or Escape to close. A drag cannot lose the map: some of it always covers the middle of the view.
-- **Zoom is in whole GUI pixels a cell**, from 1 to the size that draws a block's 16-pixel texture at full size on screen (8 at GUI scale 2, 4 at scale 4; just over full size at an odd scale). It opens at the largest whole size that shows the whole area, or the closest zoom when that is smaller, centred on the pod.
+- **Zoom is in whole GUI pixels a cell (#1948, A).** The wheel steps a pixel at a time from 1 to full size, the size that draws a block's 16-pixel texture at full size on screen (8 at GUI scale 2, 4 at scale 4; just over full size at an odd scale), then by whole multiples of full size up to 4 times it (32 at scale 2, 16 at scale 4). Past full size the full-size picture, built as it is below full size, is scaled up by a whole factor, nearest neighbour, so it stays crisp. (At GUI scales 1, 2 and 4 a full-size cell is exactly 16 screen pixels, so every texture pixel is as wide as the next; at an odd scale the full-size cell is resampled from 16 to a little more, as before, and the whole factor scales that.) The view opens at the largest of those sizes that shows the whole area, centred on the pod, but never at the closest: a small area that would fit at 4 times opens at 3 times, so the wheel can always zoom in from where it opens. An area that fits only at 1 px (tier 5 on a 320 x 240 GUI) opens there, with no zoom out left.
 - **Hovering a cell names it** under the map, with where it lies from the pod's feet: a rock or ore by the block readout's name (a gas pocket below tier 3 reads as the stone it is drawn as), Lava, Lava beside the bore, Gas pocket, or Open space, then for example "3 M ahead, 4 M down" (metres as M, the cockpit's style). The heading names the tier, the reach each way, up and down, and the zoom in pixels a block.
 - **Pod state while it is open (user decision: as any screen).** It is not a pause screen, so the world goes on, and the pilot's keys no longer reach the pod: it stops on its treads, stops drilling, and one in the air falls as with the inventory open. A pilot should land before studying the map; a navigator can keep it open while the pilot drives.
 - **Co-op.** Each player opens their own view on their own client; nothing is sent to the server.
-- **Cost.** The full view keeps its own picture of the cells (`ScannerMap.VIEW`), so it never makes the cockpit window rebuild its own. A picture is rebuilt only when the zoom changes or a rescan reads differently (`ScanSlice.sameReading`; a pod at rest over still rock rebuilds nothing), and the view's picture is freed when the view closes. At the closest zoom a tier 2 picture is 49 x 41 cells of 16 pixels; tier 5's would be about 7 million pixels, which no chassis can fit yet.
+- **Cost.** The full view keeps its own picture of the cells (`ScannerMap.VIEW`), so it never makes the cockpit window rebuild its own. A picture is rebuilt only when the zoom changes below full size or a rescan reads differently (`ScanSlice.sameReading`; a pod at rest over still rock rebuilds nothing), and the view's picture is freed when the view closes. At full size and closer, a tier 2 picture is 49 x 41 cells of 16 pixels (a closer zoom only draws it larger); tier 5's would be about 7 million pixels, which no chassis can fit yet.
 - **Step popups wait while it is open,** as they do behind a transmission, and show once it closes.
 
 **Knobs.** `ScannerTuning.areas`; `UpgradeTuning` (scanner prices); `ScannerViewScreen` (the full view's zoom range and layout); `theme/cockpit.json` `ribbonScannerW` and `ribbonScannerH` (a new window size needs new areas: `ScannerWindowFillClientTest` fails a band or an uneven crop at every tier).
