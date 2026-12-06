@@ -33,7 +33,8 @@ import net.minecraft.world.phys.Vec3;
  * and after its light has spread, a wide view of the lit circle, and a Retained walking in from the dark that turns at
  * the light's edge.
  *
- * <p>Stills: {@code dark-before}, {@code lit-after}, {@code lit-wide}, {@code tower-near}, {@code figure-at-edge}. Clip:
+ * <p>Stills: {@code dark-before}, {@code lit-after}, {@code lit-wide}, {@code tower-near}, {@code figure-at-edge}.
+ * Clip:
  * {@code light-tower-edge}, the figure walking up to the edge and turning.
  */
 public class LightTowerScenario extends EvidenceScenario {
