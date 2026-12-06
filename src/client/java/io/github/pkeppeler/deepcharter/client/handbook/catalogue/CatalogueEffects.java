@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
+import io.github.pkeppeler.deepcharter.ore.LoadTooltip;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -19,9 +20,10 @@ import net.minecraft.world.effect.MobEffectUtil;
 
 /**
  * The inventory's active effects, drawn in a row over the catalogue (see {@link CatalogueLayout#effects}) as vanilla's
- * compact list draws them: each is a tile with its icon, and the name, level and time left are its tooltip. A row too
- * short for tiles, or too crowded for them, is bare icons. Vanilla's own list stands right of the inventory image,
- * under the catalogue while the panels are shown, and is not drawn then (ADR 0094).
+ * compact list draws them: each is a tile with its icon, and the name, level and time left are its tooltip (the
+ * Ore/Fuel status states its load instead, {@link LoadTooltip}). A row too short for tiles, or too crowded for them,
+ * is bare icons. Vanilla's own list stands right of the inventory image, under the catalogue while the panels are
+ * shown, and is not drawn then (ADR 0094).
  */
 public final class CatalogueEffects {
     private static final Identifier BACKGROUND =
@@ -86,9 +88,11 @@ public final class CatalogueEffects {
             MobEffectInstance effect = effects.get(hovered);
             float tickRate =
                     client.level == null ? 20f : client.level.tickRateManager().tickrate();
+            Component label = label(effect);
             graphics.setTooltipForNextFrame(
                     client.font,
-                    List.of(label(effect), MobEffectUtil.formatDuration(effect, 1f, tickRate)),
+                    LoadTooltip.lines(effect, label, player)
+                            .orElseGet(() -> List.of(label, MobEffectUtil.formatDuration(effect, 1f, tickRate))),
                     Optional.empty(),
                     mouseX,
                     mouseY);

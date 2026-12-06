@@ -33,7 +33,8 @@
 		"deepcharter.layer.client.mixins.json",
 		"deepcharter.continuity.mixins.json",
 		"deepcharter.continuity.client.mixins.json",
-		"deepcharter.sound.client.mixins.json"
+		"deepcharter.sound.client.mixins.json",
+		"deepcharter.ore.client.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.19.5",

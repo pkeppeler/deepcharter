@@ -6,6 +6,9 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.item.v1.ItemComponentTooltipProviderRegistry;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -53,6 +56,18 @@ public final class OreRegistry {
                     .persistent(Versioned.codec(DrilledMass.VERSION, DrilledMass.BODY))
                     .networkSynchronized(Versioned.streamCodec(DrilledMass.VERSION, DrilledMass.STREAM_CODEC))
                     .build());
+
+    /**
+     * What weighs on each player, for the Ore/Fuel status's tooltip (#1952). Session only (no {@code persistent}): the
+     * next tick sets it again, so no save holds one. Synced to its own player only, who reads the tooltip. Registered
+     * here, at init, because Fabric tells a joining client which synced attachments exist and skips one made later.
+     */
+    public static final AttachmentType<Versioned<OreLoad>> ORE_LOAD = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "ore_load_shown"),
+            builder -> builder.initializer(() -> Versioned.of(OreLoad.NONE))
+                    .syncWith(
+                            Versioned.streamCodec(OreLoad.VERSION, OreLoad.STREAM),
+                            AttachmentSyncPredicate.targetOnly()));
 
     private static final Map<OreType, Item> ITEMS = new EnumMap<>(OreType.class);
     private static final Map<OreType, Block> BLOCKS = new EnumMap<>(OreType.class);

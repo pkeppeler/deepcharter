@@ -4,9 +4,11 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.OreLoad;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -45,6 +47,7 @@ public class OverburdenedTest {
     private static final int MAX_TICKS = 1200;
     private static final String LOAD = "ore_load";
     private static final String FIRST_PICKUP_KEY = "deepcharter.ore.first_pickup";
+    private static final String FIRST_FUEL_KEY = "deepcharter.ore.first_fuel";
     private static final String HEAVY_KEY = "deepcharter.ore.tooltip.heavy";
     private static final String HAUL_KEY = "deepcharter.ore.tooltip.haul";
     private static final int SETTLE_TICKS = 10;
@@ -94,6 +97,67 @@ public class OverburdenedTest {
                 walker.leave();
                 helper.succeed();
             }
+        });
+    }
+
+    /**
+     * #1952: a load whose slowdown is under the felt threshold neither slows nor shows, and the coal that takes it over
+     * does both, with the load the tooltip reads and the first-fuel line. One coal is such a light load.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aLoadTooLightToFeelIsCarriedFreeAndTheNextCoalShowsIt(GameTestHelper helper) {
+        OreTuning tuning = OreTuning.DEFAULT;
+        float coal = FuelTuning.DEFAULT.weight().coal();
+        int count = 1;
+        while (tuning.slowdown(count * coal) == 0) {
+            count++;
+        }
+        int felt = count;
+        if (felt < 2) {
+            throw failure(helper, "one coal should be too light to feel, it slows by %s", tuning.slowdown(coal));
+        }
+        int light = felt - 1;
+        MockPlayer walker = MockPlayers.join(helper, "burden-light");
+        ServerPlayer player = walker.player();
+        player.getInventory().add(new ItemStack(Items.COAL, light));
+        int[] stage = {0};
+        int[] settled = {0};
+        TestTicks.each(helper, () -> {
+            MobEffectInstance effect = player.getEffect(OreRegistry.OVERBURDENED);
+            OreLoad load = Versioned.readable(player, OreRegistry.ORE_LOAD).orElse(OreLoad.NONE);
+            if (stage[0] == 0) {
+                if (effect != null || loadModifier(player) != null) {
+                    walker.leave();
+                    throw failure(helper, "%s coal should slow nothing and show nothing, got %s", light, effect);
+                }
+                if (load.packTenths() == OreEncumbrance.tenths(light * coal) && ++settled[0] >= SETTLE_TICKS) {
+                    requireFuelLines(helper, walker, 0, "under the felt slowdown");
+                    player.getInventory().add(new ItemStack(Items.COAL));
+                    stage[0] = 1;
+                }
+                return;
+            }
+            if (effect == null) {
+                return;
+            }
+            AttributeModifier modifier = loadModifier(player);
+            double slowdown = tuning.slowdown(felt * coal);
+            if (modifier == null
+                    || Math.abs(modifier.amount() + slowdown) > 1e-9
+                    || load.packTenths() != OreEncumbrance.tenths(felt * coal)
+                    || load.extraTenths() != 0) {
+                walker.leave();
+                throw failure(
+                        helper,
+                        "%s coal should slow by %s and send its load, got modifier %s and load %s",
+                        felt,
+                        slowdown,
+                        modifier,
+                        load);
+            }
+            requireFuelLines(helper, walker, 1, "at the felt slowdown");
+            walker.leave();
+            helper.succeed();
         });
     }
 
@@ -347,7 +411,16 @@ public class OverburdenedTest {
     @GameTest
     public void theNewLinesAreInTheLanguageFile(GameTestHelper helper) {
         JsonObject lang = HandbookChaptersOneToFiveTest.lang();
-        for (String key : List.of(FIRST_PICKUP_KEY, HEAVY_KEY, HAUL_KEY, "effect.deepcharter.overburdened")) {
+        for (String key : List.of(
+                FIRST_PICKUP_KEY,
+                HEAVY_KEY,
+                HAUL_KEY,
+                "effect.deepcharter.overburdened",
+                "effect.deepcharter.overburdened.load",
+                "effect.deepcharter.overburdened.counts",
+                "effect.deepcharter.overburdened.slower",
+                "effect.deepcharter.overburdened.grip",
+                "effect.deepcharter.overburdened.fix")) {
             if (!lang.has(key) || lang.get(key).getAsString().isBlank()) {
                 throw failure(helper, "the language file has no line for %s", key);
             }
@@ -365,6 +438,18 @@ public class OverburdenedTest {
         return lines.stream()
                 .anyMatch(line -> line.getContents() instanceof TranslatableContents translatable
                         && translatable.getKey().equals(key));
+    }
+
+    private static void requireFuelLines(GameTestHelper helper, MockPlayer walker, int expected, String when) {
+        long lines = walker.chatMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents translatable
+                        && translatable.getKey().equals(FIRST_FUEL_KEY))
+                .count();
+        if (lines != expected) {
+            walker.leave();
+            throw failure(
+                    helper, "%s the first-fuel line should have been sent %s time(s), was %s", when, expected, lines);
+        }
     }
 
     private static void requireLines(GameTestHelper helper, MockPlayer walker, int expected, String when) {
