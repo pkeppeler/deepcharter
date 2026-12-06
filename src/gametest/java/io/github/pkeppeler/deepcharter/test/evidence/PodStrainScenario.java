@@ -102,8 +102,7 @@ public class PodStrainScenario extends EvidenceScenario {
                 context.waitTicks(1); // tick-wait: a frame without the cleared toast
                 screenshot(context, "pod-strain-boarded-over-brake");
 
-                // The LOAD gauge just under the brake limit (55: two einsteinium and a platinium) and just over it
-                // (60).
+                // The LOAD gauge just under the brake limit (55: two einsteinium, a platinium) and just over it (60).
                 gaugeStill(context, singleplayer, 2, 1, "pod-strain-gauge-under-brake");
                 gaugeStill(context, singleplayer, 3, 0, "pod-strain-gauge-over-brake");
 
