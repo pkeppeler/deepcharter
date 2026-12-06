@@ -4,6 +4,12 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.layer.StructureKind;
+import io.github.pkeppeler.deepcharter.layer.StructureSite;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -107,6 +113,55 @@ public class WreckLocatorTest {
             }
             helper.succeed();
         });
+    }
+
+    /** Blocks each step of {@link #clearOfWreckSites} moves the pod along x. */
+    private static final int CLEAR_STEP = 64;
+
+    /** Blocks past the locator's reach that {@link #clearOfWreckSites} keeps a site, for the pod's own offsets. */
+    private static final int CLEAR_MARGIN = 8;
+
+    /** Steps either way {@link #clearOfWreckSites} tries, all inside this class's claim. */
+    private static final int CLEAR_STEPS = 6;
+
+    /**
+     * An x near {@code wanted} where a tier 2 locator at {@link #FEET} reaches no wreck site's Prospector. Every
+     * spacing cell of Prospector's Run, in the same level 200-odd blocks below, holds one, drawn and sighted with the
+     * column the test loads, and where each lands follows the world seed and the site's size (#1678 moved them).
+     */
+    private static int clearOfWreckSites(GameTestHelper helper, int wanted) {
+        ServerLevel level = TestLayers.level(helper, StructureKind.WRECK.layer());
+        LayerChain.Band band = TestLayers.band(level, StructureKind.WRECK.layer());
+        BlockPos conduit = Colony.anchor(level.getServer(), ColonyAnchor.CONDUIT)
+                .orElseThrow(() -> failure(helper, "the colony was not built"));
+        int spacing = LayerTuning.DEFAULT.structureSpacing();
+        int reach = WreckTuning.DEFAULT.locatorRanges().getLast() + CLEAR_MARGIN;
+        for (int step = 0; step <= 2 * CLEAR_STEPS; step++) {
+            int x = wanted + (step % 2 == 0 ? 1 : -1) * ((step + 1) / 2) * CLEAR_STEP;
+            BlockPos pod = new BlockPos(x, FEET, Z);
+            boolean clear = true;
+            for (int cellX = Math.floorDiv(x - reach, spacing); cellX <= Math.floorDiv(x + reach, spacing); cellX++) {
+                for (int cellZ = Math.floorDiv(Z - reach, spacing);
+                        cellZ <= Math.floorDiv(Z + reach, spacing);
+                        cellZ++) {
+                    BlockPos origin = StructureSite.in(
+                                    level.getSeed(),
+                                    StructureKind.WRECK,
+                                    band.minY(),
+                                    band.height(),
+                                    cellX,
+                                    cellZ,
+                                    conduit)
+                            .origin();
+                    clear &= origin.distSqr(pod) > (double) reach * reach;
+                }
+            }
+            if (clear) {
+                return x;
+            }
+        }
+        throw failure(
+                helper, "no x within %d blocks of %d is clear of every wreck site", CLEAR_STEPS * CLEAR_STEP, wanted);
     }
 
     private static void expectFound(GameTestHelper helper, WreckLocator.Reading reading, BlockPos offset) {
@@ -249,7 +304,7 @@ public class WreckLocatorTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void withNothingInRangeTheReadingSaysSo(GameTestHelper helper) {
-        int x = 2400;
+        int x = clearOfWreckSites(helper, 2400);
         MockPlayer owner = owner(helper);
         site(helper, x, List.of(), (level, made) -> {
             PodEntity pod = locating(helper, level, x, 2, owner);

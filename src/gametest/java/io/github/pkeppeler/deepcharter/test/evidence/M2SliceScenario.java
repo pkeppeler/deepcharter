@@ -815,9 +815,9 @@ public class M2SliceScenario extends EvidenceScenario {
             still("32-layer-2-the-old-workings");
         }
 
-        /** A rail drift this long runs from the wreck bay's west wall, in the structure's own axis {@code u}, to where the figure starts. */
+        /** A rail drift this long runs from u -7, inside the wreck site's scar, out along the site's axis {@code u}. */
         private static final int DRIFT_LENGTH = 40;
-        /** Where the Mole is set in the drift, in {@code u}: the bay's west wall is at -7. */
+        /** Where the Mole is set in the drift, in {@code u}: the drift's open end is at -7, in the scar. */
         private static final double MOLE_AT_U = -10;
         /** Where the figure starts: the far end of the drift is lit by the lava behind it, so it starts where the drift is dark. */
         private static final int FIGURE_AT_U = -27;
@@ -962,7 +962,7 @@ public class M2SliceScenario extends EvidenceScenario {
             still("35-the-figure-is-gone");
         }
 
-        /** A 3 x 4 drift with a rail down it, from the bay's west wall out {@link #DRIFT_LENGTH} blocks. Its shell is sealed first. */
+        /** A 3 x 4 drift with a rail down it, from u -7 in the scar out {@link #DRIFT_LENGTH} blocks. Shell sealed first. */
         private static void cutDrift(ServerLevel level, StructureSite site) {
             // The box that is cut: RoomCarver seals the shell round it, which is the floor, the ceiling, both walls
             // and the
