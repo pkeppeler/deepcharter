@@ -2,6 +2,7 @@
   "commands.deepcharter.pod.spawn.failed": "Could not spawn a pod here",
   "commands.deepcharter.pod.spawn.success": "Spawned a pod",
   "commands.deepcharter.pod.spawn.success_scanner": "Spawned a pod for your charter, with a tier 1 scanner",
+  "deepcharter.pod.collision": "Crew pod collision: the hull took %s. Keep to one side",
   "deepcharter.pod.dump.no_pod": "You are not riding a pod",
   "deepcharter.pod.dump.success": "Dumped %s ore",
   "deepcharter.pod.first_sprint": "Sprint: hold %s with %s and the pod runs %s%% faster on open ground and in the air, for about %s%% more fuel a metre. It drills no faster.",

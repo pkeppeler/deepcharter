@@ -43,6 +43,9 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
     // D was held last tick, so that one press starts one quarter turn (PodSteering). Server only.
     private @Nullable Direction turnTarget;
     private boolean turnKeyHeld;
+    // Neither saved nor synced: the velocity the pod set out with on its last move, before blocks cut it short
+    // (PodCollisions reads it). Server only.
+    private Vec3 moveVelocity = Vec3.ZERO;
 
     public PodEntity(EntityType<? extends PodEntity> type, Level level) {
         super(type, level);
@@ -92,6 +95,15 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
 
     void setTurnKeyHeld(boolean turnKeyHeld) {
         this.turnKeyHeld = turnKeyHeld;
+    }
+
+    /** The velocity of the pod's last move before blocks stopped it, zero until it first moves. Written only by PodMovement. */
+    Vec3 moveVelocity() {
+        return moveVelocity;
+    }
+
+    void setMoveVelocity(Vec3 moveVelocity) {
+        this.moveVelocity = moveVelocity;
     }
 
     /** The blasting charge this pod has set and that is still burning, or null. Written only by PodCharge. */

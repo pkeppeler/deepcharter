@@ -53,6 +53,7 @@ deepcharter.find.lost_hold_full  @item.deepcharter.fossil_hind_limb
 deepcharter.ore.company_rock_cutter_hot
 deepcharter.ore.company_rock_refused
 deepcharter.ore.gas_blast  180
+deepcharter.pod.collision  180
 deepcharter.pod.hard_landing  180
 
 # Pod
