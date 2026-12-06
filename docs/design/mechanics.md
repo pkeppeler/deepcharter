@@ -3521,7 +3521,7 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Problem.** A wreck keeps its owner's place (#1595), and a solo player has nobody to tow it home. The user decided on a one-use tug bought at a terminal (2026-11-27), then made it a tiny Mole for one that cannot dig and tows only a wreck, with tiered fuel tanks and fuel managed as in any pod (2026-11-30).
 
-**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
+**The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows only a wreck, at one fixed load whatever the wreck holds. Each member has one tug out at a time. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place.
 
 **Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.7 of a Mole's at each tier: 7 L stock, 9.1 (tier 1, crafted), 11.9 (tier 2, $500), 15.4 (tier 3, $1,250, its cap). Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank layer 3's (831 m, about 11.5 L).
 
@@ -3529,7 +3529,9 @@ The air rows are the same numbers: the rotor does not change the drive speed. Th
 
 **Trade-offs.** Money and a trip; it reaches only the bores already dug, and only as deep as its tank; the pilot's pack is lost if the tug is.
 
-**Knobs.** `HangarTuning.tugPrice` ($100); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
+**Docking is told (#1941, A).** A pilot who stopped by the hangar and saw the tug vanish took docking for a fault. Each player aboard a launched tug in the bay is now told, with an action-bar line that gives the wait and the way out and a chime, on the tick it comes in or the tick they board it there. It docks only once it rests on the floor and `dockSettleTicks` (two seconds, whole seconds since the line says it) have passed since a player aboard was last told. A tug in the bay with nobody aboard waits for a player, so no one boards a tug that docks under them unwarned. A pilot who did not mean to dock lifts off or drives out in that time; leaving the bay starts the wait again on return.
+
+**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.7); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**
 - Should a tug tow another charter's wreck? Today the cable's access rule decides, as for any tow.

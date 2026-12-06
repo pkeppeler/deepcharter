@@ -6,9 +6,11 @@ import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /**
  * A flat phosphor-outlined button, or with the machine panel on ({@link PanelLook}) a button drawn from the pack's button sprites. It
@@ -17,7 +19,9 @@ import net.minecraft.network.chat.Component;
 public final class CrtButton extends Button implements PanelButton {
     private boolean marked;
     private boolean selected;
+    private boolean link;
     private Optional<Component> about = Optional.empty();
+    private Optional<Component> narration = Optional.empty();
     private OptionalInt swatch = OptionalInt.empty();
     private int swatchBorder;
 
@@ -51,6 +55,32 @@ public final class CrtButton extends Button implements PanelButton {
         this.swatch = OptionalInt.of(fill);
         this.swatchBorder = border;
         return this;
+    }
+
+    /**
+     * Draws this button as a line of text with no box, from its left edge, in the phosphor colour: underlined while it
+     * can be pressed, with a hover fill behind it while pointed at. A list of names that each open something (the parts
+     * a Mole or a terminal takes, #1944) reads as text and still takes clicks, keys and tips.
+     */
+    public CrtButton link() {
+        this.link = true;
+        return this;
+    }
+
+    @Override
+    public boolean drawsFace() {
+        return !link;
+    }
+
+    /** Sets what a screen reader says for the button in place of its label, which may be terse marks. */
+    public CrtButton narration(Component narration) {
+        this.narration = Optional.of(narration);
+        return this;
+    }
+
+    @Override
+    protected MutableComponent createNarrationMessage() {
+        return narration.map(AbstractWidget::wrapDefaultNarrationMessage).orElseGet(super::createNarrationMessage);
     }
 
     /** Sets what the row does, which {@link AboutTip} shows while the player points at the button, before the press. */
@@ -87,6 +117,22 @@ public final class CrtButton extends Button implements PanelButton {
         CrtTuning tuning = CrtTuning.current();
         boolean lit = (isHoveredOrFocused() || marked || selected) && active;
         Font font = Minecraft.getInstance().font;
+        if (!drawsFace()) {
+            boolean pointed = isHoveredOrFocused() && active;
+            if (pointed) {
+                graphics.fill(getX(), getY(), getRight(), getBottom(), tuning.hoverFillColor());
+            }
+            String text = getMessage().getString();
+            int y = getY() + (getHeight() - font.lineHeight) / 2;
+            CrtDraw.glowText(graphics, font, text, getX(), y, tuning.phosphorColor());
+            if (active) {
+                // The underline says it can be pressed, as a link does.
+                int underline = y + font.lineHeight;
+                graphics.fill(
+                        getX(), underline, getX() + CrtText.width(font, text), underline + 1, tuning.phosphorColor());
+            }
+            return;
+        }
         PanelLook panel = PanelLook.current();
         Screen drawn = PanelLook.drawnScreen();
         if (drawn != null) {

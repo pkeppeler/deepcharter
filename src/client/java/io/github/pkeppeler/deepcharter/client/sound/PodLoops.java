@@ -111,9 +111,8 @@ public final class PodLoops {
     }
 
     private static void tick(Minecraft client) {
-        // A loop the engine declined to start (a pod out of range) never ticks and would hold its key for ever.
-        LOOPS.values().forEach(loop -> loop.endIfNeverStarted(client.getSoundManager()));
-        LOOPS.values().removeIf(Loop::isStopped);
+        SoundManager sounds = client.getSoundManager();
+        LOOPS.values().removeIf(loop -> loop.endIfDone(sounds));
         ClientLevel level = client.level;
         if (level != trackedLevel) {
             reset(level);
@@ -124,7 +123,12 @@ public final class PodLoops {
         trackMovement(level);
         for (Entity entity : level.entitiesForRendering()) {
             // A pod the client has not ticked yet may be dropped again at once.
-            if (entity instanceof PodEntity pod && !pod.isRemoved() && pod.tickCount > 0) {
+            // A copy the level no longer holds under its id gets no loop: the entity it holds there gets it.
+            if (entity instanceof PodEntity pod
+                    && !pod.isRemoved()
+                    && pod.tickCount > 0
+                    // entity-query: one lookup by id in the client's own level, of a pod it is drawing
+                    && level.getEntity(pod.getId()) == pod) {
                 for (Channel channel : Channel.values()) {
                     // A loop of a state the pod has left is not ended here: it falls to silence and stops itself.
                     channel.soundOf(pod).ifPresent(wanted -> {
@@ -175,7 +179,7 @@ public final class PodLoops {
 
         @Override
         public void tick() {
-            if (pod.isRemoved() || pod.level() != Minecraft.getInstance().level) {
+            if (podGone()) {
                 stop();
                 return;
             }
@@ -200,11 +204,31 @@ public final class PodLoops {
             }
         }
 
-        /** Ends a loop that is not playing {@link #START_GRACE_TICKS} client ticks after it was handed to the sound manager. */
-        private void endIfNeverStarted(SoundManager sounds) {
-            if (++ageTicks > START_GRACE_TICKS && !isStopped() && !sounds.isActive(this)) {
+        /**
+         * Whether the pod has left the world the client shows (#1941): removed, in another level, or no longer the
+         * entity that level holds under its id, as a copy left behind by a level swap or a re-add is. A loop of such a
+         * pod would play on with no pod to follow.
+         */
+        private boolean podGone() {
+            ClientLevel level = Minecraft.getInstance().level;
+            // entity-query: one lookup by id in the client's own level, the pod this loop was started for
+            return pod.isRemoved() || level == null || pod.level() != level || level.getEntity(pod.getId()) != pod;
+        }
+
+        /**
+         * From the client's tick, before the sound engine's, so a loop never holds its key for ever: ends the loop when
+         * its pod is gone, even if the sound engine skips it, or when the engine declined to start it (a pod out of
+         * range: such a loop never ticks) {@link #START_GRACE_TICKS} ticks after it was handed over. Returns whether
+         * the loop has stopped, by this or by itself.
+         */
+        private boolean endIfDone(SoundManager sounds) {
+            if (!isStopped() && podGone()) {
+                stop();
+                sounds.stop(this);
+            } else if (++ageTicks > START_GRACE_TICKS && !isStopped() && !sounds.isActive(this)) {
                 stop();
             }
+            return isStopped();
         }
 
         /** {@code stop()} is protected: the outer class ends loops through this. */

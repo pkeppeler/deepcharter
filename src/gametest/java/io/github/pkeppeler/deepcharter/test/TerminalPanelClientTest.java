@@ -222,8 +222,11 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
                     ? labelled.panelLabelWidth(Minecraft.getInstance().font)
                     : CrtText.width(
                             Minecraft.getInstance().font, button.getMessage().getString());
+            // A text link (#1944) draws no face: its text is the whole button, from its left edge, with an underline.
+            boolean face = !(button instanceof PanelButton drawn) || drawn.drawsFace();
             int start = panel ? PanelLook.current().labelStart(button.getWidth(), width, pips) : 0;
             if (panel
+                    && face
                     && (start < PanelLook.LABEL_MARGIN || start + width > button.getWidth() - PanelLook.LABEL_MARGIN)) {
                 problems.add(when + ": " + ClientChecks.labelOf(button) + " is " + width + " wide, starting " + start
                         + " in a button " + button.getWidth() + " wide");
@@ -232,7 +235,13 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
             // needs a 12 pixel button for a clear row
             // above and below it, and a two line label (the work orders, which sit 2 and 10 pixels down) a 20
             // pixel one.
-            int needed = button instanceof OrderRowButton ? MIN_TWO_LINE_BUTTON : MIN_BUTTON_HEIGHT;
+            int needed = button instanceof OrderRowButton
+                    ? MIN_TWO_LINE_BUTTON
+                    : face ? MIN_BUTTON_HEIGHT : Minecraft.getInstance().font.lineHeight + 2;
+            if (!face && button.getWidth() < width) {
+                problems.add(when + ": " + ClientChecks.labelOf(button) + " is " + width + " wide in a button "
+                        + button.getWidth() + " wide");
+            }
             if (panel && button.getHeight() < needed) {
                 problems.add(when + ": " + ClientChecks.labelOf(button) + " is " + button.getHeight()
                         + " high, its label needs " + needed + " for a clear row above and below");
