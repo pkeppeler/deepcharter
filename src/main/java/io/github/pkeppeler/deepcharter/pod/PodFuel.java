@@ -84,7 +84,8 @@ public final class PodFuel {
         if (pod.drilling()) {
             return Activity.DRILLING;
         }
-        boolean driving = pod.getDeltaMovement().horizontalDistanceSqr() > 0 || pod.flying();
+        // A straining rotor burns as a flying one does: the engine works as hard, it only lifts less (#1963).
+        boolean driving = pod.getDeltaMovement().horizontalDistanceSqr() > 0 || pod.flying() || pod.straining();
         return driving ? Activity.MOVING : Activity.IDLE;
     }
 

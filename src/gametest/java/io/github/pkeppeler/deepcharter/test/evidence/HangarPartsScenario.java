@@ -71,7 +71,7 @@ public class HangarPartsScenario extends EvidenceScenario {
                     BlockPos.ZERO,
                     HangarTerminal.TYPE.id(),
                     Optional.<TerminalFeature>of(
-                            new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD)),
+                            new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD, List.of())),
                     List.of(),
                     PodChoice.NONE);
             showConsole(context, none);

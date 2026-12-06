@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitReading;
+import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderState;
+import io.github.pkeppeler.deepcharter.client.pod.PodMotion;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
@@ -32,6 +34,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for the cockpit's load gauge and overloaded lamp (#1449), read from the pixels of the Ribbon at GUI scale 2: the gauge lights a segment for each tenth
@@ -45,6 +48,14 @@ public class PodLoadClientTest implements FabricClientGameTest {
 
     private static final int GUI_SCALE = 2;
     private static final String OVERLOADED = "hud.deepcharter.pod.overloaded";
+    /** The readout's line once the load also passes the brake limit (#1971): a fall lands hard, rotor held or not. */
+    private static final String OVERLOADED_FALLS = "hud.deepcharter.pod.overloaded_falls";
+    /** Client ticks the pilot holds jump on a pod with no lift: the rotor spins up well within it. */
+    private static final int STRAIN_TICKS = 20;
+    /** Ironium in the tug pilot's pack: 60 as loose ore, past the tug's brake limit of about 59. */
+    private static final int TUG_PACK_IRONIUM = 6;
+    /** Blocks a pod with no lift may move up while its rotor strains: none, bar rounding. */
+    private static final double STAYS_DOWN = 1e-3;
     /** The lamp the overload lights: the last of the Ribbon's row. */
     private static final int OVERLOAD_LAMP = CockpitHud.LAMPS - 1;
 
@@ -81,23 +92,31 @@ public class PodLoadClientTest implements FabricClientGameTest {
             ClientWait.until(context, "the Ribbon over the seated pilot", CockpitHud::showsReadout);
 
             // A light pod: an empty bay and pack.
-            State light = load(context, singleplayer, 0, 0, false);
+            State light = load(context, singleplayer, 0, 0, null);
             expectGauge(light, 0, false, "an empty pod");
             // Near the limit: two einsteinium are 8 tenths of a stock Mole's climb limit.
-            State near = load(context, singleplayer, 2, 0, false);
+            State near = load(context, singleplayer, 2, 0, null);
             expectGauge(near, 8, false, "two einsteinium in the bay");
-            // Over it, with no key held: a third.
-            State over = load(context, singleplayer, 3, 0, true);
+            // At it, with no key held: an ironium in the pack, double as loose ore, makes 50, under the brake limit of
+            // 59.
+            State at = load(context, singleplayer, 2, 1, OVERLOADED);
+            expectGauge(at, 10, true, "two einsteinium in the bay and an ironium in the pack");
+            // Over the brake limit too: a third einsteinium makes 60, and the line says a fall lands hard.
+            State over = load(context, singleplayer, 3, 0, OVERLOADED_FALLS);
             int overSegments = 12;
             expectGauge(over, overSegments, true, "three einsteinium in the bay");
             // A dump takes ore out of the bay: back under, and the lamp goes out.
-            State dumped = load(context, singleplayer, 2, 0, false);
+            State dumped = load(context, singleplayer, 2, 0, null);
             expectGauge(dumped, 8, false, "a dump of one einsteinium");
             // The pilot's pack weighs on the client too, double as loose ore: two ironium weigh what the third
             // einsteinium does, so the gauge reads as it did over the limit.
-            State pack = load(context, singleplayer, 2, 2, true);
+            State pack = load(context, singleplayer, 2, 2, OVERLOADED_FALLS);
             expectGauge(pack, overSegments, true, "two einsteinium in the bay and two ironium in the pack");
-            load(context, singleplayer, 0, 0, false);
+            // #1963: five einsteinium weigh the whole engine, so the rotor has no lift; held jump still spins it up.
+            load(context, singleplayer, 5, 0, OVERLOADED_FALLS);
+            aHeldJumpWithNoLiftStrainsTheRotor(context);
+            load(context, singleplayer, 0, 0, null);
+            theTugsSeatShowsTheBrakeWarning(context, singleplayer);
         }
     }
 
@@ -109,14 +128,15 @@ public class PodLoadClientTest implements FabricClientGameTest {
 
     /**
      * Puts {@code einsteinium} in the bay and {@code ironium} in the pilot's pack (and nothing else in either), waits for the client to read it, and checks the
-     * readout's OVERLOADED line is there exactly when {@code overloaded}.
+     * readout's overload line is {@code overloadLine}, or that it has none when it is null.
      */
     private static State load(
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             int einsteinium,
             int ironium,
-            boolean overloaded) {
+            @Nullable String overloadLine) {
+        boolean overloaded = overloadLine != null;
         // Ore in the pack is loose ore, which weighs double (ADR 0110).
         float expected = einsteinium * OreType.EINSTEINIUM.mass()
                 + ironium * OreType.IRONIUM.mass() * LooseOreTuning.DEFAULT.weightFactor();
@@ -153,9 +173,12 @@ public class PodLoadClientTest implements FabricClientGameTest {
                     .toList();
             return new Seen(CockpitReading.of(pod, 0), keys, CockpitLook.current());
         });
-        if (seen.readout().contains(OVERLOADED) != overloaded) {
-            throw new AssertionError("With " + what + " the readout " + (overloaded ? "says" : "does not say")
-                    + " OVERLOADED, got " + seen.readout());
+        List<String> overloadLines = seen.readout().stream()
+                .filter(key -> key.equals(OVERLOADED) || key.equals(OVERLOADED_FALLS))
+                .toList();
+        if (!overloadLines.equals(overloadLine == null ? List.of() : List.of(overloadLine))) {
+            throw new AssertionError("With " + what + " the readout's overload line should be " + overloadLine
+                    + ", got " + seen.readout());
         }
         return new State(
                 seen.reading(), seen.readout(), shot(context, "pod-load-" + einsteinium + "-" + ironium), seen.look());
@@ -205,6 +228,13 @@ public class PodLoadClientTest implements FabricClientGameTest {
             throw new AssertionError("The climb limit's mark after segment " + layout.loadLimit() + " is "
                     + Integer.toHexString(mark) + ", expected the limit colour");
         }
+        int brakeAt = CockpitHud.brakeMark(gauge, layout, state.reading(), left);
+        int brake = brakeAt < 0 ? -1 : rgb(state.shot(), brakeAt, middle);
+        if (brakeAt < 0 || brake != (look.sink().warnColor() & 0xFFFFFF)) {
+            throw new AssertionError("With " + what + " the brake limit's mark (at " + brakeAt + ", "
+                    + state.reading().brake() + " of the climb limit) is " + Integer.toHexString(brake)
+                    + ", expected the SINK warning colour");
+        }
         PanelLook.Decal lamps = layout.lamps();
         int size = (lamps.width() - look.lampGap() * (CockpitHud.LAMPS - 1)) / CockpitHud.LAMPS;
         int lamp = rgb(
@@ -216,5 +246,96 @@ public class PodLoadClientTest implements FabricClientGameTest {
             throw new AssertionError("With " + what + " the overloaded lamp is " + Integer.toHexString(lamp)
                     + ", expected " + Integer.toHexString(wantLamp));
         }
+    }
+
+    /**
+     * #1963: the pilot holds jump through the real key binding on a pod with no lift. The server marks the rotor
+     * straining and the client sees it, the pod stays on its floor, and the rotor the client draws folds out and turns:
+     * the pod is seen to try and fail. Let go, it stops.
+     */
+    private static void aHeldJumpWithNoLiftStrainsTheRotor(ClientGameTestContext context) {
+        double startY =
+                context.computeOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                        .getY());
+        context.getInput().holdKey(options -> options.keyJump);
+        try {
+            ClientWait.until(
+                    context,
+                    "the client's pod straining under held jump",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod && pod.straining());
+            PodMotion motion = new PodMotion();
+            PodGeoRenderState state = new PodGeoRenderState();
+            float[] spins = new float[2];
+            for (int tick = 0; tick < STRAIN_TICKS; tick++) {
+                int at = tick;
+                context.runOnClient(client -> {
+                    PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                    state.x = pod.getX();
+                    state.z = pod.getZ();
+                    state.ageInTicks = at;
+                    motion.advance(pod, state, 0f, 1f, 0f);
+                    if (at == STRAIN_TICKS / 2) {
+                        spins[0] = state.rotorSpin;
+                    }
+                });
+                context.waitTick(); // tick-wait: one frame a tick for the motion, as the renderer advances it
+            }
+            spins[1] = state.rotorSpin;
+            double[] seen = context.computeOnClient(client -> {
+                PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                return new double[] {pod.getY() - startY, pod.straining() ? 1 : 0, pod.flying() ? 1 : 0};
+            });
+            if (Math.abs(seen[0]) > STAYS_DOWN || seen[1] != 1 || seen[2] != 0) {
+                throw new AssertionError("A pod with no lift under held jump strains and stays down: it moved "
+                        + seen[0] + ", straining " + seen[1] + ", flying " + seen[2]);
+            }
+            if (state.rotorOut != 1f || spins[1] == spins[0]) {
+                throw new AssertionError("A straining rotor folds out and turns: out " + state.rotorOut + ", spin "
+                        + spins[0] + " then " + spins[1]);
+            }
+            shot(context, "pod-load-straining");
+        } finally {
+            context.getInput().releaseKey(options -> options.keyJump);
+        }
+        ClientWait.until(
+                context,
+                "the rotor no longer straining once jump is let go",
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod && !pod.straining());
+    }
+
+    /**
+     * #1971 came from a tug: its pilot sees the same plate. The pilot moves to a rescue tug and carries six ironium in
+     * the pack, 60 as loose ore, past the tug's brake limit: the cockpit is up from the tug's seat and its plate says
+     * OVERLOADED: FALLS LAND HARD.
+     */
+    private static void theTugsSeatShowsTheBrakeWarning(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            player.stopRiding();
+            PodEntity tug = TestEntities.create(PodRegistry.TUG, (ServerLevel) pod.level());
+            tug.setPos(pod.getX(), pod.getY(), pod.getZ());
+            pod.discard();
+            tug.level().addFreshEntity(tug);
+            if (!player.startRiding(tug)) {
+                throw new AssertionError("the player could not mount the tug");
+            }
+            player.getInventory().clearContent();
+            player.getInventory().add(new ItemStack(OreRegistry.item(OreType.IRONIUM), TUG_PACK_IRONIUM));
+        });
+        ClientWait.until(
+                context,
+                "the tug's cockpit with the plate's brake warning",
+                client -> CockpitHud.showsReadout(client)
+                        && ClientSession.player(client).getVehicle() instanceof PodEntity tug
+                        && tug.chassis().isTug()
+                        && PodStatusHud.readout(ClientSession.player(client), tug).stream()
+                                .anyMatch(line -> line.text().getContents() instanceof TranslatableContents contents
+                                        && contents.getKey().equals(OVERLOADED_FALLS)),
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity seat
+                        ? "seated in " + seat.chassis().id() + ", load " + PodLoad.of(seat)
+                        : "not seated");
+        shot(context, "pod-load-tug");
     }
 }
