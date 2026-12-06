@@ -47,7 +47,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -312,7 +314,14 @@ public class EntityQueryAuditTest {
                 statue,
                 new UnloadedChunk.Stages(
                         () -> WorldData.with(server, ColonySite.TYPE, first, () -> FounderStatue.restoreHands(server)),
-                        () -> WorldData.with(server, ColonySite.TYPE, second, () -> FounderStatue.restoreHands(server)),
+                        () -> WorldData.with(server, ColonySite.TYPE, second, () -> {
+                            // The hands mark the second plinth with a block in a chunk loaded only for this tick: put
+                            // it back now, before the chunk unloads with it.
+                            BlockPos marker = FounderStatue.markerPos(server).orElseThrow();
+                            BlockState unmarked = level.getBlockState(marker);
+                            FounderStatue.restoreHands(server);
+                            level.setBlock(marker, unmarked, Block.UPDATE_CLIENTS);
+                        }),
                         entitiesLoaded(level, statue),
                         () -> "the first pair of hands",
                         () -> {

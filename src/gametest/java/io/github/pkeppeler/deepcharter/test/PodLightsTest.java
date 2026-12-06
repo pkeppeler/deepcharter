@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLightLedger;
 import io.github.pkeppeler.deepcharter.pod.PodLightsTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Findings;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -118,6 +119,7 @@ public class PodLightsTest {
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
     public void theLightFollowsThePodAndLeavesNoTrail(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = TestLayers.pos(TestLayers.SURFACE, 5600, 64, 5600);
         CharterId charter = charter(helper);
@@ -306,6 +308,7 @@ public class PodLightsTest {
 
     @GameTest(maxTicks = 100)
     public void aLedgerEntryNoPodHoldsIsSweptAndNothingElseIs(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         PodEntity pod = litPod(helper, charter(helper), 2, 0);
         ServerLevel level = helper.getLevel();
         BlockPos stale = pod.blockPosition().offset(-4, 0, -4);
@@ -356,6 +359,7 @@ public class PodLightsTest {
     /** The chunk goes away with a lit pod in it, and comes back with the pod unpowered, so the only way the light goes is cleanup. */
     @GameTest(maxTicks = 2 * FarChunks.AWAIT_BUDGET_TICKS + 1200)
     public void unloadingThePodsChunkLeavesNoLight(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         BlockPos origin = TestLayers.pos(TestLayers.SURFACE, 3040, 64, 3040);
         int chunkX = origin.getX() >> 4;

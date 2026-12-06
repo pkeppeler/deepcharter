@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -354,6 +355,7 @@ public class ScannerTiersTest {
 
     @GameTest
     public void aPodsSliceFollowsItsFootsAndFacing(GameTestHelper helper) {
+        AbsoluteWrites.restoreOnFinish(helper);
         CharterId charter = charter(helper);
         PodEntity pod = ownedPod(helper, charter);
         ServerLevel level = helper.getLevel();
