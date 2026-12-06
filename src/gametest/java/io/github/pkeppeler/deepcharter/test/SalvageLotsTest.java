@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LogCapture;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.ArrayList;
@@ -76,7 +77,7 @@ public class SalvageLotsTest {
 
     private static final BlockPos PAD_NO_GROUND = new BlockPos(-92, 0, 92);
     private static final Identifier SAMPLE_ID = Identifier.parse(SAMPLE);
-    // Copies of SurfaceTuning's lot values, not reads: a changed tuning fails these tests, it does not move them.
+    // Copies of SurfaceTuning's lot values, not reads: theTestsCopiesOfTheLotTuningMatchIt fails on a change to them.
     private static final int LOT_CRATES = 24;
     private static final int PATCH_CRATES = 8;
     private static final int PATCHES_PER_LOT = LOT_CRATES / PATCH_CRATES;
@@ -203,6 +204,23 @@ public class SalvageLotsTest {
                             farthest);
                 }
             }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theTestsCopiesOfTheLotTuningMatchIt(GameTestHelper helper) {
+        SurfaceTuning tuning = SurfaceTuning.DEFAULT;
+        List<Integer> shipped =
+                List.of(tuning.lotCrates(), tuning.lotPatchCrates(), tuning.lotSpread(), tuning.lotRerolls());
+        List<Integer> copies = List.of(LOT_CRATES, PATCH_CRATES, SPREAD, LAST_REROLL);
+        if (!shipped.equals(copies)) {
+            throw failure(
+                    helper,
+                    "SurfaceTuning's lot crates, patch crates, spread and rerolls are %s, the test's copies %s: update the"
+                            + " copies on purpose, after checking the measures they stand for",
+                    shipped,
+                    copies);
         }
         helper.succeed();
     }
@@ -371,15 +389,21 @@ public class SalvageLotsTest {
 
     /**
      * Levels a pad over the spread round {@code centre} at the ground's height there: {@code ground} on top, rock under
-     * it, open sky over it. Returns the height a crate on it stands at.
+     * it, open sky over it. Returns the height a crate on it stands at. Every block it changes, and any crate set down
+     * on it, goes back to what the world had when the test ends, however it ends: the sample world is shared, and the
+     * surface survey fails on a block the terrain never makes.
      */
-    private static int pad(ServerLevel level, BlockPos centre, BlockState ground) {
+    private static int pad(GameTestHelper helper, ServerLevel level, BlockPos centre, BlockState ground) {
         int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, centre.getX(), centre.getZ());
         int edge = SPREAD + 1;
+        Map<BlockPos, BlockState> before = new LinkedHashMap<>();
+        TestCleanups.onFinish(
+                helper, () -> before.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_ALL)));
         for (int dx = -edge; dx <= edge; dx++) {
             for (int dz = -edge; dz <= edge; dz++) {
                 for (int y = top - 4; y < top + 6; y++) {
                     BlockPos pos = new BlockPos(centre.getX() + dx, y, centre.getZ() + dz);
+                    before.put(pos, level.getBlockState(pos));
                     BlockState state = y < top - 1
                             ? SurfaceBlocks.REGOLITH_ROCK.defaultBlockState()
                             : y == top - 1 ? ground : Blocks.AIR.defaultBlockState();
@@ -446,7 +470,7 @@ public class SalvageLotsTest {
             }
         });
         FarChunks.awaitAllEntityTicking(helper, level, corners(PAD_SET_DOWN), () -> {
-            top[0] = pad(level, PAD_SET_DOWN, SurfaceBlocks.REGOLITH.defaultBlockState());
+            top[0] = pad(helper, level, PAD_SET_DOWN, SurfaceBlocks.REGOLITH.defaultBlockState());
             planks[0] = new BlockPos(PAD_SET_DOWN.getX() + 1, top[0] - 1, PAD_SET_DOWN.getZ());
             level.setBlock(planks[0], Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
             SalvageLotsData.readable(level.getServer())
@@ -518,7 +542,7 @@ public class SalvageLotsTest {
             }
         });
         FarChunks.awaitAllEntityTicking(helper, level, corners(PAD_NO_GROUND), () -> {
-            pad(level, PAD_NO_GROUND, Blocks.OAK_PLANKS.defaultBlockState());
+            pad(helper, level, PAD_NO_GROUND, Blocks.OAK_PLANKS.defaultBlockState());
             SalvageLotsData.readable(level.getServer())
                     .orElseThrow()
                     .grant(
