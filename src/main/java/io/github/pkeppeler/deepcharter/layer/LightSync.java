@@ -22,6 +22,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -540,9 +541,10 @@ public final class LightSync {
     }
 
     /**
-     * Whether the watch is over: its window has run out and the light tasks queued for the chunk by then have run. A light engine
-     * that is behind publishes in wall time, not in ticks, so no tick count ends the watch before they have: a player would keep
-     * the old light (#954). A watch that has waited {@value #TIMEOUT_TICKS} ticks is reported once and kept.
+     * Whether the watch is over: its window has run out and the light tasks queued by then at the chunk and its loaded
+     * neighbours have run. A light engine that is behind publishes in wall time, not in ticks, so no tick count ends the
+     * watch before they have: a player would keep the old light (#954). A watch that has waited {@value #TIMEOUT_TICKS}
+     * ticks is reported once and kept.
      */
     private static boolean windowOver(Key key, NetWatch watch, int now) {
         if (now <= watch.until) {
@@ -553,8 +555,7 @@ public final class LightSync {
         }
         Settling settling = watch.settling;
         if (settling == null) {
-            settling = new Settling(
-                    key.level.getChunkSource().getLightEngine().waitForPendingTasks(key.chunk.x(), key.chunk.z()), now);
+            settling = new Settling(pendingAround(key), now);
             watch.settling = settling;
         }
         if (settling.tasks.isDone()) {
@@ -569,6 +570,20 @@ public final class LightSync {
                     now - settling.since);
         }
         return false;
+    }
+
+    /**
+     * The light tasks queued so far at the chunk and at each loaded neighbour. A block change in a neighbour changes this
+     * chunk's light, and its task is queued at the neighbour's position, which the engine may run after this one's (#494):
+     * a watch that waited only for its own position closed before a neighbour's change was published (#1985).
+     */
+    private static CompletableFuture<?> pendingAround(Key key) {
+        ThreadedLevelLightEngine engine = key.level.getChunkSource().getLightEngine();
+        return CompletableFuture.allOf(ChunkPos.rangeClosed(key.chunk, 1)
+                .filter(near ->
+                        near.equals(key.chunk) || key.level.getChunkSource().getChunkNow(near.x(), near.z()) != null)
+                .map(near -> engine.waitForPendingTasks(near.x(), near.z()))
+                .toArray(CompletableFuture[]::new));
     }
 
     private static void sendLight(ServerPlayer player, ClientboundLightUpdatePacket light) {
