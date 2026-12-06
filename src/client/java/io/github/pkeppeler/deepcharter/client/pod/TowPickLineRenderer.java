@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.pkeppeler.deepcharter.client.theme.TowChainLook;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -13,10 +14,13 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -67,6 +71,54 @@ public final class TowPickLineRenderer {
             context.submitNodeCollector()
                     .submitCustomGeometry(context.poseStack(), TowChainRenderer.renderType(), chain);
         }
+        PodEntity pod = outlined(person, PODS);
+        if (pod != null) {
+            submitOutline(context, pod, camera);
+        }
+    }
+
+    /**
+     * Outlines the hull of the picked pod (#1961), so that of two pods that overlap the person sees which one holds the
+     * cable before the second click: the line box the game draws round a block in reach, round the pod's hitbox. The
+     * pod model draws as GeckoLib geometry, which the game's glowing outline does not reach.
+     */
+    private static void submitOutline(LevelRenderContext context, PodEntity pod, Vec3 camera) {
+        float partial = context.levelState().worldPartialTicks;
+        Vec3 at = new Vec3(
+                Mth.lerp(partial, pod.xo, pod.getX()),
+                Mth.lerp(partial, pod.yo, pod.getY()),
+                Mth.lerp(partial, pod.zo, pod.getZ()));
+        AABB box = pod.getBoundingBox().move(at.subtract(pod.position()));
+        TowChainLook look = TowChainLook.current();
+        PoseStack pose = context.poseStack();
+        pose.pushPose();
+        pose.translate(box.minX - camera.x, box.minY - camera.y, box.minZ - camera.z);
+        float width =
+                (float) (Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth
+                        * look.pickOutlineWidth());
+        context.submitNodeCollector()
+                .submitShapeOutline(
+                        pose,
+                        Shapes.create(0, 0, 0, box.getXsize(), box.getYsize(), box.getZsize()),
+                        RenderTypes.lines(),
+                        look.pickOutline(),
+                        width,
+                        false);
+        pose.popPose();
+    }
+
+    /** The pod of {@code pods} that {@code person} has picked with the cable, which is outlined, or null for none. */
+    public static @Nullable PodEntity outlined(Player person, List<PodEntity> pods) {
+        UUID podId = PodTowing.pickedPodId(person).orElse(null);
+        if (podId == null) {
+            return null;
+        }
+        for (PodEntity pod : pods) {
+            if (pod.getUUID().equals(podId)) {
+                return pod;
+            }
+        }
+        return null;
     }
 
     /**
@@ -97,7 +149,13 @@ public final class TowPickLineRenderer {
         TowChainLook plain = TowChainLook.current();
         // Thicker and fully lit, so the picked pod reads at a glance, in a dark layer too.
         TowChainLook bold = new TowChainLook(
-                plain.linkLength(), plain.linkWidth() * BOLD, plain.linkOverlap(), plain.tint(), FULL_LIGHT);
+                plain.linkLength(),
+                plain.linkWidth() * BOLD,
+                plain.linkOverlap(),
+                plain.tint(),
+                FULL_LIGHT,
+                plain.pickOutline(),
+                plain.pickOutlineWidth());
         return TetherLineRenderer.chainBetween(
                 CHAINS, person, bold, level, podId, pods, partial, new Vec3(cameraX, cameraY, cameraZ), hands, 0.0);
     }

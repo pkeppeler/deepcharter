@@ -12,8 +12,17 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param linkOverlap how much longer a link is drawn than {@code linkLength}, so neighbours overlap like links of a chain; 1 is no overlap
  * @param tint the colour the texture is multiplied by; its alpha is ignored
  * @param minBlockLight the least block light, 0 to 15, a link is lit at: the chain reads in a dark layer without glowing
+ * @param pickOutline the colour of the line box round the pod a person picked with the cable, for them alone (#1961)
+ * @param pickOutlineWidth how many times the width of the game's own block outline that outline is drawn
  */
-public record TowChainLook(double linkLength, double linkWidth, double linkOverlap, int tint, int minBlockLight) {
+public record TowChainLook(
+        double linkLength,
+        double linkWidth,
+        double linkOverlap,
+        int tint,
+        int minBlockLight,
+        int pickOutline,
+        double pickOutlineWidth) {
     public static TowChainLook current() {
         return UiTheme.current().tow();
     }
@@ -24,6 +33,8 @@ public record TowChainLook(double linkLength, double linkWidth, double linkOverl
                 d.decimal("linkWidth", 0.02, 0.5),
                 d.decimal("linkOverlap", 1.0, 2.0),
                 d.color("tint") | 0xFF000000,
-                d.integer("minBlockLight", 0, 15));
+                d.integer("minBlockLight", 0, 15),
+                d.color("pickOutline") | 0xFF000000,
+                d.decimal("pickOutlineWidth", 1.0, 8.0));
     }
 }
