@@ -272,10 +272,7 @@ public final class SeamStreaming {
      * Keeps the arrival ticket on {@code centre} of {@code to} after {@code riders} crossed into it, until each rider
      * still in {@code to} has a ticket of its own on every chunk of the area sent ahead within the view distance, or
      * none is left there, or {@link LayerTuning#seamArrivalHoldTicks()} have passed; then the ticket lapses on its
-     * timeout as before. Without it the ticket lapsed 100 ticks
-     * after the crossing, and on a loaded server vanilla had given only the nearest of those chunks their tickets by
-     * then (#1994: 14 of 49 on one core), so the rest stopped ticking and, as each got its ticket, were sent again in
-     * full to every player tracking them, a chunk the rider already had among them.
+     * timeout as before.
      */
     static void holdArrival(ServerLevel to, ChunkPos centre, List<ServerPlayer> riders) {
         if (riders.isEmpty()) {
