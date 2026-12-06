@@ -210,7 +210,7 @@ public final class TestSites {
      */
     private static Optional<String> checkedOwner(
             ServerLevel level, List<Class<?>> stack, int x0, int x1, int z0, int z1, Supplier<String> what) {
-        if (!shared(level) || inSpawn(x0, x1, z0, z1) || CLIENT_JVM) {
+        if (!isShared(level) || inSpawn(x0, x1, z0, z1) || CLIENT_JVM) {
             return Optional.empty();
         }
         String owner =
@@ -261,10 +261,6 @@ public final class TestSites {
      * dimension to the one test that stages there.
      */
     public static boolean isShared(ServerLevel level) {
-        return shared(level);
-    }
-
-    private static boolean shared(ServerLevel level) {
         return level.dimension().equals(Level.OVERWORLD)
                 || level.dimension().identifier().equals(CAMPAIGN_SAMPLE);
     }
