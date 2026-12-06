@@ -32,6 +32,7 @@ public final class RecipeIndex {
     private final Map<Item, Set<Identifier>> touching = new HashMap<>();
     private final Map<Item, Set<Identifier>> producing = new HashMap<>();
     private final Map<Item, Set<Item>> unlockers = new HashMap<>();
+    private @Nullable RecipeUnlocksPayload unlocksPayload;
     private final Map<Identifier, ResourceKey<Recipe<?>>> keys = new HashMap<>();
 
     private RecipeIndex(MinecraftServer server, RecipeManager manager) {
@@ -102,6 +103,16 @@ public final class RecipeIndex {
     /** Every item a recipe makes, each with the ingredients of the recipes that make it. */
     Map<Item, Set<Item>> unlockers() {
         return unlockers;
+    }
+
+    /** What the client is told unlocks each recipe, built on first use and kept with this index. */
+    RecipeUnlocksPayload unlocksPayload() {
+        RecipeUnlocksPayload payload = unlocksPayload;
+        if (payload == null) {
+            payload = RecipeUnlocksPayload.build(this);
+            unlocksPayload = payload;
+        }
+        return payload;
     }
 
     /** The key of the recipe with {@code id}, if it exists and can be in a recipe book. */

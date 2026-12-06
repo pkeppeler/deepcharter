@@ -3,22 +3,28 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.PartsCatalogue;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
+import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import java.util.Comparator;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
  * Evidence scenario "catalogue-unlock" for #1955: the parts catalogue with only a tow cable ever held, so its recipe is
  * known and the lead's is not. Stills of the tow cable's recipe ({@code tow-cable}), of the lead looked up from it
- * ({@code lead}: hold string to learn it, with the string to click), of the string ({@code string}: hold salvage
- * cloth), and of the cloth ({@code cloth}: not crafted).
+ * ({@code lead}: carry string to learn it, with the string to click), of the string ({@code string}: carry salvage
+ * cloth), of the cloth ({@code cloth}: not crafted), and of the widest unlock line this world draws ({@code longest}).
  */
 public class CatalogueUnlockScenario extends EvidenceScenario {
     private static final int REST_FRAMES = 8;
@@ -62,6 +68,20 @@ public class CatalogueUnlockScenario extends EvidenceScenario {
                 panel,
                 BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "salvage_cloth")),
                 "cloth");
+        Item longest = context.computeOnClient(client -> longest(client, panel));
+        show(context, panel, longest, "longest");
+    }
+
+    /** The item whose unlock line this world draws widest: the line most likely to crowd out its cell. */
+    private static Item longest(Minecraft client, CataloguePanel panel) {
+        PartsCatalogue catalogue = panel.catalogue();
+        return RecipeUnlocks.sent().keySet().stream()
+                .filter(item -> ObtainableItems.isObtainable(new ItemStack(item))
+                        && catalogue.recipesFor(item).isEmpty()
+                        && RecipeUnlocks.of(item, catalogue) instanceof RecipeUnlocks.Unlock.Carry)
+                .max(Comparator.comparingInt(item -> client.font.width(CatalogueScene.carryLine(
+                        ((RecipeUnlocks.Unlock.Carry) RecipeUnlocks.of(item, catalogue)).item()))))
+                .orElseThrow();
     }
 
     /** Looks up the recipes of {@code item}, rests on them and takes the still {@code still}. */

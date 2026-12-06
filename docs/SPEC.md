@@ -195,7 +195,7 @@ Our own EMI-style viewer, styled as a Company parts catalogue ([ADR 0066](adr/00
 - A recipe is **known** per charter. It becomes known when a quest step that asks for its item becomes current, or when anyone in the charter obtains the item or one of its ingredients. Vanilla items follow the same rule.
 - Only what the campaign world yields exists. A recipe that needs or makes an item the world has none of is disabled, vanilla's included, and such items are left out of the catalogue and the creative tabs. A tag ingredient such as "any planks" shows only the members the world yields ([ADR 0093](adr/0093-recipes-and-items-the-campaign-world-does-not-yield-are-removed-by-a-derived-allowlist.md)).
 - Unknown recipes still craft. The server sends each player only their charter's known recipes.
-- The catalogue never stops at a dead end (#1955). Looking up an item whose recipe is not known yet names an ingredient to hold to learn it, shown as a cell that opens that ingredient's own recipe; an item no recipe makes reads NOT CRAFTED. For this the server also sends which items unlock each recipe, never a recipe's shape.
+- The catalogue never stops at a dead end (#1955). Looking up an item whose recipe is not known yet names an ingredient to carry to learn it, shown as a cell that opens that ingredient's own recipe; an item no recipe makes reads NOT CRAFTED. For this the server also sends which items unlock each recipe, never a recipe's shape.
 
 ## 6. Charters
 

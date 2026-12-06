@@ -5,23 +5,30 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueState;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.PartsCatalogue;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
+import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
+import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -33,10 +40,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for #1955: the parts catalogue never stops at an unexplained dead end. With the tow cable's recipe
- * known and no string ever held, a real click on the lead in that recipe opens the lead, whose recipe the charter does
- * not know yet: the console says to hold string to learn it and shows the string, and a click on the string follows the
- * chain to salvage cloth, which no recipe makes, and says so. Every line sits inside the console's glass. Once string
- * is held, the lead's recipe is there, as the line promised.
+ * known and no string ever carried, a real click on the lead in that recipe opens the lead, whose recipe the charter
+ * does not know yet: the console says to carry string to learn it and shows the string, and a click on the string
+ * follows the chain to salvage cloth, which no recipe makes, and says so. Every line sits inside the console's glass;
+ * the widest lines keep their cell at the narrowest window; a recipe only its result teaches says to carry one. Once
+ * string is carried, the lead's recipe is there, as the line promised.
  */
 public class CatalogueUnlockClientTest implements FabricClientGameTest {
     private static final Item TOW_CABLE = PodRegistry.TOW_CABLE;
@@ -44,6 +52,10 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("deepcharter", "salvage_cloth"));
     /** The last slot of the main inventory, clear of what a new player is given. */
     private static final int SLOT = 35;
+    /** The narrowest window the panels draw in (PartsCatalogueClientTest checks it is the edge). */
+    private static final int NARROWEST = 425;
+    /** How many of the widest unlock lines are looked up. */
+    private static final int LONGEST_CHECKED = 3;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -63,7 +75,7 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             require(
                     context.computeOnClient(client -> known(client).recipesFor(Items.LEAD))
                             .isEmpty(),
-                    "no string held yet, so the charter knows no lead recipe: this test needs it unknown");
+                    "no string carried yet, so the charter knows no lead recipe: this test needs it unknown");
             context.runOnClient(client -> CatalogueScreens.resetState());
 
             context.setScreen(() -> new RecipeConsoleScreen(null, TOW_CABLE, CatalogueState.Mode.RECIPES));
@@ -74,16 +86,16 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
 
             clickOn(context, console, Items.LEAD, "the lead in the tow cable's recipe");
             requireLookup(context, console, Items.LEAD);
-            String holdString = holdLine(context, Items.STRING);
-            requireSays(context, console, holdString, "the lead's unknown recipe says what unlocks it");
+            String carryString = carryLine(context, Items.STRING);
+            requireSays(context, console, carryString, "the lead's unknown recipe says what unlocks it");
 
             clickOn(context, console, Items.STRING, "the string under the lead's unlock line");
             requireLookup(context, console, Items.STRING);
             requireSays(
                     context,
                     console,
-                    holdLine(context, SALVAGE_CLOTH),
-                    "string's recipe, unknown until cloth is held, says what unlocks it in turn");
+                    carryLine(context, SALVAGE_CLOTH),
+                    "string's recipe, unknown until cloth is carried, says what unlocks it in turn");
 
             clickOn(context, console, SALVAGE_CLOTH, "the salvage cloth under string's unlock line");
             requireLookup(context, console, SALVAGE_CLOTH);
@@ -94,10 +106,12 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
                     "cloth, which no recipe makes, says so: the chain ends explained");
 
             context.setScreen(() -> null);
+            theLongestLinesKeepTheirCell(context);
+            aRecipeOnlyItsResultTeachesSaysToCarryOne(context);
             singleplayer.getServer().runCommand("give @p minecraft:string 5");
             ClientWait.until(
                     context,
-                    "the lead's recipe, once string is held, as the line promised",
+                    "the lead's recipe, once string is carried, as the line promised",
                     client -> !known(client).recipesFor(Items.LEAD).isEmpty());
         }
     }
@@ -108,12 +122,80 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
                 SlotDisplayContext.fromLevel(Objects.requireNonNull(client.level)));
     }
 
-    private static String holdLine(ClientGameTestContext context, Item item) {
-        return context.computeOnClient(client -> Component.translatable(
-                        "deepcharter.catalogue.unlock.hold",
-                        new ItemStack(item).getHoverName().getString())
-                .getString()
-                .toUpperCase(Locale.ROOT));
+    private static String carryLine(ClientGameTestContext context, Item item) {
+        return context.computeOnClient(client -> CatalogueScene.carryLine(item));
+    }
+
+    /**
+     * On the inventory panel at its narrowest and shortest window, the longest unlock lines this world can show still
+     * leave room for the unlocker's cell, so the click chain never breaks on a long name.
+     */
+    private static void theLongestLinesKeepTheirCell(ClientGameTestContext context) {
+        CatalogueScene.openInventory(context);
+        CataloguePanel panel = CatalogueScene.panel(context);
+        Screen screen = Objects.requireNonNull(context.computeOnClient(client -> client.gui.screen()));
+        int shortest = CatalogueLayout.shortest(CatalogueLook.current(), CatalogueLayout.EffectRow.ICONS);
+        context.runOnClient(client -> screen.resize(NARROWEST, shortest));
+        context.waitTicks(2);
+        require(
+                context.computeOnClient(client -> panel.layout()) != null,
+                "the panels draw at " + NARROWEST + " by " + shortest);
+        List<Map.Entry<Item, Item>> longest = context.computeOnClient(client -> longestCarryLines(client, panel));
+        require(!longest.isEmpty(), "this world has recipes the charter does not know yet, each with an unlocker");
+        for (Map.Entry<Item, Item> each : longest) {
+            context.runOnClient(
+                    client -> panel.state().look(panel.catalogue(), each.getKey(), CatalogueState.Mode.RECIPES));
+            context.waitTicks(1);
+            require(
+                    CatalogueScene.consoleShows(context, panel, each.getValue()),
+                    "'" + carryLine(context, each.getValue()) + "', for " + each.getKey()
+                            + ", keeps its cell at the narrowest window");
+        }
+        context.setScreen(() -> null);
+    }
+
+    /** The items whose unlock line is widest, each with the item it names, widest first. */
+    private static List<Map.Entry<Item, Item>> longestCarryLines(Minecraft client, CataloguePanel panel) {
+        PartsCatalogue catalogue = panel.catalogue();
+        return RecipeUnlocks.sent().keySet().stream()
+                .filter(item -> ObtainableItems.isObtainable(new ItemStack(item))
+                        && catalogue.recipesFor(item).isEmpty())
+                .<Map.Entry<Item, Item>>mapMulti((item, out) -> {
+                    if (RecipeUnlocks.of(item, catalogue) instanceof RecipeUnlocks.Unlock.Carry carry) {
+                        out.accept(Map.entry(item, carry.item()));
+                    }
+                })
+                .sorted(Comparator.comparingInt((Map.Entry<Item, Item> each) ->
+                                client.font.width(CatalogueScene.carryLine(each.getValue())))
+                        .reversed())
+                .limit(LONGEST_CHECKED)
+                .toList();
+    }
+
+    /**
+     * A recipe only its own result teaches (no shipped recipe is one, so a made-up map stands in) says to carry one,
+     * not that none is known.
+     */
+    private static void aRecipeOnlyItsResultTeachesSaysToCarryOne(ClientGameTestContext context) {
+        Map<Item, List<Item>> shipped = context.computeOnClient(client -> RecipeUnlocks.sent());
+        try {
+            context.runOnClient(client -> RecipeUnlocks.set(Map.of(Items.DIAMOND_SWORD, List.of())));
+            context.setScreen(() -> new RecipeConsoleScreen(null, Items.DIAMOND_SWORD, CatalogueState.Mode.RECIPES));
+            ClientWait.screen(context, RecipeConsoleScreen.class);
+            RecipeConsoleScreen console = context.computeOnClient(
+                    client -> (RecipeConsoleScreen) Objects.requireNonNull(client.gui.screen()));
+            context.waitTicks(2);
+            requireSays(
+                    context,
+                    console,
+                    context.computeOnClient(
+                            client -> Component.translatable("deepcharter.catalogue.unlock.carry_itself")
+                                    .getString()),
+                    "a recipe only its result teaches says to carry one");
+        } finally {
+            context.runOnClient(client -> RecipeUnlocks.set(shipped));
+            context.setScreen(() -> null);
+        }
     }
 
     /** Finds where the console draws {@code item} and clicks it with the real left button. */

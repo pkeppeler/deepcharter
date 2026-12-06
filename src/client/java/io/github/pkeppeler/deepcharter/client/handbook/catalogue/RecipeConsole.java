@@ -76,6 +76,12 @@ final class RecipeConsole {
     private @Nullable PartsCatalogue treeCatalogue;
     private Map<Item, Integer> treeStock = Map.of();
 
+    // The last unlock worked out, and what it was worked out for: the draw and the hit tests each ask every frame.
+    private RecipeUnlocks.@Nullable Unlock unlock;
+    private CatalogueState.@Nullable Lookup unlockLookup;
+    private @Nullable PartsCatalogue unlockCatalogue;
+    private int unlockVersion;
+
     RecipeConsole(CatalogueState state, Font font) {
         this.state = state;
         this.font = font;
@@ -321,33 +327,36 @@ final class RecipeConsole {
                 recipe != null && base.fill().contains(mouseX, mouseY));
     }
 
-    /**
-     * Why the lookup lists recipes yet none is known: the item that unlocks one (#1955: hold string to learn the lead's
-     * recipe), that no recipe makes it, or, while the server has not said, that none is known. For uses, that none is
-     * known. Null while a recipe is shown or nothing is looked up.
-     */
+    /** Why the lookup lists recipes yet none is known, worked out once per lookup; null otherwise. */
     private RecipeUnlocks.@Nullable Unlock unlock() {
         CatalogueState.Lookup lookup = state.lookup();
         if (lookup == null || lookup.mode() != CatalogueState.Mode.RECIPES || state.shownRecipe(catalogue) != null) {
             return null;
         }
-        return RecipeUnlocks.of(lookup.item(), catalogue);
+        if (!lookup.equals(unlockLookup) || catalogue != unlockCatalogue || RecipeUnlocks.version() != unlockVersion) {
+            unlockLookup = lookup;
+            unlockCatalogue = catalogue;
+            unlockVersion = RecipeUnlocks.version();
+            unlock = RecipeUnlocks.of(lookup.item(), catalogue);
+        }
+        return unlock;
     }
 
     /** The lines that say why no recipe is shown, where the station stands, as many as {@code card}'s width needs. */
     List<String> noRecipeLines(Card card) {
-        RecipeUnlocks.Unlock unlock = unlock();
+        RecipeUnlocks.Unlock why = unlock();
         String line;
-        if (unlock == null) {
+        if (why == null) {
             line = text("none.uses");
         } else {
-            line = switch (unlock) {
-                case RecipeUnlocks.Unlock.Hold hold ->
+            line = switch (why) {
+                case RecipeUnlocks.Unlock.Carry carry ->
                     Component.translatable(
-                                    "deepcharter.catalogue.unlock.hold",
-                                    new ItemStack(hold.item()).getHoverName().getString())
+                                    "deepcharter.catalogue.unlock.carry",
+                                    new ItemStack(carry.item()).getHoverName().getString())
                             .getString()
                             .toUpperCase(Locale.ROOT);
+                case RecipeUnlocks.Unlock.CarryItself _ -> text("unlock.carry_itself");
                 case RecipeUnlocks.Unlock.NotCrafted _ -> text("none.crafted");
                 case RecipeUnlocks.Unlock.Unsaid _ -> text("none.recipes");
             };
@@ -360,7 +369,7 @@ final class RecipeConsole {
      * no room for it.
      */
     private @Nullable Hit unlockHit(Card card) {
-        if (!(unlock() instanceof RecipeUnlocks.Unlock.Hold hold)) {
+        if (!(unlock() instanceof RecipeUnlocks.Unlock.Carry carry)) {
             return null;
         }
         CatalogueLook look = CatalogueLook.current();
@@ -369,17 +378,19 @@ final class RecipeConsole {
                 card.stationY() + noRecipeLines(card).size() * font.lineHeight + 1,
                 look.slotSize(),
                 look.slotSize());
-        return cell.bottom() > card.needBottom() ? null : new Hit(hold.item(), cell);
+        return cell.bottom() > card.needBottom() ? null : new Hit(carry.item(), cell);
     }
 
     private void drawNoRecipe(
             GuiGraphicsExtractor graphics, Card card, CatalogueLook look, @Nullable Hit hit, CrtTuning crt) {
         Hit unlocker = unlockHit(card);
         List<String> lines = noRecipeLines(card);
+        // What to do glows, as a short have/need figure does; a plain "none" is dim.
+        RecipeUnlocks.Unlock why = unlock();
+        boolean todo = why instanceof RecipeUnlocks.Unlock.Carry || why instanceof RecipeUnlocks.Unlock.CarryItself;
         for (int i = 0; i < lines.size(); i++) {
             int y = card.stationY() + i * font.lineHeight;
-            // What to do glows, as a short have/need figure does; a plain "none" is dim.
-            if (unlock() instanceof RecipeUnlocks.Unlock.Hold) {
+            if (todo) {
                 glow(graphics, font, lines.get(i), card.left(), y);
             } else {
                 dim(graphics, font, lines.get(i), card.left(), y);
