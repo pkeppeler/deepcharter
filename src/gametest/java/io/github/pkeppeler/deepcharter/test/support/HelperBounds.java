@@ -10,8 +10,8 @@ import net.minecraft.world.phys.Vec3;
  * Fails a server GameTest whose helper writes a block outside its own structure (#1889): the runner reuses one grid
  * for every batch and clears only each test's structure, so a stray block lands in a later batch's test. Called by
  * {@code GameTestHelperBoundsMixin} for every helper method that writes a block. The position alone decides: no test
- * is exempt, which {@code tools/tests/test_helper_bounds_shape.py} pins. Writes straight to the level are not checked:
- * {@code TestSites} guards the far sites.
+ * is exempt, which {@code tools/tests/test_helper_bounds_shape.py} pins. A write straight to the level is checked when
+ * the test ends: {@link AbsoluteWrites} fails a block left changed outside the structure.
  */
 public final class HelperBounds {
     private HelperBounds() {}
