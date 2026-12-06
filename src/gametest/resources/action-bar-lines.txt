@@ -38,6 +38,9 @@ deepcharter.transmission.log_screen_open
 deepcharter.transmission.log_unavailable
 deepcharter.handbook.note.use.*
 
+# Charter accounts: the key's name, as wide as a bound key's name gets
+message.deepcharter.charter.sidebar_*  Right Control
+
 # Layer hazards
 deepcharter.layer.cave_in_holds
 deepcharter.layer.cave_in_warn
