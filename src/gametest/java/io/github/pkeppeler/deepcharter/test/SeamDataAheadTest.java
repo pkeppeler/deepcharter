@@ -38,6 +38,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests of the data sent ahead of a crossing (#1185, ADR 0089) on the shipped layer_1 to layer_2 crossing: a rider whose
@@ -425,6 +426,9 @@ public class SeamDataAheadTest {
                 });
     }
 
+    /** A crossing test's limit: the arrival area's wait and the wait for the area's light to settle, each its own. */
+    private static final int CROSSING_MAX_TICKS = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS;
+
     /** Chunks out from the arrival that a crossing test's mock asks the server for: the area sent ahead and a ring beyond it. */
     private static final int CROSSING_VIEW = SeamSender.SEND_RADIUS + 2;
 
@@ -439,15 +443,30 @@ public class SeamDataAheadTest {
      * record of what the rider was sent while the rider is in layer 1. A rim chunk of the area that a light hold nearby
      * left watched has its window reopened for 100 ticks by the send ahead itself, so on a slow server the drop came
      * inside it, 3 or 4 rim chunks were sent again, and the floor of 40 skipped failed. The wait ends in wall time
-     * under the run's deadline.
+     * under its own deadline.
      */
     private static void crossingScenario(
             GameTestHelper helper, int index, String name, Consumer<Run> beforeDrop, AfterArrival afterArrival) {
+        crossingScenario(helper, index, name, null, beforeDrop, afterArrival);
+    }
+
+    /**
+     * As above, but with {@code watchedUntilArrival} non-null the drop does not wait for the light to settle: from the
+     * tick of {@code beforeDrop} until the arrival, each chunk of the area {@code LightSync} watches is added to it.
+     */
+    private static void crossingScenario(
+            GameTestHelper helper,
+            int index,
+            String name,
+            @Nullable Set<ChunkPos> watchedUntilArrival,
+            Consumer<Run> beforeDrop,
+            AfterArrival afterArrival) {
         Run run = Run.of(helper, index);
         MockPlayer mock = joinWithChannels(helper, name);
         mock.setViewDistance(CROSSING_VIEW);
         int[] phase = {0};
         int[] arrivedAt = {-1};
+        FarChunks.Deadline settled = FarChunks.deadline();
         run.stage(
                 () -> {
                     run.site().carveShaft(run.site().x(), HOLD_HEIGHT + 2);
@@ -458,21 +477,22 @@ public class SeamDataAheadTest {
                         if (mock.payloadsOf(SeamChunkPayload.class).size() < SENT_CHUNKS) {
                             return;
                         }
-                        List<ChunkPos> settling = area(run.site().centre()).stream()
-                                .filter(pos -> LightSync.watching(run.site().two(), pos))
-                                .toList();
-                        run.deadline()
-                                .await(
-                                        helper,
-                                        run.site().two(),
-                                        settling.isEmpty(),
-                                        () -> "the light of the area sent ahead is still being settled in " + settling);
-                        if (settling.isEmpty()) {
-                            beforeDrop.accept(run);
-                            phase[0] = 1;
+                        List<ChunkPos> settling = watchedIn(run);
+                        boolean drop = watchedUntilArrival != null || settling.isEmpty();
+                        settled.await(
+                                helper,
+                                run.site().two(),
+                                drop,
+                                () -> "the light of the area sent ahead is still being settled in " + settling);
+                        if (!drop) {
+                            return;
                         }
+                        beforeDrop.accept(run);
+                        phase[0] = 1;
+                        recordWatched(run, mock, watchedUntilArrival);
                         return;
                     }
+                    recordWatched(run, mock, watchedUntilArrival);
                     if (phase[0] == 1) {
                         mock.player()
                                 .setPos(
@@ -493,6 +513,20 @@ public class SeamDataAheadTest {
                 });
     }
 
+    /** The chunks of the area sent ahead whose light {@code LightSync} is settling now. */
+    private static List<ChunkPos> watchedIn(Run run) {
+        return area(run.site().centre()).stream()
+                .filter(pos -> LightSync.watching(run.site().two(), pos))
+                .toList();
+    }
+
+    /** Adds the area's watched chunks to {@code watched}, if the scenario keeps it, until the mock is in layer 2. */
+    private static void recordWatched(Run run, MockPlayer mock, @Nullable Set<ChunkPos> watched) {
+        if (watched != null && !TestLayers.isInDimensionOf(mock.player(), 2)) {
+            watched.addAll(watchedIn(run));
+        }
+    }
+
     /** What a crossing scenario checks on each tick from the arrival. */
     @FunctionalInterface
     private interface AfterArrival {
@@ -508,7 +542,7 @@ public class SeamDataAheadTest {
      * a change of dimension (the player is removed from its old level when {@code dropChunk} runs, and a removed player is not alive);
      * this guards that against a change of vanilla.
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS)
     public void aCrossingSendsNoForgetAfterTheRespawn(GameTestHelper helper) {
         crossingScenario(helper, FIRST_INDEX + 6, "seam-data-forget", run -> {}, (run, mock, ticks) -> {
             if (ticks < SETTLE_TICKS) {
@@ -530,7 +564,7 @@ public class SeamDataAheadTest {
      * 49 chunks sent ahead are not sent a second time, and each that is, once, within a chunk of the pocket column.
      * (The test server's view distance is the area's radius, so no chunk outside the area is in view to check.)
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS)
     public void aCrossingDoesNotResendPreSentChunks(GameTestHelper helper) {
         crossingScenario(helper, FIRST_INDEX + 8, "seam-data-skip", run -> {}, (run, mock, ticks) -> {
             ChunkPos pocket = mock.player().chunkPosition();
@@ -564,10 +598,96 @@ public class SeamDataAheadTest {
     }
 
     /**
+     * A crossing made while {@code LightSync} settles the light of part of the area sends those chunks again, since
+     * their copies sent ahead may hold old light, and no others but the pocket's (#1985). That is the cost of a rider
+     * that drops within the 100 ticks a send ahead reopens a watch for. A light hold drawn on the area's corner on the
+     * tick before the drop opens a watch on the four corner chunks inside the area: each is sent again, once. Every
+     * other chunk sent again, once, was watched before the arrival or changed by the carve ({@link #carvedAround}), and
+     * the rest are skipped. Before #1985, a chunk of the carve's hold was sent twice here: by the ring offer and again
+     * by the hold's end.
+     */
+    @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
+    public void aCrossingWhileLightIsSettlingSendsAgainOnlyTheWatchedChunks(GameTestHelper helper) {
+        Set<ChunkPos> watched = new HashSet<>();
+        ChunkPos[] corner = {null};
+        FarChunks.Deadline resent = FarChunks.deadline();
+        crossingScenario(
+                helper,
+                FIRST_INDEX + 15,
+                "seam-data-watched",
+                watched,
+                run -> {
+                    int radius = SeamSender.SEND_RADIUS;
+                    corner[0] = new ChunkPos(
+                            run.site().centre().x() + radius,
+                            run.site().centre().z() + radius);
+                    LightSync.holdSendUntilLit(run.site().two(), corner[0]);
+                },
+                (run, mock, ticks) -> {
+                    ResourceKey<Level> two = run.site().two().dimension();
+                    Set<ChunkPos> ahead = area(run.site().centre());
+                    ChunkPos cornerChunk = Objects.requireNonNull(corner[0], "set before the drop");
+                    List<ChunkPos> held = ahead.stream()
+                            .filter(pos -> pos.getChessboardDistance(cornerChunk) <= 1)
+                            .toList();
+                    if (ticks < SETTLE_TICKS) {
+                        return;
+                    }
+                    // The held chunks are sent once their hold ends, which takes the light engine's time.
+                    boolean allSent = held.stream().allMatch(pos -> mock.timesSentIn(two, pos) > 0);
+                    resent.await(
+                            helper,
+                            run.site().two(),
+                            allSent,
+                            () -> "the watched corner chunks " + held + " were not all sent again");
+                    if (!allSent) {
+                        return;
+                    }
+                    expect(
+                            helper,
+                            watched.containsAll(held),
+                            "the hold on %s left %s watched before the arrival, not all of %s",
+                            cornerChunk,
+                            watched,
+                            held);
+                    Set<ChunkPos> carved = carvedAround(mock.player().blockPosition());
+                    for (ChunkPos pos : ahead) {
+                        int sent = mock.timesSentIn(two, pos);
+                        boolean allowed = watched.contains(pos) || carved.contains(pos);
+                        expect(
+                                helper,
+                                sent == 0 || (sent == 1 && allowed),
+                                "the chunk %s was sent %d times at the crossing; watched before the arrival: %s,"
+                                        + " changed by the carve: %s",
+                                pos,
+                                sent,
+                                watched.contains(pos),
+                                carved.contains(pos));
+                    }
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * The chunks a crossing's carve at {@code pocket} leaves stale for a rider: the carve clears {@link
+     * LayerTuning#pocketRadius()} round the column and seals a shell one block beyond it, and each changed block makes
+     * its chunk and the eight round it stale ({@link SeamSender#blockChanged}).
+     */
+    private static Set<ChunkPos> carvedAround(BlockPos pocket) {
+        int reach = LayerTuning.DEFAULT.pocketRadius() + 1;
+        Set<ChunkPos> stale = new HashSet<>();
+        ChunkPos.rangeClosed(
+                        ChunkPos.containing(pocket.offset(-reach, 0, -reach)),
+                        ChunkPos.containing(pocket.offset(reach, 0, reach)))
+                .forEach(touched -> ChunkPos.rangeClosed(touched, 1).forEach(stale::add));
+        return stale;
+    }
+
+    /**
      * A chunk that changes after it was sent ahead is not skipped at the crossing, nor are its eight neighbours; a chunk three away from
      * it is.
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS)
     public void aChunkChangedAfterSendingIsSentAtTheCrossing(GameTestHelper helper) {
         crossingScenario(
                 helper,
@@ -616,7 +736,7 @@ public class SeamDataAheadTest {
      * A client that reports the area missing is sent the chunks the crossing skipped, each once: the report names layer 2, and answers
      * with the chunks of the area it was not sent the vanilla way.
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS)
     public void aMissedReportResendsTheSkipped(GameTestHelper helper) {
         Set<ChunkPos> skipped = new HashSet<>();
         crossingScenario(helper, FIRST_INDEX + 10, "seam-data-missed", run -> {}, (run, mock, ticks) -> {
@@ -660,7 +780,7 @@ public class SeamDataAheadTest {
      * when it starts, and fails naming what is still busy: how long a hold or a watch lasts is how long the light
      * engine takes, which no tick count bounds (#1985: a 2,000-tick cap failed on a loaded server).
      */
-    @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aMissedReportAfterTheWindowResendsNothing(GameTestHelper helper) {
         int[] reportedAt = {-1};
         int[] quietTicks = {0};
@@ -709,7 +829,7 @@ public class SeamDataAheadTest {
      * own take over. A chunk that changed since it was sent is sent. The offers are made on demand, as vanilla makes
      * them.
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS)
     public void aSkippedChunkOfferedAsItComesToTickIsNotSentAgain(GameTestHelper helper) {
         ChunkPos[] chosen = new ChunkPos[2];
         int[] offeredAt = {-1};
@@ -778,7 +898,7 @@ public class SeamDataAheadTest {
      * A rider that reports the seam missing holds none of the chunks its crossing skipped (#1770): a chunk that did
      * not tick at the report reaches it when vanilla offers it as it comes to tick, so no chunk is left out.
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS)
     public void aMissedReportLetsTheLaterOfferThrough(GameTestHelper helper) {
         ChunkPos[] chosen = new ChunkPos[1];
         int[] phase = {0};
@@ -829,7 +949,7 @@ public class SeamDataAheadTest {
      * A held chunk the rider's client is told to forget is no longer held (#1770): a later offer of it must reach the
      * client. The drop is made on demand, as vanilla makes it when the chunk leaves the view.
      */
-    @GameTest(maxTicks = MAX_TICKS)
+    @GameTest(maxTicks = CROSSING_MAX_TICKS)
     public void aHeldChunkThatLeavesTheViewIsNoLongerHeld(GameTestHelper helper) {
         crossingScenario(helper, FIRST_INDEX + 14, "seam-data-dropped", run -> {}, (run, mock, ticks) -> {
             if (ticks < SETTLE_TICKS) {

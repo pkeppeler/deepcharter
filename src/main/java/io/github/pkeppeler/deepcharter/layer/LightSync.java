@@ -59,6 +59,11 @@ public final class LightSync {
         final Set<UUID> trackedThroughout;
         /** The players who had been sent the chunk when the hold began and still track it. */
         final Set<UUID> sentAtStart;
+        /**
+         * The players sent the chunk since the hold began: its send future can complete, and the ring offer send it,
+         * a tick before the sweep ends the hold (#1985).
+         */
+        final Set<UUID> sentSince = new HashSet<>();
 
         volatile int startTick;
         /** Server thread only. */
@@ -117,7 +122,7 @@ public final class LightSync {
     }
 
     /** The light tasks queued for a chunk when its window ran out, and the tick they were queued. */
-    private record Settling(CompletableFuture<?> tasks, int since) {}
+    private record Settling(CompletableFuture<?> own, CompletableFuture<?> around, int since) {}
 
     /** The chunks in the 3x3 of a hold, until the window after they can be sent runs out and the light settles. Server thread only. */
     private static final Map<Key, NetWatch> NET = new HashMap<>();
@@ -216,6 +221,7 @@ public final class LightSync {
             } else {
                 existing.startTick = now; // new light work was queued: the timeout counts from the latest carve
                 existing.reported = false;
+                existing.sentSince.clear(); // what they were sent may predate it
             }
         }
     }
@@ -373,8 +379,9 @@ public final class LightSync {
             }
             if (!hold.trackedThroughout.contains(player.getUUID())) {
                 // A rider swapped in with this chunk was sent it at the swap, after the light settled: it holds
-                // it already.
-                if (!SeamSender.skippedAtCrossing(player, key.level, key.chunk)) {
+                // it already. So does a player sent it since the hold began.
+                if (!SeamSender.skippedAtCrossing(player, key.level, key.chunk)
+                        && !hold.sentSince.contains(player.getUUID())) {
                     player.connection.chunkSender.markChunkPendingToSend(chunk);
                 }
             } else if (hold.sentAtStart.contains(player.getUUID())) {
@@ -433,11 +440,16 @@ public final class LightSync {
 
     /** Called when a chunk packet is about to be built for a player: the player will hold the light published now. */
     public static void chunkSent(ServerPlayer player, LevelChunk chunk) {
-        RingOffer offer = OFFERS.get(new Key(player.level(), chunk.getPos()));
+        Key key = new Key(player.level(), chunk.getPos());
+        RingOffer offer = OFFERS.get(key);
         if (offer != null) {
             offer.sentSince().add(player.getUUID());
         }
-        NetWatch watch = sentWatch(new Key(player.level(), chunk.getPos()));
+        Hold hold = HOLDS.get(key);
+        if (hold != null) {
+            hold.sentSince.add(player.getUUID());
+        }
+        NetWatch watch = sentWatch(key);
         if (watch != null) {
             watch.held.put(player.getUUID(), lightPrint(player.level(), chunk.getPos()));
             watch.keepOpen(player.level().getServer().getTickCount());
@@ -543,8 +555,9 @@ public final class LightSync {
     /**
      * Whether the watch is over: its window has run out and the light tasks queued by then at the chunk and its loaded
      * neighbours have run. A light engine that is behind publishes in wall time, not in ticks, so no tick count ends
-     * the watch before they have: a player would keep the old light (#954). A watch that has waited {@value
-     * #TIMEOUT_TICKS} ticks is reported once and kept.
+     * the watch before its own tasks have: a player would keep the old light (#954). The neighbours' tasks are waited
+     * for up to {@value #TIMEOUT_TICKS} ticks (#1985): a neighbour that unloads may never run its marker, and the watch
+     * would then last as long as the chunk stays loaded. A watch that has waited that long is reported once.
      */
     private static boolean windowOver(Key key, NetWatch watch, int now) {
         if (now <= watch.until) {
@@ -555,35 +568,42 @@ public final class LightSync {
         }
         Settling settling = watch.settling;
         if (settling == null) {
-            settling = new Settling(pendingAround(key), now);
+            settling = settlingAround(key, now);
             watch.settling = settling;
         }
-        if (settling.tasks.isDone()) {
+        if (settling.around.isDone()) {
             return true;
         }
-        if (!watch.slowReported && timedOut(now - settling.since)) {
+        boolean slow = timedOut(now - settling.since);
+        if (slow && !watch.slowReported) {
             watch.slowReported = true;
             DeepCharter.LOGGER.warn(
-                    "A light watch of chunk {} in {} has waited {} ticks for the light engine to run its tasks",
+                    "A light watch of chunk {} in {} has waited {} ticks for the light engine to run its tasks{}",
                     key.chunk,
                     key.level.dimension().identifier(),
-                    now - settling.since);
+                    now - settling.since,
+                    settling.own.isDone() ? " at its neighbours, and ends" : "");
         }
-        return false;
+        return slow && settling.own.isDone();
     }
 
     /**
-     * The light tasks queued so far at the chunk and at each loaded neighbour. A block change in a neighbour changes
-     * this chunk's light, and its task is queued at the neighbour's position, which the engine may run after this one's
-     * (#494): a watch that waited only for its own position closed before a neighbour's change was published (#1985).
+     * The light tasks queued so far at the chunk, and at it and each loaded neighbour. A block change in a neighbour
+     * changes this chunk's light, and its task is queued at the neighbour's position, which the engine may run after
+     * this one's (#494): a watch that waited only for its own position closed before a neighbour's change was
+     * published (#1985).
      */
-    private static CompletableFuture<?> pendingAround(Key key) {
+    private static Settling settlingAround(Key key, int now) {
         ThreadedLevelLightEngine engine = key.level.getChunkSource().getLightEngine();
-        return CompletableFuture.allOf(ChunkPos.rangeClosed(key.chunk, 1)
+        CompletableFuture<?> own = engine.waitForPendingTasks(key.chunk.x(), key.chunk.z());
+        CompletableFuture<?>[] all = ChunkPos.rangeClosed(key.chunk, 1)
                 .filter(near ->
-                        near.equals(key.chunk) || key.level.getChunkSource().getChunkNow(near.x(), near.z()) != null)
+                        !near.equals(key.chunk) && key.level.getChunkSource().getChunkNow(near.x(), near.z()) != null)
                 .map(near -> engine.waitForPendingTasks(near.x(), near.z()))
-                .toArray(CompletableFuture[]::new));
+                .toArray(CompletableFuture[]::new);
+        CompletableFuture<?>[] withOwn = Arrays.copyOf(all, all.length + 1);
+        withOwn[all.length] = own;
+        return new Settling(own, CompletableFuture.allOf(withOwn), now);
     }
 
     private static void sendLight(ServerPlayer player, ClientboundLightUpdatePacket light) {
