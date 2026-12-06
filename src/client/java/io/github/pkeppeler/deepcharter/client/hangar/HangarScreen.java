@@ -58,7 +58,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
     private static final int HALF_WIDTH = (BUTTON_WIDTH - GAP) / 2;
     /** The room a cycle button leaves round its label, as the pod switch's. */
     private static final int SWITCH_PADDING = 12;
-    /** The least room a button of the upper row leaves round its label, which a crewmate's name may take the rest of. */
+    /** The least room a button of the upper row leaves round its label; a crewmate's name may take the rest. */
     private static final int MIN_PADDING = 6;
     /** Ends a crewmate's name cut short on the Assemble button. */
     private static final String ELLIPSIS = "...";
