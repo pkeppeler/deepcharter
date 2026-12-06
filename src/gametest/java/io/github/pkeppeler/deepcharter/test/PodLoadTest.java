@@ -17,13 +17,18 @@ import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,6 +52,14 @@ public class PodLoadTest {
      * the pack (45 of 50) rise well over this.
      */
     private static final double CLIMBED = 0.1;
+    /** The no-brake warning's lang key (#1971). */
+    private static final String NO_BRAKE = "deepcharter.pod.no_brake";
+    /** Blocks a pod drops from in the brake tests: a load over the brake limit lands well past the hard-landing speed from here. */
+    private static final double DROP = 24;
+    /** Ticks a drop of {@link #DROP} takes to land and settle, with time to spare at the slowest held-rotor sink. */
+    private static final int DROP_TICKS = 120;
+    /** Ticks of a simulated fall in the brake-limit sum: about 60 time constants of the drag, so the sink has settled. */
+    private static final int SETTLE_TICKS = 3000;
 
     /** A pod on a small stone floor with a mock pilot seated. */
     private record Rig(GameTestHelper helper, PodEntity pod, MockPlayer pilot) {
@@ -55,8 +68,14 @@ public class PodLoadTest {
         }
 
         static Rig build(GameTestHelper helper, String name, EntityType<PodEntity> chassis) {
+            return build(helper, name, chassis, 0);
+        }
+
+        /** A pod {@code height} blocks over the floor, at rest. */
+        static Rig build(GameTestHelper helper, String name, EntityType<PodEntity> chassis, double height) {
             floor(helper, Blocks.STONE);
-            PodEntity pod = helper.spawn(chassis, new Vec3(FLOOR_RADIUS + 0.5, FLOOR_Y + 1, FLOOR_RADIUS + 0.5));
+            PodEntity pod =
+                    helper.spawn(chassis, new Vec3(FLOOR_RADIUS + 0.5, FLOOR_Y + 1 + height, FLOOR_RADIUS + 0.5));
             return new Rig(helper, pod, seat(helper, pod, name));
         }
 
@@ -373,5 +392,174 @@ public class PodLoadTest {
         } finally {
             pod.discard();
         }
+    }
+
+    // ---- the brake limit (#1971) and the straining rotor (#1963) ----
+
+    /**
+     * The fastest sink of a fall from rest with the rotor held all the way, under {@code load} on a pod of {@code stats}, run tick by tick
+     * through {@link PodTuning.Movement#fall} as {@code PodMovement} runs it.
+     */
+    private static double heldFallSink(PodStats stats, float load) {
+        PodTuning.Movement tuning = PodTuning.DEFAULT.movement();
+        double thrust = stats.thrustAcceleration() * Math.max(0f, stats.enginePower() - load) / stats.enginePower();
+        double vy = 0;
+        double fastest = 0;
+        for (int i = 0; i < SETTLE_TICKS; i++) {
+            vy = tuning.fall(vy + thrust, tuning.gravity());
+            fastest = Math.max(fastest, -vy);
+        }
+        return fastest;
+    }
+
+    /**
+     * #1971: the brake limit is the load at which a held rotor stops holding a fall to a safe landing. Half a unit under it, the sink of a fall
+     * of any height settles under the hard-landing speed; half a unit over, it passes it. A stock Mole's is about 59, over its climb limit of 50
+     * and under its engine.
+     */
+    @GameTest
+    public void theBrakeLimitIsWhereAHeldRotorStopsHoldingAFall(GameTestHelper helper) {
+        PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(1.5, 3, 1.5));
+        try {
+            PodStats stats = PodStats.of(pod);
+            PodLoad load = PodLoad.of(pod, stats);
+            float brake = load.brakeLimit();
+            expect(
+                    helper,
+                    brake > load.climbLimit() && brake < load.limit() && Math.round(brake) == 59,
+                    "a stock Mole's brake limit is about 59, between its climb limit and its engine, got %s",
+                    load);
+            double under = heldFallSink(stats, brake - 0.5f);
+            double over = heldFallSink(stats, brake + 0.5f);
+            expect(
+                    helper,
+                    under <= stats.hardLandingSpeed() && over > stats.hardLandingSpeed(),
+                    "a held rotor holds a fall to %s a tick: half a unit under the brake limit %s it sinks at most %s, half over %s",
+                    stats.hardLandingSpeed(),
+                    brake,
+                    under,
+                    over);
+            helper.succeed();
+        } finally {
+            pod.discard();
+        }
+    }
+
+    /** The no-brake lines the pilot was told, as their arguments. */
+    private static List<List<Object>> noBrakeLines(MockPlayer pilot) {
+        return pilot.actionBarMessages().stream()
+                .map(Component::getContents)
+                .filter(contents -> contents instanceof TranslatableContents translatable
+                        && translatable.getKey().equals(NO_BRAKE))
+                .map(contents -> List.of(((TranslatableContents) contents).getArgs()))
+                .toList();
+    }
+
+    /**
+     * A pod dropped {@link #DROP} blocks with the rotor held from the first tick, under {@code load}. Under the brake limit it lands soft and the
+     * pilot is told nothing of brakes; over it, it lands hard, and the pilot was told once, in the LOAD gauge's whole figures, on the first tick:
+     * before the drop, not after.
+     */
+    private static void heldDrop(GameTestHelper helper, Function<PodLoad, Float> load, boolean overBrake) {
+        Rig rig = Rig.build(helper, "brake pilot " + overBrake, PodRegistry.POD, DROP);
+        rig.pod.setCargoMass(load.apply(PodLoad.of(rig.pod)));
+        PodLoad start = PodLoad.of(rig.pod);
+        if (start.cannotBrake() != overBrake) {
+            rig.finish();
+            throw failure(
+                    helper, "the rig's load %s should %s the brake limit", start, overBrake ? "pass" : "stay under");
+        }
+        rig.pilot.setInput(JUMP);
+        helper.runAfterDelay(2, () -> {
+            List<List<Object>> told = noBrakeLines(rig.pilot);
+            List<List<Object>> expected =
+                    overBrake ? List.of(List.of(Math.round(start.load()), Math.round(start.brakeLimit()))) : List.of();
+            if (!told.equals(expected) || rig.pod.onGround()) {
+                rig.finish();
+                throw failure(
+                        helper,
+                        "with %s the pilot should be told %s before the pod lands, was told %s (on the ground %s)",
+                        start,
+                        expected,
+                        told,
+                        rig.pod.onGround());
+            }
+        });
+        helper.runAfterDelay(DROP_TICKS, () -> {
+            try {
+                boolean lost = rig.pod.hull() < rig.pod.maxHull();
+                expect(
+                        helper,
+                        rig.pod.onGround()
+                                && lost == overBrake
+                                && noBrakeLines(rig.pilot).size() == (overBrake ? 1 : 0),
+                        "a held rotor under %s, dropped %s blocks, should %s: on the ground %s, hull %s of %s, told %s",
+                        start,
+                        DROP,
+                        overBrake ? "land hard" : "land soft",
+                        rig.pod.onGround(),
+                        rig.pod.hull(),
+                        rig.pod.maxHull(),
+                        noBrakeLines(rig.pilot));
+                helper.succeed();
+            } finally {
+                rig.finish();
+            }
+        });
+    }
+
+    @GameTest(maxTicks = DROP_TICKS + 20)
+    public void aHeldRotorJustUnderTheBrakeLimitLandsADropSoft(GameTestHelper helper) {
+        heldDrop(helper, empty -> empty.brakeLimit() - 2f, false);
+    }
+
+    /** #1971's tug: a load of about 83 cannot stop a fall, and the pilot is told so first. */
+    @GameTest(maxTicks = DROP_TICKS + 20)
+    public void aHeldRotorOverTheBrakeLimitLandsHardAndThePilotWasToldFirst(GameTestHelper helper) {
+        heldDrop(helper, empty -> 83f, true);
+    }
+
+    /**
+     * #1963: a held rotor that cannot climb strains, so the pod is seen to try. Under the climb limit it flies and does not strain; over it,
+     * with lift left, it strains; past the engine, with no lift at all, it strains still and the pod stays down; let go, it stops.
+     */
+    @GameTest(maxTicks = 60)
+    public void aHeldRotorStrainsWhileTheLoadCannotClimb(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, "strain pilot");
+        PodLoad empty = PodLoad.of(rig.pod);
+        double startY = rig.pod.getY();
+        rig.pod.setCargoMass(empty.climbLimit() - 5f);
+        rig.pilot.setInput(JUMP);
+        helper.runAfterDelay(2, () -> {
+            boolean light = rig.pod.flying() && !rig.pod.straining();
+            rig.pod.setDeltaMovement(Vec3.ZERO);
+            rig.pod.teleportTo(rig.pod.getX(), startY, rig.pod.getZ());
+            rig.pod.setCargoMass(empty.climbLimit() + 5f);
+            helper.runAfterDelay(2, () -> {
+                boolean someLift = rig.pod.straining();
+                rig.pod.setCargoMass(empty.limit() + 5f);
+                helper.runAfterDelay(10, () -> {
+                    boolean noLift = rig.pod.straining() && !rig.pod.flying() && rig.pod.getY() - startY < TOLERANCE;
+                    rig.pilot.releaseInput();
+                    helper.runAfterDelay(2, () -> {
+                        try {
+                            expect(
+                                    helper,
+                                    light && someLift && noLift && !rig.pod.straining(),
+                                    "a held rotor strains exactly while it cannot climb: under the climb limit flying and"
+                                            + " not straining %s, over it straining %s, past the engine straining and down"
+                                            + " %s, let go not straining %s",
+                                    light,
+                                    someLift,
+                                    noLift,
+                                    !rig.pod.straining());
+                            helper.succeed();
+                        } finally {
+                            rig.finish();
+                        }
+                    });
+                });
+            });
+        });
     }
 }
