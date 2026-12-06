@@ -709,6 +709,7 @@ final class TestSiteTable {
                         + " the seam tests' sites apart";
         exempt("SeamAscentTest", layerDimensions);
         exempt("SeamSwapTest", layerDimensions);
+        exempt("SeamDataAheadTest", layerDimensions);
         exempt(
                 "CampaignCostTest",
                 "measures a world of its own, deepcharter:campaign_layer_1, which no other test stages in");
