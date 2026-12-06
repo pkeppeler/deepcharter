@@ -32,6 +32,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -778,6 +779,13 @@ public class SeamDataAheadTest {
      * running (the mock reads a tick late). The wait is a second one, under its own {@link FarChunks.Deadline} from
      * when it starts, and fails naming what is still busy: how long a hold or a watch lasts is how long the light
      * engine takes, which no tick count bounds (#1985: a 2,000-tick cap failed on a loaded server).
+     *
+     * <p>Only the chunks the server could send at the report are counted: those are the ones a report inside the
+     * window resends ({@code missed} sends what {@code getChunkToSend} gives). A chunk of the area that is not
+     * sendable then, because it does not tick yet or its send is held, is sent when vanilla offers it as it comes to
+     * tick: the report says the client holds none of the skipped chunks, so the rider holds none from then on (#1770).
+     * That is the first copy the client keeps, not a resend. Under load the area's rim comes to tick thousands of ticks
+     * after the crossing, and one doing so inside the count failed this test (#1994).
      */
     @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aMissedReportAfterTheWindowResendsNothing(GameTestHelper helper) {
@@ -802,7 +810,15 @@ public class SeamDataAheadTest {
                         quietTicks[0] >= 2,
                         () -> busy(run.site().two(), mock, area(run.site().centre())));
                 if (quietTicks[0] >= 2) {
-                    area(run.site().centre()).forEach(pos -> before.put(pos, mock.timesSentIn(two, pos)));
+                    ChunkMap chunkMap = run.site().two().getChunkSource().chunkMap;
+                    area(run.site().centre()).stream()
+                            .filter(pos -> chunkMap.getChunkToSend(pos.pack()) != null)
+                            .forEach(pos -> before.put(pos, mock.timesSentIn(two, pos)));
+                    expect(
+                            helper,
+                            before.containsValue(0),
+                            "no chunk the crossing skipped can be sent at the report, so a resend could not show: %s",
+                            before);
                     mock.send(new SeamMissedPayload(two));
                     reportedAt[0] = ticks;
                 }
