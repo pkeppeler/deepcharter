@@ -19,8 +19,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "colony-pipe-run" for #1938: the ore processor's brass pipe and the Conduit's casing it runs to.
  * Stills of the casing's end from the square, of the processor's end from the apron's mouth and from behind, of the
- * whole stretch between them from above, of both from the square looking north-west, and close on the casing's end. Views are set from the
- * Conduit's and the processor's anchors, in the design tour's world.
+ * whole stretch between them from above, of both from the square looking north-west, and close on the casing's end.
+ * Views are set from the Conduit's and the processor's anchors, in the design tour's world.
  */
 public class ColonyPipeRunScenario extends EvidenceScenario {
     private static final double EYE = 1.62;

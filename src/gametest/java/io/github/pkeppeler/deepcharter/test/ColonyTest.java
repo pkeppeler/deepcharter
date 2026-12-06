@@ -561,9 +561,9 @@ public class ColonyTest {
     }
 
     /**
-     * #1938: a build that stopped half way under the layout of two pipe stubs finishes with the overhead run. The rebuild
-     * clears the pad and places every piece of the current layout, so the old stubs, out of the casing into the ground
-     * and out of the ground behind the processor, are gone and the run leaves the casing and enters the processor.
+     * #1938: a build that stopped half way under the layout of two pipe stubs finishes with the overhead run. The
+     * rebuild clears the pad and places every piece of the current layout, so the old stubs, out of the casing into the
+     * ground and out of the ground behind the processor, are gone and the run leaves the casing and enters the processor.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aBuildThatStoppedHalfWayUnderTheOldPipeStubsFinishesWithTheRun(GameTestHelper helper) {
