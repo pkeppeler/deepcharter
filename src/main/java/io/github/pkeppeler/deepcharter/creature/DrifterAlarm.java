@@ -49,9 +49,6 @@ public final class DrifterAlarm {
     public record Zone(ResourceKey<Level> dimension, int layer, int index) {
         /** The zone at {@code y} in {@code level}; empty on the surface and in unbuilt depth. */
         public static Optional<Zone> at(Level level, int y) {
-            if (level.dimensionTypeRegistration().unwrapKey().isEmpty()) {
-                return Optional.empty();
-            }
             Optional<Band> band = LayerChain.layerAt(level, y);
             if (band.isEmpty() || y < band.get().minY() || y > band.get().maxY()) {
                 return Optional.empty();

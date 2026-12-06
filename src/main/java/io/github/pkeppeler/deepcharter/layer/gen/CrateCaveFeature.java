@@ -150,10 +150,6 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                     ? Optional.of(LayerChain.layerBand(generator, level, layer, "A crate cave"))
                     : Optional.empty();
         }
-        // A dimension type given inline by a data pack has no key, and is no layer (#1647): nothing places there.
-        if (level.getLevel().dimensionTypeRegistration().unwrapKey().isEmpty()) {
-            return Optional.empty();
-        }
         return LayerChain.layerAt(level.getLevel(), level.getMinY()).filter(band -> band.layer() == layer);
     }
 

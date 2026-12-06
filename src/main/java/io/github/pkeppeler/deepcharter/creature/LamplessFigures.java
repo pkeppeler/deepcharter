@@ -91,17 +91,9 @@ public final class LamplessFigures {
 
     /** The band at {@code y} in {@code level}, as far as figures are counted: the level's own height where it is in no band. */
     private static Span spanAt(ServerLevel level, int y) {
-        return bandAt(level, y)
+        return LayerChain.bandAt(level, y)
                 .map(band -> new Span(level.dimension(), band.minY(), band.height()))
                 .orElseGet(() -> new Span(level.dimension(), level.getMinY(), level.getHeight()));
-    }
-
-    /** {@link LayerChain#bandAt}, empty for a dimension type given inline by a data pack, which has no key: a spawner callback never throws. */
-    static Optional<Band> bandAt(ServerLevel level, int y) {
-        if (level.dimensionTypeRegistration().unwrapKey().isEmpty()) {
-            return Optional.empty();
-        }
-        return LayerChain.bandAt(level, y);
     }
 
     static void killed(ServerLevel level, boolean natural, int y) {
@@ -122,8 +114,8 @@ public final class LamplessFigures {
             double range = CreatureTuning.DEFAULT.spawnRangeBlocks();
             for (ServerPlayer player : level.players()) {
                 // A player on the surface or in unbuilt depth, in a campaign world, is in no band with rails.
-                Optional<Band> inRailLayer =
-                        bandAt(level, player.getBlockY()).filter(found -> found.layer() == StructureKind.RAILS.layer());
+                Optional<Band> inRailLayer = LayerChain.bandAt(level, player.getBlockY())
+                        .filter(found -> found.layer() == StructureKind.RAILS.layer());
                 if (inRailLayer.isEmpty()) {
                     continue;
                 }
@@ -215,7 +207,7 @@ public final class LamplessFigures {
      * player: a player on the surface draws no figure into the layers below.
      */
     static boolean mayAppearNaturally(ServerLevel level, BlockPos pos, RandomSource random) {
-        Optional<Band> band = bandAt(level, pos.getY()).filter(Band::isLayer);
+        Optional<Band> band = LayerChain.bandAt(level, pos.getY()).filter(Band::isLayer);
         return band.isPresent()
                 && rolls(band.get().layer(), random)
                 && canAppearAt(level, pos)
@@ -227,7 +219,7 @@ public final class LamplessFigures {
     private static boolean playerIn(ServerLevel level, Band band) {
         for (ServerPlayer player : level.players()) {
             if (!player.isSpectator()
-                    && bandAt(level, player.getBlockY())
+                    && LayerChain.bandAt(level, player.getBlockY())
                             .filter(found -> found.layer() == band.layer())
                             .isPresent()) {
                 return true;
@@ -250,7 +242,7 @@ public final class LamplessFigures {
      */
     public static boolean canAppearAt(ServerLevel level, BlockPos pos) {
         CreatureTuning tuning = CreatureTuning.DEFAULT;
-        if (bandAt(level, pos.getY())
+        if (LayerChain.bandAt(level, pos.getY())
                         .filter(band -> NATURAL_LAYERS.contains(band.layer()))
                         .isEmpty()
                 || !level.isPositionEntityTicking(pos)

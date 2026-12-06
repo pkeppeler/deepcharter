@@ -695,6 +695,9 @@ final class TestSiteTable {
         exempt("ZoneFillHostsTest", ownDimension);
         exempt("ContinuityEventTest", "stages only in the Nether, which the guards do not check");
         exempt(
+                "InlineDimensionTypeTest",
+                "stages only in deepcharter:inline_type, a dimension of its own that the guards do not check");
+        exempt(
                 "OddChassisTest",
                 "its sites are staged by ChassisChecks, whose claims cover them; a call on the test's own stack is not checked");
         exempt("TallChassisTest", "stages through ChassisChecks, whose claims cover its sites, as OddChassisTest does");

@@ -61,8 +61,8 @@ public final class LayerChain {
     /**
      * The band that {@code y} in {@code level} falls in: in the campaign world the band of {@link CampaignBands} at {@code y}, empty in
      * unbuilt depth; the overworld of any other type is one surface band, told by {@link Level#OVERWORLD} and not by its type; a layer
-     * dimension is one band, whatever {@code y}; empty for a level that is not in the chain (the Nether, the End). Fails for a dimension type
-     * given inline by a data pack, which has no key, unless the level is the overworld or a campaign level.
+     * dimension is one band, whatever {@code y}; empty for a level that is not in the chain (the Nether, the End, a level whose dimension
+     * type a data pack or another mod gives inline, which has no key). It never throws.
      */
     public static Optional<Band> bandAt(Level level, int y) {
         if (isCampaign(level)) {
@@ -71,7 +71,8 @@ public final class LayerChain {
         if (level.dimension().equals(Level.OVERWORLD)) {
             return Optional.of(new Band(SURFACE, level.getMinY(), level.getHeight()));
         }
-        return indexOf(dimensionType(level)).stream()
+        return level.dimensionTypeRegistration().unwrapKey().stream()
+                .flatMapToInt(type -> indexOf(type.identifier()).stream())
                 .mapToObj(layer -> new Band(layer, level.getMinY(), level.getHeight()))
                 .findFirst();
     }
@@ -231,10 +232,6 @@ public final class LayerChain {
             depth += types.getValueOrThrow(type(above)).height();
         }
         return depth;
-    }
-
-    private static Identifier dimensionType(Level level) {
-        return level.dimensionTypeRegistration().unwrapKey().orElseThrow().identifier();
     }
 
     private static Identifier id(int layer) {

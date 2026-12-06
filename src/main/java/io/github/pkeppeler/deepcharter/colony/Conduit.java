@@ -30,10 +30,6 @@ public final class Conduit {
     }
 
     private static void onChunkLoad(ServerLevel level, LevelChunk chunk) {
-        // A dimension type given inline by a data pack has no key: it is no layer. A callback never throws.
-        if (level.dimensionTypeRegistration().unwrapKey().isEmpty()) {
-            return;
-        }
         // A campaign world is one level that holds the surface and the layers: its casing is the surface's, taller. It
         // is told by its layers: bandAt at the level floor names unbuilt depth there, which is no layer.
         Optional<Integer> layer = LayerChain.campaignLayers(level).isEmpty()
