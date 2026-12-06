@@ -549,7 +549,7 @@ final class TestSiteTable {
         row("ChassisChecks", 1, 11992, 12008, 48, 10, 8992, 9008);
 
         claim("StructureLightBorderTest", 1, 15456, 15503, 15456, 15519);
-        claim("StructureLightBorderTest", 1, 18128, 18175, 15472, 15535);
+        claim("StructureLightBorderTest", 1, 18464, 18527, 15584, 15647);
         claim("StructureLightBorderTest", 1, 16576, 16623, 15552, 15615);
         claim("StructureLightBorderTest", 1, 41488, 41551, 15584, 15631);
 

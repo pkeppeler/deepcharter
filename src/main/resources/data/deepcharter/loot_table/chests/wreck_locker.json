@@ -124,6 +124,53 @@
           "value": "deepcharter:crates/deep_layer_2"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:cicatrium"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:quantum_teleporter",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:plastic_explosives",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:reserve_fuel_tank",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:hull_nanobots",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:random_chance",
+        "chance": 0.35
+      },
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "value": "deepcharter:parts/tier_2_unit"
+        }
+      ]
     }
   ]
 }

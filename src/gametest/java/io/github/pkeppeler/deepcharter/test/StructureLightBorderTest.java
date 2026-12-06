@@ -81,7 +81,7 @@ public class StructureLightBorderTest {
         KELLS_LAVA(StructureKind.KELLS_SHAFT),
         /** The lit candle of a shaft's niche. */
         CANDLE(StructureKind.TOPSOIL_SHAFT),
-        /** The lantern in PROSPECTOR-0002's bay, drawn only at the famous wreck. */
+        /** The lit lamp in PROSPECTOR-0002's site, drawn only at the famous wreck. */
         FAMOUS_LANTERN(StructureKind.WRECK);
 
         private final StructureKind kind;

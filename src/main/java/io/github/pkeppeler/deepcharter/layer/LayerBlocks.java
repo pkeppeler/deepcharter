@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.colony.CompanyLamp;
 import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
@@ -97,6 +98,42 @@ public final class LayerBlocks {
                     .strength(0.5F, 6.0F)
                     .sound(SoundType.CHAIN)
                     .noCollision()
+                    .noOcclusion()
+                    .noLootTable()));
+
+    /**
+     * A Prospector's caged lamp, shaken loose in the crash of a wreck site (#1678): the Company's lamp ({@link
+     * CompanyLamp}), its look and its light, dark at an ordinary site and lit at PROSPECTOR-0002's. Unlike the colony's
+     * it breaks, so it never stops a pod, and it has no item and drops nothing: the Company does not part with lamps.
+     */
+    public static final Block WRECK_LAMP = registerBlockOnly(
+            id("wreck_lamp"),
+            key -> new CompanyLamp(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(0.5F)
+                    .sound(SoundType.LANTERN)
+                    .noOcclusion()
+                    .noLootTable()));
+
+    /**
+     * A torn panel of a Prospector's riveted hull plate, lying on the floor of a wreck site (#1678): the colony's plate
+     * by look, but it breaks, so it never stops a pod, and drops nothing.
+     */
+    public static final Block WRECK_PLATE = registerBlockOnly(
+            id("wreck_plate"),
+            key -> new Block(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(1.5F, 6.0F)
+                    .sound(SoundType.METAL)
+                    .noLootTable()));
+
+    /** A bent length of a Prospector's floor grating, in a wreck site (#1678): breakable, as {@link #WRECK_PLATE}. */
+    public static final Block WRECK_GRATING = registerBlockOnly(
+            id("wreck_grating"),
+            key -> new Block(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(1.5F, 6.0F)
+                    .sound(SoundType.METAL)
                     .noOcclusion()
                     .noLootTable()));
 
