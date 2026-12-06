@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
+import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.terminal.RepairScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
@@ -38,6 +39,8 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
+import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.scanner.ScannerRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
@@ -63,6 +66,7 @@ import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Optional;
@@ -135,6 +139,8 @@ public class M2SliceScenario extends EvidenceScenario {
 
     /** A player stands here, 2.5 blocks south of the upgrade terminal, to use a terminal. */
     private static final double VIEW_DZ = -5.5;
+    /** The Mole is set this far east of where the player stands at the upgrade terminal: parked, out of the view. */
+    private static final double UPGRADE_PARK_DX = 3.5;
     /** The real drill bores this far down before the rest of the way to the floor of the world is skipped. */
     private static final int BORE_SHOWN_BLOCKS = 14;
     /** The tow starts this far west of the pad's edge, and the Mole is driven until the wreck is inside the pad, which it is by this much. */
@@ -407,7 +413,8 @@ public class M2SliceScenario extends EvidenceScenario {
                 return null;
             });
             BlockPos pump = TestColony.anchor(site.colony(), ColonyAnchor.FUEL_PUMP);
-            openTerminal(pad(-8, VIEW_DZ), pump, FuelPumpScreen.class);
+            openTerminal(
+                    TestColony.apronMouthBeside(site.colony(), ColonyAnchor.FUEL_PUMP), pump, FuelPumpScreen.class);
             snap(HOLD_FRAMES);
             still("12-pump-before-fuel");
             click("FILL UP");
@@ -666,11 +673,23 @@ public class M2SliceScenario extends EvidenceScenario {
         }
 
         private void fitScannerBuyLights() {
-            say("8. Handbook chapters 5 and 6. SHORTCUT: $400 and a scanner unit are handed over. The unit is used on"
-                    + " the Mole, and the lights are bought on the real upgrade screen.");
+            say("8. Handbook chapters 5 and 6. SHORTCUT: $400 and a scanner unit are handed over, and the Mole is set"
+                    + " beside the upgrade terminal, which is off the service apron. The unit is used on the Mole, and"
+                    + " the lights are bought on the real upgrade screen.");
             onServer(server -> {
                 Charters.deposit(server, charter.get(), 400);
                 stash(real(server), new ItemStack(ScannerRegistry.SCANNER_UNIT));
+                // The terminal sells only to a pod parked within its radius, and the apron park is out of it (#1911).
+                Vec3 beside = pad(UPGRADE_PARK_DX, VIEW_DZ);
+                int ground = server.overworld()
+                        .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(beside.x), (int)
+                                Math.floor(beside.z));
+                if (ground != (int) site.pad().y) {
+                    throw new AssertionError("the ground beside the upgrade terminal at " + beside + " is at " + ground
+                            + ", not the pad's " + site.pad().y);
+                }
+                pod(server, mole.get())
+                        .teleportTo(server.overworld(), beside.x, beside.y, beside.z, Set.of(), 0f, 0f, true);
                 return null;
             });
             awaitServer(server -> directiveDone(server, "welcome/craft_scanner"));
@@ -687,14 +706,7 @@ public class M2SliceScenario extends EvidenceScenario {
             onServer(server -> {
                 ServerPlayer real = real(server);
                 PodEntity fitting = pod(server, mole.get());
-                // The unit stashed in the pack is moved to the hand for the use, and what the hand held comes back.
-                ItemStack held = real.getItemInHand(InteractionHand.MAIN_HAND);
-                real.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ScannerRegistry.SCANNER_UNIT));
-                InteractionResult used = UseEntity.on(real, fitting.level(), InteractionHand.MAIN_HAND, fitting);
-                real.setItemInHand(InteractionHand.MAIN_HAND, held);
-                if (!used.consumesAction()) {
-                    throw new AssertionError("the scanner unit should fit the Mole");
-                }
+                fitUnit(real, fitting, new ItemStack(ScannerRegistry.SCANNER_UNIT), "scanner unit");
                 // The crafted tier 1 lights too, which the tier 2 bought below is sold over (#1610).
                 PodComponents.install(
                         fitting,
@@ -1119,6 +1131,49 @@ public class M2SliceScenario extends EvidenceScenario {
                     + ") within " + edge + " blocks of the hangar's row " + hangarZ);
         }
 
+        /**
+         * Chapter 7's lava loop (#1667): the hopper fitted, a slag brick made at the real processor, and one
+         * brick lined with the real lining key. The chapter has listed these three steps since #1820; the slice
+         * did none of them, so the chapter never closed (#1887).
+         */
+        private void lavaLoop() {
+            say("15. Chapter 7, the lava loop. SHORTCUT: a spoil hopper unit is handed over and used on the Mole, and"
+                    + " its bay gets the spoil a bore would keep. The real processor makes slag brick. The step counts"
+                    + " any lined brick, lava or not: the pilot lines one with the real key.");
+            int bricks = 2;
+            onServer(server -> {
+                ServerPlayer real = real(server);
+                PodEntity fitting = pod(server, mole.get());
+                fitUnit(real, fitting, new ItemStack(PartUnits.unit(ComponentTrack.SPOIL_HOPPER)), "spoil hopper unit");
+                PodLining.modify(fitting, state -> state.withSpoil(bricks * PodLiningTuning.DEFAULT.spoilPerBrick()));
+                return null;
+            });
+            awaitServer(server -> directiveDone(server, "staying_safe/fit_hopper"));
+            BlockPos processor = TestColony.anchor(site.colony(), ColonyAnchor.ORE_PROCESSOR);
+            openTerminal(TestColony.beforeProcessor(site.colony()), processor, OreProcessorScreen.class);
+            OreProcessorScreen screen =
+                    ctx.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
+            recordUntilTyped(screen.typewriter()::done, 45);
+            click("MAKE SLAG BRICK");
+            awaitServer(server -> directiveDone(server, "staying_safe/fuse_brick"));
+            snap(HOLD_FRAMES);
+            still("43a-slag-brick-made");
+            ctx.setScreen(() -> null);
+            board(mole.get());
+            awaitServer(server -> PodLining.of(pod(server, mole.get())).bricks() == bricks);
+            ctx.getInput().pressKey(LiningKeys.LINE);
+            awaitServer(server -> PodLining.of(pod(server, mole.get())).used() > 0);
+            // One brick shows the step; a second press stops the ring before it runs the rack dry.
+            if (onServer(server -> PodLining.working(pod(server, mole.get())))) {
+                ctx.getInput().pressKey(LiningKeys.LINE);
+            }
+            awaitServer(server ->
+                    directiveDone(server, "staying_safe/line_slab") && !PodLining.working(pod(server, mole.get())));
+            snap(HOLD_FRAMES);
+            still("43b-one-brick-lined");
+            dismount();
+        }
+
         private void repairHullAndRestore() {
             say("15. Handbook chapter 7. The crust cost the Mole hull. SHORTCUT: the Mole is moved by hand to the"
                     + " repair station.");
@@ -1145,6 +1200,7 @@ public class M2SliceScenario extends EvidenceScenario {
             snap(HOLD_FRAMES);
             still("43-hull-repaired");
             ctx.setScreen(() -> null);
+            lavaLoop();
             awaitServer(server -> chapterDone(server, "staying_safe") && chapterDone(server, "first_breach"));
             readHandbook("staying_safe", "44-handbook-chapter-7-staying-safe");
             readHandbook("first_breach", "45-handbook-chapter-8-first-breach");
@@ -1232,7 +1288,7 @@ public class M2SliceScenario extends EvidenceScenario {
             say("17. The mock crewmate hands in the other six, on the same charter.");
             onServer(server -> {
                 ServerPlayer mock = two.mock().player();
-                two.mock().teleportTo(server.overworld(), pad(-1, VIEW_DZ), 180f, 0f);
+                two.mock().teleportTo(server.overworld(), TestColony.beforeProcessor(site.colony()), 180f, 0f);
                 CompoundTag args = new CompoundTag();
                 args.putString(
                         WorkOrders.ORDER_KEY, WorkOrder.FOUNDERS_HANDS.id().toString());
@@ -1719,6 +1775,17 @@ public class M2SliceScenario extends EvidenceScenario {
                 }
             }
             throw new AssertionError("the main inventory is full");
+        }
+
+        /** Moves {@code unit} to the hand for the use on the pod, and what the hand held comes back. */
+        private static void fitUnit(ServerPlayer real, PodEntity pod, ItemStack unit, String what) {
+            ItemStack held = real.getItemInHand(InteractionHand.MAIN_HAND);
+            real.setItemInHand(InteractionHand.MAIN_HAND, unit);
+            InteractionResult used = UseEntity.on(real, pod.level(), InteractionHand.MAIN_HAND, pod);
+            real.setItemInHand(InteractionHand.MAIN_HAND, held);
+            if (!used.consumesAction()) {
+                throw new AssertionError("the " + what + " should fit the Mole");
+            }
         }
 
         /** Stands the real player on the overworld at {@code feet}, looking at {@code target}. */

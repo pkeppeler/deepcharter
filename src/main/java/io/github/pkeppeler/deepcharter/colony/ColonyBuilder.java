@@ -6,6 +6,8 @@ import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -43,6 +45,8 @@ import org.jspecify.annotations.Nullable;
  * <p>The pad is centred on the world spawn, or on the nearest dry ground if the spawn is in water ({@link #findDryGround}).
  * The pad's ground is the plain's: the surface's regolith, with the packed regolith and rock of its layers scattered on the pad's
  * rim. The land around it is graded to the pad over {@link ColonyTuning#edgeMargin()} blocks ({@link ColonyEdge}), in the same build.
+ * Where the ground along a road out of town rises past the pad's level, the road holds the level as a cutting through
+ * it until the ground meets it ({@link ColonyRoadCut}), graded in the same once, so a pod drives out of town.
  * Building clears a volume of the pad's size and {@link ColonyTuning#clearHeight()} blocks high: whatever stood there is lost,
  * block displays included, so a build that stopped half way and is built again does not double them.
  *
@@ -63,6 +67,9 @@ public final class ColonyBuilder {
     /** How many blocks under the surface the packed regolith goes before the rock. */
     private static final int LAYER_PACKED = 2;
 
+    /** How many columns of a road's line the cut's plan loads at a time as it reads outward: four chunks. */
+    private static final int ROAD_SCAN_STRETCH = 64;
+
     private final ServerLevel level;
     private final BlockPos centre;
     /** How long grading the edge took, for the log: it loads the margin's chunks. */
@@ -74,6 +81,9 @@ public final class ColonyBuilder {
     private int roadLaid;
 
     private int roadSkipped;
+
+    /** Each road cut the build made, for the log. */
+    private final List<String> roadCuts = new ArrayList<>();
 
     private ColonyBuilder(ServerLevel level, BlockPos centre) {
         this.level = level;
@@ -109,12 +119,13 @@ public final class ColonyBuilder {
         server.getGameRules().set(GameRules.RESPAWN_RADIUS, 0, server);
         DeepCharter.LOGGER.info(
                 "Built the colony at {} in {} ms, {} ms of it grading the land round the pad; its roads laid {} blocks and"
-                        + " skipped {} columns of fluid or ground not the surface's",
+                        + " skipped {} columns of fluid or ground not the surface's; road cuts: {}",
                 placed.center().toShortString(),
                 (System.nanoTime() - began) / 1_000_000,
                 builder.gradingNanos / 1_000_000,
                 builder.roadLaid,
-                builder.roadSkipped);
+                builder.roadSkipped,
+                builder.roadCuts.isEmpty() ? "none" : builder.roadCuts);
         ColonyEvents.BUILT.invoker().onBuilt(server, placed);
         return true;
     }
@@ -229,7 +240,13 @@ public final class ColonyBuilder {
         if (!started.edgeGraded()) {
             // Once: the grade reads the natural ground, which a second grade would find already graded.
             long began = System.nanoTime();
-            gradeEdges();
+            ColonyEdge.Margins margins = gradeEdges();
+            // The road cuts read the graded ground, so they are part of the same once.
+            for (ColonyRoad road : layout.roads()) {
+                cut(road, margins.of(road.out()).width())
+                        .ifPresent(cut ->
+                                roadCuts.add(road.out() + " " + cut.length() + " long, " + cut.depth() + " deep"));
+            }
             gradingNanos = System.nanoTime() - began;
             site.gradedEdge();
         }
@@ -300,19 +317,30 @@ public final class ColonyBuilder {
                 if (block == null) {
                     continue;
                 }
-                int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
-                pos.set(x, top, z);
-                if (!level.getFluidState(pos).isEmpty() || !isRoadGround(level.getBlockState(pos))) {
+                if (placeRoadBlock(level, pos, x, z, block)) {
+                    laid++;
+                } else {
                     skipped++;
-                    continue;
                 }
-                if (!level.getBlockState(pos).equals(block)) {
-                    level.setBlock(pos, block, FLAGS);
-                }
-                laid++;
             }
         }
         return new RoadLaid(laid, skipped);
+    }
+
+    /**
+     * Replaces the ground block of the column at {@code x}, {@code z} with {@code block}, unless it holds fluid or its
+     * ground is not the surface's own ({@link #isRoadGround}). Whether it did.
+     */
+    private static boolean placeRoadBlock(
+            ServerLevel level, BlockPos.MutableBlockPos pos, int x, int z, BlockState block) {
+        pos.set(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
+        if (!level.getFluidState(pos).isEmpty() || !isRoadGround(level.getBlockState(pos))) {
+            return false;
+        }
+        if (!level.getBlockState(pos).equals(block)) {
+            level.setBlock(pos, block, FLAGS);
+        }
+        return true;
     }
 
     /** Whether a road may replace this ground block: the surface's own, or the road's, laid by an earlier try. */
@@ -356,7 +384,7 @@ public final class ColonyBuilder {
      * goes. A column that holds fluid is left as it is, and any fluid that would border the air of a cleared cell is sealed with rock
      * first, with no update, so nothing flows into the cut.
      */
-    private void gradeEdges() {
+    private ColonyEdge.Margins gradeEdges() {
         int half = ColonyTuning.DEFAULT.padSize() / 2;
         int minX = centre.getX() - half;
         int minZ = centre.getZ() - half;
@@ -411,6 +439,112 @@ public final class ColonyBuilder {
                 }
             }
         }
+        return margins;
+    }
+
+    /**
+     * Cuts the road through the rise in front of it, on the ground as graded (#1915, ADR 0153): the colony whose pad is
+     * centred at {@code centre}, a road leaving across a margin {@code margin} blocks wide. The road's columns take the
+     * level {@link ColonyRoadCut} plans, and the columns round them are cut or filled to within a block a column of it,
+     * each topped and filled as the grade does ({@link #blendColumn}). A column that holds fluid is left as it is, and
+     * fluid that would border a cleared cell is sealed with rock first. The road's own columns along the cut get the
+     * road's packed regolith bed, and past the road's length a stray plate now and then, so the cut reads as the road's
+     * to its end; {@link #layRoad} lays the plates over the bed afterwards. The plan, or empty where the road needs
+     * none.
+     */
+    // test-seam: ColonyRoadTest cuts a hill it shapes west of a pad that is not there; the flat test world's colony has
+    // nothing to cut, so the build path never reaches a cut there
+    public static Optional<ColonyRoadCut> cutRoad(ServerLevel level, BlockPos centre, ColonyRoad road, int margin) {
+        return new ColonyBuilder(level, centre).cut(road, margin);
+    }
+
+    private Optional<ColonyRoadCut> cut(ColonyRoad road, int margin) {
+        int pad = ColonyTuning.DEFAULT.padSize();
+        int[] loadedTo = {0};
+        Optional<ColonyRoadCut> planned = ColonyRoadCut.plan(road, centre.getY(), margin, (beyond, at) -> {
+            if (beyond > loadedTo[0]) {
+                // The plan reads the road's line outward until the ground meets it: a stretch of chunks at a time.
+                loadedTo[0] = beyond + ROAD_SCAN_STRETCH - 1;
+                loadRoadColumns(road, beyond, loadedTo[0], road.low(), road.high());
+            }
+            return groundAt(centre.getX() + road.x(pad, beyond, at), centre.getZ() + road.z(pad, beyond, at));
+        });
+        if (planned.isEmpty()) {
+            return planned;
+        }
+        ColonyRoadCut cut = planned.get();
+        int[] box = loadRoadColumns(road, 1, cut.reach(), cut.lowAt(), cut.highAt());
+        int originX = box[0];
+        int originZ = box[1];
+        int sizeX = box[2] - originX + 1;
+        int sizeZ = box[3] - originZ + 1;
+        int[][] natural = new int[sizeX][sizeZ];
+        Grade grade =
+                new Grade(originX, originZ, new int[sizeX][sizeZ], new int[sizeX][sizeZ], new boolean[sizeX][sizeZ]);
+        for (int beyond = 1; beyond <= cut.reach(); beyond++) {
+            for (int at = cut.lowAt(); at <= cut.highAt(); at++) {
+                int x = centre.getX() + road.x(pad, beyond, at);
+                int z = centre.getZ() + road.z(pad, beyond, at);
+                int i = x - originX;
+                int j = z - originZ;
+                natural[i][j] = groundAt(x, z);
+                grade.ground()[i][j] = cut.height(beyond, at, natural[i][j]);
+                // A column the cut leaves as it is clears nothing, whatever stands on it.
+                grade.surface()[i][j] = grade.ground()[i][j] == natural[i][j]
+                        ? natural[i][j] + 1
+                        : Math.min(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMaxY() + 1);
+                grade.wet()[i][j] = holdsFluid(x, z, natural[i][j] + 1, grade.surface()[i][j] - 1);
+            }
+        }
+        sealFluid(grade, pad / 2);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < sizeX; i++) {
+            for (int j = 0; j < sizeZ; j++) {
+                if (!grade.wet()[i][j] && grade.ground()[i][j] != natural[i][j]) {
+                    int x = originX + i;
+                    int z = originZ + j;
+                    blendColumn(
+                            pos,
+                            x,
+                            z,
+                            natural[i][j],
+                            grade.ground()[i][j],
+                            grade.surface()[i][j],
+                            distanceFromPad(x, z));
+                }
+            }
+        }
+        long seed = level.getSeed();
+        for (int beyond = 1; beyond <= cut.length(); beyond++) {
+            for (int at = road.low(); at <= road.high(); at++) {
+                int x = centre.getX() + road.x(pad, beyond, at);
+                int z = centre.getZ() + road.z(pad, beyond, at);
+                boolean stray = beyond > road.length() && ColonyRoad.strayPlate(seed, x, z);
+                placeRoadBlock(
+                        level,
+                        pos,
+                        x,
+                        z,
+                        (stray ? ColonyKit.CONCRETE_FOOTING : SurfaceBlocks.REGOLITH_PACKED).defaultBlockState());
+            }
+        }
+        return planned;
+    }
+
+    /**
+     * Loads the chunks of a road's columns from {@code fromBeyond} to {@code toBeyond} past the pad's edge and from
+     * {@code lowAt} to {@code highAt} across it, and returns their box in world columns: min X, min Z, max X, max Z.
+     */
+    private int[] loadRoadColumns(ColonyRoad road, int fromBeyond, int toBeyond, int lowAt, int highAt) {
+        int pad = ColonyTuning.DEFAULT.padSize();
+        int nearX = centre.getX() + road.x(pad, fromBeyond, lowAt);
+        int nearZ = centre.getZ() + road.z(pad, fromBeyond, lowAt);
+        int farX = centre.getX() + road.x(pad, toBeyond, highAt);
+        int farZ = centre.getZ() + road.z(pad, toBeyond, highAt);
+        int[] box = {Math.min(nearX, farX), Math.min(nearZ, farZ), Math.max(nearX, farX), Math.max(nearZ, farZ)};
+        // One more each way: the fluid seal reads the neighbours of the box's edge.
+        loadChunks(level, box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1);
+        return box;
     }
 
     /** The land around the pad as read before it is graded: the grade's heights, the first free block over each column, and whether it holds fluid. */

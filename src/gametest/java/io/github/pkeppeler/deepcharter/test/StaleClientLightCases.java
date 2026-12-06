@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
@@ -22,7 +23,6 @@ import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,11 +30,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -64,6 +68,18 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     /** Far enough from the colony and the player that no chunk of the room is in the client's view before the test
      * sends it. */
     private static final int FAR = 1_600;
+    /**
+     * The colony piece {@code colonyPieceReplaced} wipes and places again: it holds opaque blocks, whose wipe changes
+     * the light (#1890).
+     */
+    private static final Identifier REPLACED_PIECE =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "colony/lamp_and_pick");
+    /**
+     * No-op entries put in the client's light queue ahead of the light packets {@code colonyPieceReplaced} sends: below
+     * the 1,000 at which {@code ClientLevel.pollLightUpdates} drains the whole queue in one frame, so it drains a tenth
+     * a frame and holds the packets for about 30 frames, well past the next server tick.
+     */
+    private static final int QUEUE_PADDING = 900;
     /** The first spacing cell of the layer structures this test draws, far from the colony's Conduit. */
     private static final int CELL = 3;
     /**
@@ -269,22 +285,34 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
     }
 
     /**
-     * The piece of the colony that the player stands in is wiped and placed again from its structure file, as {@code
-     * ColonyBuilder} places
-     * its pieces, with the player in the colony. (The build runs when the server starts, before any player is in
-     * range; this is the
-     * same placement with one in range.)
+     * A colony piece that holds opaque blocks ({@link #REPLACED_PIECE}) is wiped and placed again from its structure
+     * file, as {@code ColonyBuilder} places its pieces, with the player in the colony. (The build runs when the server
+     * starts, before any player is in range; this is the same placement with one in range.) Just before the wipe the
+     * client is sent the piece's light, and the wipe's blocks arrive while that light is still queued (#1890, ADR
+     * 0155).
      */
     private void colonyPieceReplaced(ClientGameTestContext context, TestServerContext server) {
         ColonySite.Placed colony = server.computeOnServer(s -> Colony.placed(s).orElseThrow());
         arrive(context, server, Level.OVERWORLD, colony.center().above(3));
-        ColonyLayout.Piece piece =
-                server.computeOnServer(s -> nearestPiece(s, colony, player(s).blockPosition()));
+        ColonyLayout.Piece piece = server.computeOnServer(s -> piece(s, REPLACED_PIECE));
         Box box = server.computeOnServer(s -> pieceBox(s, colony, piece));
         // The wipe is judged by a light packet that follows it: the client must hold the piece's chunks and neither
         // side may be behind.
         quiet(context, server, Level.OVERWORLD, box);
+        // The race of #1890, forced: light the server read before the wipe is still in the client's queue when the
+        // wipe's blocks arrive. The light packets go out now, the blocks at the next tick's broadcast, and the padding
+        // keeps the packets queued for about 30 frames.
+        context.runOnClient(client -> {
+            ClientLevel level = ClientLight.clientLevel(client);
+            for (int i = 0; i < QUEUE_PADDING; i++) {
+                level.queueLightUpdate(() -> {});
+            }
+        });
         server.runOnServer(s -> {
+            ServerPlayer player = player(s);
+            ChunkPos.rangeClosed(ChunkPos.containing(box.min()), ChunkPos.containing(box.max()))
+                    .forEach(chunk -> player.connection.send(new ClientboundLightUpdatePacket(
+                            chunk, s.overworld().getLightEngine(), null, null)));
             for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
                 s.overworld()
                         .setBlock(
@@ -498,10 +526,10 @@ abstract class StaleClientLightCases implements FabricClientGameTest {
                         template.getSize().getZ() - 1));
     }
 
-    private static ColonyLayout.Piece nearestPiece(MinecraftServer server, ColonySite.Placed colony, BlockPos near) {
+    private static ColonyLayout.Piece piece(MinecraftServer server, Identifier structure) {
         return ColonyLayout.read(server).pieces().stream()
-                .min(Comparator.comparingDouble(
-                        piece -> pieceBox(server, colony, piece).min().distSqr(near)))
-                .orElseThrow();
+                .filter(piece -> piece.structure().equals(structure))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("the colony's layout holds no piece " + structure));
     }
 }
