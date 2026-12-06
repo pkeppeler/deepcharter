@@ -115,6 +115,22 @@ public final class DrawSources {
         return nearest == null ? Optional.empty() : Optional.of(new Light(nearest.centre(), nearest.radius()));
     }
 
+    /**
+     * Whether {@code at} is in the light of a burning tower other than the one at {@code self}: a tower going dark
+     * leaves the glows another tower's light still covers.
+     */
+    public static boolean inOtherTowerLight(ServerLevel level, Vec3 at, BlockPos self) {
+        Map<BlockPos, Tower> towers = TOWERS.get(level.dimension());
+        if (towers == null) {
+            return false;
+        }
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        return towers.values().stream()
+                .anyMatch(tower -> !tower.pos().equals(self)
+                        && tower.covers(at)
+                        && blocks.getBlockState(tower.pos()).is(tower.block()));
+    }
+
     /** A tower's light: the sphere of {@code radius} blocks round its lamp at {@code centre}. */
     public record Light(Vec3 centre, double radius) {}
 

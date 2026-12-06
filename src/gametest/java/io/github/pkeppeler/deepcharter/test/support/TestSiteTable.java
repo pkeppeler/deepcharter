@@ -656,7 +656,9 @@ final class TestSiteTable {
         claim("ColonyRoadTest", 0, 130000, 130015, 130000, 130015);
         claim("ColonyRoadTest", 0, 130040, 130131, 130000, 130031);
         // Each room is 83 blocks across with its shell, and its chunks are held 15 blocks further (TowerRoom).
-        row("LightTowerTest", 1, 150000, 150127, 160, 7, 150000, 150127);
+        row("LightTowerTest", 1, 150000, 150127, 160, 9, 150000, 150127);
+        // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
+        claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
         exempt("FoundingMoleHangarTest", spawn);
         exempt("GrainedCrustDecoyTest", spawn);
         exempt("HandbookChaptersOneToFiveTest", spawn);

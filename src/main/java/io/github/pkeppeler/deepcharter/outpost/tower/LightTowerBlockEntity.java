@@ -173,7 +173,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
             if (!blocks.canChange(point)) {
                 continue;
             }
-            BlockPos cell = nearestOpenCell(level, blocks, lamp, point);
+            BlockPos cell = nearestOpenCell(blocks, lamp, point);
             if (cell != null) {
                 level.setBlock(cell, LightTowerRegistry.TOWER_GLOW.defaultBlockState(), Block.UPDATE_CLIENTS);
                 glows[index] = cell.asLong();
@@ -186,7 +186,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
      * The air cell of {@code point}'s cube nearest it, within the tower's radius and changeable without loading a
      * chunk; null when none is.
      */
-    private @Nullable BlockPos nearestOpenCell(ServerLevel level, LoadedBlocks blocks, BlockPos lamp, BlockPos point) {
+    private @Nullable BlockPos nearestOpenCell(LoadedBlocks blocks, BlockPos lamp, BlockPos point) {
         int reach = lattice.reach();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         BlockPos best = null;
@@ -199,7 +199,11 @@ public final class LightTowerBlockEntity extends BlockEntity {
                         continue;
                     }
                     cell.setWithOffset(point, dx, dy, dz);
-                    if (lattice.covers(lamp, cell) && level.getBlockState(cell).isAir() && blocks.canChange(cell)) {
+                    // Loaded first: a cube reaches past its point's chunk, and a read of a chunk that is not loaded
+                    // loads it.
+                    if (lattice.covers(lamp, cell)
+                            && blocks.canChange(cell)
+                            && blocks.getBlockState(cell).isAir()) {
                         best = cell.immutable();
                         bestDistance = distance;
                     }
@@ -235,10 +239,13 @@ public final class LightTowerBlockEntity extends BlockEntity {
 
     /**
      * Takes the glow at {@code pos} away if it is still one and its chunk is loaded; one in a chunk that is not puts
-     * itself out.
+     * itself out. A glow another burning tower's light covers stays, so an overlapping light has no gap: it puts itself
+     * out once no light covers it.
      */
-    private static void clear(ServerLevel level, BlockPos pos) {
-        if (new LoadedBlocks(level).canChange(pos) && level.getBlockState(pos).is(LightTowerRegistry.TOWER_GLOW)) {
+    private void clear(ServerLevel level, BlockPos pos) {
+        if (new LoadedBlocks(level).canChange(pos)
+                && level.getBlockState(pos).is(LightTowerRegistry.TOWER_GLOW)
+                && !DrawSources.inOtherTowerLight(level, Vec3.atCenterOf(pos), getBlockPos())) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -301,6 +308,10 @@ public final class LightTowerBlockEntity extends BlockEntity {
             return;
         }
         boolean wasDark = !burning();
+        if (wasDark) {
+            // A dry tower burns nothing, so the time it spent unloaded is not owed out of the new fuel.
+            burnedTo = server.getGameTime();
+        }
         litres += added;
         if (litres * tuning.secondsPerLitre() > tuning.lowWarningSeconds()) {
             warned = false;

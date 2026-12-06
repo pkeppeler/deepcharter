@@ -22,8 +22,12 @@ import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TowerRoom;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -39,12 +43,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,10 +79,20 @@ public class LightTowerTest {
     /** Ticks a figure has to walk 4 blocks to a dark pod and grab it. */
     private static final int GRAB_TICKS = 10 * 20;
 
+    /** How far east of tower A the overlapping tower B stands. */
+    private static final int SECOND_TOWER_DX = 16;
+
     /** Ticks a tower's chunk is away in the catch-up case: five minutes, a litre. */
     private static final int MISSED_TICKS = 6_000;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2_000;
+
+    /** The chunk of the tower that sits by unloaded chunks: clear of the rooms, and of every other test's claim. */
+    private static final int EDGE_CHUNK_X = 9500;
+
+    private static final int EDGE_CHUNK_Z = 9375;
+    /** The ring of chunks round a forced chunk that a forced ticket does not load. */
+    private static final int OUTER_RING = 3;
 
     private static final int FIRST_X = 150064;
     private static final int STEP_X = 160;
@@ -600,6 +618,216 @@ public class LightTowerTest {
                                 helper, "the Tally stayed in the tower's light, %.1f blocks from the lamp", distance);
                     }
                 });
+    }
+
+    /**
+     * A dry tower owes nothing for the time its chunk was unloaded: fed before its first tick, it burns the new fuel from
+     * now, not the missed time out of it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDryTowerFedAfterAnAbsenceBurnsItsNewFuelFromNow(GameTestHelper helper) {
+        TowerRoom.start(
+                helper,
+                roomX(7),
+                room -> {
+                    expect(helper, room.placeTower().consumesAction(), "the person could not place a tower");
+                    LightTowerBlockEntity tower = room.tower();
+                    if (tower == null) {
+                        throw failure(helper, "placing the tower left no tower");
+                    }
+                    ServerLevel level = room.level();
+                    CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
+                    saved.putLong("burned_to", level.getGameTime() - 10 * MISSED_TICKS);
+                    tower.loadCustomOnly(
+                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                    expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "no coal went in");
+                },
+                room -> {
+                    LightTowerBlockEntity tower = room.tower();
+                    if (tower == null) {
+                        throw failure(helper, "the tower is gone");
+                    }
+                    if (room.ticks() < 3) {
+                        return;
+                    }
+                    expect(
+                            helper,
+                            tower.litres() > 1.99f,
+                            "a coal fed to a dry tower after an absence left %.3f litres three ticks later",
+                            tower.litres());
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * Two towers whose lights overlap: when one goes dark, the glows the other's light covers stay, so the light that
+     * still burns has no gap while its own pass comes round.
+     */
+    @GameTest(maxTicks = MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
+    public void aTowerGoingDarkLeavesTheGlowsAnotherTowerCovers(GameTestHelper helper) {
+        LightTowerTuning shortBurn = withBurn(6f);
+        List<BlockPos> covered = new ArrayList<>();
+        int[] phase = {0};
+        TowerRoom.start(
+                helper,
+                roomX(8),
+                room -> {
+                    expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
+                    LightTowerBlockEntity first = room.tower();
+                    if (first == null) {
+                        throw failure(helper, "placing tower A left no tower");
+                    }
+                    first.useTuning(shortBurn);
+                    expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
+                    ServerLevel level = room.level();
+                    BlockPos second = room.cell(SECOND_TOWER_DX, 0, 0);
+                    BlockState lower = LightTowerRegistry.LIGHT_TOWER.defaultBlockState();
+                    level.setBlock(second, lower, Block.UPDATE_ALL);
+                    level.setBlock(
+                            second.above(),
+                            lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
+                            Block.UPDATE_ALL);
+                    if (!(level.getBlockEntity(second) instanceof LightTowerBlockEntity other)) {
+                        throw failure(helper, "no tower B stood at %s", second.toShortString());
+                    }
+                    CompoundTag saved = other.saveCustomOnly(level.registryAccess());
+                    saved.putFloat("litres", TUNING.tankLitres());
+                    other.loadCustomOnly(
+                            TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+                },
+                room -> {
+                    LightTowerBlockEntity first = room.tower();
+                    if (first == null) {
+                        throw failure(helper, "tower A is gone");
+                    }
+                    ServerLevel level = room.level();
+                    Vec3 secondLamp = Vec3.atCenterOf(room.cell(SECOND_TOWER_DX, 1, 0));
+                    switch (phase[0]) {
+                        case 0 -> {
+                            if (!first.burning()) {
+                                throw failure(helper, "tower A went dark before both had spread their light");
+                            }
+                            if (room.ticks() >= SURVEY_TICKS) {
+                                for (BlockPos glow : first.glows()) {
+                                    if (Vec3.atCenterOf(glow).distanceTo(secondLamp) <= TUNING.radius()) {
+                                        covered.add(glow);
+                                    }
+                                }
+                                expect(helper, !covered.isEmpty(), "none of A's glows lies in B's light");
+                                phase[0] = 1;
+                            }
+                        }
+                        case 1 -> {
+                            if (first.burning() || !first.glows().isEmpty()) {
+                                return;
+                            }
+                            for (BlockPos glow : covered) {
+                                expect(
+                                        helper,
+                                        level.getBlockState(glow).is(LightTowerRegistry.TOWER_GLOW),
+                                        "A going dark put out its glow at %s, which B's light covers",
+                                        glow.toShortString());
+                            }
+                            level.removeBlock(room.cell(SECOND_TOWER_DX, 1, 0), false);
+                            level.removeBlock(room.cell(SECOND_TOWER_DX, 0, 0), false);
+                            helper.succeed();
+                        }
+                        default -> throw failure(helper, "no phase %d", phase[0]);
+                    }
+                });
+    }
+
+    /**
+     * A tower never loads a chunk. One chunk is forced, which keeps two rings round it loaded and the third not. The
+     * tower stands at the far edge of the first ring, where its blocks tick, and a tunnel runs east to the edge of the
+     * second, where a lattice point's cube reaches into the third. After a whole pass, no chunk of the third ring has
+     * been loaded.
+     */
+    @GameTest(maxTicks = MAX_TICKS + 400)
+    public void aTowerNeverLoadsAChunkPastTheOnesThatAre(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos forced = new BlockPos(EDGE_CHUNK_X * 16 + 8, TowerRoom.FLOOR, EDGE_CHUNK_Z * 16 + 8);
+        BlockPos footing = new BlockPos(EDGE_CHUNK_X * 16 + 31, TowerRoom.FLOOR, EDGE_CHUNK_Z * 16 + 8);
+        int floor = footing.getY();
+        RoomCarver.carve(
+                level,
+                footing.getX() - 3,
+                EDGE_CHUNK_X * 16 + 45,
+                floor - 3,
+                floor - 1,
+                footing.getZ() - 2,
+                footing.getZ() + 2,
+                Blocks.STONE);
+        RoomCarver.carve(
+                level,
+                footing.getX() - 3,
+                EDGE_CHUNK_X * 16 + 45,
+                floor,
+                floor + 4,
+                footing.getZ() - 2,
+                footing.getZ() + 2,
+                Blocks.AIR);
+        long[] lit = {-1};
+        boolean[] ready = {false};
+        FarChunks.Deadline unloaded = FarChunks.deadline();
+        FarChunks.awaitEntityTicking(helper, level, forced, () -> ready[0] = true);
+        TestTicks.each(helper, () -> {
+            if (!ready[0]) {
+                return;
+            }
+            if (lit[0] < 0) {
+                // The carve loaded chunks of the third ring for a moment: wait until they have gone again.
+                String early = outerRingUnloaded(level);
+                unloaded.await(
+                        helper,
+                        level,
+                        early == null,
+                        () -> "chunk " + early + " of the third ring stayed loaded before the tower");
+                if (early == null) {
+                    lit[0] = light(helper, level, footing);
+                }
+                return;
+            }
+            String loaded = outerRingUnloaded(level);
+            expect(helper, loaded == null, "the tower's pass loaded chunk %s, past the loaded rings", loaded);
+            if (helper.getTick() - lit[0] >= SURVEY_TICKS) {
+                LightTowerBlockEntity tower = (LightTowerBlockEntity) level.getBlockEntity(footing);
+                expect(helper, tower != null && !tower.glows().isEmpty(), "the tower set no glow in the tunnel");
+                level.removeBlock(footing.above(), false);
+                level.removeBlock(footing, false);
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Stands a tower at {@code footing} with a full tank, by the blocks alone, and returns the tick it was lit. */
+    private static long light(GameTestHelper helper, ServerLevel level, BlockPos footing) {
+        BlockState lower = LightTowerRegistry.LIGHT_TOWER.defaultBlockState();
+        level.setBlock(footing, lower, Block.UPDATE_ALL);
+        level.setBlock(
+                footing.above(),
+                lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER),
+                Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(footing) instanceof LightTowerBlockEntity tower)) {
+            throw failure(helper, "no tower stood at %s", footing.toShortString());
+        }
+        CompoundTag saved = tower.saveCustomOnly(level.registryAccess());
+        saved.putFloat("litres", TUNING.tankLitres());
+        tower.loadCustomOnly(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved));
+        return helper.getTick();
+    }
+
+    /** The first chunk three rings from the forced chunk that is loaded, as text, or null when none is. */
+    private static @Nullable String outerRingUnloaded(ServerLevel level) {
+        for (int dx = -OUTER_RING; dx <= OUTER_RING; dx++) {
+            for (int dz = -OUTER_RING; dz <= OUTER_RING; dz++) {
+                if ((Math.abs(dx) == OUTER_RING || Math.abs(dz) == OUTER_RING)
+                        && level.getChunkSource().hasChunk(EDGE_CHUNK_X + dx, EDGE_CHUNK_Z + dz)) {
+                    return (EDGE_CHUNK_X + dx) + ", " + (EDGE_CHUNK_Z + dz);
+                }
+            }
+        }
+        return null;
     }
 
     /**
