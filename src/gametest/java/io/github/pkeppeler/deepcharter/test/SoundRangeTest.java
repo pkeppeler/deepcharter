@@ -87,7 +87,9 @@ public class SoundRangeTest {
         for (DeepSound sound : List.of(DeepSound.FUEL_LOW, DeepSound.ALARM_FUEL_CRITICAL)) {
             AT_EARS.put(sound, "LowFuelBeep, forUI in the cab");
         }
-        AT_EARS.put(DeepSound.ALARM_HULL_CRITICAL, "HullAlarmCue, forUI in the cab");
+        AT_EARS.put(
+                DeepSound.ALARM_HULL_CRITICAL,
+                "HullAlarmCue, forUI in the cab; PodCues.noBrake, SoundPackets.playTo the pilot");
         AT_EARS.put(DeepSound.BREACH_RUMBLE, "BreachEffects, forUI to the crossing player");
         AT_EARS.put(
                 DeepSound.CREATURE_ALARM_DRONE,

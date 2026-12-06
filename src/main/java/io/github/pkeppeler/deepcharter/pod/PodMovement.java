@@ -41,7 +41,8 @@ public final class PodMovement {
         double vx = facing.x * throttle;
         double vz = facing.z * throttle;
 
-        float lift = PodLoad.of(pod, stats).lift();
+        PodLoad load = PodLoad.of(pod, stats);
+        float lift = load.lift();
         boolean thrusting = input.jump() && lift > 0f;
         double vy = pod.getDeltaMovement().y;
         if (thrusting) {
@@ -51,6 +52,8 @@ public final class PodMovement {
         vy = Math.min(tuning.fall(vy, pod.gravityPull(tuning.gravity())), stats.maxClimbSpeed());
 
         pod.setFlying(thrusting);
+        // A held rotor that cannot climb still labours, with or without lift left, so the pilot sees it try (#1963).
+        pod.setStraining(input.jump() && load.cannotClimb());
         pod.setDeltaMovement(vx, vy, vz);
         // noPhysics makes Entity.move skip block collision; only this hook sets it on a pod.
         pod.noPhysics = PodEvents.ignoresBlockCollision(pod);

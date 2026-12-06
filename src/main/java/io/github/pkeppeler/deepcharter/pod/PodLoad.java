@@ -26,8 +26,10 @@ import net.minecraft.resources.Identifier;
  * @param load       the pod's total mass, in the unit of engine power
  * @param limit      the engine's power: the load at which the rotor lifts nothing
  * @param climbLimit the load at and over which the rotor cannot climb: {@code limit * (1 - gravity / thrust)}, half the engine for a stock Mole
+ * @param brakeLimit the load at and over which the held rotor cannot brake a fall to a safe landing (#1971): the fall's terminal sink with the
+ *                   rotor held passes the hard-landing speed. Never under {@code climbLimit} and never over {@code limit}; about 59 for a stock Mole
  */
-public record PodLoad(float load, float limit, float climbLimit) {
+public record PodLoad(float load, float limit, float climbLimit, float brakeLimit) {
     public static final int VERSION = 1;
 
     /**
@@ -69,12 +71,9 @@ public record PodLoad(float load, float limit, float climbLimit) {
         float extra = pod.level().isClientSide()
                 ? Versioned.readable(pod, EXTRA).orElse(Extra.NONE).mass()
                 : PodEvents.extraMass(pod);
-        return new PodLoad(pod.cargoMass() + extra, stats.enginePower(), climbLimit(pod, stats));
-    }
-
-    /** The climb limit of {@code stats} under the gravity {@code pod} feels. */
-    private static float climbLimit(PodEntity pod, PodStats stats) {
-        return climbLimit(stats, pod.gravityPull(PodTuning.DEFAULT.movement().gravity()));
+        double gravity = pod.gravityPull(PodTuning.DEFAULT.movement().gravity());
+        return new PodLoad(
+                pod.cargoMass() + extra, stats.enginePower(), climbLimit(stats, gravity), brakeLimit(stats, gravity));
     }
 
     /**
@@ -87,6 +86,22 @@ public record PodLoad(float load, float limit, float climbLimit) {
             return stats.enginePower();
         }
         double share = Math.max(0.0, 1.0 - gravity / stats.thrustAcceleration());
+        return (float) (stats.enginePower() * share);
+    }
+
+    /**
+     * The load at which a fall with the rotor held ends at the hard-landing speed (#1971). {@link PodTuning.Movement#fall} with thrust {@code t}
+     * settles at a sink of {@code drag / (1 - drag) * (gravity - t)}, so the rotor brakes a fall of any height to a safe landing while its thrust
+     * is at least {@code gravity - hardLandingSpeed * (1 - drag) / drag}. A rotor with no thrust is held by the lining arm, as for the climb
+     * limit, so then the limit is the engine's power.
+     */
+    private static float brakeLimit(PodStats stats, double gravity) {
+        if (stats.thrustAcceleration() <= 0f) {
+            return stats.enginePower();
+        }
+        double drag = PodTuning.DEFAULT.movement().verticalDrag();
+        double needed = gravity - stats.hardLandingSpeed() * (1.0 - drag) / drag;
+        double share = Math.clamp(1.0 - needed / stats.thrustAcceleration(), 0.0, 1.0);
         return (float) (stats.enginePower() * share);
     }
 
@@ -111,6 +126,14 @@ public record PodLoad(float load, float limit, float climbLimit) {
     /** Whether the held rotor cannot climb: the load is at or over the climb limit. The cockpit's OVERLOADED. */
     public boolean cannotClimb() {
         return load >= climbLimit;
+    }
+
+    /**
+     * Whether the held rotor cannot brake a fall to a safe landing: the load is at or over the brake limit. A long enough fall lands hard
+     * even with the rotor held, so the cockpit warns before the pod leaves the ground.
+     */
+    public boolean cannotBrake() {
+        return load >= brakeLimit;
     }
 
     /** The engine power the load leaves for the rotor, never below 0. */

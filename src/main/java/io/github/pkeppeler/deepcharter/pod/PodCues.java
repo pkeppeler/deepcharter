@@ -1,8 +1,11 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.network.chat.Component;
@@ -18,11 +21,17 @@ public final class PodCues {
     // An ephemeral throttle, not saved state (m2-rules: pod state is an attachment): a reload may repeat one cue.
     /** Tick of the last cue per pod, only while its pilot holds an overloaded jump. Server thread only. */
     private static final Map<PodEntity, Long> LAST_CUE = new WeakHashMap<>();
+    /**
+     * Pods whose pilot has been told their load is past the brake limit (#1971), until the load drops under it or the pilot leaves. Ephemeral
+     * as {@link #LAST_CUE} is: a reload tells a pilot again. Server thread only.
+     */
+    private static final Set<PodEntity> TOLD_NO_BRAKE = Collections.newSetFromMap(new WeakHashMap<>());
 
     private PodCues() {}
 
     public static void init() {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::overloaded);
+        PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodCues::noBrake);
     }
 
     /**
@@ -88,5 +97,27 @@ public final class PodCues {
                                         Component.keybind("key.drop"))
                                 : Component.translatable("deepcharter.pod.overloaded_load"));
         ((ServerLevel) pod.level()).playSound(null, pod, DeepSound.CARGO_FULL.event(), SoundSource.NEUTRAL, 1f, 1f);
+    }
+
+    /**
+     * Tells the pilot once, when the load first reaches the brake limit, that the held rotor can no longer slow a fall to a safe landing
+     * (#1971): before a drop, not after it. The cockpit's readout says it for as long as it holds. The figures are the LOAD gauge's.
+     */
+    private static void noBrake(PodEntity pod) {
+        PodLoad load = PodLoad.of(pod);
+        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)
+                || !PodEvents.isPowered(pod)
+                || !load.cannotBrake()) {
+            TOLD_NO_BRAKE.remove(pod);
+            return;
+        }
+        if (!TOLD_NO_BRAKE.add(pod)) {
+            return;
+        }
+        pilot.sendOverlayMessage(Component.translatable(
+                "deepcharter.pod.no_brake", Math.round(load.load()), Math.round(load.brakeLimit())));
+        // The hull alarm in the pilot's ears, not the overload's cargo chime: what is at stake is the hull on the next
+        // drop.
+        SoundPackets.playTo(pilot, DeepSound.ALARM_HULL_CRITICAL, SoundSource.NEUTRAL);
     }
 }
