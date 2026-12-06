@@ -157,7 +157,7 @@ def terminals() -> Piece:
 
 def apron() -> Piece:
     """The service apron the pump, the processor and the repair station face (APRON): a pad of footing concrete banded with
-    hazard paint on its long sides, a brass stop line across its back (its north end), and a steel bollard at each corner,
+    hazard paint on its long sides, a brass stop line across its back (its north end), and a hazard-striped bollard at each corner,
     beside the pump and the repair station, the bay and its three terminals on a footing that runs to the road. Behind the
     processor, the processor's pipe comes up out of the ground into its monitor's back: the other end of the run under the pad
     from the Conduit (terminals)."""
@@ -168,9 +168,11 @@ def apron() -> Piece:
             inside = x0 <= x <= x1 and z0 <= z
             p.set(x, 0, z, state("hazard_band" if inside and x in (x0, x1) else "brass_trim" if inside and z == z0
                                  else "concrete_footing"))
+    # The bollards are hazard band, not the riveted steel of a terminal's cabinet, so the bay reads as three terminals and
+    # their bollards, not a row of cabinets (#1880).
     for x in (x0 - 1, x1 + 1):
         for z in (z0, z1):
-            p.set(x, 1, z, state("steel_beam", axis="y"))
+            p.set(x, 1, z, state("hazard_band"))
     (px, py, pz), facing = TERMINALS["ore_processor"]
     step_x, step_z = parts.FACING_DIR[facing]
     bx, bz = px - step_x, pz - step_z
