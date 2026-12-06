@@ -22,17 +22,20 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * which would stop skylight under it.
  */
 final class KitJointBlock extends Block {
+    /** The knuckle's and each arm's cross-section, in model units: the brass pipe's own ({@link ColonyKit#PIPE_BRASS}). */
+    private static final double SIZE = 8;
+
     private final Function<BlockState, VoxelShape> shapes;
 
-    KitJointBlock(Properties properties, double size) {
+    KitJointBlock(Properties properties) {
         super(properties);
         BlockState none = stateDefinition.any();
         for (var property : PipeBlock.PROPERTY_BY_DIRECTION.values()) {
             none = none.setValue(property, false);
         }
         registerDefaultState(none);
-        VoxelShape core = Block.cube(size);
-        Map<Direction, VoxelShape> arms = Shapes.rotateAll(Block.boxZ(size, 0, 8));
+        VoxelShape core = Block.cube(SIZE);
+        Map<Direction, VoxelShape> arms = Shapes.rotateAll(Block.boxZ(SIZE, 0, 8));
         this.shapes = getShapeForEachState(state -> {
             VoxelShape shape = core;
             for (var entry : PipeBlock.PROPERTY_BY_DIRECTION.entrySet()) {
