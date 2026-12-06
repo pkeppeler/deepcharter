@@ -170,8 +170,10 @@ public class CharterSidebarTest {
 
     /**
      * A sidebar slot a host cleared stays clear while the charters' objective exists (ADR 0173): neither a server
-     * start's rebuild nor a balance change puts the objective back in it. All in one tick, and the slot is put back
-     * after, so no other test sees the change.
+     * start's rebuild nor a balance change puts the objective back in it. This pins the early return in
+     * {@link CharterSidebar#objective} when the objective already exists; it does not test the empty-slot guard, which
+     * runs only when the objective is made (the host-objective case above does). All in one tick, and the slot is put
+     * back after, so no other test sees the change.
      */
     @GameTest
     public void aClearedSlotStaysClearAcrossARebuildAndAChange(GameTestHelper helper) {
