@@ -146,8 +146,7 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
 
     /** The case is real: the tug's seat bone, turned as the tug faces, puts a seated player's eyes past the wall. */
     private static void expectTheSeatBoneReachesTheWall(PodEntity tug) {
-        Vec3 seat =
-                tug.getType().getDimensions().attachments().getClamped(EntityAttachment.PASSENGER, 0, tug.getYRot());
+        Vec3 seat = seatBone(tug);
         double eyesReach = tug.getZ() + seat.z - EYE_HALF;
         if (eyesReach >= BORE_LOW) {
             throw new AssertionError("The tug's seat bone no longer puts its pilot's eyes past the north wall (they"
@@ -198,13 +197,17 @@ public class TugPilotHeadroomClientTest implements FabricClientGameTest {
         }
     }
 
+    /** Where the tug's seat bone sits from its middle, turned as the tug faces. */
+    private static Vec3 seatBone(PodEntity tug) {
+        return tug.getType().getDimensions().attachments().getClamped(EntityAttachment.PASSENGER, 0, tug.getYRot());
+    }
+
     private static Sample sample(Minecraft client) {
         var player = ClientSession.player(client);
         if (!(player.getVehicle() instanceof PodEntity tug)) {
             throw new AssertionError("The pilot left the tug during the creep: " + ClientWait.describe(client));
         }
-        Vec3 seat =
-                tug.getType().getDimensions().attachments().getClamped(EntityAttachment.PASSENGER, 0, tug.getYRot());
+        Vec3 seat = seatBone(tug);
         double offset = player.getZ() - tug.getZ();
         return new Sample(tug.getZ(), offset, offset - seat.z, player.isInWall());
     }
