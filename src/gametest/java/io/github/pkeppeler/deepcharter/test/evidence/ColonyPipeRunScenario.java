@@ -17,12 +17,13 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "colony-pipe-run" for #1938: the ore processor's brass pipe and the Conduit's casing it runs to.
  * Stills of the casing's end from the square, of the processor's end from the apron's mouth and from behind, of the
- * whole stretch between them from above, and of both from the square looking north-west. Views are set from the Conduit's and the processor's
- * anchors, in the design tour's world.
+ * whole stretch between them from above, and of both from the square looking north-west. Views are set from the
+ * Conduit's and the processor's anchors, in the design tour's world.
  */
 public class ColonyPipeRunScenario extends EvidenceScenario {
     private static final double EYE = 1.62;
-    private static final int HOLD_TICKS = 60;
+    /** Frames recorded at each view before its still, for the chunks to render and the light to settle. */
+    private static final int HOLD_FRAMES = 30;
 
     @Override
     protected String name() {
@@ -57,11 +58,17 @@ public class ColonyPipeRunScenario extends EvidenceScenario {
 
             EvidencePins.handsHidden = true;
             try {
-                // From the square's north-west corner, below the headframe; from the apron's mouth on the west road, where a
-                // pilot sees the processor; from the dig yard, behind the processor; from above; from the square.
+                // From the square's north-west corner, below the headframe; from the apron's mouth on the west road,
+                // where a pilot sees the processor; from the dig yard, behind the processor; from above; from the
+                // square.
                 still(context, singleplayer, casingEnd.add(-3, 1.5, 7), casingEnd.add(0, 2, 1), "pipe-at-casing");
                 still(context, singleplayer, processor.add(1, 2, 8), processorEnd.add(0, 2, 0), "pipe-at-processor");
-                still(context, singleplayer, processorEnd.add(-5, 2, -3), processorEnd.add(0, 1, 0), "pipe-behind-processor");
+                still(
+                        context,
+                        singleplayer,
+                        processorEnd.add(-5, 2, -3),
+                        processorEnd.add(0, 1, 0),
+                        "pipe-behind-processor");
                 still(context, singleplayer, middle.add(0, 20, 18), middle, "pipe-run-from-above");
                 still(context, singleplayer, middle.add(10, 3, 9), middle.add(0, 3, 0), "pipe-from-square");
             } finally {
@@ -76,7 +83,7 @@ public class ColonyPipeRunScenario extends EvidenceScenario {
         teleportLooking(singleplayer, eye.subtract(0, EYE, 0), eye, target);
         ClientWait.arrived(context, singleplayer.getServer());
         ClientChecks.withHudHidden(context, () -> {
-            tickFrames(context, HOLD_TICKS / 2);
+            tickFrames(context, HOLD_FRAMES);
             screenshot(context, name);
         });
     }

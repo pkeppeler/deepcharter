@@ -59,6 +59,7 @@ public final class ColonyKit {
     /** Where a brass pipe turns or branches: a knuckle with an arm to each pipe it joins ({@link KitJointBlock}). */
     public static final Block PIPE_BRASS_JOINT = ColonyBlocks.register(
             "pipe_brass_joint", SoundType.METAL, properties -> new KitJointBlock(properties.noOcclusion(), 8));
+
     public static final Block CABLE = pillar("cable", 2);
 
     public static final Block ENAMEL_SIGN = ColonyBlocks.register(
