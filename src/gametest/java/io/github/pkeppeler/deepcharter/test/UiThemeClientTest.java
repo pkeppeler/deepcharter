@@ -240,10 +240,10 @@ public class UiThemeClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Takes screenshots named {@code shotName} until what {@code read} finds in one satisfies {@code ready}, and returns it. A
-     * screen that has just opened, or a reload that has just finished, may not have reached a frame yet, and a fixed tick
-     * count is a different number of frames under load (#2007), so the wait is on what the frame shows. The deadline's
-     * failure names {@code what} and the last screenshot's reading.
+     * Takes screenshots named {@code shotName} until what {@code read} finds in one satisfies {@code ready}, and
+     * returns it. A screen that has just opened, or a reload that has just finished, may not have reached a frame yet,
+     * and a fixed tick count is a different number of frames under load (#2007), so the wait is on what the frame
+     * shows. The deadline's failure names {@code what} and the last screenshot's reading.
      */
     private static <T> T shotUntil(
             ClientGameTestContext context,
@@ -271,8 +271,8 @@ public class UiThemeClientTest implements FabricClientGameTest {
 
     /**
      * The RGB of a pixel at the right edge, halfway down, on a row that is not a scanline, of the CRT demo screen: the screen
-     * background, which neither the bloom (top and bottom edges) nor the text (top left) reaches. It waits for a screenshot
-     * where the pixel is no longer the clear colour, so the glass has been drawn.
+     * background, which neither the bloom (top and bottom edges) nor the text (top left) reaches. It waits for a
+     * screenshot where the pixel is no longer the clear colour, so the glass has been drawn.
      */
     private static int backgroundPixel(ClientGameTestContext context, String shotName) {
         context.setScreen(CrtDemoScreen::new);
