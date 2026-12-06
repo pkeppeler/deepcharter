@@ -1,0 +1,33 @@
+# Classes a worldgen path (tools/cost-paths.txt) calls that are no cost path, each with why a change to it leaves what a
+# new chunk costs alone. tools/tests/test_cost_paths.py derives each listed Java path's direct callees from its source
+# and fails one that is in neither file, and fails a line here that no listed path calls or that is a cost path itself.
+# One '<repo-relative path>  <reason of three words or more>' a line. The test does not judge a reason: read it.
+# A tuning record that mixes generation and play-time values is a cost path as a whole: the way out is to move the
+# play-time values to a record of their own, as HandBreakTuning does, and exempt that.
+src/main/java/io/github/pkeppeler/deepcharter/DeepCharter.java  read for the mod id and the logger only
+src/main/java/io/github/pkeppeler/deepcharter/colony/Colony.java  LayerStructures reads the planned Conduit from saved data, once per chunk; builds nothing during generation
+src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyAnchor.java  an enum of the colony's anchors, read as a key
+src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyBlocks.java  a block holder: StructurePlan compares a state with the Conduit block
+src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyEvents.java  LayerStructures registers a listener on it at init, not per chunk
+src/main/java/io/github/pkeppeler/deepcharter/colony/ColonyTuning.java  StructureSite reads the Conduit radius, one int per site
+src/main/java/io/github/pkeppeler/deepcharter/handbook/NoteBlock.java  a block type: stateOf returns a note's state, and the plan sets it skipping onPlace
+src/main/java/io/github/pkeppeler/deepcharter/layer/HandBreakTuning.java  hand-break values nested in LayerTuning; generation reads none of them
+src/main/java/io/github/pkeppeler/deepcharter/layer/LayerBlocks.java  the layer's block holder; its lookups (groundOf, stratum, layerGround) are a switch or a compare per call
+src/main/java/io/github/pkeppeler/deepcharter/layer/LightSync.java  LayerStructures.java:197 calls holdSendUntilLit, which only holds the drawn chunk's send until its light is done: when it reaches players, not what it costs to make
+src/main/java/io/github/pkeppeler/deepcharter/layer/PendingStructures.java  saved data of the chunks held for the Conduit: a set add or remove per chunk
+src/main/java/io/github/pkeppeler/deepcharter/ore/CompanyRockBlock.java  a block type: in() sets one property on its state; its hooks run at play time
+src/main/java/io/github/pkeppeler/deepcharter/ore/FindRegistry.java  a block holder: the features read its finds tag and states
+src/main/java/io/github/pkeppeler/deepcharter/ore/HazardBlocks.java  a block holder: the features read its tags and states
+src/main/java/io/github/pkeppeler/deepcharter/ore/OreBlock.java  a block type: in() and hostRock() set or read one property; its hooks run at play time
+src/main/java/io/github/pkeppeler/deepcharter/ore/OreRegistry.java  a block holder: ProspectorWrecks looks up an ore block
+src/main/java/io/github/pkeppeler/deepcharter/ore/OreType.java  an enum of the ores, read as a key
+src/main/java/io/github/pkeppeler/deepcharter/ore/SlagBrick.java  holds the slag brick block, read for its default state
+src/main/java/io/github/pkeppeler/deepcharter/pod/PodComponents.java  ProspectorWrecks marks the famous wreck's lore, once a world; the rest is play time
+src/main/java/io/github/pkeppeler/deepcharter/pod/PodEntity.java  the pod a wreck site spawns, one a site; its code runs at play time
+src/main/java/io/github/pkeppeler/deepcharter/pod/PodRegistry.java  an entity holder: ProspectorWrecks reads the Prospector's type
+src/main/java/io/github/pkeppeler/deepcharter/pod/Serials.java  ProspectorWrecks reads the famous wreck's serial, a string constant
+src/main/java/io/github/pkeppeler/deepcharter/sound/ambience/AmbienceRegistry.java  a block holder: the plan sets the horn and clock blocks
+src/main/java/io/github/pkeppeler/deepcharter/sound/phonograph/PhonographRegistry.java  a block holder: ProspectorWrecks sets the wreck's phonograph
+src/main/java/io/github/pkeppeler/deepcharter/surface/GiantFungusBlocks.java  a block holder and its state properties, read by GiantFungus
+src/main/java/io/github/pkeppeler/deepcharter/surface/SurfaceBlocks.java  a block holder: ClaimShaftFeature sets the cache and salvage crate
+src/main/java/io/github/pkeppeler/deepcharter/texture/TextureProperties.java  a block state property, read as a key

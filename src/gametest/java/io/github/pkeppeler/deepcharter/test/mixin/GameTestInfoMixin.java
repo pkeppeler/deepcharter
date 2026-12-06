@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.mixin;
 
+import io.github.pkeppeler.deepcharter.test.support.AbsoluteWrites;
 import io.github.pkeppeler.deepcharter.test.support.BlockingLoads;
 import io.github.pkeppeler.deepcharter.test.support.ColumnCost;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -26,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * tests that hold the server thread ({@link SlowTests}).
  */
 @Mixin(value = GameTestInfo.class, remap = false)
-public abstract class GameTestInfoMixin implements PendingWork {
+public abstract class GameTestInfoMixin implements PendingWork, AbsoluteWrites.Hooked {
     @Shadow
     @Final
     private Collection<GameTestSequence> sequences;
@@ -38,14 +39,45 @@ public abstract class GameTestInfoMixin implements PendingWork {
     @Unique
     private long deepcharter$tickStartNanos;
 
+    @Unique
+    private int deepcharter$afterTicks;
+
+    @Override
+    public int deepcharter$afterTicks() {
+        return deepcharter$afterTicks;
+    }
+
+    @Override
+    public void deepcharter$countAfterTick() {
+        deepcharter$afterTicks++;
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void deepcharter$startTick(GameTestRunner runner, CallbackInfo ci) {
         deepcharter$tickStartNanos = System.nanoTime();
+        AbsoluteWrites.enter((GameTestInfo) (Object) this);
     }
 
     @Inject(method = "tick", at = @At("RETURN"))
     private void deepcharter$reportSlowTick(GameTestRunner runner, CallbackInfo ci) {
+        AbsoluteWrites.exit();
         SlowTests.tick((GameTestInfo) (Object) this, System.nanoTime() - deepcharter$tickStartNanos);
+    }
+
+    /**
+     * Judges a test that has succeeded in this tick for blocks left changed outside its structure ({@link
+     * AbsoluteWrites#afterTick}): after the tick's test code, so its {@code finally} blocks and its cleanups have run,
+     * and before the runner reports the result, which then reports the failure.
+     */
+    @Inject(
+            method = "tick",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target = "Lnet/minecraft/gametest/framework/GameTestInfo;tickInternal()V",
+                            shift = At.Shift.AFTER))
+    private void deepcharter$judgeWrites(GameTestRunner runner, CallbackInfo ci) {
+        AbsoluteWrites.afterTick((GameTestInfo) (Object) this);
     }
 
     @Inject(method = "finish", at = @At("TAIL"))
@@ -62,12 +94,15 @@ public abstract class GameTestInfoMixin implements PendingWork {
         } catch (IllegalStateException noTestBlock) {
             // The runner finishes a test whose block entity is missing; it never ran its body, so it holds no chunk. Do
             // not mask its failure.
+            AbsoluteWrites.finish(info);
             return;
         }
+        // The cleanups and the guard's put-back write blocks: they run while the test's chunks are still held.
+        TestCleanups.run(bounds);
+        AbsoluteWrites.finish(info);
         FarChunks.release(bounds);
         BlockingLoads.release(bounds);
         ItemSpawns.release(bounds);
-        TestCleanups.run(bounds);
         ColumnCost.release(bounds);
     }
 
