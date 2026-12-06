@@ -49,8 +49,8 @@ public class ServiceApronScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 2;
     private static final int HOLD_FRAMES = 20;
     /**
-     * Frames the Mole must stand still before the mouth and parked stills: past the five ticks at rest that the in-reach
-     * cue waits for, well inside the three seconds the action bar shows it.
+     * Frames the Mole must stand still before the mouth and parked stills: past the five ticks at rest that the
+     * in-reach cue waits for, well inside the three seconds the action bar shows it.
      */
     private static final int SETTLED_FRAMES = 4;
 

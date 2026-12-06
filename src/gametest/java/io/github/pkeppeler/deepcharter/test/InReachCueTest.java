@@ -26,9 +26,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server GameTests for #1880's in-reach cue: a pod at rest names on the action bar the terminals its seat can open, once
- * a stop. Each case has a batch of its own, because the cue reads every terminal round the pod and a neighbour's would
- * stand in reach. ServiceApronTest drives the apron itself: the stop short at its mouth and the full line at the stop.
+ * Server GameTests for #1880's in-reach cue: a pod at rest names on the action bar the terminals its seat can open,
+ * once a stop. Each case has a batch of its own, because the cue reads every terminal round the pod and a neighbour's
+ * would stand in reach. ServiceApronTest drives the apron itself: the stop short at its mouth and the full line on
+ * its stop line.
  */
 public class InReachCueTest {
     /** SeatedTerminalsTest's floor: 14 by 14 stone with 6 rows of air above it. */

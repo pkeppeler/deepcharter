@@ -91,9 +91,9 @@ public final class SeatedTerminals {
     }
 
     /**
-     * Whether nothing solid stands between the eyes and the middle of the terminal at {@code pos}: the ray
-     * hits nothing, or that terminal's own blocks. Only the seat asks (the pick and the cue), so a pod under the
-     * colony cannot pick a terminal through the rock; reach itself ({@link Terminals#inReach}) stays a distance, as on foot.
+     * Whether nothing solid stands between the eyes and the middle of the terminal at {@code pos}: the ray hits
+     * nothing, or that terminal's own blocks. Only the seat asks (the pick and the cue), so a pod under the colony
+     * cannot pick a terminal through the rock; reach itself ({@link Terminals#inReach}) stays a distance, as on foot.
      * Entities do not block, so the pod round the eyes does not.
      */
     static boolean inSight(ServerPlayer player, BlockPos pos) {

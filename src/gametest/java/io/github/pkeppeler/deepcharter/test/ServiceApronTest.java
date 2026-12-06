@@ -48,10 +48,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTest for #1435 and #1908: on the colony the world built, a Mole at rest on the west road at the apron's
- * mouth is told it is short of the processor (#1880), drives north into the service apron, stops with its nose on the stop line, opens the fuel pump, the ore processor and the repair station
- * from the seat without moving, is told the moment it comes to rest that all three are in reach (#1880), and backs
- * out to the road, and never touches a block on the way in or out. Driven with the pilot's keys, not flown: #1432
- * makes flight touchy.
+ * mouth is told it is short of the processor (#1880), drives north into the service apron, stops with its nose on the
+ * stop line, opens the fuel pump, the ore processor and the repair station from the seat without moving, is told the
+ * moment it comes to rest that all three are in reach (#1880), and backs out to the road, and never touches a block on
+ * the way in or out. Driven with the pilot's keys, not flown: #1432 makes flight touchy.
  *
  * <p>The apron is not an anchor: its lane runs midway between the pump and the repair station, which face each other
  * across it, and its stop line is the row in front of the ore processor at its back (tools/colony/town.py, APRON).
@@ -290,9 +290,9 @@ public class ServiceApronTest {
     }
 
     /**
-     * Whether the Mole, at rest on the road at the apron's mouth, has been told it stopped short: the pump and the repair
-     * station are in reach, the processor at the back is the one to drive closer to, and no confirm tone played. Chat
-     * says how to open a terminal, since this is the first cue. False until the line arrives.
+     * Whether the Mole, at rest on the road at the apron's mouth, has been told it stopped short: the pump and the
+     * repair station are in reach, the processor at the back is the one to drive closer to, and no confirm tone played.
+     * Chat says how to open a terminal, since this is the first cue. False until the line arrives.
      */
     private static boolean atTheMouth(GameTestHelper helper, MockPlayer pilot) {
         List<Component> lines = pilot.actionBarMessages().stream()

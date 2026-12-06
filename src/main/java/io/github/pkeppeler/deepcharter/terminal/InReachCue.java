@@ -30,9 +30,9 @@ import net.minecraft.world.phys.Vec3;
  * tone ({@link TerminalEvents#IN_REACH}), so a first-time pilot knows they are parked right without trying one; the
  * brass stop line is hard to see from the apron's mouth.
  *
- * <p>A stop short of that reads as short: when a terminal the pilot can see stands near but out of reach, the line names
- * it after the ones in reach, to drive closer to, and no tone plays. The first cue after a player joins also says, in
- * chat, how to open one.
+ * <p>A stop short of that reads as short: when a terminal the pilot can see stands near but out of reach, the line
+ * names it after the ones in reach, to drive closer to, and no tone plays. The first cue after a player joins also
+ * says, in chat, how to open one.
  *
  * <p>A cue is not repeated while the pod stays near where it was given and the same terminals are in reach and near, so
  * a pilot nudging the pod in the bay is not told again. Leaving the seat forgets it, so sitting back down cues again.
@@ -140,8 +140,9 @@ public final class InReachCue {
     }
 
     /**
-     * The terminals near the pod that the pilot can see but not reach: within {@link #NEAR_REACHES} reaches of the hull,
-     * out of reach, and in sight. A terminal in reach but behind a wall is not one: driving closer would not open it.
+     * The terminals near the pod that the pilot can see but not reach: within {@link #NEAR_REACHES} reaches of the
+     * hull, out of reach, and in sight. A terminal in reach but behind a wall is not one: driving closer would never
+     * open it.
      */
     private static List<BlockPos> closer(ServerPlayer player, PodEntity pod, List<BlockPos> inReach) {
         double near = TerminalTuning.DEFAULT.maxDistance() * NEAR_REACHES;
