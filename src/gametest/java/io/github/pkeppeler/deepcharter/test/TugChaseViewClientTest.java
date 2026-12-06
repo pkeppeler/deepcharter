@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import io.github.pkeppeler.deepcharter.client.pod.PodChase;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.CameraEntityDrawn;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -28,17 +30,22 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for #1972: a rescue tug backed against the end wall of a Mole's bore, two blocks wide and three
  * tall, in the forced chase view. Before, vanilla's camera stopped at the wall a hand's width behind the pilot, and the
  * view was the back of its head. A real client seats its player in a tug in the middle of the bore, with the chase
- * view on as shipped, and the camera stands behind the pilot. The tug backs until its tail is flush with the wall: the
- * camera goes to the pilot's eyes, the pilot is not drawn (the level skips the camera's own entity unless the camera is
- * detached) and the bore ahead is open to the camera, and a still is kept. The tug pulls away again and the camera
- * goes back behind the pilot. Across the move it changes place once each way, with no flicker.
+ * view on as shipped, and the camera stands behind the pilot, who is drawn. The tug backs until its tail is flush with
+ * the wall: the camera goes to the pilot's eyes, the level draws no pilot on the frame (read from the entities the
+ * renderer extracted) and the bore ahead is open to the camera, and a still is kept. The tug pulls away again and the
+ * camera goes back behind the pilot. Across the move it changes place once each way, with no flicker. In the middle of
+ * the bore and against the wall, the view also sweeps a full circle: a side wall a block from the pilot cuts the
+ * camera to the eyes too, once for each wall the view crosses at most, never flickering at one angle.
  */
 public class TugChaseViewClientTest implements FabricClientGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("TugChaseViewClientTest");
     private static final int FEET_Y = TestLayers.worldY(1, 10);
     /** The bore's first column and row: {@link #BORE_WIDTH} wide from here east, {@link #BORE_LENGTH} long south. */
     private static final int BORE_LOW = -1;
@@ -54,8 +61,16 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
     private static final double CREEP = 0.05;
     /** Ticks of creep each way: {@link #START_GAP} at {@link #CREEP} a tick. */
     private static final int CREEP_TICKS = 70;
-    /** Ticks the tug waits at the wall and at its start, for the client to bring it to where the server put it. */
-    private static final int HELD_TICKS = 20;
+    /** Ticks in a row the camera must hold its place before it counts as still: the client has caught up the tug. */
+    private static final int STILL_TICKS = 5;
+    /** How far the camera may move in a tick and still count as still. */
+    private static final double STILL = 1e-4;
+    /** Degrees the view turns each tick of the yaw sweep: a full turn in 60 ticks, a quick mouse sweep. */
+    private static final float SWEEP_STEP = 6f;
+    /** In the middle of the bore, the view sweeping round crosses the two side walls close beside the pilot. */
+    private static final int SIDE_WALLS = 2;
+    /** Backed against the end, the side walls and the end wall join, but count each as one crossing at most. */
+    private static final int WALLS_AT_THE_END = 3;
     /** How near the pilot's eyes a camera at them stands: their place this frame and this tick differ by rounding. */
     private static final double AT_EYES = 0.05;
     /** How far ahead of the pilot's eyes the bore must be open to the camera: past the tug's nose, short of the end. */
@@ -109,24 +124,34 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
                 ClientSession.player(client).setXRot(LOOK_DOWN);
                 client.gui.toastManager().clear();
             });
-            context.waitTicks(HELD_TICKS); // tick-wait: the camera frames the pilot with the room the bore gives
+            cameraStill(
+                    context,
+                    "the chase camera still behind the pilot, at least " + PodChase.CHASE_ABOVE + " back, with "
+                            + START_GAP + " blocks of bore behind the tug",
+                    sample -> sample.detached() && sample.room() >= PodChase.CHASE_ABOVE);
             Sample start = context.computeOnClient(TugChaseViewClientTest::sample);
-            if (!start.detached() || start.room() < PodChase.CHASE_ABOVE) {
-                throw new AssertionError("With " + START_GAP + " blocks of bore behind the tug, the chase camera"
-                        + " should stand behind the pilot, at least " + PodChase.CHASE_ABOVE + " back: " + start);
-            }
+            expectThePilotDrawn(context, true);
+            List<Sample> sweep = sweep(context);
+            expectBoundedCuts("in the middle of the bore", sweep, SIDE_WALLS);
             List<Sample> samples = new ArrayList<>(List.of(start));
             double startZ = singleplayer.getServer().computeOnServer(server -> tug.getZ());
             creep(context, singleplayer, tug, -CREEP, samples);
-            context.waitTicks(HELD_TICKS); // tick-wait: the tug is held against the wall, as a pilot backing up would
+            cameraStill(context, "the camera still with the tug against the wall", sample -> true);
             ClientWait.until(
                     context,
                     "every section in view rendered",
                     client -> client.gui.screen() == null && client.levelRenderer.hasRenderedAllSections());
             context.takeScreenshot("tug-chase-against-wall");
             context.runOnClient(TugChaseViewClientTest::expectTheBoreAhead);
+            expectThePilotDrawn(context, false);
+            List<Sample> sweepAtWall = sweep(context);
+            expectBoundedCuts("backed against the end wall", sweepAtWall, WALLS_AT_THE_END);
+            context.runOnClient(client -> {
+                ClientSession.player(client).setYRot(SOUTH);
+                ClientSession.player(client).yRotO = SOUTH;
+            });
             creep(context, singleplayer, tug, CREEP, samples);
-            context.waitTicks(HELD_TICKS); // tick-wait: the tug rests where it started
+            cameraStill(context, "the camera still with the tug back where it started", sample -> true);
             Sample back = context.computeOnClient(TugChaseViewClientTest::sample);
             samples.add(back);
             if (!back.detached()) {
@@ -134,6 +159,10 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
                         + " the pilot again: " + back);
             }
             expectOneChangeEachWay(samples);
+            LOGGER.info(
+                    "Yaw sweep cuts into the eyes: {} in the middle of the bore, {} backed against the end wall",
+                    cutsIn(sweep),
+                    cutsIn(sweepAtWall));
         } finally {
             context.runOnClient(client -> client.options.setCameraType(original));
             PodChase.setAutomatic(false);
@@ -172,6 +201,91 @@ public class TugChaseViewClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(server -> tug.setPos(tug.getX(), tug.getY(), tug.getZ() + step));
             context.waitTick(); // tick-wait: one step of the creep each tick
             samples.add(context.computeOnClient(TugChaseViewClientTest::sample));
+        }
+    }
+
+    /**
+     * Waits until the camera has held its place for {@link #STILL_TICKS} ticks in a row and {@code holds} is true of
+     * it, so a slow client is not sampled while it still glides its tug to the server's last move.
+     */
+    private static void cameraStill(ClientGameTestContext context, String what, Predicate<Sample> holds) {
+        Vec3[] last = {null};
+        int[] still = {0};
+        ClientWait.until(
+                context,
+                what,
+                client -> {
+                    Vec3 at = camera(client).position();
+                    still[0] = last[0] != null && at.distanceTo(last[0]) <= STILL ? still[0] + 1 : 0;
+                    last[0] = at;
+                    return still[0] >= STILL_TICKS && holds.test(sample(client));
+                },
+                client -> sample(client) + ", still for " + still[0] + " ticks");
+    }
+
+    /**
+     * Turns the view a full circle, {@link #SWEEP_STEP} a tick, with the tug standing where it is, sampling the camera
+     * each tick, and ends facing where it began.
+     */
+    private static List<Sample> sweep(ClientGameTestContext context) {
+        List<Sample> samples = new ArrayList<>();
+        float from =
+                context.computeOnClient(client -> ClientSession.player(client).getYRot());
+        for (int i = 1; i * SWEEP_STEP <= 360f; i++) {
+            float yaw = from + i * SWEEP_STEP;
+            context.runOnClient(client -> ClientSession.player(client).setYRot(yaw));
+            context.waitTick(); // tick-wait: one step of the sweep each tick
+            samples.add(context.computeOnClient(TugChaseViewClientTest::sample));
+        }
+        return samples;
+    }
+
+    /** How many times across {@code samples} the camera went from behind the pilot to its eyes. */
+    private static int cutsIn(List<Sample> samples) {
+        int cuts = 0;
+        for (int i = 1; i < samples.size(); i++) {
+            if (samples.get(i - 1).detached() && !samples.get(i).detached()) {
+                cuts++;
+            }
+        }
+        return cuts;
+    }
+
+    /**
+     * Across a sweep {@code where}, the camera goes to the eyes at most once for each of the {@code walls} the view
+     * crosses, and comes back no more often: a flicker at one angle would cut many times. In the middle of the bore it
+     * does go to the eyes, since a side wall stands about a block from the pilot.
+     */
+    private static void expectBoundedCuts(String where, List<Sample> samples, int walls) {
+        int cuts = cutsIn(samples);
+        if (cuts > walls || (walls == SIDE_WALLS && cuts == 0)) {
+            throw new AssertionError("Sweeping the view round " + where + ", the chase camera cut to the pilot's eyes "
+                    + cuts + " times, for " + walls + " walls in reach: " + samples);
+        }
+    }
+
+    /**
+     * Whether the level drew the pilot on the last frame, read from the entities the renderer extracted for it: in the
+     * chase view it does, and with the camera at the eyes it must not, or the pilot's head fills the view.
+     */
+    private static void expectThePilotDrawn(ClientGameTestContext context, boolean drawn) {
+        CameraEntityDrawn.arm();
+        try {
+            ClientWait.until(context, "a frame extracted", client -> CameraEntityDrawn.lastFrame() != null);
+            boolean pilot = Boolean.TRUE.equals(CameraEntityDrawn.lastFrame());
+            if (pilot != drawn) {
+                String camera = context.computeOnClient(client -> String.format(
+                        Locale.ROOT,
+                        "%.3f from its eyes (detached: %s)",
+                        camera(client)
+                                .position()
+                                .distanceTo(ClientSession.player(client).getEyePosition()),
+                        camera(client).isDetached()));
+                throw new AssertionError("The level " + (pilot ? "drew" : "did not draw") + " the pilot on the last"
+                        + " frame, with the camera " + camera);
+            }
+        } finally {
+            CameraEntityDrawn.disarm();
         }
     }
 

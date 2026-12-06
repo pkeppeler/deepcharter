@@ -34,7 +34,7 @@ public final class PodChase {
      * Blocks of room behind a rider's eyes under which the chase view's camera goes to the eyes: closer, the rider's
      * head and the pod's tail fill the view.
      */
-    static final double EYES_BELOW = 1.5;
+    public static final double EYES_BELOW = 1.5;
 
     /** Blocks of room the chase view needs to leave the eyes again: over {@link #EYES_BELOW}, so it never flickers. */
     public static final double CHASE_ABOVE = 2.0;
