@@ -191,8 +191,7 @@ public class LightSyncSafetyNetTest {
                         }
                         // The last hold, as a draw's, ends with the chunk dark. A hold may also have ended since the
                         // lamp went out, sending the dark light already (#1985), so the check reads what the last
-                        // packet
-                        // carried, not which packets came after this tick.
+                        // packet carried, not which packets came after this tick.
                         keepHeld(level, lamp[0]);
                         phase[0] = 7;
                     }
