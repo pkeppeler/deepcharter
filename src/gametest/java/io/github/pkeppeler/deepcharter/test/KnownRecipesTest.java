@@ -284,9 +284,9 @@ public class KnownRecipesTest {
             }
             everything.put(items.get(i), unlockers);
         }
-        int bytes = encodedSize(server, new RecipeUnlocksPayload(everything));
-        // The map's own length is one VarInt of at most 3 bytes.
-        int budget = items.size() * RecipeUnlocksPayload.MAX_ENTRY_BYTES + 3;
+        int bytes = encodedSize(server, new RecipeUnlocksPayload(everything, Map.of()));
+        // The map's own length is one VarInt of at most 3 bytes, and the empty sources map's one byte.
+        int budget = items.size() * RecipeUnlocksPayload.MAX_ENTRY_BYTES + 3 + 1;
         if (bytes > budget) {
             throw helper.assertionException(
                     items.size() + " items with full lists took " + bytes + " bytes, over the budget of " + budget);

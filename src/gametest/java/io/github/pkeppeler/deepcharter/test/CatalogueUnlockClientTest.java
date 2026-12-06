@@ -13,7 +13,9 @@ import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeConsoleSc
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.RecipeUnlocks;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -42,7 +44,8 @@ import org.jspecify.annotations.Nullable;
  * Client GameTest for #1955: the parts catalogue never stops at an unexplained dead end. With the tow cable's recipe
  * known and no string ever carried, a real click on the lead in that recipe opens the lead, whose recipe the charter
  * does not know yet: the console says to carry string to learn it and shows the string, and a click on the string
- * follows the chain to salvage cloth, which no recipe makes, and says so. Every line sits inside the console's glass;
+ * follows the chain to salvage cloth, which no recipe makes, and says so, with a second line naming the salvage crate
+ * it is found in (#1984). Every line sits inside the console's glass;
  * the widest lines keep their cell at the narrowest window; a recipe only its result teaches says to carry one. Once
  * string is carried, the lead's recipe is there, as the line promised.
  */
@@ -104,9 +107,19 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
                     console,
                     Component.translatable("deepcharter.catalogue.none.crafted").getString(),
                     "cloth, which no recipe makes, says so: the chain ends explained");
+            List<Component> clothPlaces = context.computeOnClient(client -> clothPlaces(client));
+            String crate = context.computeOnClient(
+                    client -> SurfaceBlocks.SALVAGE_CRATE.getName().getString().toUpperCase(Locale.ROOT));
+            String fromLine = context.computeOnClient(client -> CatalogueScene.fromLine(clothPlaces));
+            require(
+                    fromLine.contains(crate),
+                    "salvage cloth's places name the " + crate + ", the line is '" + fromLine + "'");
+            requireSays(
+                    context, console, fromLine, "under NOT CRAFTED, a second line says where cloth is found (#1984)");
 
             context.setScreen(() -> null);
             theLongestLinesKeepTheirCell(context);
+            theLongestSourceLinesFit(context);
             aRecipeOnlyItsResultTeachesSaysToCarryOne(context);
             singleplayer.getServer().runCommand("give @p minecraft:string 5");
             ClientWait.until(
@@ -154,10 +167,65 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
         context.setScreen(() -> null);
     }
 
+    private static List<Component> clothPlaces(Minecraft client) {
+        return RecipeUnlocks.of(SALVAGE_CLOTH, known(client)) instanceof RecipeUnlocks.Unlock.NotCrafted(var places)
+                ? places
+                : List.of();
+    }
+
+    /**
+     * #1984: on the inventory panel at its narrowest and shortest window, the widest lines naming where an item is
+     * found keep every word inside the recipe glass, above the card's bottom.
+     */
+    private static void theLongestSourceLinesFit(ClientGameTestContext context) {
+        CatalogueScene.openInventory(context);
+        CataloguePanel panel = CatalogueScene.panel(context);
+        Screen screen = Objects.requireNonNull(context.computeOnClient(client -> client.gui.screen()));
+        int shortest = CatalogueLayout.shortest(CatalogueLook.current(), CatalogueLayout.EffectRow.ICONS);
+        context.runOnClient(client -> screen.resize(NARROWEST, shortest));
+        context.waitTicks(2);
+        List<Map.Entry<Item, String>> longest =
+                context.computeOnClient(client -> RecipeUnlocks.sent().sources().entrySet().stream()
+                        .map(each -> Map.entry(each.getKey(), CatalogueScene.fromLine(each.getValue())))
+                        .sorted(Comparator.comparingInt(
+                                        (Map.Entry<Item, String> each) -> client.font.width(each.getValue()))
+                                .reversed())
+                        .limit(LONGEST_CHECKED)
+                        .toList());
+        require(!longest.isEmpty(), "the server names where some item no recipe makes is found");
+        for (Map.Entry<Item, String> each : longest) {
+            context.runOnClient(
+                    client -> panel.state().look(panel.catalogue(), each.getKey(), CatalogueState.Mode.RECIPES));
+            context.waitTicks(1);
+            CatalogueLayout layout = Objects.requireNonNull(context.computeOnClient(client -> panel.layout()));
+            CatalogueScene.parkCursor(context, layout);
+            List<DrawnText.Drawn> drawn = context.computeOnClient(client -> DrawnText.atCursor(screen));
+            String joined =
+                    String.join(" ", drawn.stream().map(DrawnText.Drawn::text).toList());
+            require(joined.contains(each.getValue()), "'" + each.getValue() + "' is drawn, drew " + joined);
+            Rect glass = layout.recipeGlass();
+            for (DrawnText.Drawn piece : drawn) {
+                if (piece.box().x() < glass.x()
+                        || piece.box().y() < glass.y()
+                        || !each.getValue().contains(piece.text())) {
+                    // Text outside the recipe panel, or not the line: the catalogue grid, the title, the legends.
+                    continue;
+                }
+                require(
+                        piece.box().right() <= glass.right()
+                                && piece.box().bottom() <= layout.card().needBottom(),
+                        "'" + piece.shortText() + "', for " + each.getKey()
+                                + ", fits the card at the narrowest window: " + piece.box() + " in " + glass + " above "
+                                + layout.card().needBottom());
+            }
+        }
+        context.setScreen(() -> null);
+    }
+
     /** The items whose unlock line is widest, each with the item it names, widest first. */
     private static List<Map.Entry<Item, Item>> longestCarryLines(Minecraft client, CataloguePanel panel) {
         PartsCatalogue catalogue = panel.catalogue();
-        return RecipeUnlocks.sent().keySet().stream()
+        return RecipeUnlocks.sent().unlockers().keySet().stream()
                 .filter(item -> ObtainableItems.isObtainable(new ItemStack(item))
                         && catalogue.recipesFor(item).isEmpty())
                 .<Map.Entry<Item, Item>>mapMulti((item, out) -> {
@@ -177,9 +245,10 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
      * not that none is known.
      */
     private static void aRecipeOnlyItsResultTeachesSaysToCarryOne(ClientGameTestContext context) {
-        Map<Item, List<Item>> shipped = context.computeOnClient(client -> RecipeUnlocks.sent());
+        RecipeUnlocksPayload shipped = context.computeOnClient(client -> RecipeUnlocks.sent());
         try {
-            context.runOnClient(client -> RecipeUnlocks.set(Map.of(Items.DIAMOND_SWORD, List.of())));
+            context.runOnClient(client ->
+                    RecipeUnlocks.set(new RecipeUnlocksPayload(Map.of(Items.DIAMOND_SWORD, List.of()), Map.of())));
             context.setScreen(() -> new RecipeConsoleScreen(null, Items.DIAMOND_SWORD, CatalogueState.Mode.RECIPES));
             ClientWait.screen(context, RecipeConsoleScreen.class);
             RecipeConsoleScreen console = context.computeOnClient(
