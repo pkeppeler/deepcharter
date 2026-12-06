@@ -1,10 +1,6 @@
-package io.github.pkeppeler.deepcharter.client.ore;
+package io.github.pkeppeler.deepcharter.ore;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
-import io.github.pkeppeler.deepcharter.ore.OreLoad;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -18,8 +14,8 @@ import net.minecraft.world.entity.player.Player;
  * the player carries, by how much it slows them, what counts and how to be rid of it. It replaces the time left, which
  * for this endless status is only a "∞".
  */
-public final class OreLoadTooltip {
-    private OreLoadTooltip() {}
+public final class LoadTooltip {
+    private LoadTooltip() {}
 
     /**
      * The lines for {@code effect}, under its {@code name} as the list words it; empty for any other effect, and while
@@ -29,7 +25,7 @@ public final class OreLoadTooltip {
         if (!effect.is(OreRegistry.OVERBURDENED)) {
             return Optional.empty();
         }
-        return Versioned.readable(player, OreLoad.SHOWN)
+        return Versioned.readable(player, OreRegistry.ORE_LOAD)
                 .filter(load -> !load.equals(OreLoad.NONE))
                 .map(load -> lines(name, load));
     }

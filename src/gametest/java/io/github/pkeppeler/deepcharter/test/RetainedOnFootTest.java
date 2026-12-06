@@ -278,7 +278,7 @@ public class RetainedOnFootTest {
         }
         // #1952: the status's tooltip names the grip's share of the load, from what the player was sent.
         int gripTenths = OreEncumbrance.tenths(FOOT.loadMass());
-        OreLoad load = Versioned.readable(room.player(), OreLoad.SHOWN).orElse(OreLoad.NONE);
+        OreLoad load = Versioned.readable(room.player(), OreRegistry.ORE_LOAD).orElse(OreLoad.NONE);
         if (load.extraTenths() != gripTenths) {
             throw failure(helper, "a held person's load should carry the grip's %s tenths, got %s", gripTenths, load);
         }

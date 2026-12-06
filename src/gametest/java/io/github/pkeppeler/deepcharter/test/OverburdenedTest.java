@@ -124,7 +124,7 @@ public class OverburdenedTest {
         int[] settled = {0};
         TestTicks.each(helper, () -> {
             MobEffectInstance effect = player.getEffect(OreRegistry.OVERBURDENED);
-            OreLoad load = Versioned.readable(player, OreLoad.SHOWN).orElse(OreLoad.NONE);
+            OreLoad load = Versioned.readable(player, OreRegistry.ORE_LOAD).orElse(OreLoad.NONE);
             if (stage[0] == 0) {
                 if (effect != null || loadModifier(player) != null) {
                     walker.leave();

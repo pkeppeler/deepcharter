@@ -25,8 +25,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
 
 /**
  * Carried ore slows a player on foot (SPEC section 4), so that the pod is the hauler, and so does the solid fuel in a
- * pack (a {@link CargoWeight}, #1280). Ore in a shulker box or a bundle counts. A load too light to feel is carried free
- * ({@link OreTuning#slowdown}, #1952), so the status never shows for a slowdown no one notices.
+ * pack (a {@link CargoWeight}, #1280). Ore in a shulker box or a bundle counts. A load too light to feel is carried
+ * free ({@link OreTuning#slowdown}, #1952), so the status never shows for a slowdown no one notices.
  * This class is the one source of the slowdown: the Overburdened status ({@link OreRegistry#OVERBURDENED}) and the one-time line on a
  * player's first ore only show it (#853), and are set here from the same number, on the same tick.
  */
@@ -136,8 +136,10 @@ public final class OreEncumbrance {
         // The slowdown is worked from the tenths the tooltip shows, so its percent is always the one these masses give.
         OreLoad load = new OreLoad(
                 tenths(carriedMass(player)), tenths(EXTRA_MASS.invoker().of(player)));
-        if (Versioned.readable(player, OreLoad.SHOWN).filter(load::equals).isEmpty()) {
-            player.setAttached(OreLoad.SHOWN, Versioned.of(load));
+        if (Versioned.readable(player, OreRegistry.ORE_LOAD)
+                .filter(load::equals)
+                .isEmpty()) {
+            player.setAttached(OreRegistry.ORE_LOAD, Versioned.of(load));
         }
         double slowdown = tuning.slowdown(load.mass());
         AttributeInstance speed = Objects.requireNonNull(
@@ -161,10 +163,10 @@ public final class OreEncumbrance {
     }
 
     /**
-     * Shows the weight as an endless status whose level is the units of ore carried, one level for each {@code massScale} of mass and no
-     * more than the cap allows. It shows its icon and no swirl particles (the icon says it); its tooltip states the mass and the
-     * slowdown from {@link OreLoad#SHOWN}. It is set only when it differs, because every change is a packet, and it is put back on the next tick
-     * if milk or a command cleared it.
+     * Shows the weight as an endless status whose level is the units of ore carried, one level for each {@code
+     * massScale} of mass and no more than the cap allows. It shows its icon and no swirl particles (the icon says it);
+     * its tooltip states the mass and the slowdown from {@link OreRegistry#ORE_LOAD}. It is set only when it differs,
+     * because every change is a packet, and it is put back on the next tick if milk or a command cleared it.
      */
     private static void showStatus(ServerPlayer player, double slowdown) {
         MobEffectInstance shown = player.getEffect(OreRegistry.OVERBURDENED);

@@ -3,7 +3,7 @@ package io.github.pkeppeler.deepcharter.client.ore.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import io.github.pkeppeler.deepcharter.client.ore.OreLoadTooltip;
+import io.github.pkeppeler.deepcharter.ore.LoadTooltip;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -31,9 +31,10 @@ public abstract class EffectsInInventoryLoadMixin {
             at =
                     @At(
                             value = "INVOKE",
-                            target = "Lnet/minecraft/client/gui/screens/inventory/EffectsInInventory;extractText"
-                                    + "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/network/chat/Component;"
-                                    + "Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;IIIIII)V"))
+                            target = "Lnet/minecraft/client/gui/screens/inventory/EffectsInInventory;extractText("
+                                    + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;"
+                                    + "Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;"
+                                    + "Lnet/minecraft/client/gui/Font;IIIIII)V"))
     private void deepcharter$loadTooltip(
             EffectsInInventory list,
             GuiGraphicsExtractor graphics,
@@ -49,8 +50,7 @@ public abstract class EffectsInInventoryLoadMixin {
             Operation<Void> original,
             @Local MobEffectInstance effect) {
         @Nullable LocalPlayer player = Minecraft.getInstance().player;
-        Optional<List<Component>> lines =
-                player == null ? Optional.empty() : OreLoadTooltip.lines(effect, name, player);
+        Optional<List<Component>> lines = player == null ? Optional.empty() : LoadTooltip.lines(effect, name, player);
         if (lines.isEmpty()) {
             original.call(list, graphics, name, duration, font, x, y, width, height, mouseX, mouseY);
             return;
