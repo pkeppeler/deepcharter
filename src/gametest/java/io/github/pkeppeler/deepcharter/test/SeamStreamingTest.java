@@ -277,7 +277,11 @@ public class SeamStreamingTest {
                 && Math.abs(load.chunkZ() - site.centre().z()) <= radius;
     }
 
-    /** The ticket and the approach are let go within the ticket's timeout of the crossing that ended the approach. */
+    /**
+     * The approach is let go at the crossing that ended it, and the ticket once the rider's own tickets hold the
+     * arrival area (ADR 0178): until then the crossing takes it again, and after that it runs down without once being
+     * taken again.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void theTicketIsReleasedAfterACrossing(GameTestHelper helper) {
         Run run = Run.of(helper, 6);
@@ -398,8 +402,15 @@ public class SeamStreamingTest {
             }
             // The ticket runs down once nothing takes it again. Vanilla counts it down only while its chunk has no work
             // in flight, so how
-            // many ticks that takes depends on the load of the run: what is fixed is that it never goes up.
-            for (Ticket ticket : tickets) {
+            // many ticks that takes depends on the load of the run: what is fixed is that it never goes up. A crossing
+            // takes it again until the rider's own tickets hold the area (ADR 0178), so the count starts when that
+            // ends.
+            boolean held =
+                    SeamStreaming.holdsArrival(run.site().two(), run.site().centre());
+            if (held) {
+                lastLeft = -1;
+            }
+            for (Ticket ticket : held ? List.<Ticket>of() : tickets) {
                 long left = ((TicketAccess) ticket).deepcharter$ticksLeft();
                 expect(
                         run.helper(),

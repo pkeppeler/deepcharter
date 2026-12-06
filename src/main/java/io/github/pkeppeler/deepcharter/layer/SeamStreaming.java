@@ -274,6 +274,13 @@ public final class SeamStreaming {
         ARRIVALS.add(new Arrival(to.dimension(), centre, ids, to.getServer().getTickCount()));
     }
 
+    /** Whether a crossing still holds the arrival ticket on {@code centre} of {@code level} ({@link #holdArrival}). */
+    // test-seam: SeamStreamingTest checks the ticket is never taken again once the hold has ended
+    public static boolean holdsArrival(ServerLevel level, ChunkPos centre) {
+        return ARRIVALS.stream()
+                .anyMatch(arrival -> arrival.level.equals(level.dimension()) && arrival.centre.equals(centre));
+    }
+
     /** Refreshes the ticket of each arrival in {@code level} that is still held, and drops the rest. */
     private static void holdArrivals(ServerLevel level) {
         LayerTuning tuning = LayerTuning.DEFAULT;
