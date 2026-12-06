@@ -58,9 +58,8 @@ public class ColonyPipeRunScenario extends EvidenceScenario {
 
             EvidencePins.handsHidden = true;
             try {
-                // From the square's north-west corner, below the headframe; from the apron's mouth on the west road,
-                // where a pilot sees the processor; from the dig yard, behind the processor; from above; from the
-                // square.
+                // Below the headframe from the square's north-west corner; from the apron's mouth on the west road,
+                // where a pilot sees the processor; from behind the processor; from above; from the square.
                 still(context, singleplayer, casingEnd.add(-3, 1.5, 7), casingEnd.add(0, 2, 1), "pipe-at-casing");
                 still(context, singleplayer, processor.add(1, 2, 8), processorEnd.add(0, 2, 0), "pipe-at-processor");
                 still(
