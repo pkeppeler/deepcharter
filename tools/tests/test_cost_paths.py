@@ -34,6 +34,9 @@ EXEMPT = "tools/cost-callees-exempt.txt"
 
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 LITERAL = re.compile(r'"""(?:.|\n)*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'')
+# Literals first would miss a quote inside a comment; comments first would miss `//` inside a literal. Take whichever
+# starts first, in one pass.
+LITERAL_OR_COMMENT = re.compile(f"{LITERAL.pattern}|{COMMENT.pattern}", re.S)
 PACKAGE = re.compile(r"^\s*package\s+([\w.]+)\s*;", re.M)
 IMPORT = re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*;", re.M)
 HEADER = re.compile(r"^\s*(?:package|import)\b[^;]*;", re.M)
@@ -86,10 +89,7 @@ def classes(root: Path) -> dict[str, str]:
 
 def code_of(source: str) -> str:
     """The source with its comments and string and char literals gone."""
-    # Literals first would miss a quote inside a comment; comments first would miss `//` inside a literal. Take
-    # whichever starts first, in one pass.
-    either = re.compile(f"{LITERAL.pattern}|{COMMENT.pattern}", re.S)
-    return either.sub(lambda match: '""' if match.group(0)[0] in "\"'" else " ", source)
+    return LITERAL_OR_COMMENT.sub(lambda match: '""' if match.group(0)[0] in "\"'" else " ", source)
 
 
 def owning_class(name: str, known: dict[str, str]) -> str | None:
@@ -217,7 +217,7 @@ class FixtureTest(unittest.TestCase):
         cost = [f"{PKG}/layer/Gen.java", f"{PKG}/layer/Builder.java"]
         self.assertEqual(len(violations(self.tree(files, cost))), 1)
         self.assertEqual(violations(self.tree(files, cost, [f"{PKG}/ore/Holder.java  holds a block, read only"])), [])
-        self.assertEqual(violations(self.tree(files, [f"{PKG}/layer/*"] + [f"{PKG}/ore/*"])), [])
+        self.assertEqual(violations(self.tree(files, [f"{PKG}/layer/*", f"{PKG}/ore/*"])), [])
 
     def test_a_comment_or_a_string_is_no_call(self) -> None:
         body = '/** See {@link Builder} and {@link Pod}. */ void draw() { String s = "Builder"; } // Builder.carve()'
@@ -238,17 +238,13 @@ class FixtureTest(unittest.TestCase):
             "import static io.github.pkeppeler.deepcharter.sound.Bell.ring;"
         )
         body = "Band b; void f() { io.github.pkeppeler.deepcharter.pod.Pod.make(); ring(); }"
-        root = self.tree(
-            {
-                f"{PKG}/layer/Gen.java": self.java("layer", "Gen", body, imports),
-                f"{PKG}/ore/Chain.java": self.java("ore", "Chain", "record Band() {}"),
-                f"{PKG}/pod/Pod.java": self.java("pod", "Pod", "static void make() {}"),
-                f"{PKG}/sound/Bell.java": self.java("sound", "Bell", "static void ring() {}"),
-            },
-            [f"{PKG}/layer/Gen.java"],
-        )
-        called = sorted(line.split(" calls ")[1].split(",")[0] for line in violations(root))
-        self.assertEqual(called, [f"{PKG}/ore/Chain.java", f"{PKG}/pod/Pod.java", f"{PKG}/sound/Bell.java"])
+        files = {
+            f"{PKG}/layer/Gen.java": self.java("layer", "Gen", body, imports),
+            f"{PKG}/ore/Chain.java": self.java("ore", "Chain", "record Band() {}"),
+            f"{PKG}/pod/Pod.java": self.java("pod", "Pod", "static void make() {}"),
+            f"{PKG}/sound/Bell.java": self.java("sound", "Bell", "static void ring() {}"),
+        }
+        self.assertEqual(self.called(files), [f"{PKG}/ore/Chain.java", f"{PKG}/pod/Pod.java", f"{PKG}/sound/Bell.java"])
 
     def called(self, files: dict[str, str]) -> list[str]:
         """The callees of `layer/Gen.java`, the one listed file, that the rule refuses."""
