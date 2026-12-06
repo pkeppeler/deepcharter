@@ -621,8 +621,8 @@ public class LightTowerTest {
     }
 
     /**
-     * A dry tower owes nothing for the time its chunk was unloaded: fed before its first tick, it burns the new fuel from
-     * now, not the missed time out of it.
+     * A dry tower owes nothing for the time its chunk was unloaded: fed before its first tick, it burns the new fuel
+     * from now, not the missed time out of it.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void aDryTowerFedAfterAnAbsenceBurnsItsNewFuelFromNow(GameTestHelper helper) {
