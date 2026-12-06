@@ -43,13 +43,12 @@ import net.minecraft.world.phys.Vec3;
  * Evidence scenario "m2-hangar-parts" for #1944 and #1941: the hangar console's Mole row with no Mole and no parts
  * held, then with a rotor hub in the pack, a part's tip, its recipe on the recipe console and the way back; the
  * founding Mole's repair screen with the same part held, also at the smallest GUI; and a rescue tug sinking back into
- * the hangar bay, with the action bar's line the tick it comes in, then docked. The first stills of each part use
- * only what main has, so the scenario's first version recorded the before stills on main.
+ * the hangar bay, with the action bar's line the tick it comes in, then docked.
  */
 public class HangarPartsScenario extends EvidenceScenario {
     /** Blocks over the bay's floor the tug hovers at before it sinks: out of the bay, so it counts as launched. */
     private static final int OVER_THE_BAY = 6;
-    /** Ticks the scenario waits for the tug to come into the bay and say so; on main it docks with no line first. */
+    /** Ticks the scenario waits for the tug to come into the bay and say so. */
     private static final int SINK_TICKS = 200;
 
     private static final int SMALLEST_WIDTH = 320;
@@ -196,7 +195,6 @@ public class HangarPartsScenario extends EvidenceScenario {
         double floor = over.y - OVER_THE_BAY;
         for (int i = 0; i < SINK_TICKS; i++) {
             tickFrames(context, 1);
-            // Main says nothing as the tug comes in: there the still is taken as it reaches the floor instead.
             boolean in = context.computeOnClient(client -> {
                 LocalPlayer player = ClientSession.player(client);
                 Component bar = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();

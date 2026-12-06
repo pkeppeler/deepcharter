@@ -58,7 +58,9 @@ public class HangarClientTest implements FabricClientGameTest {
     private static final String HELD = "[X]";
     private static final String FITTED = "[+]";
     /** A GUI too small for the recipe console over the screen. */
-    private static final int[] NO_ROOM = {240, 160};
+    private static final int NO_ROOM_WIDTH = 240;
+
+    private static final int NO_ROOM_HEIGHT = 160;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -145,7 +147,7 @@ public class HangarClientTest implements FabricClientGameTest {
                         part -> part == HangarParts.ROTOR_HUB ? HELD : MISSING)));
         // On a window too small for the recipe console the names are text that cannot be pressed, and say so.
         HangarScreen small = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
-        context.runOnClient(client -> small.resize(NO_ROOM[0], NO_ROOM[1]));
+        context.runOnClient(client -> small.resize(NO_ROOM_WIDTH, NO_ROOM_HEIGHT));
         ClientChecks.requireNone(
                 "the console's part names with no room for the recipe console",
                 context.computeOnClient(client -> noRoomProblem(small)));
@@ -238,7 +240,7 @@ public class HangarClientTest implements FabricClientGameTest {
                                 line.text()))
                         .orElse(Optional.of(
                                 "no line under the slots says what the marks mean: " + DrawnText.of(repair)))));
-        context.runOnClient(client -> repair.resize(NO_ROOM[0], NO_ROOM[1]));
+        context.runOnClient(client -> repair.resize(NO_ROOM_WIDTH, NO_ROOM_HEIGHT));
         ClientChecks.requireNone(
                 "the repair screen's part names with no room for the recipe console",
                 context.computeOnClient(client -> noRoomProblem(repair).or(() -> {
@@ -257,7 +259,8 @@ public class HangarClientTest implements FabricClientGameTest {
     private static Optional<String> noRoomProblem(Screen screen) {
         List<Button> buttons = ClientChecks.buttons(screen);
         if (RecipeConsoleScreen.fits(screen.width, screen.height)) {
-            return Optional.of("the recipe console fits " + NO_ROOM[0] + " by " + NO_ROOM[1] + ": pick a smaller size");
+            return Optional.of(
+                    "the recipe console fits " + NO_ROOM_WIDTH + " by " + NO_ROOM_HEIGHT + ": pick a smaller size");
         }
         List<CrtButton> links = buttons.stream()
                 .filter(CrtButton.class::isInstance)

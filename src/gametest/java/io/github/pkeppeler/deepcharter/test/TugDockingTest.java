@@ -30,7 +30,8 @@ import net.minecraft.world.phys.Vec3;
  * is in the bay with nobody aboard waits for a player to board, who is told and gets the whole wait.
  */
 public class TugDockingTest {
-    private static final int SETTLE = HangarTuning.DEFAULT.dockSettleTicks();
+    /** The stock wait, two seconds, as the player is told it: a copy, so a changed tuning fails the test. */
+    private static final int SETTLE = 40;
     /** Blocks over the bay's floor a tug is lifted to, out of the bay. */
     private static final int LIFT = 6;
     /** Ticks a test waits past the dock it expects before it fails. */
@@ -53,28 +54,16 @@ public class TugDockingTest {
         Bay[] bay = {null};
         long[] toldAt = {-1};
         setUp(helper, "tug-wait", pilot, bay);
-        TestTicks.each(helper, () -> {
-            if (bay[0] == null) {
+        eachTick(helper, pilot, bay, () -> {
+            long now = bay[0].level().getGameTime();
+            if (toldAt[0] < 0) {
+                if (overBayLines(pilot[0]) > 0) {
+                    toldAt[0] = now;
+                }
+                expect(helper, !bay[0].tug().isRemoved(), "the tug docked before its pilot was told");
                 return;
             }
-            try {
-                long now = bay[0].level().getGameTime();
-                if (toldAt[0] < 0) {
-                    if (overBayLines(pilot[0]) > 0) {
-                        toldAt[0] = now;
-                    }
-                    expect(helper, !bay[0].tug().isRemoved(), "the tug docked before its pilot was told");
-                    return;
-                }
-                expectDockedOnTime(helper, bay[0].tug(), now, toldAt[0]);
-                if (bay[0].tug().isRemoved()) {
-                    end(pilot, bay);
-                    helper.succeed();
-                }
-            } catch (RuntimeException failed) {
-                end(pilot, bay);
-                throw failed;
-            }
+            succeedWhenDocked(helper, pilot, bay, now, toldAt[0]);
         });
     }
 
@@ -87,53 +76,41 @@ public class TugDockingTest {
         long[] liftedAt = {-1};
         long[] backAt = {-1};
         setUp(helper, "tug-return", pilot, bay);
-        TestTicks.each(helper, () -> {
-            if (bay[0] == null) {
-                return;
-            }
-            try {
-                PodEntity tug = bay[0].tug();
-                long now = bay[0].level().getGameTime();
-                int lines = overBayLines(pilot[0]);
-                if (toldAt[0] < 0) {
-                    if (lines > 0) {
-                        toldAt[0] = now;
-                    }
-                    return;
-                }
-                if (liftedAt[0] < 0) {
-                    if (now - toldAt[0] >= SETTLE / 2) {
-                        // Out of the bay, half way through the wait.
-                        tug.setPos(bay[0].slot().add(0, LIFT, 0));
-                        liftedAt[0] = now;
-                    }
-                    return;
-                }
-                if (backAt[0] < 0) {
-                    expect(helper, !tug.isRemoved(), "the tug docked while it was out of the bay");
-                    if (now - liftedAt[0] >= 2) {
-                        tug.setPos(bay[0].slot());
-                        backAt[0] = now;
-                    }
-                    return;
-                }
-                if (lines < 2) {
-                    expect(helper, now - backAt[0] < SLACK, "the pilot was not told again as the tug came back");
-                    expect(helper, !tug.isRemoved(), "the tug docked on its first wait after it left the bay");
-                    return;
-                }
-                if (toldAt[0] < backAt[0]) {
+        eachTick(helper, pilot, bay, () -> {
+            PodEntity tug = bay[0].tug();
+            long now = bay[0].level().getGameTime();
+            int lines = overBayLines(pilot[0]);
+            if (toldAt[0] < 0) {
+                if (lines > 0) {
                     toldAt[0] = now;
                 }
-                expectDockedOnTime(helper, tug, now, toldAt[0]);
-                if (tug.isRemoved()) {
-                    end(pilot, bay);
-                    helper.succeed();
-                }
-            } catch (RuntimeException failed) {
-                end(pilot, bay);
-                throw failed;
+                return;
             }
+            if (liftedAt[0] < 0) {
+                if (now - toldAt[0] >= SETTLE / 2) {
+                    // Out of the bay, half way through the wait.
+                    tug.setPos(bay[0].slot().add(0, LIFT, 0));
+                    liftedAt[0] = now;
+                }
+                return;
+            }
+            if (backAt[0] < 0) {
+                expect(helper, !tug.isRemoved(), "the tug docked while it was out of the bay");
+                if (now - liftedAt[0] >= 2) {
+                    tug.setPos(bay[0].slot());
+                    backAt[0] = now;
+                }
+                return;
+            }
+            if (lines < 2) {
+                expect(helper, now - backAt[0] < SLACK, "the pilot was not told again as the tug came back");
+                expect(helper, !tug.isRemoved(), "the tug docked on its first wait after it left the bay");
+                return;
+            }
+            if (toldAt[0] < backAt[0]) {
+                toldAt[0] = now;
+            }
+            succeedWhenDocked(helper, pilot, bay, now, toldAt[0]);
         });
     }
 
@@ -154,41 +131,53 @@ public class TugDockingTest {
             pilot[0] = MockPlayers.join(
                     server(helper), "tug-boarder", level, bay[0].slot().add(2, 0, 0));
         });
+        eachTick(helper, pilot, bay, () -> {
+            PodEntity tug = bay[0].tug();
+            long now = level.getGameTime();
+            age[0]++;
+            if (age[0] < EMPTY_TICKS) {
+                expect(helper, !tug.isRemoved(), "a launched tug with nobody aboard docked");
+                return;
+            }
+            if (age[0] == EMPTY_TICKS) {
+                expect(helper, overBayLines(pilot[0]) == 0, "a player not aboard was told");
+                expect(helper, pilot[0].player().startRiding(tug, true, false), "the player boards the tug");
+                return;
+            }
+            if (toldAt[0] < 0) {
+                expect(helper, !tug.isRemoved(), "the tug docked before the player who boarded was told");
+                if (overBayLines(pilot[0]) > 0) {
+                    toldAt[0] = now;
+                }
+                expect(helper, age[0] < EMPTY_TICKS + SLACK, "the player who boarded was never told");
+                return;
+            }
+            succeedWhenDocked(helper, pilot, bay, now, toldAt[0]);
+        });
+    }
+
+    /** Runs {@code tick} each tick once the bay is built, ending the tug and the pilot if it throws. */
+    private static void eachTick(GameTestHelper helper, MockPlayer[] pilot, Bay[] bay, Runnable tick) {
         TestTicks.each(helper, () -> {
             if (bay[0] == null) {
                 return;
             }
             try {
-                PodEntity tug = bay[0].tug();
-                long now = level.getGameTime();
-                age[0]++;
-                if (age[0] < EMPTY_TICKS) {
-                    expect(helper, !tug.isRemoved(), "a launched tug with nobody aboard docked");
-                    return;
-                }
-                if (age[0] == EMPTY_TICKS) {
-                    expect(helper, overBayLines(pilot[0]) == 0, "a player not aboard was told");
-                    expect(helper, pilot[0].player().startRiding(tug, true, false), "the player boards the tug");
-                    return;
-                }
-                if (toldAt[0] < 0) {
-                    expect(helper, !tug.isRemoved(), "the tug docked before the player who boarded was told");
-                    if (overBayLines(pilot[0]) > 0) {
-                        toldAt[0] = now;
-                    }
-                    expect(helper, age[0] < EMPTY_TICKS + SLACK, "the player who boarded was never told");
-                    return;
-                }
-                expectDockedOnTime(helper, tug, now, toldAt[0]);
-                if (tug.isRemoved()) {
-                    end(pilot, bay);
-                    helper.succeed();
-                }
+                tick.run();
             } catch (RuntimeException failed) {
                 end(pilot, bay);
                 throw failed;
             }
         });
+    }
+
+    /** Fails a dock off the wait since {@code toldAt}; once the tug has docked, ends the test. */
+    private static void succeedWhenDocked(GameTestHelper helper, MockPlayer[] pilot, Bay[] bay, long now, long toldAt) {
+        expectDockedOnTime(helper, bay[0].tug(), now, toldAt);
+        if (bay[0].tug().isRemoved()) {
+            end(pilot, bay);
+            helper.succeed();
+        }
     }
 
     /**
