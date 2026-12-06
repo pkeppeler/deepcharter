@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
@@ -187,10 +189,10 @@ public class LightSyncSafetyNetTest {
                                 || !steady(level, home, home, lamp[0], steady, waited, marker)) {
                             return;
                         }
-                        // The sends so far are not the ones the case is about. The last hold, as a draw's, ends with
-                        // the chunk dark.
-                        LightSyncSends.unwatch(id);
-                        LightSyncSends.watch(id);
+                        // The last hold, as a draw's, ends with the chunk dark. A hold may also have ended since the
+                        // lamp went out, sending the dark light already (#1985), so the check reads what the last
+                        // packet
+                        // carried, not which packets came after this tick.
                         keepHeld(level, lamp[0]);
                         phase[0] = 7;
                     }
@@ -207,13 +209,12 @@ public class LightSyncSafetyNetTest {
                         if (waited[0]++ < NET_WAIT_TICKS) {
                             return;
                         }
-                        BitSet unsent = (BitSet) changed[0].clone();
-                        unsent.andNot(LightSyncSends.sectionsCarried(id, home));
-                        if (!unsent.isEmpty()) {
+                        BitSet stale = staleSections(level, home, changed[0], id);
+                        if (!stale.isEmpty()) {
                             throw failure(
                                     helper,
-                                    "the player was sent the chunk lit, the light is dark again, and the net did not send the sections %s, so the client keeps the lamp's light",
-                                    unsent);
+                                    "the player was sent the chunk lit, the light is dark again, and the last light the net sent of the sections %s is not the dark light, so the client keeps the lamp's light",
+                                    stale);
                         }
                         finish.run();
                         helper.succeed();
@@ -224,6 +225,27 @@ public class LightSyncSafetyNetTest {
                 throw e;
             }
         });
+    }
+
+    /**
+     * The sections of {@code sections}, counted from the lowest, whose block light in the last packet {@code LightSync}
+     * sent the player for the chunk is not the light the server publishes now, or that no packet carried.
+     */
+    private static BitSet staleSections(ServerLevel level, ChunkPos chunk, BitSet sections, UUID player) {
+        int minLightSection = level.getLightEngine().getMinLightSection();
+        BitSet stale = new BitSet();
+        for (int i = sections.nextSetBit(0); i >= 0; i = sections.nextSetBit(i + 1)) {
+            // light-wait-ok: an assertion after the case's steady wait under its deadline, not a wait
+            DataLayer published = level.getLightEngine()
+                    .getLayerListener(LightLayer.BLOCK)
+                    .getDataLayerData(SectionPos.of(chunk, i + minLightSection));
+            byte[] expected = published == null ? new byte[DataLayer.SIZE] : published.getData();
+            byte[] sent = LightSyncSends.lastBlockLight(player, chunk, i);
+            if (sent == null || !Arrays.equals(sent, expected)) {
+                stale.set(i);
+            }
+        }
+        return stale;
     }
 
     /** A hold of the lamp's chunks, as a draw makes one. */
