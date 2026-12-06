@@ -41,8 +41,7 @@ final class PodDismount {
         List<Vec3> ways = new ArrayList<>(List.of(own, own.reverse(), back, back.reverse()));
         ways.addAll(FACES);
         for (Vec3 way : ways) {
-            // The boxes are square and unturned, so a slanting way goes further before the rider's box clears the
-            // pod's.
+            // Both boxes are square and unturned: a slanting way must go further for the rider's to clear the pod's.
             Vec3 spot = pod.position().add(way.scale(clear / Math.max(Math.abs(way.x), Math.abs(way.z))));
             for (int up : new int[] {0, 1, -1}) {
                 BlockPos pos = BlockPos.containing(spot.x, pod.getY() + up, spot.z);
