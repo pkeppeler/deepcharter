@@ -552,7 +552,7 @@ public class TransmissionsTest {
         }
     }
 
-    /** {@code member} has had {@code times} chat lines saying their log holds {@code count} transmissions, and no other count. */
+    /** {@code member} has had {@code times} chat lines, each saying their log holds {@code count} and naming its key. */
     private static void expectFiledLine(GameTestHelper helper, MockPlayer member, int times, int count) {
         List<Object[]> lines = member.chatMessages().stream()
                 .map(Component::getContents)

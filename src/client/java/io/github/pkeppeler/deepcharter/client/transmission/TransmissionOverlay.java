@@ -27,8 +27,9 @@ import org.jspecify.annotations.Nullable;
  * in a colour that depends on the framing, then the text, in the look's text colour, closed by the framing's last line. A relay's
  * header counts its loops: one a day of the world, from the count in the data file. The finished transmission stays up for
  * {@link TransmissionLook#holdTicks()}, then the next one starts. Time is counted in client ticks, and only while no screen is open, so a
- * transmission that arrives behind the "Loading terrain" screen of a crossing is not typed out unseen. {@link #dismiss} drops
- * the one on screen at once, with its sound (#1949); the comms log on the server still holds it.
+ * transmission that arrives behind the "Loading terrain" screen of a crossing is not typed out unseen.
+ *
+ * <p>{@link #dismiss} drops the one on screen at once, with its sound (#1949); the server's comms log still holds it.
  *
  * <p>Read and written on the client thread. {@link TransmissionHud} draws it.
  */
