@@ -2,6 +2,7 @@
   "values": [
     "#minecraft:base_stone_overworld",
     "#c:ores",
+    "deepcharter:buried_scrap",
     "deepcharter:gas_pocket",
     "deepcharter:packed_shale",
     "deepcharter:hardpan",

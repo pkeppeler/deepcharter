@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.layer;
 
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
+import io.github.pkeppeler.deepcharter.ore.BuriedScrap;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -43,10 +44,12 @@ final class RockTints {
                 LayerBlocks.BLACK_SHALE,
                 LayerBlocks.GREEN_SHALE,
                 LayerBlocks.BASALT_CORE);
-        // A find block (#1659) sits in its host as an ore does, so it takes the wall's tint too.
+        // A find block (#1659) and buried scrap (#1959) sit in their host as an ore does, so take the wall's tint too.
         Block[] ores = Stream.concat(
-                        Arrays.stream(OreType.values()).map(OreType::blockId),
-                        Arrays.stream(FindKind.values()).map(FindKind::blockId))
+                        Stream.concat(
+                                Arrays.stream(OreType.values()).map(OreType::blockId),
+                                Arrays.stream(FindKind.values()).map(FindKind::blockId)),
+                        Stream.of(BuriedScrap.ID))
                 .map(BuiltInRegistries.BLOCK::getValue)
                 .toArray(Block[]::new);
         BlockColorRegistry.register(List.of(ORE), ores);
