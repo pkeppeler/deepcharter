@@ -23,6 +23,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -34,8 +37,17 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 public class UiThemeClientTest implements FabricClientGameTest {
     private static final int GREEN = 0x7CFC9A;
     private static final int AMBER = 0xFFB000;
+    private static final int BLUE_INK = 0x1B2A4E;
+    private static final int RED_INK = 0xB00020;
     /** How far inside the glass the background pixel is sampled with the panel on. */
     private static final int PANEL_GLASS_CLEAR = 30;
+    /** The black CI's screenshot showed on the glass after a fixed two-tick wait (#2007); the cause is not known. */
+    private static final int CLEAR = 0x000000;
+    /**
+     * How long a screenshot wait polls. A timeout ends the class, so at most one wait runs out, inside the class's own
+     * 180 s limit ({@link io.github.pkeppeler.deepcharter.test.support.ClientTestWatchdog}).
+     */
+    private static final int SHOT_WAIT_SECONDS = 60;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -120,22 +132,22 @@ public class UiThemeClientTest implements FabricClientGameTest {
                 client -> screen.typewriter().done(),
                 client -> "typewriter text '" + screen.typewriter().text() + "'");
         RealInput.type(context, "RIGGS");
-        context.waitTicks(15);
-        int greenBefore = pixelsOf(context, "ui-theme-open-before", GREEN);
-        int amberBefore = pixelsOf(context, "ui-theme-open-before-2", AMBER);
-        require(
-                greenBefore != 0 && amberBefore == 0,
-                "Before the pack the open screen should draw green text, not amber: green %d, amber %d"
-                        .formatted(greenBefore, amberBefore));
+        inkUntil(
+                context,
+                "ui-theme-open-before",
+                GREEN,
+                AMBER,
+                "the open screen drawing green text and no amber before the pack (default colour > 0, pack's == 0)",
+                Ink::onlyOld);
         ClientPacks.enable(context, TestPacks.AMBER_CRT);
         try {
-            context.waitTicks(15);
-            int green = pixelsOf(context, "ui-theme-open-after", GREEN);
-            int amber = pixelsOf(context, "ui-theme-open-after-2", AMBER);
-            require(
-                    green == 0 && amber != 0,
-                    "After the reload the screen that stayed open should draw amber text only: green %d, amber %d"
-                            .formatted(green, amber));
+            inkUntil(
+                    context,
+                    "ui-theme-open-after",
+                    GREEN,
+                    AMBER,
+                    "the open screen drawing amber and no green after the reload (default colour == 0, pack's > 0)",
+                    Ink::onlyPack);
         } finally {
             ClientPacks.disable(context, TestPacks.AMBER_CRT);
             context.setScreen(() -> null);
@@ -146,20 +158,22 @@ public class UiThemeClientTest implements FabricClientGameTest {
     private static void theHandbookThatIsOpenFollowsAReload(ClientGameTestContext context) {
         context.setScreen(() -> new HandbookScreen(List.of(new HandbookPage.Cover()), id -> true, id -> {}, List.of()));
         ClientWait.screen(context, HandbookScreen.class);
-        context.waitTicks(10);
-        int inkBefore = pixelsOf(context, "ui-theme-handbook-before", 0x1B2A4E);
-        int redBefore = pixelsOf(context, "ui-theme-handbook-before-2", 0xB00020);
-        require(
-                inkBefore != 0 && redBefore == 0,
-                "Before the pack the handbook should draw blue ink: blue %d, red %d".formatted(inkBefore, redBefore));
+        inkUntil(
+                context,
+                "ui-theme-handbook-before",
+                BLUE_INK,
+                RED_INK,
+                "the handbook drawing blue ink and no red before the pack (default colour > 0, pack's == 0)",
+                Ink::onlyOld);
         ClientPacks.enable(context, TestPacks.RED_INK);
         try {
-            context.waitTicks(10);
-            int ink = pixelsOf(context, "ui-theme-handbook-after", 0x1B2A4E);
-            int red = pixelsOf(context, "ui-theme-handbook-after-2", 0xB00020);
-            require(
-                    ink == 0 && red != 0,
-                    "After the reload the open handbook should draw red ink only: blue %d, red %d".formatted(ink, red));
+            inkUntil(
+                    context,
+                    "ui-theme-handbook-after",
+                    BLUE_INK,
+                    RED_INK,
+                    "the open handbook drawing red ink and no blue after the reload (default colour == 0, pack's > 0)",
+                    Ink::onlyPack);
         } finally {
             ClientPacks.disable(context, TestPacks.RED_INK);
             context.setScreen(() -> null);
@@ -185,33 +199,93 @@ public class UiThemeClientTest implements FabricClientGameTest {
         }
     }
 
-    /** How many pixels of a screenshot are exactly {@code rgb}. */
-    private static int pixelsOf(ClientGameTestContext context, String shotName, int rgb) {
-        Path shot = context.takeScreenshot(shotName);
-        try {
-            BufferedImage image = ImageIO.read(shot.toFile());
-            int count = 0;
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    if ((image.getRGB(x, y) & 0xFFFFFF) == rgb) {
-                        count++;
-                    }
-                }
-            }
-            return count;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+    /**
+     * How many pixels of one screenshot are exactly the default theme's colour and exactly the pack's: {@link #onlyOld}
+     * before a pack, {@link #onlyPack} after it.
+     */
+    private record Ink(int old, int pack) {
+        boolean onlyOld() {
+            return old != 0 && pack == 0;
+        }
+
+        boolean onlyPack() {
+            return old == 0 && pack != 0;
+        }
+
+        @Override
+        public String toString() {
+            return "a last screenshot with " + old + " pixels of the default colour and " + pack + " of the pack's";
         }
     }
 
+    /** Takes screenshots until one shows the ink {@code ready} accepts; {@code what} names it in the failure. */
+    private static void inkUntil(
+            ClientGameTestContext context,
+            String shotName,
+            int oldRgb,
+            int packRgb,
+            String what,
+            Predicate<Ink> ready) {
+        shotUntil(context, shotName, what, image -> new Ink(pixels(image, oldRgb), pixels(image, packRgb)), ready);
+    }
+
+    /** How many pixels of a screenshot are exactly {@code rgb}. */
+    private static int pixels(BufferedImage image, int rgb) {
+        int count = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) & 0xFFFFFF) == rgb) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
     /**
-     * The RGB of a pixel at the right edge, halfway down, on a row that is not a scanline, of the CRT demo screen: the screen
-     * background, which neither the bloom (top and bottom edges) nor the text (top left) reaches.
+     * Takes screenshots named {@code shotName} until what {@code read} finds in one satisfies {@code ready}, and
+     * returns it. CI once read the wrong colour after a fixed tick wait under lag (#2007); each screenshot renders a
+     * fresh frame first, so polling them waits on exactly what the check reads. The deadline's failure names what
+     * it waited for and the last screenshot's reading.
+     */
+    private static <T> T shotUntil(
+            ClientGameTestContext context,
+            String shotName,
+            String what,
+            Function<BufferedImage, T> read,
+            Predicate<T> ready) {
+        AtomicReference<T> reading = new AtomicReference<>();
+        ClientWait.until(
+                context,
+                what,
+                SHOT_WAIT_SECONDS,
+                () -> {
+                    Path shot = context.takeScreenshot(shotName);
+                    try {
+                        reading.set(read.apply(ImageIO.read(shot.toFile())));
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    return ready.test(reading.get());
+                },
+                () -> String.valueOf(reading.get()));
+        return reading.get();
+    }
+
+    /**
+     * The RGB of a pixel at the right edge, halfway down, on a row that is not a scanline, of the CRT demo screen: the
+     * screen background, which neither the bloom (top and bottom edges) nor the text (top left) reaches. It waits until
+     * the screen it opened is the one shown, then until two screenshots in a row read the same pixel and it is not the
+     * black CI saw ({@link #CLEAR}), so one frame caught mid-change is not taken for the background.
      */
     private static int backgroundPixel(ClientGameTestContext context, String shotName) {
-        context.setScreen(CrtDemoScreen::new);
-        ClientWait.screen(context, CrtDemoScreen.class);
-        context.waitTicks(2);
+        AtomicReference<CrtDemoScreen> opened = new AtomicReference<>();
+        context.setScreen(() -> {
+            CrtDemoScreen screen = new CrtDemoScreen();
+            opened.set(screen);
+            return screen;
+        });
+        ClientWait.until(context, "the CRT demo screen just opened", client -> client.gui.screen() == opened.get());
         int[] gui = context.computeOnClient(client -> new int[] {
             client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()
         });
@@ -219,15 +293,35 @@ public class UiThemeClientTest implements FabricClientGameTest {
         // (which stops 10 pixels in); the demo has no widget there.
         int fromRight = context.computeOnClient(
                 client -> PanelLook.drawn() ? PanelLook.current().glass().right() + PANEL_GLASS_CLEAR : 2);
-        Path shot = context.takeScreenshot(shotName);
-        context.setScreen(() -> null);
+        int[] previous = {CLEAR};
         try {
-            BufferedImage image = ImageIO.read(shot.toFile());
-            int scale = image.getWidth() / gui[0];
-            int guiY = (gui[1] / 2) | 1;
-            return image.getRGB(image.getWidth() - fromRight * scale, guiY * scale + scale / 2) & 0xFFFFFF;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            return shotUntil(
+                            context,
+                            shotName,
+                            "two screenshots in a row with the same CRT glass pixel, not 0x%06X".formatted(CLEAR),
+                            image -> {
+                                int scale = image.getWidth() / gui[0];
+                                int guiY = (gui[1] / 2) | 1;
+                                return new Pixel(
+                                        image.getRGB(image.getWidth() - fromRight * scale, guiY * scale + scale / 2)
+                                                & 0xFFFFFF);
+                            },
+                            pixel -> {
+                                boolean steady = pixel.rgb() != CLEAR && pixel.rgb() == previous[0];
+                                previous[0] = pixel.rgb();
+                                return steady;
+                            })
+                    .rgb();
+        } finally {
+            context.setScreen(() -> null);
+        }
+    }
+
+    /** A screen pixel's RGB, shown in hex in a failure. */
+    private record Pixel(int rgb) {
+        @Override
+        public String toString() {
+            return "a last screenshot with pixel 0x%06X".formatted(rgb);
         }
     }
 
