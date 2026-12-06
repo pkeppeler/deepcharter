@@ -45,12 +45,13 @@ TERMINALS = {
 APRON = (-24, -13, -21, -9)
 APRON_PARK = (-22.0, -11.0)
 # The ore processor's brass pipe to the Conduit (#1938), the cells of its corners in order from the casing to the processor: out of
-# the casing's south face, up in front of the headframe's open south face, west at PIPE_RUN_Y over the square's edge and across the
-# west street, north past the apron's east side and west behind the processor, and down into the processor's monitor. Overhead, so
-# a pod on the west street passes under it with a block to spare over a 4-high bay, and it crosses no door, bay or the road.
-# PIPE_POSTS are the columns its steel posts stand in (none on the west street's paving, which it spans).
+# the casing's south face at its west column (the design tour looks at the casing up its middle one), up in front of the
+# headframe's open south face, west at PIPE_RUN_Y over the square's edge and across the west street, north past the apron's east
+# side and west behind the processor, and down into the processor's monitor. Overhead, so a pod on the west street passes under
+# it with a block to spare over a 4-high bay, and it crosses no door, bay or the road. PIPE_POSTS are the columns its steel posts
+# stand in (none on the west street's paving, which it spans).
 PIPE_RUN_Y = 6
-PIPE_RUN = [(-4, 2, -12), (-4, 2, -10), (-4, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -15),
+PIPE_RUN = [(-5, 2, -12), (-5, 2, -10), (-5, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -10), (-19, PIPE_RUN_Y, -15),
             (-23, PIPE_RUN_Y, -15), (-23, 2, -15)]
 PIPE_POSTS = [(-10, -10), (-16, -10), (-19, -10), (-19, -15)]
 # The road out of town (#1908): a street from the west street to the pad's west edge (WEST_ROAD, low X, low Z, high X, high Z),

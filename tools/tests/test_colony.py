@@ -480,7 +480,9 @@ class TownTest(unittest.TestCase):
         step = {way: delta for delta, way in town.DIRECTIONS.items()}
         opposite = {way: town.DIRECTIONS[tuple(-v for v in delta)] for delta, way in town.DIRECTIONS.items()}
         x0, z0, x1, z1 = town.CONDUIT
-        at = ((x0 + x1) // 2, 2, z1 + 1)
+        at = town.PIPE_RUN[0]
+        self.assertTrue(x0 <= at[0] <= x1 and at[2] == z1 + 1 and 0 < at[1] <= town.CONDUIT_TOP,
+                        f"the run starts at {at}, not against the casing's south face")
         self.assertIn("north", self.pipe_ends(at), f"no pipe leaves the casing's south face at {at}")
         came = "north"
         (px, py, pz), _ = town.TERMINALS["ore_processor"]
