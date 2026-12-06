@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.charter.CharterTuning;
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
 import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
+import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
@@ -11,9 +13,11 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.test.support.BlockReadoutStage;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +37,7 @@ import net.minecraft.world.level.block.Blocks;
  * Client GameTest for the block readout (#859): the real crosshair hit puts the block's name, and for a terminal its hint, on the HUD; air, a
  * hidden HUD and an open screen read nothing. What the words are is {@code BlockReadoutsTest}'s; this checks the hit, the fade and the gates on the
  * real client. It reads the HUD's state, not its pixels.
+ * Its box and the account line's never overlap on any GUI (#1871).
  */
 public class BlockReadoutClientTest implements FabricClientGameTest {
     /**
@@ -64,6 +69,7 @@ public class BlockReadoutClientTest implements FabricClientGameTest {
             show(context, singleplayer, spot, LayerBlocks.BREACH_CRUST, Optional.of("hint.deepcharter.pod_drill_only"));
 
             expectTheReadoutKeepsItsBoxClear(context);
+            expectTheHintClearsTheAccountLineOnEveryGui(context);
 
             ClientChecks.withHudHidden(context, () -> {
                 ClientWait.until(
@@ -179,6 +185,75 @@ public class BlockReadoutClientTest implements FabricClientGameTest {
                     box.bottom() <= guiHeight - ReadoutLook.CLEAR_OF_VANILLA,
                     "at GUI scale " + scale + " the box " + box + " reaches below the held item's name");
         }
+    }
+
+    /**
+     * The block readout with its longest-standing hint, "Too hard by hand: hand drill or pod" under stone's name, and
+     * the charter's account line never share a pixel (#1871: they once drew as "$810Too hard by hand"), on every GUI
+     * narrower than 320 from 213 x 120 up to 480 high (where the line leaves the row under chat for its fallback row),
+     * the narrowest GUI (320 x 240), and every common window at every GUI scale. The account line is placed as {@link
+     * AccountHud#place} places it, whole and as the balance alone, for the charter in the issue's still and for the
+     * longest name with the widest balance the tests lay out and with the most an account holds; the readout's box is
+     * the one {@link BlockReadoutHud#box} draws in. Both read the theme loaded now ({@code ReadoutLook.current()},
+     * {@code HudLook.current()}), so the check runs on the mod's own theme and again with {@link
+     * TestPacks#READOUT_FLOOR}, which puts the readout at the lowest a pack may ({@link ReadoutLook#CLEAR_OF_VANILLA}).
+     */
+    private static void expectTheHintClearsTheAccountLineOnEveryGui(ClientGameTestContext context) {
+        List<String> problems = new ArrayList<>(accountLineOnTheHint(context, "the mod's theme"));
+        ClientPacks.enable(context, TestPacks.READOUT_FLOOR);
+        try {
+            require(
+                    context.computeOnClient(client -> ReadoutLook.current().bottomOffset())
+                            == ReadoutLook.CLEAR_OF_VANILLA,
+                    "the readout floor pack should put the readout " + ReadoutLook.CLEAR_OF_VANILLA + " above the"
+                            + " bottom");
+            problems.addAll(accountLineOnTheHint(context, "the readout at its floor"));
+        } finally {
+            ClientPacks.disable(context, TestPacks.READOUT_FLOOR);
+        }
+        require(
+                problems.isEmpty(),
+                "the account line and the block readout's hint must never overlap (" + problems.size() + " cases): "
+                        + String.join("; ", problems.subList(0, Math.min(problems.size(), 12))));
+    }
+
+    /** Each checked GUI where the two overlap, under {@code theme}. */
+    private static List<String> accountLineOnTheHint(ClientGameTestContext context, String theme) {
+        return context.computeOnClient(client -> {
+            List<int[]> guis = new ArrayList<>(List.of(new int[] {320, 240}));
+            for (int width = 213; width < 320; width++) {
+                for (int height = 120; height <= 480; height++) {
+                    guis.add(new int[] {width, height});
+                }
+            }
+            for (int[] window : CockpitHudClientTest.WINDOWS) {
+                for (int requested : CockpitHudClientTest.GUI_SCALES) {
+                    guis.add(CockpitHudClientTest.guiSize(window[0], window[1], requested));
+                }
+            }
+            Readout readout = new Readout(
+                    Blocks.STONE.getName(), Optional.of(Component.translatable("hint.deepcharter.too_hard_by_hand")));
+            String longest = "W".repeat(CharterTuning.DEFAULT.maxNameLength());
+            List<Component[]> lines = new ArrayList<>();
+            lines.add(new Component[] {AccountHud.whole("Breach Outfitters", 810), AccountHud.money(810)});
+            for (long balance : new long[] {9_999_999, Long.MAX_VALUE}) {
+                lines.add(new Component[] {AccountHud.whole(longest, balance), AccountHud.money(balance)});
+            }
+            List<String> found = new ArrayList<>();
+            for (int[] gui : guis) {
+                HudKeepClear.Rect hint = BlockReadoutHud.box(client.font, readout, gui[0], gui[1]);
+                List<HudKeepClear.Rect> covered = List.of(AccountHud.crosshair(gui[0], gui[1]));
+                for (Component[] line : lines) {
+                    HudKeepClear.Rect account = AccountHud.place(client.font, line[0], line[1], gui[0], gui[1], covered)
+                            .box();
+                    if (account.overlaps(hint)) {
+                        found.add(theme + ", " + gui[0] + " x " + gui[1] + ": the account line '" + line[0].getString()
+                                + "' " + account + " is on the block readout " + hint);
+                    }
+                }
+            }
+            return found;
+        });
     }
 
     /** The y of the block readout's name line, from the box the readout keeps clear. */

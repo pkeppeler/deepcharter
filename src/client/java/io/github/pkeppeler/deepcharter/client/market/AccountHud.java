@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,8 +23,8 @@ import net.minecraft.resources.Identifier;
  * The charter's name and balance at the left edge, in the row under chat's lowest line (#1919): chat never reaches it,
  * closed or open (the open chat's input box is lower still), and vanilla's status rows start right of it, at the
  * hotbar's left edge. On a GUI narrower than vanilla's narrowest (213 x 120), it goes up to {@code accountY}, above
- * the status rows. Shown while on a charter, in the same spot on foot and in the pilot's seat (#1642), so the
- * money never moves.
+ * the status rows, but never above the bottom of the block readout's room (#1871). Shown while on a charter, in the
+ * same spot on foot and in the pilot's seat (#1642), so the money never moves.
  */
 public final class AccountHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "account");
@@ -68,8 +69,10 @@ public final class AccountHud {
      *
      * <p>The row is the GUI's alone: under chat's lowest line wherever a balance of {@link #WIDEST_LAID_OUT} fits there
      * left of vanilla's status rows, which is every GUI of 320 or more wide, and otherwise {@code accountY} down, above
-     * them. Neither the balance nor the pose moves it, so the money never moves (#1642) and never lands on chat
-     * (#1919).
+     * them, but never above the bottom of the block readout's room (#1871: on a narrow GUI over 216 high {@code
+     * accountY} put the line on the readout's hint). That room ends at least {@link ReadoutLook#CLEAR_OF_VANILLA} above
+     * the bottom, so the line still clears the status rows. Neither the balance nor the pose moves it, so the money
+     * never moves (#1642) and never lands on chat (#1919).
      *
      * <p>The form is {@code full}, the charter's name and balance, while the whole line fits left of the status rows
      * and clear of {@code covered} (the cockpit, the crosshair), and {@code money}, the balance alone, otherwise. The
@@ -83,7 +86,11 @@ public final class AccountHud {
         HudKeepClear.Rect status = statusRows(guiWidth, guiHeight);
         int underChat = ChatKeepsClear.bottom(guiHeight) + look.accountChatGap();
         int top = line(font, money(WIDEST_LAID_OUT), underChat).overlaps(status)
-                ? Math.min((int) (guiHeight * look.accountY()), guiHeight - VANILLA_STATUS_TOP - font.lineHeight - 1)
+                ? Math.max(
+                        Math.min(
+                                (int) (guiHeight * look.accountY()),
+                                guiHeight - VANILLA_STATUS_TOP - font.lineHeight - 1),
+                        ReadoutLook.current().blockBottom(guiHeight))
                 : underChat;
         HudKeepClear.Rect whole = line(font, full, top);
         boolean fits = !whole.overlaps(status) && covered.stream().noneMatch(whole::overlaps);

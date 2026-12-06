@@ -45,7 +45,7 @@ public final class BlockReadoutHud {
      * The box of the lines above the hotbar on a GUI {@code guiWidth} x {@code guiHeight}, as the scale puts them: as
      * wide as the wider line, the name and the hint under it. What is drawn and what is kept clear are this one box.
      */
-    private static HudKeepClear.Rect box(Font font, Readout readout, int guiWidth, int guiHeight) {
+    public static HudKeepClear.Rect box(Font font, Readout readout, int guiWidth, int guiHeight) {
         ReadoutLook look = ReadoutLook.current();
         int widest = widest(font, readout);
         int height = font.lineHeight;
