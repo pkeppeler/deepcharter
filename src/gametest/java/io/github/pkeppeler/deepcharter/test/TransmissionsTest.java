@@ -453,85 +453,102 @@ public class TransmissionsTest {
     /**
      * #1954: a member who joins a charter with five transmissions on record has all five filed in their comms log, is
      * sent only the latest to play, and is told in one chat line how many the log holds and which key opens it. The
-     * bonuses stay paid once. Leaving forgets their place, and a return files the story again.
+     * bonuses stay paid once. Leaving forgets their place, and a return files the story again. The mock reads what it
+     * was sent on its own tick, so the payloads and the chat are checked after it.
      */
     @GameTest
     public void aMemberWhoJoinsLaterHasTheStoryFiledAndHearsOnlyTheLatest(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        withFreshWorldData(helper, data -> {
-            UUID director = UUID.randomUUID();
-            CharterId charter = directCharter(helper, director);
-            List<Identifier> story = ids("t02", "t09", "t17", "t18", "t03");
-            story.forEach(fired -> Transmissions.fire(server, charter, fired));
-            long paid = account(helper, charter);
+        MockPlayer crew = joinListening(helper, "tx-join");
+        helper.startSequence()
+                .thenExecute(() -> withFreshWorldData(helper, data -> {
+                    UUID director = UUID.randomUUID();
+                    CharterId charter = directCharter(helper, director);
+                    List<Identifier> story = ids("t02", "t09", "t17", "t18", "t03");
+                    story.forEach(fired -> Transmissions.fire(server, charter, fired));
+                    long paid = account(helper, charter);
 
-            MockPlayer crew = joinListening(helper, "tx-join");
-            UUID crewId = crew.player().getUUID();
-            expectDone(helper, Charters.apply(server, crewId, charter), "applying");
-            expectDone(helper, Charters.approve(server, director, crewId), "approving");
-            expectSentToPlay(helper, crew, ids("t03"), "joining sends only the latest to play");
-            expectLog(helper, server, crew, story, "a member who joins later reads the charter's whole log");
-            expectFiledLine(helper, crew, 1, 5);
-            if (account(helper, charter) != paid) {
-                throw helper.assertionException(
-                        "joining pays no bonus again: the account was %s and is %s", paid, account(helper, charter));
-            }
+                    UUID crewId = crew.player().getUUID();
+                    expectDone(helper, Charters.apply(server, crewId, charter), "applying");
+                    expectDone(helper, Charters.approve(server, director, crewId), "approving");
+                    expectDelivered(helper, crew, ids("t03"), "joining delivers only the latest");
+                    expectLog(helper, server, crew, story, "a member who joins later reads the charter's whole log");
+                    if (account(helper, charter) != paid) {
+                        throw helper.assertionException(
+                                "joining pays no bonus again: the account was %s and is %s",
+                                paid, account(helper, charter));
+                    }
 
-            expectDone(helper, Charters.leave(server, crewId), "leaving");
-            if (data.progress(charter).cursors().containsKey(crewId)) {
-                throw helper.assertionException("leaving should forget the member's place: %s", data.progress(charter));
-            }
-            expectDone(helper, Charters.apply(server, crewId, charter), "applying again");
-            expectDone(helper, Charters.approve(server, director, crewId), "approving again");
-            expectSentToPlay(helper, crew, ids("t03", "t03"), "a member who returns hears only the latest again");
-            expectLog(helper, server, crew, story, "a member who returns reads the whole log again");
-            expectFiledLine(helper, crew, 2, 5);
-        });
-        helper.succeed();
+                    expectDone(helper, Charters.leave(server, crewId), "leaving");
+                    if (data.progress(charter).cursors().containsKey(crewId)) {
+                        throw helper.assertionException(
+                                "leaving should forget the member's place: %s", data.progress(charter));
+                    }
+                    expectDone(helper, Charters.apply(server, crewId, charter), "applying again");
+                    expectDone(helper, Charters.approve(server, director, crewId), "approving again");
+                    expectDelivered(helper, crew, ids("t03", "t03"), "a member who returns hears only the latest");
+                    expectLog(helper, server, crew, story, "a member who returns reads the whole log again");
+                }))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectSent(helper, crew, ids("t03", "t03"), "each join sends only the latest to play");
+                    expectFiledLine(helper, crew, 2, 5);
+                })
+                .thenSucceed();
     }
 
     /**
      * #1954: one transmission on record plays as it is, with no chat line (its panel names the log key). A member
-     * approved while offline has the story filed all the same, and their login sends only the latest.
+     * approved while offline has the story filed all the same, and their login delivers only the latest.
      */
     @GameTest
     public void aSingleTransmissionPlaysAndAnOfflineJoinerHearsOnlyTheLatestOnLogin(GameTestHelper helper) {
         MinecraftServer server = server(helper);
-        withFreshWorldData(helper, data -> {
-            UUID director = UUID.randomUUID();
-            CharterId charter = directCharter(helper, director);
-            Transmissions.fire(server, charter, id("t17"));
+        MockPlayer single = joinListening(helper, "tx-join-one");
+        helper.startSequence()
+                .thenExecute(() -> withFreshWorldData(helper, data -> {
+                    UUID director = UUID.randomUUID();
+                    CharterId charter = directCharter(helper, director);
+                    Transmissions.fire(server, charter, id("t17"));
 
-            MockPlayer single = joinListening(helper, "tx-join-one");
-            UUID singleId = single.player().getUUID();
-            expectDone(helper, Charters.apply(server, singleId, charter), "applying");
-            expectDone(helper, Charters.approve(server, director, singleId), "approving");
-            expectSentToPlay(helper, single, ids("t17"), "one transmission on record plays");
-            expectFiledLine(helper, single, 0, 0);
+                    UUID singleId = single.player().getUUID();
+                    expectDone(helper, Charters.apply(server, singleId, charter), "applying");
+                    expectDone(helper, Charters.approve(server, director, singleId), "approving");
+                    expectDelivered(helper, single, ids("t17"), "one transmission on record plays");
 
-            Transmissions.fire(server, charter, id("t18"));
-            Transmissions.fire(server, charter, id("t02"));
-            MockPlayer away = joinListening(helper, "tx-join-away");
-            UUID awayId = away.player().getUUID();
-            away.leave();
-            expectDone(helper, Charters.apply(server, awayId, charter), "applying while offline");
-            expectDone(helper, Charters.approve(server, director, awayId), "approving while offline");
-            Transmissions.deliverOnLogin(server, away.player());
-            expectSentToPlay(helper, away, ids("t02"), "an offline joiner's login sends only the latest");
-            expectLog(helper, server, away, ids("t17", "t18", "t02"), "an offline joiner reads the whole log");
-        });
-        helper.succeed();
+                    Transmissions.fire(server, charter, id("t18"));
+                    Transmissions.fire(server, charter, id("t02"));
+                    MockPlayer away = MockPlayers.join(helper, "tx-join-away");
+                    UUID awayId = away.player().getUUID();
+                    away.leave();
+                    expectDone(helper, Charters.apply(server, awayId, charter), "applying while offline");
+                    expectDone(helper, Charters.approve(server, director, awayId), "approving while offline");
+                    expectDelivered(helper, away, List.of(), "an offline joiner is sent nothing yet");
+                    Transmissions.deliverOnLogin(server, away.player());
+                    expectDelivered(helper, away, ids("t02"), "an offline joiner's login delivers only the latest");
+                    expectLog(helper, server, away, ids("t17", "t18", "t02"), "an offline joiner reads the whole log");
+                }))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectSent(helper, single, ids("t17", "t18", "t02"), "the online member hears each as it fires");
+                    expectFiledLine(helper, single, 0, 0);
+                })
+                .thenSucceed();
     }
 
-    private static void expectSentToPlay(
+    private static void expectDelivered(
             GameTestHelper helper, MockPlayer member, List<Identifier> expected, String what) {
+        if (!deliveredTo(member).equals(expected)) {
+            throw helper.assertionException("%s: expected %s, delivered %s", what, expected, deliveredTo(member));
+        }
+    }
+
+    private static void expectSent(GameTestHelper helper, MockPlayer member, List<Identifier> expected, String what) {
         List<Identifier> sent = member.payloadsOf(TransmissionPayload.class).stream()
                 .map(TransmissionPayload::transmission)
                 .toList();
-        if (!sent.equals(expected) || !deliveredTo(member).equals(expected)) {
-            throw helper.assertionException(
-                    "%s: expected %s sent and delivered, was sent %s and delivered %s",
-                    what, expected, sent, deliveredTo(member));
+        if (!sent.equals(expected)) {
+            throw helper.assertionException("%s: expected %s sent, was sent %s", what, expected, sent);
         }
     }
 
