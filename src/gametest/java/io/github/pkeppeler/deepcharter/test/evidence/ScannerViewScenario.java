@@ -17,9 +17,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "scanner-full-view" (#1507): in layer 2, a Mole with a tier 1 scanner and then a tier 2 one opens
- * the scanner's full view with its key, zooms in round an ore to the block textures at full size, pans with a drag,
- * zooms out to 1 px a block, centres on the pod with C and closes. The pointer hovers the gold, so the line under
- * the map names it.
+ * the scanner's full view with its key, zooms in round an ore to the block textures at full size and on to the
+ * closest zoom, four times that (#1948), pans with a drag, zooms out to 1 px a block, centres on the pod with C and
+ * closes. The pointer hovers the gold, so the line under the map names it.
  */
 public class ScannerViewScenario extends EvidenceScenario {
     private static final int SETTLE_TICKS = 30;
@@ -82,8 +82,14 @@ public class ScannerViewScenario extends EvidenceScenario {
         context.waitTick();
         hold(context);
         screenshot(context, "scanner-view-tier-" + tier + "-open");
+        int fullZoom = ScannerViewScreen.fullZoom(scale);
+        while (context.computeOnClient(client -> screen.zoom()) < fullZoom) {
+            context.getInput().scroll(1);
+            hold(context);
+        }
+        screenshot(context, "scanner-view-tier-" + tier + "-full-size");
         int maxZoom = ScannerViewScreen.maxZoom(scale);
-        for (int step = zoom; step < maxZoom; step++) {
+        while (context.computeOnClient(client -> screen.zoom()) < maxZoom) {
             context.getInput().scroll(1);
             hold(context);
         }
@@ -97,7 +103,7 @@ public class ScannerViewScenario extends EvidenceScenario {
         context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
         hold(context);
         screenshot(context, "scanner-view-tier-" + tier + "-panned");
-        for (int step = maxZoom; step > 1; step--) {
+        while (context.computeOnClient(client -> screen.zoom()) > 1) {
             context.getInput().scroll(-1);
             hold(context);
         }
