@@ -11,9 +11,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,8 +32,9 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>{@code GameTestInfoMixin} marks which test is ticking, and {@code LevelSetBlockMixin} hands each of its writes
  * here. The first write to a block outside the test's structure records what the world had there, unless the block is
- * in a column claimed in {@link TestSites} by a test class on the stack, in any layer, which is that test's own, or in
- * a level the tests do not share ({@link TestSites#isShared}). When the test has succeeded and its code has unwound,
+ * in the structure of any test that has ticked (the runner clears those), in a column claimed in {@link TestSites} by a
+ * test class on the stack, in any layer, which is that test's own, or in a level the tests do not share
+ * ({@link TestSites#isShared}). When the test has succeeded and its code has unwound,
  * after its {@link TestCleanups}, each recorded block must hold what it held before, or the test fails, naming the
  * blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes later in its
  * own tick (a fluid flowing on, a random tick) is not the test's write and is not seen.
@@ -41,6 +44,14 @@ public final class AbsoluteWrites {
     private static final int NAMED = 5;
 
     private static final Map<GameTestInfo, Watch> WATCHES = new HashMap<>();
+
+    /**
+     * The structure of every test that has ticked in this run, under each chunk it covers. The runner clears a
+     * structure's space before it places a test there, so a write into another test's structure does not outlast the
+     * run there: a repair re-syncs every loaded terminal of its type, those in other tests' structures too. Server
+     * thread only.
+     */
+    private static final Map<Long, List<AABB>> STRUCTURES = new HashMap<>();
 
     private static @Nullable Watch ticking;
 
@@ -72,7 +83,7 @@ public final class AbsoluteWrites {
         }
 
         void record(ServerLevel level, BlockPos pos) {
-            if (info.isDone() || bounds.contains(Vec3.atCenterOf(pos)) || !TestSites.isShared(level)) {
+            if (info.isDone() || !TestSites.isShared(level) || inAnyStructure(level, pos)) {
                 return;
             }
             Spot spot = new Spot(level, pos.immutable());
@@ -80,6 +91,20 @@ public final class AbsoluteWrites {
                 return;
             }
             before.put(spot, level.getBlockState(pos));
+        }
+
+        /** Whether {@code pos} lies in this test's structure or another's: the runner clears those. */
+        private boolean inAnyStructure(ServerLevel level, BlockPos pos) {
+            if (level != info.getLevel()) {
+                return false;
+            }
+            Vec3 centre = Vec3.atCenterOf(pos);
+            for (AABB structure : STRUCTURES.getOrDefault(ChunkPos.pack(pos), List.of())) {
+                if (structure.contains(centre)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** The test's claims, found from the calling stack on its first write outside the structure. */
@@ -178,8 +203,23 @@ public final class AbsoluteWrites {
             }
             watch = new Watch(info, bounds);
             WATCHES.put(info, watch);
+            index(bounds);
         }
         ticking = watch;
+    }
+
+    private static void index(AABB bounds) {
+        int minX = SectionPos.blockToSectionCoord(bounds.minX);
+        int maxX = SectionPos.blockToSectionCoord(bounds.maxX);
+        int minZ = SectionPos.blockToSectionCoord(bounds.minZ);
+        int maxZ = SectionPos.blockToSectionCoord(bounds.maxZ);
+        for (int chunkX = minX; chunkX <= maxX; chunkX++) {
+            for (int chunkZ = minZ; chunkZ <= maxZ; chunkZ++) {
+                STRUCTURES
+                        .computeIfAbsent(ChunkPos.pack(chunkX, chunkZ), chunk -> new ArrayList<>())
+                        .add(bounds);
+            }
+        }
     }
 
     /** Stops attributing writes; called as the test's tick returns. */
