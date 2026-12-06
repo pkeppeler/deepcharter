@@ -10,33 +10,28 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
-import it.unimi.dsi.fastutil.shorts.ShortList;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.ProtoChunk;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Server GameTests for #1970's guard ({@link AbsoluteWrites}). The hook runs on every test, and the guard fails a test
  * through its info; a block set straight on the level outside the structure and left is named, and put back it is not;
  * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each exclusion (the test's own structure, a column it
- * claims, a level the tests do not share, a terminal's look, a chunk finishing its generation) has a case it keeps
- * quiet and one just past it that is still named. Every case puts the world back as it found it, so the test itself
- * passes.
+ * claims, a level the tests do not share, a terminal's look) has a case it keeps quiet and one just past it that is
+ * still named. Every case puts the world back as it found it, so the test itself passes.
  */
 public class AbsoluteWritesTest {
     /** The columns this class claims in {@code TestSiteTable}: one claimed, and the one east of it, unclaimed. */
@@ -163,65 +158,6 @@ public class AbsoluteWritesTest {
                 helper,
                 FarChunks.overBlocks(level, CLAIMED_X, CLAIMED_Z, CLAIMED_X + 1, CLAIMED_Z),
                 () -> expectQuietThenNamed(helper, level, claimed, level, unclaimed, "a claimed column"));
-    }
-
-    /**
-     * What a chunk writes as it finishes its generation is not the test's, though the test's tick ran it: a lava source
-     * marked for post-processing in a column nothing claims flows down when the chunk post-processes (#1966), and that
-     * flow is not named. A block the test then sets in the same cell is. Caught: the generation span ignored.
-     */
-    @GameTest(maxTicks = FAR_WAIT_TICKS)
-    public void aChunkFinishingItsGenerationIsNotTheTestsWrite(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos source = new BlockPos(CLAIMED_X + 1, TestLayers.worldY(TestLayers.SURFACE, 150), CLAIMED_Z);
-        BlockPos below = source.below();
-        FarChunks.whenBlocksLoaded(
-                helper, FarChunks.overBlocks(level, source.getX(), source.getZ(), source.getX(), source.getZ()), () -> {
-                    GameTestInfo info = MockPlayers.testInfo(helper);
-                    LevelChunk chunk = level.getChunkSource()
-                            .getChunkNow(
-                                    SectionPos.blockToSectionCoord(source.getX()),
-                                    SectionPos.blockToSectionCoord(source.getZ()));
-                    if (chunk == null) {
-                        throw failure(helper, "the chunk of %s is not loaded", place(source));
-                    }
-                    expect(
-                            helper,
-                            level.getBlockState(source).isAir()
-                                    && level.getBlockState(below).isAir(),
-                            "the cells at %s and below should be air, got %s and %s",
-                            place(source),
-                            level.getBlockState(source),
-                            level.getBlockState(below));
-                    // Straight into the chunk, as worldgen writes: no Level.setBlock, so the guard does not see it.
-                    chunk.setBlockState(source, Blocks.LAVA.defaultBlockState(), 0);
-                    // A full chunk's markPosForPostProcessing only logs a warning; the packed list is what a
-                    // chunk saved mid-generation brings back.
-                    chunk.addPackedPostProcess(
-                            ShortList.of(ProtoChunk.packOffsetCoordinates(source)),
-                            chunk.getSectionIndex(source.getY()));
-                    chunk.postProcessGeneration(level);
-                    boolean flowed = level.getFluidState(below).is(FluidTags.LAVA);
-                    Optional<String> generated = AbsoluteWrites.leaks(info);
-                    chunk.setBlockState(below, Blocks.AIR.defaultBlockState(), 0);
-                    chunk.setBlockState(source, Blocks.AIR.defaultBlockState(), 0);
-                    level.setBlock(below, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    Optional<String> written = AbsoluteWrites.leaks(info);
-                    level.setBlock(below, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    expect(
-                            helper,
-                            flowed,
-                            "the marked lava at %s did not flow down as the chunk post-processed",
-                            place(source));
-                    expect(helper, generated.isEmpty(), "the chunk's own flow was named: %s", generated);
-                    expect(
-                            helper,
-                            written.isPresent() && written.get().contains(place(below)),
-                            "stone the test set at %s should be named, got: %s",
-                            place(below),
-                            written);
-                    helper.succeed();
-                });
     }
 
     /**

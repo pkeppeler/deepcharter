@@ -34,12 +34,11 @@ import org.jspecify.annotations.Nullable;
  * <p>{@code GameTestInfoMixin} marks which test is ticking, and {@code LevelSetBlockMixin} hands each of its writes
  * here. The first write to a block outside the test's own structure records what the world had there, unless the block
  * is in a column claimed in {@link TestSites} by a test class on the stack, in any layer, which is that test's own, or
- * in a level the tests do not share ({@link TestSites#isShared}). A write into another test's structure is recorded: it
- * is the damage this guard is for. When the test has succeeded and its code has unwound ({@link #afterTick}), after its
- * {@link TestCleanups}, each recorded block must hold what it held before, or the test fails ({@link #judge}), naming
- * the blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes later in
- * its own tick (a fluid flowing on, a random tick) is not the test's write and is not seen, and neither is what a chunk
- * writes as it finishes its generation ({@link #generating}), though the test's tick loaded it.
+ * in a level the tests do not share ({@link TestSites#isShared}). A write into another test's structure is recorded:
+ * it is the damage this guard is for. When the test has succeeded and its code has unwound ({@link #afterTick}), after
+ * its {@link TestCleanups}, each recorded block must hold what it held before, or the test fails ({@link #judge}),
+ * naming the blocks. A terminal's {@code active} look alone does not count ({@link #sameLook}). What the game changes
+ * later in its own tick (a fluid flowing on, a random tick) is not the test's write and is not seen.
  *
  * <p>Server thread only. {@code AbsoluteWritesTest} covers each exclusion and the hook.
  */
@@ -50,9 +49,6 @@ public final class AbsoluteWrites {
     private static final Map<GameTestInfo, Watch> WATCHES = new HashMap<>();
 
     private static @Nullable Watch ticking;
-
-    /** How many chunks are finishing their generation now, one inside another's at most in principle. */
-    private static int generating;
 
     private AbsoluteWrites() {}
 
@@ -251,8 +247,6 @@ public final class AbsoluteWrites {
     /** Starts attributing writes to {@code info}; {@code GameTestInfoMixin} calls it as the test's tick begins. */
     public static void enter(GameTestInfo info) {
         ticking = null;
-        // No chunk is mid-generation as a test's tick begins: a count left over is a post-processing that threw.
-        generating = 0;
         if (info.isDone() || !info.getLevel().getServer().isDedicatedServer()) {
             return;
         }
@@ -277,21 +271,12 @@ public final class AbsoluteWrites {
     }
 
     /**
-     * Marks the span in which a chunk finishes its generation: {@code LevelChunkPostProcessMixin} calls it round
-     * {@code LevelChunk.postProcessGeneration}. Worldgen's fluids flow there (#1966), into whatever chunk the test's
-     * tick happened to load; that is the world being made, not a block the test left.
-     */
-    public static void generating(boolean on) {
-        generating += on ? 1 : -1;
-    }
-
-    /**
      * Records a write of {@code state} the ticking test makes to {@code pos}, before it lands; called by
      * {@code LevelSetBlockMixin}.
      */
     public static void beforeWrite(Level level, BlockPos pos, BlockState state) {
         Watch watch = ticking;
-        if (watch != null && generating == 0 && level instanceof ServerLevel server) {
+        if (watch != null && level instanceof ServerLevel server) {
             watch.record(server, pos, state);
         }
     }

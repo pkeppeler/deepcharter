@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.layer.HandDrill;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -36,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
  * beside it: once by the call the pod drill clears a cell with ({@code level.destroyBlock}, {@code PodDrill}) and once
  * by a player's hand break. The lava must spread into the opened cell within twice vanilla's lava delay (30 ticks
  * outside an ultrawarm dimension), and the sealed source must have stood still until then: a source nothing opened is
- * not a bug. The third checks that lava the fill left facing a cave flows once its chunk is full.
+ * not a bug. The third checks that the fill leaves no lava source facing a cave, where it would hang still.
  */
 public class OpenedLavaFlowsTest {
     /** Vanilla's lava delay outside an ultrawarm dimension, in ticks. */
@@ -87,58 +88,58 @@ public class OpenedLavaFlowsTest {
     }
 
     /**
-     * Lava the fill left facing a cave flows once its chunk is full: after {@link #FLOW_TICKS} of a fresh chunk of
-     * layer 2 ticking, no lava source has an open cell below or beside it and no flowing lava there. Before #1966 every
-     * such source stood still (5 in this chunk, none with a tick scheduled).
+     * The fill leaves no lava source facing a cell it could flow into: in a fresh chunk of layer 2, every lava source
+     * has rock below it and on each side, none of them air, growth or another block lava replaces, so none hangs still
+     * on a cave wall. The chunk has lava and open cells both, so the case is met. Before #1966 this chunk held 5
+     * sources facing cave air, none with a tick scheduled and all still dry after {@link #FLOW_TICKS}.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLOW_TICKS)
-    public void worldgenLavaFacingACaveFlowsOnceItsChunkIsFull(GameTestHelper helper) {
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void theFillLeavesNoLavaFacingACave(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, LAYER);
         LayerChain.Band band = TestLayers.band(level, LAYER);
         BlockPos corner = new BlockPos(62592, band.minY(), 62592);
-        int[] ticks = {-1};
-        FarChunks.awaitEntityTicking(helper, level, corner, () -> ticks[0] = 0);
-        TestTicks.each(helper, () -> {
-            if (ticks[0] < 0 || ++ticks[0] < FLOW_TICKS) {
-                return;
-            }
-            List<BlockPos> dry = new ArrayList<>();
-            int flowed = 0;
+        FarChunks.awaitEntityTicking(helper, level, corner, () -> {
+            List<BlockPos> facing = new ArrayList<>();
+            int sources = 0;
+            int open = 0;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int y = band.minY() + 1; y < band.maxY(); y++) {
-                for (int dx = EDGE; dx < 16 - EDGE; dx++) {
-                    for (int dz = EDGE; dz < 16 - EDGE; dz++) {
+                for (int dx = 0; dx < 16; dx++) {
+                    for (int dz = 0; dz < 16; dz++) {
                         pos.set(corner.getX() + dx, y, corner.getZ() + dz);
+                        if (level.getBlockState(pos).isAir()) {
+                            open++;
+                        }
                         if (!level.getFluidState(pos).isSourceOfType(Fluids.LAVA)) {
                             continue;
                         }
-                        boolean open = false;
-                        boolean flowing = false;
+                        sources++;
                         for (Direction side : FLOW_SIDES) {
                             BlockState next = level.getBlockState(pos.relative(side));
-                            open |= next.isAir();
-                            flowing |= next.getFluidState().is(FluidTags.LAVA)
-                                    && !next.getFluidState().isSource();
-                        }
-                        if (flowing) {
-                            flowed++;
-                        } else if (open) {
-                            dry.add(pos.immutable());
+                            if (next.getFluidState().isEmpty()
+                                    && (next.is(AirFaceLiningFeature.OPEN) || next.canBeReplaced(Fluids.LAVA))) {
+                                facing.add(pos.immutable());
+                                break;
+                            }
                         }
                     }
                 }
             }
             expect(
                     helper,
-                    dry.isEmpty(),
-                    "%d worldgen lava sources face open cells and have not flowed after %d ticks (vanilla's delay: %d),"
-                            + " for example %s; %d flowed",
-                    dry.size(),
-                    FLOW_TICKS,
-                    LAVA_DELAY,
-                    dry.stream().limit(5).toList(),
-                    flowed);
-            expect(helper, flowed > 0, "no worldgen lava source faces a cave at %s: the case is not exercised", corner);
+                    facing.isEmpty(),
+                    "%d of %d worldgen lava sources at %s face a cell lava could flow into, for example %s",
+                    facing.size(),
+                    sources,
+                    corner,
+                    facing.stream().limit(5).toList());
+            expect(
+                    helper,
+                    sources > 0 && open > 0,
+                    "the chunk at %s holds %d lava sources and %d open cells: the case is not met",
+                    corner,
+                    sources,
+                    open);
             helper.succeed();
         });
     }

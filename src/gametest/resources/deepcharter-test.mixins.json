@@ -15,7 +15,6 @@
     "GameTestInfoErrorAccess",
     "GameTestInfoMixin",
     "GameTestTickerMixin",
-    "LevelChunkPostProcessMixin",
     "LevelSetBlockMixin",
     "LightEngineGateMixin",
     "LightSyncSendMixin",

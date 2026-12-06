@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -34,6 +35,8 @@ import org.jspecify.annotations.Nullable;
  * the chunk's corner, and it only touches that chunk's blocks of {@code zone} (a third of the layer, by
  * {@link Zones#index}). Only the layer's own rock ({@link LayerBlocks#GROUND}) is replaced: caves, the crust and anything an earlier step
  * placed stay as they are. An ore, and Company rock, is placed in the rock it replaces ({@link OreBlock#in}, {@link CompanyRockBlock#in}).
+ * A fluid hazard is not placed where it would face a cell it could flow into: the rock stays
+ * ({@link #wouldFlow}, #1966).
  *
  * <p>The zone is a third of {@code layer}, counted from 1. In a layer dimension the layer is the whole level. In a campaign world (its
  * generator's biome source is a {@link BandBiomeSource}) it is a band of the level, so the fill finds its rows there (#743).
@@ -167,10 +170,11 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
                                 hazardStates[hazard] = state;
                             }
                         }
-                        chunk.setBlockState(pos.set(firstX + x, y, firstZ + z), state, Block.UPDATE_CLIENTS);
-                        if (ore < 0 && opens(chunk, state, pos, x, z)) {
-                            chunk.markPosForPostProcessing(pos);
+                        pos.set(firstX + x, y, firstZ + z);
+                        if (ore < 0 && wouldFlow(level, chunk, state, pos, x, z)) {
+                            continue;
                         }
+                        chunk.setBlockState(pos, state, Block.UPDATE_CLIENTS);
                         placed = true;
                     }
                 }
@@ -180,25 +184,32 @@ public record ZoneFillFeature(int layer, int zone, List<Entry<OreBlock>> ores, L
     }
 
     /**
-     * True when {@code state}, just placed at {@code pos} (column {@code x, z} of the chunk), is a fluid that can flow:
-     * a cell below it or beside it would take the fluid, or it stands on the chunk's edge, where that cell is in a
-     * neighbour this chunk does not read. Such a fluid is marked for post-processing, which ticks it when the chunk
-     * becomes full, as vanilla's noise fill does for the fluids of its aquifers. A fluid written into a chunk being
-     * generated gets no tick of its own, and only a neighbour's update gives it one later: lava the fill left facing a
-     * cave hung on the wall as a still source until something beside it changed (#1966). A fluid sealed in rock is not
-     * marked: it has nowhere to go, and the drill or a hand break that opens it updates it.
+     * True when {@code state} is a fluid that would face, at {@code pos} (column {@code x, z} of the chunk), a cell it
+     * could flow into: below it or beside it, air, growth ({@link AirFaceLiningFeature#OPEN}) or any other block a
+     * fluid replaces that holds no fluid itself. The fill leaves the rock there instead (#1966). A fluid written into a
+     * chunk being generated gets no tick of its own, so lava the fill left facing a cave hung on the wall as a still
+     * source until something beside it changed; making each such source pour as the chunk loaded flooded layer 2's
+     * caverns and the structures in them. In the rock, lava waits for the drill or a hand to open it, and the opening
+     * updates it, so it flows. Layer 3's lining already seals its cavern faces this way. Growth counts as open, as for
+     * the lining, so a cell a neighbour grew into reads the same whichever chunk generated first; a cell across the
+     * chunk's side is read through the level.
      */
-    private static boolean opens(ChunkAccess chunk, BlockState state, BlockPos pos, int x, int z) {
+    private static boolean wouldFlow(
+            WorldGenLevel level, ChunkAccess chunk, BlockState state, BlockPos pos, int x, int z) {
         FluidState fluid = state.getFluidState();
         if (fluid.isEmpty()) {
             return false;
         }
-        if (x == 0 || x == 15 || z == 0 || z == 15) {
-            return true;
-        }
+        boolean edge = x == 0 || x == 15 || z == 0 || z == 15;
         for (Direction side : FLOW_SIDES) {
             BlockPos next = pos.relative(side);
-            if (next.getY() >= chunk.getMinY() && chunk.getBlockState(next).canBeReplaced(fluid.getType())) {
+            if (next.getY() < chunk.getMinY()) {
+                continue;
+            }
+            BlockState there = edge ? level.getBlockState(next) : chunk.getBlockState(next);
+            // A fluid beside it is no way out: lava does not flow into lava, and a liquid block counts as replaceable.
+            if (there.getFluidState().isEmpty()
+                    && (there.is(AirFaceLiningFeature.OPEN) || there.canBeReplaced(fluid.getType()))) {
                 return true;
             }
         }
