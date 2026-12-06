@@ -110,7 +110,8 @@ public class SalvageLotsScenario extends EvidenceScenario {
     }
 
     private static int ground(ServerLevel level, int x, int z) {
-        BlockPos column = new BlockPos(x, level.getMinY(), z);
+        // Only the column matters to the chunk load: any Y.
+        BlockPos column = new BlockPos(x, 0, z);
         TextureTestWorld.loadChunks(level, column, 1);
         return level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
     }
