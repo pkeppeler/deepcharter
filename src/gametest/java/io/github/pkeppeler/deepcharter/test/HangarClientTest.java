@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -48,8 +49,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for #222, #1595, #1681, #1627 and #1944: the hangar console shows the price of every action, the
- * state of the player's Mole, the parts a Mole takes while the player has none, and the Move Parts and rescue tug rows,
+ * Client GameTest for #222, #1595, #1681, #1627, #1944 and #1951: the hangar console shows the price of every action,
+ * the state of the player's Mole, the parts a Mole takes while the player has none, the switch of whom Assemble builds
+ * for while a crewmate has no Mole, and the Move Parts and rescue tug rows,
  * no two buttons overlapping, inside the screen, at the GUI size of an 854 by 480 window (about 427 by 240) and at 320
  * by 240, the smallest GUI.
  */
@@ -61,6 +63,12 @@ public class HangarClientTest implements FabricClientGameTest {
     private static final int NO_ROOM_WIDTH = 240;
 
     private static final int NO_ROOM_HEIGHT = 160;
+    /** The longest player name, in the widest letter. */
+    private static final HangarView.Crewmate WIDEST =
+            new HangarView.Crewmate(UUID.fromString("00000000-0000-0000-0000-000000000001"), "WWWWWWWWWWWWWWWW");
+
+    private static final HangarView.Crewmate SECOND =
+            new HangarView.Crewmate(UUID.fromString("00000000-0000-0000-0000-000000000002"), "Second");
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -69,15 +77,43 @@ public class HangarClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             // Each state of the player's Mole has its own status line, which must fit as the others do.
+            // A crewmate with no Mole adds the switch of whom Assemble builds for at the end of the status, which must
+            // fit too (#1951): the status then leads into the parts, and with a Mole of their own the player starts on
+            // the first crewmate, the widest name.
             record Shown(
-                    HangarView.MoleState mole, int writeOffTicksLeft, int armedTicksLeft, String key, int arguments) {}
+                    HangarView.MoleState mole,
+                    int writeOffTicksLeft,
+                    int armedTicksLeft,
+                    String key,
+                    int arguments,
+                    List<HangarView.Crewmate> crewmates) {}
             for (Shown shown : new Shown[] {
-                new Shown(HangarView.MoleState.NONE, 0, 0, "screen.deepcharter.hangar.mole.none", 0),
-                new Shown(HangarView.MoleState.WORKING, 0, 0, "screen.deepcharter.hangar.mole.working", 0),
-                new Shown(HangarView.MoleState.WRECKED, 0, 0, "screen.deepcharter.hangar.mole.wrecked", 0),
+                new Shown(HangarView.MoleState.NONE, 0, 0, "screen.deepcharter.hangar.mole.none", 0, List.of()),
+                new Shown(HangarView.MoleState.WORKING, 0, 0, "screen.deepcharter.hangar.mole.working", 0, List.of()),
+                new Shown(HangarView.MoleState.WRECKED, 0, 0, "screen.deepcharter.hangar.mole.wrecked", 0, List.of()),
                 // Armed for five minutes, so the screen is still armed when the test has looked.
-                new Shown(HangarView.MoleState.WRECKED, 0, 6_000, "screen.deepcharter.hangar.mole.armed", 2),
-                new Shown(HangarView.MoleState.WRITING_OFF, 24_000, 0, "screen.deepcharter.hangar.mole.writing_off", 1)
+                new Shown(HangarView.MoleState.WRECKED, 0, 6_000, "screen.deepcharter.hangar.mole.armed", 2, List.of()),
+                new Shown(
+                        HangarView.MoleState.WRITING_OFF,
+                        24_000,
+                        0,
+                        "screen.deepcharter.hangar.mole.writing_off",
+                        1,
+                        List.of()),
+                new Shown(
+                        HangarView.MoleState.NONE,
+                        0,
+                        0,
+                        "screen.deepcharter.hangar.mole.for_you",
+                        0,
+                        List.of(WIDEST, SECOND)),
+                new Shown(
+                        HangarView.MoleState.WORKING,
+                        0,
+                        0,
+                        "screen.deepcharter.hangar.mole.for_crewmate",
+                        1,
+                        List.of(WIDEST, SECOND))
             }) {
                 TerminalView view = new TerminalView(
                         BlockPos.ZERO,
@@ -86,7 +122,8 @@ public class HangarClientTest implements FabricClientGameTest {
                                 shown.mole(),
                                 shown.writeOffTicksLeft(),
                                 shown.armedTicksLeft(),
-                                HangarView.PaintOffer.NO_POD)),
+                                HangarView.PaintOffer.NO_POD,
+                                shown.crewmates())),
                         List.of(),
                         PodChoice.NONE);
                 for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
@@ -105,8 +142,68 @@ public class HangarClientTest implements FabricClientGameTest {
                 }
             }
             context.setScreen(() -> null);
+            forSwitch(context);
             partsNamed(context, singleplayer);
         }
+    }
+
+    /**
+     * #1951: with no Mole of their own the switch starts on the player; each press moves it on, the status and the
+     * Assemble button name whom the parts build for (a name too long for the button is cut short), the parts stay
+     * listed, and a press past the last crewmate comes back round to the player.
+     */
+    private static void forSwitch(ClientGameTestContext context) {
+        TerminalView view = new TerminalView(
+                BlockPos.ZERO,
+                HangarTerminal.TYPE.id(),
+                Optional.<TerminalFeature>of(new HangarView(
+                        HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD, List.of(WIDEST, SECOND))),
+                List.of(),
+                PodChoice.NONE);
+        context.setScreen(() -> new HangarScreen(view));
+        ClientWait.screen(context, HangarScreen.class);
+        String next =
+                Component.translatable("screen.deepcharter.hangar.next_pilot").getString();
+        String own =
+                Component.translatable("screen.deepcharter.hangar.assemble").getString();
+        String forWidest = Component.translatable("screen.deepcharter.hangar.assemble_for", "W")
+                .getString();
+        String forSecond = Component.translatable(
+                        "screen.deepcharter.hangar.assemble_for", SECOND.name().toUpperCase(Locale.ROOT))
+                .getString();
+        // What each press shows: the Assemble label it starts with, the status key and its argument.
+        record Step(String assemble, String status, int arguments) {}
+        Step[] steps = {
+            new Step(own, "screen.deepcharter.hangar.mole.for_you", 0),
+            new Step(forWidest, "screen.deepcharter.hangar.mole.for_crewmate", 1),
+            new Step(forSecond, "screen.deepcharter.hangar.mole.for_crewmate", 1)
+        };
+        for (int press = 0; press <= steps.length; press++) {
+            Step step = steps[press % steps.length];
+            ClientChecks.requireNone("the switch after " + press + " presses", context.computeOnClient(client -> {
+                HangarScreen screen = ClientSession.screen(client, HangarScreen.class);
+                List<Button> buttons = ClientChecks.buttons(screen);
+                List<String> labels = buttons.stream()
+                        .map(button -> button.getMessage().getString())
+                        .toList();
+                if (!labels.contains(next)) {
+                    return Optional.of("no switch reads '" + next + "' among " + labels);
+                }
+                Optional<Button> assemble = buttons.stream()
+                        .filter(button -> button.getMessage().getString().startsWith(step.assemble()))
+                        .findFirst();
+                if (assemble.isEmpty()) {
+                    return Optional.of("no Assemble button starts '" + step.assemble() + "' among " + labels);
+                }
+                if (HangarDrawn.moleLines(screen, step.status(), step.arguments())
+                        .isEmpty()) {
+                    return Optional.of("the status is not " + step.status() + ": " + DrawnText.of(screen));
+                }
+                return ClientChecks.labelClipped(assemble.get()).or(() -> partsProblem(buttons, part -> MISSING));
+            }));
+            context.clickScreenButton(next);
+        }
+        context.setScreen(() -> null);
     }
 
     /**
@@ -118,7 +215,7 @@ public class HangarClientTest implements FabricClientGameTest {
                 BlockPos.ZERO,
                 HangarTerminal.TYPE.id(),
                 Optional.<TerminalFeature>of(
-                        new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD)),
+                        new HangarView(HangarView.MoleState.NONE, 0, 0, HangarView.PaintOffer.NO_POD, List.of())),
                 List.of(),
                 PodChoice.NONE);
         context.setScreen(() -> new HangarScreen(none));

@@ -201,6 +201,7 @@ deepcharter.hangar.refusal.*
 deepcharter.hangar.refusal.insufficient_funds  2,500
 deepcharter.hangar.refusal.missing_catalyst  1 | @item.deepcharter.einsteinium
 deepcharter.hangar.refusal.missing_money_and_catalyst  2,500 | 1 | @item.deepcharter.einsteinium
+deepcharter.hangar.refusal.crewmate_held  WWWWWWWWWWWWWWWW
 deepcharter.hangar.refusal.mole_writing_off  20
 deepcharter.hangar.refusal.move_needs_two+deepcharter.hangar.refusal.move_aboard+deepcharter.hangar.refusal.move_wrecked  1 | 24 | 2 | 2
 deepcharter.hangar.refusal.move_nothing  PROSPECTOR-0042 | MOLE-0042
@@ -215,6 +216,8 @@ deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_over_bay  2
 deepcharter.hangar.refusal.serial_held  PROSPECTOR-0042
 deepcharter.hangar.assembled  MOLE | MOLE-0042
+# A player name is at most 16 characters; W is the widest letter.
+deepcharter.hangar.assembled_for  MOLE-0042 | WWWWWWWWWWWWWWWW
 deepcharter.hangar.moved+deepcharter.hangar.moved.back+deepcharter.hangar.moved.capped  15 parts | PROSPECTOR-0042 | 15 | 30
 deepcharter.hangar.restored  100
 deepcharter.hangar.restored_with  2,500 | 1 | @item.deepcharter.einsteinium
