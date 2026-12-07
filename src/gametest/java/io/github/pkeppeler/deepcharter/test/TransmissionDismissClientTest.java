@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.StoppedSounds;
@@ -29,7 +30,6 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -39,7 +39,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -79,15 +78,10 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        List<SoundInstance> arrivals = new CopyOnWriteArrayList<>();
         Identifier incoming = DeepSound.TRANSMISSION_INCOMING.event().location();
-        SoundEventListener listener = (sound, set, range) -> {
-            if (sound.getIdentifier().equals(incoming)) {
-                arrivals.add(sound);
-            }
-        };
-        context.runOnClient(client -> client.getSoundManager().addListener(listener));
-        try (var _ = QuietTransmissions.shown();
+        try (HeardSounds arrivals = HeardSounds.listen(
+                        context, sound -> sound.getIdentifier().equals(incoming));
+                var _ = QuietTransmissions.shown();
                 TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
@@ -108,13 +102,11 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
             aPressClearsADirectivePopup(context);
             aJoinersPanelCountsWhatCameBeforeAndLongBindingsStayInside(context);
             theHandbooksCommsSheetNamesTheKey(context);
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(listener));
         }
     }
 
     private static void aPressDropsTheTransmissionTypingAndItsSound(
-            ClientGameTestContext context, List<SoundInstance> arrivals, StoppedSounds stops) {
+            ClientGameTestContext context, HeardSounds arrivals, StoppedSounds stops) {
         // The founding's welcome plays first, with the two fired behind it.
         ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
         Identifier dismissed = context.computeOnClient(
@@ -122,8 +114,9 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
         require(
                 !context.computeOnClient(client -> TransmissionOverlay.typed()),
                 dismissed + " should still be typing at the press, so only the key can end it this soon");
-        require(!arrivals.isEmpty(), "the arrival sound of " + dismissed + " should have been played");
-        SoundInstance arrival = arrivals.getLast();
+        List<SoundInstance> played = arrivals.started();
+        require(!played.isEmpty(), "the arrival sound of " + dismissed + " should have been played");
+        SoundInstance arrival = played.getLast();
         require(!stops.stopped(arrival), "nothing should have stopped the arrival sound of " + dismissed + " yet");
         context.takeScreenshot("transmission-before-dismiss");
 
