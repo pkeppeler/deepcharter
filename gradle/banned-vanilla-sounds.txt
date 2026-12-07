@@ -21,7 +21,7 @@ SoundEvents.MUSIC_GAME  vanilla game music breaks the tone: the unbuilt depth mu
 SoundEvents.MUSIC_MENU  vanilla music breaks the tone: the unbuilt depth must stay without it (#1296)
 SoundEvents.MUSIC_UNDER_WATER  vanilla music breaks the tone: the unbuilt depth must stay without it (#1296)
 Musics.*  vanilla music tracks break the tone: the unbuilt depth must stay without them (#1296)
-SoundEvents.FIRE_EXTINGUISH  vanilla's steam hiss stood in for a light going out (#1937); a flare, a fuse or a lamp going out plays DeepSound.LIGHT_OUT
+SoundEvents.FIRE_EXTINGUISH  vanilla's steam hiss stood in for a light going out (#1937); a flare or a lamp going out plays DeepSound.LIGHT_OUT, a fuse that fizzles DeepSound.LIGHT_FIZZLE
 SoundEvents.AMBIENT_*  vanilla ambient loops, cave and biome moods, are not the deep's own ambience (DeepSound)
 minecraft:music.*  vanilla music breaks the tone: the unbuilt depth must stay without it (#1296); a biome or dimension type names a deepcharter music slot
 minecraft:ambient.*  vanilla ambient loops and cave moods are not the deep's own ambience; name a deepcharter ambient slot

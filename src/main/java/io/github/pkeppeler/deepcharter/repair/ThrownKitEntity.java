@@ -272,11 +272,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         Optional<String> refused = PodCharge.whyNot(level, blast, stuck);
         ServerPlayer dropper = getOwner() instanceof ServerPlayer player ? player : null;
         if (refused.isPresent()) {
-            level.playSound(null, getX(), getY(), getZ(), DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.4f, 1f);
+            level.playSound(null, getX(), getY(), getZ(), DeepSound.LIGHT_FIZZLE.event(), SoundSource.BLOCKS, 0.4f, 1f);
             level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 6, 0.1, 0.1, 0.1, 0.01);
             if (dropper != null) {
                 // The fizzle is played to the dropper too, who may hover out of earshot of the floor.
-                level.playSound(null, dropper, DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.6f, 1f);
+                level.playSound(null, dropper, DeepSound.LIGHT_FIZZLE.event(), SoundSource.BLOCKS, 0.6f, 1f);
                 // action-bar: message.deepcharter.repair.charge_no_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_no_company_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_opens_lava_dropped

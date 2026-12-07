@@ -58,6 +58,7 @@ public class SoundEventsTest {
             "continuity.needle",
             "continuity.lamp_out",
             "light.out",
+            "light.fizzle",
             "creature.tally_click",
             "creature.tally_clamp",
             "creature.tally_break",
@@ -199,7 +200,8 @@ public class SoundEventsTest {
      * fragments (#866, tools/sounds/ambience.py) and the two variants of "Au clair de la lune" (#861, {@code song.*}, made by first_sounds.py) and the Continuity Event's laugh, needle and lamp (#1337, {@code continuity.*}) are ours alone: the original game has nothing to map them to.
      * So is the chord of a machine coming online (#1267), the one terminal sound with no original.
      * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a
-     * grip. So is a light going out (#1937): the original has no flare and no lamp that burns down.
+     * grip. So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
+     * no lamp that burns down and no fuse.
      */
     private static boolean hasNoOriginal(DeepSound sound) {
         String path = sound.event().location().getPath();
@@ -214,7 +216,7 @@ public class SoundEventsTest {
                 || path.equals("creature.retained_dread")
                 || path.startsWith("continuity.")
                 || path.startsWith("find_set.")
-                || path.equals("light.out");
+                || path.startsWith("light.");
     }
 
     /**
