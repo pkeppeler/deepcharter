@@ -51,7 +51,8 @@ public final class BurstBreaks {
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(_ -> TOLD.clear());
         // One who leaves and comes back is told afresh, and the map holds only the players online.
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, _) -> TOLD.remove(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, _) -> TOLD.remove(handler.getPlayer().getUUID()));
         SporeClouds.RELEASED.register((level, centre) -> {
             if (!apply(level, centre, DrifterTuning.DEFAULT.cloud().radius(), ShellTuning.DEFAULT.burstBreaks())
                     .isEmpty()) {
