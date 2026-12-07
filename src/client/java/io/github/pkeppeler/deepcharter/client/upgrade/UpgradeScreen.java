@@ -354,6 +354,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         for (Component wording : wordings) {
             withAmount.add(wording.copy().append(Component.translatable(extra, amount)));
         }
+        // A row for sale drops BUY before it drops the figure: a four-digit price with its separator (#1717) leaves a
+        // tug's tank row too narrow for "BUY TIER 3  $1,125  HOLDS 15.4 L" on the 320-wide GUI.
+        if (shown.state() == TrackOffer.Row.State.FOR_SALE) {
+            withAmount.add(Component.translatable("screen.deepcharter.upgrade.buy_short", tier, Money.format(price))
+                    .append(Component.translatable(extra, amount)));
+        }
         Optional<Component> roomy = withAmount.stream()
                 .filter(wording -> CrtText.width(font, wording.getString()) <= tierWidth - LABEL_ROOM)
                 .findFirst();

@@ -106,8 +106,14 @@ public class TugUpgradeClientTest implements FabricClientGameTest {
                     .getString()
                     .replace("$", "")
                     .strip();
+            // A row too narrow for BUY with its figure drops the BUY (#1717).
+            String buyShort = Component.translatable("screen.deepcharter.upgrade.buy_short", tier, "")
+                    .getString()
+                    .replace("$", "")
+                    .strip();
             Optional<Button> row = buttons.stream()
-                    .filter(button -> button.getMessage().getString().startsWith(buy))
+                    .filter(button -> button.getMessage().getString().startsWith(buy)
+                            || button.getMessage().getString().startsWith(buyShort + "  $"))
                     .findFirst();
             if (row.isEmpty()) {
                 return Optional.of("no row sells a tier " + tier + " tank to a tug");
