@@ -159,7 +159,8 @@ public class CrateCaveSealTest {
             expect(
                     helper,
                     now < FLOW_TICKS,
-                    "the lava behind the cave's wall did not flow into %s, broken %d ticks ago (vanilla: %d); it holds %s",
+                    "the lava behind the cave's wall did not flow into %s, broken %d ticks ago (vanilla: %d); it holds"
+                            + " %s",
                     opened,
                     now,
                     LAVA_DELAY,
@@ -277,7 +278,10 @@ public class CrateCaveSealTest {
         return Optional.empty();
     }
 
-    /** The air cells joined to {@code start}, stopping a little past a crate cave's size; each is added to {@code seen}. */
+    /**
+     * The air cells joined to {@code start}, stopping a little past a crate cave's size; each is added to
+     * {@code seen}.
+     */
     private static Set<BlockPos> pocket(ServerLevel level, BlockPos start, Set<BlockPos> seen) {
         Set<BlockPos> air = new HashSet<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
