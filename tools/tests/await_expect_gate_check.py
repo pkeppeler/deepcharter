@@ -27,7 +27,7 @@ public class FixtureScenario extends EvidenceScenario {
 CLEAN = {
     "GuardedTest.java": """
 public class GuardedTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
@@ -43,7 +43,7 @@ public class GuardedTest {
 """,
     "BranchTest.java": """
 public class BranchTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
@@ -58,7 +58,7 @@ public class BranchTest {
 """,
     "MarkedTest.java": """
 public class MarkedTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         FarChunks.Deadline deadline = FarChunks.deadline();
         deadline.await(helper, level, true, () -> "no light");
@@ -71,7 +71,7 @@ public class MarkedTest {
 """,
     "NotADeadlineTest.java": """
 public class NotADeadlineTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         latch.await(1, TimeUnit.SECONDS);
         expect(helper, lit(level), "lit");
@@ -83,7 +83,7 @@ public class NotADeadlineTest {
 """,
     "SeparatedTest.java": """
 public class SeparatedTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         FarChunks.Deadline deadline = FarChunks.deadline();
         deadline.await(helper, level, true, () -> "no light");
@@ -117,7 +117,7 @@ VIOLATIONS = {
 def violating(statements: str) -> str:
     return f"""
 public class AwaitsTest {{
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {{
         FarChunks.Deadline deadline = FarChunks.deadline();
         FarChunks.Deadline[] lit = {{null}};

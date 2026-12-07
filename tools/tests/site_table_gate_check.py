@@ -30,7 +30,7 @@ final class TestSiteTable {
 def server_test(name: str, body: str) -> str:
     return f"""
 public class {name} {{
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void passes(GameTestHelper helper) {{
 {body}
     }}

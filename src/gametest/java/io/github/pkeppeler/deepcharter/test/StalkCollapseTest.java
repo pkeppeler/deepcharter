@@ -946,14 +946,14 @@ public class StalkCollapseTest {
         return false;
     }
 
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TEST_MAX_TICKS)
     public void breakingTheKinkOfABraidTrunkLeavesNothingFloating(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(helper, BRAID_SEED, kinkOf(1), false);
     }
 
     /** A shelf breaks off its trunk's side: its outer half, no longer joined to anything, falls, and the strand hanging from a cap with it. */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TEST_MAX_TICKS)
     public void breakingAShelfBringsDownWhatOnlyHungFromIt(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(
