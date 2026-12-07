@@ -45,7 +45,8 @@ import org.jspecify.annotations.Nullable;
  * turn, and for a charter on each handbook step with nothing held, with every earlier step's recipes added, as known
  * recipes are never forgotten. In each such state, every ingredient of every known recipe that a recipe of its own
  * makes is either known in that state too, or the catalogue is sent a line naming an item to carry that teaches its
- * recipe (#1955). A line that says only to carry the item itself is a dead end.
+ * recipe (#1955). A line that says only to carry the item itself is a dead end, and so is a line none of whose
+ * named items teaches a recipe that makes the ingredient when carried, as its carrying probe measures (#2073).
  */
 public class RecipeIngredientUnlockTest {
     /** Probes joined at once: few enough that the joins stay cheap, enough that the walk takes a few polls. */
@@ -80,9 +81,10 @@ public class RecipeIngredientUnlockTest {
             expect(
                     helper,
                     deadEnds.isEmpty(),
-                    "%s ingredient(s) of a knowable recipe can have an unknown recipe and no unlock line to follow;"
-                            + " give each an unlock line, or make its recipe known whenever the outer one is (a case that needs a"
-                            + " design call gets a tested exemption here, with its issue):%n%s",
+                    "%s ingredient(s) of a knowable recipe can have an unknown recipe and no unlock line that teaches"
+                            + " it; give each a line naming an item whose carry teaches it, or make its recipe known"
+                            + " whenever the outer one is (a case that needs a design call gets a tested exemption here,"
+                            + " with its issue):%n%s",
                     deadEnds.size(),
                     String.join("\n", deadEnds));
 
@@ -98,6 +100,28 @@ public class RecipeIngredientUnlockTest {
                             + " recipe is now known whenever the tow cable's is, point this check at another"
                             + " ingredient; otherwise the gate no longer bites. Got:%n%s",
                     String.join("\n", mutated));
+
+            // The gate checks the line it trusts: a lead line naming an item whose carry teaches no lead recipe is
+            // a dead end, named with that item (#2073).
+            Map<String, Set<Identifier>> carried = Recipes.carried(states);
+            Item noTeacher = BuiltInRegistries.ITEM.stream()
+                    .filter(item -> item != Items.LEAD && ObtainableItems.isObtainable(new ItemStack(item)))
+                    .filter(item -> !recipes.teaches(carried, item, Items.LEAD))
+                    .min(Comparator.comparing(item -> id(item).toString()))
+                    .orElseThrow();
+            Map<Item, List<Item>> falseLead = new HashMap<>(unlockers);
+            falseLead.put(Items.LEAD, List.of(noTeacher));
+            List<String> untrue = recipes.deadEnds(states, falseLead);
+            expect(
+                    helper,
+                    untrue.stream()
+                            .anyMatch(line -> line.startsWith("deepcharter:tow_cable asks for minecraft:lead,")
+                                    && line.contains("the catalogue names [" + id(noTeacher) + "]")),
+                    "with the lead's unlock line naming only %s, whose carry teaches no lead recipe, the gate should"
+                            + " name the tow cable, the lead and %s. Got:%n%s",
+                    id(noTeacher),
+                    id(noTeacher),
+                    String.join("\n", untrue));
             helper.succeed();
         });
     }
@@ -247,14 +271,16 @@ public class RecipeIngredientUnlockTest {
          */
         List<String> deadEnds(List<State> states, Map<Item, List<Item>> unlockers) {
             Map<String, String> lines = new TreeMap<>();
+            Map<String, Set<Identifier>> carried = carried(states);
             for (State state : states) {
                 for (Identifier recipe : state.known()) {
                     for (Set<Item> slot : slots.getOrDefault(recipe, List.of())) {
                         for (Item item : slot) {
                             Set<Identifier> makers = producing.getOrDefault(item, Set.of());
+                            List<Item> named = unlockers.getOrDefault(item, List.of());
                             if (makers.isEmpty()
                                     || makers.stream().anyMatch(state.known()::contains)
-                                    || !unlockers.getOrDefault(item, List.of()).isEmpty()) {
+                                    || named.stream().anyMatch(each -> teaches(carried, each, item))) {
                                 continue;
                             }
                             lines.computeIfAbsent(
@@ -269,12 +295,38 @@ public class RecipeIngredientUnlockTest {
             return List.copyOf(lines.values());
         }
 
-        /** What the catalogue says of an unknown recipe, given the unlockers the client is sent for its item. */
+        /** What each carrying probe knows, by its label. */
+        static Map<String, Set<Identifier>> carried(List<State> states) {
+            Map<String, Set<Identifier>> carried = new HashMap<>();
+            states.stream()
+                    .filter(state -> state.label().startsWith(CARRYING))
+                    .forEach(state -> carried.put(state.label(), state.known()));
+            return carried;
+        }
+
+        /**
+         * Whether carrying only {@code item} teaches a recipe that makes {@code made}, as its probe measured. An item
+         * with no probe is not obtainable and teaches nothing.
+         */
+        boolean teaches(Map<String, Set<Identifier>> carried, Item item, Item made) {
+            Set<Identifier> known = carried.getOrDefault(CARRYING + id(item), Set.of());
+            return producing.getOrDefault(made, Set.of()).stream().anyMatch(known::contains);
+        }
+
+        /**
+         * What the catalogue says of an unknown recipe, given the unlockers the client is sent for its item; a line
+         * reaching here names nothing whose carry teaches the recipe.
+         */
         private static String line(@Nullable List<Item> unlockers) {
             if (unlockers == null) {
                 return "the catalogue shows no unlock line";
             }
-            return unlockers.isEmpty() ? "the catalogue says only to carry one" : "the catalogue names " + unlockers;
+            if (unlockers.isEmpty()) {
+                return "the catalogue says only to carry one";
+            }
+            return "the catalogue names "
+                    + unlockers.stream().map(each -> id(each).toString()).toList()
+                    + ", and carrying none of them teaches it";
         }
 
         /** The states that know one of {@code makers}, the first few by name. */
