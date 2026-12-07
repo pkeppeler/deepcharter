@@ -676,6 +676,7 @@ public class SpecSheetsTest {
                                 PodStrongbox.readable(pod).orElseThrow().slots().size()));
                     // The listener fitted earlier in this loop stays: the sensor's figure is how far it hears.
                     case FOSSIL_SENSOR -> List.of(Integer.toString(PodListening.range(pod)));
+                    case RETURN_GAUGE -> List.of();
                 };
                 SpecSheet.Rating row = sheet.ratings().get(hasStock ? tier : tier - 1);
                 expect(

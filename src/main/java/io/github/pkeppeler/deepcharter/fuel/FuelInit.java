@@ -13,5 +13,6 @@ public final class FuelInit {
         CoolantPump.init();
         ReserveTank.init();
         EngineSoot.init();
+        ReturnGauge.init();
     }
 }
