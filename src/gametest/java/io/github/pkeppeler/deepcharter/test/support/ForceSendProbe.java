@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -67,6 +68,7 @@ public final class ForceSendProbe {
 
     private static final Map<UUID, Deque<Move>> MOVES = new ConcurrentHashMap<>();
     private static final ConcurrentLinkedQueue<Shot> SHOTS = new ConcurrentLinkedQueue<>();
+    private static final AtomicInteger DISAGREEMENTS = new AtomicInteger();
     private static volatile boolean watching;
 
     private ForceSendProbe() {}
@@ -78,6 +80,15 @@ public final class ForceSendProbe {
             MOVES.clear();
             SHOTS.clear();
         }
+    }
+
+    /**
+     * The on-foot move packets since the JVM started, while watching, that met vanilla's force-send condition (on-ground
+     * over a server move with no collision below), cooldown or not: how often the client and server disagree, where the
+     * log line shows at most one in 200 ticks.
+     */
+    public static int disagreements() {
+        return DISAGREEMENTS.get();
     }
 
     /** The next force-send recorded, or null when there is none. */
@@ -96,6 +107,9 @@ public final class ForceSendProbe {
                 onGround,
                 player.verticalCollisionBelow,
                 player.getDeltaMovement().y);
+        if (onGround && !move.collidedBelow()) {
+            DISAGREEMENTS.incrementAndGet();
+        }
         Deque<Move> moves = MOVES.computeIfAbsent(player.getUUID(), id -> new ArrayDeque<>());
         synchronized (moves) {
             moves.addLast(move);
