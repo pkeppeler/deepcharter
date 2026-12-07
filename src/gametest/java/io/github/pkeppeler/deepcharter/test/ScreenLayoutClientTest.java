@@ -1024,7 +1024,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                     99999,
                     IncidentReportPayload.Kind.values()[i % IncidentReportPayload.Kind.values().length]));
         }
-        return new IncidentReportPayload(1, 99999, lines, 99, List.of(VisitCause.DARK));
+        return new IncidentReportPayload(1, 99999, lines, 99, List.of(VisitCause.values()));
     }
 
     /** The screens nothing registers: the handbook, opened from a key, the UI kit's demo, and the Continuity Event's, opened at a death. */
