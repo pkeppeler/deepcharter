@@ -90,8 +90,7 @@ public class OpenedLavaFlowsTest {
 
     /**
      * The fill leaves no lava source facing a cell it could flow into, in layer 1, where the lava is Deep Claim's, in
-     * the bottom third. A crate cave, carved after the fill, seals its own shell (#2028), so one in the chunk is held
-     * to the same rule.
+     * the bottom third.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void theFillLeavesNoLavaFacingACaveInLayer1(GameTestHelper helper) {
