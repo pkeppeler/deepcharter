@@ -10,23 +10,21 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTether;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.ForceSendProbe;
 import io.github.pkeppeler.deepcharter.test.support.ForceSends;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TickWatch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.AtomicLong;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -72,8 +70,6 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
     private static final int SETTLE_TICKS = 40;
     /** More than vanilla's 200 ticks between two lines for one player. */
     private static final int LINE_COOLDOWN_TICKS = 220;
-    /** One server tick's budget at 20 ticks a second. */
-    private static final long TICK_BUDGET_NANOS = 50_000_000L;
     /**
      * How long the server may take to calm down. Short enough that a server that never does fails here, naming its tick
      * times, before the client-test watchdog's limit.
@@ -99,17 +95,14 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("OnFootForceSendClientTest");
 
-    private static final AtomicLong SLOWEST_TICK = new AtomicLong();
-    private static final AtomicLong LONGEST_GAP = new AtomicLong();
-    private static final AtomicLong LAST_TICK_END = new AtomicLong();
-    private static volatile boolean watching;
     /** Each force-send line, as the server and then the client saw it, while {@code ForceSendProbe} watches. */
     private static final ConcurrentLinkedQueue<Seen> FORCE_SENDS = new ConcurrentLinkedQueue<>();
 
     private static volatile int switchTick;
+    /** Whether this test reads {@code ForceSendProbe}: other classes in the JVM poll it themselves. */
+    private static volatile boolean probing;
 
     static {
-        ServerTickEvents.END_SERVER_TICK.register(OnFootForceSendClientTest::watchTick);
         ClientTickEvents.END_CLIENT_TICK.register(OnFootForceSendClientTest::probeClient);
     }
 
@@ -145,7 +138,8 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
                 try {
                     count(context, singleplayer.getServer());
                 } finally {
-                    watching = false;
+                    TickWatch.stop();
+                    probing = false;
                     ForceSendProbe.watch(false);
                     FORCE_SENDS.clear();
                 }
@@ -177,21 +171,22 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
                         && client.level.getBlockState(top.atY(floor - 1)).is(Blocks.STONE));
         ClientWait.chunksAround(context, X, X, RENDER_DISTANCE * SectionPos.SECTION_SIZE);
         ClientWait.lightSettled(context, server, 1, X, X, ROOM_RADIUS);
-        awaitCalm(context, server);
+        TickWatch.awaitCalm(context, server, CALM_SECONDS);
         // Vanilla logs at most one line in 200 ticks per player, so a setup line's cooldown would hide a measured line.
         int setup = 0;
         while (ForceSends.total() - start > setup) {
             setup = ForceSends.total() - start;
             context.waitTicks(LINE_COOLDOWN_TICKS); // tick-wait: a setup line's cooldown would hide a measured line
-            awaitCalm(context, server);
+            TickWatch.awaitCalm(context, server, CALM_SECONDS);
         }
         switchTick = server.computeOnServer(s -> {
             player(s).setGameMode(GameType.SURVIVAL);
             return s.getTickCount();
         });
         int before = ForceSends.total();
-        startWatching();
+        TickWatch.start();
         ForceSendProbe.watch(true);
+        probing = true;
         LOGGER.info("Counting force-send lines from here; {} in the setup", setup);
         Steps steps = new Steps(before);
         ClientWait.until(
@@ -365,39 +360,6 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Waits until every tick in the server's record of its last 100 (5 s) took under {@link #TICK_BUDGET_NANOS}: lag
-     * alone can make the line (#1343), and this test is about our blocks.
-     */
-    private static void awaitCalm(ClientGameTestContext context, TestServerContext server) {
-        FarChunks.Deadline deadline = FarChunks.deadline(CALM_SECONDS);
-        while (!server.computeOnServer(s -> slowTicksMillis(s).isEmpty())) {
-            if (deadline.expired()) {
-                throw new AssertionError("The server never settled in " + CALM_SECONDS
-                        + " s: ticks over 50 ms in its last 100, in ms: "
-                        + server.computeOnServer(OnFootForceSendClientTest::slowTicksMillis));
-            }
-            context.waitTicks(1); // tick-wait: one tick between polls of a wall-clock wait
-        }
-    }
-
-    private static List<Long> slowTicksMillis(MinecraftServer server) {
-        List<Long> slow = new ArrayList<>();
-        for (long nanos : server.getTickTimesNanos()) {
-            if (nanos >= TICK_BUDGET_NANOS) {
-                slow.add(nanos / 1_000_000L);
-            }
-        }
-        return slow;
-    }
-
-    private static void startWatching() {
-        LAST_TICK_END.set(0);
-        SLOWEST_TICK.set(0);
-        LONGEST_GAP.set(0);
-        watching = true;
-    }
-
-    /**
      * A force-send line as the probe saw it.
      *
      * @param serverSupported the server's own blocks hold up the box the packet lands the player in: vanilla's
@@ -412,6 +374,9 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
 
     /** Adds the client's blocks, read this tick, to each force-send the server recorded. */
     private static void probeClient(Minecraft client) {
+        if (!probing) {
+            return;
+        }
         ForceSendProbe.Shot shot;
         while ((shot = ForceSendProbe.poll()) != null) {
             List<String> clientBlocks = new ArrayList<>();
@@ -431,20 +396,6 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
             LOGGER.info("{}", seen);
             FORCE_SENDS.add(seen);
         }
-    }
-
-    /** Records each server tick's time and the wall-clock gap since the last one, while {@link #watching}. */
-    private static void watchTick(MinecraftServer server) {
-        if (!watching) {
-            return;
-        }
-        long now = System.nanoTime();
-        long last = LAST_TICK_END.getAndSet(now);
-        if (last != 0) {
-            LONGEST_GAP.accumulateAndGet(now - last, Math::max);
-        }
-        // Vanilla writes this tick's time at the end of tickServer, before Fabric's end-of-tick event.
-        SLOWEST_TICK.accumulateAndGet(server.getTickTimesNanos()[server.getTickCount() % 100], Math::max);
     }
 
     /**
@@ -467,11 +418,9 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
                     .append(name)
                     .append(' ')
                     .append(now - mark)
-                    .append(" (tick ")
-                    .append(SLOWEST_TICK.getAndSet(0) / 1_000_000L)
-                    .append(" ms, gap ")
-                    .append(LONGEST_GAP.getAndSet(0) / 1_000_000L)
-                    .append(" ms)");
+                    .append(" (")
+                    .append(TickWatch.step())
+                    .append(')');
             mark = now;
             List<Seen> seen = List.copyOf(FORCE_SENDS);
             for (Seen line : seen.subList(seenMark, seen.size())) {

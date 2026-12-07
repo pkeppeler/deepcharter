@@ -83,9 +83,9 @@ public final class ForceSendProbe {
     }
 
     /**
-     * The on-foot move packets since the JVM started, while watching, that met vanilla's force-send condition (on-ground
-     * over a server move with no collision below), cooldown or not: how often the client and server disagree, where the
-     * log line shows at most one in 200 ticks.
+     * The on-foot move packets since the JVM started, while watching, that met vanilla's force-send condition
+     * (on-ground over a server move with no collision below), cooldown or not: how often the client and server
+     * disagree, where the log line shows at most one in 200 ticks.
      */
     public static int disagreements() {
         return DISAGREEMENTS.get();

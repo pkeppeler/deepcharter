@@ -28,7 +28,7 @@ permissions:
 
 env:
   # The shards of a full run; a PR-tier run takes as many as its classes need (the changes job).
-  CLIENT_SHARDS: 41
+  CLIENT_SHARDS: 42
 
 jobs:
   changes:
