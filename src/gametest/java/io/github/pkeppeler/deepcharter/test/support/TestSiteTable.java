@@ -105,7 +105,7 @@ final class TestSiteTable {
         claim("DimensionCrossingTest", 0, 31998, 32002, 31998, 32002);
         claim("DimensionCrossingTest", 0, 32192, 32207, 32192, 32207);
 
-        // SettlingRooms slots 50 to 54, in layer 3: the four chunks of each zone, which the test forces.
+        // SettlingRooms slots 50 to 54 in layer 3: the four chunks of each zone, which it forces.
         row("DrifterOutpostTest", 3, 12784, 12815, 64, 5, 9584, 9615);
 
         claim("DrifterSpawnTest", 1, 25007, 25057, 25008, 25024);
@@ -361,13 +361,12 @@ final class TestSiteTable {
         claim("OutpostLeakTest", 1, 6947, 6965, 9491, 9509);
         claim("OutpostLeakTest", UNBUILT, 6575, 6585, 7395, 7405);
 
-        claim("OutpostRiskLineTest", 1, 6755, 6773, 9491, 9509);
-        claim("OutpostRiskLineTest", 1, 6883, 6901, 9491, 9509);
-        // SettlingRooms slots 40 to 43 in layer 3, and 44 in layer 1: the four chunks of each zone, which the test
-        // forces.
+        // SettlingRooms slots 40 to 43 in layer 3 and 44 in layer 1: the four chunks of each zone, which it forces.
         row("OutpostNoiseTest", 3, 12144, 12175, 64, 4, 9584, 9615);
         claim("OutpostNoiseTest", 1, 12400, 12431, 9584, 9615);
 
+        claim("OutpostRiskLineTest", 1, 6755, 6773, 9491, 9509);
+        claim("OutpostRiskLineTest", 1, 6883, 6901, 9491, 9509);
         claim("OutpostRiskLineTest", UNBUILT, 6823, 6833, 7395, 7405);
 
         claim("OutpostSettlingReloadTest", 1, 10353, 10383, 9585, 9615);
