@@ -88,6 +88,12 @@ CLEAN = {
         body="helper.succeed();",
         extra=f"    private static void poll(GameTestHelper helper) {{\n        {WAIT}\n    }}\n",
     ),
+    "NestedHelperTest.java": server_class(
+        "NestedHelperTest",
+        "@GameTest(maxTicks = 20)",
+        body="poll(helper);",
+        extra=f"    private static void poll(GameTestHelper helper) {{\n        helper.succeed();\n    }}\n\n    static final class Inner {{\n        static void poll(GameTestHelper helper) {{\n            {WAIT}\n        }}\n    }}\n",
+    ),
     "OtherReceiverTest.java": server_class(
         "OtherReceiverTest",
         "@GameTest(maxTicks = 20)",
@@ -118,6 +124,38 @@ VIOLATIONS = {
         "    private static void step(GameTestHelper helper) {\n        poll(helper);\n    }\n" + HELPER,
         "in poll",
     ),
+    "a deadline whose arguments hold a bracket": (
+        "@GameTest(maxTicks = 100)",
+        'FarChunks.deadline(Math.max(1, 2)).await(helper, helper.getLevel(), false, () -> "never");',
+        "",
+        "0 budgets + 100 ticks",
+    ),
+    "a deadline held in a var": (
+        "@GameTest(maxTicks = 100)",
+        'var held = FarChunks.deadline();\n        held.await(helper, helper.getLevel(), false, () -> "never");',
+        "",
+        "0 budgets + 100 ticks",
+    ),
+    "a statically imported waiter": (
+        "@GameTest(maxTicks = 100)", "awaitEntityTicking(helper, helper.getLevel(), BlockPos.ZERO, helper::succeed);", "", "0 budgets + 100 ticks"),
+    "a waiter under a wildcard static import": (
+        "@GameTest(maxTicks = 100)", "whenBlocksLoaded(helper, chunks, helper::succeed);", "", "0 budgets + 100 ticks"),
+    "a statically imported deadline": (
+        "@GameTest(maxTicks = 100)", 'deadline(30).await(helper, helper.getLevel(), false, () -> "never");', "", "0 budgets + 100 ticks"),
+    "an annotation with braces after @GameTest": (
+        '@GameTest(maxTicks = 100)\n    @SuppressWarnings({"unused", "rawtypes"})', WAIT, "", "0 budgets + 100 ticks"),
+    "an await in a lambda": (
+        "@GameTest(maxTicks = 100)",
+        'TestTicks.each(helper, () -> deadline.await(helper, helper.getLevel(), false, () -> "never"));',
+        "",
+        "0 budgets + 100 ticks",
+    ),
+    "a helper of the class beside a nested class's": (
+        "@GameTest(maxTicks = 100)",
+        "poll(helper);",
+        HELPER + "\n    static final class Inner {\n        static void poll(GameTestHelper helper) {\n            helper.succeed();\n        }\n    }\n",
+        "in poll",
+    ),
     "a method call": ("@GameTest(maxTicks = ticks())", WAIT, "", "(ticks()) cannot be read"),
     "a constant of an unscanned class": ("@GameTest(maxTicks = Elsewhere.TICKS)", WAIT, "", "(Elsewhere.TICKS) cannot be read"),
     "constants that name each other": (
@@ -127,13 +165,34 @@ VIOLATIONS = {
 }
 
 
+# Labels whose class needs a header: the static imports a case reads.
+HEADERS = {
+    "a statically imported waiter": "import static io.github.pkeppeler.deepcharter.test.support.FarChunks.awaitEntityTicking;",
+    "a waiter under a wildcard static import": "import static io.github.pkeppeler.deepcharter.test.support.FarChunks.*;",
+    "a statically imported deadline": "import static io.github.pkeppeler.deepcharter.test.support.FarChunks.deadline;",
+}
+# An @GameTest the scan cannot tie to a method: it fails, naming the line, rather than skipping the test.
+UNTIED = f"""
+public class LightsTest {{
+    @GameTest(maxTicks = 100)
+    int stray;
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void waits(GameTestHelper helper) {{
+        {WAIT}
+    }}
+}}
+"""
+
+
 def fixture(extra: dict[str, str]) -> dict[str, str]:
     return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": CLIENT_SCENARIO, **CLEAN, **extra}
 
 
 CASES = {
     "clean": Case(fixture({}), None),
-    **{label: Case(fixture({"LightsTest.java": server_class("LightsTest", annotation, body, extra)}), None) for label, (annotation, body, extra, _) in VIOLATIONS.items()},
+    **{label: Case(fixture({"LightsTest.java": server_class("LightsTest", annotation, body, extra, HEADERS.get(label, ""))}), None) for label, (annotation, body, extra, _) in VIOLATIONS.items()},
+    "an annotation with no method": Case(fixture({"LightsTest.java": UNTIED}), None),
 }
 
 
@@ -162,3 +221,9 @@ class AwaitBudgetGateTest(unittest.TestCase):
         message = outcome("a short literal").message
         self.assertIn("set maxTicks = FarChunks.AWAIT_BUDGET_TICKS + <the ticks of the test's own work>", message)
         self.assertIn("loops by a tick count", message)
+
+    def test_an_annotation_it_cannot_tie_to_a_method_fails_naming_the_line(self):
+        result = outcome("an annotation with no method")
+        self.assertFalse(result.ok, "the gate should fail an @GameTest it cannot tie to a method")
+        self.assertIn("LightsTest:3 has an @GameTest the await-budget gate cannot tie to a method", result.message)
+        self.assertNotIn("LightsTest.waits (line", result.message)
