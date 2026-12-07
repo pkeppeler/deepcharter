@@ -30,6 +30,7 @@ bases() {
   if [[ $uri == mirror+file:* ]]; then
     list=${uri#mirror+file:}
     list=${list%%/pool/*}
+    [[ -r $list ]] || { echo "gl-fetch: cannot read the mirror list $list" >&2; return 1; }
     while read -r line _; do
       [[ -z $line || $line == \#* ]] && continue
       echo "${line%/}/"
@@ -46,8 +47,16 @@ hash_of() { sha256sum <"$1" | cut -d' ' -f1; }
 # fetch <uri> <file> <size> <SHA256:hex>
 fetch() {
   local uri=$1 file=$2 size=$3 want=${4#SHA256:} part=$dir/$2 rel=pool/${1#*/pool/} hosts attempt base have rc
+  # The name becomes a path under $dir and, as root, under $archives: a plain archive name (name_version_arch.deb, an
+  # epoch as %3a) has no slash and no leading dot, so it cannot leave either.
+  if [[ ! $file =~ ^[A-Za-z0-9][A-Za-z0-9.+_%~-]*\.deb$ ]]; then
+    echo "gl-fetch: refusing the file name '$file' from the index" >&2
+    return 1
+  fi
+  [[ $size =~ ^[0-9]+$ ]] || { echo "gl-fetch: $file has no size in the index ($size)" >&2; return 1; }
   [[ $4 == SHA256:* ]] || { echo "gl-fetch: $file has no SHA256 in the index ($4)" >&2; return 1; }
   mapfile -t hosts < <(bases "$uri" | awk '!seen[$0]++')
+  ((${#hosts[@]} > 0)) || { echo "gl-fetch: no host to fetch $file from ($uri)" >&2; return 1; }
   for ((attempt = 0; attempt < attempts; attempt++)); do
     base=${hosts[attempt % ${#hosts[@]}]}
     have=$(stat -c %s "$part" 2>/dev/null || echo 0)

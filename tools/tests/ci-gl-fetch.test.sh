@@ -9,7 +9,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin" "$work/srv/pool/main/m/mesa" "$work/archives"
+mkdir -p "$work/bin" "$work/srv/pool/main/m/mesa"
 
 cat >"$work/bin/sudo" <<'EOF'
 #!/usr/bin/env bash
@@ -57,46 +57,70 @@ check() { # check <description> <condition...>
   if "$@"; then echo "ok   $desc"; else echo "FAIL $desc"; fail=1; fi
 }
 
-# run <mirror hosts, one per line> <uri prefix> <hash>: prints the fetcher's status; its output is in $work/out.
+# run <mirror hosts, one per line> <uri prefix> <hash field> [file name]: prints the fetcher's status; its output is in
+# $work/out. The stub apt-get prints one --print-uris line built from these, standing in for apt's local index.
 run() {
   printf '%s\n' "$1" | sed 's|.*|http://&/ubuntu/\tpriority:1|' >"$work/mirrors.txt"
-  echo "'$2/pool/main/m/mesa/mesa-libgallium_1_amd64.deb' mesa-libgallium_1_amd64.deb $size SHA256:$3" >"$work/uris"
-  rm -rf "$work/fetch" "$work/archives/"* "$work/log"
+  echo "'$2/pool/main/m/mesa/mesa-libgallium_1_amd64.deb' ${4:-mesa-libgallium_1_amd64.deb} $size $3" >"$work/uris"
+  rm -rf "$work/a" "$work/log" "$work/escaped.deb"
+  mkdir -p "$work/a/archives"
   : >"$work/log"
   local status=0
-  PATH="$work/bin:$PATH" STUB_URIS=$work/uris STUB_SRV=$work/srv STUB_LOG=$work/log GL_FETCH_DIR=$work/fetch \
-    GL_FETCH_ARCHIVES=$work/archives GL_FETCH_ATTEMPTS=4 bash "$root/tools/ci-gl-fetch.sh" pkg >"$work/out" 2>&1 \
+  PATH="$work/bin:$PATH" STUB_URIS=$work/uris STUB_SRV=$work/srv STUB_LOG=$work/log GL_FETCH_DIR=$work/a/fetch \
+    GL_FETCH_ARCHIVES=$work/a/archives GL_FETCH_ATTEMPTS=4 bash "$root/tools/ci-gl-fetch.sh" pkg >"$work/out" 2>&1 \
     || status=$?
   echo "$status"
 }
 # shellcheck disable=SC2329 # check calls it
-staged() { cmp -s "$deb" "$work/archives/mesa-libgallium_1_amd64.deb"; }
+staged() { cmp -s "$deb" "$work/a/archives/mesa-libgallium_1_amd64.deb"; }
 # shellcheck disable=SC2329 # check calls it
 hosts() { [[ $(paste -sd' ' "$work/log") == "$1" ]]; }
 
-status=$(run $'slow\nfast' "mirror+file:$work/mirrors.txt" "$hash")
+status=$(run $'slow\nfast' "mirror+file:$work/mirrors.txt" "SHA256:$hash")
 check "a trickle moves to the next mirror and the file is staged" [ "$status" = 0 ]
 check "the staged file is the served one" staged
 check "the next mirror resumed after the slow one" hosts "slow fast"
 check "the stopped attempt logs where it stopped and curl's exit" grep -q "from http://slow/ubuntu/ stopped at $((size / 2)) of $size bytes (curl exit 28)" "$work/out"
 
-status=$(run $'gone\nslow\nfast' "mirror+file:$work/mirrors.txt" "$hash")
+status=$(run $'gone\nslow\nfast' "mirror+file:$work/mirrors.txt" "SHA256:$hash")
 check "a 404 and a trickle still end on the good mirror" [ "$status" = 0 ]
 check "the hosts were tried in the list's order" hosts "gone slow fast"
 
-status=$(run $'bad' "mirror+file:$work/mirrors.txt" "$hash")
+status=$(run $'bad' "mirror+file:$work/mirrors.txt" "SHA256:$hash")
 check "a wrong file is dropped and fetched again from archive.ubuntu.com" [ "$status" = 0 ]
 check "the staged file is the right one, not the wrong one" staged
 check "archive.ubuntu.com is tried after the list" hosts "bad archive.ubuntu.com"
 
-status=$(run fast "http://own.example/debian" "$hash")
+status=$(run fast "http://own.example/debian" "SHA256:$hash")
 check "a plain URI is fetched from its own host" [ "$status" = 0 ]
 check "only its own host, no Ubuntu fallback outside Ubuntu" hosts "own.example"
 
-status=$(run fast "mirror+file:$work/mirrors.txt" "0000")
+status=$(run fast "mirror+file:$work/mirrors.txt" "SHA256:0000")
 check "a file that never matches the index fails the run" [ "$status" != 0 ]
-check "and is never staged" [ ! -e "$work/archives/mesa-libgallium_1_amd64.deb" ]
+check "and is never staged" [ ! -e "$work/a/archives/mesa-libgallium_1_amd64.deb" ]
 check "the failure names the file" grep -q "mesa-libgallium_1_amd64.deb failed after 4 attempts" "$work/out"
+
+status=$(run fast "http://gone/debian" "SHA256:$hash")
+check "a host that 404s until the attempts run out fails the run" [ "$status" != 0 ]
+check "every attempt was made" hosts "gone gone gone gone"
+
+# A name from the index that would leave the fetch dir and archives (#2086 review) is refused before any write.
+status=$(run fast "mirror+file:$work/mirrors.txt" "SHA256:$hash" "../../escaped.deb")
+check "a file name with a path is refused" [ "$status" != 0 ]
+check "nothing is written outside the fetch dir or archives" [ ! -e "$work/escaped.deb" ]
+check "nothing was downloaded" hosts ""
+check "the refusal names the file" grep -qF "refusing the file name '../../escaped.deb'" "$work/out"
+status=$(run fast "mirror+file:$work/mirrors.txt" "SHA256:$hash" ".hidden.deb")
+check "a file name with a leading dot is refused" [ "$status" != 0 ]
+
+status=$(run fast "mirror+file:$work/mirrors.txt" "MD5Sum:abc")
+check "an index line without SHA256 fails the run" [ "$status" != 0 ]
+check "and names the file" grep -q "mesa-libgallium_1_amd64.deb has no SHA256 in the index (MD5Sum:abc)" "$work/out"
+
+status=$(run fast "mirror+file:$work/missing.txt" "SHA256:$hash")
+check "an unreadable mirror list fails the run" [ "$status" != 0 ]
+check "and says so, with no division by zero" grep -q "cannot read the mirror list $work/missing.txt" "$work/out"
+check "and names the file it could not fetch" grep -q "no host to fetch mesa-libgallium_1_amd64.deb" "$work/out"
 
 usage=0
 bash "$root/tools/ci-gl-fetch.sh" >/dev/null 2>&1 || usage=$?

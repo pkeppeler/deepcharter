@@ -67,10 +67,9 @@ GL_FETCH = r"(?<![\w-])tools/ci-gl-fetch\.sh(?![\w-])"
 
 def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     """What in the client action can hold a shard past its job deadline before the run step starts it (#1866): an apt-get call
-    without its own `timeout -k` or the `$net` options, a dpkg call or the GL fetch without its own `timeout -k` (#1873, #2084), a
-    lock wait not inside
-    the apt-get timeouts, timeouts that with their kill grace and the install's latest start (`start` seconds into the job) end
-    past the deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
+    without its own `timeout -k` or the `$net` options, a dpkg call or the GL fetch without its own `timeout -k` (#1873, #2084),
+    a lock wait not inside the apt-get timeouts, timeouts that with their kill grace and the install's latest start (`start`
+    seconds into the job) end past the deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
     found = []
     code = [re.sub(r"(^|\s)#.*$", "", line) for line in action.splitlines()]
     calls = [line for line in code if re.search(f"{APT_GET}|{DPKG}|{GL_FETCH}", line)]
