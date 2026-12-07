@@ -28,12 +28,12 @@ import net.minecraft.world.level.Level;
  * The return gauge (#1275, docs/design/mechanics.md): a pod part that marks on the fuel gauge the fuel the climb home
  * takes, so the pilot can read when to turn back. Tier 1 draws the mark; tier 2 adds a chime as the tank nears it.
  *
- * <p>The mark is the fuel a climb straight up on the held rotor burns from the pod's height to the colony's pad
- * (one block over its ground), at the pod's load, engine and soot now. It is worked out from the same rules the pod moves and
- * burns by ({@link PodMovement#thrust}, {@link PodTuning.Movement#fall}, {@link PodFuel#drainPercentPerTick}), so the
- * two cannot drift apart, and {@code ReturnGaugeTest} drives the real pod up to hold it to the fuel burned. It assumes
- * the open bore straight up: a shaft that has caved in or flooded since still catches the pilot out, and so does the
- * drive across the surface to the pad, which it does not count. The drill burns nothing on a climb ({@code
+ * <p>The mark is the fuel a climb straight up on the held rotor burns from the pod's height to the colony's pad (one
+ * block over its ground), at the pod's load, engine and soot now. It is worked out from the same rules the pod moves
+ * and burns by ({@link PodMovement#thrust}, {@link PodTuning.Movement#fall}, {@link PodFuel#drainPercentPerTick}), so
+ * the two cannot drift apart, and {@code ReturnGaugeTest} drives the real pod up to hold it to the fuel burned. It
+ * assumes the open bore straight up: a shaft that has caved in or flooded since still catches the pilot out, and so
+ * does the drive across the surface to the pad, which it does not count. The drill burns nothing on a climb ({@code
  * PodFuel.activity} counts a flying pod as moving), so the mark has no drill term.
  *
  * <p>The server works the mark out, since only it knows the colony, and syncs it to every client: each rider of the pod
@@ -121,8 +121,8 @@ public final class ReturnGauge {
     }
 
     /**
-     * The litres a climb of {@code blocks} straight up from rest burns, for {@code pod} as it is now: its stats, its load
-     * and its engine's soot. Empty when the held rotor cannot climb at all. Either side.
+     * The litres a climb of {@code blocks} straight up from rest burns, for {@code pod} as it is now: its stats, its
+     * load and its engine's soot. Empty when the held rotor cannot climb at all. Either side.
      */
     public static OptionalDouble litresToClimb(PodEntity pod, double blocks) {
         PodStats stats = PodStats.of(pod);
@@ -135,9 +135,9 @@ public final class ReturnGauge {
 
     /**
      * The fuel, in percent of the tank, that a climb of {@code blocks} from rest burns on the held rotor, for a pod of
-     * {@code stats} with {@code lift} of its engine left over its load, under {@code gravity}, burning {@code burn} times
-     * the clean rate. It follows the pod's own tick: the rotor's push and gravity under the drag, capped at the climb
-     * speed, with the moving burn for each tick of it. Empty when the rotor's push does not beat gravity.
+     * {@code stats} with {@code lift} of its engine left over its load, under {@code gravity}, burning {@code burn}
+     * times the clean rate. It follows the pod's own tick: the rotor's push and gravity under the drag, capped at the
+     * climb speed, with the moving burn for each tick of it. Empty when the rotor's push does not beat gravity.
      */
     public static OptionalDouble percentToClimb(PodStats stats, float lift, double gravity, float burn, double blocks) {
         if (blocks <= 0) {

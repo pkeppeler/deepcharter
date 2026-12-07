@@ -43,10 +43,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The return gauge (#1275) tells the truth: the fuel its mark says the climb home takes is what the real pod burns
- * climbing, measured as {@code PodFuelTripTest} measures a trip. A stock Mole rests at the foot of an open shaft at three
- * depths, with three cargo loads, and holds the rotor until it reaches the top; the mark read at the foot must be
- * within {@value #TOLERANCE} of the litres burned. Each test prints its numbers on lines that start with
- * {@code [return-gauge]}.
+ * climbing, measured as {@code PodFuelTripTest} measures a trip. A stock Mole rests at the foot of an open shaft at
+ * three depths, with three cargo loads, and holds the rotor until it reaches the top; the mark read at the foot must be
+ * within {@value #TOLERANCE} of the litres burned. Each test prints its numbers on lines that start with {@code
+ * [return-gauge]}.
  */
 public class ReturnGaugeTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReturnGaugeTest.class);
@@ -59,7 +59,9 @@ public class ReturnGaugeTest {
     private static final int TOP = TestLayers.worldY(1, 186);
     /** Ticks the pod stands at the foot before the climb, so it has settled on the floor. */
     private static final int SETTLE_TICKS = 10;
-    /** A climb of 170 blocks at the stock rotor's 7 blocks a second takes about 500 ticks; the slack covers a slow one. */
+    /**
+     * A climb of 170 blocks at the stock rotor's 7 blocks a second takes about 500 ticks; the slack covers a slow one.
+     */
     private static final int CLIMB_TICKS = 3_000;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + CLIMB_TICKS;
@@ -282,7 +284,9 @@ public class ReturnGaugeTest {
         });
     }
 
-    /** Fits a return gauge of {@code tier}, stamped for a charter the pilot founds the first time and that owns the pod. */
+    /**
+     * Fits a return gauge of {@code tier}, stamped for a charter the pilot founds the first time and that owns the pod.
+     */
     private static void fit(GameTestHelper helper, PodEntity pod, MockPlayer pilot, int tier) {
         MinecraftServer server = helper.getLevel().getServer();
         CharterId charter = PodComponents.registration(pod)
