@@ -684,7 +684,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                                         new OutpostHabitability.Status(false, 442, 442, OutpostHabitability.AXES))
                                         .stream(),
                                 online.type().equals(TerminalTypes.FUEL_PUMP.id())
-                                        ? OutpostRiskNotices.lines(new Unattended(9999, 442, true)).stream()
+                                        ? OutpostRiskNotices.lines(new Unattended(9999, 442, true, 9999)).stream()
                                         : Stream.<Component>empty())
                         .toList(),
                 online.pods());

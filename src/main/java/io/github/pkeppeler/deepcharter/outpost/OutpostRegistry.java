@@ -53,7 +53,7 @@ public final class OutpostRegistry {
                         .sound(SoundType.WOOL)
                         .noOcclusion()
                         .isSuffocating((state, level, pos) -> false)
-                        .isViewBlocking((state, level, pos) -> false)));
+                        .isViewBlocking((state, level, pos, box) -> false)));
         ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, id);
         Registry.register(
                 BuiltInRegistries.ITEM,

@@ -347,13 +347,13 @@ public class OutpostSettlingTest {
                     Optional<Unattended> closed = OutpostRiskNotices.unattended(sealed.level(), sealed.outpost());
                     expect(
                             helper,
-                            closed.equals(Optional.of(new Unattended(0, 0, true))),
+                            closed.equals(Optional.of(new Unattended(0, 0, true, 0))),
                             "a sealed dark hall exposes nothing and has no gap, only its dark: %s",
                             closed);
                     Optional<Unattended> open = OutpostRiskNotices.unattended(opened.level(), opened.outpost());
                     expect(
                             helper,
-                            open.equals(Optional.of(new Unattended(1, 1, true))),
+                            open.equals(Optional.of(new Unattended(1, 1, true, 0))),
                             "the opened hall has its shaft for a gap and its barrel exposed: %s",
                             open);
                 })

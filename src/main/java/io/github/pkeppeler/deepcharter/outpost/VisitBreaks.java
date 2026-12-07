@@ -47,13 +47,7 @@ public final class VisitBreaks {
                     break;
                 }
                 BlockPos pos = candidates.get(random.nextInt(candidates.size()));
-                BlockState state = level.getBlockState(pos);
-                if (level.getBlockEntity(pos) instanceof Container) {
-                    heaps += SalvageHeaps.spill(level, pos, List.of(new ItemStack(state.getBlock())));
-                } else {
-                    lost.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), 1, Integer::sum);
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-                }
+                heaps += breakOne(level, pos, lost);
                 shell.opened(pos);
                 BoundingBox cell = BoundingBox.fromCorners(pos.offset(-1, -1, -1), pos.offset(1, 1, 1));
                 changed = changed == null
@@ -62,5 +56,20 @@ public final class VisitBreaks {
             }
         }
         return new Broken(lost, heaps, Optional.ofNullable(changed));
+    }
+
+    /**
+     * Breaks the block at {@code pos} as a creature does: a storage block spills what it holds, and its own item, into
+     * a heap; any other block becomes air, drops nothing and is counted in {@code lost}. Returns how many heaps it
+     * made.
+     */
+    static int breakOne(ServerLevel level, BlockPos pos, Map<Identifier, Integer> lost) {
+        BlockState state = level.getBlockState(pos);
+        if (level.getBlockEntity(pos) instanceof Container) {
+            return SalvageHeaps.spill(level, pos, List.of(new ItemStack(state.getBlock())));
+        }
+        lost.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()), 1, Integer::sum);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        return 0;
     }
 }

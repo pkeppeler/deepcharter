@@ -20,10 +20,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The unattended risk line of an outpost's terminals (ADR 0135): what a creature would find if everyone left now. Green
- * "SEALED AND QUIET" when the shell exposes nothing, has no gap and the hall is lit; otherwise, in amber, how many
- * blocks a visit could break or reach, how many cells of the hall's shell are open onto the outside, and whether the
- * hall is dark. It stands on the hall's fuel pump only: the ore processor beside it has no room under its header for a
+ * The unattended risk line of an outpost's terminals (ADR 0135, 0179): what a creature would find if everyone left
+ * now. Green "SEALED AND QUIET" when the shell exposes nothing, has no gap, the hall is lit and nothing in it is heard
+ * outside; otherwise, in amber, how many blocks a visit could break or reach, how many cells of the hall's shell are
+ * open onto the outside, whether the hall is dark, and how many machines a Drifter outside hears. It stands on the hall's fuel pump only: the ore processor beside it has no room under its header for a
  * second line. Any player who opens the pump sees it, as the suit's risk line ({@code OutpostRisks}).
  */
 public final class OutpostRiskNotices {
@@ -38,10 +38,11 @@ public final class OutpostRiskNotices {
      * @param exposed blocks a visit could break ({@link Shell#candidates}) or storage the Retained reach
      * @param gaps    cells of the hall's shell open onto the outside: {@link Shell#gaps}
      * @param dark    the hall is dark, which brings the Retained
+     * @param heard   sources of noise a creature outside hears ({@link OutpostNoise#heard}), which draw Drifters
      */
-    public record Unattended(int exposed, int gaps, boolean dark) {
+    public record Unattended(int exposed, int gaps, boolean dark, int heard) {
         boolean sealed() {
-            return exposed == 0 && gaps == 0 && !dark;
+            return exposed == 0 && gaps == 0 && !dark && heard == 0;
         }
     }
 
@@ -79,7 +80,11 @@ public final class OutpostRiskNotices {
         for (Container storage : StorageTakes.storage(level, zone, shell::reaches)) {
             exposed.add(((BlockEntity) storage).getBlockPos());
         }
-        return Optional.of(new Unattended(exposed.size(), shell.gaps(outpost), OutpostSettling.isDark(level, outpost)));
+        return Optional.of(new Unattended(
+                exposed.size(),
+                shell.gaps(outpost),
+                OutpostSettling.isDark(level, outpost),
+                OutpostNoise.heard(level, outpost, shell, ShellTuning.DEFAULT).size()));
     }
 
     /**
@@ -101,6 +106,9 @@ public final class OutpostRiskNotices {
         }
         if (unattended.dark()) {
             risks.add(Component.translatable("notice.deepcharter.outpost.unattended.dark"));
+        }
+        if (unattended.heard() > 0) {
+            risks.add(counted("notice.deepcharter.outpost.unattended.heard", unattended.heard()));
         }
         Component joined = risks.getFirst();
         for (int i = 1; i < risks.size(); i++) {

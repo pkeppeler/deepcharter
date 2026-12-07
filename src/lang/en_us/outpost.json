@@ -35,6 +35,8 @@
   "notice.deepcharter.outpost.unattended.exposed.one": "1 BLOCK A VISIT CAN REACH",
   "notice.deepcharter.outpost.unattended.gaps": "%s GAPS TO THE DEEP: CLOSE THE HATCH AND WALLS",
   "notice.deepcharter.outpost.unattended.gaps.one": "1 GAP TO THE DEEP: CLOSE THE HATCH AND WALLS",
+  "notice.deepcharter.outpost.unattended.heard": "%s MACHINES HEARD OUTSIDE: HANG FELT",
+  "notice.deepcharter.outpost.unattended.heard.one": "1 MACHINE HEARD OUTSIDE: HANG FELT",
   "notice.deepcharter.outpost.unattended.risk": "UNATTENDED: %s",
   "notice.deepcharter.outpost.unattended.sealed": "UNATTENDED: SEALED AND QUIET",
   "notice.deepcharter.outpost.unrated": "NOTHING IS RATED AT THIS DEPTH",

@@ -15,6 +15,7 @@ creature.deepcharter.approach
 creature.deepcharter.bitten
 creature.deepcharter.dead
 creature.deepcharter.drifter_foot
+creature.deepcharter.drifter_outpost
 creature.deepcharter.drifter_pod
 creature.deepcharter.foot_approach
 creature.deepcharter.foot_dead

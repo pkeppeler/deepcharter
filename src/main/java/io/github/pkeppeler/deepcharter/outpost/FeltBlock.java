@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.outpost;
 
-import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
@@ -20,15 +19,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * It is rated for nothing ({@code rating/none}): a visit or a burst that reaches it breaks it.
  */
 public final class FeltBlock extends Block {
-    public static final MapCodec<FeltBlock> CODEC = simpleCodec(FeltBlock::new);
-
     public FeltBlock(Properties properties) {
         super(properties);
-    }
-
-    @Override
-    protected MapCodec<FeltBlock> codec() {
-        return CODEC;
     }
 
     @Override

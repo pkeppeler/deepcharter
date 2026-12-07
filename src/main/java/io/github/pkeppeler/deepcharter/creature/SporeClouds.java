@@ -10,6 +10,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -58,6 +60,22 @@ public final class SporeClouds {
     /** Server thread only. */
     private static final List<Cloud> CLOUDS = new ArrayList<>();
 
+    /**
+     * A cloud was let out at {@code center}: the bladder burst there. Fires after the cloud is added, on the server
+     * thread. The outpost feature breaks what the burst reaches (ADR 0179).
+     */
+    public static final Event<Released> RELEASED =
+            EventFactory.createArrayBacked(Released.class, listeners -> (level, center) -> {
+                for (Released listener : listeners) {
+                    listener.onReleased(level, center);
+                }
+            });
+
+    @FunctionalInterface
+    public interface Released {
+        void onReleased(ServerLevel level, Vec3 center);
+    }
+
     private SporeClouds() {}
 
     public static void init() {
@@ -72,6 +90,7 @@ public final class SporeClouds {
         double radius = DrifterTuning.DEFAULT.cloud().radius();
         level.sendParticles(
                 BURST, center.x, center.y, center.z, BURST_PARTICLES, radius / 4, radius / 4, radius / 4, 0.12);
+        RELEASED.invoker().onReleased(level, center);
     }
 
     private static void tick(ServerLevel level) {

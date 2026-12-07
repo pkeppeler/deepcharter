@@ -10,6 +10,7 @@ import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.LongPredicate;
 import java.util.function.Predicate;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The shell's exposure rule (ADR 0135, which fills ADR 0072's "open space reachable from outside"): which blocks of an
@@ -177,6 +179,22 @@ public final class OutpostShell {
                     candidates.add(cell);
                 }
             });
+        }
+
+        /** The blocks of the zone whose state {@code test} accepts, in the order the zone is scanned. */
+        public List<BlockPos> matching(Predicate<BlockState> test) {
+            List<BlockPos> found = new ArrayList<>();
+            for (int x = zone.minX(); x <= zone.maxX(); x++) {
+                for (int y = zone.minY(); y <= zone.maxY(); y++) {
+                    for (int z = zone.minZ(); z <= zone.maxZ(); z++) {
+                        long pos = BlockPos.asLong(x, y, z);
+                        if (terrain.loaded(pos) && test.test(state(pos))) {
+                            found.add(BlockPos.of(pos));
+                        }
+                    }
+                }
+            }
+            return found;
         }
 
         /** How many blocks the survey has read from the terrain: its cost. */
@@ -364,6 +382,48 @@ public final class OutpostShell {
             }
         }
         return true;
+    }
+
+    /**
+     * The blocks a burst at {@code centre} reaches (ADR 0179): those with a face on an open cell that the gas spreads to
+     * from the burst, through open cells only, without leaving the ball of {@code radius} blocks round it. A block
+     * counts when its own middle is in the ball too. Nearest first. Cells in a chunk that is not loaded are skipped.
+     */
+    public static List<BlockPos> reachFrom(Terrain terrain, Vec3 centre, double radius) {
+        BlockPos startPos = BlockPos.containing(centre);
+        long start = startPos.asLong();
+        if (!terrain.loaded(start)
+                || !isOpen(terrain.blocks(), startPos, terrain.blocks().getBlockState(startPos))) {
+            return List.of();
+        }
+        double most = radius * radius;
+        LongSet seen = new LongOpenHashSet();
+        LongSet reached = new LongLinkedOpenHashSet();
+        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        seen.add(start);
+        queue.enqueue(start);
+        while (!queue.isEmpty()) {
+            long cell = queue.dequeueLong();
+            for (Direction face : FACES) {
+                long next = BlockPos.offset(cell, face);
+                if (!seen.add(next)) {
+                    continue;
+                }
+                BlockPos nextPos = BlockPos.of(next);
+                if (!terrain.loaded(next) || Vec3.atCenterOf(nextPos).distanceToSqr(centre) > most) {
+                    continue;
+                }
+                if (isOpen(terrain.blocks(), nextPos, terrain.blocks().getBlockState(nextPos))) {
+                    queue.enqueue(next);
+                } else {
+                    reached.add(next);
+                }
+            }
+        }
+        List<BlockPos> blocks = new ArrayList<>(reached.size());
+        reached.forEach(pos -> blocks.add(BlockPos.of(pos)));
+        blocks.sort(Comparator.comparingDouble(pos -> Vec3.atCenterOf(pos).distanceToSqr(centre)));
+        return blocks;
     }
 
     /**

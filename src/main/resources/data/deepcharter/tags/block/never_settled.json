@@ -3,6 +3,7 @@
   "values": [
     "#deepcharter:terminals",
     "#deepcharter:wild",
+    "#deepcharter:noise/pad",
     "deepcharter:salvage_heap"
   ]
 }

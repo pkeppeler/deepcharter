@@ -122,7 +122,7 @@ public class DrifterSpawnTest {
     }
 
     private static Drifters.Source middle(int y) {
-        return new Drifters.Source(new Vec3(CX + 0.5, y, CZ + 0.5), true);
+        return new Drifters.Source(new Vec3(CX + 0.5, y, CZ + 0.5), Drifters.Kind.DRILL);
     }
 
     /** One spawn call; the drifter it placed, read from the level. */

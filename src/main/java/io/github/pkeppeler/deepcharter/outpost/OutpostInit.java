@@ -15,6 +15,8 @@ public final class OutpostInit {
         OutpostSettling.init();
         IncidentReports.init();
         OutpostRiskNotices.init();
+        OutpostNoise.init();
+        BurstBreaks.init();
         LightTowerRegistry.register();
         LightTowerReadout.init();
     }
