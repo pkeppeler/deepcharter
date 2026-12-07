@@ -448,12 +448,9 @@ public class SeamDataAheadTest {
      * the tick before the drop, and {@code afterArrival} on each tick from the first one in layer 2, with the ticks
      * since, and ends the test.
      *
-     * <p>The light wait is what the crossing's skip depends on (#1985). A chunk whose light {@code LightSync} is
-     * settling at the crossing is sent again, since its copy sent ahead may hold old light and the watch keeps no
-     * record of what the rider was sent while the rider is in layer 1. A rim chunk of the area that a light hold nearby
-     * left watched has its window reopened for 100 ticks by the send ahead itself, so on a slow server the drop came
-     * inside it, 3 or 4 rim chunks were sent again, and the floor of 40 skipped failed. The wait ends in wall time
-     * under its own deadline.
+     * <p>The light wait keeps a crossing test's sends to the carve's (#1985): a chunk whose light {@code LightSync}
+     * settles at the crossing is skipped only by handing its watch the rider's copy (#1997), which the watched
+     * crossing test covers. The wait ends in wall time under its own deadline.
      */
     private static void crossingScenario(
             GameTestHelper helper, int index, String name, Consumer<Run> beforeDrop, AfterArrival afterArrival) {
