@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -138,10 +137,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        try (HeardSounds engines = HeardSounds.listen(
-                        context,
-                        sound -> sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
-                                && sound.getIdentifier().getPath().startsWith("pod.engine"));
+        try (HeardSounds engines = HeardSounds.listen(context, HeardSounds.ofMod("pod.engine"));
                 TwoPlayerServer two = TwoPlayerServer.start(context)) {
             PodMovementClientTest.moveToOpenGround(context, two);
             int mockPodId = PodMovementClientTest.mountBoth(two);

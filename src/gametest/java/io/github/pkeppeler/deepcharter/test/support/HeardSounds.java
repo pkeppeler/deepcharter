@@ -1,10 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -19,15 +16,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The sounds the client starts while a test listens, and which of them the sound engine still plays. The engine
- * reports a looping sound again every few ticks, for its subtitle: {@link #started} holds each instance once, {@link
- * #starts} every report. Close it to stop listening.
+ * The sounds the client starts while a test listens. The engine reports a looping sound again every few ticks:
+ * {@link #started} holds each instance once, {@link #starts} every report.
  */
 public final class HeardSounds implements AutoCloseable {
-    /**
-     * One start the engine reported: the instance, the range it gave it (past it, a mono sound in the world is silent),
-     * its pitch then, the wall clock, and where the player stood, if one was in the world.
-     */
+    /** One start the engine reported, with the range it gave the sound, its pitch then and where the player stood. */
     public record Start(
             SoundInstance sound,
             float range,
@@ -47,15 +40,14 @@ public final class HeardSounds implements AutoCloseable {
     private final Predicate<SoundInstance> which;
     private final List<Start> starts = new CopyOnWriteArrayList<>();
     private final List<SoundInstance> started = new CopyOnWriteArrayList<>();
-    private final Map<SoundInstance, Start> firstStarts = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private final SoundEventListener listener;
-    private final Runnable stop;
+    private final Consumer<SoundEventListener> remove;
 
     private HeardSounds(Predicate<SoundInstance> which, Consumer<SoundEventListener> remove) {
         this.which = which;
         this.listener = (sound, events, range) -> heard(sound, range);
-        this.stop = () -> remove.accept(listener);
+        this.remove = remove;
     }
 
     private void heard(SoundInstance sound, float range) {
@@ -65,10 +57,19 @@ public final class HeardSounds implements AutoCloseable {
         LocalPlayer player = Minecraft.getInstance().player;
         Start start =
                 new Start(sound, range, sound.getPitch(), Util.getMillis(), player == null ? null : player.position());
-        starts.add(start);
-        if (firstStarts.putIfAbsent(sound, start) == null) {
+        if (firstStart(sound) == null) {
             started.add(sound);
         }
+        starts.add(start);
+    }
+
+    private @Nullable Start firstStart(SoundInstance sound) {
+        for (Start start : starts) {
+            if (start.sound() == sound) {
+                return start;
+            }
+        }
+        return null;
     }
 
     /** Listens, from the test thread, for the sounds {@code which} picks. */
@@ -86,6 +87,12 @@ public final class HeardSounds implements AutoCloseable {
         HeardSounds heard = new HeardSounds(which, client.getSoundManager()::removeListener);
         client.getSoundManager().addListener(heard.listener);
         return heard;
+    }
+
+    /** The mod's sounds whose path starts with {@code pathPrefix}. */
+    public static Predicate<SoundInstance> ofMod(String pathPrefix) {
+        return sound -> sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
+                && sound.getIdentifier().getPath().startsWith(pathPrefix);
     }
 
     /** Whether {@code sound} is one of a pod's loops: its engine's or its rotor's. */
@@ -107,7 +114,7 @@ public final class HeardSounds implements AutoCloseable {
 
     /** The first start of {@code sound}. */
     public Start startOf(SoundInstance sound) {
-        Start start = firstStarts.get(sound);
+        Start start = firstStart(sound);
         if (start == null) {
             throw new IllegalArgumentException(sound.getIdentifier() + " was not heard");
         }
@@ -129,6 +136,6 @@ public final class HeardSounds implements AutoCloseable {
 
     @Override
     public void close() {
-        stop.run();
+        remove.accept(listener);
     }
 }

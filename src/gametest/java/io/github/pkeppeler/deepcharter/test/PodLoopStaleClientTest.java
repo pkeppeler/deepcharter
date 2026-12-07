@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -41,10 +40,7 @@ public class PodLoopStaleClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        try (HeardSounds heard = HeardSounds.listen(
-                        context,
-                        sound -> sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
-                                && sound.getIdentifier().getPath().startsWith("pod."));
+        try (HeardSounds heard = HeardSounds.listen(context, HeardSounds.ofMod("pod."));
                 TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
