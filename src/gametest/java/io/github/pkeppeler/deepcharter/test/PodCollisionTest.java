@@ -138,9 +138,9 @@ public class PodCollisionTest {
 
     /**
      * Runs {@code body}, which spawns the test's pods, once every chunk the lanes reach is entity-ticking. The runner
-     * keeps only the 8-block structure's chunks ticking, and the far lanes run past it: a pod in a chunk that is not
-     * entity-ticking never moves, so a drop there never passed and the test timed out whenever the structure sat at the
-     * start of its chunk (#2042).
+     * forces only the chunks its 8-block structure covers, and the far lanes start up to 18 blocks past its corner: a
+     * pod in a chunk that is not entity-ticking never moves, so a drop there never passed and the test timed out unless
+     * a neighbouring test happened to hold that chunk (#2042).
      */
     private static void inTickingLanes(GameTestHelper helper, Runnable body) {
         List<BlockPos> columns = new ArrayList<>();
