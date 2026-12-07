@@ -27,11 +27,14 @@ import net.minecraft.world.level.block.Blocks;
  * Evidence scenario "transmission-clear-of-cockpit" (#1476): a seated pilot's cockpit, with a scanner, and the
  * founding's welcome transmission, t01, fully typed on the same screen. Stills at GUI scale 2 (427 x 240, the default
  * window's) and GUI scale 1 (854 x 480): the panel sits clear of the gauge titles, the band and the scanner's bezel.
+ * The GIF is the panel's first two seconds at GUI scale 2.
  */
 public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
     private static final int X = 7600;
     private static final int Z = 5400;
     private static final int FLOOR_Y = LAYER_ROOM_Y;
+    /** Two seconds of the panel typing out. */
+    private static final int FRAMES = 40;
 
     @Override
     protected String name() {
@@ -90,6 +93,8 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                     TransmissionOverlay.enqueue(new TransmissionPayload(
                             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director"));
                 });
+                // The GIF: the panel arrives and types beside the cockpit, at GUI scale 2.
+                tickFrames(context, FRAMES);
                 ClientWait.until(context, "t01 typed out", client -> TransmissionOverlay.typed());
                 for (int scale : new int[] {2, 1}) {
                     context.runOnClient(client -> {

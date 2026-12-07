@@ -104,9 +104,9 @@ public final class TransmissionHud {
      * The panel nearest its tuned place (centred, its middle at {@code centerY}) that is on the screen and
      * {@code clearGap} clear of every rectangle of {@code avoid}, at its full width where one fits, else as wide as
      * the space beside a part of the HUD allows (the scanner's bezel hangs at the right of the cockpit) down to
-     * {@code minWidth}. Where nothing is clear (a long transmission on a short GUI) it is the one that covers the fewest
-     * parts of the {@code cockpit}, which a pilot flies by, and then the fewest of the rest ({@link #cost}), so it is
-     * always drawn whole.
+     * {@code minWidth}. Where nothing is clear (a long transmission on a short GUI) it is the one that covers the
+     * fewest parts of the {@code cockpit}, which a pilot flies by, and then the fewest of the rest ({@link #cost}), so
+     * it is always drawn whole.
      */
     private static Panel place(
             Font font, int guiWidth, int guiHeight, List<HudKeepClear.Rect> avoid, Set<HudKeepClear.Rect> cockpit) {
