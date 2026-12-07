@@ -808,9 +808,9 @@ def coolant_quench():
 
 
 def light_out():
-    """A light going out (#1937): a thrown flare burning down, a light tower's lamp going dark, and (as light.fizzle) a charge's fuse that will not take.
-    The flame sputters, each pop sparser and weaker, falls in on itself with a soft breath, and the casing ticks as it cools. It is a
-    flame dying, not water on fire: the old stand-in was vanilla's steam hiss. The tower plays it pitched down, a bigger lamp."""
+    """A light going out (#1937): a thrown flare burning down, a light tower's lamp going dark, and (as light.fizzle) a charge's
+    fuse that will not take. The flame sputters, each pop sparser and weaker, falls in on itself with a soft breath, and the casing
+    ticks as it cools. The tower plays it pitched down, a bigger lamp."""
     rng = random.Random(1937)
     out = [0.0] * dsp.seconds(1.2)
     # The sputter: pops of burning composition, thinning out over half a second.
