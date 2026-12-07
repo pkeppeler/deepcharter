@@ -173,13 +173,18 @@ public final class ReturnGauge {
     }
 
     /**
-     * The handbook's rule of thumb (#1275): the litres a stock Mole with an empty bay burns climbing {@code metres}
-     * straight up, from the same working as the mark, so a retune cannot leave the page behind.
+     * The handbook's rule of thumb (#1275): the litres a stock Mole with an empty bay burns climbing
+     * {@link ClimbHomeHint#PER_METRES} straight up, from the same working as the mark, so a retune cannot leave the
+     * page behind.
      */
-    public static double stockLitresToClimb(int metres) {
+    public static double stockLitresPerHundredMetres() {
         PodStats stock = PodStats.base();
         double percent = percentToClimb(
-                        stock, stock.enginePower(), PodTuning.DEFAULT.movement().gravity(), 1f, metres)
+                        stock,
+                        stock.enginePower(),
+                        PodTuning.DEFAULT.movement().gravity(),
+                        1f,
+                        ClimbHomeHint.PER_METRES)
                 .orElseThrow(() -> new IllegalStateException("a stock Mole with an empty bay must climb"));
         return percent / PodTuning.DEFAULT.shell().fullFuel() * stock.tankLitres();
     }
@@ -234,18 +239,14 @@ public final class ReturnGauge {
             return Optional.empty();
         }
         boolean chimes = tier >= 2;
-        PodStats stats = PodStats.of(pod);
-        double gravity = pod.gravityPull(PodTuning.DEFAULT.movement().gravity());
-        OptionalDouble percent = percentToClimb(
-                stats,
-                PodLoad.of(pod, stats).lift(),
-                gravity,
-                EngineSoot.burnMultiplier(pod),
-                home.getAsDouble() - pod.getY());
-        return Optional.of(
-                percent.isPresent()
-                        ? new Mark(true, (float) percent.getAsDouble(), true, chimes)
-                        : new Mark(true, 0f, false, chimes));
+        OptionalDouble litres = litresToClimb(pod, home.getAsDouble() - pod.getY());
+        if (litres.isEmpty()) {
+            return Optional.of(new Mark(true, 0f, false, chimes));
+        }
+        float percent = (float) (litres.getAsDouble()
+                / PodStats.of(pod).tankLitres()
+                * PodTuning.DEFAULT.shell().fullFuel());
+        return Optional.of(new Mark(true, percent, true, chimes));
     }
 
     private static void refresh(PodEntity pod) {

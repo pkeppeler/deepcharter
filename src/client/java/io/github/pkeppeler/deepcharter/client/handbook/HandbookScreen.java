@@ -299,9 +299,7 @@ public final class HandbookScreen extends Screen {
         }
         if (key.equals(CLIMB_PAGE)) {
             return Component.translatable(
-                    key,
-                    ClimbHomeHint.litres(ReturnGauge.stockLitresToClimb(ClimbHomeHint.PER_METRES)),
-                    ClimbHomeHint.PER_METRES);
+                    key, ClimbHomeHint.litres(ReturnGauge.stockLitresPerHundredMetres()), ClimbHomeHint.PER_METRES);
         }
         if (key.equals(LAVA_PAGE)) {
             return Component.translatable(key, Component.keybind("key.deepcharter.line_slab"));
