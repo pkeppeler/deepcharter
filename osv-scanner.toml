@@ -140,63 +140,55 @@ name = "com.google.guava:guava"
 version = "33.6.0-jre"
 ecosystem = "Maven"
 vulnerability.ignore = true
-effectiveUntil = 2026-12-13
-reason = "GHSA-xxph-c9ww-hj94: deserialization of CompactHashMap, CompactHashSet and MapMakerInternalMap allocates an unvalidated size. Mojang pins Guava 33.6.0-jre in Minecraft 26.3's manifest, so only a Minecraft update changes it; forcing the fixed 33.7.2 would compile and test against a Guava the player's game does not run. It is on the dev and test classpath, and the player's game ships its own copy. Build-tool Guava (the buildscript, Error Prone and Checkstyle classpaths) is forced to 33.7.2 in build.gradle.kts"
-
-[[PackageOverrides]]
-name = "com.google.guava:guava"
-version = "32.1.3-jre"
-ecosystem = "Maven"
-vulnerability.ignore = true
-effectiveUntil = 2026-12-13
-reason = "GHSA-xxph-c9ww-hj94 (see the 33.6.0-jre entry): palantir-java-format brings Guava 32.1.3-jre into Spotless's detached configuration, which no lock, constraint or resolution rule reaches. It runs on our own source at build time, never shipped, and deserializes nothing. Only a palantir-java-format update changes it"
+effectiveUntil = 2027-02-11
+reason = "GHSA-xxph-c9ww-hj94: deserialization of CompactHashMap, CompactHashSet and MapMakerInternalMap allocates an unvalidated size. Mojang pins Guava 33.6.0-jre in Minecraft 26.3's manifest, so only a Minecraft update changes it; forcing the fixed 33.7.2 would compile and test against a Guava the player's game does not run. It is on the dev and test classpath, and the player's game ships its own copy. Build-tool Guava (the buildscript, Error Prone and Checkstyle classpaths) is forced to 33.8.0-jre (libs.versions.guava) in build.gradle.kts. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins Guava 33.8.0-jre, so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-343h-94h5-c4wr"
-ignoreUntil = 2026-12-13
-reason = "lz4-java 1.10.1: LZ4BlockInputStream with stopOnEmptyBlock=false recurses once per empty block, causing StackOverflowError. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "lz4-java 1.10.1: LZ4BlockInputStream with stopOnEmptyBlock=false recurses once per empty block, causing StackOverflowError. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins lz4-java 1.12.1-mojang, so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-4v53-57pg-c464"
-ignoreUntil = 2026-12-13
-reason = "lz4-java 1.10.1: LZ4BlockInputStream allocates an unvalidated compressed length from the stream header. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "lz4-java 1.10.1: LZ4BlockInputStream allocates an unvalidated compressed length from the stream header. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins lz4-java 1.12.1-mojang, so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-6cx8-rjf8-pr8g"
-ignoreUntil = 2026-12-13
-reason = "lz4-java 1.10.1: LZ4DecompressorWithLength allocates the unvalidated size from the 4-byte length header, so a 5-byte input triggers a 1 GiB allocation and OutOfMemoryError. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "lz4-java 1.10.1: LZ4DecompressorWithLength allocates the unvalidated size from the 4-byte length header, so a 5-byte input triggers a 1 GiB allocation and OutOfMemoryError. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins lz4-java 1.12.1-mojang, so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-gm45-99xc-r7wv"
-ignoreUntil = 2026-12-13
-reason = "lz4-java 1.10.1: LZ4FrameInputStream reallocates block buffers for every frame, allowing CPU and GC amplification from small inputs. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "lz4-java 1.10.1: LZ4FrameInputStream reallocates block buffers for every frame, allowing CPU and GC amplification from small inputs. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins lz4-java 1.12.1-mojang, so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-mcr4-qmvw-px4g"
-ignoreUntil = 2026-12-13
-reason = "lz4-java 1.10.1: native library extraction to a shared temporary directory is vulnerable to file replacement by another local user. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "lz4-java 1.10.1: native library extraction to a shared temporary directory is vulnerable to file replacement by another local user. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins lz4-java 1.12.1-mojang, so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-xx22-p4ch-683r"
-ignoreUntil = 2026-12-13
-reason = "lz4-java 1.10.1: native XXHash implementations can crash the JVM when passed invalid byte array ranges. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "lz4-java 1.10.1: native XXHash implementations can crash the JVM when passed invalid byte array ranges. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins lz4-java 1.12.1-mojang, so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-8c42-7qj2-3j46"
-ignoreUntil = 2026-12-13
-reason = "netty-codec-http 4.2.16.Final: cache poisoning and information disclosure via CORS Vary header overwrite. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "netty-codec-http 4.2.16.Final: cache poisoning and information disclosure via CORS Vary header overwrite. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins netty 4.2.19.Final (fixed in 4.2.17), so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-c4c3-7fpv-j4q5"
-ignoreUntil = 2026-12-13
-reason = "netty-handler 4.2.16.Final: SNI routing bypass via fragmented TLS ClientHello causing fallback to the default SslContext. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "netty-handler 4.2.16.Final: SNI routing bypass via fragmented TLS ClientHello causing fallback to the default SslContext. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins netty 4.2.19.Final (fixed in 4.2.17), so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-fccg-mwvh-qqg4"
-ignoreUntil = 2026-12-13
-reason = "netty-handler 4.2.16.Final: fragmented ClientHello records trigger quadratic pre-handshake reassembly in default SNI parsing. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "netty-handler 4.2.16.Final: fragmented ClientHello records trigger quadratic pre-handshake reassembly in default SNI parsing. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 pins netty 4.2.19.Final (fixed in 4.2.17), so drop this once the build moves to 26.4"
 
 [[IgnoredVulns]]
 id = "GHSA-qv9r-c865-cp47"
-ignoreUntil = 2026-12-13
-reason = "log4j-api 2.26.0: improper encoding of non-finite floating-point values during MapMessage JSON serialization. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy"
+ignoreUntil = 2027-02-11
+reason = "log4j-api 2.26.0: improper encoding of non-finite floating-point values during MapMessage JSON serialization. Mojang pins this library in Minecraft 26.3's manifest, so only a Minecraft update changes it; it is on the dev and test classpath, and the player's game ships its own copy. Reviewed 2026-12-07 (#1286): Mojang's manifest has no 26.3.x release and Loom takes versions from it; 26.4-rc-1 still pins log4j-api 2.26.0 (fixed in 2.26.1), so 26.4 alone does not clear it"
