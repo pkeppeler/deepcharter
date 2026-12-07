@@ -463,27 +463,20 @@ object GametestScan {
 		// `this` or the class's own name.
 		fun sameFileCalls(body: IntRange): Sequence<Triple<String, Int, Boolean>> = listOf(namedCall, methodReference).asSequence()
 			.flatMap { regex -> regex.findAll(text, body.first).takeWhile { it.range.first < body.last } }
-			.filter { call ->
-				var before = call.range.first - 1
+			.mapNotNull { call ->
+				val at = call.range.first
+				var before = at - 1
 				while (before >= 0 && text[before].isWhitespace()) before--
-				val receiverEnd = when {
-					text[call.range.first] == ':' -> call.range.first - 1
+				var end = when {
+					text[at] == ':' -> at - 1
 					before >= 0 && text[before] == '.' -> before - 1
-					else -> return@filter true
+					else -> return@mapNotNull Triple(call.groupValues[1], at, false)
 				}
-				var end = receiverEnd
 				while (end >= 0 && text[end].isWhitespace()) end--
 				var start = end
 				while (start > 0 && (text[start - 1].isLetterOrDigit() || text[start - 1] == '_')) start--
 				val receiver = if (end < 0) "" else text.substring(start, end + 1)
-				receiver.isEmpty() || receiver == "this" || receiver == simpleName
-			}
-			.map { call ->
-				var before = call.range.first - 1
-				while (before >= 0 && text[before].isWhitespace()) before--
-				val onOwnClass = (text[call.range.first] == ':' || (before >= 0 && text[before] == '.')) &&
-					text.substring(0, if (text[call.range.first] == ':') call.range.first else before).trimEnd().endsWith(simpleName)
-				Triple(call.groupValues[1], call.range.first, onOwnClass)
+				if (receiver.isEmpty() || receiver == "this" || receiver == simpleName) Triple(call.groupValues[1], at, receiver == simpleName) else null
 			}
 		// Where a body awaits, as (the await's index, the helper it is in or null), following same-file calls.
 		fun awaitReached(body: IntRange, stack: Set<IntRange>): Pair<Int, String?>? {
