@@ -157,10 +157,10 @@ public class ConduitCrateCaveTest {
      *
      * <p>Mutations run, each failing it: the crate rule off (the hollow with no crate is filled); the chunk-side rule
      * off (the tunnel to the side); the chunk-side rule on the outermost cell only (the tunnel that stops short of the
-     * side); the width rule off (the wide tunnel); the height rule off (the bore and the opened
-     * cave); a search that meets a cell an earlier search judged skips it instead of stopping (the bore's top, which
-     * its first search did not reach, is filled); the whole cave filled, not its part in the ring (the beside cave's
-     * crate); the ring one block narrower (both caves keep a ring cell).
+     * side); the width rule off (the wide tunnel); the height rule off (the bore and the opened cave); a search that
+     * meets a cell an earlier search judged skips it instead of stopping (the bore's top, which its first search did
+     * not reach, is filled); the whole cave filled, not its part in the ring (the beside cave's crate); the ring one
+     * block narrower (both caves keep a ring cell).
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void theClearanceFillsOnlyCrateCavesInTheRing(GameTestHelper helper) {
