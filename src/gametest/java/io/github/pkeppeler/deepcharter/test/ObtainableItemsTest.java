@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
@@ -166,7 +167,7 @@ import org.slf4j.LoggerFactory;
  * <p>It also audits the layer order (#1856): the walk runs band by band, surface first, so each item is found first in
  * the shallowest band that yields it, and every cost the game asks for (a terminal repair, the hangar's Mole, a pod's
  * fuel, a handbook step, a restore's catalyst) must be paid from that band or one above it, unless {@link #DEEP_COSTS}
- * names it with why.
+ * names it with why. A recipe's ingredients are checked for a source, not for a layer.
  */
 public class ObtainableItemsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ObtainableItemsTest.class);
@@ -348,8 +349,9 @@ public class ObtainableItemsTest {
             // The catalyst shop last: it is the paid way to a second restore, not where a crew finds the first.
             derivation.sell(shopCatalysts());
             Map<Item, Found> found = derivation.close();
-            Map<Integer, Set<String>> byBand = new TreeMap<>();
-            found.forEach((item, where) -> byBand.computeIfAbsent(where.layer(), ignored -> new TreeSet<>())
+            Map<String, Set<String>> byBand = new TreeMap<>();
+            found.forEach((item, where) -> byBand.computeIfAbsent(
+                            where.sold() ? "sold" : "layer " + where.layer(), ignored -> new TreeSet<>())
                     .add(id(item)));
             LOGGER.info("[obtainable] each item by the band it is first found in: {}", byBand);
             Set<Item> derived = found.keySet();
@@ -362,7 +364,10 @@ public class ObtainableItemsTest {
                     .orElseThrow()
                     .band()
                     .layer();
-            auditLayers(helper, server, found, colony, prospectorLayer);
+            auditLayers(
+                    helper,
+                    found,
+                    layerCosts(helper, server, colony, prospectorLayer, HangarTuning.DEFAULT.restoreCosts()));
             helper.succeed();
         });
     }
@@ -381,15 +386,12 @@ public class ObtainableItemsTest {
     }
 
     /**
-     * Where the walk first reached an item: the band ({@link #SOLD} past the deepest when only the catalyst shop sells
-     * it) and how.
+     * Where the walk first reached an item: the band, and how. {@code sold} marks an item only the repair station's
+     * catalyst shop yields, which the walk adds after every band, so its band sorts past the deepest.
      */
-    private record Found(int layer, String how) {
-        /** The band of an item only the repair station's catalyst shop yields. */
-        static final int SOLD = Integer.MAX_VALUE;
-
+    private record Found(int layer, boolean sold, String how) {
         String where() {
-            return layer == SOLD ? how : "layer " + layer + " (" + how + ")";
+            return sold ? how : "layer " + layer + " (" + how + ")";
         }
     }
 
@@ -397,30 +399,43 @@ public class ObtainableItemsTest {
     private record Cost(String what, int layer, List<Item> anyOf) {}
 
     /**
-     * Costs that may ask for an item from deeper than where they are asked, each with why. None today: a deep cost
-     * named here must say why a crew can wait for it.
+     * Costs that may take an item from deeper than where they are asked, keyed {@code "<cost> | <item id>"}, each with
+     * why a crew can wait for it. None today.
      */
     private static final Map<String, String> DEEP_COSTS = Map.of();
 
-    /**
-     * The steps that take a player into a layer, which the handbook's trigger code fires ({@code HandbookTriggers}):
-     * a step after one asks at that layer. The chapters' data says nothing of depth, so this is listed by hand, and a
-     * step id here that no chapter holds fails the audit.
-     */
-    private static final Map<Identifier, Integer> ENTERS_LAYER = Map.of(
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/fuel_is_life/drill_down"),
-            1,
-            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/first_breach/breach_workings"),
-            2);
+    /** What to do about a cost asked above its source; one line, after the findings. */
+    private static final String LAYER_FIX = "Give the item a source at or above the asking layer, ask for it deeper,"
+            + " or name the cost and item in DEEP_COSTS with why";
 
     /**
-     * Every cost is paid from what the world yields at or above the band that asks for it: the colony's terminal
-     * repairs, the hangar's Mole and a pod's fuel at the colony, a handbook step at the deepest layer a step before it
-     * took the player into, and a restore's catalyst at the layer its chassis is first met in, layer 1 at the
-     * shallowest, since a restore follows a wreck and a pod wrecks in the dig.
+     * Every cost is paid from what the world yields at or above the band that asks for it ({@link #layerCosts}),
+     * unless {@link #DEEP_COSTS} excuses it.
      */
-    private static void auditLayers(
-            GameTestHelper helper, MinecraftServer server, Map<Item, Found> found, int colony, int prospectorLayer) {
+    private static void auditLayers(GameTestHelper helper, Map<Item, Found> found, List<Cost> costs) {
+        List<String> deep = layerFindings(costs, found, DEEP_COSTS);
+        expect(
+                helper,
+                deep.isEmpty(),
+                "costs ask for items from deeper than where they are asked: %s. %s",
+                deep,
+                LAYER_FIX);
+    }
+
+    /**
+     * The costs the game asks for and the band each is asked in: the colony's terminal repairs, the hangar's Mole and a
+     * pod's fuel at the colony; a handbook step at the deepest layer a step before it opened ({@link
+     * HandbookTriggers#OPENS_LAYER}); and each catalyst of {@code restores} at the layer its chassis is first met in,
+     * layer 1 at the shallowest, since a restore follows a wreck and a pod wrecks in the dig. A recipe's ingredients
+     * are no cost here: {@link #auditNeeded} checks them for a source, not for a layer, and the item a cost asks for
+     * is found at the band its own recipe allows.
+     */
+    private static List<Cost> layerCosts(
+            GameTestHelper helper,
+            MinecraftServer server,
+            int colony,
+            int prospectorLayer,
+            Map<String, HangarTuning.RestoreCost> restores) {
         List<Cost> costs = new ArrayList<>();
         for (TerminalType type : TerminalTypes.all()) {
             if (type.id().getNamespace().equals(DeepCharter.MOD_ID)) {
@@ -440,36 +455,33 @@ public class ObtainableItemsTest {
                 for (HandbookChapter.TargetSlot slot : entry.targets()) {
                     costs.add(new Cost("step " + entry.id(), reached, slot.items()));
                 }
-                reached = Math.max(reached, ENTERS_LAYER.getOrDefault(entry.id(), reached));
+                reached = Math.max(reached, HandbookTriggers.OPENS_LAYER.getOrDefault(entry.id(), reached));
             }
         }
-        Set<Identifier> unknownSteps = new TreeSet<>(ENTERS_LAYER.keySet());
+        Set<Identifier> unknownSteps = new TreeSet<>(HandbookTriggers.OPENS_LAYER.keySet());
         unknownSteps.removeAll(steps);
-        expect(helper, unknownSteps.isEmpty(), "ENTERS_LAYER names steps no chapter holds: %s", unknownSteps);
+        expect(helper, unknownSteps.isEmpty(), "OPENS_LAYER names steps no chapter holds: %s", unknownSteps);
         // Where each chassis is first met: the hangar console issues a Mole in the colony, and a Prospector lies
         // wrecked at its site.
         Map<String, Integer> met = Map.of(Chassis.MOLE.id(), colony, Chassis.PROSPECTOR.id(), prospectorLayer);
-        HangarTuning.DEFAULT
-                .restoreCosts()
-                .forEach((chassis, cost) -> cost.catalyst().ifPresent(catalyst -> {
-                    Integer layer = met.get(chassis);
-                    expect(
-                            helper,
-                            layer != null,
-                            "a %s restore takes a catalyst, and this audit knows not where it is met",
-                            chassis);
-                    costs.add(new Cost(
-                            "the " + chassis + " restore",
-                            Math.max(Objects.requireNonNull(layer), LayerChain.SURFACE + 1),
-                            List.of(OreRegistry.item(catalyst.ore()))));
-                }));
-        List<String> deep = layerFindings(costs, found, DEEP_COSTS);
-        expect(helper, deep.isEmpty(), "costs ask for items from deeper than where they are asked: %s", deep);
+        restores.forEach((chassis, cost) -> cost.catalyst().ifPresent(catalyst -> {
+            Integer layer = met.get(chassis);
+            expect(
+                    helper,
+                    layer != null,
+                    "a %s restore takes a catalyst, and this audit knows not where it is met",
+                    chassis);
+            costs.add(new Cost(
+                    "the " + chassis + " restore",
+                    Math.max(Objects.requireNonNull(layer), LayerChain.SURFACE + 1),
+                    List.of(OreRegistry.item(catalyst.ore()))));
+        }));
+        return costs;
     }
 
     /**
      * Each cost whose shallowest source lies deeper than the band that asks for it, naming the item, the asking band
-     * and the source; and each entry of {@code allowed} that excuses no such cost.
+     * and the source; each cost no band yields at all; and each entry of {@code allowed} that excuses no such cost.
      */
     private static List<String> layerFindings(List<Cost> costs, Map<Item, Found> found, Map<String, String> allowed) {
         List<String> findings = new ArrayList<>();
@@ -478,11 +490,20 @@ public class ObtainableItemsTest {
             Optional<Map.Entry<Item, Found>> best = found.entrySet().stream()
                     .filter(entry -> cost.anyOf().contains(entry.getKey()))
                     .min(Comparator.comparingInt(entry -> entry.getValue().layer()));
-            if (best.isEmpty() || best.get().getValue().layer() <= cost.layer()) {
+            if (best.isEmpty()) {
+                findings.add(String.format(
+                        "%s asks for %s at layer %d, and no band yields it",
+                        cost.what(),
+                        cost.anyOf().stream().map(ObtainableItemsTest::id).toList(),
+                        cost.layer()));
                 continue;
             }
-            if (allowed.containsKey(cost.what())) {
-                excused.add(cost.what());
+            if (best.get().getValue().layer() <= cost.layer()) {
+                continue;
+            }
+            String key = cost.what() + " | " + id(best.get().getKey());
+            if (allowed.containsKey(key)) {
+                excused.add(key);
                 continue;
             }
             findings.add(String.format(
@@ -493,29 +514,92 @@ public class ObtainableItemsTest {
                     best.get().getValue().where()));
         }
         allowed.keySet().stream()
-                .filter(what -> !excused.contains(what))
+                .filter(key -> !excused.contains(key))
                 .sorted()
-                .forEach(what -> findings.add("DEEP_COSTS excuses " + what + ", which asks for nothing deeper"));
+                .forEach(key -> findings.add("DEEP_COSTS excuses " + key + ", which asks for nothing deeper"));
         return findings;
     }
 
+    /**
+     * The gate's wiring, on a world where everything is found at the surface but a planted few: a layer 2 catalyst on
+     * the Mole's restore, a terminal part, a hangar part and every fuel found only in layer 1, a hopper unit (asked in
+     * chapter 7, after a Mole opens layer 1) found only in layer 2, and a tow cable (asked after the breach) found in
+     * layer 2, which passes. Each cost fails naming its item, the asking layer and the source.
+     */
     @GameTest
-    public void aCostAskedAboveItsShallowestSourceFailsNamingTheItemTheLayerAndTheSource(GameTestHelper helper) {
+    public void eachCostIsAskedAtItsBandAndFailsOnASourceBelowIt(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        Item cicatrium = OreRegistry.item(OreType.CICATRIUM);
+        Map<String, HangarTuning.RestoreCost> restores = new HashMap<>(HangarTuning.DEFAULT.restoreCosts());
+        restores.put(
+                Chassis.MOLE.id(),
+                new HangarTuning.RestoreCost(
+                        100, Optional.of(new HangarTuning.Catalyst(OreType.CICATRIUM, 1, 3_000)), Optional.empty()));
+        Item part = TerminalTypes.FUEL_PUMP.parts().getFirst();
+        Item hangarPart = HangarParts.ALL.getFirst();
+        Item hopper = PartUnits.unit(ComponentTrack.SPOIL_HOPPER);
+        Map<Item, Integer> planted = new HashMap<>(Map.of(cicatrium, 2, part, 1, hangarPart, 1, hopper, 2));
+        planted.put(
+                BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "tow_cable")), 2);
+        shippedFuels(server).forEach(fuel -> planted.put(fuel, 1));
+        Map<Item, Found> found = new LinkedHashMap<>();
+        BuiltInRegistries.ITEM.forEach(item ->
+                found.put(item, new Found(planted.getOrDefault(item, LayerChain.SURFACE), false, "planted")));
+
+        List<String> deep = layerFindings(layerCosts(helper, server, LayerChain.SURFACE, 2, restores), found, Map.of());
+
+        // The hangar console is a terminal whose repair takes the hangar's parts, and charcoal is a fuel that chapter 1
+        // asks for, so planting them deeper fails those costs too.
+        List<String> expected = List.of(
+                "repairing the deepcharter:fuel_pump asks for " + id(part) + " at layer 0, and its shallowest source is"
+                        + " layer 1 (planted)",
+                "repairing the deepcharter:hangar_console asks for " + id(hangarPart)
+                        + " at layer 0, and its shallowest" + " source is layer 1 (planted)",
+                "the hangar's new Mole asks for " + id(hangarPart) + " at layer 0, and its shallowest source is layer 1"
+                        + " (planted)",
+                "step deepcharter:handbook/welcome/smelt_charcoal asks for minecraft:charcoal at layer 0, and its"
+                        + " shallowest source is layer 1 (planted)",
+                "step deepcharter:handbook/staying_safe/fit_hopper asks for " + id(hopper) + " at layer 1, and its"
+                        + " shallowest source is layer 2 (planted)",
+                "the mole restore asks for deepcharter:cicatrium at layer 1, and its shallowest source is layer 2"
+                        + " (planted)");
+        List<String> fuel = deep.stream()
+                .filter(line -> line.startsWith("a pod's fuel asks for "))
+                .toList();
+        List<String> rest = deep.stream().filter(line -> !fuel.contains(line)).toList();
+        expect(helper, rest.equals(expected), "the planted costs read %s, should read %s", rest, expected);
+        expect(
+                helper,
+                fuel.size() == 1
+                        && fuel.getFirst().endsWith(" at layer 0, and its shallowest source is layer 1 (planted)"),
+                "fuel found only in layer 1 reads %s",
+                fuel);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aCostNoBandYieldsAndAStaleExcuseBothFail(GameTestHelper helper) {
         Item cicatrium = OreRegistry.item(OreType.CICATRIUM);
         Cost restore = new Cost("the mole restore", 1, List.of(cicatrium));
 
-        List<String> deep = layerFindings(
-                List.of(restore), Map.of(cicatrium, new Found(2, "breaking deepcharter:cicatrium_ore")), Map.of());
-        List<String> shallow = layerFindings(
-                List.of(restore), Map.of(cicatrium, new Found(1, "breaking deepcharter:cicatrium_ore")), Map.of());
+        List<String> unyielded = layerFindings(List.of(restore), Map.of(), Map.of());
+        List<String> stale = layerFindings(
+                List.of(restore),
+                Map.of(cicatrium, new Found(1, false, "breaking deepcharter:cicatrium_ore")),
+                Map.of("the mole restore | deepcharter:cicatrium", "planted"));
 
         expect(
                 helper,
-                deep.equals(List.of("the mole restore asks for deepcharter:cicatrium at layer 1, and its shallowest"
-                        + " source is layer 2 (breaking deepcharter:cicatrium_ore)")),
-                "a layer 1 restore of a layer 2 ore reads %s",
-                deep);
-        expect(helper, shallow.isEmpty(), "a layer 1 restore of a layer 1 ore reads %s", shallow);
+                unyielded.equals(
+                        List.of("the mole restore asks for [deepcharter:cicatrium] at layer 1, and no band yields it")),
+                "a cost no band yields reads %s",
+                unyielded);
+        expect(
+                helper,
+                stale.equals(List.of("DEEP_COSTS excuses the mole restore | deepcharter:cicatrium, which asks for"
+                        + " nothing deeper")),
+                "an excuse for a cost that passes reads %s",
+                stale);
         helper.succeed();
     }
 
@@ -1216,6 +1300,8 @@ public class ObtainableItemsTest {
         private final Set<String> transformed = new HashSet<>();
         /** The band being walked: a deep crate of a deeper layer is not broken yet. */
         private int layer = LayerChain.SURFACE;
+        /** True once the walk adds the catalyst shop, past every band. */
+        private boolean sold;
 
         Derivation(GameTestHelper helper) {
             this.helper = helper;
@@ -1237,7 +1323,8 @@ public class ObtainableItemsTest {
 
         /** Adds what the repair station's catalyst shop sells, after every band. */
         void sell(Set<Item> items) {
-            layer = Found.SOLD;
+            layer++;
+            sold = true;
             items.forEach(item -> obtain(new ItemStack(item), "only the repair station's catalyst shop"));
         }
 
@@ -1316,7 +1403,7 @@ public class ObtainableItemsTest {
 
         private void obtain(ItemStack stack, String how) {
             if (!stack.isEmpty()) {
-                found.putIfAbsent(stack.getItem(), new Found(layer, how));
+                found.putIfAbsent(stack.getItem(), new Found(layer, sold, how));
             }
         }
 

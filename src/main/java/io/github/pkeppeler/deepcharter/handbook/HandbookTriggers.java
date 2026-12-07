@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeEvents;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -105,6 +106,14 @@ public final class HandbookTriggers {
     /** The zone at the bottom of a layer: the Deep Claim in layer 1, Prospector's Run in layer 2. */
     private static final int FLOOR_ZONE = Zones.COUNT - 1;
 
+    /**
+     * The deepest layer a player can reach once they have done a step, for the steps that open one: a boarded Mole digs
+     * the Claim, and the breach opens the Old Workings. The breach's trigger reads its layer here, and {@code
+     * ObtainableItemsTest} asks each later step's items at it (#1856), so a new step that opens a layer goes here.
+     */
+    public static final Map<Identifier, Integer> OPENS_LAYER =
+            Map.of(BOARD_MOLE, THE_CLAIM, BREACH_WORKINGS, THE_OLD_WORKINGS);
+
     private HandbookTriggers() {}
 
     private static Identifier directive(String path) {
@@ -181,7 +190,8 @@ public final class HandbookTriggers {
 
     /** The first descent of a player from the Claim into the Old Workings. A vehicle's other riders are crossed on their own call. */
     private static void onCrossed(Entity entity, ServerLevel from, ServerLevel to, int fromLayer, int toLayer) {
-        if (entity instanceof ServerPlayer player && fromLayer == THE_CLAIM && toLayer == THE_OLD_WORKINGS) {
+        int breached = Objects.requireNonNull(OPENS_LAYER.get(BREACH_WORKINGS), "the breach opens a layer");
+        if (entity instanceof ServerPlayer player && toLayer == breached && fromLayer == breached - 1) {
             Directives.fire(player, BREACH_WORKINGS);
         }
     }
