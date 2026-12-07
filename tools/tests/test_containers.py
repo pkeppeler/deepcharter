@@ -12,6 +12,22 @@ import containers  # noqa: E402
 import pngio  # noqa: E402
 
 
+def screen(name: str):
+    return containers.screen_panel(containers.SCREENS[name])
+
+
+# The size vanilla 26.3 reads each output at, by its path under textures/gui/: a sheet is 256 x 256, and a sprite is read at its
+# own size, so a sprite drawn any other size is stretched or cut.
+VANILLA_SIZES = {
+    "container/": (256, 256),
+    "sprites/container/furnace/lit_progress.png": (14, 14),
+    "sprites/container/furnace/burn_progress.png": (24, 16),
+    "sprites/container/slot/": (16, 16),
+    "sprites/container/creative_inventory/tab_": (26, 32),
+    "sprites/container/creative_inventory/scroller": (12, 15),
+}
+
+
 class ContainersTest(unittest.TestCase):
     def test_the_committed_screens_are_what_the_tool_draws(self):
         for path, canvas in containers.outputs().items():
@@ -39,7 +55,8 @@ class ContainersTest(unittest.TestCase):
 
     def test_the_other_screens_wells_sit_at_vanillas_slots(self):
         """The corners vanilla 26.3's own textures put their slots at: the inventory's armour, offhand, 2x2 grid, result and
-        rows; the hopper's row of five; the dispenser's 3x3; the shulker box's three rows; the creative tabs' grids from x = 8."""
+        rows; the hopper's row of five; the dispenser's 3x3; the shulker box's three rows; the creative tabs' grids from x = 8.
+        They are a copy measured from the 26.3 client jar, pinned here: a Minecraft update must measure them again."""
         player = [(7, y) for y in (83, 101, 119, 141)]
         # Each screen's single slots, then the first slot of each row of nine, whose other eight follow 18 apart.
         expected = {
@@ -51,9 +68,9 @@ class ContainersTest(unittest.TestCase):
             "items": ([], [(8, y) for y in (17, 35, 53, 71, 89, 111)]),
             "inventory tab": ([(53, 5), (107, 5), (53, 32), (107, 32), (34, 19)], [(8, y) for y in (53, 71, 89, 111)]),
         }
-        canvases = {"inventory": containers.inventory_panel(), "hopper": containers.hopper_panel(),
-                    "dispenser": containers.dispenser_panel(), "shulker": containers.shulker_panel(),
-                    "items": containers.creative_panel("items"), "inventory tab": containers.creative_panel("inventory")}
+        canvases = {"inventory": screen("inventory"), "hopper": screen("hopper"),
+                    "dispenser": screen("dispenser"), "shulker": screen("shulker_box"),
+                    "items": screen("creative_inventory/tab_items"), "inventory tab": screen("creative_inventory/tab_inventory")}
         dark = containers.C["steel.1"]
         well = containers.C["steel.4"]
         for name, (singles, rows) in expected.items():
@@ -65,12 +82,12 @@ class ContainersTest(unittest.TestCase):
 
     def test_the_players_window_is_dark_where_vanilla_draws_the_figure(self):
         """InventoryScreen draws the player from (26, 8) to (75, 78); the creative inventory tab from (73, 6) to (105, 49)."""
-        for canvas, (x0, y0, x1, y1) in ((containers.inventory_panel(), (26, 8, 75, 78)),
-                                          (containers.creative_panel("inventory"), (73, 6, 105, 49))):
+        for canvas, (x0, y0, x1, y1) in ((screen("inventory"), (26, 8, 75, 78)),
+                                          (screen("creative_inventory/tab_inventory"), (73, 6, 105, 49))):
             self.assertEqual({containers.C["steel.2"]}, {canvas.get(x, y) for x in range(x0, x1) for y in range(y0, y1)})
 
     def test_the_search_box_is_dark_under_vanillas_white_text(self):
-        canvas = containers.creative_panel("search")
+        canvas = screen("creative_inventory/tab_item_search")
         self.assertEqual({containers.C["steel.2"]}, {canvas.get(x, y) for x in range(81, 169) for y in range(5, 15)})
 
     def test_a_selected_tab_opens_into_the_panel(self):
@@ -94,11 +111,45 @@ class ContainersTest(unittest.TestCase):
                 colours = {hint.get(x, y) for x in range(16) for y in range(16)}
                 self.assertEqual({(0, 0, 0, 0), containers.C["steel.6"]}, colours)
 
+    def test_every_output_is_the_size_vanilla_reads_it_at(self):
+        for path, canvas in containers.outputs().items():
+            name = path.relative_to(containers.GUI).as_posix()
+            sizes = [size for prefix, size in VANILLA_SIZES.items() if name.startswith(prefix)]
+            with self.subTest(output=name):
+                self.assertEqual(1, len(sizes), "one vanilla size per output: add it to VANILLA_SIZES")
+                self.assertEqual(sizes[0], (canvas.width, canvas.height))
+
+    def test_the_crafting_arrow_points_from_the_grid_to_the_result(self):
+        """Vanilla's arrow fills (135, 29) to (150, 41): the shaft starts at its left edge, the point is its right edge's middle."""
+        canvas = screen("inventory")
+        arrow = containers.C["steel.5"]
+        self.assertEqual(arrow, canvas.get(135, 35))
+        self.assertEqual(arrow, canvas.get(150, 35))
+        self.assertNotEqual(arrow, canvas.get(150, 30))
+        self.assertNotEqual(arrow, canvas.get(151, 35))
+        self.assertEqual(arrow, canvas.get(144, 29))
+
+    def test_the_destroy_slot_is_a_red_well_crossed(self):
+        canvas = screen("creative_inventory/tab_inventory")
+        x, y = containers.DESTROY
+        self.assertEqual(containers.C["steel.1"], canvas.get(x, y))
+        self.assertEqual(containers.C["company.1"], canvas.get(x + 2, y + 9))
+        for dx, dy in ((4, 4), (13, 13), (13, 4), (4, 13), (9, 9)):
+            with self.subTest(dx=dx, dy=dy):
+                self.assertEqual(containers.C["steel.0"], canvas.get(x + dx, y + dy))
+
+    def test_the_scroller_is_ridged_and_greys_out_when_disabled(self):
+        enabled, disabled = containers.scroller(True), containers.scroller(False)
+        self.assertEqual(containers.C["steel.5"], enabled.get(5, 1))
+        self.assertEqual(containers.C["steel.3"], enabled.get(5, 2))
+        self.assertEqual(containers.C["steel.3"], disabled.get(5, 1))
+        self.assertEqual(containers.C["steel.2"], disabled.get(5, 2))
+
     def test_the_panels_are_their_screens_size_and_clear_round_them(self):
         panels = ((containers.furnace_panel(), 176, 166), (containers.chest_panel(), 176, 222),
-                  (containers.inventory_panel(), 176, 166), (containers.hopper_panel(), 176, 133),
-                  (containers.dispenser_panel(), 176, 166), (containers.shulker_panel(), 176, 166),
-                  *((containers.creative_panel(kind), 195, 136) for kind in ("items", "search", "inventory")))
+                  (screen("inventory"), 176, 166), (screen("hopper"), 176, 133),
+                  (screen("dispenser"), 176, 166), (screen("shulker_box"), 176, 166),
+                  *((screen(f"creative_inventory/{kind}"), 195, 136) for kind in ("tab_items", "tab_item_search", "tab_inventory")))
         for canvas, width, height in panels:
             self.assertEqual(0, canvas.get(width, 0)[3])
             self.assertEqual(0, canvas.get(0, height)[3])

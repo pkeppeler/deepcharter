@@ -19,6 +19,7 @@ Standard library only.
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -58,6 +59,8 @@ CRAFTING = ((97, 17), (115, 17), (97, 35), (115, 35))
 CRAFTING_RESULT = (153, 27)
 PLAYER_WINDOW = (25, 7, 51, 72)
 CRAFTING_ARROW = (135, 29)
+# The crafting arrow's box: vanilla's inventory.png draws its arrow from (135, 29) to (150, 41).
+SMALL_ARROW_SIZE = (16, 13)
 # The hopper: 133 tall, five slots in a row, the player's rows from (7, 50).
 HOPPER_HEIGHT = 133
 HOPPER_SLOTS = tuple((43 + SLOT * column, 19) for column in range(5))
@@ -66,11 +69,13 @@ HOPPER_INVENTORY_Y = 50
 DISPENSER_SLOTS = tuple((61 + SLOT * column, 16 + SLOT * row) for row in range(3) for column in range(3))
 # The shulker box: three rows of nine from (7, 17). Vanilla's screen is 167 tall but its panel 166, as here.
 SHULKER_ROWS = 3
-# The creative inventory (CreativeModeInventoryScreen): 195 x 136, every grid one pixel further right than the others.
+# The creative inventory (CreativeModeInventoryScreen): 195 x 136, every grid one pixel further right than the others; its item
+# tabs show five rows of nine and the hotbar.
 CREATIVE_WIDTH = 195
 CREATIVE_HEIGHT = 136
 CREATIVE_COLUMN_X = 8
 CREATIVE_ROWS_Y = 17
+CREATIVE_GRID_ROWS = 5
 CREATIVE_HOTBAR_Y = 111
 SCROLL_TRACK = (174, 17, 14, 112)
 SEARCH_BOX = (80, 4, 90, 12)
@@ -80,6 +85,18 @@ CREATIVE_OFFHAND = (34, 19)
 CREATIVE_WINDOW = (72, 5, 34, 45)
 CREATIVE_INVENTORY_Y = 53
 DESTROY = (172, 111)
+# The destroy slot's cross, as vanilla's tab_inventory.png crosses its slot: two strokes two pixels wide, from 4 pixels in, 10 long.
+CROSS_INSET = 4
+CROSS_LENGTH = 10
+# The noise seeds of the panels' enamel, one per sheet, and of the tabs' faces, one per column from TAB_SEED.
+FURNACE_SEED = 14231
+CHEST_SEED = 14232
+INVENTORY_SEED = 14233
+HOPPER_SEED = 14234
+DISPENSER_SEED = 14235
+SHULKER_SEED = 14236
+CREATIVE_SEED = 14237
+TAB_SEED = 14240
 # A tab is 26 x 32; vanilla draws column c's from tab sprite c + 1, a top tab 28 above the panel and a bottom one 4 above its
 # foot, so a tab's last (or first) four rows lie over the panel's frame. Column 0 stands on the panel's left edge, column 6 on its
 # right. An unselected tab sits behind the panel and stands two rows shorter.
@@ -133,13 +150,14 @@ def panel(canvas: Canvas, height: int, seed: int, width: int = WIDTH) -> None:
         canvas.put(x + 1, y + 1, C["brass.2"])
 
 
-def well(canvas: Canvas, x: int, y: int, size: int = SLOT, height: int | None = None, inside: str = "steel.4") -> None:
-    """A sunken slot: dark at the top and left, light at the bottom and right, steel inside. Its item draws at (x+1, y+1). A well
-    of another height (a scroll track, a search box) takes height."""
+def well(canvas: Canvas, x: int, y: int, size: int = SLOT, height: int | None = None, inside: str = "steel.4",
+         edge: str = "steel.1") -> None:
+    """A sunken slot: edge-dark at the top and left, light at the bottom and right, steel inside. Its item draws at (x+1, y+1). A
+    well of another height (a scroll track, a search box, the player's window) takes height."""
     tall = size if height is None else height
     fill(canvas, x, y, size, tall, inside)
-    fill(canvas, x, y, size - 1, 1, "steel.1")
-    fill(canvas, x, y, 1, tall - 1, "steel.1")
+    fill(canvas, x, y, size - 1, 1, edge)
+    fill(canvas, x, y, 1, tall - 1, edge)
     fill(canvas, x + 1, y + tall - 1, size - 1, 1, "enamel.3")
     fill(canvas, x + size - 1, y + 1, 1, tall - 1, "enamel.3")
 
@@ -150,13 +168,6 @@ def inventory(canvas: Canvas, top: int, left: int = COLUMN_X) -> None:
             well(canvas, left + column * SLOT, top + row * SLOT)
     for column in range(COLUMNS):
         well(canvas, left + column * SLOT, top + 3 * SLOT + HOTBAR_GAP)
-
-
-def window(canvas: Canvas, x: int, y: int, w: int, h: int) -> None:
-    """The dark window the player's figure stands in, sunk like a well."""
-    well(canvas, x, y, w, h, inside="steel.2")
-    fill(canvas, x, y, w - 1, 1, "steel.0")
-    fill(canvas, x, y, 1, h - 1, "steel.0")
 
 
 # The firebox grate the flame fills, 14 x 14, and the arrow the burn fills, 24 x 16: '#' is drawn, '.' left as it is.
@@ -195,13 +206,16 @@ ARROW_SHAPE = _arrow()
 
 
 def _small_arrow() -> list[str]:
-    """The crafting grid's arrow: a shaft three rows thick and a head that widens back from its point, in a 16 x 13 box."""
+    """The crafting grid's arrow: a shaft three rows thick and a head that widens back from its point, in its box."""
+    width, height = SMALL_ARROW_SIZE
+    tip = width - 1
+    middle = height // 2
     rows = []
-    for y in range(13):
+    for y in range(height):
         row = ""
-        for x in range(16):
-            shaft = 0 <= x <= 9 and 5 <= y <= 7
-            head = 9 <= x <= 15 and (15 - x) >= abs(y - 6) - 0.5
+        for x in range(width):
+            shaft = 0 <= x <= 9 and middle - 1 <= y <= middle + 1
+            head = 9 <= x <= tip and (tip - x) >= abs(y - middle) - 0.5
             row += "#" if shaft or head else "."
         rows.append(row)
     return rows
@@ -219,7 +233,7 @@ def shape(canvas: Canvas, rows: list[str], x: int, y: int, colour) -> None:
 
 def furnace_panel() -> Canvas:
     canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, FURNACE_HEIGHT, 14231)
+    panel(canvas, FURNACE_HEIGHT, FURNACE_SEED)
     for x, y in FURNACE_SLOTS:
         well(canvas, x, y)
     well(canvas, *RESULT, size=26)
@@ -231,7 +245,7 @@ def furnace_panel() -> Canvas:
 
 def chest_panel() -> Canvas:
     canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, CHEST_HEIGHT, 14232)
+    panel(canvas, CHEST_HEIGHT, CHEST_SEED)
     for row in range(CHEST_ROWS):
         for column in range(COLUMNS):
             well(canvas, COLUMN_X + column * SLOT, CHEST_TOP_Y + row * SLOT)
@@ -239,75 +253,77 @@ def chest_panel() -> Canvas:
     return canvas
 
 
-def inventory_panel() -> Canvas:
+@dataclass(frozen=True)
+class Screen:
+    """A screen's panel as data: its size and enamel seed, the single wells (slot corners), the rows of nine (each row's first
+    corner), the wells of other shapes (x, y, width, height, inside, edge), the player's rows and hotbar (their top, or None) and
+    the extras some screens draw: the crafting arrow and the destroy slot."""
+
+    height: int
+    seed: int
+    inventory_y: int | None
+    slots: tuple[tuple[int, int], ...] = ()
+    rows: tuple[tuple[int, int], ...] = ()
+    shaped: tuple[tuple[int, int, int, int, str, str], ...] = ()
+    arrow: tuple[int, int] | None = None
+    destroy: tuple[int, int] | None = None
+    width: int = WIDTH
+    left: int = COLUMN_X
+
+
+def _player_window(x: int, y: int, w: int, h: int) -> tuple[int, int, int, int, str, str]:
+    """The dark window the player's figure stands in, sunk like a well with a darker edge."""
+    return x, y, w, h, "steel.2", "steel.0"
+
+
+def _creative_grid(*shaped: tuple[int, int, int, int, str, str]) -> Screen:
+    """A creative item tab: five rows of nine, the hotbar and the scroll track, and any other well (the search box)."""
+    rows = tuple((CREATIVE_COLUMN_X, CREATIVE_ROWS_Y + SLOT * row) for row in range(CREATIVE_GRID_ROWS))
+    return Screen(CREATIVE_HEIGHT, CREATIVE_SEED, None, rows=(*rows, (CREATIVE_COLUMN_X, CREATIVE_HOTBAR_Y)),
+                  shaped=((*SCROLL_TRACK, "steel.4", "steel.1"), *shaped), width=CREATIVE_WIDTH)
+
+
+SCREENS = {
+    "inventory": Screen(FURNACE_HEIGHT, INVENTORY_SEED, FURNACE_INVENTORY_Y, slots=(*ARMOUR, OFFHAND, *CRAFTING, CRAFTING_RESULT),
+                        shaped=(_player_window(*PLAYER_WINDOW),), arrow=CRAFTING_ARROW),
+    "hopper": Screen(HOPPER_HEIGHT, HOPPER_SEED, HOPPER_INVENTORY_Y, slots=HOPPER_SLOTS),
+    "dispenser": Screen(FURNACE_HEIGHT, DISPENSER_SEED, FURNACE_INVENTORY_Y, slots=DISPENSER_SLOTS),
+    "shulker_box": Screen(FURNACE_HEIGHT, SHULKER_SEED, FURNACE_INVENTORY_Y,
+                          rows=tuple((COLUMN_X, CHEST_TOP_Y + SLOT * row) for row in range(SHULKER_ROWS))),
+    "creative_inventory/tab_items": _creative_grid(),
+    "creative_inventory/tab_item_search": _creative_grid((*SEARCH_BOX, "steel.2", "steel.1")),
+    "creative_inventory/tab_inventory": Screen(CREATIVE_HEIGHT, CREATIVE_SEED, CREATIVE_INVENTORY_Y,
+                                               slots=(*CREATIVE_ARMOUR, CREATIVE_OFFHAND),
+                                               shaped=(_player_window(*CREATIVE_WINDOW),), destroy=DESTROY,
+                                               width=CREATIVE_WIDTH, left=CREATIVE_COLUMN_X),
+}
+
+
+def screen_panel(screen: Screen) -> Canvas:
     canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, FURNACE_HEIGHT, 14233)
-    for x, y in (*ARMOUR, OFFHAND, *CRAFTING, CRAFTING_RESULT):
+    panel(canvas, screen.height, screen.seed, screen.width)
+    for x, y in screen.slots:
         well(canvas, x, y)
-    window(canvas, *PLAYER_WINDOW)
-    shape(canvas, SMALL_ARROW, *CRAFTING_ARROW, "steel.5")
-    inventory(canvas, FURNACE_INVENTORY_Y)
-    return canvas
-
-
-def hopper_panel() -> Canvas:
-    canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, HOPPER_HEIGHT, 14234)
-    for x, y in HOPPER_SLOTS:
-        well(canvas, x, y)
-    inventory(canvas, HOPPER_INVENTORY_Y)
-    return canvas
-
-
-def dispenser_panel() -> Canvas:
-    canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, FURNACE_HEIGHT, 14235)
-    for x, y in DISPENSER_SLOTS:
-        well(canvas, x, y)
-    inventory(canvas, FURNACE_INVENTORY_Y)
-    return canvas
-
-
-def shulker_panel() -> Canvas:
-    canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, FURNACE_HEIGHT, 14236)
-    for row in range(SHULKER_ROWS):
+    for x, y in screen.rows:
         for column in range(COLUMNS):
-            well(canvas, COLUMN_X + column * SLOT, CHEST_TOP_Y + row * SLOT)
-    inventory(canvas, FURNACE_INVENTORY_Y)
-    return canvas
-
-
-def creative_panel(kind: str) -> Canvas:
-    """A creative tab's background: "items" (a grid of five rows, the hotbar and the scroll track), "search" (the same under a
-    search box) or "inventory" (the player's armour, offhand and window, their rows and the slot that destroys an item)."""
-    canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, CREATIVE_HEIGHT, 14237, CREATIVE_WIDTH)
-    if kind == "inventory":
-        for x, y in (*CREATIVE_ARMOUR, CREATIVE_OFFHAND):
-            well(canvas, x, y)
-        window(canvas, *CREATIVE_WINDOW)
-        inventory(canvas, CREATIVE_INVENTORY_Y, CREATIVE_COLUMN_X)
-        destroy(canvas, *DESTROY)
-        return canvas
-    for row in range(5):
-        for column in range(COLUMNS):
-            well(canvas, CREATIVE_COLUMN_X + column * SLOT, CREATIVE_ROWS_Y + row * SLOT)
-    for column in range(COLUMNS):
-        well(canvas, CREATIVE_COLUMN_X + column * SLOT, CREATIVE_HOTBAR_Y)
-    x, y, w, h = SCROLL_TRACK
-    well(canvas, x, y, w, h)
-    if kind == "search":
-        x, y, w, h = SEARCH_BOX
-        well(canvas, x, y, w, h, inside="steel.2")
+            well(canvas, x + column * SLOT, y)
+    for x, y, w, h, inside, edge in screen.shaped:
+        well(canvas, x, y, w, h, inside, edge)
+    if screen.arrow is not None:
+        shape(canvas, SMALL_ARROW, *screen.arrow, "steel.5")
+    if screen.inventory_y is not None:
+        inventory(canvas, screen.inventory_y, screen.left)
+    if screen.destroy is not None:
+        destroy(canvas, *screen.destroy)
     return canvas
 
 
 def destroy(canvas: Canvas, x: int, y: int) -> None:
     """The slot that destroys what is dropped in it: a well in the Company's red with a dark cross."""
     well(canvas, x, y, inside="company.1")
-    for i in range(10):
-        for dx, dy in ((4 + i, 4 + i), (13 - i, 4 + i)):
+    far = CROSS_INSET + CROSS_LENGTH - 1
+    for i in range(CROSS_LENGTH):
+        for dx, dy in ((CROSS_INSET + i, CROSS_INSET + i), (far - i, CROSS_INSET + i)):
             canvas.put(x + dx, y + dy, C["steel.0"])
             canvas.put(x + dx + 1, y + dy, C["steel.0"])
 
@@ -361,7 +377,7 @@ def tab(top: bool, selected: bool, column: int) -> Canvas:
         in_panel = left <= x <= right and (y >= TAB_HEIGHT - TAB_OVERLAP if top else y < TAB_OVERLAP)
         return in_tab or in_panel
 
-    return framed(TAB_WIDTH, TAB_HEIGHT, inside, "enamel.2" if selected else "enamel.1", 14240 + column)
+    return framed(TAB_WIDTH, TAB_HEIGHT, inside, "enamel.2" if selected else "enamel.1", TAB_SEED + column)
 
 
 def scroller(enabled: bool) -> Canvas:
@@ -504,13 +520,7 @@ def outputs() -> dict[Path, Canvas]:
         GUI / "container/generic_54.png": chest_panel(),
         GUI / "sprites/container/furnace/lit_progress.png": lit_progress(),
         GUI / "sprites/container/furnace/burn_progress.png": burn_progress(),
-        GUI / "container/inventory.png": inventory_panel(),
-        GUI / "container/hopper.png": hopper_panel(),
-        GUI / "container/dispenser.png": dispenser_panel(),
-        GUI / "container/shulker_box.png": shulker_panel(),
-        GUI / "container/creative_inventory/tab_items.png": creative_panel("items"),
-        GUI / "container/creative_inventory/tab_item_search.png": creative_panel("search"),
-        GUI / "container/creative_inventory/tab_inventory.png": creative_panel("inventory"),
+        **{GUI / f"container/{name}.png": screen_panel(screen) for name, screen in SCREENS.items()},
         **{GUI / f"sprites/container/slot/{name}.png": slot_hint(name) for name in SLOT_HINTS},
         GUI / "sprites/container/creative_inventory/scroller.png": scroller(True),
         GUI / "sprites/container/creative_inventory/scroller_disabled.png": scroller(False),
