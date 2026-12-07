@@ -184,6 +184,26 @@ class CommentLengthGateTest(unittest.TestCase):
         self.assertEqual(self.in_repo(gate.violations, "main", "HEAD"), [])
         self.assertEqual(self.in_repo(gate.main, ["--base", "main", "--head", "HEAD"]), 0)
 
+    def test_no_head_from_a_subdirectory_reads_the_whole_repo(self):
+        """Paths are read from the repo root: run from `tools/`, the gate still finds an edit and a new file under src/."""
+        (self.repo / "tools").mkdir()
+        self.write(BASE.replace("int shortened;", f"// {LONG}\n    int shortened;"))
+        self.write(f"// {LONG}\n", "src/main/java/New.java")
+        old = Path.cwd()
+        os.chdir(self.repo / "tools")
+        try:
+            found = gate.violations("main", None)
+        finally:
+            os.chdir(old)
+        self.assertEqual(sorted(f.split(":")[0] for f in found), ["src/main/java/Fixture.java", "src/main/java/New.java"])
+
+    def test_no_head_unreadable_file_fails_loudly(self):
+        (self.repo / "src/main/java/Bad.java").write_bytes(b"// \xff\xfe\n")
+        with self.assertRaises(SystemExit) as raised:
+            self.in_repo(gate.violations, "main", None)
+        self.assertIn("comment_length_gate: cannot read", str(raised.exception))
+        self.assertIn("Bad.java", str(raised.exception))
+
     def test_no_head_skips_a_line_the_working_tree_removed(self):
         self.commit(BASE.replace("int shortened;", f"// {LONG}\n    int shortened;"))
         self.write(BASE)

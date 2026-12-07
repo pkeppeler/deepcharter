@@ -2,8 +2,9 @@
 
 palantir-java-format wraps code but never reflows comments. The gate reads `git diff -U0` from the merge base of
 --base and --head (with no --head, of --base and HEAD, to the working tree: staged, unstaged and untracked files
-too, so a run before a commit sees the lines it is about to add, #2043), and fails on an added line that holds a comment (Javadoc, block, `//`, trailing too) over 120
-columns (a character; a tab counts 1). Untouched lines and code lines are never read. A comment that is one token,
+too, so a run before a commit sees the lines it is about to add, #2043), and fails on an added line that holds a
+comment (Javadoc, block, `//`, trailing too) over 120 columns (a character; a tab counts 1). Paths are read from the
+repo root, whatever the working directory. Untouched lines and code lines are never read. A comment that is one token,
 or `@see`/`{@link` and one token, is exempt. A missing base ref or merge base fails loudly. CI runs it after
 merge-main, which has just fetched origin/main; CI and the pre-push hook pass --head, so they read commits only, and
 the hook passes --fetch, since a stale origin/main would flag lines main added.
@@ -23,6 +24,7 @@ import sys
 from pathlib import Path
 
 LIMIT = 120
+SOURCES = ":(top,glob)src/**/*.java"
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 
@@ -112,33 +114,41 @@ def git(*args: str) -> str:
     return done.stdout
 
 
+def read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise SystemExit(f"comment_length_gate: cannot read {path}: {error}") from error
+
+
 def violations(base: str, head: str | None) -> list[str]:
     """Added comment lines over the limit, from the merge base to `head`, or to the working tree when `head` is None."""
-    for role, ref in (("base", base), ("head", head or "HEAD")):
+    tip = head or "HEAD"
+    for role, ref in (("base", base), ("head", tip)):
         probe = ["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"]
         if subprocess.run(probe, capture_output=True, check=False).returncode:
             raise SystemExit(
                 f"comment_length_gate: {role} ref {ref} is missing: "
                 "run `git fetch origin main` (CI: merge-main fetches it)"
             )
-    found_base = subprocess.run(["git", "merge-base", base, head or "HEAD"], capture_output=True, text=True, check=False)
+    found_base = subprocess.run(["git", "merge-base", base, tip], capture_output=True, text=True, check=False)
     merge_base = found_base.stdout.strip()
     if not merge_base:
         reason = found_base.stderr.strip() or "unrelated histories"
-        raise SystemExit(f"comment_length_gate: no merge base of {base} and {head or 'HEAD'}: {reason}")
+        raise SystemExit(f"comment_length_gate: no merge base of {base} and {tip}: {reason}")
     diff = git(
         "diff", "-U0", "-M", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
-        merge_base, *([head] if head else []), "--", "src/**/*.java",
+        merge_base, *([head] if head else []), "--", SOURCES,
     )
     added = added_lines(diff)
     if head is None:
         top = Path(git("rev-parse", "--show-toplevel").strip())
-        untracked = git("ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", "src/**/*.java")
+        untracked = git("ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", SOURCES)
         for path in filter(None, untracked.split("\0")):
-            added[path] = list(range(1, len((top / path).read_text().split("\n")) + 1))
+            added[path] = list(range(1, len(read(top / path).split("\n")) + 1))
     found = []
     for path, numbers in added.items():
-        text = git("show", f"{head}:{path}") if head else (top / path).read_text()
+        text = git("show", f"{head}:{path}") if head else read(top / path)
         lines = text.split("\n")
         spans = comment_spans(text)
         for number in numbers:
