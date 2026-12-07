@@ -29,7 +29,6 @@ class _Object(dict):
 
 
 def _repeats(node: object, where: str) -> list[str]:
-    """Each repeated key at or below `node`, as `<json path>: '<key>'`."""
     found: list[str] = []
     if isinstance(node, _Object):
         found += [f"{where}: '{key}'" for key in node.repeated]
@@ -42,7 +41,6 @@ def _repeats(node: object, where: str) -> list[str]:
 
 
 def duplicate_keys(path: Path, root: Path) -> list[str]:
-    """Each key `path` repeats inside one object, as `<file relative to root> <json path>: '<key>'`."""
     rel = path.relative_to(root).as_posix()
     try:
         parsed = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_Object)
@@ -52,7 +50,6 @@ def duplicate_keys(path: Path, root: Path) -> list[str]:
 
 
 def scan(root: Path) -> list[str]:
-    """Every repeated key in the JSON files under `root/src`."""
     files = sorted(p for p in (root / "src").rglob("*") if p.is_file() and p.suffix in SUFFIXES)
     return [entry for path in files for entry in duplicate_keys(path, root)]
 
