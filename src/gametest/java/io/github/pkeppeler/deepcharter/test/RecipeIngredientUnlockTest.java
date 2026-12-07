@@ -1,0 +1,293 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
+import io.github.pkeppeler.deepcharter.handbook.KnownRecipes;
+import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
+import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Server GameTest for #1962: the parts catalogue never stops at an unexplained dead end. What a charter knows is
+ * measured, not modelled: {@link KnownRecipes#knownFor} is read for a fresh player carrying each obtainable item in
+ * turn, and for a charter on each handbook step with nothing held, with every earlier step's recipes added, as known
+ * recipes are never forgotten. In each such state, every ingredient of every known recipe that a recipe of its own
+ * makes is either known in that state too, or the catalogue is sent a line naming an item to carry that teaches its
+ * recipe (#1955). A line that says only to carry the item itself is a dead end.
+ */
+public class RecipeIngredientUnlockTest {
+    /** Probes joined at once: few enough that the joins stay cheap, enough that the walk takes a few polls. */
+    private static final int BATCH = 64;
+
+    /** Ticks from a probe's join to its read: one discovery poll, and a tick either side. */
+    private static final int SETTLE_TICKS = HandbookTuning.DEFAULT.progressPollTicks() + 2;
+
+    private static final String CARRYING = "carrying only ";
+
+    // About 100 ticks today: one poll per batch of probes.
+    @GameTest(maxTicks = 400)
+    public void everyIngredientOfAKnowableRecipeIsKnownOrHasAnUnlockLine(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        List<Probe> probes = new ArrayList<>();
+        BuiltInRegistries.ITEM.stream()
+                .filter(item -> item != Items.AIR && ObtainableItems.isObtainable(new ItemStack(item)))
+                .sorted(Comparator.comparing(item -> id(item).toString()))
+                .forEach(item -> probes.add(carrying(item)));
+        List<Identifier> steps = HandbookChapters.all(server).stream()
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .map(HandbookChapter.Entry::id)
+                .toList();
+        for (int k = 0; k < steps.size(); k++) {
+            probes.add(onStep(steps, k));
+        }
+        measure(helper, probes, 0, new LinkedHashMap<>(), measured -> {
+            List<State> states = states(measured, steps);
+            Recipes recipes = Recipes.of(server);
+            Map<Item, List<Item>> unlockers = RecipeUnlocksPayload.of(server).unlockers();
+            List<String> deadEnds = recipes.deadEnds(states, unlockers);
+            expect(
+                    helper,
+                    deadEnds.isEmpty(),
+                    "%s ingredient(s) of a knowable recipe can have an unknown recipe and no unlock line to follow;"
+                            + " give each an unlock line, or make its recipe known whenever the outer one is (a case that needs a"
+                            + " design call gets a tested exemption here, with its issue):%n%s",
+                    deadEnds.size(),
+                    String.join("\n", deadEnds));
+
+            // The gate bites: without the lead's unlock line, the lead in the tow cable is a dead end (#1955).
+            Map<Item, List<Item>> withoutLead = new HashMap<>(unlockers);
+            withoutLead.remove(Items.LEAD);
+            List<String> mutated = recipes.deadEnds(states, withoutLead);
+            expect(
+                    helper,
+                    mutated.stream()
+                            .anyMatch(line -> line.startsWith("deepcharter:tow_cable asks for minecraft:lead,")),
+                    "without the lead's unlock line the gate should name the tow cable and the lead. If the lead's"
+                            + " recipe is now known whenever the tow cable's is, point this check at another"
+                            + " ingredient; otherwise the gate no longer bites. Got:%n%s",
+                    String.join("\n", mutated));
+            helper.succeed();
+        });
+    }
+
+    private static Identifier id(Item item) {
+        return BuiltInRegistries.ITEM.getKey(item);
+    }
+
+    private static String stepLabel(Identifier step) {
+        return "on step " + step + " holding nothing";
+    }
+
+    /** A way into a known-recipes state: its name, and its setup, which returns the player to read. */
+    private record Probe(String label, Function<GameTestHelper, Joined> join) {}
+
+    /**
+     * A joined probe player, and for a step probe its charter and the step that must still be current when read, or
+     * null when the charter is past it already: founding completes the first step, so no charter sits on it, and the
+     * carrying probes, on no charter, measure what comes before it.
+     */
+    private record Joined(
+            MockPlayer mock,
+            @Nullable CharterId charter,
+            @Nullable Identifier step) {}
+
+    /** A measured state: what a charter or player knows, and how they came to. */
+    private record State(String label, Set<Identifier> known) {}
+
+    private static Probe carrying(Item item) {
+        return new Probe(CARRYING + id(item), helper -> {
+            MockPlayer mock = MockPlayers.join(helper, "Carrier");
+            mock.player().getInventory().add(new ItemStack(item));
+            return new Joined(mock, null, null);
+        });
+    }
+
+    /** A charter whose earlier steps are done, so {@code steps.get(k)} is current, with nothing held. */
+    private static Probe onStep(List<Identifier> steps, int k) {
+        Identifier step = steps.get(k);
+        return new Probe(stepLabel(step), helper -> {
+            MinecraftServer server = helper.getLevel().getServer();
+            MockPlayer mock = MockPlayers.join(helper, "Stepper");
+            CharterId charter = TestCharters.found(helper, server, mock.player());
+            steps.subList(0, k).forEach(done -> HandbookProgressData.get(server).complete(charter, done));
+            boolean past = HandbookProgressData.get(server).completed(charter).contains(step);
+            return new Joined(mock, charter, past ? null : step);
+        });
+    }
+
+    /**
+     * Joins the probes from {@code from} on, {@link #BATCH} at a time, reads what each knows after a discovery poll,
+     * and hands every probe's set to {@code done} once the last is read.
+     */
+    private static void measure(
+            GameTestHelper helper,
+            List<Probe> probes,
+            int from,
+            Map<String, Set<Identifier>> measured,
+            Consumer<Map<String, Set<Identifier>>> done) {
+        if (from >= probes.size()) {
+            done.accept(measured);
+            return;
+        }
+        MinecraftServer server = helper.getLevel().getServer();
+        List<Probe> batch = probes.subList(from, Math.min(from + BATCH, probes.size()));
+        Map<Probe, Joined> joined = new LinkedHashMap<>();
+        batch.forEach(probe -> joined.put(probe, probe.join().apply(helper)));
+        helper.runAfterDelay(SETTLE_TICKS, () -> {
+            joined.forEach((probe, probed) -> {
+                CharterId charter = probed.charter();
+                if (charter != null && probed.step() == null) {
+                    probed.mock().leave();
+                    return;
+                }
+                if (charter != null) {
+                    Optional<Identifier> current = HandbookChapters.current(
+                                    server, HandbookProgressData.get(server).completed(charter))
+                            .map(HandbookChapter.Entry::id);
+                    expect(
+                            helper,
+                            current.equals(Optional.ofNullable(probed.step())),
+                            "%s: the step should still be current when read, is %s",
+                            probe.label(),
+                            current);
+                }
+                measured.put(
+                        probe.label(),
+                        Set.copyOf(KnownRecipes.knownFor(
+                                server, probed.mock().player().getUUID())));
+                probed.mock().leave();
+            });
+            measure(helper, probes, from + batch.size(), measured, done);
+        });
+    }
+
+    /**
+     * The states to judge: each carrying probe as measured, and each step with every earlier step's recipes added,
+     * since a charter keeps what each step it passed taught.
+     */
+    private static List<State> states(Map<String, Set<Identifier>> measured, List<Identifier> steps) {
+        List<State> states = new ArrayList<>();
+        measured.forEach((label, known) -> {
+            if (label.startsWith(CARRYING)) {
+                states.add(new State(label, known));
+            }
+        });
+        Set<Identifier> passed = new HashSet<>();
+        for (Identifier step : steps) {
+            passed.addAll(measured.getOrDefault(stepLabel(step), Set.of()));
+            states.add(new State(stepLabel(step), Set.copyOf(passed)));
+        }
+        return states;
+    }
+
+    /** The loaded recipes: each one's ingredient slots, and the recipes that make each item. */
+    private record Recipes(Map<Identifier, List<Set<Item>>> slots, Map<Item, Set<Identifier>> producing) {
+        static Recipes of(MinecraftServer server) {
+            var context = SlotDisplayContext.fromLevel(server.overworld());
+            Map<Identifier, List<Set<Item>>> slots = new HashMap<>();
+            Map<Item, Set<Identifier>> producing = new HashMap<>();
+            for (RecipeHolder<?> holder : server.getRecipeManager().getLearnableRecipes()) {
+                Identifier recipe = holder.id().identifier();
+                List<Set<Item>> recipeSlots = new ArrayList<>();
+                for (Ingredient ingredient : holder.value().placementInfo().ingredients()) {
+                    Set<Item> slot = new HashSet<>();
+                    ingredient.display().resolveForStacks(context).forEach(stack -> slot.add(stack.getItem()));
+                    recipeSlots.add(slot);
+                }
+                slots.put(recipe, recipeSlots);
+                server.getRecipeManager().listDisplaysForRecipe(holder.id(), entry -> {
+                    for (ItemStack result : entry.resultItems(context)) {
+                        if (!result.isEmpty()) {
+                            producing
+                                    .computeIfAbsent(result.getItem(), ignored -> new HashSet<>())
+                                    .add(recipe);
+                        }
+                    }
+                });
+            }
+            return new Recipes(slots, producing);
+        }
+
+        /**
+         * One line for each known recipe and ingredient that dead-ends in some state, sorted: the recipe, the
+         * ingredient, a state where it dead-ends, what the catalogue says, and the states that teach its recipe. Every
+         * item a slot takes is checked, since the catalogue can name any of them.
+         */
+        List<String> deadEnds(List<State> states, Map<Item, List<Item>> unlockers) {
+            Map<String, String> lines = new TreeMap<>();
+            for (State state : states) {
+                for (Identifier recipe : state.known()) {
+                    for (Set<Item> slot : slots.getOrDefault(recipe, List.of())) {
+                        for (Item item : slot) {
+                            Set<Identifier> makers = producing.getOrDefault(item, Set.of());
+                            if (makers.isEmpty()
+                                    || makers.stream().anyMatch(state.known()::contains)
+                                    || !unlockers.getOrDefault(item, List.of()).isEmpty()) {
+                                continue;
+                            }
+                            lines.computeIfAbsent(
+                                    recipe + " asks for " + id(item) + ",",
+                                    key -> key + " whose recipe " + new TreeSet<>(makers) + " is unknown "
+                                            + state.label() + "; " + line(unlockers.get(item))
+                                            + "; its recipe is learnt today " + teachers(states, makers));
+                        }
+                    }
+                }
+            }
+            return List.copyOf(lines.values());
+        }
+
+        /** What the catalogue says of an unknown recipe, given the unlockers the client is sent for its item. */
+        private static String line(@Nullable List<Item> unlockers) {
+            if (unlockers == null) {
+                return "the catalogue shows no unlock line";
+            }
+            return unlockers.isEmpty() ? "the catalogue says only to carry one" : "the catalogue names " + unlockers;
+        }
+
+        /** The states that know one of {@code makers}, the first few by name. */
+        private static String teachers(List<State> states, Set<Identifier> makers) {
+            List<String> teaching = states.stream()
+                    .filter(state -> makers.stream().anyMatch(state.known()::contains))
+                    .map(State::label)
+                    .toList();
+            if (teaching.isEmpty()) {
+                return "in no state measured";
+            }
+            String shown = String.join(", ", teaching.subList(0, Math.min(4, teaching.size())));
+            return teaching.size() > 4 ? shown + " and " + (teaching.size() - 4) + " more" : shown;
+        }
+    }
+}
