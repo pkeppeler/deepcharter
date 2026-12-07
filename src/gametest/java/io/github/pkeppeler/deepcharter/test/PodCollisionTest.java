@@ -171,16 +171,21 @@ public class PodCollisionTest {
      */
     private static void succeedWithin(GameTestHelper helper, Runnable poll) {
         String[] last = {"the poll never ran"};
+        boolean[] passed = {false};
         helper.succeedWhen(() -> {
             try {
                 poll.run();
+                passed[0] = true;
             } catch (GameTestException e) {
                 last[0] = e.getDescription().getString();
                 throw e;
             }
         });
+        // The poll's sequence ticks first and its pass is final, so the deadline stands down once the poll has passed.
         helper.startSequence().thenExecuteAfter(DROP_TICKS, () -> {
-            throw failure(helper, "%s ticks after the pods spawned: %s", DROP_TICKS, last[0]);
+            if (!passed[0]) {
+                throw failure(helper, "%s ticks after the pods spawned: %s", DROP_TICKS, last[0]);
+            }
         });
     }
 
@@ -528,7 +533,8 @@ public class PodCollisionTest {
                     if (struck.hull() != FULL_HULL || falling.hull() != FULL_HULL) {
                         throw failure(
                                 helper,
-                                "a falling pod set down on a crew pod inside its tick should cost nothing; hulls %s and %s",
+                                "a falling pod set down on a crew pod inside its tick should cost nothing;"
+                                        + " hulls %s and %s",
                                 struck.hull(),
                                 falling.hull());
                     }
