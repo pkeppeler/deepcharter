@@ -14,7 +14,7 @@ Amended 2026-11-29 (#1694): the crossing's skip also covers vanilla's offer of a
 
 Amended 2026-12-06 (#1994): the arrival ticket no longer lapses on its timeout at the crossing; a crossing keeps it until the riders' own tickets hold the area ([ADR 0178](0178-a-crossing-keeps-its-arrival-ticket-until-the-riders-own-tickets-hold-the-area.md)). The release bullet's "lapses on its timeout, which keeps the arrival area through the swap" now starts once that hold ends.
 
-Amended 2026-12-07 (#1997): a crossing keeps a copy whose light `LightSync` is settling, and hands its watch the light the copy carried ([ADR 0197](0197-a-crossing-keeps-a-copy-whose-light-is-settling-and-its-watch-sends-the-light.md)). The crossing bullet's "or `LightSync` is settling its light" now applies only to a copy with no light record, or one that is not loaded.
+Amended 2026-12-07 (#1997): a crossing keeps a copy whose light `LightSync` is settling, and hands its watch the light the copy carried ([ADR 0197](0197-a-crossing-keeps-a-copy-whose-light-is-settling-and-its-watch-sends-the-light.md)). The crossing bullet's "or `LightSync` is settling its light" now applies only to a chunk that is not loaded (`keepSeamCopy` returns false), which is sent again in full.
 
 ## Decision
 
