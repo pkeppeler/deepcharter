@@ -170,14 +170,22 @@ public class StalkCollapseTest {
         return new AABB(low).minmax(new AABB(high));
     }
 
-    /** Every stalk block of the area, absolute. */
-    private static Set<BlockPos> stalkBlocks(GameTestHelper helper) {
+    /**
+     * Every stalk block within {@code reach} blocks of {@code origin} across, from its row to {@link #AREA_TOP} rows
+     * above it, absolute. A chunk that is not loaded is skipped, not loaded: a block written in this tick keeps its
+     * chunk loaded.
+     */
+    private static Set<BlockPos> stalkBlocksAround(ServerLevel level, BlockPos origin, int reach) {
         Set<BlockPos> found = new HashSet<>();
-        for (int x = AREA_MIN; x <= AREA_MAX; x++) {
-            for (int z = AREA_MIN; z <= AREA_MAX; z++) {
-                for (int y = BASE_ROW; y <= BASE_ROW + AREA_TOP; y++) {
-                    BlockPos pos = helper.absolutePos(new BlockPos(x, y, z));
-                    if (isStalkBlock(helper.getLevel().getBlockState(pos))) {
+        for (int x = -reach; x <= reach; x++) {
+            for (int z = -reach; z <= reach; z++) {
+                BlockPos column = origin.offset(x, 0, z);
+                if (level.getChunkSource().getChunkNow(column.getX() >> 4, column.getZ() >> 4) == null) {
+                    continue;
+                }
+                for (int y = 0; y <= AREA_TOP; y++) {
+                    BlockPos pos = column.above(y);
+                    if (isStalkBlock(level.getBlockState(pos))) {
                         found.add(pos);
                     }
                 }
@@ -439,8 +447,9 @@ public class StalkCollapseTest {
                     }
                 }
             }
+            // Cleared after each try: the next origin's box starts a block east and leaves out this stalk's west side.
+            clearGreatArea(level, origin);
         }
-        clearGreatArea(level, new BlockPos((chunkX << 4) + 15, here.getY(), z));
         if (grew == 0 || reachedOver == 0) {
             throw failure(
                     helper,
@@ -454,10 +463,15 @@ public class StalkCollapseTest {
 
     /** Stone under, and air over, the reach of a great stalk at {@code origin}, so each try starts from bare ground. */
     private static void clearGreatArea(ServerLevel level, BlockPos origin) {
+        clearGreatArea(level, origin, GREAT_CLEAR_HEIGHT);
+    }
+
+    /** As {@link #clearGreatArea(ServerLevel, BlockPos)}, {@code height} rows high. */
+    private static void clearGreatArea(ServerLevel level, BlockPos origin, int height) {
         for (int x = -BRAID_MAX_REACH; x <= BRAID_MAX_REACH; x++) {
             for (int z = -BRAID_MAX_REACH; z <= BRAID_MAX_REACH; z++) {
                 level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-                for (int y = 0; y <= GREAT_CLEAR_HEIGHT; y++) {
+                for (int y = 0; y <= height; y++) {
                     level.setBlock(origin.offset(x, y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
@@ -484,7 +498,12 @@ public class StalkCollapseTest {
         helper.succeed();
     }
 
-    /** The feature that grows the stalks makes a great one rarely: more than never, and well under one in ten. */
+    /**
+     * The feature that grows the stalks makes a great one rarely: more than never, and well under one in ten. Each
+     * stalk grows at the braid's origin, with a great stalk's whole promised reach ({@value #BRAID_MAX_REACH} blocks)
+     * cleared before each try and counted after it (#1732): grown near the area's edge, a stalk that reached past it
+     * would stay uncleared and uncounted. After the last try no stalk block stands outside that reach.
+     */
     @GameTest(maxTicks = TEST_MAX_TICKS)
     public void greatStalksAreRare(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
@@ -497,20 +516,18 @@ public class StalkCollapseTest {
         }
         int great = 0;
         RandomSource random = RandomSource.create(RATE_SEED);
+        BlockPos origin = braidOrigin(helper);
         for (int attempt = 0; attempt < RATE_ATTEMPTS; attempt++) {
-            clearArea(helper, GREAT_CLEAR_HEIGHT);
-            if (!feature.place(
-                    level,
-                    level.getChunkSource().getGenerator(),
-                    random,
-                    helper.absolutePos(new BlockPos(3, BASE_ROW, 3)))) {
+            clearGreatArea(level, origin, AREA_TOP);
+            if (!feature.place(level, level.getChunkSource().getGenerator(), random, origin)) {
                 throw failure(helper, "attempt %s: the feature placed nothing on a flat stone floor", attempt);
             }
-            boolean isGreat = stalkBlocks(helper).stream()
-                    .anyMatch(pos -> level.getBlockState(pos).is(ours("great_stalk")));
+            Set<BlockPos> grown = stalkBlocksAround(level, origin, BRAID_MAX_REACH);
+            boolean isGreat =
+                    grown.stream().anyMatch(pos -> level.getBlockState(pos).is(ours("great_stalk")));
             if (isGreat) {
                 great++;
-            } else if (stalkBlocks(helper).size() > SurfaceTuning.DEFAULT.ordinaryMaxHeight()) {
+            } else if (grown.size() > SurfaceTuning.DEFAULT.ordinaryMaxHeight()) {
                 throw failure(
                         helper,
                         "attempt %s: an ordinary column is taller than %s",
@@ -518,6 +535,22 @@ public class StalkCollapseTest {
                         SurfaceTuning.DEFAULT.ordinaryMaxHeight());
             }
         }
+        Set<BlockPos> outside = stalkBlocksAround(level, origin, 2 * BRAID_MAX_REACH);
+        outside.removeAll(stalkBlocksAround(level, origin, BRAID_MAX_REACH));
+        if (!outside.isEmpty()) {
+            throw failure(
+                    helper,
+                    "after %s tries, %s stalk blocks stand past the %s-block reach the tries clear, first at %s from the origin",
+                    RATE_ATTEMPTS,
+                    outside.size(),
+                    BRAID_MAX_REACH,
+                    outside.stream()
+                            .map(pos -> pos.subtract(origin).toShortString())
+                            .sorted()
+                            .limit(5)
+                            .toList());
+        }
+        clearGreatArea(level, origin, AREA_TOP);
         if (great == 0 || great > RATE_ATTEMPTS / 10) {
             throw failure(
                     helper,
