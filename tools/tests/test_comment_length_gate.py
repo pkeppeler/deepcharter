@@ -155,6 +155,40 @@ class CommentLengthGateTest(unittest.TestCase):
         self.commit(BASE.replace("int shortened;", "int shortened;\n    int added;"))
         self.assertEqual(self.in_repo(gate.main, ["--base", "main"]), 0)
 
+    def test_no_head_reads_uncommitted_changes(self):
+        """#2043: a run before a commit sees the comment lines the commit is about to add, staged, unstaged or new."""
+        added = BASE.replace("int shortened;", f"// {LONG}\n    int shortened;")
+        cases = {
+            "unstaged": lambda: self.write(added),
+            "staged": lambda: (self.write(added), self.git("add", PATH)),
+            "untracked": lambda: self.write(f"// {LONG}\n", "src/main/java/New.java"),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                self.git("checkout", "-q", "-f", "-B", "topic", "main")
+                self.git("clean", "-q", "-fd")
+                change()
+                found = self.in_repo(gate.violations, "main", None)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("New.java:1" if name == "untracked" else "Fixture.java:5", found[0])
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(self.in_repo(gate.main, ["--base", "main"]), 1)
+
+    def test_explicit_head_reads_commits_only(self):
+        """CI and the pre-push hook pass --head: an uncommitted line, or an ignored file, stays out of their run."""
+        self.write("*.ignored.java\n", ".gitignore")
+        self.write(f"// {LONG}\n", "src/main/java/Scratch.ignored.java")
+        self.assertEqual(self.in_repo(gate.violations, "main", None), [])
+        self.write(BASE.replace("int shortened;", f"// {LONG}\n    int shortened;"))
+        self.assertEqual(self.in_repo(gate.violations, "main", "HEAD"), [])
+        self.assertEqual(self.in_repo(gate.main, ["--base", "main", "--head", "HEAD"]), 0)
+
+    def test_no_head_skips_a_line_the_working_tree_removed(self):
+        self.commit(BASE.replace("int shortened;", f"// {LONG}\n    int shortened;"))
+        self.write(BASE)
+        self.assertEqual(self.in_repo(gate.violations, "main", None), [])
+
     def test_fetch_without_origin_fails_loudly(self):
         with self.assertRaises(SystemExit) as raised:
             self.in_repo(gate.main, ["--base", "main", "--fetch"])
