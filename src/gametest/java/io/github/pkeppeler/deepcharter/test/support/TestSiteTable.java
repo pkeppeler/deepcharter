@@ -696,6 +696,9 @@ final class TestSiteTable {
         exempt("FlueScrapeTest", structure);
         exempt("GiantFungusTest", structure);
         exempt("PhonographTest", structure);
+        exempt(
+                "PodCollisionTest",
+                structure + "; it also holds the chunks its drop lanes reach, up to 18 blocks past the structure");
         exempt("PodSyncTest", structure);
         exempt("StalkCollapseTest", structure);
         String ownDimension =
