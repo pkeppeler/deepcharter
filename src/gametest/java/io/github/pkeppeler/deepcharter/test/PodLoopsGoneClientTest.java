@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -10,6 +9,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.OggHeader;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -22,13 +22,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -42,7 +39,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Client GameTest for #1941, on a dedicated server: no pod loop plays on after its pod docks, is discarded or is
  * unloaded, and after docking no pod loop is heard where the player stands. A far pod's loop counts as heard when its
- * file is stereo, since OpenAL fades only mono sources with distance (#1946).
+ * file is stereo, since OpenAL fades only mono sources with distance (#1946). The docking leg judges the tug's cab
+ * loops it saw playing before the tug docked, and needs the far pod's loop still playing when it judges what is heard
+ * where the player stands, so that check has a loop to judge. The discard and unload legs each judge the loops they
+ * saw playing at their pod before it left.
  */
 public class PodLoopsGoneClientTest implements FabricClientGameTest {
     /** Blocks over the bay's floor the tug starts at: out of the bay, so the hangar marks it launched. */
@@ -69,43 +69,17 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
     /** Vanilla's attenuation distance when {@code sounds.json} names none, as for every pod loop. */
     private static final double DEFAULT_RANGE = 16;
 
-    /** Every pod loop the client starts while the test listens. */
-    private static final class Heard implements SoundEventListener {
-        private final List<SoundInstance> loops = new ArrayList<>();
-
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            String path = sound.getIdentifier().getPath();
-            if (sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
-                    && (path.startsWith("pod.engine") || path.equals("pod.rotor"))
-                    && loops.stream().noneMatch(loop -> loop == sound)) {
-                loops.add(sound);
-            }
-        }
-
-        /** The loops picked by {@code which} that the sound engine still plays. */
-        List<SoundInstance> playing(Minecraft client, Predicate<SoundInstance> which) {
-            return loops.stream()
-                    .filter(which)
-                    .filter(client.getSoundManager()::isActive)
-                    .toList();
-        }
-    }
-
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
-        try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
+        try (HeardSounds heard = HeardSounds.listen(context, HeardSounds::podLoop);
+                TwoPlayerServer two = TwoPlayerServer.start(context)) {
             Vec3 bay = two.server().computeOnServer(PodLoopsGoneClientTest::bayFloor);
             int farId = mockPilots(context, two, bay.add(FAR, 0, 0));
             List<SoundInstance> far = awaitLoopsOf(context, heard, farId);
             docked(context, two, heard, bay);
             discarded(context, two, heard, farId, far);
             unloaded(context, two, heard, bay);
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
     }
 
@@ -113,7 +87,7 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
      * The player docks a tug in the bay: no loop of it plays on, no pod loop is heard where the player stands, and the
      * far pod's loop still plays, so that check had a loop to judge.
      */
-    private static void docked(ClientGameTestContext context, TwoPlayerServer two, Heard heard, Vec3 bay) {
+    private static void docked(ClientGameTestContext context, TwoPlayerServer two, HeardSounds heard, Vec3 bay) {
         Vec3 over = bay.add(0, OVER_THE_BAY, 0);
         teleportPlayer(two, over);
         ClientWait.arrived(context, two.server());
@@ -154,7 +128,7 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
 
     /** The server discards the far pod with the mock aboard: no loop of it plays on. */
     private static void discarded(
-            ClientGameTestContext context, TwoPlayerServer two, Heard heard, int farId, List<SoundInstance> far) {
+            ClientGameTestContext context, TwoPlayerServer two, HeardSounds heard, int farId, List<SoundInstance> far) {
         two.server()
                 .runOnServer(server -> TestEntities.require(server.overworld(), farId, PodEntity.class)
                         .discard());
@@ -168,7 +142,7 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
      * The mock pilots a new pod, and the player goes out of range of it, so the client unloads it: no loop of it plays
      * on.
      */
-    private static void unloaded(ClientGameTestContext context, TwoPlayerServer two, Heard heard, Vec3 bay) {
+    private static void unloaded(ClientGameTestContext context, TwoPlayerServer two, HeardSounds heard, Vec3 bay) {
         int podId = mockPilots(context, two, bay.add(FAR, 0, 0));
         List<SoundInstance> loops = awaitLoopsOf(context, heard, podId);
         Vec3 away = bay.add(AWAY, OVER_THE_BAY, 0);
@@ -212,7 +186,7 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
     }
 
     /** Waits until the client plays a positional loop at pod {@code podId}, and returns the loops it plays there. */
-    private static List<SoundInstance> awaitLoopsOf(ClientGameTestContext context, Heard heard, int podId) {
+    private static List<SoundInstance> awaitLoopsOf(ClientGameTestContext context, HeardSounds heard, int podId) {
         ClientWait.until(
                 context,
                 "a loop of the mock's pod " + podId + " playing on the client",

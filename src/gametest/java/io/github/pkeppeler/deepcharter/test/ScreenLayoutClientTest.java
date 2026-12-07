@@ -67,6 +67,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrtDemoScreen;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
@@ -91,7 +92,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -110,7 +111,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import net.minecraft.client.sounds.SoundEventListener;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -120,6 +121,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Client GameTest for #381: every mod screen fits the default window (854 x 480 at GUI scale 2, so 427 x 240), with the
@@ -1032,17 +1034,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // The largest numbers there are; the buttons show only once the laugh ends, so the variants wait for them, then
         // show DISCONNECT. Built outside a death, the screen is not the live sequence: it plays none of the sequence's
         // sounds, which nothing would ever stop.
-        List<Identifier> sequenceSounds = new CopyOnWriteArrayList<>();
-        SoundEventListener heard = (sound, events, range) -> {
-            if (sound.getIdentifier().getPath().startsWith("continuity.")) {
-                sequenceSounds.add(sound.getIdentifier());
-            }
-        };
+        AtomicReference<@Nullable HeardSounds> heard = new AtomicReference<>();
         cases.add(new Case(
                 "continuity event",
                 () -> {
                     Minecraft client = Minecraft.getInstance();
-                    client.getSoundManager().addListener(heard);
+                    heard.set(HeardSounds.listen(
+                            client, sound -> sound.getIdentifier().getPath().startsWith("continuity.")));
                     return new ContinuityScreen(ClientSession.player(client), 99999, 9999);
                 },
                 List.of(new Variant("its buttons", (context, screen) -> {
@@ -1050,7 +1048,12 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
                             context,
                             "RETURN TO WORK shown",
                             client -> !ClientChecks.visibleWidgets(screen).isEmpty());
-                    context.runOnClient(client -> client.getSoundManager().removeListener(heard));
+                    HeardSounds sequence =
+                            Objects.requireNonNull(heard.get(), "<listening since the screen was built>");
+                    context.runOnClient(client -> sequence.close());
+                    List<Identifier> sequenceSounds = sequence.started().stream()
+                            .map(SoundInstance::getIdentifier)
+                            .toList();
                     require(
                             sequenceSounds.isEmpty(),
                             "a Continuity Event screen that is not the live sequence plays nothing, it played "

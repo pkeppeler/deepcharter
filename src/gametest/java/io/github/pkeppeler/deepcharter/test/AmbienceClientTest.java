@@ -19,11 +19,11 @@ import io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes.Holds;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -31,8 +31,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -66,35 +64,17 @@ public class AmbienceClientTest implements FabricClientGameTest {
             AmbienceTuning.DEFAULT.distanceMax(),
             AmbienceTuning.DEFAULT.spotTries());
 
-    /** Every sound the client starts, in order. */
-    private static final class Heard implements SoundEventListener {
-        private final List<SoundInstance> played = new CopyOnWriteArrayList<>();
-
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            if (played.stream().noneMatch(seen -> seen == sound)) {
-                played.add(sound);
-            }
-        }
-
-        List<SoundInstance> ambience() {
-            return played.stream()
-                    .filter(sound -> sound.getIdentifier().getPath().startsWith("ambience."))
-                    .toList();
-        }
-    }
-
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
-        try (TestSingleplayerContext singleplayer = context.worldBuilder()
-                .adjustSettings(state -> state.setWorldType(new WorldTypeEntry(state.getSettings()
-                        .worldgenLoadContext()
-                        .lookupOrThrow(Registries.WORLD_PRESET)
-                        .getOrThrow(TEST_PRESET))))
-                .create()) {
+        try (HeardSounds heard = HeardSounds.listen(
+                        context, sound -> sound.getIdentifier().getPath().startsWith("ambience."));
+                TestSingleplayerContext singleplayer = context.worldBuilder()
+                        .adjustSettings(state -> state.setWorldType(new WorldTypeEntry(state.getSettings()
+                                .worldgenLoadContext()
+                                .lookupOrThrow(Registries.WORLD_PRESET)
+                                .getOrThrow(TEST_PRESET))))
+                        .create()) {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
             TestServerContext server = singleplayer.getServer();
@@ -143,26 +123,24 @@ public class AmbienceClientTest implements FabricClientGameTest {
                         context,
                         "the hymn to play and end",
                         client -> client.getSoundManager().isActive(hymn[0])
-                                || !heard.ambience().isEmpty(),
+                                || !heard.started().isEmpty(),
                         client -> "the hymn never played");
                 ClientWait.until(
                         context,
                         "the hymn to end",
                         client -> !client.getSoundManager().isActive(hymn[0])
-                                || !heard.ambience().isEmpty());
-                require(
-                        heard.ambience().isEmpty(),
-                        "a fragment played while the hymn was playing: " + heard.ambience());
+                                || !heard.started().isEmpty());
+                require(heard.started().isEmpty(), "a fragment played while the hymn was playing: " + heard.started());
 
                 ClientWait.until(
                         context,
                         "the horn's warm-up and a worn fragment or a horn sound, after the hymn",
-                        client -> heard.ambience().size() >= 2,
+                        client -> heard.started().size() >= 2,
                         client -> "heard "
-                                + heard.ambience().stream()
+                                + heard.started().stream()
                                         .map(SoundInstance::getIdentifier)
                                         .toList());
-                List<SoundInstance> ambience = heard.ambience();
+                List<SoundInstance> ambience = heard.started();
                 require(
                         ambience.getFirst().getIdentifier().getPath().equals("ambience.horn_warmup"),
                         "the first was " + ambience.getFirst().getIdentifier() + ", not the horn's warm-up");
@@ -180,10 +158,7 @@ public class AmbienceClientTest implements FabricClientGameTest {
                 }
             }
         } finally {
-            context.runOnClient(client -> {
-                client.getSoundManager().removeListener(heard);
-                AmbienceTicker.restart(AmbienceTuning.DEFAULT);
-            });
+            context.runOnClient(client -> AmbienceTicker.restart(AmbienceTuning.DEFAULT));
         }
     }
 
