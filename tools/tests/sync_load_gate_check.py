@@ -27,7 +27,7 @@ public class FixtureScenario extends EvidenceScenario {
 CLEAN = {
     "WaitsTest.java": """
 public class WaitsTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         FarChunks.whenBlocksLoaded(helper, FarChunks.rect(level, 3, 4, 5, 6), () -> level.getChunkSource().getChunkNow(3, 4));
         FarChunks.awaitEntityTicking(helper, level, pos, () -> level.getChunkSource().hasChunk(3, 4));
