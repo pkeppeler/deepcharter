@@ -51,12 +51,11 @@ public final class HudKeepClear {
     }
 
     /**
-     * Registers a HUD part that steps aside for every other part: it is not drawn where it would cover one. A popup
-     * still keeps clear of it ({@link #rects}), but a part that places itself does not ({@link #rectsExcept}), since
-     * the yielding part asks where that one is, and each asking the other would never end.
+     * Marks a registered HUD part as one that steps aside for every other part: it is not drawn where it would cover
+     * one. A popup still keeps clear of it ({@link #rects}), but a part that places itself does not
+     * ({@link #rectsExcept}), since the yielding part asks where that one is, and each asking the other would never end.
      */
-    public static void registerYielding(Source source) {
-        register(source);
+    public static void yields(Source source) {
         YIELDING.add(source);
     }
 
@@ -70,7 +69,7 @@ public final class HudKeepClear {
     }
 
     /**
-     * As {@link #rects}, without {@code skip}'s and without the yielding parts' ({@link #registerYielding}): for a part
+     * As {@link #rects}, without {@code skip}'s and without the yielding parts' ({@link #yields}): for a part
      * that steps aside from or places itself clear of the rest of the HUD, which must not ask its own source (and so
      * itself) where it is.
      */
