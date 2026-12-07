@@ -26,7 +26,9 @@ public final class ClimbHomeHint {
     /** The read mark of the line, the player's {@code ReadMarks}. */
     public static final Identifier MARK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/deep_low_fuel");
 
-    /** The line, with the depth in metres and the litres a climb of {@link #PER_METRES} metres burns, and that climb. */
+    /**
+     * The line, with the depth in metres and the litres a climb of {@link #PER_METRES} metres burns, and that climb.
+     */
     public static final String LINE = "deepcharter.fuel.deep_low_fuel";
 
     /** The line for a pod too heavy to climb at all, with the depth: no fuel is enough until it sheds load. */

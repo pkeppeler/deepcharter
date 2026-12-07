@@ -638,7 +638,9 @@ public final class CockpitHud {
         };
     }
 
-    /** Whether no tank pays the climb: it takes more than a full one, or the rotor cannot climb with the load at all. */
+    /**
+     * Whether no tank pays the climb: it takes more than a full one, or the rotor cannot climb with the load at all.
+     */
     public static boolean beyondTheTank(ReturnGauge.Mark mark) {
         return !mark.climbs() || mark.percent() > PodTuning.DEFAULT.shell().fullFuel();
     }

@@ -34,10 +34,10 @@ public record FuelTuning(
             new Return(0.25f, 0.5f));
 
     /**
-     * The return gauge's point-of-no-return chime (#1275). It chimes once as the tank falls to {@code chimeHeadroom} over
-     * the fuel the climb home takes, and again only after the tank has been back over {@code rearmHeadroom} (a refuel,
-     * or a climb that shrank the mark), so it never chatters on a tank that wavers about the line. A quarter over the
-     * mark leaves a pilot who turns at once the slack of a slow start, a wrong turn or a few more slabs.
+     * The return gauge's point-of-no-return chime (#1275). It chimes once as the tank falls to {@code chimeHeadroom}
+     * over the fuel the climb home takes, and again only after the tank has been back over {@code rearmHeadroom} (a
+     * refuel, or a climb that shrank the mark), so it never chatters on a tank that wavers about the line. A quarter
+     * over the mark leaves a pilot who turns at once the slack of a slow start, a wrong turn or a few more slabs.
      *
      * @param chimeHeadroom the share over the mark at and under which it chimes
      * @param rearmHeadroom the share over the mark the tank must pass before it chimes again

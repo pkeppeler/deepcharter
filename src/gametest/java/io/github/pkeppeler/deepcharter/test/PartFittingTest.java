@@ -671,7 +671,8 @@ public class PartFittingTest {
                 Map.entry(ComponentTrack.COOLANT, 500L),
                 Map.entry(ComponentTrack.SCANNER, 500L),
                 Map.entry(ComponentTrack.CONSOLE, 500L),
-                Map.entry(ComponentTrack.LOCATOR, 750L));
+                Map.entry(ComponentTrack.LOCATOR, 750L),
+                Map.entry(ComponentTrack.RETURN_GAUGE, 1250L));
         for (ComponentTrack track : ComponentTrack.values()) {
             if (track.crafted() && UpgradeTuning.DEFAULT.price(track, 1) != 0) {
                 throw failure(

@@ -40,10 +40,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "return-gauge" (#1275): a Mole with a tier 2 return gauge in an open shaft under the colony's
  * ground. Seated at the shaft's foot, the fuel bar carries the return mark; the pod is lowered down the shaft, set on a
- * ledge at each step, and the mark walks out along the bar; the pilot holds the rotor and climbs home, and the mark walks back and is gone at the
- * pad's height. Then, at the foot again, the tank is set just inside the chime's headroom (the chime sounds; a still
- * shows the bar beside the mark). Last, a stock Mole in layer 1 runs low and the one-time chat line names what the
- * climb costs. Each still at GUI scale 2 with a zoom of the left gauges, eight times.
+ * ledge at each step, and the mark walks out along the bar; the pilot holds the rotor and climbs home, and the mark
+ * walks back and is gone at the pad's height. Then, at the foot again, the tank is set just inside the chime's headroom
+ * (the chime sounds; a still shows the bar beside the mark). Last, a stock Mole in layer 1 runs low and the one-time
+ * chat line names what the climb costs. Each still at GUI scale 2 with a zoom of the left gauges, eight times.
  */
 public class ReturnGaugeScenario extends EvidenceScenario {
     /** Blocks east and south of the colony's centre, clear of its pad and roads. */
