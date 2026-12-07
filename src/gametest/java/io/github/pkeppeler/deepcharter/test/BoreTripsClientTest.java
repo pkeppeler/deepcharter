@@ -33,6 +33,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,9 +49,13 @@ import org.slf4j.LoggerFactory;
  * a chunk whose ticket is gone but whose unload stalls; left to settle, the layers held 4418 chunks after trips 1, 2
  * and 10 (#1301), so none did then.
  *
- * <p>Vanilla's "standing on air" force-send is also counted, and must not come: it checks only a player on foot, and
- * the real client is seated or floating from the first seat on ({@link #trip}). A control after the trips makes the
- * line come once in this run (#1366).
+ * <p>Vanilla's "standing on air" force-send is also counted, and must not come. Vanilla checks only a move packet
+ * from a player on foot that says on-ground, and from the first seat to the end of the last trip the real client is
+ * seated or floating with no gravity ({@link #trip}), so it sends none. The zero is a guard against a change that puts
+ * the rider back on its feet or a seated path that logs the line. It no longer shows that the client and the server
+ * agree on layer 1's floor after a crossing, as the rider standing there between trips once did by the way: no test
+ * checks that after a crossing, and {@code OnFootForceSendClientTest} checks it for a client on foot over our blocks.
+ * A control after the trips makes the line come once in this run (#1366).
  */
 public class BoreTripsClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("BoreTripsClientTest");
@@ -150,12 +155,20 @@ public class BoreTripsClientTest implements FabricClientGameTest {
                     trips.add(held);
                     LOGGER.info("BORE-TRIP {}", held);
                 }
-                // A guard and not evidence: vanilla checks only a player on foot, and the rider is seated or floating.
-                int forceSends = trips.getLast().forceSends();
+                // First, so a line a flight's landing made is named as that (#1343).
+                int flew = ForceSends.flightTicks() - flightBefore;
                 require(
-                        forceSends == 0,
-                        "vanilla force-sent the blocks below a player " + forceSends + " times in " + TRIPS + " trips: "
-                                + shots());
+                        flew == 0,
+                        "a player flew for " + flew
+                                + " ticks, and a flight's landing logs the force-send (#1343); keep the players seated"
+                                + " or floating (a double-tapped jump starts creative flight), see tests.md");
+                // A guard, not evidence (the class doc says what it can still catch).
+                int forceSends = trips.getLast().forceSends();
+                if (forceSends != 0) {
+                    // The message drains the probe's shots, so it is built only on a failure.
+                    throw new AssertionError("vanilla force-sent the blocks below a player " + forceSends + " times in "
+                            + TRIPS + " trips: " + shots());
+                }
                 control(context, two, clientId, site);
             } finally {
                 two.server()
@@ -167,12 +180,6 @@ public class BoreTripsClientTest implements FabricClientGameTest {
             ForceSendProbe.watch(false);
             TwoSeatPods.armClient(false);
         }
-        int flew = ForceSends.flightTicks() - flightBefore;
-        require(
-                flew == 0,
-                "a player flew for " + flew
-                        + " ticks, and a flight's landing logs the force-send (#1343); keep the players seated or"
-                        + " on foot (a double-tapped jump starts creative flight), see tests.md");
         expectSteady(trips);
     }
 
@@ -297,8 +304,11 @@ public class BoreTripsClientTest implements FabricClientGameTest {
      */
     private static void control(ClientGameTestContext context, TwoPlayerServer two, UUID clientId, Site site) {
         BlockPos block = BlockPos.containing(site.x(), site.floorY() + CONTROL_BLOCK_HEIGHT, site.z());
-        two.server()
-                .runOnServer(server -> site.one().setBlock(block, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL));
+        two.server().runOnServer(server -> {
+            AABB rider = SeamPodScene.player(server, clientId).getBoundingBox();
+            require(!rider.intersects(new AABB(block)), "the control's block would be placed in the rider at " + rider);
+            site.one().setBlock(block, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        });
         ClientWait.until(
                 context,
                 "the client holding the control's block in layer 1",
