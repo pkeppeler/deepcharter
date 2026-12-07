@@ -4,10 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.SimpleUnbakedExtraModel;
@@ -25,6 +24,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -71,8 +71,8 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     private static final int[] NO_TINTS = new int[0];
 
     private final ChestRenderer<ChestBlockEntity> vanilla;
-    /** Each model's parts, collected once per resource load: a load bakes new models, which collect afresh. */
-    private final Map<ExtraModelKey<BlockStateModel>, Collected> collected = new HashMap<>();
+    /** Each part's models, collected once per resource load: a load bakes new models, which collect afresh. */
+    private final Map<Part, Collected> collected = new EnumMap<>(Part.class);
 
     public SupplyCrateRenderer(BlockEntityRendererProvider.Context context) {
         this.vanilla = new ChestRenderer<>(context);
@@ -125,28 +125,57 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     public void submit(
             ChestRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
         Part part = Part.of(state.type);
-        ModelManager models = Minecraft.getInstance().getModelManager();
-        // The models are null only before the first resource load; vanilla's chest stands in until then.
-        if (!isCrate(state.material) || !part.loaded(models)) {
+        Collected drawn = isCrate(state.material) ? collect(part) : null;
+        if (drawn == null) {
             vanilla.submit(state, pose, collector, camera);
             return;
         }
         float angle = doorAngle(state.open);
         pose.pushPose();
-        pose.translate(0.5f, 0f, 0.5f);
-        // The models face north; a chest facing another way turns about the block's middle.
-        pose.rotateDegrees(Axis.YP, 180f - state.facing.toYRot());
-        pose.translate(-0.5f, 0f, -0.5f);
-        submitModel(parts(models, part.body), state, pose, collector);
-        for (Door door : part.doors) {
-            submitDoor(parts(models, door.model()), door.hingeX(), door.swing() * angle, state, pose, collector);
+        turnToFacing(pose, state.facing);
+        submitModel(drawn.body(), state, pose, collector);
+        for (int i = 0; i < part.doors.size(); i++) {
+            Door door = part.doors.get(i);
+            submitDoor(drawn.doors().get(i), door.hingeX(), door.swing() * angle, state, pose, collector);
         }
         pose.popPose();
     }
 
-    private List<BlockStateModelPart> parts(ModelManager models, ExtraModelKey<BlockStateModel> key) {
-        BlockStateModel model = Objects.requireNonNull(models.getModel(key), () -> key + " is not loaded");
-        return collected.compute(key, (_, held) -> Collected.of(held, model)).parts();
+    /**
+     * The part's models as the last resource load baked them, or null before the first load, when vanilla's chest
+     * stands in. One lookup per frame: the parts are collected again only when a load has replaced the body's model,
+     * and a load replaces the doors' with it.
+     */
+    private @Nullable Collected collect(Part part) {
+        ModelManager models = Minecraft.getInstance().getModelManager();
+        BlockStateModel body = models.getModel(part.body);
+        Collected held = collected.get(part);
+        if (held != null && held.model() == body) {
+            return held;
+        }
+        Collected fresh = body == null ? null : Collected.of(part, body, models);
+        if (fresh != null) {
+            collected.put(part, fresh);
+        }
+        return fresh;
+    }
+
+    /**
+     * Turns the pose from the models' frame, facing north, to a chest facing {@code facing}, about the block's middle.
+     */
+    public static void turnToFacing(PoseStack pose, Direction facing) {
+        pose.translate(0.5f, 0f, 0.5f);
+        pose.rotateDegrees(Axis.YP, 180f - facing.toYRot());
+        pose.translate(-0.5f, 0f, -0.5f);
+    }
+
+    /**
+     * The body a chest of {@code type} draws, facing north. {@code CompanyFurnaceChestClientTest} turns each double
+     * half by {@link #turnToFacing} and checks its open side faces its partner, the mapping the renderer uses.
+     */
+    // test-seam: the client test reads the renderer's own half mapping, which no game path exposes
+    public static ExtraModelKey<BlockStateModel> bodyOf(ChestType type) {
+        return Part.of(type).body;
     }
 
     /** A door: its model, its hinge in model units from the block's west side, and which way it swings (1 or -1). */
@@ -177,11 +206,6 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
                 case RIGHT -> RIGHT;
             };
         }
-
-        boolean loaded(ModelManager models) {
-            return models.getModel(body) != null
-                    && doors.stream().allMatch(door -> models.getModel(door.model()) != null);
-        }
     }
 
     /** The plain chest draws as the crate; every other look that shares the chest's type stays vanilla's. */
@@ -192,16 +216,29 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
         };
     }
 
-    /** A baked model and its parts, which stay the same until the next resource load replaces the model. */
-    private record Collected(BlockStateModel model, List<BlockStateModelPart> parts) {
-        /** The parts held for {@code model}, collected anew when the model is not the one held. */
-        static Collected of(@Nullable Collected held, BlockStateModel model) {
-            if (held != null && held.model() == model) {
-                return held;
+    /**
+     * A part's body model and the parts of its body and doors, which stay the same until the next resource load
+     * replaces the model.
+     */
+    private record Collected(
+            BlockStateModel model, List<BlockStateModelPart> body, List<List<BlockStateModelPart>> doors) {
+        /** The parts of {@code part}, or null while one of its door models is not loaded. */
+        static @Nullable Collected of(Part part, BlockStateModel body, ModelManager models) {
+            List<List<BlockStateModelPart>> doors = new ArrayList<>();
+            for (Door door : part.doors) {
+                BlockStateModel model = models.getModel(door.model());
+                if (model == null) {
+                    return null;
+                }
+                doors.add(parts(model));
             }
+            return new Collected(body, parts(body), List.copyOf(doors));
+        }
+
+        private static List<BlockStateModelPart> parts(BlockStateModel model) {
             List<BlockStateModelPart> parts = new ArrayList<>();
             model.collectParts(RandomSource.create(PART_SEED), parts);
-            return new Collected(model, List.copyOf(parts));
+            return List.copyOf(parts);
         }
     }
 
