@@ -257,6 +257,8 @@ public final class ReturnGauge {
         return synced.fitted() != now.fitted()
                 || synced.climbs() != now.climbs()
                 || synced.chimes() != now.chimes()
-                || Math.abs(synced.percent() - now.percent()) >= RESYNC_PERCENT;
+                || Math.abs(synced.percent() - now.percent()) >= RESYNC_PERCENT
+                // Reaching the pad clears the mark at once, however small the last one was.
+                || (synced.percent() > 0f) != (now.percent() > 0f);
     }
 }
