@@ -18,15 +18,18 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -60,9 +63,7 @@ public class PodCollisionTest {
     private static final double LETHAL = 3.9;
 
     private static final int DROP_TICKS = 60;
-    /** A test waits for its lanes' chunks to tick ({@link #inTickingLanes}), then runs its drop. */
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + DROP_TICKS;
-    /** How many lanes a test may use: {@link #inTickingLanes} waits on every chunk out to the last one. */
     private static final int LANES = 4;
 
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 1);
@@ -126,7 +127,8 @@ public class PodCollisionTest {
             double speed,
             double gap) {
         if (lane >= LANES) {
-            throw new IllegalArgumentException("lane " + lane + " is past the chunks inTickingLanes waits on");
+            throw new IllegalArgumentException(
+                    "lane " + lane + " is past the " + LANES + " lanes whose chunks inTickingLanes waits on");
         }
         double x = 2.5 + lane * LANE;
         PodEntity struck = hovering(helper, new Vec3(x, DROP_Y, 2.5), struckOwner);
@@ -143,16 +145,43 @@ public class PodCollisionTest {
      * a neighbouring test happened to hold that chunk (#2042).
      */
     private static void inTickingLanes(GameTestHelper helper, Runnable body) {
-        List<BlockPos> columns = new ArrayList<>();
+        Set<ChunkPos> chunks = new LinkedHashSet<>();
         for (int x = 0; x <= 2.5 + (LANES - 1) * LANE; x++) {
             for (int z = 0; z < 8; z++) {
-                BlockPos column = helper.absolutePos(new BlockPos(x, (int) DROP_Y, z));
-                if (columns.stream().noneMatch(seen -> ChunkPos.containing(seen).equals(ChunkPos.containing(column)))) {
-                    columns.add(column);
-                }
+                chunks.add(ChunkPos.containing(helper.absolutePos(new BlockPos(x, (int) DROP_Y, z))));
             }
         }
-        FarChunks.awaitAllEntityTicking(helper, helper.getLevel(), columns, body);
+        List<BlockPos> columns = chunks.stream()
+                .map(chunk -> new BlockPos(chunk.getMinBlockX(), 0, chunk.getMinBlockZ()))
+                .toList();
+        boolean[] ticking = {false};
+        FarChunks.awaitAllEntityTicking(helper, helper.getLevel(), columns, () -> ticking[0] = true);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    if (!ticking[0]) {
+                        throw failure(helper, "waiting for the lanes' chunks to tick");
+                    }
+                })
+                .thenExecute(body);
+    }
+
+    /**
+     * As {@code succeedWhen}, called as the pods spawn, but fails {@link #DROP_TICKS} ticks later with the poll's last
+     * message rather than waiting out the chunk budget in {@link #MAX_TICKS}: a drop settles in a few ticks.
+     */
+    private static void succeedWithin(GameTestHelper helper, Runnable poll) {
+        String[] last = {"the poll never ran"};
+        helper.succeedWhen(() -> {
+            try {
+                poll.run();
+            } catch (GameTestException e) {
+                last[0] = e.getDescription().getString();
+                throw e;
+            }
+        });
+        helper.startSequence().thenExecuteAfter(DROP_TICKS, () -> {
+            throw failure(helper, "%s ticks after the pods spawned: %s", DROP_TICKS, last[0]);
+        });
     }
 
     private static PodEntity hovering(GameTestHelper helper, Vec3 at, Optional<CharterId> owner) {
@@ -197,7 +226,7 @@ public class PodCollisionTest {
 
     /** Fails until every drop has passed through, then hands them to {@code check} and discards them. */
     private static void whenPassed(GameTestHelper helper, List<Drop> drops, Runnable check) {
-        helper.succeedWhen(() -> {
+        succeedWithin(helper, () -> {
             for (Drop drop : drops) {
                 if (!drop.passed()) {
                     throw failure(helper, "waiting for the drop at %s to pass through", drop.speed());
@@ -289,7 +318,7 @@ public class PodCollisionTest {
             if (!pilot.player().startRiding(drop.struck(), true, false)) {
                 throw failure(helper, "the pilot could not board the pod");
             }
-            helper.succeedWhen(() -> {
+            succeedWithin(helper, () -> {
                 if (!Wrecks.isWreck(drop.mover()) || !Wrecks.isWreck(drop.struck())) {
                     throw failure(
                             helper,
@@ -368,7 +397,7 @@ public class PodCollisionTest {
             PodTowing.attach(drop.mover(), drop.struck());
             long start = helper.getTick();
             boolean[] met = {false};
-            helper.succeedWhen(() -> {
+            succeedWithin(helper, () -> {
                 met[0] |= drop.mover().getBoundingBox().intersects(drop.struck().getBoundingBox());
                 if (!met[0] || helper.getTick() - start < 10) {
                     throw failure(helper, "waiting for the tug to run into its tow");
@@ -451,7 +480,7 @@ public class PodCollisionTest {
             PodEntity parked = hovering(helper, new Vec3(5.5, DROP_Y, 2.5), Optional.of(crew));
             PodEntity placed = hovering(helper, new Vec3(8.5, DROP_Y, 2.5), Optional.of(crew));
             PLACE_IN_TICK.put(placed.getUUID(), at -> at.add(-6, 0, 0));
-            helper.succeedWhen(() -> {
+            succeedWithin(helper, () -> {
                 if (PLACE_IN_TICK.containsKey(placed.getUUID()) || placed.getX() > parked.getX()) {
                     throw failure(helper, "waiting for the placed pod to cross the parked one");
                 }
@@ -484,7 +513,7 @@ public class PodCollisionTest {
             falling.setDeltaMovement(0, -LETHAL, 0);
             Vec3 setDown = struck.position().add(0, struck.getBbHeight() - 0.5, 0);
             PLACE_IN_TICK.put(falling.getUUID(), at -> setDown);
-            helper.succeedWhen(() -> {
+            succeedWithin(helper, () -> {
                 if (PLACE_IN_TICK.containsKey(falling.getUUID())) {
                     throw failure(helper, "waiting for the falling pod to be set down on the crew pod");
                 }
@@ -546,7 +575,7 @@ public class PodCollisionTest {
             pilot.setInput(FORWARD);
             long start = helper.getTick();
             boolean[] met = {false};
-            helper.succeedWhen(() -> {
+            succeedWithin(helper, () -> {
                 met[0] |= docking.getBoundingBox().intersects(parked.getBoundingBox());
                 if (!met[0] || helper.getTick() - start < 20) {
                     throw failure(helper, "waiting for the docking pod to reach the parked one");
