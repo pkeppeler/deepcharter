@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
@@ -151,6 +152,18 @@ public final class SettlingRooms {
                 Z - ROCK_RADIUS,
                 Z + ROCK_RADIUS,
                 Blocks.STONE);
+        // The floor row is the layer's crust, which worldgen makes grained in places, and grained crust crumbles
+        // whatever is set against it (#746): a machine on it is gone at the next pulse. Laid as breach crust, which
+        // neither sheds nor sets the grain off, every room has the same floor whatever the seed.
+        RoomCarver.carve(
+                level,
+                x - ROCK_RADIUS,
+                x + ROCK_RADIUS,
+                floor.getY(),
+                floor.getY(),
+                Z - ROCK_RADIUS,
+                Z + ROCK_RADIUS,
+                LayerBlocks.BREACH_CRUST);
         BlockPos from = floor.offset(-HALL_RADIUS, 1, -HALL_RADIUS);
         BlockPos to = floor.offset(HALL_RADIUS, HALL_HEIGHT, HALL_RADIUS);
         RoomSeal.seal(level, from, to);

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Drifter;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise;
@@ -139,6 +140,13 @@ public class DrifterOutpostScenario extends EvidenceScenario {
                 floor.offset(-HALL - 3, 1, -HALL - 3),
                 floor.offset(HALL + 3, HEIGHT + shaft + 3, HALL + 3),
                 stone());
+        // The floor is the layer's crust, grained in places; grained crust crumbles what is set against it (#746), so
+        // the hall's floor is laid as breach crust and the furnace stays.
+        RoomCarver.carve(
+                level,
+                floor.offset(-HALL - 3, 0, -HALL - 3),
+                floor.offset(HALL + 3, 0, HALL + 3),
+                LayerBlocks.BREACH_CRUST.defaultBlockState());
         RoomCarver.carve(level, floor.offset(-HALL, 1, -HALL), floor.offset(HALL, HEIGHT, HALL), air());
         RoomCarver.carve(level, floor.offset(0, HEIGHT + 1, 0), floor.offset(0, HEIGHT + shaft, 0), air());
         for (BlockPos lamp : new BlockPos[] {
