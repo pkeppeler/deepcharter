@@ -2,17 +2,21 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.fuel.ReturnChime;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.colony.Colony;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -38,7 +42,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Client GameTest for the return gauge's mark (#1275), read from the pixels of the Ribbon at GUI scale 2: with no
  * gauge the fuel bar has no mark; with a tier 1 gauge fitted, a line in the return colour crosses the fuel bar where
- * the synced mark puts it, a pixel past the bar's edge; with a load the rotor cannot climb with, the line moves to the
+ * the synced mark puts it, a pixel past the bar's edge; with a tier 2 gauge and a tank just inside the chime's
+ * headroom, the chime is heard and the mark flashes in the warning colour; with a load the rotor cannot climb with, the line moves to the
  * bar's far end in the warning colour. The mark adds no text to the HUD: the one-time line is a chat line, and the
  * handbook, the terminal and the spec sheet say what the mark means.
  */
@@ -50,6 +55,8 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
     private static final int Z = 2000;
     /** How far under the colony's ground the pod stands: a climb of 81 blocks home, a mark of a few percent. */
     private static final int BELOW_PAD = 80;
+    /** Shots taken while the mark flashes, three ticks apart: more than a whole flash's lit and unlit halves. */
+    private static final int FLASH_SHOTS = 6;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -101,6 +108,8 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
                     context.computeOnClient(client -> seatedMark(client).orElseThrow());
             expectMark(context, shot(context, "return-gauge-tier-1"), mark, false);
 
+            theChimeSoundsAndTheMarkFlashes(context, singleplayer);
+
             // Five einsteinium weigh the whole engine: no fuel is enough, so the mark sits at the bar's end in red.
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity pod =
@@ -117,6 +126,60 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
             ReturnGauge.Mark stuck =
                     context.computeOnClient(client -> seatedMark(client).orElseThrow());
             expectMark(context, shot(context, "return-gauge-cannot-climb"), stuck, true);
+        }
+    }
+
+    /**
+     * Tier 2: with the tank set just inside the chime's headroom over the mark, the chime is heard and the mark
+     * flashes in the warning colour.
+     */
+    private static void theChimeSoundsAndTheMarkFlashes(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            CharterId charter = PodComponents.registration(pod).orElseThrow().owner();
+            PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.RETURN_GAUGE, 2, charter));
+        });
+        ClientWait.until(
+                context,
+                "the client's tier 2 mark",
+                client -> seatedMark(client).filter(ReturnGauge.Mark::chimes).isPresent(),
+                client -> "mark " + seatedMark(client));
+        try (HeardSounds heard = HeardSounds.listen(
+                context,
+                sound -> sound.getIdentifier()
+                        .equals(DeepSound.FUEL_RETURN_CHIME.event().location()))) {
+            singleplayer.getServer().runOnServer(server -> {
+                PodEntity pod =
+                        TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+                float mark = ReturnGauge.mark(pod).orElseThrow().percent();
+                pod.setFuel(mark * (1f + FuelTuning.DEFAULT.returnGauge().chimeHeadroom() * 0.8f));
+            });
+            ClientWait.until(
+                    context,
+                    "the return chime heard and the mark lit for it",
+                    () -> !heard.started().isEmpty() && context.computeOnClient(client -> ReturnChime.flashLit()),
+                    () -> "heard " + heard.started() + ", flash lit "
+                            + context.computeOnClient(client -> ReturnChime.flashLit()));
+        }
+        ReturnGauge.Mark mark =
+                context.computeOnClient(client -> seatedMark(client).orElseThrow());
+        CockpitLook look = context.computeOnClient(client -> CockpitLook.current());
+        int low = look.lowColor() & 0xFFFFFF;
+        // The flash alternates every few ticks: one of a few shots in a row lands on a lit half.
+        for (int shot = 0; ; shot++) {
+            BufferedImage image = shot(context, "return-gauge-chime-" + shot);
+            int guiWidth = image.getWidth() / GUI_SCALE;
+            int guiHeight = image.getHeight() / GUI_SCALE;
+            CockpitLook.Gauge fuel = look.ribbon().fuel();
+            int x = CockpitHud.returnMarkAt(fuel, mark, guiWidth, guiHeight).orElseThrow();
+            if (rgb(image, x, fuel.area().top(guiHeight) - 1) == low) {
+                return;
+            }
+            if (shot >= FLASH_SHOTS) {
+                throw new AssertionError("the mark never showed the warning colour while it flashed");
+            }
         }
     }
 

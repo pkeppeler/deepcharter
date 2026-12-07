@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.fuel.ReturnChime;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud.Kind;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud.Line;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerHud;
@@ -601,7 +602,8 @@ public final class CockpitHud {
      * The return gauge's mark on the fuel bar (#1275): a line across the bar where the fuel the climb to the pad takes
      * falls, a pixel past the bar each side, as the load gauge's limit mark is drawn. In the return colour while the
      * tank can pay the climb, and in the warning colour at the bar's far end when it cannot: a climb that takes more
-     * than a full tank, or a load the rotor cannot climb with at all.
+     * than a full tank, or a load the rotor cannot climb with at all. It flashes in the warning colour as the tier 2
+     * chime sounds ({@link ReturnChime#flashLit}).
      */
     private static void returnMark(
             GuiGraphicsExtractor graphics, Layout layout, ReturnGauge.Mark mark, CockpitLook look) {
@@ -612,7 +614,7 @@ public final class CockpitHud {
         if (at.isEmpty()) {
             return;
         }
-        int color = beyondTheTank(mark) ? look.lowColor() : look.returnColor();
+        int color = beyondTheTank(mark) || ReturnChime.flashLit() ? look.lowColor() : look.returnColor();
         int left = gauge.area().left(width);
         int top = gauge.area().top(height);
         int line = at.getAsInt();

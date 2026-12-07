@@ -17,10 +17,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /**
- * The by-hand rung of the return gauge (#1275): the first time a rider's pod runs low on fuel in a layer, one chat
- * line says why that is dangerous down here, with the depth and what the climb costs this pod as it is loaded, and
- * names the fix (turn back; the gauge marks it). The show-the-cause rule: a pod that runs dry deep down was not
- * broken, it spent its climb. Once per player, kept as a read mark beside the other one-time hints.
+ * The by-hand rung of the return gauge (#1275): the first time a rider's pod ever runs low on fuel down in a layer,
+ * one chat line says why that is dangerous there, with the depth and what the climb costs this pod as it is loaded,
+ * and names the fix (turn back; the gauge marks the climb). The show-the-cause rule: a pod that runs dry deep down was
+ * not broken, it spent its climb. Once per player ever, not once per layer, kept as a read mark beside the other
+ * one-time hints. A pod with a return gauge gets the line without the gauge's advert.
  */
 public final class ClimbHomeHint {
     /** The read mark of the line, the player's {@code ReadMarks}. */
@@ -30,6 +31,9 @@ public final class ClimbHomeHint {
      * The line, with the depth in metres and the litres a climb of {@link #PER_METRES} metres burns, and that climb.
      */
     public static final String LINE = "deepcharter.fuel.deep_low_fuel";
+
+    /** The line for a pod that has a return gauge: the same, without the sentence that sells the gauge. */
+    public static final String LINE_GAUGED = "deepcharter.fuel.deep_low_fuel_gauged";
 
     /** The line for a pod too heavy to climb at all, with the depth: no fuel is enough until it sheds load. */
     public static final String LINE_OVERLOADED = "deepcharter.fuel.deep_low_fuel_overloaded";
@@ -72,9 +76,11 @@ public final class ClimbHomeHint {
     public static Component line(PodEntity pod) {
         int depth = Depth.of(pod.level(), pod.getBlockY());
         OptionalDouble litres = ReturnGauge.litresToClimb(pod, PER_METRES);
-        return litres.isPresent()
-                ? Component.translatable(LINE, depth, litres(litres.getAsDouble()), PER_METRES)
-                : Component.translatable(LINE_OVERLOADED, depth);
+        if (litres.isEmpty()) {
+            return Component.translatable(LINE_OVERLOADED, depth);
+        }
+        return Component.translatable(
+                ReturnGauge.tier(pod) > 0 ? LINE_GAUGED : LINE, depth, litres(litres.getAsDouble()), PER_METRES);
     }
 
     /** Litres as the fuel tab writes them: to two places. */

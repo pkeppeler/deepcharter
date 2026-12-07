@@ -187,7 +187,7 @@
   "screen.deepcharter.upgrade.no_navigator_seat": "THE NAVIGATOR'S PART: A POD WITH A NAVIGATOR SEAT TAKES IT",
   "deepcharter.upgrade.track.return_gauge": "RETURN",
   "item.deepcharter.part_return_gauge": "Return gauge part",
-  "screen.deepcharter.upgrade.about.return_gauge": "MARKS ON THE FUEL BAR THE FUEL THE CLIMB TO THE PAD TAKES; TIER 2 CHIMES NEAR IT",
-  "screen.deepcharter.upgrade.note.return_gauge": "IT READS THE OPEN BORE STRAIGHT UP: A CAVE-IN STILL CATCHES YOU.",
-  "screen.deepcharter.upgrade.stat.return_warning": "WARNING OVER THE MARK"
+  "screen.deepcharter.upgrade.about.return_gauge": "SHOWS THE FUEL TO CLIMB HOME ON THE FUEL BAR. TIER 2 CHIMES NEAR IT.",
+  "screen.deepcharter.upgrade.note.return_gauge": "IT PRICES THE OPEN BORE STRAIGHT UP ON THE ROTOR: A SPRINT, THE DRILL OR A CAVE-IN COSTS MORE.",
+  "screen.deepcharter.upgrade.stat.return_warning": "CHIMES AHEAD OF THE MARK BY"
 }

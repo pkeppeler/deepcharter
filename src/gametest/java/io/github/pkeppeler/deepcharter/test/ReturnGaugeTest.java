@@ -75,6 +75,8 @@ public class ReturnGaugeTest {
     private static final int HINT_TICKS = 5;
     /** How far under the colony's ground the synced mark's pod stands: a climb home of that many blocks and one. */
     private static final int MARK_BELOW_PAD = 40;
+    /** The least share of the climb limit the near-limit test's load must reach, so a retune cannot lighten it. */
+    private static final double NEAR_LIMIT = 0.85;
     /** Shafts {@value #STEP} blocks apart along X: each test takes three. */
     private static final int STEP = 16;
 
@@ -87,13 +89,13 @@ public class ReturnGaugeTest {
     /** An empty bay. */
     @GameTest(maxTicks = MAX_TICKS)
     public void theMarkMatchesTheClimbOfAnEmptyPod(GameTestHelper helper) {
-        climbs(helper, EMPTY_X, List.of());
+        climbs(helper, EMPTY_X, List.of(), 0);
     }
 
     /** About half the climb limit: an einsteinium and an ironium. */
     @GameTest(maxTicks = MAX_TICKS)
     public void theMarkMatchesTheClimbOfAHalfLoadedPod(GameTestHelper helper) {
-        climbs(helper, HALF_X, List.of(OreType.EINSTEINIUM, OreType.IRONIUM));
+        climbs(helper, HALF_X, List.of(OreType.EINSTEINIUM, OreType.IRONIUM), 0);
     }
 
     /**
@@ -102,7 +104,7 @@ public class ReturnGaugeTest {
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void theMarkMatchesTheClimbOfAPodNearItsClimbLimit(GameTestHelper helper) {
-        climbs(helper, HEAVY_X, List.of(OreType.EINSTEINIUM, OreType.EINSTEINIUM, OreType.IRONIUM));
+        climbs(helper, HEAVY_X, List.of(OreType.EINSTEINIUM, OreType.EINSTEINIUM, OreType.IRONIUM), NEAR_LIMIT);
     }
 
     /** One shaft's climb: its pod and pilot, and the mark and fuel when the climb began. */
@@ -122,7 +124,7 @@ public class ReturnGaugeTest {
         }
     }
 
-    private static void climbs(GameTestHelper helper, int firstX, List<OreType> ores) {
+    private static void climbs(GameTestHelper helper, int firstX, List<OreType> ores, double leastLoadShare) {
         ServerLevel level = TestLayers.level(helper, 1);
         List<Arrival<Climb>> climbs = new ArrayList<>();
         for (int i = 0; i < DEPTHS.size(); i++) {
@@ -156,7 +158,7 @@ public class ReturnGaugeTest {
                 return;
             }
             for (Arrival<Climb> arrival : climbs) {
-                step(helper, arrival.get());
+                step(helper, arrival.get(), leastLoadShare);
             }
             if (climbs.stream().allMatch(climb -> climb.get().done)) {
                 helper.succeed();
@@ -164,7 +166,7 @@ public class ReturnGaugeTest {
         });
     }
 
-    private static void step(GameTestHelper helper, Climb climb) {
+    private static void step(GameTestHelper helper, Climb climb, double leastLoadShare) {
         if (climb.done) {
             return;
         }
@@ -175,6 +177,14 @@ public class ReturnGaugeTest {
                 climb.settled++;
             }
             if (climb.settled == SETTLE_TICKS) {
+                PodLoad start = PodLoad.of(pod);
+                expect(
+                        helper,
+                        start.load() >= leastLoadShare * start.climbLimit(),
+                        "the load %.1f is under %.2f of the climb limit %.1f",
+                        start.load(),
+                        leastLoadShare,
+                        start.climbLimit());
                 climb.predicted = ReturnGauge.litresToClimb(pod, TOP - pod.getY());
                 climb.startLitres = litres(pod);
                 climb.pilot.setInput(Inputs.JUMP);

@@ -6,6 +6,8 @@ status: accepted
 
 [#1028](https://github.com/pkeppeler/deepcharter/issues/1028) builds passive listening (CREATURES.md section 8), a navigator's pod part. [ADR 0053](0053-tier-1-of-every-pod-part-is-a-crafted-unit-fitted-by-use-like-the-scanners.md) makes tier 1 of every pod part a crafted unit that the upgrade terminal does not sell. The user's decision of 2026-12-04 (on #1028, from the grilling of the ores, finds and crates bundle) is that this part "stays a normal layer 3 shop part", because passive listening is core counterplay for Drifters, Listeners and the Hush. The layer 3 find set's fossil sensor ([#1878](https://github.com/pkeppeler/deepcharter/issues/1878)) upgrades it, so the part itself is not a reward.
 
+*Partly superseded by [ADR 0199](0199-the-return-gauge-is-a-second-part-whose-tier-1-is-sold.md) (#1275): the return gauge is a second track whose tier 1 is sold. What this ADR says of the listener stands.*
+
 ## Decision
 
 - **The passive listener is the one track whose tier 1 is sold, not crafted (user decision).** `ComponentTrack.LISTENER` has one tier. `ComponentTrack.crafted()` is false for it alone, and `firstSoldTier()` is 1 for it and 2 for every other track. The rules that ADR 0053 made universal read these: `TierRefusal` refuses tier 1 only of a crafted track, `TrackOffer` offers its tier 1 as a row for sale, and `UpgradeTuning.worth` takes its tier 1 at its price, since it has no crafted worth. Its price is held by `EconomyAffordabilityTest` to a band of the run of a Prospector with tier 3 parts.

@@ -31,10 +31,13 @@ import net.minecraft.world.level.Level;
  * <p>The mark is the fuel a climb straight up on the held rotor burns from the pod's height to the colony's pad (one
  * block over its ground), at the pod's load, engine and soot now. It is worked out from the same rules the pod moves
  * and burns by ({@link PodMovement#thrust}, {@link PodTuning.Movement#fall}, {@link PodFuel#drainPercentPerTick}), so
- * the two cannot drift apart, and {@code ReturnGaugeTest} drives the real pod up to hold it to the fuel burned. It
- * assumes the open bore straight up: a shaft that has caved in or flooded since still catches the pilot out, and so
- * does the drive across the surface to the pad, which it does not count. The drill burns nothing on a climb ({@code
- * PodFuel.activity} counts a flying pod as moving), so the mark has no drill term.
+ * the two cannot drift apart, and {@code ReturnGaugeTest} drives the real pod up to hold it to the fuel burned.
+ *
+ * <p>It prices one climb: straight up an open bore on the held rotor alone. Each other way up costs more, and the
+ * terminal's note and the handbook say so: a sprint (W with sprint) burns {@code PodSteeringTuning.sprintBurn} times
+ * the moving rate and climbs no faster; a climb that bores into rock on the way burns the drilling rate ({@code
+ * PodFuel.activity} checks the drill before the rotor); a shaft that has caved in or flooded since must be dug again;
+ * and the drive across the surface to the pad is not counted.
  *
  * <p>The server works the mark out, since only it knows the colony, and syncs it to every client. The client draws it
  * on the fuel bar, which is the pilot's ({@code PodSeat.showsPodStatus}), so the pilot sees it and a passenger does

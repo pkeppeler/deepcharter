@@ -43,6 +43,7 @@
   "screen.deepcharter.fuel_pump.no_pod": "NO POD PARKED AT THE PUMP",
   "screen.deepcharter.fuel_pump.online": "FUEL PUMP ONLINE. $%s A LITRE. POINT AT A ROW FOR DETAILS.",
   "screen.deepcharter.fuel_pump.tank": "TANK %s / %s L",
-  "deepcharter.fuel.deep_low_fuel": "Low fuel %1$s m down. The climb home burns fuel too: about %2$s L for each %3$s m, more with a heavy load. Turn back now. A return gauge from the upgrade terminal marks the climb on your fuel bar.",
-  "deepcharter.fuel.deep_low_fuel_overloaded": "Low fuel %s m down, and the pod is too heavy to climb at all. Dump ore so she can climb home, and turn back now."
+  "deepcharter.fuel.deep_low_fuel": "Low fuel %1$s m down: climbing burns about %2$s L each %3$s m, more with a heavy load. Turn back now. A return gauge from the upgrade terminal marks the climb on your fuel bar.",
+  "deepcharter.fuel.deep_low_fuel_overloaded": "Low fuel %s m down, and the pod is too heavy to climb at all. Dump ore so she can climb home, and turn back now.",
+  "deepcharter.fuel.deep_low_fuel_gauged": "Low fuel %1$s m down: climbing burns about %2$s L each %3$s m, more with a heavy load. Turn back now."
 }
