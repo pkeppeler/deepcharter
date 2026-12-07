@@ -72,7 +72,7 @@ public class SalvageBootstrapTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(SalvageBootstrapTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final String YARD = "deepcharter:salvage_yard";
-    private static final int MAX_TICKS = 12_000;
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 12_000;
     /** Phrases that place a crate in the colony; the yard's inner radius keeps crates out of it (ADR 0047). */
     private static final Pattern IN_TOWN = Pattern.compile("\\b(round|around|about|in|at) (the )?(town|colony)\\b");
     /** The end of a sentence, so {@link #IN_TOWN} reads only the sentence that names the crate. */

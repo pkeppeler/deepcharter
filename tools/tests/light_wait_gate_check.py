@@ -27,7 +27,7 @@ public class FixtureScenario extends EvidenceScenario {
 CLEAN = {
     "DeadlineTest.java": """
 public class DeadlineTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
@@ -39,7 +39,7 @@ public class DeadlineTest {
 """,
     "AwaitOnlyTest.java": """
 public class AwaitOnlyTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         FarChunks.Deadline[] lit = {null};
         TestTicks.each(helper, () -> {
@@ -54,7 +54,7 @@ public class AwaitOnlyTest {
 public class FieldDeadlineTest {
     private static final FarChunks.Deadline[] LIT = {null};
 
-    @GameTest(maxTicks = 5)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 5)
     public void waits(GameTestHelper helper) {
         TestTicks.each(helper, () -> {
             int light = level.getBrightness(LightLayer.BLOCK, pos);
@@ -65,7 +65,7 @@ public class FieldDeadlineTest {
 """,
     "InlineDeadlineTest.java": """
 public class InlineDeadlineTest {
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void waits(GameTestHelper helper) {
         TestTicks.each(helper, () -> {
             int light = level.getBrightness(LightLayer.BLOCK, pos);
