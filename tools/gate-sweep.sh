@@ -202,8 +202,7 @@ conflicted=()
 swept_ok=()
 sweep_errors=()
 
-# The baseline run: the gate tasks on the base alone. A task that fails there says nothing about any open PR (it refuses without
-# its -P arguments, or the gate PR itself is red): it is a SWEEP ERROR and the PRs are swept without it (#2079).
+# The baseline run (#2079): the gate tasks on the base alone, as the header says.
 if [[ ${#gradle_tasks[@]} -gt 0 ]]; then
   echo "--- base (${base:0:12})"
   log=$dir/base.gradle.log
