@@ -1,8 +1,12 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
@@ -46,8 +50,21 @@ public final class SeatedHotbar {
 
     private SeatedHotbar() {}
 
+    private static final HudKeepClear.Source HELD_NAME = SeatedHotbar::keepClearHeldName;
+
     static void init() {
         HudKeepClear.register(SeatedHotbar::keepClear);
+        HudKeepClear.register(HELD_NAME);
+        // The held item's name steps aside for a transmission: on a short GUI the panel has no room that is not on it
+        // (#1476), and the name only echoes the slot the hotbar already shows.
+        HudKeepClear.yields(HELD_NAME);
+        // keep-clear-ok: vanilla's own name, which HELD_NAME registers; left out only under a transmission
+        HudElementRegistry.replaceElement(VanillaHudElements.HELD_ITEM_TOOLTIP, vanilla -> (graphics, deltaTracker) -> {
+            Minecraft client = Minecraft.getInstance();
+            if (!underTransmission(client, graphics.guiWidth(), graphics.guiHeight())) {
+                vanilla.extractRenderState(graphics, deltaTracker);
+            }
+        });
     }
 
     /** The bar with its selection frame on a GUI {@code guiWidth} x {@code guiHeight}: centred on the bottom edge. */
@@ -102,28 +119,54 @@ public final class SeatedHotbar {
         return slots;
     }
 
-    /**
-     * While the cockpit is up: the {@link #slots}, and the held item's name whenever a slot holds an item. The name fades a moment after a pick, but it is listed for as
-     * long as the item is held, so a popup does not jump up and down as it comes and goes.
-     */
+    /** While the cockpit is up: the {@link #slots}. */
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        if (client.player != null
+                && CockpitHud.seated(client, guiWidth, guiHeight).isPresent()) {
+            into.addAll(slots(client, guiWidth, guiHeight));
+        }
+    }
+
+    /**
+     * While the cockpit is up, the held item's name whenever a slot holds an item and no transmission is over it. The
+     * name fades a moment after a pick, but it is listed for as long as the item is held, so a popup does not jump up
+     * and down as it comes and goes.
+     */
+    private static void keepClearHeldName(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        heldName(client, guiWidth, guiHeight)
+                .filter(name -> TransmissionHud.panel(client, guiWidth, guiHeight)
+                        .filter(name::overlaps)
+                        .isEmpty())
+                .ifPresent(into::add);
+    }
+
+    /** Whether the seated pilot's held item's name is where a transmission's panel is, so it is not drawn. */
+    private static boolean underTransmission(Minecraft client, int guiWidth, int guiHeight) {
+        return heldName(client, guiWidth, guiHeight)
+                .flatMap(name ->
+                        TransmissionHud.panel(client, guiWidth, guiHeight).filter(name::overlaps))
+                .isPresent();
+    }
+
+    /** Where vanilla draws the held item's name, with its backdrop, while the cockpit is up and a slot holds one. */
+    private static Optional<HudKeepClear.Rect> heldName(Minecraft client, int guiWidth, int guiHeight) {
         LocalPlayer player = client.player;
         if (player == null || CockpitHud.seated(client, guiWidth, guiHeight).isEmpty()) {
-            return;
+            return Optional.empty();
         }
-        into.addAll(slots(client, guiWidth, guiHeight));
         ItemStack held = player.getInventory().getSelectedItem();
-        if (!held.isEmpty()) {
-            int width = client.font.width(name(held));
-            boolean unhurt = client.gameMode != null && !client.gameMode.canHurtPlayer();
-            int top = guiHeight - NAME_ABOVE + (unhurt ? NAME_DROP_UNHURT : 0);
-            into.add(new HudKeepClear.Rect(
-                    "held item name",
-                    (guiWidth - width) / 2 - BACKDROP,
-                    top - BACKDROP,
-                    width + 2 * BACKDROP,
-                    client.font.lineHeight + 2 * BACKDROP));
+        if (held.isEmpty()) {
+            return Optional.empty();
         }
+        int width = client.font.width(name(held));
+        boolean unhurt = client.gameMode != null && !client.gameMode.canHurtPlayer();
+        int top = guiHeight - NAME_ABOVE + (unhurt ? NAME_DROP_UNHURT : 0);
+        return Optional.of(new HudKeepClear.Rect(
+                "held item name",
+                (guiWidth - width) / 2 - BACKDROP,
+                top - BACKDROP,
+                width + 2 * BACKDROP,
+                client.font.lineHeight + 2 * BACKDROP));
     }
 
     /** The held item's name as vanilla writes it: in its rarity's colour, italic when it was renamed. */

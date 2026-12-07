@@ -12,12 +12,12 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param relayColor the header of a relayed one
  * @param unknownColor the header of one from an unknown sender
  * @param maxWidth the widest the panel gets
- * @param minWidth the narrowest the panel gets to fit beside a part of the HUD it moves clear of
+ * @param minWidth the narrowest the panel gets, in GUI pixels, to fit beside a part of the HUD it moves clear of
  * @param screenMargin space kept free at each side of the screen
  * @param centerY the panel's vertical centre, as a fraction of the screen height
  * @param headerGap space between the header and the text
  * @param holdTicks ticks the finished transmission stays up before the next one starts
- * @param clearGap space kept between the panel and the parts of the HUD it moves clear of
+ * @param clearGap space kept between the panel and the parts of the HUD it moves clear of, in GUI pixels
  */
 public record TransmissionLook(
         int panelFillColor,
