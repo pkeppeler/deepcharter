@@ -18,10 +18,10 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -93,11 +93,14 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
             this.heard = heard;
         }
 
-        /** Starts a trace for each loop started since the last call, the pilot's own when it is near the pilot now. */
-        Traces follow(Minecraft client) {
-            LocalPlayer player = client.player;
+        /**
+         * Starts a trace for each loop started since the last call, the pilot's own when it started near where the
+         * pilot stood.
+         */
+        Traces follow() {
             for (SoundInstance sound : heard.started()) {
                 if (!traces.containsKey(sound)) {
+                    @Nullable Vec3 player = heard.startOf(sound).player();
                     boolean own = sound.isRelative()
                             || (player != null
                                     && player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ())
@@ -112,7 +115,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
 
         /** Reads every loop's state at client tick {@code tick}. */
         void sample(Minecraft client, int tick) {
-            follow(client);
+            follow();
             SoundManager sounds = client.getSoundManager();
             for (Trace trace : order) {
                 if (sounds.isActive(trace.sound)) {
@@ -176,7 +179,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the cab's idle engine loop playing",
-                client -> traces.follow(client).cab().stream()
+                client -> traces.follow().cab().stream()
                         .anyMatch(trace -> trace.path().equals(ENGINE_IDLE)
                                 && client.getSoundManager().isActive(trace.sound)));
         // Let the idle loop rise to full, so the drive starts from an engine heard at its steadiest.

@@ -230,7 +230,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     .toList();
             for (SoundInstance loop : loops) {
                 String path = loop.getIdentifier().getPath();
-                float range = heard.range(loop);
+                float range = heard.startOf(loop).range();
                 if (loop.isRelative() || loop.getAttenuation() != SoundInstance.Attenuation.LINEAR) {
                     problems.add(path + " is not placed in the world (relative " + loop.isRelative() + ", attenuation "
                             + loop.getAttenuation() + ")");

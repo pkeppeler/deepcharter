@@ -10,19 +10,44 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The sound instances the client starts while a test listens, each once, in the order they started, and which of them
- * the sound engine still plays. The engine reports a looping sound again every few ticks, for its subtitle, so an
- * instance is counted by its identity. Close it to stop listening. Test code only.
+ * The sounds the client starts while a test listens, and which of them the sound engine still plays. The engine
+ * reports a looping sound again every few ticks, for its subtitle: {@link #started} holds each instance once, {@link
+ * #starts} every report. Close it to stop listening.
  */
 public final class HeardSounds implements AutoCloseable {
+    /**
+     * One start the engine reported: the instance, the range it gave it (past it, a mono sound in the world is silent),
+     * its pitch then, the wall clock, and where the player stood, if one was in the world.
+     */
+    public record Start(
+            SoundInstance sound,
+            float range,
+            float pitch,
+            long millis,
+            @Nullable Vec3 player) {
+        public Identifier id() {
+            return sound.getIdentifier();
+        }
+
+        @Override
+        public String toString() {
+            return id() + " pitch " + pitch + " at " + millis;
+        }
+    }
+
     private final Predicate<SoundInstance> which;
+    private final List<Start> starts = new CopyOnWriteArrayList<>();
     private final List<SoundInstance> started = new CopyOnWriteArrayList<>();
-    /** The range the engine gave each sound when it started it: past it, a mono sound in the world is silent. */
-    private final Map<SoundInstance, Float> ranges = Collections.synchronizedMap(new IdentityHashMap<>());
+    private final Map<SoundInstance, Start> firstStarts = Collections.synchronizedMap(new IdentityHashMap<>());
 
     private final SoundEventListener listener;
     private final Runnable stop;
@@ -34,7 +59,14 @@ public final class HeardSounds implements AutoCloseable {
     }
 
     private void heard(SoundInstance sound, float range) {
-        if (which.test(sound) && ranges.putIfAbsent(sound, range) == null) {
+        if (!which.test(sound)) {
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        Start start =
+                new Start(sound, range, sound.getPitch(), Util.getMillis(), player == null ? null : player.position());
+        starts.add(start);
+        if (firstStarts.putIfAbsent(sound, start) == null) {
             started.add(sound);
         }
     }
@@ -63,9 +95,23 @@ public final class HeardSounds implements AutoCloseable {
                 && (path.startsWith("pod.engine") || path.equals("pod.rotor"));
     }
 
-    /** Every sound started since listening, in order. */
+    /** Every sound started since listening, each instance once, in order. */
     public List<SoundInstance> started() {
         return List.copyOf(started);
+    }
+
+    /** Every start reported since listening, in order, a loop's repeats included. */
+    public List<Start> starts() {
+        return List.copyOf(starts);
+    }
+
+    /** The first start of {@code sound}. */
+    public Start startOf(SoundInstance sound) {
+        Start start = firstStarts.get(sound);
+        if (start == null) {
+            throw new IllegalArgumentException(sound.getIdentifier() + " was not heard");
+        }
+        return start;
     }
 
     /** The sounds started since listening that the sound engine plays now. */
@@ -73,21 +119,12 @@ public final class HeardSounds implements AutoCloseable {
         return playing(client, sound -> true);
     }
 
-    /** The sounds picked by {@code which}, started since listening, that the sound engine plays now. */
-    public List<SoundInstance> playing(Minecraft client, Predicate<SoundInstance> which) {
+    /** The sounds {@code pick} picks, started since listening, that the sound engine plays now. */
+    public List<SoundInstance> playing(Minecraft client, Predicate<SoundInstance> pick) {
         return started.stream()
-                .filter(which)
+                .filter(pick)
                 .filter(client.getSoundManager()::isActive)
                 .toList();
-    }
-
-    /** The range the engine gave {@code sound} when it started it. */
-    public float range(SoundInstance sound) {
-        Float range = ranges.get(sound);
-        if (range == null) {
-            throw new IllegalArgumentException(sound.getIdentifier() + " was not heard");
-        }
-        return range;
     }
 
     @Override
