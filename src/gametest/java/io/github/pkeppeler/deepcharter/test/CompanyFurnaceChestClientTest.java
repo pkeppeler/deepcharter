@@ -30,9 +30,10 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,10 +41,12 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import org.joml.Vector3f;
 
 /**
- * The Company furnace and chest as the client loads them (#1421, ADR 0134). The vanilla furnace draws the firebox from
- * the mod's own textures in every state, its firedoor glowing only while it burns; the vanilla chest draws the supply
+ * The Company furnaces and chest as the client loads them (#1421, #1835, ADR 0134). The vanilla furnace, smoker and
+ * blast furnace draw the firebox, kiln and boiler from the mod's own textures in every state, each fire glowing only
+ * while it burns; the vanilla chest draws the supply
  * crate through the mod's renderer, while the trapped chest keeps vanilla's; the chest item and the chest's breaking
- * bits are the crate's; and the furnace and chest screens draw on the mod's panels, not vanilla's grey ones. Each
+ * bits are the crate's; and the furnace, smoker, blast furnace and chest screens draw on the mod's panels, not
+ * vanilla's grey ones. Each
  * half of a double chest draws a half of one long crate (#1842) whose open side, turned to the chest's facing, meets
  * its partner.
  */
@@ -53,14 +56,22 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
 
     private static final List<String> SCREENS = List.of(
             "textures/gui/container/furnace.png",
+            "textures/gui/container/smoker.png",
+            "textures/gui/container/blast_furnace.png",
             "textures/gui/container/generic_54.png",
             "textures/gui/sprites/container/furnace/lit_progress.png",
-            "textures/gui/sprites/container/furnace/burn_progress.png");
+            "textures/gui/sprites/container/furnace/burn_progress.png",
+            "textures/gui/sprites/container/smoker/lit_progress.png",
+            "textures/gui/sprites/container/smoker/burn_progress.png",
+            "textures/gui/sprites/container/blast_furnace/lit_progress.png",
+            "textures/gui/sprites/container/blast_furnace/burn_progress.png");
+
+    private static final List<Block> FURNACES = List.of(Blocks.FURNACE, Blocks.SMOKER, Blocks.BLAST_FURNACE);
 
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        context.runOnClient(CompanyFurnaceChestClientTest::expectTheFirebox);
+        context.runOnClient(CompanyFurnaceChestClientTest::expectTheFurnaces);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheScreens);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheDoubleCrateHalves);
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
@@ -90,25 +101,27 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         return sprite.contents().name();
     }
 
-    private static void expectTheFirebox(Minecraft client) {
+    private static void expectTheFurnaces(Minecraft client) {
         BlockStateModelSet models = client.getModelManager().getBlockStateModelSet();
-        for (BlockState state : Blocks.FURNACE.getStateDefinition().getPossibleStates()) {
-            List<BakedQuad> quads = quads(models, state);
-            require(!quads.isEmpty(), state + " draws nothing");
-            for (BakedQuad quad : quads) {
-                Identifier sprite = name(quad.materialInfo().sprite());
-                require(
-                        sprite.getNamespace().equals(DeepCharter.MOD_ID),
-                        state + " draws " + sprite + ", not the firebox's own art");
+        for (Block furnace : FURNACES) {
+            for (BlockState state : furnace.getStateDefinition().getPossibleStates()) {
+                List<BakedQuad> quads = quads(models, state);
+                require(!quads.isEmpty(), state + " draws nothing");
+                for (BakedQuad quad : quads) {
+                    Identifier sprite = name(quad.materialInfo().sprite());
+                    require(
+                            sprite.getNamespace().equals(DeepCharter.MOD_ID),
+                            state + " draws " + sprite + ", not the Company's own art");
+                }
+                boolean glows =
+                        quads.stream().anyMatch(quad -> quad.materialInfo().lightEmission() > 0);
+                boolean lit = state.getValue(AbstractFurnaceBlock.LIT);
+                require(glows == lit, state + (lit ? " burns with a dark fire" : " glows while it is cold"));
             }
-            boolean glows = quads.stream().anyMatch(quad -> quad.materialInfo().lightEmission() > 0);
-            boolean lit = state.getValue(FurnaceBlock.LIT);
-            require(glows == lit, state + (lit ? " burns with a dark firedoor" : " glows while it is cold"));
+            Identifier particle = name(
+                    models.get(furnace.defaultBlockState()).particleMaterial().sprite());
+            require(particle.getNamespace().equals(DeepCharter.MOD_ID), "a broken " + furnace + " sheds " + particle);
         }
-        Identifier particle = name(models.get(Blocks.FURNACE.defaultBlockState())
-                .particleMaterial()
-                .sprite());
-        require(particle.getNamespace().equals(DeepCharter.MOD_ID), "a broken furnace sheds " + particle);
     }
 
     private static void expectTheCrate(Minecraft client) {
