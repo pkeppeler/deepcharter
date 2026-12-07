@@ -15,6 +15,7 @@ You are the implementer for <issues> in Deep Charter (pkeppeler/deepcharter). Se
 
 **While working**
 - Follow the conventions skill's Git line and `.claude/CLAUDE.md`'s Draft until ready rule; the PR closes #<issue>. Before each push, run the tests your change can affect: server `tools/gametest.sh '<id or prefix*>'`, client the cloud-container command in the [conventions skill](../skills/deepcharter-conventions/SKILL.md), tools `tools/py -m unittest discover -s tools/tests -p 'test_*.py'`.
+- A long run the PR needs, such as `tools/cost-pair.sh` or a lag series, keeps your turn open until it ends. Start it detached, because it can outlive the 2-hour background limit, then wait on its PID in the background and re-arm the wait before 2 hours. An idle session can lose its container, and a detached run dies with it (#2023).
 - Merge `origin/main` again before your final push.
 - The PR body meets the merge gate ([merging.md](../skills/deepcharter-conventions/merging.md), `tools/lib/pr-body-checks.sh`) and lists each judgment call under a Decisions heading. Gate code needs a gate sweep, which the orchestrator runs.
 - Overlaps with other live sessions: <files or classes, and which issue>. If theirs lands first, merge `origin/main` and keep both.
