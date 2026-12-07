@@ -324,6 +324,11 @@ final class TestSiteTable {
         row("ChassisChecks", 1, 8992, 9008, 48, 11, 8992, 9008);
         claim("ChassisChecks", 1, 8992, 9488, 8992, 9008);
 
+        // Each test reads and opens one worldgen chunk of layer 2, at x = z.
+        claim("OpenedLavaFlowsTest", 2, 62464, 62479, 62464, 62479);
+        claim("OpenedLavaFlowsTest", 2, 62528, 62543, 62528, 62543);
+        claim("OpenedLavaFlowsTest", 2, 62592, 62607, 62592, 62607);
+
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
         claim("OreHostTest", 1, 7399, 7412, 3007, 3009);
