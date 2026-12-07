@@ -10,6 +10,9 @@
 #   named             the `check*` tasks of every gradle/*.gradle.kts script that names this file (a
 #                     gradle/ file by its name, a config/ file by its directory)
 #   tasks T...        these Gradle tasks
+#   skip T...         drop these Gradle tasks from what the rule's other actions yield: a `check*` task that is not a gate of
+#                     the tree and refuses to run without its -P arguments (gate_batch.py's fixture harness, which
+#                     tools/tests/gate_checks.py drives)
 #   tool [file]       run `tools/py <file>` (default: the changed file)
 #   unittest [file]   run `tools/py -m unittest discover -s tools/tests -p <file's name>` (default: the changed file)
 #   shell [file]      run `bash <file>` (default: the changed file)
@@ -41,7 +44,7 @@ build.gradle.kts  script; tasks compileJava compileClientJava compileGametestJav
 settings.gradle.kts  unswept settings change: run ./gradlew check -x runGameTest on each open PR merged with this one
 config/checkstyle/*  tasks checkstyleMain checkstyleClient checkstyleGametest
 config/*  named
-gradle/gametest.gradle.kts  script; tasks generateGametestModJson
+gradle/gametest.gradle.kts  script; skip checkGametestFixtures; tasks scanGametestSources generateGametestModJson
 gradle/server-test-weights.txt  unswept the server shard gate: run tools/py tools/tests/gate_checks.py under the Gradle slot lock
 gradle/client-test-weights.txt  unittest tools/tests/test_client_weights.py
 gradle/lang.gradle.kts  script
