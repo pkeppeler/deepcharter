@@ -263,7 +263,6 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                             name,
                             consumable.perPurchase(),
                             Money.format(consumable.price()))
-                    // Thousands separators, as the catalyst rows below and the spec sheets write dollars.
                     : Component.translatable("screen.deepcharter.repair.buy", name, Money.format(consumable.price()));
             rows.add(Row.sells(label, RepairStation.BUY, args, about(consumable), item));
         }
