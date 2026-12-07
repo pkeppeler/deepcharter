@@ -112,7 +112,8 @@ public class DrifterOutpostScenario extends EvidenceScenario {
             }
             frame(context);
             screenshot(context, "drifter-outpost-3-burst");
-            for (int i = 0; i < 3; i++) {
+            // The gas hangs 160 ticks: the still waits until it has cleared, to show what the burst ate.
+            for (int i = 0; i < 6; i++) {
                 hold(context, singleplayer);
             }
             screenshot(context, "drifter-outpost-4-eaten");

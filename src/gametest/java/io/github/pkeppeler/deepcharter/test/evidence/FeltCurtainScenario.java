@@ -36,7 +36,7 @@ import net.minecraft.world.level.block.state.BlockState;
  *   <li>A kit hall in layer 1 under a shaft taller than a room may be: the pump's unattended line counts the hatch's
  *       gaps.
  *   <li>Felt across the hatch: the line reads SEALED AND QUIET, since felt closes the hall as any block does.
- *   <li>A felt curtain across a lit bore, seen from a pod: the felt still.
+ *   <li>A felt curtain across a lit bore, seen on foot: the felt still; then the same bore from a pod.
  *   <li>The pod driven east pushes through the curtain without drilling it, and every felt block is still there
  *       behind it.
  * </ol>
@@ -116,6 +116,9 @@ public class FeltCurtainScenario extends EvidenceScenario {
             });
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X + LENGTH / 2, Z, LENGTH / 2 + 4);
             ClientWait.arrived(context, singleplayer.getServer());
+            settle(context);
+            hold(context);
+            screenshot(context, "felt-3-curtain");
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -141,7 +144,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
             });
             settle(context);
             hold(context);
-            screenshot(context, "felt-3-curtain");
+            screenshot(context, "felt-4-seated");
 
             int curtain = feltLeft(singleplayer);
             context.getInput().holdKey(options -> options.keyUp);
@@ -152,7 +155,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
                 ticks += TICKS_PER_FRAME;
                 frame(context);
                 if (!inside && podX(singleplayer) > X + CURTAIN) {
-                    screenshot(context, "felt-4-pushing-through");
+                    screenshot(context, "felt-5-pushing-through");
                     inside = true;
                 }
                 if (drilling(singleplayer)) {
@@ -164,7 +167,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
                 throw new AssertionError("the pod did not get through the curtain: x " + podX(singleplayer));
             }
             hold(context);
-            screenshot(context, "felt-5-through");
+            screenshot(context, "felt-6-through");
             if (feltLeft(singleplayer) != curtain) {
                 throw new AssertionError(
                         "the curtain lost felt: " + feltLeft(singleplayer) + " of " + curtain + " blocks left");
