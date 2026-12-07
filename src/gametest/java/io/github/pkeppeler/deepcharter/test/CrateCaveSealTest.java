@@ -311,7 +311,10 @@ public class CrateCaveSealTest {
         return air;
     }
 
-    /** Whether every read round {@code pos} ({@link #LAVA_REACH} blocks) stays inside the scanned square's loaded chunks. */
+    /**
+     * Whether every read round {@code pos} ({@link #LAVA_REACH} blocks) stays inside the scanned square's loaded
+     * chunks.
+     */
     private static boolean readable(BlockPos pos) {
         return Math.min(pos.getX(), pos.getZ()) >= SCAN + LAVA_REACH
                 && Math.max(pos.getX(), pos.getZ()) <= SCAN_LAST - LAVA_REACH;
