@@ -19,10 +19,8 @@ import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
-import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
-import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
@@ -46,6 +44,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,8 +58,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -394,8 +391,9 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
      * Every part of the HUD that is up for the local player on a GUI {@code width} x {@code height}, from the theme and the HUD's
      * public figures: in the cockpit the ribbon, each gauge, the lamps, the scanner window and bezel, the readout plate and vanilla's hotbar; without
      * it the plain pod readout and scanner panel; the altimeter, the account line and a transmission wherever they are drawn. The
-     * navigator's sonar scope is the one part read from {@link HudKeepClear}: its layout is private to the HUD, so
-     * {@link StepToastClearOfSonarClientTest} checks that rectangle against what the scope draws.
+     * navigator's sonar scope and the transmission's panel are read from the HUD: their places are the HUD's own, so
+     * {@link StepToastClearOfSonarClientTest} checks the scope's rectangle against what it draws, and
+     * {@link TransmissionClearOfCockpitClientTest} the panel's. A pilot's gauge titles are there too, under the band.
      */
     static Map<String, Box> critical(Minecraft client, int width, int height) {
         Map<String, Box> hud = new LinkedHashMap<>();
@@ -432,6 +430,15 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                         height);
                 var plate = CockpitHud.plateBox(font, ribbon, look, rows, width, height);
                 hud.put("readout plate", new Box(plate.left(), plate.top(), plate.width(), plate.height()));
+                // The gauges' titles hang under the band (#1436), the pilot's own reading of each gauge.
+                for (CockpitHud.Meter gauge : CockpitHud.Meter.values()) {
+                    if (gauge.bar(ribbon).on()) {
+                        CockpitHud.Box title = CockpitHud.titleBox(font, ribbon, look, gauge, width, height);
+                        hud.put(
+                                gauge.name().toLowerCase(Locale.ROOT) + " title",
+                                new Box(title.left(), title.top(), title.width(), title.height()));
+                    }
+                }
             }
         } else if (player.getVehicle() instanceof PodEntity pod) {
             HudLook look = HudLook.current();
@@ -499,22 +506,11 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                             (int) Math.ceil(widest * scale),
                             boxHeight));
         });
-        if (TransmissionOverlay.active()) {
-            TransmissionLook look = TransmissionLook.current();
-            CrtTuning crt = CrtTuning.current();
-            int panelWidth = Math.min(look.maxWidth(), width - 2 * look.screenMargin());
-            int lines = font.getSplitter()
-                    .splitLines(
-                            FormattedText.of(TransmissionOverlay.bodyFull()),
-                            panelWidth - 2 * crt.padding(),
-                            Style.EMPTY)
-                    .size();
-            int step = font.lineHeight + crt.lineSpacing();
-            // The text's lines and one more for the comms log hint under them (#1615), as TransmissionHud sizes it.
-            int panelHeight = 2 * crt.padding() + step + look.headerGap() + (lines + 1) * step;
-            int top = Math.max(look.screenMargin(), Math.round(height * (float) look.centerY() - panelHeight / 2f));
-            hud.put("transmission", new Box((width - panelWidth) / 2, top, panelWidth, panelHeight));
-        }
+        // Where the panel really is: it places itself clear of the rest of the HUD (#1476), so no formula here
+        // can stand in for it (#1727).
+        TransmissionHud.panel(client, width, height)
+                .map(StepToastClearOfHudClientTest::box)
+                .ifPresent(panel -> hud.put("transmission", panel));
         return hud;
     }
 

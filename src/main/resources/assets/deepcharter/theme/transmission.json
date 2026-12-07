@@ -5,8 +5,10 @@
   "relayColor": "#FFC857",
   "unknownColor": "#FF5A4F",
   "maxWidth": 320,
+  "minWidth": 200,
   "screenMargin": 16,
   "centerY": 0.4,
   "headerGap": 6,
-  "holdTicks": 100
+  "holdTicks": 100,
+  "clearGap": 2
 }

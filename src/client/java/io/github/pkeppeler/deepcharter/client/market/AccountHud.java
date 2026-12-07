@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +55,8 @@ public final class AccountHud {
     /** Vanilla's crosshair sprite, this many GUI pixels square in the middle of the GUI. */
     private static final int CROSSHAIR = 15;
 
+    private static final HudKeepClear.Source SOURCE = AccountHud::keepClear;
+
     private AccountHud() {}
 
     /** The line as it is drawn, {@code text}, and where: what is drawn and what is kept clear are this one box. */
@@ -61,7 +64,9 @@ public final class AccountHud {
 
     public static void init() {
         HudElementRegistry.addLast(ID, AccountHud::extract);
-        HudKeepClear.register(AccountHud::keepClear);
+        HudKeepClear.register(SOURCE);
+        // It steps aside for a transmission: on a short GUI the panel has no room that is not on the line (#1476).
+        HudKeepClear.yields(SOURCE);
     }
 
     /**
@@ -112,16 +117,22 @@ public final class AccountHud {
                 VANILLA_STATUS_HEIGHT);
     }
 
-    /** The line drawn now on a GUI {@code guiWidth} x {@code guiHeight}, or empty when the player is on no charter. */
+    /**
+     * The line drawn now on a GUI {@code guiWidth} x {@code guiHeight}, or empty when the player is on no charter or
+     * a transmission's panel is over it, where the line waits for the panel to go rather than show cut at its edge.
+     */
     public static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight) {
         return text().flatMap(full -> ClientCharter.view()
-                .map(charter -> place(
-                        client.font,
-                        full,
-                        money(charter.balance()),
-                        guiWidth,
-                        guiHeight,
-                        covered(client, guiWidth, guiHeight))));
+                        .map(charter -> place(
+                                client.font,
+                                full,
+                                money(charter.balance()),
+                                guiWidth,
+                                guiHeight,
+                                covered(client, guiWidth, guiHeight))))
+                .filter(line -> TransmissionHud.panel(client, guiWidth, guiHeight)
+                        .filter(line.box()::overlaps)
+                        .isEmpty());
     }
 
     /**

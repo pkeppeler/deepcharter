@@ -203,17 +203,15 @@ public class SeatedTerminalsClientTest implements FabricClientGameTest {
                 context,
                 "the client seated in the pod",
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
-        // A new player's first slot holds the starting rations, which eat; the handbook is beside them.
+        // A new player's selected slot, slot 0, holds the handbook, with the starting rations beside it (#1496): the
+        // test selects nothing, so a ration in that slot would eat on the first use instead of opening a terminal.
         ClientWait.until(
                 context,
-                "the handbook in the client's hotbar",
-                client -> HandbookScreenClientTest.handbookSlot(
-                                ClientSession.player(client).getInventory())
-                        >= 0);
-        context.runOnClient(client -> ClientSession.player(client)
-                .getInventory()
-                .setSelectedSlot(HandbookScreenClientTest.handbookSlot(
-                        ClientSession.player(client).getInventory())));
+                "the handbook in the client's selected slot",
+                client -> HandbookItems.isHandbook(ClientSession.player(client).getMainHandItem()),
+                client -> "selected slot "
+                        + ClientSession.player(client).getInventory().getSelectedSlot() + " holds "
+                        + ClientSession.player(client).getMainHandItem());
         context.waitTicks(5);
     }
 
