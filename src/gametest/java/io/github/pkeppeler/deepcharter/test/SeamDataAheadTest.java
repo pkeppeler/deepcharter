@@ -16,6 +16,8 @@ import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PlayerTicketGate;
+import io.github.pkeppeler.deepcharter.test.support.SeamSite;
 import io.github.pkeppeler.deepcharter.test.support.SeamSite.Run;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayList;
@@ -32,6 +34,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -778,6 +781,10 @@ public class SeamDataAheadTest {
      * running (the mock reads a tick late). The wait is a second one, under its own {@link FarChunks.Deadline} from
      * when it starts, and fails naming what is still busy: how long a hold or a watch lasts is how long the light
      * engine takes, which no tick count bounds (#1985: a 2,000-tick cap failed on a loaded server).
+     *
+     * <p>Only chunks sendable at the report are counted, the ones a report inside the window resends: a chunk that
+     * comes to tick after it is sent by vanilla's offer, the first copy a client that reported the seam missing keeps
+     * (#1770, #1994).
      */
     @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
     public void aMissedReportAfterTheWindowResendsNothing(GameTestHelper helper) {
@@ -802,7 +809,15 @@ public class SeamDataAheadTest {
                         quietTicks[0] >= 2,
                         () -> busy(run.site().two(), mock, area(run.site().centre())));
                 if (quietTicks[0] >= 2) {
-                    area(run.site().centre()).forEach(pos -> before.put(pos, mock.timesSentIn(two, pos)));
+                    ChunkMap chunkMap = run.site().two().getChunkSource().chunkMap;
+                    area(run.site().centre()).stream()
+                            .filter(pos -> chunkMap.getChunkToSend(pos.pack()) != null)
+                            .forEach(pos -> before.put(pos, mock.timesSentIn(two, pos)));
+                    expect(
+                            helper,
+                            before.containsValue(0),
+                            "no chunk the crossing skipped can be sent at the report, so a resend could not show: %s",
+                            before);
                     mock.send(new SeamMissedPayload(two));
                     reportedAt[0] = ticks;
                 }
@@ -972,6 +987,75 @@ public class SeamDataAheadTest {
                     held.get(1));
             helper.succeed();
         });
+    }
+
+    /** Ticks the hold test watches the arrival ticket outlast its old lapse: its timeout and two refreshes past it. */
+    private static final int HOLD_WATCH_TICKS =
+            LayerTuning.DEFAULT.seamTicketTimeout() + 2 * LayerTuning.DEFAULT.seamRefreshTicks();
+
+    /**
+     * A crossing keeps the arrival ticket until the rider's own tickets hold the area (#1994, ADR 0178). Vanilla's
+     * {@code PLAYER_LOADING} ticket on a chunk of the area is held back from before the crossing, as a loaded
+     * server leaves it for long: the arrival ticket must then outlast its old lapse, 100 ticks after the crossing, and
+     * the chunk stay sendable all along, since a chunk that stops ticking is sent again in full to every player
+     * tracking it when it ticks again. Once the ticket is let through, the arrival ticket lapses; that wait is in wall
+     * time, under its own deadline.
+     */
+    @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
+    public void theArrivalTicketLastsUntilTheRidersOwnTicketsHoldTheArea(GameTestHelper helper) {
+        FarChunks.Deadline[] lapse = {null};
+        crossingScenario(
+                helper,
+                FIRST_INDEX + 16,
+                "seam-data-hold",
+                run -> PlayerTicketGate.close(helper, run.site().two(), gatedOf(run)),
+                (run, mock, ticks) -> {
+                    ServerLevel two = run.site().two();
+                    ChunkPos gated = gatedOf(run);
+                    boolean arrivalHeld =
+                            !SeamSite.arrivalTickets(two, run.site().centre()).isEmpty();
+                    if (ticks <= HOLD_WATCH_TICKS) {
+                        if (!arrivalHeld || two.getChunkSource().chunkMap.getChunkToSend(gated.pack()) == null) {
+                            PlayerTicketGate.release(two, gated);
+                        }
+                        expect(
+                                helper,
+                                arrivalHeld,
+                                "the arrival ticket lapsed %d ticks after the crossing, while the rider's own ticket"
+                                        + " on %s was still to come",
+                                ticks,
+                                gated);
+                        expect(
+                                helper,
+                                two.getChunkSource().chunkMap.getChunkToSend(gated.pack()) != null,
+                                "%s stopped ticking %d ticks after the crossing, while the arrival ticket held it",
+                                gated,
+                                ticks);
+                        return;
+                    }
+                    if (lapse[0] == null) {
+                        PlayerTicketGate.release(two, gated);
+                        lapse[0] = FarChunks.deadline();
+                    }
+                    lapse[0].await(
+                            helper,
+                            two,
+                            !arrivalHeld,
+                            () -> "the arrival ticket still holds the area " + ticks
+                                    + " ticks after the crossing, with the rider's own ticket on " + gated
+                                    + " let through");
+                    if (!arrivalHeld) {
+                        helper.succeed();
+                    }
+                });
+    }
+
+    /**
+     * The chunk of the area two east of its centre, whose player ticket the hold test holds back: within the view
+     * distance of a rider at the centre on any server (vanilla's least is 2), and among the last to get its ticket.
+     */
+    private static ChunkPos gatedOf(Run run) {
+        return new ChunkPos(run.site().centre().x() + 2, run.site().centre().z());
     }
 
     /** What keeps the light of {@code chunks} from being quiet, for the late-report test's timeout. */

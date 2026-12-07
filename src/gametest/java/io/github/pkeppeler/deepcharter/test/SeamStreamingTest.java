@@ -14,6 +14,7 @@ import static io.github.pkeppeler.deepcharter.test.support.SeamSite.loadedAround
 
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.layer.SeamSender;
 import io.github.pkeppeler.deepcharter.layer.SeamStreaming;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -41,7 +42,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.Ticket;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -277,7 +281,11 @@ public class SeamStreamingTest {
                 && Math.abs(load.chunkZ() - site.centre().z()) <= radius;
     }
 
-    /** The ticket and the approach are let go within the ticket's timeout of the crossing that ended the approach. */
+    /**
+     * The approach is let go at the crossing that ended it, and the ticket once the rider's own tickets hold the
+     * arrival area (ADR 0178): until then the crossing takes it again, and after that it runs down without once being
+     * taken again.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void theTicketIsReleasedAfterACrossing(GameTestHelper helper) {
         Run run = Run.of(helper, 6);
@@ -397,9 +405,15 @@ public class SeamStreamingTest {
                 expect(run.helper(), approachGone, "the approach is still there %d ticks after the release", waited);
             }
             // The ticket runs down once nothing takes it again. Vanilla counts it down only while its chunk has no work
-            // in flight, so how
-            // many ticks that takes depends on the load of the run: what is fixed is that it never goes up.
-            for (Ticket ticket : tickets) {
+            // in flight, so how many ticks that takes depends on the load of the run: what is fixed is that it never
+            // goes up. A crossing takes it again until the rider's own tickets hold the area (ADR 0178), so the count
+            // starts once that hold has ended.
+            boolean held = run.site().two().getPlayerByUUID(root) instanceof ServerPlayer rider
+                    && !ownTicketsHold(run.site().two(), run.site().centre(), rider);
+            if (held) {
+                lastLeft = -1;
+            }
+            for (Ticket ticket : held ? List.<Ticket>of() : tickets) {
                 long left = ((TicketAccess) ticket).deepcharter$ticksLeft();
                 expect(
                         run.helper(),
@@ -421,6 +435,57 @@ public class SeamStreamingTest {
                 run.helper().succeed();
             }
         }
+    }
+
+    /**
+     * Whether {@code rider}'s own {@code PLAYER_LOADING} tickets are on every chunk of the area sent ahead around
+     * {@code centre} within vanilla's view distance of it, the condition on which a crossing lets go of the arrival
+     * ticket (ADR 0178). Read from the level's ticket storage, so the test does not ask the code it checks.
+     */
+    private static boolean ownTicketsHold(ServerLevel level, ChunkPos centre, ServerPlayer rider) {
+        TicketStorage tickets = level.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
+        int view = Mth.clamp(level.getServer().getPlayerList().getViewDistance(), 2, 32);
+        int radius = SeamSender.SEND_RADIUS;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                ChunkPos pos = new ChunkPos(centre.x() + dx, centre.z() + dz);
+                if (rider.chunkPosition().getChessboardDistance(pos) <= view
+                        && tickets.getTickets(pos.pack()).stream()
+                                .noneMatch(ticket -> ticket.getType() == TicketType.PLAYER_LOADING)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * A crossing's hold on its arrival ticket lasts while a rider is in the level and a chunk of the area lacks the
+     * riders' own tickets, and at most {@link LayerTuning#seamArrivalHoldTicks()}: a rider whose tickets never come
+     * (a spectator that generates no chunks) does not keep 81 chunks loaded for as long as it stays.
+     */
+    @GameTest
+    public void anArrivalHoldEndsWhenTheTicketsHoldTheRidersLeaveOrTheCapPasses(GameTestHelper helper) {
+        LayerTuning tuning = LayerTuning.DEFAULT;
+        long cap = tuning.seamArrivalHoldTicks();
+        expect(
+                helper,
+                SeamStreaming.arrivalRelease(true, 1, cap - 1, tuning) == SeamStreaming.ArrivalRelease.KEEP,
+                "a hold with a chunk still lacking its ticket ended before the cap");
+        expect(
+                helper,
+                SeamStreaming.arrivalRelease(true, 1, cap, tuning) == SeamStreaming.ArrivalRelease.CAPPED,
+                "a hold lasted past the cap of %d ticks",
+                cap);
+        expect(
+                helper,
+                SeamStreaming.arrivalRelease(true, 0, 0, tuning) == SeamStreaming.ArrivalRelease.RELEASE,
+                "a hold went on once the riders' own tickets held the area");
+        expect(
+                helper,
+                SeamStreaming.arrivalRelease(false, 5, 0, tuning) == SeamStreaming.ArrivalRelease.RELEASE,
+                "a hold went on with no rider left in the level");
+        helper.succeed();
     }
 
     /** A pod carrying two players is one approach, keyed by the pod and listing both; once both cross it is gone. */

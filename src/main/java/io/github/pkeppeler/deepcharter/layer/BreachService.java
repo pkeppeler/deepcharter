@@ -109,8 +109,9 @@ public final class BreachService {
         int arrivalY = descending ? to.getMaxY() - tuning.pocketHeight() : to.getMinY() + tuning.crustThickness();
         BlockPos requested = BlockPos.containing(entity.getX(), arrivalY, entity.getZ());
         ChunkPos requestedChunk = ChunkPos.containing(requested);
-        SeamStreaming.reportCrossing(
-                entity, to, requestedChunk, descending ? SeamStreaming.Direction.DOWN : SeamStreaming.Direction.UP);
+        SeamStreaming.Direction direction = descending ? SeamStreaming.Direction.DOWN : SeamStreaming.Direction.UP;
+        SeamStreaming.reportCrossing(entity, to, requestedChunk, direction);
+        Optional<ChunkPos> arrivalTicket = SeamStreaming.ticketCentre(entity, direction);
         List<ServerPlayer> riders = entity.getSelfAndPassengers()
                 .filter(ServerPlayer.class::isInstance)
                 .map(ServerPlayer.class::cast)
@@ -149,6 +150,7 @@ public final class BreachService {
             throw new IllegalStateException(
                     "Vanilla refused to teleport " + entity + " from layer " + fromLayer + " to layer " + toLayer);
         }
+        arrivalTicket.ifPresent(centre -> SeamStreaming.holdArrival(to, centre, riders));
         SeamSwap.announce(
                 swapped,
                 () -> arrived.getPassengersAndSelf().forEach(crossed -> {

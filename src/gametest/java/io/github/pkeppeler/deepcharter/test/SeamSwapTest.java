@@ -106,6 +106,7 @@ public class SeamSwapTest {
                     d.seamBytesPerTick(),
                     d.seamMissedWindowTicks(),
                     swapRadius,
+                    d.seamArrivalHoldTicks(),
                     d.handBreak());
         }
     }
