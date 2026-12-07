@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.OggHeader;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -37,12 +38,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -53,9 +50,6 @@ import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.SoundManager;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -93,45 +87,13 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     /** Vanilla's attenuation distance: another player's pod engine is silent past it (#1946). */
     private static final float POD_RANGE = 16;
 
-    /** Every sound the client starts, in order. */
-    private static final class Heard implements SoundEventListener {
-        private final List<Identifier> played = new CopyOnWriteArrayList<>();
-        private final Set<SoundInstance> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        /** The range the engine gave each sound when it started it: past it, a mono sound in the world is silent. */
-        private final Map<SoundInstance, Float> ranges = Collections.synchronizedMap(new IdentityHashMap<>());
-
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            // The engine reports a looping sound again every few ticks, for the subtitles: count each instance once.
-            if (seen.add(sound)) {
-                played.add(sound.getIdentifier());
-                ranges.put(sound, range);
-            }
-        }
-
-        /** Whether a sound with this path is playing now, as the sound engine sees it. */
-        boolean isPlaying(SoundManager sounds, String path) {
-            Identifier id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
-            return seen.stream().anyMatch(sound -> id.equals(sound.getIdentifier()) && sounds.isActive(sound));
-        }
-
-        long count(String path) {
-            Identifier id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
-            return played.stream().filter(id::equals).count();
-        }
-    }
-
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
-        try {
+        try (HeardSounds heard = HeardSounds.listen(context, sound -> true)) {
             windOnWeather(context);
             podLoops(context, heard);
             terminalsAndUi(context, heard);
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
     }
 
@@ -160,7 +122,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     }
 
     /** A mock pilot's pod: the real client hears its engine, rotor and drill, once each while the state lasts. */
-    private static void podLoops(ClientGameTestContext context, Heard heard) {
+    private static void podLoops(ClientGameTestContext context, HeardSounds heard) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             Vec3 at = new Vec3(X, FLOOR_Y, Z - 1);
             two.server().runOnServer(server -> {
@@ -204,16 +166,16 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     "the pod idling with its engine sound heard",
                     client -> ClientLight.clientLevel(client).getEntity(podId) instanceof PodEntity idling
                             && idling.tickCount > SETTLE_TICKS
-                            && heard.count("pod.engine_idle") > 0,
+                            && count(heard, "pod.engine_idle") > 0,
                     client -> "pod " + ClientLight.clientLevel(client).getEntity(podId) + ", engine_idle heard "
-                            + heard.count("pod.engine_idle"));
-            long idleLoops = heard.count("pod.engine_idle");
+                            + count(heard, "pod.engine_idle"));
+            long idleLoops = count(heard, "pod.engine_idle");
             context.waitTicks(SETTLE_TICKS);
             require(
-                    heard.count("pod.engine_idle") == idleLoops,
-                    "a steady idle engine keeps one loop, not a new one every tick, heard " + heard.played);
+                    count(heard, "pod.engine_idle") == idleLoops,
+                    "a steady idle engine keeps one loop, not a new one every tick, heard " + ids(heard));
             require(
-                    heard.count("pod.rotor") == 0 && heard.count("pod.engine_drive") == 0,
+                    count(heard, "pod.rotor") == 0 && count(heard, "pod.engine_drive") == 0,
                     "a pod at rest has no rotor or drive sound");
             heardOnlyNear(context, heard);
 
@@ -222,18 +184,18 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     context,
                     heard,
                     "pod.rotor and pod.engine_drive after the pilot jumps",
-                    client -> heard.count("pod.rotor") > 0 && heard.count("pod.engine_drive") > 0);
+                    client -> count(heard, "pod.rotor") > 0 && count(heard, "pod.engine_drive") > 0);
             two.server().runOnServer(server -> two.mock().releaseInput());
             await(
                     context,
                     heard,
                     "a new pod.engine_idle after the pilot lets go",
-                    client -> heard.count("pod.engine_idle") > idleLoops);
+                    client -> count(heard, "pod.engine_idle") > idleLoops);
             movingHold(context, heard, two, podId);
             levelRoundTrip(context, heard, two, podId);
 
             two.server().runOnServer(server -> two.mock().setInput(SPRINT));
-            await(context, heard, "pod.engine_drill_down", client -> heard.count("pod.engine_drill_down") > 0);
+            await(context, heard, "pod.engine_drill_down", client -> count(heard, "pod.engine_drill_down") > 0);
             two.server().runOnServer(server -> two.mock().releaseInput());
 
             // Back on the floor, wall in front: pushing into it drills sideways.
@@ -248,7 +210,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                 }
                 two.mock().setInput(FORWARD);
             });
-            await(context, heard, "pod.engine_drill_side", client -> heard.count("pod.engine_drill_side") > 0);
+            await(context, heard, "pod.engine_drill_side", client -> count(heard, "pod.engine_drill_side") > 0);
             two.server().runOnServer(server -> two.mock().releaseInput());
         }
     }
@@ -259,16 +221,16 @@ public class SoundWiringClientTest implements FabricClientGameTest {
      * silence within {@link #POD_RANGE} blocks, and play a mono file, because OpenAL fades mono sources only and a
      * stereo loop plays at full volume at any distance.
      */
-    private static void heardOnlyNear(ClientGameTestContext context, Heard heard) {
+    private static void heardOnlyNear(ClientGameTestContext context, HeardSounds heard) {
         context.runOnClient(client -> {
             List<String> problems = new ArrayList<>();
-            List<SoundInstance> loops = heard.seen.stream()
+            List<SoundInstance> loops = heard.started().stream()
                     .filter(sound -> sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
                             && sound.getIdentifier().getPath().startsWith("pod."))
                     .toList();
             for (SoundInstance loop : loops) {
                 String path = loop.getIdentifier().getPath();
-                float range = heard.ranges.getOrDefault(loop, Float.MAX_VALUE);
+                float range = heard.startOf(loop).range();
                 if (loop.isRelative() || loop.getAttenuation() != SoundInstance.Attenuation.LINEAR) {
                     problems.add(path + " is not placed in the world (relative " + loop.isRelative() + ", attenuation "
                             + loop.getAttenuation() + ")");
@@ -305,7 +267,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     }
 
     /** Bursts of movement with rests between them keep one drive loop: every burst is a real move, a rest is a few ticks. */
-    private static void movingHold(ClientGameTestContext context, Heard heard, TwoPlayerServer two, int podId) {
+    private static void movingHold(ClientGameTestContext context, HeardSounds heard, TwoPlayerServer two, int podId) {
         // The loop of the last drive falls to silence before it stops (#961), and a drive that starts while it falls
         // rises again
         // instead of starting a new one: count the bursts' loops from a pod with none.
@@ -313,9 +275,9 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                 context,
                 heard,
                 "the loop of the last drive faded out",
-                client -> !heard.isPlaying(client.getSoundManager(), "pod.engine_drive"));
-        long driveBefore = heard.count("pod.engine_drive");
-        long idleBefore = heard.count("pod.engine_idle");
+                client -> !isPlaying(client, heard, "pod.engine_drive"));
+        long driveBefore = count(heard, "pod.engine_drive");
+        long idleBefore = count(heard, "pod.engine_idle");
         for (int burst = 0; burst < BURSTS; burst++) {
             double x = X + ((burst + 1) % 2) * BURST_BLOCKS;
             two.server()
@@ -324,24 +286,25 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             context.waitTicks(BURST_TICKS);
         }
         require(
-                heard.count("pod.engine_drive") - driveBefore == 1,
-                "a pod moving in bursts keeps one drive loop, heard " + heard.played);
+                count(heard, "pod.engine_drive") - driveBefore == 1,
+                "a pod moving in bursts keeps one drive loop, heard " + ids(heard));
         require(
-                heard.count("pod.engine_idle") == idleBefore,
-                "a pod moving in bursts does not fall back to idle between them, heard " + heard.played);
+                count(heard, "pod.engine_idle") == idleBefore,
+                "a pod moving in bursts does not fall back to idle between them, heard " + ids(heard));
     }
 
     /**
      * The vanilla sound engine drops its loops on a level change without stopping them, so only the pod loops' own
      * reset clears them: a pod that stayed behind must be heard again when the player comes back to its level.
      */
-    private static void levelRoundTrip(ClientGameTestContext context, Heard heard, TwoPlayerServer two, int podId) {
+    private static void levelRoundTrip(
+            ClientGameTestContext context, HeardSounds heard, TwoPlayerServer two, int podId) {
         await(
                 context,
                 heard,
                 "pod.engine_idle playing before leaving the overworld",
-                client -> heard.isPlaying(client.getSoundManager(), "pod.engine_idle"));
-        long idleBefore = heard.count("pod.engine_idle");
+                client -> isPlaying(client, heard, "pod.engine_idle"));
+        long idleBefore = count(heard, "pod.engine_idle");
         teleportReal(
                 two,
                 two.server().computeOnServer(s -> TestLayers.dimension(s, 1)),
@@ -357,7 +320,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                 client -> ClientLight.clientLevel(client).dimension().equals(Level.OVERWORLD)
                         && ClientLight.clientLevel(client).getEntity(podId) instanceof PodEntity returned
                         && returned.tickCount > 0
-                        && heard.count("pod.engine_idle") > idleBefore);
+                        && count(heard, "pod.engine_idle") > idleBefore);
     }
 
     private static void teleportReal(TwoPlayerServer two, ResourceKey<Level> dimension, double x, double y, double z) {
@@ -370,12 +333,12 @@ public class SoundWiringClientTest implements FabricClientGameTest {
         });
     }
 
-    private static void terminalsAndUi(ClientGameTestContext context, Heard heard) {
+    private static void terminalsAndUi(ClientGameTestContext context, HeardSounds heard) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             Scene scene = singleplayer.getServer().computeOnServer(SoundWiringClientTest::setUp);
 
             // Founding the charter (setUp) is the arrival at the colony: the hymn plays, once, to the founder.
-            await(context, heard, "hymn.colony on founding the charter", client -> heard.count("hymn.colony") == 1);
+            await(context, heard, "hymn.colony on founding the charter", client -> count(heard, "hymn.colony") == 1);
 
             // Riding a pod below the urgent fuel level sounds the klaxon.
             singleplayer.getServer().runOnServer(server -> {
@@ -384,15 +347,15 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                         player.startRiding(TestEntities.require(server.overworld(), scene.podId())),
                         "the player could not mount the pod");
             });
-            await(context, heard, "alarm.fuel_critical", client -> heard.count("alarm.fuel_critical") > 0);
+            await(context, heard, "alarm.fuel_critical", client -> count(heard, "alarm.fuel_critical") > 0);
             // Above the urgent level but still low, the slower buzzer sounds instead.
             singleplayer
                     .getServer()
                     .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
                             .setFuel(15f));
-            await(context, heard, "fuel.low", client -> heard.count("fuel.low") > 0);
+            await(context, heard, "fuel.low", client -> count(heard, "fuel.low") > 0);
             // Exactly at the urgent level counts as urgent: the klaxon sounds again.
-            long klaxons = heard.count("alarm.fuel_critical");
+            long klaxons = count(heard, "alarm.fuel_critical");
             singleplayer
                     .getServer()
                     .runOnServer(server -> TestEntities.require(server.overworld(), scene.podId(), PodEntity.class)
@@ -401,11 +364,11 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     context,
                     heard,
                     "alarm.fuel_critical at the urgent level",
-                    client -> heard.count("alarm.fuel_critical") > klaxons);
+                    client -> count(heard, "alarm.fuel_critical") > klaxons);
 
             // #1664: the hull alarm. The pod's hull has been full since the pilot sat down, and the alarm sounds on
             // the first tick of a low hull, so none has sounded yet.
-            require(heard.count("alarm.hull_critical") == 0, "a full hull sounded the hull alarm");
+            require(count(heard, "alarm.hull_critical") == 0, "a full hull sounded the hull alarm");
             // Under the low fraction, on the surface, far from any layer floor (no signal decay), it sounds.
             singleplayer.getServer().runOnServer(server -> {
                 PodEntity pod = TestEntities.require(server.overworld(), scene.podId(), PodEntity.class);
@@ -418,7 +381,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     client -> client.player != null
                             && client.player.getVehicle() instanceof PodEntity pod
                             && SignalDecay.intensity(pod) == 0
-                            && heard.count("alarm.hull_critical") > 0);
+                            && count(heard, "alarm.hull_critical") > 0);
             // A lower hull whoops more often: count the whoops over one window nearly empty and one just under the
             // line (HullAlarmTest pins the pace and the edge at the low fraction).
             long nearlyEmpty = whoopsOver(context, singleplayer, scene, heard, 0.01f);
@@ -432,12 +395,12 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             requireSilent(context, heard, "the hull restored");
             // So does leaving the seat with the hull still low.
             setHull(context, singleplayer, scene, 0.1f);
-            long beforeLeaving = heard.count("alarm.hull_critical");
+            long beforeLeaving = count(heard, "alarm.hull_critical");
             await(
                     context,
                     heard,
                     "alarm.hull_critical at a tenth of the hull",
-                    client -> heard.count("alarm.hull_critical") > beforeLeaving);
+                    client -> count(heard, "alarm.hull_critical") > beforeLeaving);
             singleplayer
                     .getServer()
                     .runOnServer(server ->
@@ -460,14 +423,14 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     context,
                     heard,
                     "music.terminal and ui.typewriter on opening the terminal",
-                    client -> heard.count("music.terminal") == 1 && heard.count("ui.typewriter") > 0);
+                    client -> count(heard, "music.terminal") == 1 && count(heard, "ui.typewriter") > 0);
             context.clickScreenButton("SELL ALL CARRIED CARGO");
-            await(context, heard, "ui.sale", client -> heard.count("ui.sale") > 0);
-            require(heard.count("ui.error") == 0, "a sale that works is not an error");
+            await(context, heard, "ui.sale", client -> count(heard, "ui.sale") > 0);
+            require(count(heard, "ui.error") == 0, "a sale that works is not an error");
             context.runOnClient(client -> ClientPlayNetworking.send(
                     new TerminalActionPayload(scene.processor(), OreProcessor.SELL_INVENTORY, new CompoundTag())));
-            await(context, heard, "ui.error", client -> heard.count("ui.error") > 0);
-            require(heard.count("ui.sale") == 1, "a refused sale makes no sale sound");
+            await(context, heard, "ui.error", client -> count(heard, "ui.error") > 0);
+            require(count(heard, "ui.sale") == 1, "a refused sale makes no sale sound");
 
             // Closing the terminal ends its music: opening another starts it again.
             context.setScreen(() -> null);
@@ -477,10 +440,10 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     context,
                     heard,
                     "music.terminal again on a second terminal",
-                    client -> heard.count("music.terminal") == 2);
+                    client -> count(heard, "music.terminal") == 2);
             ClientWait.until(context, "the buy button live", client -> buy(client));
             context.clickScreenButton("BUY 1 L");
-            await(context, heard, "ui.purchase", client -> heard.count("ui.purchase") > 0);
+            await(context, heard, "ui.purchase", client -> count(heard, "ui.purchase") > 0);
             context.setScreen(() -> null);
 
             // A pod loop ends with the level: its pilot rides on a level change in no case, but the old level's pod
@@ -495,7 +458,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     context,
                     heard,
                     "pod.engine_idle playing before the level change",
-                    client -> heard.isPlaying(client.getSoundManager(), "pod.engine_idle"));
+                    client -> isPlaying(client, heard, "pod.engine_idle"));
             singleplayer
                     .getServer()
                     .runOnServer(server -> server.getPlayerList()
@@ -514,8 +477,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                     context,
                     heard,
                     "pod.engine_idle stopped in layer 1",
-                    client -> TestLayers.clientIsIn(client, 1)
-                            && !heard.isPlaying(client.getSoundManager(), "pod.engine_idle"));
+                    client -> TestLayers.clientIsIn(client, 1) && !isPlaying(client, heard, "pod.engine_idle"));
 
             // Each layer's zone biomes carry its music, and the client plays what the biome at the player says.
             int layers = singleplayer.getServer().computeOnServer(server -> LayerChain.count(server.registryAccess()));
@@ -566,13 +528,13 @@ public class SoundWiringClientTest implements FabricClientGameTest {
                 require(
                         music.equals(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, expected)),
                         "layer " + layer + " plays " + expected + ", got " + music);
-                await(context, heard, "the music of layer " + layer, client -> heard.count(expected) > 0);
+                await(context, heard, "the music of layer " + layer, client -> count(heard, expected) > 0);
                 String drone = "ambient.layer_" + layer + "_loop";
                 await(
                         context,
                         heard,
                         "the drone bed of layer " + layer + " from the biome's ambient_sounds",
-                        client -> heard.isPlaying(client.getSoundManager(), drone));
+                        client -> isPlaying(client, heard, drone));
                 context.runOnClient(client -> client.getMusicManager().stopPlaying());
             }
         }
@@ -603,18 +565,18 @@ public class SoundWiringClientTest implements FabricClientGameTest {
             ClientGameTestContext context,
             TestSingleplayerContext singleplayer,
             Scene scene,
-            Heard heard,
+            HeardSounds heard,
             float share) {
         setHull(context, singleplayer, scene, share);
-        long before = heard.count("alarm.hull_critical");
+        long before = count(heard, "alarm.hull_critical");
         context.waitTicks(WHOOP_WINDOW_TICKS); // tick-wait: a pace is whoops per fixed span, so the span is waited out
-        return heard.count("alarm.hull_critical") - before;
+        return count(heard, "alarm.hull_critical") - before;
     }
 
-    private static void requireSilent(ClientGameTestContext context, Heard heard, String when) {
-        long before = heard.count("alarm.hull_critical");
+    private static void requireSilent(ClientGameTestContext context, HeardSounds heard, String when) {
+        long before = count(heard, "alarm.hull_critical");
         context.waitTicks(SILENT_TICKS); // tick-wait: an absence has nothing to await, so it is given time to fail
-        long after = heard.count("alarm.hull_critical");
+        long after = count(heard, "alarm.hull_critical");
         require(after == before, "the hull alarm whooped " + (after - before) + " times with " + when);
     }
 
@@ -665,7 +627,27 @@ public class SoundWiringClientTest implements FabricClientGameTest {
     }
 
     /** Waits on the wall clock, with what was awaited and what was heard in the failure. */
-    private static void await(ClientGameTestContext context, Heard heard, String what, Predicate<Minecraft> condition) {
-        ClientWait.until(context, what, condition, client -> "the client heard " + heard.played);
+    private static void await(
+            ClientGameTestContext context, HeardSounds heard, String what, Predicate<Minecraft> condition) {
+        ClientWait.until(context, what, condition, client -> "the client heard " + ids(heard));
+    }
+
+    /** Whether a sound with this path is playing now, as the sound engine sees it. */
+    private static boolean isPlaying(Minecraft client, HeardSounds heard, String path) {
+        Identifier id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
+        return !heard.playing(client, sound -> id.equals(sound.getIdentifier())).isEmpty();
+    }
+
+    /** How many instances of the sound with this path the client has started. */
+    private static long count(HeardSounds heard, String path) {
+        Identifier id = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
+        return heard.started().stream()
+                .filter(sound -> id.equals(sound.getIdentifier()))
+                .count();
+    }
+
+    /** The sounds the client has started, in order, for a failure message. */
+    private static List<Identifier> ids(HeardSounds heard) {
+        return heard.started().stream().map(SoundInstance::getIdentifier).toList();
     }
 }

@@ -19,12 +19,12 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.PlayerDeaths;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -43,8 +43,6 @@ import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -88,33 +86,6 @@ public class ContinuityClientTest implements FabricClientGameTest {
     /** When the Continuity Event's screen last opened, on the client's clock. */
     private static final AtomicLong OPENED = new AtomicLong();
 
-    /** Every sound the engine starts, with its pitch and when. */
-    private record Played(SoundInstance sound, Identifier id, float pitch, long millis) {}
-
-    private static final class Heard implements SoundEventListener {
-        private final List<Played> played = new CopyOnWriteArrayList<>();
-
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            played.add(new Played(sound, sound.getIdentifier(), sound.getPitch(), Util.getMillis()));
-        }
-
-        List<Played> since(long millis) {
-            return played.stream().filter(p -> p.millis() >= millis).toList();
-        }
-
-        /** Whether {@code id} was started at or after {@code millis}. */
-        boolean heard(Identifier id, long millis) {
-            return since(millis).stream().anyMatch(p -> p.id().equals(id));
-        }
-
-        /** Whether {@code id} was started at or after {@code millis} and the engine still plays it. */
-        boolean playing(Minecraft client, Identifier id, long millis) {
-            return since(millis).stream()
-                    .anyMatch(p -> p.id().equals(id) && client.getSoundManager().isActive(p.sound()));
-        }
-    }
-
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
@@ -126,9 +97,8 @@ public class ContinuityClientTest implements FabricClientGameTest {
                 OPENED.compareAndSet(0, Util.getMillis());
             }
         });
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+        try (HeardSounds heard = HeardSounds.listen(context, sound -> true);
+                TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the player in the world", client -> client.player != null && client.level != null);
             singleplayer.getServer().runOnServer(server -> {
@@ -138,7 +108,7 @@ public class ContinuityClientTest implements FabricClientGameTest {
             context.runOnClient(ContinuityClientTest::checkTheStillBody);
             long beforeAnvil = context.computeOnClient(client -> Util.getMillis());
             anvil(singleplayer);
-            ClientWait.until(context, "the anvil heard", client -> heard.heard(ANVIL, beforeAnvil));
+            ClientWait.until(context, "the anvil heard", client -> heard(heard, ANVIL, beforeAnvil));
 
             OPENED.set(0);
             burn(context, singleplayer);
@@ -161,8 +131,8 @@ public class ContinuityClientTest implements FabricClientGameTest {
             // Once the laugh plays, nothing that clears or covers the screen while the person is dead ends the
             // sequence: vanilla would build its death screen again for a container the server closes and for a screen
             // shut over it.
-            ClientWait.until(context, "the laugh started", client -> heard.heard(LAUGH, opened));
-            SoundInstance laugh = heard.since(opened).stream()
+            ClientWait.until(context, "the laugh started", client -> heard(heard, LAUGH, opened));
+            SoundInstance laugh = since(heard, opened).stream()
                     .filter(p -> p.id().equals(LAUGH))
                     .findFirst()
                     .orElseThrow()
@@ -195,7 +165,7 @@ public class ContinuityClientTest implements FabricClientGameTest {
                     seconds >= SOONEST_BUTTON_SECONDS - 0.05,
                     "the button comes when the laugh ends, at least " + SOONEST_BUTTON_SECONDS + " s, it came at "
                             + seconds);
-            checkTheSequence(heard.since(opened));
+            checkTheSequence(since(heard, opened));
 
             context.runOnClient(client -> {
                 List<String> labels = labels(client);
@@ -228,7 +198,7 @@ public class ContinuityClientTest implements FabricClientGameTest {
 
             long back = context.computeOnClient(client -> Util.getMillis());
             anvil(singleplayer);
-            ClientWait.until(context, "the world's sounds back", client -> heard.heard(ANVIL, back));
+            ClientWait.until(context, "the world's sounds back", client -> heard(heard, ANVIL, back));
 
             // A terminal's music: a death with the terminal open cuts it (the silence's SoundManager.stop() drops it
             // unstopped), and it plays again on the next terminal after the person is back.
@@ -247,7 +217,7 @@ public class ContinuityClientTest implements FabricClientGameTest {
             long terminal = context.computeOnClient(client -> Util.getMillis());
             openTerminal(context, singleplayer);
             ClientWait.until(
-                    context, "the terminal's music", client -> heard.playing(client, TERMINAL_MUSIC, terminal));
+                    context, "the terminal's music", client -> playing(client, heard, TERMINAL_MUSIC, terminal));
 
             // A second death in the same session, at the terminal, is a sequence of its own, No. 2, laugh and all.
             long second = context.computeOnClient(client -> Util.getMillis());
@@ -257,7 +227,7 @@ public class ContinuityClientTest implements FabricClientGameTest {
                     "a second sequence",
                     client -> client.gui.screen() instanceof ContinuityScreen screen && screen != sequence);
             Screen secondSequence = context.computeOnClient(ContinuityClientTest::shown);
-            ClientWait.until(context, "the second laugh", client -> heard.heard(LAUGH, second));
+            ClientWait.until(context, "the second laugh", client -> heard(heard, LAUGH, second));
             int events = singleplayer
                     .getServer()
                     .computeOnServer(server -> Versioned.readable(
@@ -283,8 +253,8 @@ public class ContinuityClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the terminal's music after the death",
-                    client -> heard.playing(client, TERMINAL_MUSIC, backAgain),
-                    client -> "the client heard " + heard.since(backAgain));
+                    client -> playing(client, heard, TERMINAL_MUSIC, backAgain),
+                    client -> "the client heard " + since(heard, backAgain));
             context.runOnClient(client -> client.gui.setScreen(null));
 
             // A third death, left mid-sequence.
@@ -294,8 +264,6 @@ public class ContinuityClientTest implements FabricClientGameTest {
                     "a third sequence",
                     client -> client.gui.screen() instanceof ContinuityScreen screen && screen != secondSequence);
             context.runOnClient(client -> require(Silence.refuses(click()), "the third sequence holds the silence"));
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
         // Leaving the world mid-sequence ends it: the silence lifts and nothing is left in sequence.
         context.runOnClient(client -> {
@@ -304,23 +272,40 @@ public class ContinuityClientTest implements FabricClientGameTest {
         });
     }
 
+    /** Every start the client reported at or after {@code millis}, a loop's repeats included. */
+    private static List<HeardSounds.Start> since(HeardSounds heard, long millis) {
+        return heard.starts().stream().filter(start -> start.millis() >= millis).toList();
+    }
+
+    /** Whether {@code id} was started at or after {@code millis}. */
+    private static boolean heard(HeardSounds heard, Identifier id, long millis) {
+        return since(heard, millis).stream().anyMatch(start -> start.id().equals(id));
+    }
+
+    /** Whether {@code id} was started at or after {@code millis} and the engine still plays it. */
+    private static boolean playing(Minecraft client, HeardSounds heard, Identifier id, long millis) {
+        return since(heard, millis).stream()
+                .anyMatch(start ->
+                        start.id().equals(id) && client.getSoundManager().isActive(start.sound()));
+    }
+
     /**
      * From the death to the button: three passes of one sound of the world, each lower than the last and each with the needle, then the
      * laugh, and nothing else.
      */
-    private static void checkTheSequence(List<Played> sequence) {
-        List<Played> needles =
+    private static void checkTheSequence(List<HeardSounds.Start> sequence) {
+        List<HeardSounds.Start> needles =
                 sequence.stream().filter(p -> p.id().equals(NEEDLE)).toList();
-        List<Played> laughs =
+        List<HeardSounds.Start> laughs =
                 sequence.stream().filter(p -> p.id().equals(LAUGH)).toList();
-        List<Played> passes = sequence.stream()
+        List<HeardSounds.Start> passes = sequence.stream()
                 .filter(p -> !p.id().equals(NEEDLE) && !p.id().equals(LAUGH))
                 .toList();
         require(needles.size() == 3, "three needle clicks, heard " + sequence);
         require(laughs.size() == 1, "one laugh, heard " + sequence);
         require(passes.size() == 3, "three passes of the last sound and nothing else of the world, heard " + sequence);
         require(
-                passes.stream().map(Played::id).distinct().count() == 1,
+                passes.stream().map(HeardSounds.Start::id).distinct().count() == 1,
                 "the three passes are one sound, heard " + passes);
         require(
                 passes.get(0).pitch() > passes.get(1).pitch()

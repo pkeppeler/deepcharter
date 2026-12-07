@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -61,7 +62,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
@@ -75,8 +75,6 @@ import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
-import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -668,12 +666,6 @@ public class CockpitHudClientTest implements FabricClientGameTest {
      */
     private static void expectOneHullAlarmPerInterval(ClientGameTestContext context) {
         Identifier alarm = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "alarm.hull_critical");
-        Set<SoundInstance> whoops = Collections.newSetFromMap(new ConcurrentHashMap<>());
-        SoundEventListener listener = (sound, events, range) -> {
-            if (alarm.equals(sound.getIdentifier())) {
-                whoops.add(sound);
-            }
-        };
         int interval = context.computeOnClient(client -> {
             PodEntity shown = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
             if (SignalDecay.intensity(shown) < 1) {
@@ -683,16 +675,15 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                             shown.hull(), shown.maxHull(), CockpitLook.current().hullLowFraction())
                     .orElseThrow(() -> new AssertionError("a tenth of the hull is not low"));
         });
-        context.runOnClient(client -> client.getSoundManager().addListener(listener));
-        try {
+        int whoops;
+        try (HeardSounds heard = HeardSounds.listen(context, sound -> alarm.equals(sound.getIdentifier()))) {
             context.waitTicks(ALARM_WINDOW_TICKS); // tick-wait: a pace is whoops per fixed span
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(listener));
+            whoops = heard.started().size();
         }
         int expected = ALARM_WINDOW_TICKS / interval;
-        if (whoops.size() < expected - 1 || whoops.size() > expected + 1) {
+        if (whoops < expected - 1 || whoops > expected + 1) {
             throw new AssertionError("In the blackout the hull alarm whoops once every " + interval + " ticks, about "
-                    + expected + " times in " + ALARM_WINDOW_TICKS + ", got " + whoops.size());
+                    + expected + " times in " + ALARM_WINDOW_TICKS + ", got " + whoops);
         }
     }
 
