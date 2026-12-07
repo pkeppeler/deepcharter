@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
@@ -333,7 +334,8 @@ public final class HangarTerminal {
         }
         long price = HangarTuning.DEFAULT.tugPrice();
         if (charter.account() < price) {
-            return refuse("insufficient_funds", money(price));
+            // money: deepcharter.hangar.refusal.insufficient_funds
+            return refuse("insufficient_funds", Money.format(price));
         }
         ServerLevel level = server.overworld();
         Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.TUG);
@@ -363,7 +365,7 @@ public final class HangarTerminal {
                 .sendOverlayMessage(Component.translatable(
                         "deepcharter.hangar.tug_bought",
                         PodComponents.registration(tug).orElseThrow().serial(),
-                        money(price)));
+                        Money.format(price)));
         return Optional.empty();
     }
 
@@ -405,7 +407,8 @@ public final class HangarTerminal {
         }
         long price = offer == HangarView.PaintOffer.FREE ? 0 : HangarTuning.DEFAULT.repaintPrice();
         if (charter.account() < price) {
-            return refuse("insufficient_funds", money(price));
+            // money: deepcharter.hangar.refusal.insufficient_funds
+            return refuse("insufficient_funds", Money.format(price));
         }
         if (price > 0) {
             Optional<CharterRefusal> refusal = Charters.spend(context.server(), charter.id(), price);
@@ -425,7 +428,7 @@ public final class HangarTerminal {
                                         "deepcharter.hangar.painted",
                                         serial,
                                         Component.translatable(paint.get().nameKey()),
-                                        money(price)));
+                                        Money.format(price)));
         return Optional.empty();
     }
 
@@ -593,7 +596,8 @@ public final class HangarTerminal {
         }
         long cost = HangarTuning.DEFAULT.writeOffCost();
         if (charter.account() < cost) {
-            return refuse("insufficient_funds", money(cost));
+            // money: deepcharter.hangar.refusal.insufficient_funds
+            return refuse("insufficient_funds", Money.format(cost));
         }
         // Press once to arm, with the terms in full; press again within the window to file.
         long now = server.overworld().getGameTime();
@@ -618,7 +622,9 @@ public final class HangarTerminal {
                                 now + HangarTuning.DEFAULT.writeOffTicks(), Optional.of(charter.id()), cost));
         context.player()
                 .sendOverlayMessage(Component.translatable(
-                        "deepcharter.hangar.write_off_filed", money(cost), writeOffMinutes(HangarTuning.DEFAULT)));
+                        "deepcharter.hangar.write_off_filed",
+                        Money.format(cost),
+                        writeOffMinutes(HangarTuning.DEFAULT)));
         return Optional.empty();
     }
 
@@ -788,14 +794,16 @@ public final class HangarTerminal {
                 && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
                         < catalyst.get().count();
         if (moneyShort && catalystShort) {
+            // money: deepcharter.hangar.refusal.missing_money_and_catalyst
             return refuse(
                     "missing_money_and_catalyst",
-                    money(cost.money()),
+                    Money.format(cost.money()),
                     catalyst.get().count(),
                     oreName(catalyst.get()));
         }
         if (moneyShort) {
-            return refuse("insufficient_funds", money(cost.money()));
+            // money: deepcharter.hangar.refusal.insufficient_funds
+            return refuse("insufficient_funds", Money.format(cost.money()));
         }
         if (catalystShort) {
             return refuse("missing_catalyst", catalyst.get().count(), oreName(catalyst.get()));
@@ -827,16 +835,11 @@ public final class HangarTerminal {
             throw new IllegalStateException("a restore that passed the funds check was refused: " + refusal.get());
         }
         player.sendOverlayMessage(catalyst.map(taken -> Component.translatable(
-                        "deepcharter.hangar.restored_with", money(cost.money()), taken.count(), oreName(taken)))
-                .orElseGet(() -> Component.translatable("deepcharter.hangar.restored", money(cost.money()))));
+                        "deepcharter.hangar.restored_with", Money.format(cost.money()), taken.count(), oreName(taken)))
+                .orElseGet(() -> Component.translatable("deepcharter.hangar.restored", Money.format(cost.money()))));
         cost.transmission().ifPresent(transmission -> Transmissions.fire(server, charter.id(), transmission));
         HangarEvents.RESTORED.invoker().onRestored(server, player, wreck);
         return Optional.empty();
-    }
-
-    /** Dollars as the spec sheets and the ore tooltip write them, with thousands separators ($2,500). */
-    public static String money(long dollars) {
-        return String.format(Locale.ROOT, "%,d", dollars);
     }
 
     private static String oreName(HangarTuning.Catalyst catalyst) {

@@ -8,8 +8,8 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -107,7 +107,7 @@ public class RescueTugScenario extends EvidenceScenario {
             openConsole(context, console);
             screenshot(context, "hangar-console-sells-a-tug");
             long price = HangarTuning.DEFAULT.tugPrice();
-            String tugLabel = "RESCUE TUG: $" + HangarTerminal.money(price);
+            String tugLabel = "RESCUE TUG: $" + Money.format(price);
             // At the smallest GUI, 320 by 240, with the pointer on the tug's row: its tip says what a tug is.
             HangarScreen shown = context.computeOnClient(client -> ClientSession.screen(client, HangarScreen.class));
             context.runOnClient(client -> shown.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));

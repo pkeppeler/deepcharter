@@ -10,8 +10,8 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import java.util.ArrayList;
@@ -290,7 +290,8 @@ public final class HandbookScreen extends Screen {
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
-            return Component.translatable(key, HangarTerminal.money(HangarTuning.DEFAULT.tugPrice()));
+            // money: deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4
+            return Component.translatable(key, Money.format(HangarTuning.DEFAULT.tugPrice()));
         }
         if (key.equals(LAVA_PAGE)) {
             return Component.translatable(key, Component.keybind("key.deepcharter.line_slab"));

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.TugTuning;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
@@ -98,7 +99,8 @@ public class TugUpgradeClientTest implements FabricClientGameTest {
         List<Button> buttons = ClientChecks.buttons(screen);
         {
             int tier = held + 1;
-            String price = "$" + UpgradeTuning.DEFAULT.priceOver(ComponentTrack.FUEL_TANK, tier, tier - 1);
+            String price =
+                    "$" + Money.format(UpgradeTuning.DEFAULT.priceOver(ComponentTrack.FUEL_TANK, tier, tier - 1));
             String litres = UpgradeStat.TANK.written(tier, share).getString();
             String buy = Component.translatable("screen.deepcharter.upgrade.buy", tier, "", "")
                     .getString()

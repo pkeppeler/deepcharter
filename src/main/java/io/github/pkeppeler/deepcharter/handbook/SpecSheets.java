@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.handbook;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.HandDrill;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
@@ -16,7 +17,6 @@ import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -78,7 +78,8 @@ public final class SpecSheets {
         }
         for (OreType ore : OreType.values()) {
             if (ore.itemId().equals(id) || ore.blockId().equals(id)) {
-                ratings.add(rating("worth", "dollars", money(OutpostRates.colonyOrePrice(ore))));
+                // money: deepcharter.spec.unit.dollars
+                ratings.add(rating("worth", "dollars", Money.format(OutpostRates.colonyOrePrice(ore))));
             }
         }
         if (id.getPath().equals("reserve_tank")) {
@@ -114,7 +115,7 @@ public final class SpecSheets {
     /** A part tier's label: crafted, a find set's (#1878), or bought at its price. */
     private static Component tierLabel(ComponentTrack track, int tier, UpgradeTuning tuning) {
         if (tuning.price(track, tier) != CRAFTED) {
-            return Component.translatable(KEY + "tier.bought", tier, money(tuning.price(track, tier)));
+            return Component.translatable(KEY + "tier.bought", tier, Money.format(tuning.price(track, tier)));
         }
         return switch (track.source()) {
             case FIND_SET -> Component.translatable(KEY + "tier.reward", tier);
@@ -136,7 +137,8 @@ public final class SpecSheets {
 
     private static void consumable(Consumable consumable, List<SpecSheet.Rating> ratings) {
         RepairTuning tuning = RepairTuning.DEFAULT;
-        ratings.add(rating("price", "dollars", money(consumable.price())));
+        // money: deepcharter.spec.unit.dollars
+        ratings.add(rating("price", "dollars", Money.format(consumable.price())));
         switch (consumable) {
             case RESERVE_FUEL_TANK -> ratings.add(rating("adds", "litres", number(tuning.reserveLitres())));
             case HULL_NANOBOTS -> ratings.add(rating("repairs", "hull", number(tuning.nanobotHp())));
@@ -185,11 +187,6 @@ public final class SpecSheets {
     private static String cube(int radius) {
         int side = 2 * radius + 1;
         return side + " x " + side + " x " + side;
-    }
-
-    /** Whole dollars with a thousands separator, the same on every machine. */
-    private static String money(long dollars) {
-        return String.format(Locale.ROOT, "%,d", dollars);
     }
 
     /** A figure without a trailing {@code .0}: 4 for 4.0, 2.8 for 2.8. */

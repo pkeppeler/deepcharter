@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
@@ -78,7 +79,7 @@ public final class CoolantPump {
             loaded--;
         }
         if (loaded == 0) {
-            return Optional.of(Component.translatable("message.deepcharter.fuel.cannot_pay", price(1)));
+            return Optional.of(Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price(1))));
         }
         Optional<CharterRefusal> refusal = Charters.spend(context.server(), charter.get(), price(loaded));
         if (refusal.isPresent()) {

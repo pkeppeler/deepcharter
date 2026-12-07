@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
-import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
@@ -329,8 +329,8 @@ public final class ScannerViewScreen extends Screen {
     private static Component worth(FindKind kind) {
         return Component.translatable(
                 "screen.deepcharter.scanner_view.find_worth",
-                OrePriceTooltip.dollars(OutpostRates.colonyFindPrice(kind)),
-                OrePriceTooltip.dollars(OutpostRates.outpostFindPrice(kind)),
+                Money.format(OutpostRates.colonyFindPrice(kind)),
+                Money.format(OutpostRates.outpostFindPrice(kind)),
                 OreEncumbrance.shown(OreEncumbrance.tenths(kind.mass())));
     }
 

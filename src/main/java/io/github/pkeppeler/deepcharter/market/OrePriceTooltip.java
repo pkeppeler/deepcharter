@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.ore.Find;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
-import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -30,12 +29,7 @@ public final class OrePriceTooltip {
     }
 
     private static Component priceLine(long colony, long outpost) {
-        return Component.translatable("deepcharter.market.tooltip.price", dollars(colony), dollars(outpost))
+        return Component.translatable("deepcharter.market.tooltip.price", Money.format(colony), Money.format(outpost))
                 .withStyle(ChatFormatting.GRAY);
-    }
-
-    /** A dollar figure as the tooltip writes it, with a thousands separator: 2,500. The processor's price list too. */
-    public static String dollars(long amount) {
-        return String.format(Locale.ROOT, "%,d", amount);
     }
 }
