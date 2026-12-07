@@ -70,11 +70,6 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
     private static final int SETTLE_TICKS = 40;
     /** More than vanilla's 200 ticks between two lines for one player. */
     private static final int LINE_COOLDOWN_TICKS = 220;
-    /**
-     * How long the server may take to calm down. Short enough that a server that never does fails here, naming its tick
-     * times, before the client-test watchdog's limit.
-     */
-    private static final int CALM_SECONDS = 30;
     /** The walls of the room above the bore. */
     private static final int ROOM_RADIUS = 8;
 
@@ -171,13 +166,13 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
                         && client.level.getBlockState(top.atY(floor - 1)).is(Blocks.STONE));
         ClientWait.chunksAround(context, X, X, RENDER_DISTANCE * SectionPos.SECTION_SIZE);
         ClientWait.lightSettled(context, server, 1, X, X, ROOM_RADIUS);
-        TickWatch.awaitCalm(context, server, CALM_SECONDS);
+        TickWatch.awaitCalm(context, server);
         // Vanilla logs at most one line in 200 ticks per player, so a setup line's cooldown would hide a measured line.
         int setup = 0;
         while (ForceSends.total() - start > setup) {
             setup = ForceSends.total() - start;
             context.waitTicks(LINE_COOLDOWN_TICKS); // tick-wait: a setup line's cooldown would hide a measured line
-            TickWatch.awaitCalm(context, server, CALM_SECONDS);
+            TickWatch.awaitCalm(context, server);
         }
         switchTick = server.computeOnServer(s -> {
             player(s).setGameMode(GameType.SURVIVAL);

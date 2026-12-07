@@ -58,8 +58,6 @@ public class ForceSendRateClientTest implements FabricClientGameTest {
     private static final int HEIGHT = 24;
     /** Chunks; the integrated server's view distance follows it, so nothing far off generates while counting. */
     private static final int RENDER_DISTANCE = 2;
-    /** How long the server may take to calm down ({@link TickWatch#awaitCalm}). */
-    private static final int CALM_SECONDS = 30;
 
     private static final int HOVER_TICKS = 100;
     /** About 55 ticks a flight trip. */
@@ -241,7 +239,7 @@ public class ForceSendRateClientTest implements FabricClientGameTest {
                 context,
                 "the player on foot on the floor",
                 client -> client.player != null && client.player.onGround() && !client.player.getAbilities().flying);
-        TickWatch.awaitCalm(context, server, CALM_SECONDS);
+        TickWatch.awaitCalm(context, server);
         TickWatch.step();
         int start = server.computeOnServer(MinecraftServer::getTickCount);
         int lines = ForceSends.total();
