@@ -178,7 +178,8 @@ public final class ReturnGauge {
      */
     public static double stockLitresToClimb(int metres) {
         PodStats stock = PodStats.base();
-        double percent = percentToClimb(stock, stock.enginePower(), PodTuning.DEFAULT.movement().gravity(), 1f, metres)
+        double percent = percentToClimb(
+                        stock, stock.enginePower(), PodTuning.DEFAULT.movement().gravity(), 1f, metres)
                 .orElseThrow(() -> new IllegalStateException("a stock Mole with an empty bay must climb"));
         return percent / PodTuning.DEFAULT.shell().fullFuel() * stock.tankLitres();
     }
@@ -193,13 +194,17 @@ public final class ReturnGauge {
                 && mark.chimes()
                 && mark.climbs()
                 && mark.percent() > 0f
-                && fuelPercent <= mark.percent() * (1f + FuelTuning.DEFAULT.returnGauge().chimeHeadroom());
+                && fuelPercent
+                        <= mark.percent()
+                                * (1f + FuelTuning.DEFAULT.returnGauge().chimeHeadroom());
     }
 
     /** Whether the chime re-arms: the tank of {@code fuelPercent} is back over the re-arm headroom over the mark. */
     public static boolean rearms(float fuelPercent, Mark mark) {
         return !mark.climbs()
-                || fuelPercent > mark.percent() * (1f + FuelTuning.DEFAULT.returnGauge().rearmHeadroom());
+                || fuelPercent
+                        > mark.percent()
+                                * (1f + FuelTuning.DEFAULT.returnGauge().rearmHeadroom());
     }
 
     /**

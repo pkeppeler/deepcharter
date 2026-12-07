@@ -57,10 +57,12 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40); // tick-wait: the new world's first ticks, as every cockpit test waits
             context.runOnClient(client -> client.options.guiScale().set(GUI_SCALE));
-            int feet = singleplayer.getServer().computeOnServer(server -> Colony.placed(server)
-                            .orElseThrow(() -> new AssertionError("the colony was not built"))
-                            .groundY()
-                    - BELOW_PAD);
+            int feet = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> Colony.placed(server)
+                                    .orElseThrow(() -> new AssertionError("the colony was not built"))
+                                    .groundY()
+                            - BELOW_PAD);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel overworld = server.overworld();
                 RoomCarver.carve(overworld, X - 4, X + 4, feet - 2, feet - 1, Z - 4, Z + 4, Blocks.STONE);
@@ -91,14 +93,18 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the client's return mark",
-                    client -> seatedMark(client).filter(mark -> mark.climbs() && mark.percent() > 0f).isPresent(),
+                    client -> seatedMark(client)
+                            .filter(mark -> mark.climbs() && mark.percent() > 0f)
+                            .isPresent(),
                     client -> "mark " + seatedMark(client));
-            ReturnGauge.Mark mark = context.computeOnClient(client -> seatedMark(client).orElseThrow());
+            ReturnGauge.Mark mark =
+                    context.computeOnClient(client -> seatedMark(client).orElseThrow());
             expectMark(context, shot(context, "return-gauge-tier-1"), mark, false);
 
             // Five einsteinium weigh the whole engine: no fuel is enough, so the mark sits at the bar's end in red.
             singleplayer.getServer().runOnServer(server -> {
-                PodEntity pod = TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+                PodEntity pod =
+                        TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
                 for (int i = 0; i < 5; i++) {
                     pod.cargo().tryAdd(pod, OreRegistry.stack(OreType.EINSTEINIUM));
                 }
@@ -108,7 +114,8 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
                     "the client's mark for a pod that cannot climb",
                     client -> seatedMark(client).filter(m -> !m.climbs()).isPresent(),
                     client -> "mark " + seatedMark(client));
-            ReturnGauge.Mark stuck = context.computeOnClient(client -> seatedMark(client).orElseThrow());
+            ReturnGauge.Mark stuck =
+                    context.computeOnClient(client -> seatedMark(client).orElseThrow());
             expectMark(context, shot(context, "return-gauge-cannot-climb"), stuck, true);
         }
     }

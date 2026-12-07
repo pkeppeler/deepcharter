@@ -19,10 +19,10 @@ import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
-import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Instrument;
 import java.util.ArrayList;
@@ -603,7 +603,8 @@ public final class CockpitHud {
      * tank can pay the climb, and in the warning colour at the bar's far end when it cannot: a climb that takes more
      * than a full tank, or a load the rotor cannot climb with at all.
      */
-    private static void returnMark(GuiGraphicsExtractor graphics, Layout layout, ReturnGauge.Mark mark, CockpitLook look) {
+    private static void returnMark(
+            GuiGraphicsExtractor graphics, Layout layout, ReturnGauge.Mark mark, CockpitLook look) {
         Gauge gauge = Meter.FUEL.bar(layout);
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
@@ -616,7 +617,8 @@ public final class CockpitHud {
         int top = gauge.area().top(height);
         int line = at.getAsInt();
         switch (gauge.kind()) {
-            case ACROSS -> graphics.fill(line, top - 1, line + 1, top + gauge.area().height() + 1, color);
+            case ACROSS ->
+                graphics.fill(line, top - 1, line + 1, top + gauge.area().height() + 1, color);
             case UP -> graphics.fill(left - 1, line, left + gauge.area().width() + 1, line + 1, color);
         }
     }
@@ -629,12 +631,18 @@ public final class CockpitHud {
         if (!gauge.on() || (mark.climbs() && !(mark.percent() > 0f))) {
             return OptionalInt.empty();
         }
-        double share = beyondTheTank(mark) ? 1.0 : mark.percent() / PodTuning.DEFAULT.shell().fullFuel();
+        double share = beyondTheTank(mark)
+                ? 1.0
+                : mark.percent() / PodTuning.DEFAULT.shell().fullFuel();
         int left = gauge.area().left(guiWidth);
         int top = gauge.area().top(guiHeight);
         return switch (gauge.kind()) {
-            case ACROSS -> OptionalInt.of(left + (int) Math.round(share * gauge.area().width()) - 1);
-            case UP -> OptionalInt.of(top + gauge.area().height() - (int) Math.round(share * gauge.area().height()));
+            case ACROSS ->
+                OptionalInt.of(left + (int) Math.round(share * gauge.area().width()) - 1);
+            case UP ->
+                OptionalInt.of(top
+                        + gauge.area().height()
+                        - (int) Math.round(share * gauge.area().height()));
         };
     }
 

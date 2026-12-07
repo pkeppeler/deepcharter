@@ -45,8 +45,9 @@ public record FuelTuning(
     public record Return(float chimeHeadroom, float rearmHeadroom) {
         public Return {
             if (!(chimeHeadroom > 0 && rearmHeadroom > chimeHeadroom)) {
-                throw new IllegalArgumentException("the chime must sound over the mark and re-arm above where it sounds, got "
-                        + chimeHeadroom + ", " + rearmHeadroom);
+                throw new IllegalArgumentException(
+                        "the chime must sound over the mark and re-arm above where it sounds, got " + chimeHeadroom
+                                + ", " + rearmHeadroom);
             }
         }
     }

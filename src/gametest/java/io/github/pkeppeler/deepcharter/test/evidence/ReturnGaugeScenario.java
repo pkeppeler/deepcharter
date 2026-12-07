@@ -138,7 +138,9 @@ public class ReturnGaugeScenario extends EvidenceScenario {
                     }
                 } finally {
                     // A ledge at the pad's height holds it there once the rotor lets go.
-                    singleplayer.getServer().runOnServer(server -> ledge(server.overworld(), x, ground, z, Blocks.STONE));
+                    singleplayer
+                            .getServer()
+                            .runOnServer(server -> ledge(server.overworld(), x, ground, z, Blocks.STONE));
                     context.getInput().releaseKey(options -> options.keyJump);
                 }
                 hold(context);
@@ -197,10 +199,13 @@ public class ReturnGaugeScenario extends EvidenceScenario {
             stoneChamber(TestLayers.level(server, 1), x, z, LAYER_ROOM_Y);
         });
         ClientWait.lightSettled(context, singleplayer.getServer(), 1, x, z, 6);
-        singleplayer.getServer().runOnServer(server -> server.getPlayerList()
-                .getPlayers()
-                .getFirst()
-                .teleportTo(TestLayers.level(server, 1), x + 0.5, LAYER_ROOM_Y, z + 0.5, Set.of(), -90f, 0f, true));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> server.getPlayerList()
+                        .getPlayers()
+                        .getFirst()
+                        .teleportTo(
+                                TestLayers.level(server, 1), x + 0.5, LAYER_ROOM_Y, z + 0.5, Set.of(), -90f, 0f, true));
         ClientWait.arrived(context, singleplayer.getServer());
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

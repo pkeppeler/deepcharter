@@ -106,8 +106,11 @@ public enum UpgradeStat {
      * How far over the return mark the gauge warns (#1275): tier 1 draws the mark and warns nothing ahead of it, tier 2
      * chimes at {@code FuelTuning.Return#chimeHeadroom} over it.
      */
-    RETURN_WARNING(ComponentTrack.RETURN_GAUGE, Shown.CHANGE, Unit.SHARE, tier ->
-            tier >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() : 0f);
+    RETURN_WARNING(
+            ComponentTrack.RETURN_GAUGE,
+            Shown.CHANGE,
+            Unit.SHARE,
+            tier -> tier >= 2 ? FuelTuning.DEFAULT.returnGauge().chimeHeadroom() : 0f);
 
     /**
      * How a gain reads: as a rise in percent ("DRILL SPEED +43%"), only for a figure that grows with the tier, or as
