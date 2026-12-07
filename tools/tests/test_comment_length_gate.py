@@ -61,8 +61,8 @@ class CommentLengthGateTest(unittest.TestCase):
         finally:
             os.chdir(old)
 
-    def violations(self):
-        return self.in_repo(gate.violations, "main", "HEAD")
+    def violations(self, head="HEAD"):
+        return self.in_repo(gate.violations, "main", head)
 
     def test_added_long_javadoc_line_fails(self):
         self.commit(BASE.replace("int shortened;", f"/**\n     * {LONG}\n     */\n    int shortened;"))
@@ -133,14 +133,14 @@ class CommentLengthGateTest(unittest.TestCase):
 
     def test_missing_head_ref_fails_loudly(self):
         with self.assertRaises(SystemExit) as raised:
-            self.in_repo(gate.violations, "main", "nope")
+            self.violations("nope")
         self.assertIn("head ref nope is missing", str(raised.exception))
 
     def test_missing_merge_base_fails_loudly(self):
         self.git("checkout", "-q", "--orphan", "unrelated")
         self.git("commit", "-q", "--allow-empty", "-m", "orphan")
         with self.assertRaises(SystemExit) as raised:
-            self.in_repo(gate.violations, "main", "HEAD")
+            self.violations()
         self.assertIn("no merge base of main and HEAD", str(raised.exception))
 
     def test_main_returns_1_and_prints_the_summary(self):
@@ -154,6 +154,60 @@ class CommentLengthGateTest(unittest.TestCase):
     def test_main_returns_0_when_clean(self):
         self.commit(BASE.replace("int shortened;", "int shortened;\n    int added;"))
         self.assertEqual(self.in_repo(gate.main, ["--base", "main"]), 0)
+
+    def test_no_head_reads_uncommitted_changes(self):
+        """#2043: a run before a commit sees the comment lines the commit is about to add, staged, unstaged or new."""
+        added = BASE.replace("int shortened;", f"// {LONG}\n    int shortened;")
+        cases = {
+            "unstaged": lambda: self.write(added),
+            "staged": lambda: (self.write(added), self.git("add", PATH)),
+            "untracked": lambda: self.write(f"// {LONG}\n", "src/main/java/New.java"),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                self.git("checkout", "-q", "-f", "-B", "topic", "main")
+                self.git("clean", "-q", "-fd")
+                change()
+                found = self.violations(None)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("New.java:1" if name == "untracked" else "Fixture.java:5", found[0])
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    self.assertEqual(self.in_repo(gate.main, ["--base", "main"]), 1)
+
+    def test_explicit_head_reads_commits_only(self):
+        """CI and the pre-push hook pass --head: an uncommitted line, or an ignored file, stays out of their run."""
+        self.write("*.ignored.java\n", ".gitignore")
+        self.write(f"// {LONG}\n", "src/main/java/Scratch.ignored.java")
+        self.assertEqual(self.violations(None), [])
+        self.write(BASE.replace("int shortened;", f"// {LONG}\n    int shortened;"))
+        self.assertEqual(self.violations(), [])
+        self.assertEqual(self.in_repo(gate.main, ["--base", "main", "--head", "HEAD"]), 0)
+
+    def test_no_head_from_a_subdirectory_reads_the_whole_repo(self):
+        """Paths are read from the repo root: run from `tools/`, the gate still finds an edit and a new file under src/."""
+        (self.repo / "tools").mkdir()
+        self.write(BASE.replace("int shortened;", f"// {LONG}\n    int shortened;"))
+        self.write(f"// {LONG}\n", "src/main/java/New.java")
+        old = Path.cwd()
+        os.chdir(self.repo / "tools")
+        try:
+            found = gate.violations("main", None)
+        finally:
+            os.chdir(old)
+        self.assertEqual(sorted(f.split(":")[0] for f in found), ["src/main/java/Fixture.java", "src/main/java/New.java"])
+
+    def test_no_head_unreadable_file_fails_loudly(self):
+        (self.repo / "src/main/java/Bad.java").write_bytes(b"// \xff\xfe\n")
+        with self.assertRaises(SystemExit) as raised:
+            self.violations(None)
+        self.assertIn("comment_length_gate: cannot read", str(raised.exception))
+        self.assertIn("Bad.java", str(raised.exception))
+
+    def test_no_head_skips_a_line_the_working_tree_removed(self):
+        self.commit(BASE.replace("int shortened;", f"// {LONG}\n    int shortened;"))
+        self.write(BASE)
+        self.assertEqual(self.violations(None), [])
 
     def test_fetch_without_origin_fails_loudly(self):
         with self.assertRaises(SystemExit) as raised:
