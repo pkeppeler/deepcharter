@@ -122,7 +122,7 @@ public class DrifterSpawnTest {
     }
 
     private static Drifters.Source middle(int y) {
-        return new Drifters.Source(new Vec3(CX + 0.5, y, CZ + 0.5), true);
+        return new Drifters.Source(new Vec3(CX + 0.5, y, CZ + 0.5), Drifters.Kind.DRILL);
     }
 
     /** One spawn call; the drifter it placed, read from the level. */
@@ -171,8 +171,9 @@ public class DrifterSpawnTest {
     }
 
     /**
-     * No drifter appears outside the hollows tag, in a room with every other condition. In the tag, one source holds one drifter, two sources
-     * two, three sources still two (the top zone's cap); a ringing alarm lets one source hold two; the bottom zone's cap is four.
+     * No drifter appears outside the hollows tag, in a room with every other condition. In the tag, one source holds
+     * one drifter, two sources two, three sources still two (the top zone's cap); a ringing alarm lets one source hold
+     * two; the bottom zone's cap is four; an outpost's machine is a source as a drill is.
      */
     @GameTest(dimension = SAMPLE, environment = CampaignEnvironments.D, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
     public void driftersKeyOnTheTagAndAreCountedByPodsAndCappedByZone(GameTestHelper helper) {
@@ -243,6 +244,10 @@ public class DrifterSpawnTest {
                     placed(helper, level, bottomSource, 5, made);
                 }
                 refused(helper, level, bottomSource, 5, "a fifth in the bottom zone, which holds four");
+                // An outpost's machine heard through its shell is a source the spawner places for, as a drill is
+                // (ADR 0179).
+                Drifters.Source machine = new Drifters.Source(topSource.pos(), Drifters.Kind.MACHINE);
+                placed(helper, level, machine, 1, made);
             } finally {
                 // A failed check must not leave a drifter in a zone another test counts (#1180).
                 made.forEach(Drifter::discard);

@@ -265,11 +265,12 @@ public class OutpostRiskLineTest {
 
     /**
      * The unattended line (ADR 0135): sealed and quiet is good news, anything else names each risk and its fix in one
-     * amber line, in the order exposed, gaps, dark, with singular forms for one and the exposed count capped at 999+.
+     * amber line, in the order exposed, gaps, dark, heard (ADR 0179), with singular forms for one and the exposed count
+     * capped at 999+.
      */
     @GameTest
     public void theUnattendedLineIsSealedAndQuietOrNamesEachRisk(GameTestHelper helper) {
-        List<Component> sealed = OutpostRiskNotices.lines(new Unattended(0, 0, false));
+        List<Component> sealed = OutpostRiskNotices.lines(new Unattended(0, 0, false, 0));
         expect(
                 helper,
                 sealed.size() == 1
@@ -277,7 +278,7 @@ public class OutpostRiskLineTest {
                         && TerminalNotices.isGood(sealed.getFirst()),
                 "a sealed, lit hall is good news, said %s",
                 sealed);
-        List<Component> risky = OutpostRiskNotices.lines(new Unattended(12, 25, true));
+        List<Component> risky = OutpostRiskNotices.lines(new Unattended(12, 25, true, 3));
         expect(
                 helper,
                 risky.size() == 1
@@ -286,30 +287,38 @@ public class OutpostRiskLineTest {
                         && risky.getFirst()
                                 .getString()
                                 .equals(
-                                        "UNATTENDED: 12 BLOCKS A VISIT CAN REACH; 25 GAPS TO THE DEEP: CLOSE THE HATCH AND WALLS; HALL DARK: LIGHT IT"),
+                                        "UNATTENDED: 12 BLOCKS A VISIT CAN REACH; 25 GAPS TO THE DEEP: CLOSE THE HATCH AND WALLS; HALL DARK: LIGHT IT; 3 MACHINES HEARD OUTSIDE: HANG FELT"),
                 "every risk is named in one amber line, said %s",
                 risky.getFirst().getString());
         expect(
                 helper,
-                OutpostRiskNotices.lines(new Unattended(0, 0, true))
+                OutpostRiskNotices.lines(new Unattended(0, 0, true, 0))
                         .getFirst()
                         .getString()
                         .equals("UNATTENDED: HALL DARK: LIGHT IT"),
                 "a dark hall alone says only that");
         expect(
                 helper,
-                OutpostRiskNotices.lines(new Unattended(1, 1, false))
+                OutpostRiskNotices.lines(new Unattended(1, 1, false, 1))
                         .getFirst()
                         .getString()
-                        .equals("UNATTENDED: 1 BLOCK A VISIT CAN REACH; 1 GAP TO THE DEEP: CLOSE THE HATCH AND WALLS"),
+                        .equals(
+                                "UNATTENDED: 1 BLOCK A VISIT CAN REACH; 1 GAP TO THE DEEP: CLOSE THE HATCH AND WALLS; 1 MACHINE HEARD OUTSIDE: HANG FELT"),
                 "one of each is said in the singular");
         expect(
                 helper,
-                OutpostRiskNotices.lines(new Unattended(4242, 0, false))
+                OutpostRiskNotices.lines(new Unattended(4242, 0, false, 0))
                         .getFirst()
                         .getString()
                         .equals("UNATTENDED: 999+ BLOCKS A VISIT CAN REACH"),
                 "a count past 999 is capped");
+        expect(
+                helper,
+                OutpostRiskNotices.lines(new Unattended(0, 0, false, 2))
+                        .getFirst()
+                        .getString()
+                        .equals("UNATTENDED: 2 MACHINES HEARD OUTSIDE: HANG FELT"),
+                "a sealed, lit hall whose machines are heard outside is not quiet (ADR 0179)");
         helper.succeed();
     }
 }

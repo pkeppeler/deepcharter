@@ -137,11 +137,22 @@ public class Drifter extends Mob {
             entityData.set(DRAWN, drawn);
         }
         steer(level, drawn, tuning);
-        if (heard.isPresent() && drawnTicks >= tuning.armTicks() && Drifters.touched(level, this)) {
+        if (heard.isPresent()
+                && drawnTicks >= tuning.armTicks()
+                && (Drifters.touched(level, this) || besideMachine(heard.get(), tuning))) {
             pop(level, false);
             return;
         }
         hiss(level, drawn, tuning);
+    }
+
+    /**
+     * True when {@code noise} is an outpost's machine and the drifter has drifted up to it: within {@link
+     * DrifterTuning#drilledBeside} of the machine's block, as close as a pod's drill sets it off.
+     */
+    private boolean besideMachine(Drifters.Noise noise, DrifterTuning tuning) {
+        return noise.kind() == Drifters.Kind.MACHINE
+                && getBoundingBox().inflate(tuning.drilledBeside()).contains(noise.pos());
     }
 
     /** The person whose noise draws it hears and reads it before it arrives: seconds of tell. True once someone has been told. */
@@ -150,8 +161,13 @@ public class Drifter extends Mob {
             return false;
         }
         // action-bar: creature.deepcharter.drifter_pod creature.deepcharter.drifter_foot
+        // action-bar: creature.deepcharter.drifter_outpost
         person.sendOverlayMessage(Component.translatable(
-                noise.pod() ? "creature.deepcharter.drifter_pod" : "creature.deepcharter.drifter_foot"));
+                switch (noise.kind()) {
+                    case DRILL -> "creature.deepcharter.drifter_pod";
+                    case STEPS -> "creature.deepcharter.drifter_foot";
+                    case MACHINE -> "creature.deepcharter.drifter_outpost";
+                }));
         level.playSound(
                 null,
                 getX(),

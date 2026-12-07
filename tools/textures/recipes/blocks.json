@@ -434,6 +434,7 @@
       ]
     },
     "block/roof_bolt": {"kind": "opaque", "layers": [{"op": "noise", "ramp": ["steel.2", "steel.3", "steel.3"], "seed": 9871, "cell": 8, "octaves": 2, "dither": 0.8}, {"op": "speckle", "colours": ["steel.1", "steel.5"], "density": 0.06, "seed": 9872}, {"op": "rect", "rect": [0, 0, 16, 1], "colour": "steel.1"}, {"op": "rect", "rect": [0, 15, 16, 1], "colour": "steel.1"}, {"op": "rect", "rect": [0, 0, 1, 16], "colour": "steel.1"}, {"op": "rect", "rect": [15, 0, 1, 16], "colour": "steel.1"}, {"op": "rivets", "at": [[4, 4], [11, 4], [4, 11], [11, 11]], "ramp": ["steel.0", "steel.5", "steel.6"]}]},
+    "block/fungal_felt": {"kind": "opaque", "layers": [{"op": "fibres", "ramp": ["cold.1", "cold.1", "stalk.1", "cold.2", "cold.2", "stalk.1"], "seed": 92601, "breaks": 6, "spread": 1}, {"op": "speckle", "colours": ["cold.0", "stalk.0"], "density": 0.08, "seed": 92602}, {"op": "speckle", "colours": ["cold.3"], "density": 0.02, "seed": 92603}]},
     "block/glowcap": {"kind": "cutout", "layers": [{"op": "pixels", "legend": {"f": "cold.5", "Y": "cold.4", "y": "cold.3", "g": "cold.2", "s": "stalk.1"}, "rows": ["................", "................", "................", "................", "................", "................", "...........ff...", "..........fYYf..", ".ff......YYYYYy.", "fYYf.....yggggy.", "YYYYy......s....", "yggy.......s....", "..s....ff..s....", "..s...fYYf.s....", "..s...yggy.s....", "..s.....s..s...."]}]}
   }
 }

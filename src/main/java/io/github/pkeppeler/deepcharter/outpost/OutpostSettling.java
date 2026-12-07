@@ -227,7 +227,7 @@ public final class OutpostSettling {
      * The shell of {@code outpost} in its loaded {@code zone}: what a creature outside reaches, and what of it a visit
      * may break.
      */
-    static Shell shell(ServerLevel level, Outpost outpost, BoundingBox zone) {
+    public static Shell shell(ServerLevel level, Outpost outpost, BoundingBox zone) {
         return OutpostShell.survey(
                 Terrain.of(level), zone, ShellTuning.DEFAULT, breakable(DepthRatings.forLayer(outpost.layer())));
     }

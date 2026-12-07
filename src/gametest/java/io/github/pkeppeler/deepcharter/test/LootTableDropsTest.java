@@ -60,6 +60,7 @@ public class LootTableDropsTest {
             Map.entry("cobaltium_ore", "cobaltium"),
             Map.entry("einsteinium_ore", "einsteinium"),
             Map.entry("fermium_ore", "fermium"),
+            Map.entry("fungal_felt", "fungal_felt"),
             Map.entry("fungal_stalk", "fungal_stalk"),
             Map.entry("goldium_ore", "goldium"),
             Map.entry("mendelevium_ore", "mendelevium"),

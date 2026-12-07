@@ -59,10 +59,18 @@ public record DrifterTuning(
      * @param footstepMin blocks a tick a person must cover to be heard walking
      * @param footstepMax blocks a tick a person can cover on foot: more is a teleport, which makes no noise
      * @param lookTicks   ticks between two looks at what makes a noise
+     * @param outpost     an outpost's machine heard through a gap in its shell (ADR 0179): quieter than a drill, louder
+     *                    than a sprint, since it runs whether or not anyone moves
      */
     public record Noise(
-            double drill, double sprint, double footstep, double footstepMin, double footstepMax, int lookTicks) {
-        public static final Noise DEFAULT = new Noise(28, 20, 10, 0.1, 1.0, 5);
+            double drill,
+            double sprint,
+            double footstep,
+            double footstepMin,
+            double footstepMax,
+            int lookTicks,
+            double outpost) {
+        public static final Noise DEFAULT = new Noise(28, 20, 10, 0.1, 1.0, 5, 24);
 
         public Noise {
             if (!(drill > sprint
@@ -70,7 +78,8 @@ public record DrifterTuning(
                     && footstep > 0
                     && footstepMin > 0
                     && footstepMax > footstepMin
-                    && lookTicks > 0)) {
+                    && lookTicks > 0
+                    && outpost > 0)) {
                 throw new IllegalArgumentException("noise tuning out of range: " + this);
             }
         }

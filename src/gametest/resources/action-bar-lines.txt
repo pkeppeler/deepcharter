@@ -15,6 +15,7 @@ creature.deepcharter.approach
 creature.deepcharter.bitten
 creature.deepcharter.dead
 creature.deepcharter.drifter_foot
+creature.deepcharter.drifter_outpost
 creature.deepcharter.drifter_pod
 creature.deepcharter.foot_approach
 creature.deepcharter.foot_dead
@@ -294,3 +295,4 @@ deepcharter.find_set.returns_taken  4
 deepcharter.find_set.sensor_given
 deepcharter.find_set.vault.sealed
 deepcharter.find_set.vault.empty
+notice.deepcharter.outpost.burst_ate

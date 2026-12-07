@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": "deepcharter:glowcap"
+  },
+  "result": {
+    "id": "deepcharter:fungal_felt",
+    "count": 2
+  }
+}

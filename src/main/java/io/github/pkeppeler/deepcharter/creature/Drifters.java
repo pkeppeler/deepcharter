@@ -48,13 +48,32 @@ public final class Drifters {
             TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fungal_hollows"));
 
     /**
-     * What a drifter hears: a place and how far it carries. {@code listener} is the person the cue goes to when a drifter is first drawn by it,
-     * and {@code pod} is whether it is a drilling pod's noise and not a person's steps.
+     * What makes a noise: a pod's drill, a person's steps, or an outpost's machine heard through its shell (ADR 0179).
      */
-    public record Noise(Vec3 pos, double radius, UUID listener, boolean pod) {}
+    public enum Kind {
+        DRILL,
+        STEPS,
+        MACHINE
+    }
 
-    /** A place that draws drifters: where it is, in the level a look found it, and whether it is a pod's drill and not the crew on foot. */
-    public record Source(Vec3 pos, boolean pod) {}
+    /**
+     * What a drifter hears: a place and how far it carries. {@code listener} is the person the cue goes to when a drifter is first drawn by it,
+     * and {@code kind} what makes it.
+     */
+    public record Noise(Vec3 pos, double radius, UUID listener, Kind kind) {}
+
+    /** A place that draws drifters: where it is, in the level a look found it, and what makes its noise. */
+    public record Source(Vec3 pos, Kind kind) {}
+
+    /** Noises other features make, which every look adds to what the level hears ({@link #listen}). */
+    @FunctionalInterface
+    public interface Listening {
+        /** The noises of {@code level} now. Called on the server thread at every look. */
+        List<Noise> noises(ServerLevel level);
+    }
+
+    /** What {@link #listen} registered, in order. Filled at init and never cleared. */
+    private static final List<Listening> LISTENING = new ArrayList<>();
 
     /** What each level's last look found. Server thread only; a level with nothing has no entry. */
     private static final Map<ResourceKey<Level>, List<Noise>> NOISES = new HashMap<>();
@@ -82,6 +101,14 @@ public final class Drifters {
         } else {
             SEEDED.put(zone, random);
         }
+    }
+
+    /**
+     * Adds noises that {@code listening} makes to every look: an outpost's machines (ADR 0179). The creature feature
+     * knows nothing of outposts, so the outpost feature hands its noises in here.
+     */
+    public static void listen(Listening listening) {
+        LISTENING.add(listening);
     }
 
     public static void init() {
@@ -147,9 +174,10 @@ public final class Drifters {
     }
 
     /**
-     * Listens to the level: every pod drilling with a person aboard makes the drill's noise, and every person on foot makes the sprint's
-     * or the footstep's, by how far they went since the last look in this level. A spectator, a creative player, one who sneaks or stands,
-     * and one who was moved a long way at once (a teleport, a change of level) make none.
+     * Listens to the level: every pod drilling with a person aboard makes the drill's noise, every person on foot makes
+     * the sprint's or the footstep's, by how far they went since the last look in this level, and whatever {@link
+     * #listen} registered adds its own. A spectator, a creative player, one who sneaks or stands, and one who was moved
+     * a long way at once (a teleport, a change of level) make none.
      */
     private static void look(ServerLevel level) {
         DrifterTuning.Noise tuning = DrifterTuning.DEFAULT.noise();
@@ -165,7 +193,7 @@ public final class Drifters {
                     // The cue goes to the pilot, whoever the loop met first.
                     UUID listener =
                             pod.getControllingPassenger() instanceof Player pilot ? pilot.getUUID() : player.getUUID();
-                    heard.add(new Noise(pod.position(), tuning.drill(), listener, true));
+                    heard.add(new Noise(pod.position(), tuning.drill(), listener, Kind.DRILL));
                 }
                 continue;
             }
@@ -181,8 +209,11 @@ public final class Drifters {
                         player.position(),
                         player.isSprinting() ? tuning.sprint() : tuning.footstep(),
                         player.getUUID(),
-                        false));
+                        Kind.STEPS));
             }
+        }
+        for (Listening listening : LISTENING) {
+            heard.addAll(listening.noises(level));
         }
         lastSeen = forget(level, now);
         if (heard.isEmpty()) {
@@ -212,18 +243,18 @@ public final class Drifters {
     }
 
     /**
-     * The sources of a level: a pod drilling with a person aboard, once, and the people on foot who make a noise, together, at the nearest to
-     * the first of them.
+     * The sources of a level: a pod drilling with a person aboard, once; an outpost heard through its shell, once; and
+     * the people on foot who make a noise, together, at the nearest to the first of them.
      */
     public static List<Source> sources(ServerLevel level) {
         List<Source> sources = new ArrayList<>();
         boolean foot = false;
         for (Noise noise : NOISES.getOrDefault(level.dimension(), List.of())) {
-            if (noise.pod()) {
-                sources.add(new Source(noise.pos(), true));
+            if (noise.kind() != Kind.STEPS) {
+                sources.add(new Source(noise.pos(), noise.kind()));
             } else if (!foot) {
                 foot = true;
-                sources.add(new Source(noise.pos(), false));
+                sources.add(new Source(noise.pos(), Kind.STEPS));
             }
         }
         return sources;
