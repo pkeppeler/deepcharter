@@ -188,11 +188,14 @@ public class RecipeIngredientUnlockTest {
 
         /** This measurement with {@code recipes} added to the baseline and to the carry of {@code item}. */
         Carried plant(Item item, Set<Identifier> recipes) {
+            String label = CARRYING + id(item);
             Map<String, Set<Identifier>> planted = new HashMap<>(byLabel);
-            Set<Identifier> known = new HashSet<>(planted.getOrDefault(CARRYING + id(item), Set.of()));
-            known.addAll(recipes);
-            planted.put(CARRYING + id(item), known);
-            Set<Identifier> baseline = new HashSet<>(baseline());
+            planted.merge(label, recipes, (known, added) -> {
+                Set<Identifier> both = new HashSet<>(known);
+                both.addAll(added);
+                return both;
+            });
+            Set<Identifier> baseline = new HashSet<>(this.baseline);
             baseline.addAll(recipes);
             return new Carried(planted, baseline);
         }
@@ -357,6 +360,7 @@ public class RecipeIngredientUnlockTest {
             return producing.getOrDefault(made, Set.of()).stream().anyMatch(taught::contains);
         }
 
+        /** What the catalogue says of an unknown recipe, given the unlockers the client is sent for its item. */
         private static String line(@Nullable List<Item> unlockers) {
             if (unlockers == null) {
                 return "the catalogue shows no unlock line";
