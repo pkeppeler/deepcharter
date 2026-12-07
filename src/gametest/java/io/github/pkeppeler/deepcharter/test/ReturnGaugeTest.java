@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
+import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -375,6 +376,37 @@ public class ReturnGaugeTest {
 
     private static String keyOf(Component message) {
         return message.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
+    }
+
+    /**
+     * The tier 2 chime (#1275) sounds once as the tank falls to a quarter over the mark, stays quiet while the tank
+     * wavers about it, and sounds again only after the tank was back well clear of it. Tier 1 never chimes, nor does a
+     * pod at the pad or one too heavy to climb.
+     */
+    @GameTest
+    public void theChimeSoundsOnceNearTheMarkAndAgainOnlyAfterTheTankWasClear(GameTestHelper helper) {
+        FuelTuning.Return tuning = FuelTuning.DEFAULT.returnGauge();
+        ReturnGauge.Mark mark = new ReturnGauge.Mark(true, 20f, true, true);
+        float near = 20f * (1f + tuning.chimeHeadroom());
+        float clear = 20f * (1f + tuning.rearmHeadroom());
+        expect(helper, !ReturnGauge.chimes(true, near + 0.1f, mark), "no chime above the headroom");
+        expect(helper, ReturnGauge.chimes(true, near, mark), "a chime at a quarter over the mark");
+        expect(helper, !ReturnGauge.chimes(false, near - 1f, mark), "no second chime while it is spent");
+        expect(helper, !ReturnGauge.rearms(near + 1f, mark), "a tank a little over the line does not re-arm it");
+        expect(helper, ReturnGauge.rearms(clear + 0.1f, mark), "a tank well clear of the mark re-arms it");
+        expect(
+                helper,
+                !ReturnGauge.chimes(true, 1f, new ReturnGauge.Mark(true, 20f, true, false)),
+                "a tier 1 gauge never chimes");
+        expect(
+                helper,
+                !ReturnGauge.chimes(true, 0f, new ReturnGauge.Mark(true, 0f, true, true)),
+                "a pod at the pad has no climb to chime for");
+        expect(
+                helper,
+                !ReturnGauge.chimes(true, 0f, new ReturnGauge.Mark(true, 0f, false, true)),
+                "a pod too heavy to climb is the OVERLOADED lamp's, not the chime's");
+        helper.succeed();
     }
 
     /**

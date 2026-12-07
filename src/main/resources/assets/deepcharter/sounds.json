@@ -42,6 +42,7 @@
 	"cargo.full": { "sounds": [{ "name": "minecraft:block.note_block.bass", "type": "event" }] },
 
 	"fuel.low": { "sounds": [{ "name": "deepcharter:alarm/fuel_low" }] },
+	"fuel.return_chime": { "sounds": [{ "name": "deepcharter:alarm/return_chime" }] },
 	"fuel.refuel": { "sounds": [{ "name": "minecraft:item.bucket.fill_lava", "type": "event" }] },
 	"repair.nanobots": { "sounds": [{ "name": "minecraft:block.anvil.use", "type": "event" }] },
 

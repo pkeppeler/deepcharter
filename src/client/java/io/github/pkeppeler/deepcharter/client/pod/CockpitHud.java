@@ -14,10 +14,12 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -408,6 +410,9 @@ public final class CockpitHud {
         boolean fuelLow = PodFuel.isLow(pod.fuel());
         boolean hullLow = reading.hull() <= look.hullLowFraction();
         bar(graphics, decay, layout, Meter.FUEL, reading.fuel(), fuelLow, look);
+        if (decay.fault(Part.FUEL) != Fault.DROP) {
+            ReturnGauge.mark(pod).ifPresent(mark -> returnMark(graphics, layout, mark, look));
+        }
         bar(graphics, decay, layout, Meter.HULL, reading.hull(), hullLow, look);
         draw(
                 graphics,
@@ -590,6 +595,52 @@ public final class CockpitHud {
                     top + gauge.area().height() + 1,
                     look.sink().warnColor());
         }
+    }
+
+    /**
+     * The return gauge's mark on the fuel bar (#1275): a line across the bar where the fuel the climb to the pad takes
+     * falls, a pixel past the bar each side, as the load gauge's limit mark is drawn. In the return colour while the
+     * tank can pay the climb, and in the warning colour at the bar's far end when it cannot: a climb that takes more
+     * than a full tank, or a load the rotor cannot climb with at all.
+     */
+    private static void returnMark(GuiGraphicsExtractor graphics, Layout layout, ReturnGauge.Mark mark, CockpitLook look) {
+        Gauge gauge = Meter.FUEL.bar(layout);
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
+        OptionalInt at = returnMarkAt(gauge, mark, width, height);
+        if (at.isEmpty()) {
+            return;
+        }
+        int color = beyondTheTank(mark) ? look.lowColor() : look.returnColor();
+        int left = gauge.area().left(width);
+        int top = gauge.area().top(height);
+        int line = at.getAsInt();
+        switch (gauge.kind()) {
+            case ACROSS -> graphics.fill(line, top - 1, line + 1, top + gauge.area().height() + 1, color);
+            case UP -> graphics.fill(left - 1, line, left + gauge.area().width() + 1, line + 1, color);
+        }
+    }
+
+    /**
+     * Where the return mark sits on {@code gauge}: the GUI x of its line on a bar that fills across, the GUI y on one
+     * that fills up. Empty with no gauge in the pack, and at or above the pad, where the climb takes nothing.
+     */
+    public static OptionalInt returnMarkAt(Gauge gauge, ReturnGauge.Mark mark, int guiWidth, int guiHeight) {
+        if (!gauge.on() || (mark.climbs() && !(mark.percent() > 0f))) {
+            return OptionalInt.empty();
+        }
+        double share = beyondTheTank(mark) ? 1.0 : mark.percent() / PodTuning.DEFAULT.shell().fullFuel();
+        int left = gauge.area().left(guiWidth);
+        int top = gauge.area().top(guiHeight);
+        return switch (gauge.kind()) {
+            case ACROSS -> OptionalInt.of(left + (int) Math.round(share * gauge.area().width()) - 1);
+            case UP -> OptionalInt.of(top + gauge.area().height() - (int) Math.round(share * gauge.area().height()));
+        };
+    }
+
+    /** Whether no tank pays the climb: it takes more than a full one, or the rotor cannot climb with the load at all. */
+    public static boolean beyondTheTank(ReturnGauge.Mark mark) {
+        return !mark.climbs() || mark.percent() > PodTuning.DEFAULT.shell().fullFuel();
     }
 
     /**

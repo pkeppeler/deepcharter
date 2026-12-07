@@ -172,6 +172,36 @@ public final class ReturnGauge {
     }
 
     /**
+     * The handbook's rule of thumb (#1275): the litres a stock Mole with an empty bay burns climbing {@code metres}
+     * straight up, from the same working as the mark, so a retune cannot leave the page behind.
+     */
+    public static double stockLitresToClimb(int metres) {
+        PodStats stock = PodStats.base();
+        double percent = percentToClimb(stock, stock.enginePower(), PodTuning.DEFAULT.movement().gravity(), 1f, metres)
+                .orElseThrow(() -> new IllegalStateException("a stock Mole with an empty bay must climb"));
+        return percent / PodTuning.DEFAULT.shell().fullFuel() * stock.tankLitres();
+    }
+
+    /**
+     * Whether a tier 2 gauge chimes now (#1275): the tank of {@code fuelPercent} has fallen to the chime's headroom over
+     * the mark, and the chime is {@code armed}. Never for a pod at the pad (no climb) or one that cannot climb at all,
+     * which the cockpit's OVERLOADED lamp already says.
+     */
+    public static boolean chimes(boolean armed, float fuelPercent, Mark mark) {
+        return armed
+                && mark.chimes()
+                && mark.climbs()
+                && mark.percent() > 0f
+                && fuelPercent <= mark.percent() * (1f + FuelTuning.DEFAULT.returnGauge().chimeHeadroom());
+    }
+
+    /** Whether the chime re-arms: the tank of {@code fuelPercent} is back over the re-arm headroom over the mark. */
+    public static boolean rearms(float fuelPercent, Mark mark) {
+        return !mark.climbs()
+                || fuelPercent > mark.percent() * (1f + FuelTuning.DEFAULT.returnGauge().rearmHeadroom());
+    }
+
+    /**
      * The height a pod stands at on the colony's pad: one over its ground. Empty before the colony is built, when its
      * data is unreadable, and for a pod outside the overworld, the colony's level, which has no climb to it.
      */
