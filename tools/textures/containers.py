@@ -243,16 +243,6 @@ def furnace_panel() -> Canvas:
     return canvas
 
 
-def chest_panel() -> Canvas:
-    canvas = Canvas.blank(SHEET, SHEET)
-    panel(canvas, CHEST_HEIGHT, CHEST_SEED)
-    for row in range(CHEST_ROWS):
-        for column in range(COLUMNS):
-            well(canvas, COLUMN_X + column * SLOT, CHEST_TOP_Y + row * SLOT)
-    inventory(canvas, CHEST_INVENTORY_Y)
-    return canvas
-
-
 @dataclass(frozen=True)
 class Screen:
     """A screen's panel as data: its size and enamel seed, the single wells (slot corners), the rows of nine (each row's first
@@ -276,20 +266,26 @@ def _player_window(x: int, y: int, w: int, h: int) -> tuple[int, int, int, int, 
     return x, y, w, h, "steel.2", "steel.0"
 
 
+def _rows(x: int, top: int, count: int) -> tuple[tuple[int, int], ...]:
+    """The first corner of each of count rows of nine wells, one slot apart, from (x, top)."""
+    return tuple((x, top + SLOT * row) for row in range(count))
+
+
 def _creative_grid(*shaped: tuple[int, int, int, int, str, str]) -> Screen:
     """A creative item tab: five rows of nine, the hotbar and the scroll track, and any other well (the search box)."""
-    rows = tuple((CREATIVE_COLUMN_X, CREATIVE_ROWS_Y + SLOT * row) for row in range(CREATIVE_GRID_ROWS))
+    rows = _rows(CREATIVE_COLUMN_X, CREATIVE_ROWS_Y, CREATIVE_GRID_ROWS)
     return Screen(CREATIVE_HEIGHT, CREATIVE_SEED, None, rows=(*rows, (CREATIVE_COLUMN_X, CREATIVE_HOTBAR_Y)),
                   shaped=((*SCROLL_TRACK, "steel.4", "steel.1"), *shaped), width=CREATIVE_WIDTH)
 
 
 SCREENS = {
+    "generic_54": Screen(CHEST_HEIGHT, CHEST_SEED, CHEST_INVENTORY_Y, rows=_rows(COLUMN_X, CHEST_TOP_Y, CHEST_ROWS)),
     "inventory": Screen(FURNACE_HEIGHT, INVENTORY_SEED, FURNACE_INVENTORY_Y, slots=(*ARMOUR, OFFHAND, *CRAFTING, CRAFTING_RESULT),
                         shaped=(_player_window(*PLAYER_WINDOW),), arrow=CRAFTING_ARROW),
     "hopper": Screen(HOPPER_HEIGHT, HOPPER_SEED, HOPPER_INVENTORY_Y, slots=HOPPER_SLOTS),
     "dispenser": Screen(FURNACE_HEIGHT, DISPENSER_SEED, FURNACE_INVENTORY_Y, slots=DISPENSER_SLOTS),
     "shulker_box": Screen(FURNACE_HEIGHT, SHULKER_SEED, FURNACE_INVENTORY_Y,
-                          rows=tuple((COLUMN_X, CHEST_TOP_Y + SLOT * row) for row in range(SHULKER_ROWS))),
+                          rows=_rows(COLUMN_X, CHEST_TOP_Y, SHULKER_ROWS)),
     "creative_inventory/tab_items": _creative_grid(),
     "creative_inventory/tab_item_search": _creative_grid((*SEARCH_BOX, "steel.2", "steel.1")),
     "creative_inventory/tab_inventory": Screen(CREATIVE_HEIGHT, CREATIVE_SEED, CREATIVE_INVENTORY_Y,
@@ -517,7 +513,6 @@ def burn_progress() -> Canvas:
 def outputs() -> dict[Path, Canvas]:
     return {
         GUI / "container/furnace.png": furnace_panel(),
-        GUI / "container/generic_54.png": chest_panel(),
         GUI / "sprites/container/furnace/lit_progress.png": lit_progress(),
         GUI / "sprites/container/furnace/burn_progress.png": burn_progress(),
         **{GUI / f"container/{name}.png": screen_panel(screen) for name, screen in SCREENS.items()},

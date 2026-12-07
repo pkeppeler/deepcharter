@@ -39,7 +39,7 @@ class ContainersTest(unittest.TestCase):
         """Vanilla draws an item at a slot's corner plus one: the furnace's (56, 17), (56, 53) and (116, 35), the chest's rows from
         (8, 18), and the player's rows from (8, 84) in the furnace and (8, 140) in the chest sheet."""
         furnace = containers.furnace_panel()
-        chest = containers.chest_panel()
+        chest = screen("generic_54")
         dark = containers.C["steel.1"]
         well = containers.C["steel.4"]
         expected = [(furnace, 55, 16), (furnace, 55, 52), (furnace, 111, 30)]
@@ -146,7 +146,7 @@ class ContainersTest(unittest.TestCase):
         self.assertEqual(containers.C["steel.2"], disabled.get(5, 2))
 
     def test_the_panels_are_their_screens_size_and_clear_round_them(self):
-        panels = ((containers.furnace_panel(), 176, 166), (containers.chest_panel(), 176, 222),
+        panels = ((containers.furnace_panel(), 176, 166), (screen("generic_54"), 176, 222),
                   (screen("inventory"), 176, 166), (screen("hopper"), 176, 133),
                   (screen("dispenser"), 176, 166), (screen("shulker_box"), 176, 166),
                   *((screen(f"creative_inventory/{kind}"), 195, 136) for kind in ("tab_items", "tab_item_search", "tab_inventory")))
