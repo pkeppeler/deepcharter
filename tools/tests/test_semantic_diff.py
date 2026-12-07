@@ -66,6 +66,9 @@ class JavaCodeTest(unittest.TestCase):
         ]:
             self.assertFalse(same("int a;\n", f"{text}\nint a;\n"), text)
 
+    def test_money_in_prose_is_not_the_money_marker(self):
+        self.assertTrue(same("int a;\n", "// a pod with no money: it waits\nint a;\n"))
+
     def test_unicode_escapes_void_anywhere(self):
         for text in ['String s = "\\u0022 // a";\n', "// \\u000a int x;\n", "int \\u0061;\n"]:
             with self.assertRaises(sd.Void, msg=text):

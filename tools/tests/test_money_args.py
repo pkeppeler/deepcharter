@@ -6,16 +6,19 @@ expression. Pure Python, so the CI `tool-tests` job (no JDK) runs it.
 
 What it reads:
 - a call whose key is a literal (`translatable("a.key", ...)`), a string constant of the same file (`KEY`, or
-  `Owner.KEY` when the constant's name is unique in the file), or such a constant plus a literal (`KEY + "tier.bought"`):
-  the argument at each dollar position must start with `Money.format(`;
-- a site whose key arrives another way (a variable, a key built at runtime, an argument list built elsewhere) carries
+  `Owner.KEY`; a name defined twice in the file fails, naming it), such a constant plus a literal
+  (`KEY + "tier.bought"`), or a ternary of any of these (each branch's key is checked): the argument at each dollar
+  position must be one whole `Money.format(...)` call, nothing appended (`Money.format(a) + b` fails);
+- a site whose key arrives another way (an argument list built elsewhere, as the handbook's control rows are) carries
   `// money: <key>...` on its first line or the contiguous `//` lines above it. The marker covers the first expression
-  from there until its parentheses balance, and that expression must hold a `Money.format(` for each dollar position
-  of the keys it names. Order and position there are not checked: a reviewer reads them.
+  from there until its parentheses balance, and that expression must hold a `Money.format(` for each figure. A marker
+  cannot see which slot a figure fills, so it is refused for a key with any placeholder that is not a dollar figure:
+  there every slot is money and none can be the wrong one. Any other key needs a call the gate can read.
 
 Every `$%s` key must be reached by a read call or a marker, so a new key, or an old one moved behind a variable, fails
-until its call is readable or marked. Blind spots: a variable key with no marker that also has a readable call
-elsewhere; a value formatted earlier and passed through a variable (write `Money.format(` at the call instead); and
+until its call is readable or marked. Blind spots: a money figure in a lang line with no `$` before it (the gate finds
+money by the `$`: write the `$` into the line); a variable key with no marker that also has a readable call elsewhere;
+a value formatted earlier and passed through a variable (it fails: write `Money.format(` at the call); and
 `src/gametest` (tests build lines with chosen figures; the fit tests take their widest real ones by hand).
 """
 import json
@@ -54,13 +57,28 @@ def dollar_positions(value: str) -> list[int]:
     return positions
 
 
-def money_keys(root: Path) -> dict[str, list[int]]:
+def placeholder_count(value: str) -> int:
+    """How many argument slots a lang value has (an explicit `%<n>$s` counts once per distinct n)."""
+    sequential = 0
+    explicit: set[int] = set()
+    for match in PLACEHOLDER.finditer(value):
+        if match.group(0) == "%%":
+            continue
+        if match.group(2):
+            explicit.add(int(match.group(2)))
+        else:
+            sequential += 1
+    return sequential + len(explicit)
+
+
+def money_keys(root: Path) -> dict[str, tuple[list[int], int]]:
+    """Each lang key that shows money, with its dollar positions and its count of placeholders."""
     keys = {}
     for path in sorted((root / "src/lang/en_us").glob("*.json")):
         for key, value in json.loads(path.read_text(encoding="utf-8")).items():
             positions = dollar_positions(value)
             if positions:
-                keys[key] = positions
+                keys[key] = (positions, placeholder_count(value))
     return keys
 
 
@@ -137,24 +155,60 @@ def strip_comments(text: str) -> str:
     return "".join(out)
 
 
-def resolve_key(expression: str, constants: dict[str, str]) -> str | None:
-    literal = LITERAL.match(expression)
-    if literal:
-        return literal.group(1)
-    name = NAME.match(expression)
-    if name:
-        return constants.get(name.group(1))
-    plus = NAME_PLUS.match(expression)
-    if plus and plus.group(1) in constants:
-        return constants[plus.group(1)] + plus.group(2)
+def ternary(expression: str) -> tuple[str, str] | None:
+    """The two branches of a top-level `cond ? a : b`, or None."""
+    depth = 0
+    question = -1
+    index = 0
+    while index < len(expression):
+        char = expression[index]
+        if char in "\"'":
+            index = skip_quoted(expression, index)
+            continue
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif depth == 0 and char == "?" and question < 0:
+            question = index
+        elif depth == 0 and char == ":" and question >= 0:
+            return expression[question + 1:index].strip(), expression[index + 1:].strip()
+        index += 1
     return None
 
 
+def resolve_keys(expression: str, constants: dict[str, str]) -> list[str]:
+    """The keys a key expression can name; a constant name it uses that is defined twice resolves to `!<name>`."""
+    branches = ternary(expression)
+    if branches:
+        return resolve_keys(branches[0], constants) + resolve_keys(branches[1], constants)
+    literal = LITERAL.match(expression)
+    if literal:
+        return [literal.group(1)]
+    name = NAME.match(expression) or NAME_PLUS.match(expression)
+    if name and constants.get(name.group(1)) == DUPLICATE:
+        return ["!" + name.group(1)]
+    if name and name.group(1) in constants:
+        suffix = name.group(2) if name.re is NAME_PLUS else ""
+        return [constants[name.group(1)] + suffix]
+    return []
+
+
+DUPLICATE = "\0duplicate"
+
+
 def file_constants(code: str) -> dict[str, str]:
+    """The file's string constants by name; a name defined twice maps to DUPLICATE."""
     found: dict[str, list[str]] = {}
     for match in CONSTANT.finditer(code):
         found.setdefault(match.group(1), []).append(match.group(2))
-    return {name: values[0] for name, values in found.items() if len(values) == 1}
+    return {name: values[0] if len(values) == 1 else DUPLICATE for name, values in found.items()}
+
+
+def formatted(argument: str) -> bool:
+    """Whether an argument is one whole `Money.format(...)` call."""
+    open_paren = len(FORMATTER) - 1
+    return argument.startswith(FORMATTER) and balanced(argument, open_paren) == len(argument)
 
 
 def marked_regions(raw_lines: list[str], code: str) -> list[tuple[int, list[str], str]]:
@@ -214,18 +268,24 @@ def problems(root: Path) -> list[str]:
             for match in CALL.finditer(code):
                 open_paren = match.end() - 1
                 args = arguments(code[open_paren + 1:balanced(code, open_paren) - 1])
-                key = resolve_key(args[0], constants)
-                if key not in keys:
-                    continue
-                reached.add(key)
                 where = f"{relative}:{code.count(chr(10), 0, match.start()) + 1}"
-                for position in keys[key]:
-                    given = args[position + 1] if position + 1 < len(args) else None
-                    if given is None:
-                        found.append(f"{where}: {key} shows money in argument {position + 1}, which the call omits")
-                    elif not given.startswith(FORMATTER):
+                for key in resolve_keys(args[0], constants):
+                    if key.startswith("!"):
                         found.append(
-                            f"{where}: {key} shows `{given}` after a $; pass {FORMATTER}...) so it reads $2,000")
+                            f"{where}: the key constant {key[1:]} is defined twice in this file, so the gate cannot "
+                            "tell which key the call names; give one of them another name")
+                        continue
+                    if key not in keys:
+                        continue
+                    reached.add(key)
+                    for position in keys[key][0]:
+                        given = args[position + 1] if position + 1 < len(args) else None
+                        if given is None:
+                            found.append(
+                                f"{where}: {key} shows money in argument {position + 1}, which the call omits")
+                        elif not formatted(given):
+                            found.append(
+                                f"{where}: {key} shows `{given}` after a $; pass {FORMATTER}...) so it reads $2,000")
             for line, names, region in marked_regions(raw_lines, code):
                 where = f"{relative}:{line + 1}"
                 for name in names:
@@ -233,9 +293,14 @@ def problems(root: Path) -> list[str]:
                         found.append(f"{where}: `// money: {name}` names no lang key with $%s")
                         continue
                     reached.add(name)
-                    if region.count(FORMATTER) < len(keys[name]):
+                    positions, slots = keys[name]
+                    if slots > len(positions):
                         found.append(
-                            f"{where}: {name} shows {len(keys[name])} money figure(s) but the marked expression has "
+                            f"{where}: {name} has a placeholder that is not money, so a marker cannot check which "
+                            "slot the figure fills; pass it through a call with a literal or constant key")
+                    elif region.count(FORMATTER) < len(positions):
+                        found.append(
+                            f"{where}: {name} shows {len(positions)} money figure(s) but the marked expression has "
                             f"{region.count(FORMATTER)} {FORMATTER}...)")
     for key in sorted(set(keys) - reached):
         found.append(
@@ -256,6 +321,8 @@ class PositionsTest(unittest.TestCase):
         self.assertEqual([1], dollar_positions("%1$s paid $%2$s"))
         self.assertEqual([], dollar_positions("100%% of %s"))
         self.assertEqual([0], dollar_positions("$%s%s"))
+        self.assertEqual(2, placeholder_count("%1$s paid $%2$s, %1$s"))
+        self.assertEqual(3, placeholder_count("$%s and %s for $%s"))
 
 
 class FixtureTest(unittest.TestCase):
@@ -328,6 +395,49 @@ class FixtureTest(unittest.TestCase):
                   '  t(Component.translatable(k, c)); // money: a.plain\n}')
         self.assertEqual(["src/main/java/A.java:5: `// money: a.plain` names no lang key with $%s"],
                          problems(self.root))
+
+    def test_a_formatted_figure_in_the_wrong_slot_fails(self):
+        self.java('void f() {\n  t(Component.translatable("a.sold", Money.format(total), n));\n'
+                  '  t(Component.translatable("a.unit.dollars", Money.format(x)));\n}')
+        self.assertEqual(
+            ["src/main/java/A.java:3: a.sold shows `n` after a $; pass Money.format(...) so it reads $2,000"],
+            problems(self.root))
+
+    def test_a_formatted_figure_with_more_appended_fails(self):
+        self.java('void f() {\n  t(Component.translatable("a.sold", n, Money.format(a) + raw));\n'
+                  '  t(Component.translatable("a.unit.dollars", Money.format(x).trim()));\n}')
+        self.assertEqual(
+            ["src/main/java/A.java:3: a.sold shows `Money.format(a) + raw` after a $; pass Money.format(...) so it "
+             "reads $2,000",
+             "src/main/java/A.java:4: a.unit.dollars shows `Money.format(x).trim()` after a $; pass Money.format(...) "
+             "so it reads $2,000"],
+            problems(self.root))
+
+    def test_each_branch_of_a_ternary_key_is_checked(self):
+        self.java('void f() {\n  t(Component.translatable(\n    d ? "a.sold" : "a.unit.dollars", n, total));\n}')
+        self.assertEqual(
+            ["src/main/java/A.java:3: a.sold shows `total` after a $; pass Money.format(...) so it reads $2,000",
+             "src/main/java/A.java:3: a.unit.dollars shows `n` after a $; pass Money.format(...) so it reads $2,000"],
+            problems(self.root))
+
+    def test_a_key_constant_defined_twice_is_named(self):
+        self.java('static final String KEY = "a.sold";\nclass B { static final String KEY = "a.plain"; }\n'
+                  'void f() {\n  t(Component.translatable(KEY, n, Money.format(t)));\n'
+                  '  t(Component.translatable("a.unit.dollars", Money.format(x)));\n}')
+        self.assertEqual(
+            ["src/main/java/A.java:5: the key constant KEY is defined twice in this file, so the gate cannot tell "
+             "which key the call names; give one of them another name",
+             "a.sold: shows money but no call the gate can read passes it; use a literal or constant key, or mark "
+             "the call `// money: <key>`"],
+            problems(self.root))
+
+    def test_a_marker_is_refused_for_a_key_with_a_slot_that_is_not_money(self):
+        self.java('void f() {\n  t(Component.translatable("a.unit.dollars", Money.format(x)));\n'
+                  '  // money: a.sold\n  t(Component.translatable(key, Money.format(total), n));\n}')
+        self.assertEqual(
+            ["src/main/java/A.java:5: a.sold has a placeholder that is not money, so a marker cannot check which slot "
+             "the figure fills; pass it through a call with a literal or constant key"],
+            problems(self.root))
 
     def test_a_key_in_a_comment_or_a_plain_key_is_not_read(self):
         self.java('void f() {\n  // Component.translatable("a.sold", n, total)\n'

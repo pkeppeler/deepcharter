@@ -34,7 +34,7 @@ MARKER = re.compile(
     r"[a-z][\w]*-ok\b"
     r"|\b(?:seats-pod|input-literal|tick-wait|sync-load|world-clock|world-data|room-carver|hud-toggle|entity-query"
     r"|test-seam|const-param|enum-default|fixed-pos|level-height)\b"
-    r"|\bmoney:"
+    r"|//\s*money:"
     r"|fall(?:s|ing)?[ -]?through|@deprecated|nopmd|nosonar|noinspection|spotless:|@formatter|checkstyle|language=",
     re.IGNORECASE,
 )

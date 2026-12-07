@@ -78,8 +78,7 @@ public final class SpecSheets {
         }
         for (OreType ore : OreType.values()) {
             if (ore.itemId().equals(id) || ore.blockId().equals(id)) {
-                // money: deepcharter.spec.unit.dollars
-                ratings.add(rating("worth", "dollars", Money.format(OutpostRates.colonyOrePrice(ore))));
+                ratings.add(dollars("worth", OutpostRates.colonyOrePrice(ore)));
             }
         }
         if (id.getPath().equals("reserve_tank")) {
@@ -137,8 +136,7 @@ public final class SpecSheets {
 
     private static void consumable(Consumable consumable, List<SpecSheet.Rating> ratings) {
         RepairTuning tuning = RepairTuning.DEFAULT;
-        // money: deepcharter.spec.unit.dollars
-        ratings.add(rating("price", "dollars", Money.format(consumable.price())));
+        ratings.add(dollars("price", consumable.price()));
         switch (consumable) {
             case RESERVE_FUEL_TANK -> ratings.add(rating("adds", "litres", number(tuning.reserveLitres())));
             case HULL_NANOBOTS -> ratings.add(rating("repairs", "hull", number(tuning.nanobotHp())));
@@ -176,6 +174,13 @@ public final class SpecSheets {
                     Component.translatable(KEY + "rating.cuts_layer", layer),
                     Component.translatable(KEY + "unit.seconds_a_block", number(drill.ticksIn(layer) / 20f))));
         }
+    }
+
+    /** A rating in dollars, its unit key named whole so the money gate reads its figure. */
+    private static SpecSheet.Rating dollars(String label, long amount) {
+        return new SpecSheet.Rating(
+                Component.translatable(KEY + "rating." + label),
+                Component.translatable(KEY + "unit.dollars", Money.format(amount)));
     }
 
     private static SpecSheet.Rating rating(String label, String value, Object... args) {

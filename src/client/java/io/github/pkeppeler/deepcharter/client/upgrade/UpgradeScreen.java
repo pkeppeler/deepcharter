@@ -299,14 +299,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             case FOR_SALE -> {
                 if (held > 0) {
                     long credit = UpgradeTuning.DEFAULT.tradeInCredit(offer.track(), held);
-                    for (String note : List.of(
-                            "screen.deepcharter.upgrade.trade_in", "screen.deepcharter.upgrade.trade_in_short")) {
-                        // money: screen.deepcharter.upgrade.trade_in screen.deepcharter.upgrade.trade_in_short
+                    for (Component note : List.of(
+                            Component.translatable("screen.deepcharter.upgrade.trade_in", held, Money.format(credit)),
+                            Component.translatable(
+                                    "screen.deepcharter.upgrade.trade_in_short", held, Money.format(credit)))) {
                         wordings.add(Component.translatable(
-                                "screen.deepcharter.upgrade.buy",
-                                tier,
-                                Money.format(price),
-                                Component.translatable(note, held, Money.format(credit))));
+                                "screen.deepcharter.upgrade.buy", tier, Money.format(price), note));
                     }
                     tips.add(Component.translatable(
                             "screen.deepcharter.upgrade.trade_in.tip",
@@ -354,8 +352,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         for (Component wording : wordings) {
             withAmount.add(wording.copy().append(Component.translatable(extra, amount)));
         }
-        // A row for sale drops BUY before it drops the figure: a four-digit price with its separator (#1717) leaves a
-        // tug's tank row too narrow for "BUY TIER 3  $1,125  HOLDS 15.4 L" on the 320-wide GUI.
+        // A row for sale shortens TIER to T before it drops the figure: a four-digit price with its separator (#1717)
+        // leaves a tug's tank row too narrow for "BUY TIER 3  $1,125  HOLDS 15.4 L" on the 320-wide GUI.
         if (shown.state() == TrackOffer.Row.State.FOR_SALE) {
             withAmount.add(Component.translatable("screen.deepcharter.upgrade.buy_short", tier, Money.format(price))
                     .append(Component.translatable(extra, amount)));

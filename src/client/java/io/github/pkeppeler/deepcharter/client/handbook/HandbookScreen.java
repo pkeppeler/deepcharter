@@ -290,8 +290,7 @@ public final class HandbookScreen extends Screen {
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
-            // money: deepcharter.handbook.chapter.deepcharter.fuel_is_life.text.4
-            return Component.translatable(key, Money.format(HangarTuning.DEFAULT.tugPrice()));
+            return Component.translatable(TUG_PAGE, Money.format(HangarTuning.DEFAULT.tugPrice()));
         }
         if (key.equals(LAVA_PAGE)) {
             return Component.translatable(key, Component.keybind("key.deepcharter.line_slab"));

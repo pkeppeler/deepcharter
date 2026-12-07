@@ -210,6 +210,12 @@ public final class HangarTerminal {
         return Optional.of(Component.translatable("deepcharter.hangar.refusal." + reason, args));
     }
 
+    /** The refusal of an account short of {@code dollars}, the key named whole so the money gate reads its figure. */
+    private static Optional<Component> refuseFunds(long dollars) {
+        return Optional.of(
+                Component.translatable("deepcharter.hangar.refusal.insufficient_funds", Money.format(dollars)));
+    }
+
     /**
      * Assembles a Mole from the four {@link HangarParts} in the presser's pack, with no fee. It stands in a free place
      * in the bay, registered to the presser's charter, and holds a place until it is scrapped or written off
@@ -334,8 +340,7 @@ public final class HangarTerminal {
         }
         long price = HangarTuning.DEFAULT.tugPrice();
         if (charter.account() < price) {
-            // money: deepcharter.hangar.refusal.insufficient_funds
-            return refuse("insufficient_funds", Money.format(price));
+            return refuseFunds(price);
         }
         ServerLevel level = server.overworld();
         Optional<Vec3> slot = Hangar.freeSlot(level, anchor.get(), Chassis.TUG);
@@ -407,8 +412,7 @@ public final class HangarTerminal {
         }
         long price = offer == HangarView.PaintOffer.FREE ? 0 : HangarTuning.DEFAULT.repaintPrice();
         if (charter.account() < price) {
-            // money: deepcharter.hangar.refusal.insufficient_funds
-            return refuse("insufficient_funds", Money.format(price));
+            return refuseFunds(price);
         }
         if (price > 0) {
             Optional<CharterRefusal> refusal = Charters.spend(context.server(), charter.id(), price);
@@ -596,8 +600,7 @@ public final class HangarTerminal {
         }
         long cost = HangarTuning.DEFAULT.writeOffCost();
         if (charter.account() < cost) {
-            // money: deepcharter.hangar.refusal.insufficient_funds
-            return refuse("insufficient_funds", Money.format(cost));
+            return refuseFunds(cost);
         }
         // Press once to arm, with the terms in full; press again within the window to file.
         long now = server.overworld().getGameTime();
@@ -794,16 +797,14 @@ public final class HangarTerminal {
                 && count(player.getInventory(), OreRegistry.item(catalyst.get().ore()))
                         < catalyst.get().count();
         if (moneyShort && catalystShort) {
-            // money: deepcharter.hangar.refusal.missing_money_and_catalyst
-            return refuse(
-                    "missing_money_and_catalyst",
+            return Optional.of(Component.translatable(
+                    "deepcharter.hangar.refusal.missing_money_and_catalyst",
                     Money.format(cost.money()),
                     catalyst.get().count(),
-                    oreName(catalyst.get()));
+                    oreName(catalyst.get())));
         }
         if (moneyShort) {
-            // money: deepcharter.hangar.refusal.insufficient_funds
-            return refuse("insufficient_funds", Money.format(cost.money()));
+            return refuseFunds(cost.money());
         }
         if (catalystShort) {
             return refuse("missing_catalyst", catalyst.get().count(), oreName(catalyst.get()));

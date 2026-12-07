@@ -100,7 +100,7 @@
   "screen.deepcharter.upgrade.about.spoil_hopper": "KEEPS DRILLED STONE FOR SLAG BRICKS",
   "screen.deepcharter.upgrade.about.strongbox": "FOUR LOCKED SLOTS: NO TALLY TAKES FROM THEM, AND A WRECK SENDS THEM HOME",
   "screen.deepcharter.upgrade.buy": "BUY TIER %s  $%s%s",
-  "screen.deepcharter.upgrade.buy_short": "TIER %s  $%s",
+  "screen.deepcharter.upgrade.buy_short": "BUY T%s  $%s",
   "screen.deepcharter.upgrade.capped": "  (WORKS AS TIER %s)",
   "screen.deepcharter.upgrade.fitted": "FITTED  TIER %s",
   "screen.deepcharter.upgrade.fitted.none": "FITTED  NOTHING",

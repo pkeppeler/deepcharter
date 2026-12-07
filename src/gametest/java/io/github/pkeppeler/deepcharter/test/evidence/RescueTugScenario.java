@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -160,6 +161,43 @@ public class RescueTugScenario extends EvidenceScenario {
                     client -> upgradeScreen.typewriter().done());
             hold(context);
             screenshot(context, "a-tug-at-the-upgrade-terminal-at-320");
+            // #1717: with a tier 2 tank, the tier 3 row's price takes a separator, and at 320 the row reads
+            // "BUY T3  $1,125  HOLDS 15.4 L".
+            TerminalView tierTwo = new TerminalView(
+                    console,
+                    TerminalTypes.UPGRADE_TERMINAL.id(),
+                    Optional.<TerminalFeature>of(TugUpgradeClientTest.tugView(2)),
+                    List.of(),
+                    PodChoice.NONE);
+            context.setScreen(() -> new UpgradeScreen(tierTwo));
+            UpgradeScreen tierTwoScreen =
+                    context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+            context.runOnClient(client -> tierTwoScreen.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
+            ClientWait.until(
+                    context,
+                    "the tier 2 tank's upgrade screen typed at 320",
+                    client -> tierTwoScreen.typewriter().done());
+            hold(context);
+            screenshot(context, "a-tug-with-a-tier-2-tank-at-320");
+            // The same row once the account can pay for it.
+            long unaffordable = singleplayer.getServer().computeOnServer(RescueTugScenario::balance);
+            singleplayer.getServer().runOnServer(RescueTugScenario::topUp);
+            ClientWait.until(
+                    context,
+                    "the topped-up account on the client",
+                    client -> ClientCharter.view()
+                            .map(charter -> charter.balance() > unaffordable)
+                            .orElse(false));
+            context.setScreen(() -> new UpgradeScreen(tierTwo));
+            UpgradeScreen affordable =
+                    context.computeOnClient(client -> ClientSession.screen(client, UpgradeScreen.class));
+            context.runOnClient(client -> affordable.resize(SMALLEST_WIDTH, SMALLEST_HEIGHT));
+            ClientWait.until(
+                    context,
+                    "the affordable tier 3 row typed at 320",
+                    client -> affordable.typewriter().done());
+            hold(context);
+            screenshot(context, "a-tug-with-a-tier-2-tank-at-320-affordable");
             context.setScreen(() -> null);
             UUID tugId = singleplayer
                     .getServer()
@@ -472,6 +510,20 @@ public class RescueTugScenario extends EvidenceScenario {
 
     private static PodEntity pod(MinecraftServer server, UUID id) {
         return (PodEntity) Objects.requireNonNull(server.overworld().getEntity(id), () -> "no pod " + id);
+    }
+
+    /** Enough more for the tier 3 tank of a tug with a tier 2 one. */
+    private static void topUp(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        if (Charters.deposit(
+                        server,
+                        Charters.charterOfOrThrow(server, player.getUUID())
+                                .orElseThrow()
+                                .id(),
+                        ACCOUNT)
+                .isPresent()) {
+            throw new AssertionError("the top-up should succeed");
+        }
     }
 
     private static long balance(MinecraftServer server) {

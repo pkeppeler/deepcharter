@@ -106,7 +106,7 @@ public class TugUpgradeClientTest implements FabricClientGameTest {
                     .getString()
                     .replace("$", "")
                     .strip();
-            // A row too narrow for BUY with its figure drops the BUY (#1717).
+            // A row too narrow for its figure shortens TIER to T (#1717): "BUY T3  $1,125  HOLDS 15.4 L".
             String buyShort = Component.translatable("screen.deepcharter.upgrade.buy_short", tier, "")
                     .getString()
                     .replace("$", "")
