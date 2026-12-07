@@ -27,7 +27,8 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  * through air and crates face to face, holds a cave crate, fits in the largest box {@link CrateCaveFeature.Cave} can
  * carve, and keeps {@link CrateCaveFeature#EDGE} blocks from its chunk's sides, as a cave's air does. A cavern, a
  * shaft, a wreck's chamber or a pilot's bore fails that and is left alone; so is a crate cave a pilot has opened onto a
- * bore. Every rule is a guard against filling a hollow that is not a cave; the search never reads past the chunk.
+ * bore taller or wider than a cave. Every rule is a guard against filling a hollow that is not a cave; the search
+ * never reads past the chunk.
  */
 public final class CrateCaveClearance {
     private CrateCaveClearance() {}

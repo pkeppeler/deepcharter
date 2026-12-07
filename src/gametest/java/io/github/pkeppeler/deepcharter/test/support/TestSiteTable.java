@@ -93,6 +93,9 @@ final class TestSiteTable {
         claim("CompanyRockLookTest", 1, 7520, 7567, 7520, 7567);
         claim("CompanyRockLookTest", 2, 7520, 7567, 7520, 7567);
 
+        claim("CrateCaveSealTest", 2, 62656, 62671, 62656, 62671);
+        claim("CrateCaveSealTest", 2, 62720, 62783, 62720, 62783);
+
         claim("DeepestPointTest", 1, 9095, 9104, 9095, 9104);
 
         claim("DimensionCrossingTest", 0, 30999, 31001, 30999, 31001);
@@ -330,10 +333,11 @@ final class TestSiteTable {
         row("ChassisChecks", 1, 8992, 9008, 48, 11, 8992, 9008);
         claim("ChassisChecks", 1, 8992, 9488, 8992, 9008);
 
-        // Each test reads and opens one worldgen chunk of layer 2, at x = z.
+        // Each test reads and opens one worldgen chunk of layer 1 or 2, at x = z.
         claim("OpenedLavaFlowsTest", 2, 62464, 62479, 62464, 62479);
         claim("OpenedLavaFlowsTest", 2, 62528, 62543, 62528, 62543);
         claim("OpenedLavaFlowsTest", 2, 62592, 62607, 62592, 62607);
+        claim("OpenedLavaFlowsTest", 1, 62656, 62671, 62656, 62671);
 
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
@@ -711,6 +715,9 @@ final class TestSiteTable {
         exempt("FlueScrapeTest", structure);
         exempt("GiantFungusTest", structure);
         exempt("PhonographTest", structure);
+        exempt(
+                "PodCollisionTest",
+                structure + "; it also holds the chunks its drop lanes reach, up to 18 blocks past the structure");
         exempt("PodSyncTest", structure);
         exempt("StalkCollapseTest", structure);
         String ownDimension =
