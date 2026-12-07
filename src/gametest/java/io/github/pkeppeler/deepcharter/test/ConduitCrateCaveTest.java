@@ -150,16 +150,17 @@ public class ConduitCrateCaveTest {
      *   <li>the largest cave the feature carves, on the casing's axis, is filled in the ring and keeps its cells
      *       beyond;
      *   <li>a small cave beside the casing is filled in the ring and keeps its cells and its crate beyond;
-     *   <li>left alone: a hollow with no crate; a tunnel with a crate that reaches its chunk's side; one wider than the
-     *       largest cave; a bore taller than it, with a crate at its foot and its top; a cave a pilot opened onto a
-     *       shaft.
+     *   <li>left alone: a hollow with no crate; a tunnel with a crate that reaches its chunk's side; one that stops
+     *       inside the {@link CrateCaveFeature#EDGE} blocks a cave keeps from that side; one wider than the largest
+     *       cave; a bore taller than it, with a crate at its foot and its top; a cave a pilot opened onto a shaft.
      * </ul>
      *
      * <p>Mutations run, each failing it: the crate rule off (the hollow with no crate is filled); the chunk-side rule
-     * off (the tunnel to the side); the width rule off (the wide tunnel); the height rule off (the bore and the opened
-     * cave); a search that meets a cell an earlier search judged skips it instead of stopping (the bore's top, which
-     * its first search did not reach, is filled); the whole cave filled, not its part in the ring (the beside cave's
-     * crate); the ring one block narrower (both caves keep a ring cell).
+     * off (the tunnel to the side); the chunk-side rule on the outermost cell only (the tunnel that stops short of the
+     * side); the width rule off (the wide tunnel); the height rule off (the bore and the opened cave); a search that
+     * meets a cell an earlier search judged skips it instead of stopping (the bore's top, which its first search did
+     * not reach, is filled); the whole cave filled, not its part in the ring (the beside cave's crate); the ring one
+     * block narrower (both caves keep a ring cell).
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void theClearanceFillsOnlyCrateCavesInTheRing(GameTestHelper helper) {
@@ -197,6 +198,13 @@ public class ConduitCrateCaveTest {
             air(level, new BlockPos(x, sideRow, MIDDLE));
         }
         crate(level, new BlockPos(SITE + 3, sideRow, MIDDLE));
+        // Near the side: the same tunnel beside it, stopping where a cave's air may not reach, its last cell
+        // EDGE - 1 blocks from the chunk's west side, so a rule that checks only the outermost cell would fill it.
+        int nearSideZ = MIDDLE + 2;
+        for (int x = SITE + CrateCaveFeature.EDGE - 1; x <= edge; x++) {
+            air(level, new BlockPos(x, sideRow, nearSideZ));
+        }
+        crate(level, new BlockPos(SITE + CrateCaveFeature.EDGE, sideRow, nearSideZ));
         // Too wide: a tunnel along the ring's outer row, one cell longer than the widest cave, off the chunk's sides.
         int wideRow = SITE_ROW + 28;
         for (int z = SITE + 3; z <= SITE + 3 + 2 * (CrateCaveFeature.MAX_HALF_WIDTH + 1) + 1; z++) {

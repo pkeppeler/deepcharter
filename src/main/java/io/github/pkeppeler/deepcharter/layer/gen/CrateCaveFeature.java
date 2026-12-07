@@ -51,7 +51,7 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
      * cave then reads the same cells, so the world does not hang on the order chunks generate in. A 9-wide cave still
      * fits.
      */
-    static final int EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
+    public static final int EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
 
     /** The random blocks a cave's half width gains along x and z, each drawn apart: 0 up to this. */
     private static final int WIDTH_JITTER = 1;
