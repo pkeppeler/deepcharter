@@ -18,6 +18,8 @@ import java.util.List;
  * @param maxFuelItemsPerVisit most fuel items one visit takes
  * @param maxOrePerVisit       most ore items one Recovery visit takes
  * @param maxBlocksPerVisit    most blocks one Sleeper's visit breaks
+ * @param noiseCap             the most heard loudness that draws the Sleeper's: a layer's Sleeper's rate is per unit of
+ *                             noise, up to this many
  * @param layers               the visit rates of each built layer, layer 1 first
  */
 public record SettlingTuning(
@@ -33,13 +35,15 @@ public record SettlingTuning(
         int maxFuelItemsPerVisit,
         int maxOrePerVisit,
         int maxBlocksPerVisit,
+        int noiseCap,
         List<LayerRates> layers) {
     /** Game ticks in a day: a rate "per day" is per this many ticks of game time, whatever the day clock says. */
     public static final int TICKS_PER_DAY = 24000;
 
     /**
      * How often each family of visit comes to an outpost of one layer, per day of game time. The Retained come to a dark outpost with stored
-     * fuel, the Sleeper's to a noisy one with blocks it may break, the Recovery to one that stores ore.
+     * fuel, the Sleeper's to a noisy one with blocks it may break, the Recovery to one that stores ore. The Sleeper's rate is per unit of
+     * heard noise ({@link #noiseCap}): an outpost heard at loudness 2 draws twice the rate.
      */
     public record LayerRates(double retainedPerDay, double sleepersPerDay, double recoveryPerDay) {
         /** A layer nobody has set a rate for: nothing comes. */
@@ -53,8 +57,9 @@ public record SettlingTuning(
     }
 
     /**
-     * Layers 1 and 2 have a Retained rate only: the Sleeper's and the Recovery come with the creatures of #1005 and #1006, so their rates stay 0
-     * until those set them.
+     * Layers 1 and 2 have a Retained rate only. Layer 3, the Hollows, has the Sleeper's only (#1005): CREATURES lists no
+     * Retained there, and 3 a day per unit of noise ruins a heard hall of colony planks in a few weeks
+     * ({@code SleeperSettlingPacingTest}). The Recovery come with #1006, so their rate stays 0 until it sets it.
      */
     public static final SettlingTuning DEFAULT = new SettlingTuning(
             1200,
@@ -69,7 +74,8 @@ public record SettlingTuning(
             16,
             4,
             3,
-            List.of(new LayerRates(2.0, 0, 0), new LayerRates(6.0, 0, 0)));
+            4,
+            List.of(new LayerRates(2.0, 0, 0), new LayerRates(6.0, 0, 0), new LayerRates(0, 3.0, 0)));
 
     public SettlingTuning {
         if (windowTicks < 1 || sweepIntervalTicks < 1 || nearBlocks < 1) {
@@ -87,6 +93,9 @@ public record SettlingTuning(
         }
         if (maxFuelItemsPerVisit < 1 || maxOrePerVisit < 1 || maxBlocksPerVisit < 1) {
             throw new IllegalArgumentException("a visit takes at least one of each thing it takes: " + this);
+        }
+        if (noiseCap < 1) {
+            throw new IllegalArgumentException("the noise cap is at least 1: " + this);
         }
         layers = List.copyOf(layers);
     }

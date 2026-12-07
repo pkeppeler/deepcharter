@@ -7,7 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload.Kind;
@@ -129,7 +129,7 @@ public class OutpostSettlingTest {
     public void rollingManyWindowsEqualsRollingThemInPiecesAndNothingToLoseRollsNothing(GameTestHelper helper) {
         SettlingTuning tuning = SettlingTuning.DEFAULT;
         long seed = VisitRoll.outpostSeed(1234L, new CharterId(new java.util.UUID(1, 2)), 1);
-        Survey everything = new Survey(true, 3, 100, 10, 5);
+        Survey everything = new Survey(true, 1, 100, 10, 5);
         LayerRates rates = new LayerRates(6.0, 3.0, 2.0);
         Pending whole = VisitRoll.roll(seed, 10, 910, everything, rates, tuning);
         Pending pieces = VisitRoll.roll(seed, 10, 77, everything, rates, tuning)
@@ -184,13 +184,50 @@ public class OutpostSettlingTest {
     }
 
     @GameTest
+    public void theSleepersComeAtTheirRateForEachUnitOfNoiseUpToTheCap(GameTestHelper helper) {
+        SettlingTuning tuning = SettlingTuning.DEFAULT;
+        long seed = VisitRoll.outpostSeed(99L, new CharterId(new java.util.UUID(3, 4)), 3);
+        LayerRates rates = new LayerRates(0, 1.0, 0);
+        int windows = 4000;
+        int[] sleepers = new int[tuning.noiseCap() + 3];
+        for (int noise = 0; noise < sleepers.length; noise++) {
+            sleepers[noise] = VisitRoll.roll(seed, 0, windows, new Survey(false, noise, 0, 0, 7), rates, tuning)
+                    .sleepers();
+        }
+        expect(helper, sleepers[0] == 0, "a silent outpost draws no Sleeper's visits, got %s", sleepers[0]);
+        // 1 a day over 1200-tick windows is 0.05 a window per unit of noise: 200 visits expected per unit over 4000.
+        for (int noise = 1; noise <= tuning.noiseCap(); noise++) {
+            double expected = windows * tuning.chancePerWindow(rates.sleepersPerDay() * noise);
+            expect(
+                    helper,
+                    Math.abs(sleepers[noise] - expected) < 4 * Math.sqrt(expected),
+                    "noise %s should draw about %s visits over %s windows, drew %s",
+                    noise,
+                    expected,
+                    windows,
+                    sleepers[noise]);
+        }
+        for (int noise = tuning.noiseCap() + 1; noise < sleepers.length; noise++) {
+            expect(
+                    helper,
+                    sleepers[noise] == sleepers[tuning.noiseCap()],
+                    "noise %s is past the cap %s and should draw what the cap draws, %s, drew %s",
+                    noise,
+                    tuning.noiseCap(),
+                    sleepers[tuning.noiseCap()],
+                    sleepers[noise]);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
     public void theTuningIsValidatedAndEveryBuiltLayerHasRates(GameTestHelper helper) {
         SettlingTuning tuning = SettlingTuning.DEFAULT;
         expect(helper, tuning.chancePerWindow(2.0) == 0.1, "2 visits a day over 1200-tick windows is 0.1 a window");
         expect(helper, tuning.chancePerWindow(1000) == 1.0, "the chance never passes 1");
         expect(helper, tuning.ratesOf(99).equals(LayerRates.NONE), "a layer with no entry has no visits");
         expect(helper, tuning.ratesOf(0).equals(LayerRates.NONE), "the surface has no visits");
-        int built = LayerChain.count(helper.getLevel().registryAccess());
+        int built = CampaignBands.lastLayer();
         expect(
                 helper,
                 tuning.layers().size() == built,

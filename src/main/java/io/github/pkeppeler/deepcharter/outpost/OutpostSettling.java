@@ -15,9 +15,9 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Report;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Survey;
 import io.github.pkeppeler.deepcharter.outpost.VisitBreaks.Broken;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
-import io.github.pkeppeler.deepcharter.terminal.TerminalBlockEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -201,26 +201,37 @@ public final class OutpostSettling {
 
     /**
      * What the outpost has to lose, read from its loaded zone: what a creature can reach (ADR 0135), so storage a
-     * closed shell keeps out of reach is not counted. The flood that finds it is skipped while it cannot matter: the
-     * layer's Sleeper's rate is 0 and no container holds fuel or ore. A skipped survey's zeros mean "not surveyed", not
-     * "nothing exposed": with nothing stored and no Sleeper's visits, no family has anything to roll for.
+     * closed shell keeps out of reach is not counted, and the loudness of what a creature outside hears (ADR 0179), the
+     * Sleeper's draw. The flood that finds them is skipped while it cannot matter: the layer's Sleeper's rate is 0 and
+     * no container holds fuel or ore. A skipped survey's zeros mean "not surveyed", not "nothing exposed": with nothing
+     * stored and no Sleeper's visits, no family has anything to roll for.
      */
     private static Survey survey(
             ServerLevel level, Outpost outpost, BoundingBox zone, SettlingTuning tuning, Supplier<Shell> shells) {
         boolean dark = isDark(level, outpost);
-        int terminals = terminals(level, zone);
         boolean stored =
                 StorageTakes.count(level, zone, stack -> isFuel(stack) || isOre(stack), OutpostSettling::anywhere) > 0;
         if (!stored && tuning.ratesOf(outpost.layer()).sleepersPerDay() == 0) {
-            return new Survey(dark, terminals, 0, 0, 0);
+            return new Survey(dark, 0, 0, 0, 0);
         }
         Shell shell = shells.get();
         return new Survey(
                 dark,
-                terminals,
+                noise(level, outpost, shell),
                 StorageTakes.count(level, zone, OutpostSettling::isFuel, shell::reaches),
                 StorageTakes.count(level, zone, OutpostSettling::isOre, shell::reaches),
                 shell.candidates().size());
+    }
+
+    /**
+     * How loud {@code outpost} is to a creature outside its {@code shell}: the summed loudness of every source heard
+     * ({@link OutpostNoise#heard}), so 0 where nothing is heard or nothing listens.
+     */
+    private static int noise(ServerLevel level, Outpost outpost, Shell shell) {
+        ShellTuning tuning = ShellTuning.DEFAULT;
+        return OutpostNoise.heard(level, outpost, shell, tuning).stream()
+                .mapToInt(source -> source.kind().loudness(tuning))
+                .sum();
     }
 
     /**
@@ -279,13 +290,6 @@ public final class OutpostSettling {
 
     private static boolean isOre(ItemStack stack) {
         return !stack.isEmpty() && OreRegistry.typeOf(stack).isPresent();
-    }
-
-    /** The terminals in the zone, a placeholder for how loud the outpost is until the Sleeper's draws are built (#1005). */
-    private static int terminals(ServerLevel level, BoundingBox zone) {
-        return (int) blockEntities(level, zone).stream()
-                .filter(entity -> entity instanceof TerminalBlockEntity)
-                .count();
     }
 
     /** The block entities inside {@code zone} whose chunk is loaded. */
@@ -351,15 +355,22 @@ public final class OutpostSettling {
                         level,
                         new BlockPos(box.minX(), box.minY(), box.minZ()),
                         new BlockPos(box.maxX(), box.maxY(), box.maxZ())));
-        Report done = new Report(
-                pending.total(),
-                taken,
-                broken.lost(),
-                broken.heaps(),
-                pending.retained() > 0 ? Set.of(VisitCause.DARK) : Set.of());
+        Report done = new Report(pending.total(), taken, broken.lost(), broken.heaps(), causes(pending));
         return ledger.withPending(Pending.NONE)
                 .withUnread(ledger.unread().plus(done))
                 .withSurvey(survey(level, outpost, zone, tuning, () -> shell(level, outpost, zone)));
+    }
+
+    /** Why {@code pending}'s visits came: the Retained for the dark, the Sleeper's for the noise. */
+    private static Set<VisitCause> causes(Pending pending) {
+        Set<VisitCause> causes = EnumSet.noneOf(VisitCause.class);
+        if (pending.retained() > 0) {
+            causes.add(VisitCause.DARK);
+        }
+        if (pending.sleepers() > 0) {
+            causes.add(VisitCause.NOISE);
+        }
+        return causes;
     }
 
     /** Adds {@code took} to {@code into}, by item id, and returns how many items it holds. */
