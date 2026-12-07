@@ -7,7 +7,7 @@ import io.github.pkeppeler.deepcharter.client.market.AccountHud;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
@@ -108,7 +108,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             // #1685: layer 3's Mendelevium heads the list; Cicatrium leads the ores of layers 1 and 2.
             require(prices.getFirst().startsWith("MENDELEVIUM "), "Mendelevium heads the price list, got " + prices);
             // The column writes a price as the ore's tooltip does, thousands separator and all.
-            String cicatrium = "CICATRIUM  $" + OrePriceTooltip.dollars(OreType.CICATRIUM.value());
+            String cicatrium = "CICATRIUM  $" + Money.format(OreType.CICATRIUM.value());
             require(prices.contains(cicatrium), "a price line reads '" + cicatrium + "', got " + prices);
 
             long cargo = (long) OreType.GOLDIUM.value() + OreType.PLATINIUM.value();
@@ -116,14 +116,14 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the hud showing the loaded cargo",
-                    client -> hud(client).endsWith("$" + cargo),
+                    client -> hud(client).endsWith("$" + Money.format(cargo)),
                     client -> "hud '" + hud(client) + "'");
             require(
                     context.computeOnClient(client -> client.gui.screen() == screen),
                     "a sale updates the screen in place");
             require(
                     context.computeOnClient(client -> OreProcessorScreen.accountLine())
-                            .equals("ACCOUNT $" + cargo),
+                            .equals("ACCOUNT $" + Money.format(cargo)),
                     "the screen shows the new balance, got '"
                             + context.computeOnClient(client -> OreProcessorScreen.accountLine()) + "'");
 
@@ -132,10 +132,10 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the hud showing the carried ore added",
-                    client -> hud(client).endsWith("$" + (cargo + carried)),
+                    client -> hud(client).endsWith("$" + Money.format(cargo + carried)),
                     client -> "hud '" + hud(client) + "'");
             require(
-                    hud(context).equals(CHARTER + "  $" + (cargo + carried)),
+                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
                     "the HUD shows the total, got '" + hud(context) + "'");
             int ore = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -161,7 +161,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     () -> "rack "
                             + singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server))));
             require(
-                    hud(context).equals(CHARTER + "  $" + (cargo + carried)),
+                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
                     "fusing is free, the HUD shows '" + hud(context) + "'");
             PodLining.State fused = singleplayer.getServer().computeOnServer(server -> PodLining.of(parkedPod(server)));
             require(fused.bricks() == 2 && fused.spoil() == 0, "four spoil make two bricks in the rack, got " + fused);
@@ -192,7 +192,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                             == 2,
                     () -> "no crates in the pack");
             require(
-                    hud(context).equals(CHARTER + "  $" + (cargo + carried)),
+                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
                     "pressing is free, the HUD shows '" + hud(context) + "'");
             int spoilLeft = singleplayer
                     .getServer()
@@ -247,7 +247,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     client -> screen.cargo().isEmpty(),
                     client -> "cargo " + screen.cargo());
             require(
-                    hud(context).equals(CHARTER + "  $" + (cargo + carried)),
+                    hud(context).equals(CHARTER + "  $" + Money.format(cargo + carried)),
                     "withdrawing is free, the HUD shows '" + hud(context) + "'");
             context.clickScreenButton("BACK");
             ClientWait.until(
@@ -638,8 +638,7 @@ public class OreProcessorClientTest implements FabricClientGameTest {
     }
 
     private static String hud(Minecraft client) {
-        // The amounts, not their grouping (AccountHud pins "$12,345"), are what this test checks.
-        return AccountHud.text().map(text -> text.getString().replace(",", "")).orElse("");
+        return AccountHud.text().map(Component::getString).orElse("");
     }
 
     /**

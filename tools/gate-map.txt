@@ -30,6 +30,7 @@ tools/tests/test_unused_check.py  unittest
 tools/tests/test_loot_table_format.py  unittest
 tools/tests/test_json_duplicate_keys.py  unittest
 tools/tests/test_action_bar_lines.py  unittest
+tools/tests/test_money_args.py  unittest
 tools/tests/no-*.test.sh  shell
 tools/tests/portable-shell.test.sh  shell
 tools/tests/ci-gradle-resolve-gate.test.sh  shell

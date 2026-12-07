@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import java.util.Locale;
@@ -82,7 +83,8 @@ public final class TerminalScreen extends CrtScreen implements TerminalViewScree
                 contentTop(MARGIN) + font.lineHeight + 14,
                 contentWidth(MARGIN));
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable("screen.deepcharter.terminal.account", charter.balance())
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
                         .getString())
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), below + GAP, tuning.phosphorColor());

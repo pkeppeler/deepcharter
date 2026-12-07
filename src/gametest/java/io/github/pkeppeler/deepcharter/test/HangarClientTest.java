@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -417,7 +418,7 @@ public class HangarClientTest implements FabricClientGameTest {
             return Optional.of("the screen has no " + moveLabel + " button (#1681)");
         }
         String tugLabel = Component.translatable(
-                        "screen.deepcharter.hangar.buy_tug", HangarTerminal.money(HangarTuning.DEFAULT.tugPrice()))
+                        "screen.deepcharter.hangar.buy_tug", Money.format(HangarTuning.DEFAULT.tugPrice()))
                 .getString();
         if (buttons.stream().noneMatch(button -> button.getMessage().getString().equals(tugLabel))) {
             return Optional.of("the screen has no " + tugLabel + " button with the tug's price (#1627)");
@@ -463,13 +464,13 @@ public class HangarClientTest implements FabricClientGameTest {
                 .toUpperCase(Locale.ROOT);
         String cicatrium =
                 OreRegistry.stack(OreType.CICATRIUM).getHoverName().getString().toUpperCase(Locale.ROOT);
-        if (!prices.contains("MOLE $" + HangarTerminal.money(mole.money()) + ",")
-                || !prices.contains("PROSPECTOR $" + HangarTerminal.money(prospector.money()))
+        if (!prices.contains("MOLE $" + Money.format(mole.money()) + ",")
+                || !prices.contains("PROSPECTOR $" + Money.format(prospector.money()))
                 || !prices.contains(einsteinium)
                 || prices.contains(cicatrium)) {
             return Optional.of("the restore prices read '" + prices + "', not a Mole for $"
-                    + HangarTerminal.money(mole.money()) + " alone and a Prospector for $"
-                    + HangarTerminal.money(prospector.money()) + " and " + einsteinium);
+                    + Money.format(mole.money()) + " alone and a Prospector for $"
+                    + Money.format(prospector.money()) + " and " + einsteinium);
         }
         if (DrawnText.of(screen).stream().anyMatch(line -> line.text().contains("ADVANCE"))) {
             return Optional.of("the screen still shows the Company's advance (#1679): " + DrawnText.of(screen));

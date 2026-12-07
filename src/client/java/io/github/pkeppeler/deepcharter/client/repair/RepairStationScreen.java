@@ -19,8 +19,8 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -228,7 +228,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
             args.putInt(RepairStation.HP_KEY, hp);
             rows.add(podWork(
                     parked
-                            ? Component.translatable("screen.deepcharter.repair.repair", hp, cost)
+                            ? Component.translatable("screen.deepcharter.repair.repair", hp, Money.format(cost))
                             : Component.translatable("screen.deepcharter.repair.repair_no_pod", hp),
                     RepairStation.REPAIR,
                     args,
@@ -262,10 +262,8 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                             "screen.deepcharter.repair.buy_pack",
                             name,
                             consumable.perPurchase(),
-                            HangarTerminal.money(consumable.price()))
-                    // Thousands separators, as the catalyst rows below and the spec sheets write dollars.
-                    : Component.translatable(
-                            "screen.deepcharter.repair.buy", name, HangarTerminal.money(consumable.price()));
+                            Money.format(consumable.price()))
+                    : Component.translatable("screen.deepcharter.repair.buy", name, Money.format(consumable.price()));
             rows.add(Row.sells(label, RepairStation.BUY, args, about(consumable), item));
         }
         // The catalysts a restore takes (#1679): the free one is in a wreck bay's locker, the rest are bought here.
@@ -277,7 +275,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                     Component.translatable(
                             "screen.deepcharter.repair.buy",
                             stack.getHoverName().getString().toUpperCase(Locale.ROOT),
-                            HangarTerminal.money(catalyst.price())),
+                            Money.format(catalyst.price())),
                     CatalystShop.BUY_CATALYST,
                     args,
                     TerminalWares.about(TerminalTypes.REPAIR_STATION, CatalystShop.ware(catalyst)),
@@ -304,16 +302,20 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
         rows.add(EngineSoot.quote(pod, account)
                 .map(quote -> new Row(
                         quote.all()
-                                ? Component.translatable("screen.deepcharter.repair.service", soot, quote.cost())
+                                ? Component.translatable(
+                                        "screen.deepcharter.repair.service", soot, Money.format(quote.cost()))
                                 : Component.translatable(
-                                        "screen.deepcharter.repair.service_part", quote.litres(), soot, quote.cost()),
+                                        "screen.deepcharter.repair.service_part",
+                                        quote.litres(),
+                                        soot,
+                                        Money.format(quote.cost())),
                         RepairStation.SERVICE_ENGINE,
                         new CompoundTag(),
                         about(RepairStation.SERVICE_ENGINE)))
                 .orElseGet(() -> Row.inactive(
                         Component.translatable(
                                 "screen.deepcharter.repair.service_unpaid",
-                                FuelTuning.DEFAULT.soot().servicePerLitre()),
+                                Money.format(FuelTuning.DEFAULT.soot().servicePerLitre())),
                         RepairStation.SERVICE_ENGINE,
                         new CompoundTag(),
                         about(RepairStation.SERVICE_ENGINE))));
@@ -368,7 +370,7 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
                             "screen.deepcharter.repair.suit",
                             name,
                             current + 1,
-                            String.format(Locale.ROOT, "%,d", track.price(current + 1))),
+                            Money.format(track.price(current + 1))),
                     SuitShop.SUIT_BUY,
                     args,
                     about(track)));
@@ -524,7 +526,8 @@ public final class RepairStationScreen extends CrtScreen implements TerminalView
      */
     public List<TextLine> textLines() {
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable("screen.deepcharter.terminal.account", charter.balance())
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
                         .getString())
                 .orElse("");
         List<TextLine> lines = new ArrayList<>();
