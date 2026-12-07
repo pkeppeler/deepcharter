@@ -29,8 +29,9 @@ has() { # has <description> <fixed text>: in the last run's output
 }
 
 repo=$work/repo
-mkdir -p "$repo/tools"
+mkdir -p "$repo/tools/lib"
 cp "$tools/cost-pair.sh" "$tools/py" "$repo/tools/"
+cp "$tools/lib/child-group.sh" "$repo/tools/lib/"
 cp "$tools/../.python-version" "$repo/"
 # The stub run logs which tree ran (its marker file), its rounds, worlds and pool, and appends one reading line to the
 # pool unless STUB_NO_READINGS names that tree. STUB_FAIL_TREE makes that tree's run exit 1 after writing. STUB_LOADED

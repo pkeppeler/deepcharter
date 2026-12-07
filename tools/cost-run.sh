@@ -48,6 +48,8 @@
 # pool judged over its bar is the test's own failure), 1 when --quiet-only left nothing to pool, 3
 # when a run was refused for load, 2 for a usage error. The pooled or verdict lines print before
 # the exit. A run with no readings exits at once with its status.
+# An INT or TERM ends the script at once with 130 or 143: the Gradle run is in a process group of its own
+# (tools/lib/child-group.sh), which the EXIT trap stops. Its readings are lost.
 #
 # Drift line per world and run: the median CPU of the first half of the rounds against the second
 # half, and the same with the JVM's GC time per column taken off, with the halves' GC time and
@@ -146,6 +148,8 @@ if [[ -n $pool_env && -n ${!pool_env:-} ]]; then
   [[ $pool == /* ]] || pool=$PWD/$pool
 fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=lib/child-group.sh
+source tools/lib/child-group.sh
 
 load1() { uptime | sed -E 's/.*load averages?: *([0-9.]+).*/\1/'; }
 above() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a > b) }'; }
@@ -229,6 +233,7 @@ stop_sampler() {
   fi
 }
 cleanup() {
+  stop_child
   stop_sampler
   rm -rf "$log" "$samples" "$state"
 }
@@ -325,7 +330,8 @@ while [[ $run -le $runs ]]; do
       envs+=("DEEPCHARTER_COST_REVERSE=$((1 - run % 2))")
     fi
     status=0
-    GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false" env "${envs[@]}" tools/gametest.sh "$filter" >"$log" 2>&1 || status=$?
+    run_child env GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false" "${envs[@]}" tools/gametest.sh "$filter" \
+      >"$log" 2>&1 || status=$?
     stop_sampler
     foreign_cpu >>"$samples"
     end=$(load1)

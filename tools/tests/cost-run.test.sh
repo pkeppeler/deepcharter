@@ -2,7 +2,8 @@
 # Tests tools/cost-run.sh for both tests (surface and campaign): argument check, the load refusal,
 # the LOADED and quiet verdicts, a fractional max load, the min, median and ratio lines, --runs
 # with the pooled verdict (the script's for surface, the test's own pool file for campaign), the
-# alternating world order and the drift line. It runs from a temp copy of the repo layout with a
+# alternating world order, the drift line, and a TERM during a run ending the script and its run at
+# once. It runs from a temp copy of the repo layout with a
 # stub tools/gametest.sh (no JVM), and stub `uptime` and `ps` on PATH.
 # Usage: tools/tests/cost-run.test.sh
 set -euo pipefail
@@ -27,8 +28,9 @@ contains() { # contains <description> <file> <fixed text>
 }
 
 repo=$work/repo
-mkdir -p "$repo/tools" "$work/bin"
+mkdir -p "$repo/tools/lib" "$work/bin"
 cp "$tools/cost-run.sh" "$repo/tools/cost-run.sh"
+cp "$tools/lib/child-group.sh" "$repo/tools/lib/"
 # The stub prints what the real test would for its filter, from files in $work: surface reads
 # rounds-<world>; campaign reads cpu-, gc- and gccount-<world>, one line per run (the last line
 # repeats). It records the filter, Gradle options, order switch and campaign pool file of every run.
@@ -46,6 +48,11 @@ pick() { # pick <file>: line n of it, or its last line
 }
 if [[ -n ${STUB_RAISE:-} ]]; then echo 3.50 > "$work/load"; fi
 if [[ ${STUB_FAIL:-} ]]; then echo "boom"; exit 1; fi
+if [[ -n ${STUB_SLEEP:-} ]]; then
+  sleep "$STUB_SLEEP" &
+  echo "$$ $!" >"$work/sleeper"
+  wait
+fi
 if [[ -n ${DEEPCHARTER_CAMPAIGN_COST:-} ]]; then
   # The lines below mirror what CampaignCostTest.report logs (the per-world line, the pool's verdict);
   # change them together. Without the worlds variable it measures every world in all-worlds. The pool
@@ -83,6 +90,8 @@ cat >"$work/bin/uptime" <<S
 load=\$(cat "$work/load" 2>/dev/null || echo "\${STUB_LOAD:-0.50}")
 echo "12:00  up 1 day,  3 users,  load averages: \$load 1.00 1.00"
 S
+# STUB_SLEEP makes the stub sleep that many seconds in a child of its own; "<stub PID> <sleep PID>"
+# goes to $work/sleeper.
 # ps: a foreign Java process using $STUB_CPU percent, and two small ones. The stub cannot know the
 # script's pid, so the script's own tree (the descendants it skips) is not tested here.
 cat >"$work/bin/ps" <<S
@@ -279,6 +288,33 @@ same "surface gets no campaign pool file" "$(sort -u "$work/pool-env")" unset
 contains "surface pooled median" "$work/out" "pooled over 2 runs (10 rounds, 0 of 2 runs LOADED): a: CPU ms per column, min 10, median 22"
 contains "surface pooled ratio" "$work/out" "pooled b over a: 1.000x on the medians, 2.000x on the minimums"
 contains "surface drift needs a GC series to split it" "$work/out" "drift a: rounds 1-2 median 12.00, rounds 4-5 median 12.00 (1.000x); no GC series"
+
+gone() { # gone <pid>: no such process, or a zombie no one reaped (a container's init may not)
+  local stat
+  stat=$(ps -o stat= -p "$1" 2>/dev/null || true)
+  [[ -z $stat || $stat == Z* ]]
+}
+# A TERM while the Gradle run is in progress ends the script at once with 143, not when the run would
+# have ended, and stops the run and its children.
+rm -f "$work/sleeper"
+(cd "$work" && PATH="$work/bin:$PATH" DEEPCHARTER_COST_SAMPLE=1 STUB_SLEEP=30 \
+  exec "$repo/tools/cost-run.sh" campaign 6 tall_baseline) >"$work/out" 2>"$work/err" &
+run_pid=$!
+for ((i = 0; i < 200; i++)); do
+  [[ -s $work/sleeper ]] && break
+  /bin/sleep 0.1
+done
+read -r stub_pid sleeper_pid <"$work/sleeper"
+started=$SECONDS
+kill -TERM "$run_pid"
+status=0
+wait "$run_pid" || status=$?
+took=$((SECONDS - started))
+same "a TERM during a run exits 143" "$status" 143
+if [[ $took -le 2 ]]; then check "at once, not when the run ends" 0; else check "at once, not when the run ends (took ${took}s)" 1; fi
+for pid in "$stub_pid" "$sleeper_pid"; do
+  if gone "$pid"; then check "and the run's process $pid is stopped" 0; else check "and the run's process $pid is stopped" 1; kill "$pid" 2>/dev/null || true; fi
+done
 
 if [[ $failures -ne 0 ]]; then
   echo "$failures failure(s)"

@@ -98,26 +98,12 @@ put_status() {
   echo "$1" >"$tmp"
   mv -f "$tmp" "$out/status"
 }
-# run_child <command...>: runs it in a process group of its own and waits. Bash defers a trap until a foreground child
-# ends, which for a build or a cost run is minutes; a wait is cut short, and finish stops the child's whole tree.
-child=
-run_child() {
-  local status=0
-  set -m
-  "$@" </dev/null &
-  child=$!
-  set +m
-  wait "$child" || status=$?
-  child=
-  return "$status"
-}
+# shellcheck source=lib/child-group.sh
+source "$here/tools/lib/child-group.sh"
 # shellcheck disable=SC2329 # the EXIT trap runs it; shellcheck misses that past the final exit
 finish() {
   local status=$?
-  if [[ -n $child ]]; then
-    kill -TERM -- "-$child" 2>/dev/null || true
-    wait "$child" 2>/dev/null || true
-  fi
+  stop_child
   git -C "$here" worktree remove --force "$tree" 2>/dev/null || true
   put_status "$status"
 }
