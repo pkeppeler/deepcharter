@@ -196,7 +196,7 @@ The colony block where a charter places one find set's finds for good; the set's
 _Avoid_: display case, trophy wall
 
 **Crate cave**:
-A small sealed cave away from the shaft that holds deep crates; a tier 2 scanner glints at its crates in a cyan of their own.
+A small sealed cave away from the shaft that holds deep crates; a tier 2 scanner glints at its crates in a cyan of their own. A chunk's load fills any part of one in the Conduit's casing or the 2 blocks round it with rock (a world made before #1899 can keep one that already lost its crates or was opened onto a bore).
 _Avoid_: loot room, vault
 
 **Survey slip**:

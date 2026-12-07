@@ -51,7 +51,28 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
      * cave then reads the same cells, so the world does not hang on the order chunks generate in. A 9-wide cave still
      * fits.
      */
-    private static final int EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
+    static final int EDGE = 1 + AirFaceLiningFeature.SEAL_MARGIN;
+
+    /** The random blocks a cave's half width gains along x and z, each drawn apart: 0 up to this. */
+    private static final int WIDTH_JITTER = 1;
+
+    /**
+     * The widest a cave's air reaches from its centre along x or z: the most that fits its chunk with {@link #EDGE}
+     * blocks of rock to each side, so the centre {@code carve} clamps into always has room.
+     */
+    private static final int MAX_RADIUS = (16 - 1 - 2 * EDGE) / 2;
+
+    /** The most {@link Cave#halfWidth()} may be: with its jitter, it still fits {@link #MAX_RADIUS}. */
+    public static final int MAX_HALF_WIDTH = MAX_RADIUS - WIDTH_JITTER;
+
+    /** The most {@link Cave#halfHeight()} may be. */
+    public static final int MAX_HALF_HEIGHT = 3;
+
+    /** The most cells a cave's air spans along x or z. */
+    static final int MAX_SPAN = 2 * MAX_RADIUS + 1;
+
+    /** The most rows a cave's air spans. */
+    static final int MAX_HEIGHT = 2 * MAX_HALF_HEIGHT + 1;
 
     /**
      * The crate cave of one layer.
@@ -85,8 +106,10 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                         Codec.intRange(1, 6).fieldOf("max_crates").forGetter(Cave::maxCrates),
                         Codec.floatRange(0, 1).fieldOf("chance").forGetter(Cave::chance),
                         Codec.intRange(1, 64).fieldOf("tries").forGetter(Cave::tries),
-                        Codec.intRange(1, 5).fieldOf("half_width").forGetter(Cave::halfWidth),
-                        Codec.intRange(1, 3).fieldOf("half_height").forGetter(Cave::halfHeight))
+                        Codec.intRange(1, MAX_HALF_WIDTH).fieldOf("half_width").forGetter(Cave::halfWidth),
+                        Codec.intRange(1, MAX_HALF_HEIGHT)
+                                .fieldOf("half_height")
+                                .forGetter(Cave::halfHeight))
                 .apply(instance, Cave::new));
     }
 
@@ -157,11 +180,15 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
         return LayerChain.layerAt(level.getLevel(), level.getMinY()).filter(band -> band.layer() == layer);
     }
 
-    /** Carves one cave round {@code origin} and stands its crates on its floor, if the rock there allows it. */
-    private static boolean carve(ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band) {
+    /**
+     * Carves one cave round {@code origin} and stands its crates on its floor, if the rock there allows it: its half
+     * width gains {@code 0} to {@link #WIDTH_JITTER} blocks along each of x and z, drawn in that order first, and its
+     * centre moves in from the chunk's sides to fit.
+     */
+    public static boolean carve(ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band) {
         ChunkPos chunkPos = chunk.getPos();
-        int rx = cave.halfWidth() + random.nextInt(2);
-        int rz = cave.halfWidth() + random.nextInt(2);
+        int rx = cave.halfWidth() + random.nextInt(WIDTH_JITTER + 1);
+        int rz = cave.halfWidth() + random.nextInt(WIDTH_JITTER + 1);
         int ry = cave.halfHeight();
         int cx = Math.clamp(origin.getX(), chunkPos.getMinBlockX() + rx + EDGE, chunkPos.getMaxBlockX() - rx - EDGE);
         int cz = Math.clamp(origin.getZ(), chunkPos.getMinBlockZ() + rz + EDGE, chunkPos.getMaxBlockZ() - rz - EDGE);
