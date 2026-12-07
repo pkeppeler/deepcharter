@@ -62,10 +62,6 @@ public final class LayerStructures {
     }
 
     private static void draw(ServerLevel level, LevelChunk chunk) {
-        // A dimension type given inline by a data pack has no key: it is no layer. A callback never throws.
-        if (level.dimensionTypeRegistration().unwrapKey().isEmpty()) {
-            return;
-        }
         List<Band> bands = layerBands(level);
         if (bands.isEmpty()) {
             return;

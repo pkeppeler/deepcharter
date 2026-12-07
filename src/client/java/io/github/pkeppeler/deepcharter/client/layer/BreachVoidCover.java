@@ -58,9 +58,8 @@ public final class BreachVoidCover {
      * registry entry (a direct holder) is not one.
      */
     private static boolean inLayerChain(ClientLevel level) {
-        return level.dimensionTypeRegistration().unwrapKey().isPresent()
-                && (LayerChain.isCampaign(level)
-                        || LayerChain.bandAt(level, level.getMinY()).isPresent());
+        return LayerChain.isCampaign(level)
+                || LayerChain.bandAt(level, level.getMinY()).isPresent();
     }
 
     private static void submit(LevelRenderContext context) {

@@ -28,9 +28,6 @@ public final class DepthRatings {
      * nothing, so the readout drawn every tick never throws.
      */
     public static Optional<Ratings> requiredAt(Level level, int y) {
-        if (level.dimensionTypeRegistration().unwrapKey().isEmpty()) {
-            return Optional.of(Ratings.NONE);
-        }
         Optional<Band> band = LayerChain.bandAt(level, y);
         if (band.isEmpty()) {
             return LayerChain.isCampaign(level) ? Optional.empty() : Optional.of(Ratings.NONE);

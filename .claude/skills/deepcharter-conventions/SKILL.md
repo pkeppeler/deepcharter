@@ -94,7 +94,7 @@ A value that only some enum constants have (a title, a colour, a sprite) goes on
 
 A per-tick hook must not throw on a missing level: look it up with `server.getLevel(...)` and handle null.
 
-Code on a break or readout path that reads a layer uses `HandBreak.layerOf` or checks `HandBreak.outsideChain` first: `LayerChain.layerAt` throws on a dimension type given inline (#1647).
+`LayerChain.bandAt` and `layerAt` answer empty for a level outside the chain, a dimension type given inline included (#1824): a caller needs no guard of its own for an unkeyed type. `InlineDimensionTypeTest` ticks such a level with a player in it.
 
 A new part that needs its own `init()` and has no feature of its own gets a stub in its feature, wired into that feature's `XInit` already: `pod/PodComponents` (#65), `pod/PodTowing` (#76) and `layer/LayerStructures` (#79).
 

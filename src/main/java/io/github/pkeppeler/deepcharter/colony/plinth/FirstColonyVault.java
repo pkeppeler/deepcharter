@@ -68,7 +68,7 @@ public final class FirstColonyVault {
             return Optional.of(server.overworld());
         }
         for (ServerLevel level : server.getAllLevels()) {
-            if (level.dimensionTypeRegistration().unwrapKey().isPresent() && LayerChain.isCampaign(level)) {
+            if (LayerChain.isCampaign(level)) {
                 return Optional.of(level);
             }
         }

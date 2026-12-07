@@ -106,28 +106,13 @@ public final class HandBreak {
      * count as layer 1. It never throws.
      */
     public static int layerOf(Level level, BlockPos pos) {
-        // A dimension type a data pack gives inline has no key, which LayerChain rejects: such a level is outside
-        // the chain.
-        if (outsideChain(level)) {
-            return 1;
-        }
         return LayerChain.layerAt(level, pos.getY())
                 .map(Band::layer)
                 .orElseGet(() -> unbuiltDepth(level, pos) ? CampaignBands.lastLayer() + 1 : 1);
     }
 
-    /** True for a level whose dimension type is given inline: outside the chain, where LayerChain would throw. */
-    static boolean outsideChain(Level level) {
-        return !level.dimension().equals(Level.OVERWORLD)
-                && !LayerChain.isCampaign(level)
-                && level.dimensionTypeRegistration().unwrapKey().isEmpty();
-    }
-
     /** The layer a drill reads at {@code pos}; empty on the surface and outside the chain, where it is a pick. */
     private static OptionalInt drillLayer(Level level, BlockPos pos) {
-        if (outsideChain(level)) {
-            return OptionalInt.empty();
-        }
         Optional<Band> band = LayerChain.layerAt(level, pos.getY());
         if (band.isPresent()) {
             return OptionalInt.of(band.get().layer());
