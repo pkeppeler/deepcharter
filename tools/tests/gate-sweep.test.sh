@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests the file-to-gate mapping of tools/gate-sweep.sh (tools/lib/gate-paths.sh): which paths are gate code, and which Gradle
-# tasks or tools each one runs. No network, no Gradle: `gate-sweep.sh --map` reads only the tree it is given.
+# tasks or tools each one runs, through `gate-sweep.sh --map`, which reads only the tree it is given; and one sweep end to end
+# over a local origin, a stub gh and a fake gradlew. No network, no Gradle.
 # Usage: tools/tests/gate-sweep.test.sh
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -100,9 +101,13 @@ mkdir -p "$work/mt/foo"
 touch "$work/mt/foo/x"
 got=$(GATE_MAP_FILE=$work/map.txt "$sweep" --map --root "$work/mt" foo/x bar/y baz/z | tr '\n' ';')
 if [[ $got == "gradle${tab}one;gradle${tab}two;unswept${tab}foo/x${tab}by hand;" ]]; then pass "a rule file picks the actions: tasks, unswept, ignore"; else fail "a rule file picks the actions (got: $got)"; fi
+printf 'gradle/*  script; skip checkAlphaExtra; tasks extra\n' >"$work/skip-map.txt"
+got=$(GATE_MAP_FILE=$work/skip-map.txt "$sweep" --map --root "$t" gradle/alpha-gate.gradle.kts | tr '\n' ';')
+if [[ $got == "gradle${tab}checkAlphaGate;gradle${tab}extra;" ]]; then pass "skip drops a task the rule's other actions yield"; else fail "skip drops a task (got: $got)"; fi
 # The real tree.
 real=$("$sweep" --map --root "$repo" gradle/gametest.gradle.kts | tr '\n' ';')
-if [[ $real == "gradle${tab}checkGametestFixtures;gradle${tab}generateGametestModJson;" ]]; then pass "gametest.gradle.kts runs checkGametestFixtures and generateGametestModJson"; else fail "gametest.gradle.kts mapping (got: $real)"; fi
+# checkGametestFixtures is gate_batch.py's fixture harness, not a gate of the tree: it refuses without its -P arguments (#2079).
+if [[ $real == "gradle${tab}scanGametestSources;gradle${tab}generateGametestModJson;" ]]; then pass "gametest.gradle.kts runs its scan and generateGametestModJson, not the fixture harness"; else fail "gametest.gradle.kts mapping (got: $real)"; fi
 real=$("$sweep" --map --root "$repo" tools/tests/test_docs.py tools/tests/no-pipe-grep-q.test.sh tools/check-homage.py | tr '\n' ';')
 if [[ $real == "unittest${tab}tools/tests/test_docs.py;shell${tab}tools/tests/no-pipe-grep-q.test.sh;py${tab}tools/check-homage.py;" ]]; then pass "repo-wide lints and tests map to what runs them"; else fail "repo-wide lints (got: $real)"; fi
 real=$("$sweep" --map --root "$repo" .github/workflows/ci.yml gradle/server-test-weights.txt | cut -f1,2 | tr '\n' ';')
@@ -165,9 +170,85 @@ for f in "$repo"/gradle/*.kts "$repo"/build.gradle.kts; do
 done
 if [[ -z $unseen ]]; then pass "no check task is registered under a name the mapping cannot read"; else fail "check tasks registered by a non-literal name (list them with 'tasks' in tools/gate-map.txt):$unseen"; fi
 # The gametest entry points the map names exist.
-for task in generateGametestModJson checkGametestFixtures; do
+for task in scanGametestSources generateGametestModJson checkGametestFixtures; do
   if grep -q "\"$task\"\|val $task\b" "$repo/gradle/gametest.gradle.kts"; then pass "gametest.gradle.kts defines $task"; else fail "gametest.gradle.kts defines $task"; fi
 done
+
+# End to end (#2079): a check task that refuses to run without its -P arguments fails on the base too, so it is a SWEEP ERROR,
+# never an open PR's failure; a real gate failure is still the PR's. A local origin (its path ends in the repo's GitHub name, which
+# the origin check reads), a stub gh that lists the open PRs, and a fake gradlew.
+e2e=$work/e2e
+origin_dir=$e2e/github.com/pkeppeler/deepcharter.git
+c=$e2e/clone
+git init -q --bare "$origin_dir"
+git init -q -b main "$c"
+mkdir -p "$c/tools/lib" "$c/gradle" "$e2e/bin"
+cp "$sweep" "$c/tools/"
+cp "$tools/lib/gate-paths.sh" "$tools/lib/gradle-failure.sh" "$tools/lib/gh-rest.sh" "$c/tools/lib/"
+printf 'gradle/*gate*.gradle.kts  script\n' >"$c/tools/gate-map.txt"
+printf 'tasks.register("checkRealGate") { }\ntasks.register("checkNeedsArgs") { }\n' >"$c/gradle/fix-gate.gradle.kts"
+cat >"$c/gradlew" <<'SH'
+#!/usr/bin/env bash
+# Fake Gradle: checkNeedsArgs refuses without -PneedsCases; checkRealGate fails when bad.txt is in the tree.
+args=" $* " failures=0
+for task in checkRealGate checkNeedsArgs; do
+  [[ $args == *" $task "* ]] || continue
+  why=
+  case $task in
+    checkNeedsArgs) [[ $args == *" -PneedsCases="* ]] || why="-PneedsCases is required" ;;
+    checkRealGate) [[ ! -f bad.txt ]] || why="bad.txt breaks the real gate" ;;
+  esac
+  [[ -n $why ]] || continue
+  failures=$((failures + 1))
+  printf '> Task :%s FAILED\n\n* What went wrong:\nExecution failed for task '"'"':%s'"'"'.\n> %s\n\n* Try:\n' "$task" "$task" "$why"
+done
+[[ $failures -eq 0 ]]
+SH
+chmod +x "$c/gradlew"
+g() { git -C "$c" -c push.negotiate=false -c user.name=t -c user.email=t@example.invalid "$@"; }
+g add -A
+g commit -qm main
+g remote add origin "$origin_dir"
+g push -q origin main
+g checkout -qb gate
+printf '// tightened\n' >>"$c/gradle/fix-gate.gradle.kts"
+g commit -qam gate
+g checkout -q -b pr7 main
+printf 'x\n' >"$c/fine.txt"
+g add fine.txt
+g commit -qm pr7
+g push -q origin HEAD:refs/pull/7/head
+g checkout -q -b pr8 main
+printf 'x\n' >"$c/bad.txt"
+g add bad.txt
+g commit -qm pr8
+g push -q origin HEAD:refs/pull/8/head
+g checkout -q gate
+cat >"$e2e/bin/gh" <<SH
+#!/usr/bin/env bash
+printf '7\t%s\n8\t%s\n' "$(g rev-parse pr7)" "$(g rev-parse pr8)"
+SH
+chmod +x "$e2e/bin/gh"
+rc=0
+out=$(PATH="$e2e/bin:$PATH" DEEPCHARTER_GRADLE_LOCK=$e2e/lock "$c/tools/gate-sweep.sh" --local gate 2>&1) || rc=$?
+pr7=$(sed -n '/^--- PR #7/,/^--- PR #8/p' <<<"$out")
+pr8=$(sed -n '/^--- PR #8/,/^===/p' <<<"$out")
+if [[ $out == *"SWEEP ERROR (fails on the base, so not swept on the PRs): checkNeedsArgs"* ]]; then
+  pass "a check task that refuses without its -P arguments is a sweep error on the base"
+else
+  fail "a check task that refuses without its -P arguments is a sweep error on the base (got: $out)"
+fi
+if [[ $pr7 == *"  ok"* && $pr7 != *checkNeedsArgs* && $pr8 != *checkNeedsArgs* ]]; then
+  pass "the refusing task is blamed on no open PR"
+else
+  fail "the refusing task is blamed on no open PR (got: $out)"
+fi
+if [[ $pr8 == *"WOULD FAIL"*"checkRealGate: bad.txt breaks the real gate"* && $out == *"would fail: #8"$'\n'* ]]; then
+  pass "a real gate failure is still the open PR's"
+else
+  fail "a real gate failure is still the open PR's (got: $out)"
+fi
+if [[ $rc -eq 2 && $out == *"Sweep incomplete: no body line."* ]]; then pass "a sweep error leaves no body line"; else fail "a sweep error leaves no body line (rc=$rc)"; fi
 
 # Usage errors.
 rc=0

@@ -13,7 +13,9 @@
 #
 # The gate PR's head merged with main is the baseline: its CI is green, so a failure of a gate task on the merged tree is the open
 # PR's. A PR that conflicts with the base is listed apart; the gate did not decide it. A Gradle run that fails without any gate
-# task failing (lock timeout, a resolution or compile error) is a SWEEP ERROR: listed apart and never blamed on the PR.
+# task failing (lock timeout, a resolution or compile error) is a SWEEP ERROR: listed apart and never blamed on the PR. The gate
+# tasks run on the base alone first: one that fails there (it refuses without its -P arguments, or the base is red) is a SWEEP
+# ERROR too, and the open PRs are swept without it.
 # A gate file with nothing to run is listed UNSWEPT with the manual step: the printed line then carries a caveat.
 #
 # Gradle runs with --max-workers=2 under the clone's shared slot lock (DEEPCHARTER_GRADLE_LOCK overrides the path) and
@@ -199,6 +201,33 @@ failed=()
 conflicted=()
 swept_ok=()
 sweep_errors=()
+
+# The baseline run: the gate tasks on the base alone. A task that fails there says nothing about any open PR (it refuses without
+# its -P arguments, or the gate PR itself is red): it is a SWEEP ERROR and the PRs are swept without it (#2079).
+if [[ ${#gradle_tasks[@]} -gt 0 ]]; then
+  echo "--- base (${base:0:12})"
+  log=$dir/base.gradle.log
+  if ! run_gradle "$log"; then
+    base_failed=" $(gradle_failed_tasks "$log") "
+    kept=()
+    dropped=
+    for task in "${gradle_tasks[@]}"; do
+      if [[ $base_failed == *" $task "* ]]; then dropped="$dropped $task"; else kept+=("$task"); fi
+    done
+    # No gate task of ours failed (a lock timeout, a resolution or compile error): nothing can be swept.
+    [[ -n $dropped ]] || die "gradle did not run the gate tasks on the base: $(gradle_failure_message "$log")"
+    gradle_tasks=(${kept[@]+"${kept[@]}"})
+    echo "  SWEEP ERROR (fails on the base, so not swept on the PRs):$dropped"
+    sweep_errors+=("base: gradle$dropped fails on $label merged with main: $(gradle_failure_message "$log")")
+  else
+    echo "  ok"
+  fi
+  if [[ ${#gradle_tasks[@]} -eq 0 && ${#tools[@]} -eq 0 ]]; then
+    echo "  nothing else to run: the open PRs are not swept"
+    open=
+  fi
+fi
+
 while IFS=$'\t' read -r n _; do
   [[ -n $n ]] || continue
   [[ -z ${GATE_SWEEP_ONLY:-} || " $GATE_SWEEP_ONLY " == *" $n "* ]] || continue
