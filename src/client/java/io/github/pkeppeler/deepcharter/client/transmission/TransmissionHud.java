@@ -1,12 +1,18 @@
 package io.github.pkeppeler.deepcharter.client.transmission;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -17,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Draws {@link TransmissionOverlay} as a CRT panel over the whole HUD: a dark window with a border, the header in its framing's colour,
@@ -26,12 +33,14 @@ import net.minecraft.resources.Identifier;
 public final class TransmissionHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "transmission");
 
+    private static final HudKeepClear.Source SOURCE = TransmissionHud::keepClear;
+
     private TransmissionHud() {}
 
     static void init() {
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> HudElementRegistry.addLast(ID, TransmissionHud::extract));
-        HudKeepClear.register(TransmissionHud::keepClear);
+        HudKeepClear.register(SOURCE);
     }
 
     /** The panel while a transmission is on screen. */
@@ -39,22 +48,141 @@ public final class TransmissionHud {
         if (!TransmissionOverlay.active()) {
             return;
         }
-        Panel panel = panel(client.font, guiWidth, guiHeight);
+        Panel panel = panel(client, guiWidth, guiHeight);
         into.add(new HudKeepClear.Rect("transmission", panel.left(), panel.top(), panel.width(), panel.height()));
     }
 
     /**
-     * Where the panel is, the lines of the whole text in it, which is sized for all of it so the letters appear in a
-     * panel that does not grow, and the dim lines under the text: the joiner's note and the key hint, each wrapped so a
-     * long binding stays inside the panel.
+     * Where the panel is, clear of the rest of the HUD (#1476), the lines of the whole text in it, which is sized for
+     * all of it so the letters appear in a panel that does not grow, and the dim lines under the text: the joiner's
+     * note and the key hint, each wrapped so a long binding stays inside the panel.
      */
     private record Panel(List<String> lines, List<String> footer, int left, int top, int width, int height) {}
 
-    private static Panel panel(Font font, int guiWidth, int guiHeight) {
+    /** The text of a panel {@code width} wide, wrapped, and the height that holds it. */
+    private record Wrapped(int width, List<String> lines, List<String> footer, int height) {}
+
+    /** What the last placement was worked out from, so a frame that asks again does not search again. */
+    private record Asked(
+            int guiWidth,
+            int guiHeight,
+            String body,
+            int filed,
+            String keys,
+            TransmissionLook look,
+            CrtTuning tuning,
+            List<HudKeepClear.Rect> avoid) {}
+
+    private static @Nullable Asked lastAsked;
+    private static @Nullable Panel lastPanel;
+
+    private static Panel panel(Minecraft client, int guiWidth, int guiHeight) {
+        List<HudKeepClear.Rect> avoid = HudKeepClear.rectsExcept(SOURCE, client, guiWidth, guiHeight);
+        Asked asked = new Asked(
+                guiWidth,
+                guiHeight,
+                TransmissionOverlay.bodyFull(),
+                TransmissionOverlay.filed(),
+                TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage().getString() + "\n"
+                        + TransmissionLogKeys.OPEN.getTranslatedKeyMessage().getString(),
+                TransmissionLook.current(),
+                CrtTuning.current(),
+                avoid);
+        if (!asked.equals(lastAsked) || lastPanel == null) {
+            lastPanel = place(
+                    client.font,
+                    guiWidth,
+                    guiHeight,
+                    avoid,
+                    Set.copyOf(CockpitHud.covers(client, guiWidth, guiHeight)));
+            lastAsked = asked;
+        }
+        return lastPanel;
+    }
+
+    /**
+     * The panel nearest its tuned place (centred, its middle at {@code centerY}) that is on the screen and
+     * {@code clearGap} clear of every rectangle of {@code avoid}, at its full width where one fits, else as wide as
+     * the space beside a part of the HUD allows (the scanner's bezel hangs at the right of the cockpit) down to
+     * {@code minWidth}. Where nothing is clear (a long transmission on a short GUI) it is the one that covers the fewest
+     * parts of the {@code cockpit}, which a pilot flies by, and then the fewest of the rest ({@link #cost}), so it is
+     * always drawn whole.
+     */
+    private static Panel place(
+            Font font, int guiWidth, int guiHeight, List<HudKeepClear.Rect> avoid, Set<HudKeepClear.Rect> cockpit) {
+        TransmissionLook look = TransmissionLook.current();
+        int gap = look.clearGap();
+        int full = Math.min(look.maxWidth(), guiWidth - 2 * look.screenMargin());
+        Set<Integer> widths = new TreeSet<>(Comparator.reverseOrder());
+        widths.add(full);
+        for (HudKeepClear.Rect rect : avoid) {
+            for (int beside : new int[] {rect.x() - gap, guiWidth - rect.right() - gap}) {
+                if (beside >= look.minWidth() && beside < full) {
+                    widths.add(beside);
+                }
+            }
+        }
+        Panel best = null;
+        long[] bestCost = null;
+        int bestOff = Integer.MAX_VALUE;
+        for (int width : widths) {
+            Wrapped wrapped = wrapped(font, width);
+            int height = wrapped.height();
+            if (width != full && height > guiHeight) {
+                // Narrower wraps taller: one that leaves the screen would cover nothing only by being cut off.
+                continue;
+            }
+            int centred = (guiWidth - width) / 2;
+            int wanted = Math.max(look.screenMargin(), Math.round(guiHeight * (float) look.centerY() - height / 2f));
+            for (int left : edges(centred, guiWidth - width, avoid, gap, width, true)) {
+                for (int top : edges(wanted, guiHeight - height, avoid, gap, height, false)) {
+                    HudKeepClear.Rect panel = new HudKeepClear.Rect("transmission", left, top, width, height);
+                    long[] cost = cost(panel, avoid, cockpit, gap);
+                    // Widths come widest first, so a narrower panel wins only by covering less.
+                    int off = Math.abs(left - centred) + Math.abs(top - wanted);
+                    int better = bestCost == null ? -1 : Arrays.compare(cost, bestCost);
+                    if (better < 0 || (better == 0 && best != null && width == best.width() && off < bestOff)) {
+                        best = new Panel(wrapped.lines(), wrapped.footer(), left, top, width, height);
+                        bestCost = cost;
+                        bestOff = off;
+                    }
+                }
+            }
+        }
+        return Objects.requireNonNull(best, "the full width always gives a place");
+    }
+
+    /**
+     * Where an edge of the panel may go along one axis: where it wants to be, both ends of the screen, and flush
+     * {@code gap} past either side of each rectangle of {@code avoid}; each kept on the screen ({@code 0} to
+     * {@code last}), or {@code wanted} alone where the panel is longer than the screen.
+     */
+    private static Set<Integer> edges(
+            int wanted, int last, List<HudKeepClear.Rect> avoid, int gap, int length, boolean across) {
+        Set<Integer> edges = new TreeSet<>();
+        if (last < 0) {
+            edges.add(wanted);
+            return edges;
+        }
+        edges.add(Math.clamp(wanted, 0, last));
+        edges.add(0);
+        edges.add(last);
+        for (HudKeepClear.Rect rect : avoid) {
+            int near = across ? rect.x() : rect.y();
+            int far = across ? rect.right() : rect.bottom();
+            for (int edge : new int[] {far + gap, near - gap - length}) {
+                if (edge >= 0 && edge <= last) {
+                    edges.add(edge);
+                }
+            }
+        }
+        return edges;
+    }
+
+    private static Wrapped wrapped(Font font, int width) {
         CrtTuning tuning = CrtTuning.current();
         TransmissionLook look = TransmissionLook.current();
         int padding = tuning.padding();
-        int width = Math.min(look.maxWidth(), guiWidth - 2 * look.screenMargin());
         int step = font.lineHeight + tuning.lineSpacing();
         int textWidth = width - 2 * padding;
         List<String> lines = wrap(font, TransmissionOverlay.bodyFull(), textWidth);
@@ -81,8 +209,31 @@ public final class TransmissionHud {
                         .getString(),
                 textWidth));
         int height = 2 * padding + step + look.headerGap() + (lines.size() + footer.size()) * step;
-        int top = Math.max(look.screenMargin(), Math.round(guiHeight * (float) look.centerY() - height / 2f));
-        return new Panel(lines, List.copyOf(footer), (guiWidth - width) / 2, top, width, height);
+        return new Wrapped(width, lines, List.copyOf(footer), height);
+    }
+
+    /**
+     * What {@code panel} covers, least first: how many parts of the {@code cockpit} it touches, how much of them, then
+     * how many of the rest of {@code avoid} and how much. A part counts whole: a title half hidden is not read.
+     */
+    private static long[] cost(
+            HudKeepClear.Rect panel, List<HudKeepClear.Rect> avoid, Set<HudKeepClear.Rect> cockpit, int gap) {
+        long[] cost = new long[4];
+        for (HudKeepClear.Rect rect : avoid) {
+            long shared = sharedArea(panel, rect.grow(gap));
+            if (shared > 0) {
+                int at = cockpit.contains(rect) ? 0 : 2;
+                cost[at]++;
+                cost[at + 1] += shared;
+            }
+        }
+        return cost;
+    }
+
+    private static long sharedArea(HudKeepClear.Rect a, HudKeepClear.Rect b) {
+        long width = Math.max(0, Math.min(a.right(), b.right()) - Math.max(a.x(), b.x()));
+        long height = Math.max(0, Math.min(a.bottom(), b.bottom()) - Math.max(a.y(), b.y()));
+        return width * height;
     }
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
@@ -95,7 +246,7 @@ public final class TransmissionHud {
         int padding = tuning.padding();
         int step = font.lineHeight + tuning.lineSpacing();
 
-        Panel panel = panel(font, graphics.guiWidth(), graphics.guiHeight());
+        Panel panel = panel(Minecraft.getInstance(), graphics.guiWidth(), graphics.guiHeight());
         List<String> lines = panel.lines();
         int left = panel.left();
         int top = panel.top();

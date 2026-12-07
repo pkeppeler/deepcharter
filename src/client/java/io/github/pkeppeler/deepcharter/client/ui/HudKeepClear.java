@@ -1,9 +1,10 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The parts of the HUD that a popup must never cover. Each HUD part registers a {@link Source} from its own init, next to the code
@@ -12,6 +13,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class HudKeepClear {
     private static final List<Source> SOURCES = new ArrayList<>();
+    /** The parts that step aside for every other part, so a part placing itself need not keep clear of them. */
+    private static final Set<Source> YIELDING = new HashSet<>();
 
     private HudKeepClear() {}
 
@@ -47,19 +50,34 @@ public final class HudKeepClear {
         SOURCES.add(source);
     }
 
+    /**
+     * Registers a HUD part that steps aside for every other part: it is not drawn where it would cover one. A popup
+     * still keeps clear of it ({@link #rects}), but a part that places itself does not ({@link #rectsExcept}), since
+     * the yielding part asks where that one is, and each asking the other would never end.
+     */
+    public static void registerYielding(Source source) {
+        register(source);
+        YIELDING.add(source);
+    }
+
     /** Everything a popup must keep clear of on a GUI {@code guiWidth} x {@code guiHeight}, as the HUD draws it now. Client thread. */
     public static List<Rect> rects(Minecraft client, int guiWidth, int guiHeight) {
-        return rectsExcept(null, client, guiWidth, guiHeight);
+        List<Rect> rects = new ArrayList<>();
+        for (Source source : SOURCES) {
+            source.add(client, guiWidth, guiHeight, rects);
+        }
+        return rects;
     }
 
     /**
-     * As {@link #rects}, without {@code skip}'s: for a part that steps aside from the rest of the HUD, which must not
-     * ask its own source (and so itself) where it is.
+     * As {@link #rects}, without {@code skip}'s and without the yielding parts' ({@link #registerYielding}): for a part
+     * that steps aside from or places itself clear of the rest of the HUD, which must not ask its own source (and so
+     * itself) where it is.
      */
-    public static List<Rect> rectsExcept(@Nullable Source skip, Minecraft client, int guiWidth, int guiHeight) {
+    public static List<Rect> rectsExcept(Source skip, Minecraft client, int guiWidth, int guiHeight) {
         List<Rect> rects = new ArrayList<>();
         for (Source source : SOURCES) {
-            if (source != skip) {
+            if (source != skip && !YIELDING.contains(source)) {
                 source.add(client, guiWidth, guiHeight, rects);
             }
         }

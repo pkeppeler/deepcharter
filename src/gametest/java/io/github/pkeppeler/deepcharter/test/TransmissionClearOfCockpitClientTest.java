@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -30,14 +31,23 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for #1476: the transmission panel, shown to a seated pilot, covers none of the cockpit, its gauge
- * titles first, on the GUI of every common window at every GUI scale ({@link CockpitHudClientTest#WINDOWS}). The
- * founding's welcome, t01, is the panel a new pilot meets first, and the longest of the opening ones.
+ * titles first, on the GUI of every common window at every GUI scale ({@link CockpitHudClientTest#WINDOWS}), and on
+ * the narrowest GUI none of it but the scanner. The founding's welcome, t01, is the panel a new pilot meets first, and
+ * the longest of the opening ones.
  */
 public class TransmissionClearOfCockpitClientTest implements FabricClientGameTest {
     /** High in layer 1, far above the signal decay near its floor. */
     private static final int FEET_Y = TestLayers.worldY(1, 150);
     /** The carved room's half-width, whose chunks' light settles before the pilot is seated. */
     private static final int ROOM_RADIUS = 4;
+    /** The narrowest GUI the cockpit is drawn on, which no window in the list gives: 640 x 480 at GUI scale 2. */
+    private static final int[] NARROWEST = {320, 240};
+    /**
+     * What the panel may cover on {@link #NARROWEST} alone: t01 is taller than the room under the gauge titles beside
+     * the scanner's bezel, and narrowed to fit there it is taller than the screen, so it covers the scanner and leaves
+     * every reading clear.
+     */
+    private static final Set<String> SCANNER = Set.of("cockpit scanner window", "cockpit scanner bezel");
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -82,36 +92,49 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
         }
     }
 
-    private static List<String> coverProblems(Minecraft client) {
-        List<String> problems = new ArrayList<>();
-        int checked = 0;
+    /** Every GUI a common window gives at each GUI scale, and the narrowest the cockpit is drawn on. */
+    private static Set<List<Integer>> guis() {
+        Set<List<Integer>> guis = new LinkedHashSet<>();
+        guis.add(List.of(NARROWEST[0], NARROWEST[1]));
         for (int[] window : CockpitHudClientTest.WINDOWS) {
             for (int requested : CockpitHudClientTest.GUI_SCALES) {
                 int[] gui = CockpitHudClientTest.guiSize(window[0], window[1], requested);
-                List<HudKeepClear.Rect> cockpit = CockpitHud.covers(client, gui[0], gui[1]);
-                if (cockpit.isEmpty()) {
-                    continue;
-                }
-                checked++;
-                require(
-                        cockpit.stream().anyMatch(rect -> rect.what().endsWith(" title")),
-                        "the pilot's cockpit shows its gauge titles on " + gui[0] + " x " + gui[1]);
-                HudKeepClear.Rect panel = HudKeepClear.rects(client, gui[0], gui[1]).stream()
-                        .filter(rect -> rect.what().equals("transmission"))
-                        .findFirst()
-                        .orElseThrow(() -> new AssertionError("no transmission panel on " + gui[0] + " x " + gui[1]));
-                if (panel.x() < 0 || panel.y() < 0 || panel.right() > gui[0] || panel.bottom() > gui[1]) {
-                    problems.add(gui[0] + " x " + gui[1] + ": the panel " + panel + " leaves the screen");
-                }
-                for (HudKeepClear.Rect part : cockpit) {
-                    if (panel.overlaps(part)) {
-                        problems.add(gui[0] + " x " + gui[1] + ": the panel " + panel + " covers the " + part.what()
-                                + " " + part);
-                    }
+                guis.add(List.of(gui[0], gui[1]));
+            }
+        }
+        return guis;
+    }
+
+    private static List<String> coverProblems(Minecraft client) {
+        List<String> problems = new ArrayList<>();
+        for (List<Integer> gui : guis()) {
+            int width = gui.get(0);
+            int height = gui.get(1);
+            String where = width + " x " + height;
+            List<HudKeepClear.Rect> cockpit = CockpitHud.covers(client, width, height);
+            if (cockpit.isEmpty()) {
+                continue;
+            }
+            require(
+                    cockpit.stream().anyMatch(rect -> rect.what().endsWith(" title")),
+                    "the pilot's cockpit shows its gauge titles on " + where);
+            HudKeepClear.Rect panel = HudKeepClear.rects(client, width, height).stream()
+                    .filter(rect -> rect.what().equals("transmission"))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("no transmission panel on " + where));
+            if (panel.x() < 0 || panel.y() < 0 || panel.right() > width || panel.bottom() > height) {
+                problems.add(where + ": the panel " + panel + " leaves the screen");
+            }
+            boolean narrowest = width == NARROWEST[0] && height == NARROWEST[1];
+            for (HudKeepClear.Rect part : cockpit) {
+                if (panel.overlaps(part) && !(narrowest && SCANNER.contains(part.what()))) {
+                    problems.add(where + ": the panel " + panel + " covers the " + part.what() + " " + part);
                 }
             }
         }
-        require(checked > 0, "the cockpit should be drawn on at least one GUI");
+        require(
+                !CockpitHud.covers(client, NARROWEST[0], NARROWEST[1]).isEmpty(),
+                "the cockpit should be drawn on the narrowest GUI, 320 x 240");
         return problems;
     }
 }

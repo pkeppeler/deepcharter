@@ -60,7 +60,7 @@ public final class CharterSidebarHud {
                 vanilla.extractRenderState(graphics, deltaTracker);
             }
         });
-        HudKeepClear.register(SOURCE);
+        HudKeepClear.registerYielding(SOURCE);
     }
 
     public static boolean hidden() {
