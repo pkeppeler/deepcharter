@@ -106,6 +106,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         TRACKED.forEach(BoreTripsClientTest::requireClass);
         int forceSendsBefore = ForceSends.total();
+        int flightBefore = ForceSends.flightTicks();
         TwoSeatPods.armClient(true);
         List<Tripped> trips = new ArrayList<>();
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
@@ -144,6 +145,8 @@ public class BoreTripsClientTest implements FabricClientGameTest {
         } finally {
             TwoSeatPods.armClient(false);
         }
+        int flew = ForceSends.flightTicks() - flightBefore;
+        require(flew == 0, "a player flew for " + flew + " ticks, and a flight's landing logs the force-send (#1343)");
         expectSteady(trips);
     }
 

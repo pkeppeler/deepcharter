@@ -69,6 +69,7 @@ public final class ForceSendProbe {
     private static final Map<UUID, Deque<Move>> MOVES = new ConcurrentHashMap<>();
     private static final ConcurrentLinkedQueue<Shot> SHOTS = new ConcurrentLinkedQueue<>();
     private static final AtomicInteger DISAGREEMENTS = new AtomicInteger();
+    private static final AtomicInteger UNSUPPORTED = new AtomicInteger();
     private static volatile boolean watching;
 
     private ForceSendProbe() {}
@@ -83,12 +84,20 @@ public final class ForceSendProbe {
     }
 
     /**
-     * The on-foot move packets since the JVM started, while watching, that met vanilla's force-send condition
-     * (on-ground over a server move with no collision below), cooldown or not: how often the client and server
-     * disagree, where the log line shows at most one in 200 ticks.
+     * Monotonic: the on-foot move packets, while watching, that met vanilla's force-send condition (on-ground over a
+     * server move with no collision below), cooldown or not: how often the client and server disagree, where the log
+     * line shows at most one in 200 ticks.
      */
     public static int disagreements() {
         return DISAGREEMENTS.get();
+    }
+
+    /**
+     * Monotonic: the {@link #disagreements} whose landing box no server block holds up: the client stands on a block
+     * the server lacks. The rest are vanilla's stale-move race, and a force-send for one resends what the client has.
+     */
+    public static int unsupported() {
+        return UNSUPPORTED.get();
     }
 
     /** The next force-send recorded, or null when there is none. */
@@ -109,6 +118,12 @@ public final class ForceSendProbe {
                 player.getDeltaMovement().y);
         if (onGround && !move.collidedBelow()) {
             DISAGREEMENTS.incrementAndGet();
+            if (!supports(
+                    player.level(),
+                    player,
+                    player.getDimensions(player.getPose()).makeBoundingBox(to))) {
+                UNSUPPORTED.incrementAndGet();
+            }
         }
         Deque<Move> moves = MOVES.computeIfAbsent(player.getUUID(), id -> new ArrayDeque<>());
         synchronized (moves) {

@@ -38,8 +38,8 @@ DedicatedServerReleaseClientTest 18
 DeepCharterClientGameTest 21
 DrifterClientTest 13
 FarChunksReleaseClientTest 12
-FlightLandingForceSendClientTest 82
 FloodlightBeamsClientTest 15
+ForceSendRateClientTest 59
 FrontCameraClientTest 45
 FuelPumpClientTest 14
 GiantFungiClientTest 1
@@ -96,7 +96,6 @@ ProspectorChassisClientTest 20
 QuestMapClientTest 17
 RealInputTypingClientTest 13
 RecipeFillClientTest 23
-RefusedPatchForceSendClientTest 81
 RepairStationClientTest 14
 RepairStationFitClientTest 13
 RetainedClientTest 19

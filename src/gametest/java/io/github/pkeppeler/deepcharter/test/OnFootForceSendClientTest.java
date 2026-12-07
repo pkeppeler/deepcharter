@@ -184,6 +184,7 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
             return s.getTickCount();
         });
         int before = ForceSends.total();
+        int flightBefore = ForceSends.flightTicks();
         TickWatch.start();
         ForceSendProbe.watch(true);
         probing = true;
@@ -262,6 +263,8 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
         for (String line : excused) {
             LOGGER.info("Excused: {}", line);
         }
+        int flew = ForceSends.flightTicks() - flightBefore;
+        require(flew == 0, "the player flew for " + flew + " ticks, and a flight's landing logs the line (#1343)");
         long unsupported = seen.stream().filter(line -> !line.serverSupported()).count();
         require(
                 total == seen.size() && unsupported == 0 && excused.size() <= MAX_EXCUSED,
