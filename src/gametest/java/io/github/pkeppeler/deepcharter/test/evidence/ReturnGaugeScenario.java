@@ -50,8 +50,6 @@ import net.minecraft.world.phys.Vec3;
 public class ReturnGaugeScenario extends EvidenceScenario {
     /** Blocks east and south of the colony's centre, clear of its pad and roads. */
     private static final int OFFSET = 200;
-    /** The shaft's foot, in layer 2's own Y: mid-layer, far above the signal decay near its floor. */
-    private static final int FOOT_LOCAL_Y = 128;
     /** Blocks the pod is lowered at each step of the descent. */
     private static final int STEP = 40;
 
@@ -84,7 +82,8 @@ public class ReturnGaugeScenario extends EvidenceScenario {
             int x = site[0];
             int z = site[1];
             int ground = site[2];
-            int foot = TestLayers.worldY(2, FOOT_LOCAL_Y);
+            // The layer room's height, in layer 2: far above the signal decay near its floor.
+            int foot = TestLayers.worldY(2, LAYER_ROOM_LOCAL_Y);
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel overworld = server.overworld();
                 RoomCarver.carve(overworld, x - 3, x + 3, foot - 3, foot - 1, z - 3, z + 3, Blocks.STONE);
