@@ -20,11 +20,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
- * The unattended risk line of an outpost's terminals (ADR 0135, 0179): what a creature would find if everyone left
- * now. Green "SEALED AND QUIET" when the shell exposes nothing, has no gap, the hall is lit and nothing in it is heard
+ * The unattended risk line of an outpost's terminals (ADR 0135, 0179): what a creature would find if everyone left now.
+ * Green "SEALED AND QUIET" when the shell exposes nothing, has no gap, the hall is lit and nothing in it is heard
  * outside; otherwise, in amber, how many blocks a visit could break or reach, how many cells of the hall's shell are
- * open onto the outside, whether the hall is dark, and how many machines a Drifter outside hears. It stands on the hall's fuel pump only: the ore processor beside it has no room under its header for a
- * second line. Any player who opens the pump sees it, as the suit's risk line ({@code OutpostRisks}).
+ * open onto the outside, whether the hall is dark, and how many machines a Drifter outside hears. It stands on the
+ * hall's fuel pump only: the ore processor beside it has no room under its header for a second line. Any player who
+ * opens the pump sees it, as the suit's risk line ({@code OutpostRisks}).
  */
 public final class OutpostRiskNotices {
     /** The highest count the line spells out: past it, "999+", so the line keeps its width on the pump's screen. */

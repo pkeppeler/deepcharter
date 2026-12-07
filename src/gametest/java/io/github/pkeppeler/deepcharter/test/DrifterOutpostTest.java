@@ -54,8 +54,8 @@ import net.minecraft.world.phys.Vec3;
 public class DrifterOutpostTest {
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
     /**
-     * Ticks a heard machine has to draw the drifter: a sweep's refresh, then a look ({@link DrifterTuning.Noise#lookTicks}),
-     * with margin.
+     * Ticks a heard machine has to draw the drifter: a sweep's refresh, then a look ({@link
+     * DrifterTuning.Noise#lookTicks}), with margin.
      */
     private static final int DRAW_TICKS = 60;
     /** Ticks after a drifter is drawn that it has to arm and reach the furnace 3 blocks away, and burst. */

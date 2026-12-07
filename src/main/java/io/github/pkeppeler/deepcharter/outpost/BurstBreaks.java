@@ -19,8 +19,8 @@ import net.minecraft.world.phys.Vec3;
  * What a Drifter's burst breaks (ADR 0072, 0179): the gas eats the blocks it reaches ({@link OutpostShell#reachFrom})
  * that the depth does not hold, nearest first, at most {@link ShellTuning#burstBreaks}. The same blocks a Sleeper's
  * visit may break ({@link OutpostSettling#breakable}): never a terminal, a pad, a heap or the world's own rock. It
- * applies wherever a drifter bursts, at an outpost's machine or beside a lined bore. A storage block spills into a heap.
- * Each break shows the block's own crumble, so the loss is seen as it happens.
+ * applies wherever a drifter bursts, at an outpost's machine or beside a lined bore. A storage block spills into a
+ * heap. Each break shows the block's own crumble, so the loss is seen as it happens.
  */
 public final class BurstBreaks {
     private BurstBreaks() {}

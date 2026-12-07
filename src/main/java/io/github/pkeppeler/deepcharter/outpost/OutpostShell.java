@@ -385,8 +385,8 @@ public final class OutpostShell {
     }
 
     /**
-     * The blocks a burst at {@code centre} reaches (ADR 0179): those with a face on an open cell that the gas spreads to
-     * from the burst, through open cells only, without leaving the ball of {@code radius} blocks round it. A block
+     * The blocks a burst at {@code centre} reaches (ADR 0179): those with a face on an open cell that the gas spreads
+     * to from the burst, through open cells only, without leaving the ball of {@code radius} blocks round it. A block
      * counts when its own middle is in the ball too. Nearest first. Cells in a chunk that is not loaded are skipped.
      */
     public static List<BlockPos> reachFrom(Terrain terrain, Vec3 centre, double radius) {

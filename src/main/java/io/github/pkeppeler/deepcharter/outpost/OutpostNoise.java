@@ -42,7 +42,10 @@ import net.minecraft.world.phys.Vec3;
 public final class OutpostNoise {
     /** Machines: the terminals and the furnaces. Each is heard at {@link ShellTuning#machineLoudness}. */
     public static final TagKey<Block> MACHINES = tag("noise/machine");
-    /** Pads, where pods land and lift; none is built yet, so the tag ships empty. Heard at {@link ShellTuning#padLoudness}. */
+    /**
+     * Pads, where pods land and lift; none is built yet, so the tag ships empty. Heard at {@link
+     * ShellTuning#padLoudness}.
+     */
     public static final TagKey<Block> PADS = tag("noise/pad");
 
     /** What makes a noise, and how loud it is. */
@@ -60,7 +63,9 @@ public final class OutpostNoise {
         }
     }
 
-    /** A source a creature outside hears: where it is (a pod's block for an engine, the lower block of a tall machine). */
+    /**
+     * A source a creature outside hears: where it is (a pod's block for an engine, the lower block of a tall machine).
+     */
     public record Heard(BlockPos pos, Kind kind) {}
 
     /** Each outpost's live noise, while it has one, rewritten every sweep. Server thread only. */

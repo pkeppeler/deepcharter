@@ -212,8 +212,8 @@ public class FeltTest {
     }
 
     /**
-     * Felt is rated for nothing: the layer 3 rule lets a visit or a burst break it wherever a creature reaches it, so it
-     * belongs inside a rated shell.
+     * Felt is rated for nothing: the layer 3 rule lets a visit or a burst break it wherever a creature reaches it, so
+     * it belongs inside a rated shell.
      */
     @GameTest
     public void feltIsRatedForNothing(GameTestHelper helper) {

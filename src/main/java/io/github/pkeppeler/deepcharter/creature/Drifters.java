@@ -47,7 +47,9 @@ public final class Drifters {
     public static final TagKey<Biome> FUNGAL_HOLLOWS =
             TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fungal_hollows"));
 
-    /** What makes a noise: a pod's drill, a person's steps, or an outpost's machine heard through its shell (ADR 0179). */
+    /**
+     * What makes a noise: a pod's drill, a person's steps, or an outpost's machine heard through its shell (ADR 0179).
+     */
     public enum Kind {
         DRILL,
         STEPS,
@@ -172,9 +174,10 @@ public final class Drifters {
     }
 
     /**
-     * Listens to the level: every pod drilling with a person aboard makes the drill's noise, every person on foot makes the sprint's
-     * or the footstep's, by how far they went since the last look in this level, and whatever {@link #listen} registered adds its own. A spectator, a creative player, one who sneaks or stands,
-     * and one who was moved a long way at once (a teleport, a change of level) make none.
+     * Listens to the level: every pod drilling with a person aboard makes the drill's noise, every person on foot makes
+     * the sprint's or the footstep's, by how far they went since the last look in this level, and whatever {@link
+     * #listen} registered adds its own. A spectator, a creative player, one who sneaks or stands, and one who was moved
+     * a long way at once (a teleport, a change of level) make none.
      */
     private static void look(ServerLevel level) {
         DrifterTuning.Noise tuning = DrifterTuning.DEFAULT.noise();
