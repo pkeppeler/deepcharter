@@ -50,7 +50,7 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     static final ExtraModelKey<BlockStateModel> BODY = ExtraModelKey.create(() -> "supply crate body");
     static final ExtraModelKey<BlockStateModel> WEST_DOOR = ExtraModelKey.create(() -> "supply crate west door");
     static final ExtraModelKey<BlockStateModel> EAST_DOOR = ExtraModelKey.create(() -> "supply crate east door");
-    /** The double crate's halves, each drawn facing north: the west one is the chest's left half, the east its right. */
+    /** The double crate's halves, each drawn facing north: the west is the chest's left half, the east its right. */
     static final ExtraModelKey<BlockStateModel> DOUBLE_WEST =
             ExtraModelKey.create(() -> "supply crate double west half");
 
