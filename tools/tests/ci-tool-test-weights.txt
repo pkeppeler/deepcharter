@@ -29,6 +29,7 @@ test_gametest_slots.py 1
 test_gate_batch_unread.py 1
 test_gate_checks_python_guard.py 1
 test_git_env_scrub.py 1
+test_json_duplicate_keys.py 1
 test_lambert_clock.py 11
 test_lampless_figure.py 1
 test_lang_text.py 1
