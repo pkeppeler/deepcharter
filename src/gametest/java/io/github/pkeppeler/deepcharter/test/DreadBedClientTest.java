@@ -9,11 +9,11 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -21,8 +21,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -74,42 +72,24 @@ public class DreadBedClientTest implements FabricClientGameTest {
 
     private static final RandomSource RANDOM = RandomSource.create();
 
-    /**
-     * Every sound the engine starts; a looping one is heard again now and then (for its subtitle), so an instance can
-     * be here twice.
-     */
-    private static final class Heard implements SoundEventListener {
-        private final List<SoundInstance> played = new CopyOnWriteArrayList<>();
+    /** The beds started so far, each once. */
+    private static List<SoundInstance> beds(HeardSounds heard) {
+        return heard.started().stream()
+                .filter(s -> s.getIdentifier().equals(DREAD))
+                .toList();
+    }
 
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            played.add(sound);
-        }
+    /** The beds the engine plays now. */
+    private static List<SoundInstance> bedsPlaying(Minecraft client, HeardSounds heard) {
+        return heard.playing(client, s -> s.getIdentifier().equals(DREAD));
+    }
 
-        /** The beds started so far, each once (an instance is its own identity). */
-        List<SoundInstance> beds() {
-            return played.stream()
-                    .filter(s -> s.getIdentifier().equals(DREAD))
-                    .distinct()
-                    .toList();
-        }
-
-        /** The beds the engine plays now. */
-        List<SoundInstance> bedsPlaying(Minecraft client) {
-            return beds().stream()
-                    .filter(s -> client.getSoundManager().isActive(s))
-                    .toList();
-        }
-
-        /** The level of the biome's loudest playing drone (its own fade times the duck), 0 when none plays. */
-        float drone(Minecraft client) {
-            return (float) played.stream()
-                    .filter(s -> s instanceof BiomeAmbientSoundsHandler.LoopSoundInstance
-                            && client.getSoundManager().isActive(s))
-                    .mapToDouble(DreadBedClientTest::level)
-                    .max()
-                    .orElse(0);
-        }
+    /** The level of the biome's loudest playing drone (its own fade times the duck), 0 when none plays. */
+    private static float drone(Minecraft client, HeardSounds heard) {
+        return (float) heard.playing(client, s -> s instanceof BiomeAmbientSoundsHandler.LoopSoundInstance).stream()
+                .mapToDouble(DreadBedClientTest::level)
+                .max()
+                .orElse(0);
     }
 
     /** A sound's own level, 0 to 1: its volume without the sounds.json volume that {@code getVolume} multiplies in. */
@@ -123,11 +103,10 @@ public class DreadBedClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
         // The most beds the engine played at once, sampled on every wait below.
         AtomicInteger most = new AtomicInteger();
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+        try (HeardSounds heard = HeardSounds.listen(context, sound -> true);
+                TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             int[] ids = {0, 0, 0};
             singleplayer.getServer().runOnServer(server -> {
                 server.setDifficulty(Difficulty.NORMAL, true);
@@ -147,8 +126,8 @@ public class DreadBedClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context,
                     "the biome's drone at full",
-                    client -> heard.drone(client) >= FULL,
-                    client -> "drone " + heard.drone(client));
+                    client -> drone(client, heard) >= FULL,
+                    client -> "drone " + drone(client, heard));
 
             // On foot: a figure takes hold of the player, the bed rises and the drone ducks.
             singleplayer.getServer().runOnServer(server -> ids[0] = figure(player(server), -FIGURE_GAP));
@@ -158,8 +137,8 @@ public class DreadBedClientTest implements FabricClientGameTest {
                     client -> watch(client, heard, most) && bedLevel(client, heard) >= FULL && ducked(client, heard),
                     client -> state(client, heard));
             require(
-                    heard.beds().size() == 1,
-                    "one bed started, not " + heard.beds().size());
+                    beds(heard).size() == 1,
+                    "one bed started, not " + beds(heard).size());
 
             // A torch in hand does not end it: a light keeps the next figure off, it frees no one held.
             long[] torchAt = {0};
@@ -208,8 +187,8 @@ public class DreadBedClientTest implements FabricClientGameTest {
                     client -> state(client, heard) + ", figures holding " + holds(client, ids[0]) + " "
                             + holds(client, ids[1]));
             require(
-                    heard.beds().size() == 1,
-                    "a second figure started a second bed: " + heard.beds().size());
+                    beds(heard).size() == 1,
+                    "a second figure started a second bed: " + beds(heard).size());
 
             // The hull's figure is struck off: the player is still held, so the bed plays on, the same one.
             strikeOff(singleplayer, ids[1]);
@@ -219,7 +198,7 @@ public class DreadBedClientTest implements FabricClientGameTest {
                     client -> watch(client, heard, most) && !holds(client, ids[1]),
                     client -> state(client, heard));
             context.runOnClient(client -> require(
-                    bedLevel(client, heard) >= FULL && heard.beds().size() == 1,
+                    bedLevel(client, heard) >= FULL && beds(heard).size() == 1,
                     "the bed should play on, the same one, while the other figure holds: " + state(client, heard)));
 
             // The last figure is struck off: the bed fades, not cut, then stops, and the drone comes back.
@@ -234,13 +213,13 @@ public class DreadBedClientTest implements FabricClientGameTest {
                         if (bed > GONE && bed < FULL) {
                             between[0] = bed;
                         }
-                        return heard.bedsPlaying(client).isEmpty() && heard.drone(client) >= FULL;
+                        return bedsPlaying(client, heard).isEmpty() && drone(client, heard) >= FULL;
                     },
                     client -> state(client, heard));
             require(between[0] > 0, "the bed was cut, not faded: no level between silence and full was heard");
             require(
-                    heard.beds().size() == 1,
-                    "no bed starts once no one is held: " + heard.beds().size());
+                    beds(heard).size() == 1,
+                    "no bed starts once no one is held: " + beds(heard).size());
             require(most.get() == 1, "the engine played " + most.get() + " beds at once");
         }
     }
@@ -292,27 +271,27 @@ public class DreadBedClientTest implements FabricClientGameTest {
     }
 
     /** The level of the bed the engine plays now, 0 when none plays. */
-    private static float bedLevel(Minecraft client, Heard heard) {
-        return (float) heard.bedsPlaying(client).stream()
+    private static float bedLevel(Minecraft client, HeardSounds heard) {
+        return (float) bedsPlaying(client, heard).stream()
                 .mapToDouble(DreadBedClientTest::level)
                 .max()
                 .orElse(0);
     }
 
     /** Whether the drone sits at its duck: a full bed, heard at full (the test's default sliders). */
-    private static boolean ducked(Minecraft client, Heard heard) {
-        return Math.abs(heard.drone(client) - SoundTuning.DEFAULT.droneDuck()) <= DUCK_TOLERANCE;
+    private static boolean ducked(Minecraft client, HeardSounds heard) {
+        return Math.abs(drone(client, heard) - SoundTuning.DEFAULT.droneDuck()) <= DUCK_TOLERANCE;
     }
 
     /** Records how many beds the engine plays at once; always true, so it can lead a wait's condition. */
-    private static boolean watch(Minecraft client, Heard heard, AtomicInteger most) {
-        most.accumulateAndGet(heard.bedsPlaying(client).size(), Math::max);
+    private static boolean watch(Minecraft client, HeardSounds heard, AtomicInteger most) {
+        most.accumulateAndGet(bedsPlaying(client, heard).size(), Math::max);
         return true;
     }
 
-    private static String state(Minecraft client, Heard heard) {
-        return "beds started " + heard.beds().size() + ", playing "
-                + heard.bedsPlaying(client).size() + ", bed " + bedLevel(client, heard) + ", drone "
-                + heard.drone(client);
+    private static String state(Minecraft client, HeardSounds heard) {
+        return "beds started " + beds(heard).size() + ", playing "
+                + bedsPlaying(client, heard).size() + ", bed " + bedLevel(client, heard) + ", drone "
+                + drone(client, heard);
     }
 }

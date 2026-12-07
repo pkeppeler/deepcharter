@@ -7,13 +7,13 @@ import io.github.pkeppeler.deepcharter.client.layer.FadeHold;
 import io.github.pkeppeler.deepcharter.client.theme.BreachLook;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import java.util.ArrayList;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.sounds.SoundEventListener;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 
@@ -48,12 +48,12 @@ public class BreachFadeHoldClientTest implements FabricClientGameTest {
 
     /** A crossing plays the breach's own sound to the pilot, never the vanilla explosion it played before (#1293). */
     private static void aCrossingSoundsAsTheCrustGivingWayNotAsAnExplosion(Minecraft client) {
-        List<Identifier> started = new ArrayList<>();
-        SoundEventListener listener = (sound, events, range) -> started.add(sound.getIdentifier());
-        client.getSoundManager().addListener(listener);
-        BreachEffects.reset();
-        BreachEffects.begin(true);
-        client.getSoundManager().removeListener(listener);
+        List<Identifier> started;
+        try (HeardSounds heard = HeardSounds.listen(client, sound -> true)) {
+            BreachEffects.reset();
+            BreachEffects.begin(true);
+            started = heard.started().stream().map(SoundInstance::getIdentifier).toList();
+        }
         BreachEffects.reset();
         require(
                 started.contains(DeepSound.BREACH_RUMBLE.event().location()),
