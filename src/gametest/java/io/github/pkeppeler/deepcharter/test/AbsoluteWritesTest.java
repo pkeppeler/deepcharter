@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,7 +32,8 @@ import org.jspecify.annotations.Nullable;
  * through its info; a block set straight on the level outside the structure and left is named, and put back it is not;
  * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each exclusion (the test's own structure, a column it
  * claims, a level the tests do not share, a terminal's look) has a case it keeps quiet and one just past it that is
- * still named. Every case puts the world back as it found it, so the test itself passes.
+ * still named. A block set in a running neighbour's structure fails the writer, put back or not (#1733). Every case puts
+ * the world back as it found it, so the test itself passes.
  */
 public class AbsoluteWritesTest {
     /** The columns this class claims in {@code TestSiteTable}: one claimed, and the one east of it, unclaimed. */
@@ -284,6 +286,37 @@ public class AbsoluteWritesTest {
                 level.getBlockState(past),
                 past,
                 before);
+        helper.succeed();
+    }
+
+    /**
+     * A block set in another running test's structure fails the writer though it is put back in the same tick, naming
+     * the other test (#1733): the runner lays a batch's tests side by side. Caught: the write into a neighbour's
+     * structure not recorded, or {@code settle} not reporting it.
+     */
+    @GameTest
+    public void aBlockSetInARunningNeighboursStructureFailsTheTest(GameTestHelper helper) {
+        GameTestInfo info = MockPlayers.testInfo(helper);
+        ServerLevel level = helper.getLevel();
+        GameTestInfo neighbour = AbsoluteWrites.running().stream()
+                .filter(other -> other != info && !other.isDone() && other.getLevel() == level)
+                .findFirst()
+                .orElseThrow(() -> failure(helper, "no other test runs beside this one; run it with its class"));
+        AABB bounds = neighbour.getStructureBounds();
+        // The neighbour's top corner: a cell of its structure that no test of this class builds in.
+        BlockPos inside = BlockPos.containing(bounds.maxX - 1, bounds.maxY - 1, bounds.maxZ - 1);
+        BlockState before = level.getBlockState(inside);
+        level.setBlock(inside, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(inside, before, Block.UPDATE_CLIENTS);
+        Optional<GameTestException> failure = AbsoluteWrites.settle(info);
+        String said = failure.map(f -> f.getDescription().getString()).orElse("nothing");
+        expect(
+                helper,
+                said.contains(place(inside)) && said.contains(neighbour.id().toString()) && said.contains("#1733"),
+                "a stone set and put back at %s, in %s's structure, should fail this test naming both; it failed with %s",
+                place(inside),
+                neighbour.id(),
+                said);
         helper.succeed();
     }
 

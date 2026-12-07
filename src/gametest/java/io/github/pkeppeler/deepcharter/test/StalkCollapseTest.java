@@ -57,6 +57,15 @@ import org.jspecify.annotations.Nullable;
  * here: a server GameTest has no client behind it.
  */
 public class StalkCollapseTest {
+    /**
+     * The structure every case runs in, large enough to hold all a case writes and where its far player stands, so that
+     * nothing lands in a neighbour's structure while the neighbour runs (#1733: the floor at {@link #FLOOR_ROW} buried
+     * the waiting mock players of the next row's tests). The sky builds stand above every neighbour instead.
+     */
+    private static final String STRUCTURE = "deepcharter-test:stalk_collapse";
+    /** How far the case's own frame is shifted into {@link #STRUCTURE} on x and z, so its negative {@link #AREA_MIN} is inside it. */
+    private static final int SHIFT = 2;
+
     /** The row of the test area that holds its stone floor (a row of the test structure, not a world height). */
     private static final int FLOOR_ROW = 1;
     /** The first block a stalk stands in. */
@@ -84,6 +93,11 @@ public class StalkCollapseTest {
     private static final int RATE_ATTEMPTS = 600;
     private static final long RATE_SEED = 855;
 
+    /** {@code pos} of the case's own frame, absolute: the helper's position {@link #SHIFT} blocks further in. */
+    private static BlockPos at(GameTestHelper helper, BlockPos pos) {
+        return helper.absolutePos(pos.offset(SHIFT, 0, SHIFT));
+    }
+
     private static Block ours(String path) {
         return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path));
     }
@@ -94,14 +108,12 @@ public class StalkCollapseTest {
         for (int x = AREA_MIN; x <= AREA_MAX; x++) {
             for (int z = AREA_MIN; z <= AREA_MAX; z++) {
                 level.setBlock(
-                        helper.absolutePos(new BlockPos(x, FLOOR_ROW, z)),
+                        at(helper, new BlockPos(x, FLOOR_ROW, z)),
                         Blocks.STONE.defaultBlockState(),
                         Block.UPDATE_CLIENTS);
                 for (int y = BASE_ROW; y <= BASE_ROW + height; y++) {
                     level.setBlock(
-                            helper.absolutePos(new BlockPos(x, y, z)),
-                            Blocks.AIR.defaultBlockState(),
-                            Block.UPDATE_CLIENTS);
+                            at(helper, new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
         }
@@ -112,8 +124,8 @@ public class StalkCollapseTest {
      * polls: it throws until they all are. Call it from the test method.
      */
     private static Runnable countable(GameTestHelper helper) {
-        BlockPos low = helper.absolutePos(new BlockPos(-AWAIT_REACH, 0, -AWAIT_REACH));
-        BlockPos high = helper.absolutePos(new BlockPos(AWAIT_REACH, 0, AWAIT_REACH));
+        BlockPos low = at(helper, new BlockPos(-AWAIT_REACH, 0, -AWAIT_REACH));
+        BlockPos high = at(helper, new BlockPos(AWAIT_REACH, 0, AWAIT_REACH));
         List<BlockPos> chunks = new ArrayList<>();
         for (int chunkX = low.getX() >> 4; chunkX <= high.getX() >> 4; chunkX++) {
             for (int chunkZ = low.getZ() >> 4; chunkZ <= high.getZ() >> 4; chunkZ++) {
@@ -145,8 +157,7 @@ public class StalkCollapseTest {
     private static MockPlayer farPlayer(GameTestHelper helper, String name) {
         MockPlayer mock = MockPlayers.join(helper, name);
         mock.player().setGameMode(GameType.SURVIVAL);
-        mock.teleportTo(
-                helper.getLevel(), Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(0, BASE_ROW, FAR_Z))), 0, 0);
+        mock.teleportTo(helper.getLevel(), Vec3.atBottomCenterOf(at(helper, new BlockPos(0, BASE_ROW, FAR_Z))), 0, 0);
         return mock;
     }
 
@@ -155,8 +166,7 @@ public class StalkCollapseTest {
                 .defaultBlockState()
                 .setValue(RotatedPillarBlock.AXIS, net.minecraft.core.Direction.Axis.Y);
         for (int index = 0; index < height; index++) {
-            helper.getLevel()
-                    .setBlock(helper.absolutePos(new BlockPos(x, BASE_ROW + index, z)), stalk, Block.UPDATE_CLIENTS);
+            helper.getLevel().setBlock(at(helper, new BlockPos(x, BASE_ROW + index, z)), stalk, Block.UPDATE_CLIENTS);
         }
     }
 
@@ -166,8 +176,8 @@ public class StalkCollapseTest {
 
     /** The area above the floor, absolute: where the stalk and its burst cells are. */
     private static AABB stalkRegion(GameTestHelper helper) {
-        BlockPos low = helper.absolutePos(new BlockPos(AREA_MIN, BASE_ROW, AREA_MIN));
-        BlockPos high = helper.absolutePos(new BlockPos(AREA_MAX, BASE_ROW + AREA_TOP, AREA_MAX));
+        BlockPos low = at(helper, new BlockPos(AREA_MIN, BASE_ROW, AREA_MIN));
+        BlockPos high = at(helper, new BlockPos(AREA_MAX, BASE_ROW + AREA_TOP, AREA_MAX));
         return new AABB(low).minmax(new AABB(high));
     }
 
@@ -205,7 +215,7 @@ public class StalkCollapseTest {
      * Breaking a segment drops everything above it in the tick of the break; the segments below stay, and the drops are
      * the by-hand drops.
      */
-    @GameTest(maxTicks = COUNT_MAX_TICKS, environment = SINGLE_ALONE)
+    @GameTest(maxTicks = COUNT_MAX_TICKS, environment = SINGLE_ALONE, structure = STRUCTURE)
     public void breakingASegmentCollapsesEverythingAboveIt(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
@@ -222,7 +232,7 @@ public class StalkCollapseTest {
                     column(helper, 2, 2, COLUMN_HEIGHT);
                     ItemSpawns reference = ItemSpawns.start(helper, stalkRegion(helper));
                     for (int index = COLUMN_HEIGHT - 1; index >= BROKEN_SEGMENT; index--) {
-                        breakByHand(helper, player, helper.absolutePos(new BlockPos(2, BASE_ROW + index, 2)));
+                        breakByHand(helper, player, at(helper, new BlockPos(2, BASE_ROW + index, 2)));
                     }
                     byHand.set(reference.stop());
                     if (byHand.get().getOrDefault("deepcharter:fungal_stalk", 0) != COLUMN_HEIGHT - BROKEN_SEGMENT) {
@@ -236,12 +246,12 @@ public class StalkCollapseTest {
                     // The collapse: one break.
                     column(helper, 2, 2, COLUMN_HEIGHT);
                     collapse.set(ItemSpawns.start(helper, stalkRegion(helper)));
-                    breakByHand(helper, player, helper.absolutePos(new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
+                    breakByHand(helper, player, at(helper, new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
                 })
                 .thenExecute(() -> {
                     for (int index = 0; index < COLUMN_HEIGHT; index++) {
-                        boolean stands = isStalkBlock(
-                                level.getBlockState(helper.absolutePos(new BlockPos(2, BASE_ROW + index, 2))));
+                        boolean stands =
+                                isStalkBlock(level.getBlockState(at(helper, new BlockPos(2, BASE_ROW + index, 2))));
                         if (stands != (index < BROKEN_SEGMENT)) {
                             throw failure(
                                     helper,
@@ -250,7 +260,7 @@ public class StalkCollapseTest {
                                     stands ? "still stands" : "is gone");
                         }
                     }
-                    if (!level.getBlockState(helper.absolutePos(new BlockPos(2, FLOOR_ROW, 2)))
+                    if (!level.getBlockState(at(helper, new BlockPos(2, FLOOR_ROW, 2)))
                             .is(Blocks.STONE)) {
                         throw failure(helper, "the floor under the column was touched");
                     }
@@ -265,16 +275,16 @@ public class StalkCollapseTest {
     /**
      * Breaking a segment takes the whole column above it in the same tick, as sugar cane goes: nothing sags or waits.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void theColumnCollapsesInTheTickOfTheBreak(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = farPlayer(helper, "stalk-instant");
         column(helper, 2, 2, COLUMN_HEIGHT);
-        breakByHand(helper, player, helper.absolutePos(new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
+        breakByHand(helper, player, at(helper, new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
         for (int index = BROKEN_SEGMENT; index < COLUMN_HEIGHT; index++) {
-            if (isStalkBlock(level.getBlockState(helper.absolutePos(new BlockPos(2, BASE_ROW + index, 2))))) {
+            if (isStalkBlock(level.getBlockState(at(helper, new BlockPos(2, BASE_ROW + index, 2))))) {
                 throw failure(helper, "segment %s still stands in the tick of the break", index);
             }
         }
@@ -282,18 +292,18 @@ public class StalkCollapseTest {
     }
 
     /** SPEC: the rules are never a mystery. The puff is atmosphere, so a player beside the stalk takes no damage and no status effect. */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void theCollapseDoesNothingToAPlayerBeside(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = MockPlayers.join(helper, "stalk-beside");
         player.player().setGameMode(GameType.SURVIVAL);
-        player.teleportTo(level, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, BASE_ROW, 2))), 0, 0);
+        player.teleportTo(level, Vec3.atBottomCenterOf(at(helper, new BlockPos(3, BASE_ROW, 2))), 0, 0);
         column(helper, 2, 2, COLUMN_HEIGHT);
         float health = player.player().getHealth();
-        breakByHand(helper, player, helper.absolutePos(new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
-        if (isStalkBlock(level.getBlockState(helper.absolutePos(new BlockPos(2, BASE_ROW + COLUMN_HEIGHT - 1, 2))))) {
+        breakByHand(helper, player, at(helper, new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
+        if (isStalkBlock(level.getBlockState(at(helper, new BlockPos(2, BASE_ROW + COLUMN_HEIGHT - 1, 2))))) {
             throw failure(helper, "the column did not collapse");
         }
         if (player.player().getHealth() != health || !player.player().isAlive()) {
@@ -314,20 +324,20 @@ public class StalkCollapseTest {
      * One collapse coughs once. Each burst block is removed too, and announces its removal to the block: the collapse
      * must not take that for a break of its own and cough again for what is left of the column.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void aCollapseCoughsOnce(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = MockPlayers.join(helper, "stalk-cough");
         player.player().setGameMode(GameType.SURVIVAL);
-        player.teleportTo(level, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, BASE_ROW, 2))), 0, 0);
+        player.teleportTo(level, Vec3.atBottomCenterOf(at(helper, new BlockPos(3, BASE_ROW, 2))), 0, 0);
         column(helper, 2, 2, COLUMN_HEIGHT);
         helper.runAfterDelay(1, () -> {
             Identifier cough = SoundEvents.PUFFER_FISH_BLOW_OUT.location();
             long before =
                     player.soundsInTheWorld().stream().filter(cough::equals).count();
-            breakByHand(helper, player, helper.absolutePos(new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
+            breakByHand(helper, player, at(helper, new BlockPos(2, BASE_ROW + BROKEN_SEGMENT, 2)));
             // The mock reads what the server sent on its own tick, one later.
             helper.runAfterDelay(2, () -> {
                 long coughs =
@@ -341,16 +351,16 @@ public class StalkCollapseTest {
     }
 
     /** Breaking the top block, or a block with nothing above it, starts no collapse; neither does a stalk lying on its side. */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void breakingTheTopOfAColumnLeavesTheRestStanding(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
         clearArea(helper, COLUMN_HEIGHT);
         MockPlayer player = farPlayer(helper, "stalk-top");
         column(helper, 2, 2, COLUMN_HEIGHT);
-        breakByHand(helper, player, helper.absolutePos(new BlockPos(2, BASE_ROW + COLUMN_HEIGHT - 1, 2)));
+        breakByHand(helper, player, at(helper, new BlockPos(2, BASE_ROW + COLUMN_HEIGHT - 1, 2)));
         for (int index = 0; index < COLUMN_HEIGHT - 1; index++) {
-            if (!isStalkBlock(level.getBlockState(helper.absolutePos(new BlockPos(2, BASE_ROW + index, 2))))) {
+            if (!isStalkBlock(level.getBlockState(at(helper, new BlockPos(2, BASE_ROW + index, 2))))) {
                 throw failure(helper, "segment %s fell when only the top was broken", index);
             }
         }
@@ -367,11 +377,11 @@ public class StalkCollapseTest {
      * The placer writes by block position through its level, never by chunk, so a great stalk whose trunks straddle a chunk border is
      * as whole as any. Built in the air above the test, off any neighbour.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void aGreatStalkOnAChunkBorderIsWhole(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
-        BlockPos here = helper.absolutePos(new BlockPos(0, BASE_ROW, 0)).above(SKY);
+        BlockPos here = at(helper, new BlockPos(0, BASE_ROW, 0)).above(SKY);
         BlockPos origin = new BlockPos(((here.getX() >> 4) << 4) + 15, here.getY(), here.getZ());
         GreatStalkLayout layout = layoutOf(BRAID_SEED);
         clearGreatArea(level, origin);
@@ -407,11 +417,11 @@ public class StalkCollapseTest {
      * towards the chunk's east side, it grows whole where it fits, leaves out the caps that would reach over, and refuses where a trunk
      * would. Built in the air above the test, as {@link #aGreatStalkOnAChunkBorderIsWhole} is.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void aGreatStalkGrownInItsChunkStaysInIt(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
-        BlockPos here = helper.absolutePos(new BlockPos(0, BASE_ROW, 0)).above(SKY);
+        BlockPos here = at(helper, new BlockPos(0, BASE_ROW, 0)).above(SKY);
         int chunkX = here.getX() >> 4;
         // Mid-chunk along z, so only the east side is reached for.
         int z = ((here.getZ() >> 4) << 4) + MID_CHUNK;
@@ -474,7 +484,7 @@ public class StalkCollapseTest {
     }
 
     /** No room above the ground for a trunk, and no great stalk: a block of stone where one of its trunks would stand. */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void aGreatStalkNeedsHeadroomForItsTrunks(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
@@ -498,7 +508,7 @@ public class StalkCollapseTest {
      * grows at the braid's origin and is counted and removed over a great stalk's whole promised reach (#1732). After
      * the last try, no stalk block is new within twice that reach and {@link #AREA_TOP} rows: none grew past the box.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void greatStalksAreRare(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
@@ -598,7 +608,7 @@ public class StalkCollapseTest {
     }
 
     private static BlockPos braidOrigin(GameTestHelper helper) {
-        return helper.absolutePos(new BlockPos(BRAID_AT, BASE_ROW, BRAID_AT));
+        return at(helper, new BlockPos(BRAID_AT, BASE_ROW, BRAID_AT));
     }
 
     private static BlockPos at(BlockPos origin, Cell cell) {
@@ -708,7 +718,7 @@ public class StalkCollapseTest {
      * origin, the whole is in the yield of a great stalk, the stalk is not rotationally symmetric, and two independent trunks never
      * touch. It grows in the world as the generator says.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void aBraidKeepsItsPromises(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         Set<Integer> yields = new HashSet<>();
@@ -774,7 +784,7 @@ public class StalkCollapseTest {
      * No ground under a trunk, or no room for one, and nothing grows; a cap or a root with no room is left out, with what then hangs
      * from nothing.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void aBraidNeedsGroundAndRoomForItsTrunks(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         ServerLevel level = helper.getLevel();
@@ -943,7 +953,7 @@ public class StalkCollapseTest {
     }
 
     /** A braid's trunk breaks: its upper part, with the shelves on it, falls; the other two trunks and the lower part stand. */
-    @GameTest(maxTicks = COUNT_MAX_TICKS, environment = BRAID_TRUNK_ALONE)
+    @GameTest(maxTicks = COUNT_MAX_TICKS, environment = BRAID_TRUNK_ALONE, structure = STRUCTURE)
     public void breakingOneTrunkOfABraidLeavesTheOthersStanding(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(
@@ -978,14 +988,14 @@ public class StalkCollapseTest {
         return false;
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TEST_MAX_TICKS)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TEST_MAX_TICKS, structure = STRUCTURE)
     public void breakingTheKinkOfABraidTrunkLeavesNothingFloating(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(helper, BRAID_SEED, kinkOf(1), false);
     }
 
     /** A shelf breaks off its trunk's side: its outer half, no longer joined to anything, falls, and the strand hanging from a cap with it. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TEST_MAX_TICKS)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TEST_MAX_TICKS, structure = STRUCTURE)
     public void breakingAShelfBringsDownWhatOnlyHungFromIt(GameTestHelper helper) {
         AbsoluteWrites.restoreOnFinish(helper);
         braidCollapse(
@@ -1002,10 +1012,10 @@ public class StalkCollapseTest {
      * #876: a collapse never loads a chunk beside the one it is in. A great stalk on the east edge of a chunk whose east neighbour is not
      * loaded is broken; the neighbour is still not loaded after.
      */
-    @GameTest(maxTicks = TEST_MAX_TICKS)
+    @GameTest(maxTicks = TEST_MAX_TICKS, structure = STRUCTURE)
     public void aCollapseAtAChunkEdgeNeverLoadsTheChunkBeside(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos here = helper.absolutePos(new BlockPos(0, BASE_ROW, 0));
+        BlockPos here = at(helper, new BlockPos(0, BASE_ROW, 0));
         int chunkX = (here.getX() >> 4) + UNLOADED_CHUNKS_AWAY;
         int chunkZ = here.getZ() >> 4;
         // sync-load: the case needs this one chunk loaded alone, its east neighbour not; a forced chunk loads
