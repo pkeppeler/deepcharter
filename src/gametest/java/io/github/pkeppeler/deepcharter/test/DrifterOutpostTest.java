@@ -288,9 +288,9 @@ public class DrifterOutpostTest {
     }
 
     /**
-     * A burst eats only what players build with ({@code deepcharter:burst_breaks}): beside a plinth, a vault, a spire,
-     * regolith, a wreck plate, a cave crate and the oak planks and barrel the layers' structures are built of, it breaks
-     * none of them.
+     * A burst eats only what players build with ({@code deepcharter:burst_breaks}): beside a plinth, a vault, a
+     * spire, regolith, a wreck plate, a cave crate and the oak planks and barrel the layers' structures are built of,
+     * it breaks none of them.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
     public void aBurstNeverEatsTheWorldsOwnBlocks(GameTestHelper helper) {

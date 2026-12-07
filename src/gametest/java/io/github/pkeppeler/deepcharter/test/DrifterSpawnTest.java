@@ -171,9 +171,9 @@ public class DrifterSpawnTest {
     }
 
     /**
-     * No drifter appears outside the hollows tag, in a room with every other condition. In the tag, one source holds one drifter, two sources
-     * two, three sources still two (the top zone's cap); a ringing alarm lets one source hold two; the bottom zone's cap is four; an
-     * outpost's machine is a source as a drill is.
+     * No drifter appears outside the hollows tag, in a room with every other condition. In the tag, one source holds
+     * one drifter, two sources two, three sources still two (the top zone's cap); a ringing alarm lets one source hold
+     * two; the bottom zone's cap is four; an outpost's machine is a source as a drill is.
      */
     @GameTest(dimension = SAMPLE, environment = CampaignEnvironments.D, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 600)
     public void driftersKeyOnTheTagAndAreCountedByPodsAndCappedByZone(GameTestHelper helper) {
