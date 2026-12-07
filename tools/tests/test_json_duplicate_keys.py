@@ -43,8 +43,11 @@ def _repeats(node: object, where: str) -> list[str]:
 
 def duplicate_keys(path: Path, root: Path) -> list[str]:
     """Each key `path` repeats inside one object, as `<file relative to root> <json path>: '<key>'`."""
-    parsed = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_Object)
     rel = path.relative_to(root).as_posix()
+    try:
+        parsed = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_Object)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{rel} is not valid JSON: {error}") from error
     return [f"{rel} {entry}" for entry in _repeats(parsed, "$")]
 
 
@@ -59,7 +62,8 @@ class JsonDuplicateKeysTest(unittest.TestCase):
         found = scan(ROOT)
         self.assertEqual(found, [], "a key repeated inside one JSON object (the last copy wins silently; keep one):\n" + "\n".join(found))
 
-    def test_the_scan_reaches_every_root_the_build_reads(self) -> None:
+    def test_the_scan_finds_files_in_main_gametest_and_lang(self) -> None:
+        # src/client holds no JSON today; the scan walks all of src/, so it is covered once it does.
         files = {p.relative_to(ROOT).parts[:2] for p in (ROOT / "src").rglob("*") if p.suffix in SUFFIXES}
         for root in (("src", "main"), ("src", "gametest"), ("src", "lang")):
             self.assertIn(root, files)
@@ -83,6 +87,16 @@ class JsonDuplicateKeysTest(unittest.TestCase):
                     "src/main/resources/data/table.json $.pools[0].bonus: 'n'",
                 ],
             )
+
+    def test_a_malformed_file_fails_naming_the_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lang = root / "src" / "lang" / "en_us"
+            lang.mkdir(parents=True)
+            (lang / "broken.json").write_text('{"a.k": }', encoding="utf-8")
+            with self.assertRaises(ValueError) as caught:
+                scan(root)
+            self.assertIn("src/lang/en_us/broken.json is not valid JSON: Expecting value", str(caught.exception))
 
 
 if __name__ == "__main__":
