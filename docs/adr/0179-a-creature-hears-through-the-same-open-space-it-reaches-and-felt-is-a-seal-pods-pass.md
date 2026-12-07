@@ -33,5 +33,5 @@ status: accepted
 
 - Layer 3's halls gain a second risk: "N MACHINES HEARD OUTSIDE: HANG FELT" on the pump's risk line, and SEALED AND QUIET now also means quiet.
 - Drifters steer straight at a noise, as they do at a drill; one drawn to a machine behind rock presses against the rock and drifts on when the noise stops. They do not path-find into a hall.
-- Slice C reads `OutpostNoise.loudness` as the Sleeper's draw and caps it ([ADR 0079](0079-away-settling-rolls-visits-in-fixed-windows-of-game-time-from-draws-surveyed-while-loaded-and-applies-them-when-the-zone-is-loaded.md)'s amendment).
+- Slice C reads the summed `Kind.loudness` of `OutpostNoise.heard` as the Sleeper's draw and caps it ([ADR 0079](0079-away-settling-rolls-visits-in-fixed-windows-of-game-time-from-draws-surveyed-while-loaded-and-applies-them-when-the-zone-is-loaded.md)'s amendment).
 - Damped crystal, layer 5's rung, is planned, not built.

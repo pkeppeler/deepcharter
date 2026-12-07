@@ -168,11 +168,6 @@ public final class OutpostNoise {
                 .toList();
     }
 
-    /** How loud {@code heard} is in all: the sum of its sources' loudness. */
-    public static int loudness(List<Heard> heard, ShellTuning tuning) {
-        return heard.stream().mapToInt(source -> source.kind().loudness(tuning)).sum();
-    }
-
     private static Optional<ServerPlayer> nearest(ServerLevel level, Outpost outpost, int nearBlocks) {
         Vec3 middle = Vec3.atCenterOf(outpost.centre());
         return level.players().stream()

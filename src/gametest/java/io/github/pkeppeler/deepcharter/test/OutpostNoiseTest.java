@@ -58,6 +58,11 @@ public class OutpostNoiseTest {
                 room.level(), room.outpost(), OutpostSettling.shell(room.level(), room.outpost(), room.zone()), TUNING);
     }
 
+    /** How loud {@code heard} is in all: the sum of its sources' loudness. */
+    private static int loudness(List<Heard> heard) {
+        return heard.stream().mapToInt(source -> source.kind().loudness(TUNING)).sum();
+    }
+
     /** Wraps {@code pos} in felt on every face that is not already a block. */
     private static void booth(Room room, BlockPos pos) {
         for (Direction face : Direction.values()) {
@@ -87,9 +92,9 @@ public class OutpostNoiseTest {
                             open);
                     expect(
                             helper,
-                            OutpostNoise.loudness(open, TUNING) == TUNING.machineLoudness(),
+                            loudness(open) == TUNING.machineLoudness(),
                             "a machine is as loud as the tuning says: %s",
-                            OutpostNoise.loudness(open, TUNING));
+                            loudness(open));
                     expect(
                             helper,
                             OutpostRiskNotices.unattended(room.level(), room.outpost())
@@ -122,7 +127,7 @@ public class OutpostNoiseTest {
                     expect(
                             helper,
                             open.size() == 3
-                                    && OutpostNoise.loudness(open, TUNING) == 3 * TUNING.machineLoudness()
+                                    && loudness(open) == 3 * TUNING.machineLoudness()
                                     && open.stream()
                                             .anyMatch(source -> source.pos().equals(pump)),
                             "three machines are heard, the pump once at its lower block: %s",
@@ -130,7 +135,7 @@ public class OutpostNoiseTest {
                     room.level().setBlock(SettlingRooms.shaftFoot(room), felt(), 3);
                     expect(
                             helper,
-                            heard(room).isEmpty() && OutpostNoise.loudness(heard(room), TUNING) == 0,
+                            heard(room).isEmpty() && loudness(heard(room)) == 0,
                             "felt across the shaft brings the hall to noise 0: %s",
                             heard(room));
                 })
@@ -156,7 +161,7 @@ public class OutpostNoiseTest {
                             helper,
                             open.size() == 1
                                     && open.getFirst().kind() == Kind.ENGINE
-                                    && OutpostNoise.loudness(open, TUNING) == TUNING.engineLoudness(),
+                                    && loudness(open) == TUNING.engineLoudness(),
                             "a parked pod on outside air is an engine: %s",
                             open);
                     pod.setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED));
@@ -190,8 +195,7 @@ public class OutpostNoiseTest {
                             helper,
                             open.size() == 2
                                     && open.getFirst().equals(new Heard(pad, Kind.PAD))
-                                    && OutpostNoise.loudness(open, TUNING)
-                                            == TUNING.padLoudness() + TUNING.machineLoudness(),
+                                    && loudness(open) == TUNING.padLoudness() + TUNING.machineLoudness(),
                             "the pad is heard first and loudest: %s",
                             open);
                     expect(
