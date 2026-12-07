@@ -11,6 +11,8 @@ Decides what CI runs for a pull request (ADR 0116, ADR 0122). Reads the changed 
   client-compile   `true` when the client shards take the compile job's output: a full run, or a change to the Java of src/main, src/client
                    or src/gametest, which misses the build cache in every shard (ADR 0128); `false` lets a PR-tier shard compile for itself
                    on a warm cache
+  game-java        `true` when a change touches the Java of src/main, src/client or src/gametest: ci.yml's jobs then take its compile job's
+                   output (ADR 0176)
   build-needed     `false` when no changed path is one a Gradle task reads (docs, tools, workflows, agent files): then CI runs no Gradle job
   why-full         what made a suite run whole, for the log ('' when nothing did, or only the half-the-suite rule)
 
@@ -315,7 +317,9 @@ def plan(
         count = min(count, full_count)
         out.update({f"{suite}-full": "false", f"{suite}-classes": ",".join(chosen), f"{suite}-count": str(count)})
         out[f"{suite}-matrix"] = json.dumps(list(range(1, count + 1)))
-    out["client-compile"] = "true" if out["client-full"] == "true" or any(_COMPILED_JAVA.match(p) for p in changed) else "false"
+    game_java = any(_COMPILED_JAVA.match(p) for p in changed)
+    out["game-java"] = "true" if game_java else "false"
+    out["client-compile"] = "true" if out["client-full"] == "true" or game_java else "false"
     out["build-needed"] = "true" if build_needed else "false"
     out["why-full"] = f"{everything}: can reach every test" if everything else "; ".join(sorted(set(selection.reasons)))
     return out

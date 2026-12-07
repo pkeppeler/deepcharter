@@ -187,6 +187,22 @@ class ClientCompileTest(unittest.TestCase):
                 self.assertEqual("false", plan([path], files={"src/lang/en_us/pod.json": "{}\n"})["client-compile"])
 
 
+class GameJavaTest(unittest.TestCase):
+    """game-java (#2020, ADR 0176): a change to game Java sends ci.yml's jobs through its compile job; unlike client-compile, a full run
+    alone does not set it (ci.yml's compile job runs for a full run on its own)."""
+
+    def test_a_change_to_compiled_java_is_game_java(self):
+        for path in (f"{CLIENT}/Screen.java", f"{MAIN}/Core.java", f"{PKG}/OneClientTest.java", f"{MAIN}/Gone.java"):
+            with self.subTest(path):
+                self.assertEqual("true", plan([path])["game-java"])
+
+    def test_lang_asset_docs_and_a_full_run_alone_are_not(self):
+        for path in ("src/lang/en_us/pod.json", "src/main/resources/assets/deepcharter/textures/hud/fuel.png", "docs/a.md"):
+            with self.subTest(path):
+                self.assertEqual("false", plan([path], files={"src/lang/en_us/pod.json": "{}\n"})["game-java"])
+        self.assertEqual("false", plan(["docs/a.md"], head_ref="batch/1-2")["game-java"])
+
+
 class MemberTest(unittest.TestCase):
     """A change passes on the members it touched, not its whole file."""
 

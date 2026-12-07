@@ -333,5 +333,58 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
                 )
 
 
+
+def java_kloc(root: Path) -> float:
+    """Thousands of lines of Java under the source sets the build's checks read (src/main, src/client, src/gametest)."""
+    return sum(len(f.read_bytes().splitlines()) for d in ("main", "client", "gametest") for f in (root / "src" / d / "java").rglob("*.java")) / 1000
+
+
+def checks_job_seconds(budget: dict[str, float], job: str, kloc: float) -> float:
+    """A build-checks or build-health job on a slow runner: its overhead plus its tasks scaled by the Java it reads (#2020)."""
+    tasks = budget[f"{job}-tasks-seconds"] * kloc / budget["build-checks-measured-kloc"]
+    return (budget["build-checks-overhead-seconds"] + tasks) * budget["slow-runner-factor"]
+
+
+class GradleChecksJobsFitTest(unittest.TestCase):
+    """build-checks ran out of its five minutes on PR #2019 (#2020): it and build-health hold the build's checks, and each must fit the
+    worst-job seconds as the Java they read grows, so growth fails here before it fails a push."""
+
+    JOBS = ("build-checks", "build-health")
+
+    def test_each_checks_job_fits_the_worst_job_seconds_for_the_java_in_the_tree(self):
+        budget = shards.budgets()
+        kloc = java_kloc(REPO)
+        self.assertGreater(kloc, 100, "no Java found: the scan is wrong")
+        for job in self.JOBS:
+            with self.subTest(job):
+                seconds = checks_job_seconds(budget, job, kloc)
+                self.assertLessEqual(
+                    seconds,
+                    budget["worst-job-seconds"],
+                    f"{job} would take {seconds:.0f} s on a slow runner with {kloc:.0f} thousand lines of Java: cut it into more jobs or"
+                    " re-measure its seconds in gradle/ci-budget.txt (#2020, ADR 0115)",
+                )
+
+    def test_more_java_fails_the_budget(self):
+        budget = shards.budgets()
+        measured = budget["build-checks-measured-kloc"]
+        self.assertLessEqual(checks_job_seconds(budget, "build-checks", measured), budget["worst-job-seconds"])
+        self.assertGreater(checks_job_seconds(budget, "build-checks", 2 * measured), budget["worst-job-seconds"])
+
+    def test_the_budgeted_jobs_are_the_workflows(self):
+        workflow = (REPO / ".github/workflows/ci.yml").read_text()
+        for job in self.JOBS:
+            with self.subTest(job):
+                self.assertIn(f"    name: {job}\n", workflow)
+
+    def test_the_kloc_counts_lines_of_java_under_the_three_source_sets_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel, lines in (("src/main/java/A.java", 600), ("src/gametest/java/x/B.java", 400), ("src/main/resources/C.java", 999), ("tools/D.java", 999)):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text("x\n" * lines)
+            self.assertEqual(1.0, java_kloc(root))
+
+
 if __name__ == "__main__":
     unittest.main()

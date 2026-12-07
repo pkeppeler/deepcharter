@@ -9,7 +9,7 @@
 # from before the tiers and ran everything. $require_full_tier defaults to 1 (landing a PR, or reading a batch PR's CI); --check sets it to 0: a head whose CI ran the PR tier is then refused with the marker [pr-tier], which tools/merge-batch.sh reads.
 
 # Job names (ci.yml) that run on every PR; the path-gated client job (client-tests.yml) is not listed. `build` is the aggregate of
-# the `build-shard <i>` jobs and `build-checks` (#1327), which the stale-base rule below also reads.
+# the `build-shard <i>` jobs, `build-checks` (#1327) and `build-health` (#2020), which the stale-base rule below also reads.
 REQUIRED_CHECKS=(build tool-tests)
 
 # read_ci_notice <check name> <notice title> <variable>: sets the variable to the first line of the notice the deciding run of that check
@@ -73,7 +73,7 @@ check_ci_gate() {
   # concurrency group, and GitHub stamps the cancelled job with a start time at its cancellation, so by time it sorts
   # newest and would read as red while the surviving run decides (#1754). A cancelled run with the highest id still refuses.
   # Check runs do not name their workflow, so this keys on the check name, like the newest-run pick below: the check names
-  # the gate requires (build, tool-tests, client-gametest and their shards, build-checks) are each one workflow's. `compile`
+  # the gate requires (build, tool-tests, client-gametest and their shards, build-checks, build-health) are each one workflow's. `compile`
   # is shared (CI, Client tests, Record evidence) and required by none; a cancelled one beside a newer live one of another
   # workflow is dropped, which the newest-run pick already did when the live one started later.
   # shellcheck disable=SC2016 # a literal template, not an expansion
@@ -121,7 +121,7 @@ check_ci_gate() {
 
   # CI merges the PR head with origin/main fetched at run time and records that main sha in a `merged-main` notice
   # annotation on its check run (.github/actions/merge-main; REST reads it, a job summary it cannot). The gate refuses
-  # unless every deciding run of a required job (and of each passing build-shard, build-checks and client-gametest-shard) merged exactly
+  # unless every deciding run of a required job (and of each passing build-shard, build-checks, build-health and client-gametest-shard) merged exactly
   # the current origin/main: a time test cannot see that GitHub served a stale refs/pull/N/merge (#979). A run with
   # no record (one from before this check) is refused as stale. The merge is invisible to a path no job reads, so a
   # main that differs from the recorded sha only by a generated path (tools/lib/generated-paths.sh: docs/ROADMAP.md and
@@ -158,15 +158,21 @@ check_ci_gate() {
   # notice stays read above and covers a shard the gate cannot see. Each passing shard and build-checks is read as well. CI from
   # before #1327 ran one `build` job that merged main itself, has no such run, and its notice alone decides. Once any of them ran
   # (even a never-started template one), build-checks and at least one shard must pass and no shard may be only skipped, so an
-  # aggregate pass never stands in for jobs that did not run.
+  # aggregate pass never stands in for jobs that did not run. buildHealth runs in its own `build-health` job since #2020: CI from before
+  # has none, and once the head has a run of it, it is held to the same rule as build-checks.
   ci_gradle=
-  if grep -qE $'^(build-shard |build-checks\t)' <<<"$run_lines" && ! grep -qxF "pass"$'\t'"build-checks" <<<"$checks"; then
-    # A push that changed nothing Gradle reads runs no Gradle job: the build aggregate says so, and build-checks was only skipped.
-    read_ci_gradle
-    [[ $ci_gradle == skipped ]] \
-      || refuse "build ran as shards but build-checks did not pass, so nothing shows the build's checks ran"
+  gradle_checks=(build-checks)
+  if grep -q $'^build-health\t' <<<"$run_lines"; then gradle_checks+=(build-health); fi
+  if grep -qE $'^(build-shard |build-checks\t|build-health\t)' <<<"$run_lines"; then
+    for part in "${gradle_checks[@]}"; do
+      grep -qxF "pass"$'\t'"$part" <<<"$checks" && continue
+      # A push that changed nothing Gradle reads runs no Gradle job: the build aggregate says so, and the checks jobs were only skipped.
+      [[ -n $ci_gradle ]] || read_ci_gradle
+      [[ $ci_gradle == skipped ]] \
+        || refuse "build ran as shards but $part did not pass, so nothing shows the build's checks ran"
+    done
   fi
-  if [[ $ci_gradle != skipped ]] && grep -qE $'^(build-shard |build-checks\t)' <<<"$run_lines"; then
+  if [[ $ci_gradle != skipped ]] && grep -qE $'^(build-shard |build-checks\t|build-health\t)' <<<"$run_lines"; then
     build_shards=$(awk -F'\t' '$1 == "pass" && $2 ~ /^build-shard / { print $2 }' <<<"$checks")
     # The PR tier can select no server class: no shard runs, and the aggregate's notice records what build-checks and the plan merged.
     if [[ -z $build_shards ]]; then
@@ -175,7 +181,7 @@ check_ci_gate() {
     fi
     skipped_shard=$(awk -F'\t' '$1 != "pass" && $2 ~ /^build-shard / { print $2; exit }' <<<"$checks")
     [[ -z $skipped_shard ]] || refuse "has a build shard that was only skipped: $skipped_shard"
-    based_names+=(build-checks)
+    based_names+=("${gradle_checks[@]}")
     while IFS= read -r shard; do
       [[ -z $shard ]] || based_names+=("$shard")
     done <<<"$build_shards"

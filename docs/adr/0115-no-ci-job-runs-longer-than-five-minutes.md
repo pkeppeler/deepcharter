@@ -4,6 +4,8 @@ status: accepted
 
 # No CI job runs longer than five minutes
 
+Amended 2026-12-06 (#2020, [ADR 0176](0176-build-checks-runs-as-two-jobs-and-a-game-java-push-takes-the-compile-jobs-output.md)): `build-checks` reached the job limit, so `buildHealth` runs in its own `build-health` job, and both have a budget in `gradle/ci-budget.txt` that `tools/tests/test_ci_budget.py` scales with the Java in the tree.
+
 Exception 2026-11-30, the user's (PR #1800): a PR push that changes the Java of `src/main`, `src/client` or `src/gametest` may take 6 to 7 minutes to green, because its client shards wait for the compile job's output ([ADR 0128](0128-a-pr-push-that-changes-game-java-sends-the-client-shards-through-the-compile-job.md)). Since #1801 overlapped their setup with it, such a push measures about 5 to 6 minutes. The 5-minute job limit has no exception.
 
 Issue #1574, a hard rule from the user. The user's reading of it: a PR push's CI is green within 5 minutes of the push, end to end (runner start, compile and every required check), while the full suites at merge, in the batch, may take longer. Every job also stops at 5 minutes, which is what this ADR enforces and sizes; the time to green of a push is the other half, which ADR 0116 (the chained PR) takes up, with its measurements. This change alone makes the full suites the PR tier, so it does not meet the time-to-green rule; the two PRs merge together. Over four days of runs, a client shard took about 17.5 minutes (14 of tests, 3 of setup), a server shard about 10, `build-checks` 6.6 and `tool-tests` 7.8; before the shards, `build` took 29.5. A PR waited on the slowest of them, a flake re-ran the slowest again, and the merge queue drains one PR per run.
@@ -33,7 +35,9 @@ Seconds on the runners of this change's CI runs (2026-11-27, with other PRs' run
 | --- | --- | --- | --- | --- |
 | compile | 1 | | 168 (140 of it Gradle, 7 the upload) | 218 |
 | build-shard | 16 | 100 | 129 to 215 | 280 |
-| build-checks | 1 | | 182 | 237 |
+| build-checks | 1 | | 182 (2026-12-06, #2020: 129 to 311, cancelled at the limit once) | 237 |
+| build-checks since #2020 (ADR 0176) | 1 | 97 s of tasks at 360k lines of Java, 81 s overhead | not yet measured on CI | (81 + 97) * 1.3 = 231 by the budget |
+| build-health since #2020 (ADR 0176) | 1 | 62 s of tasks at 360k lines of Java, 81 s overhead | not yet measured on CI | (81 + 62) * 1.3 = 186 by the budget |
 | tool-tests-part | 7 | 100 | 76 to 125 | 163 |
 | tool-tests-gates | 3 | | 84, 162 and 177 | 230 |
 | client-compile | 1 | | 136 to 145 | 189 |

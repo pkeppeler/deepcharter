@@ -46,8 +46,25 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_checks_job_runs_the_rest_of_the_build(self):
         checks = job("checks")
         self.assertIn("name: build-checks\n", checks)
-        self.assertIn("tools/ci-gradle-resolve.sh build -x runGameTest", checks)
+        self.assertIn("tools/ci-gradle-resolve.sh build -x runGameTest -x buildHealth ${{ steps.compiled.outputs.skip }}\n", checks)
         self.assertIn("--dry-run --configuration-cache", checks)
+
+    def test_the_two_checks_jobs_run_the_whole_build_but_the_server_gametests_between_them(self):
+        # #2020: what build-checks leaves out (besides the shards' runGameTest) is exactly what build-health runs, so no check task is
+        # dropped by the split: each Gradle call of the two jobs, with the compile tasks that a downloaded compile skips.
+        calls = {key: re.findall(r"tools/ci-gradle-resolve\.sh ([^\n$]*)", job(key)) for key in ("checks", "health")}
+        self.assertEqual(["build -x runGameTest -x buildHealth "], calls["checks"])
+        self.assertEqual(["buildHealth "], calls["health"])
+        self.assertIn("name: build-health\n", job("health"))
+
+    def test_build_health_is_selected_and_skipped_as_build_checks_is(self):
+        def condition(key: str) -> str:
+            return re.search(r"^    if: (.*)$", job(key), re.M)[1]
+
+        self.assertEqual(condition("checks"), condition("health"))
+        self.assertIn("needs: [setup, plan, compile]\n", job("health"))
+        # Only build-checks saves the Gradle cache for the PR's later pushes; two writers would race for it.
+        self.assertIn("cache-read-only: true", job("health"))
 
     def test_the_gate_checks_run_once_in_the_tool_gates_job(self):
         self.assertEqual(WORKFLOW.count("tools/tests/gate_checks.py"), 1)
@@ -56,7 +73,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_shards_and_the_checks_job_download_what_the_compile_job_built(self):
         self.assertIn("name: compile\n", job("compile"))
         self.assertIn("name: compiled-ci", job("compile"))
-        for key in ("build", "checks"):
+        for key in ("build", "checks", "health"):
             with self.subTest(key):
                 self.assertRegex(job(key), r"needs: \[setup, (plan, )?compile\]\n")
                 self.assertIn("name: compiled-ci", job(key))
@@ -65,7 +82,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn("max-parallel: 6", job("build"))
 
     def test_every_job_that_tests_uploads_the_main_sha_it_merged(self):
-        for key, suffix in (("build", "${{ matrix.shard }}"), ("checks", "checks")):
+        for key, suffix in (("build", "${{ matrix.shard }}"), ("checks", "checks"), ("health", "health")):
             with self.subTest(key):
                 self.assertIn(UPLOAD.format(suffix), job(key))
 
@@ -81,12 +98,14 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_aggregate_is_build_needs_every_job_and_runs_after_a_failure(self):
         aggregate = job("build-result")
         self.assertIn("name: build\n", aggregate)
-        self.assertIn("needs: [plan, compile, build, checks]", aggregate)
+        self.assertIn("needs: [plan, compile, build, checks, health]", aggregate)
         self.assertIn("needs.plan.result", aggregate)
         self.assertIn("always()", aggregate)
         self.assertIn("needs.compile.result", aggregate)
         self.assertIn("needs.build.result", aggregate)
         self.assertIn("needs.checks.result", aggregate)
+        self.assertIn("needs.health.result", aggregate)
+        self.assertIn('! ok "$HEALTH" $checks_skippable', aggregate)
 
     def test_the_aggregate_records_the_agreed_main_sha_without_merging(self):
         aggregate = job("build-result")
@@ -94,7 +113,7 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertIn("merge-multiple: true", aggregate)
         self.assertIn('.ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$COUNT"', aggregate)
         self.assertIn("main-sha-$other", aggregate)
-        self.assertIn("for other in checks compile", aggregate)
+        self.assertIn("for other in checks health compile", aggregate)
         self.assertIn("main-sha-plan", aggregate)
         self.assertNotIn("merge-main", aggregate.replace("merged-main", ""), "the aggregate must not merge main itself")
 
@@ -115,19 +134,29 @@ class BuildShardWorkflowTest(unittest.TestCase):
     def test_the_compile_job_hands_its_merged_main_to_the_aggregate_too(self):
         self.assertIn("name: compile\n", job("compile").split("upload-merged-main")[1])
         self.assertIn("main-sha-$other", job("build-result"))
-        self.assertIn("for other in checks compile", job("build-result"))
+        self.assertIn("for other in checks health compile", job("build-result"))
 
     def test_a_push_that_changes_nothing_gradle_reads_runs_no_gradle_job(self):
-        for key in ("checks", "build"):
+        for key in ("checks", "health", "build"):
             with self.subTest(key):
                 self.assertIn("needs.plan.outputs.build-needed", WORKFLOW[WORKFLOW.index(f"\n  {key}:"):])
         self.assertIn("needs.plan.outputs.build-needed == 'true'", job("checks"))
+        self.assertIn("needs.plan.outputs.build-needed == 'true'", job("health"))
         self.assertIn("needs.plan.outputs.build-needed == 'true'", job("tool-gates"))
         # A job without the compile job's output compiles for itself, and the compile job runs only for a full run.
         self.assertIn("needs.plan.outputs.server-full == 'true'", job("compile"))
-        for key in ("build", "checks", "tool-gates"):
+        for key in ("build", "checks", "health", "tool-gates"):
             with self.subTest(key):
                 self.assertIn("if: needs.compile.result == 'success'", job(key))
+
+    def test_a_push_that_changes_game_java_sends_the_run_through_the_compile_job(self):
+        # #2020, ADR 0176: a self-compile of a game-Java change misses the build cache, and build-checks ran out of its five minutes on it.
+        self.assertIn("game-java: ${{ steps.plan.outputs.game-java }}", job("plan"))
+        self.assertIn("needs.plan.outputs.game-java == 'true'", job("compile"))
+        aggregate = job("build-result")
+        self.assertIn("GAME_JAVA: ${{ needs.plan.outputs.game-java }}", aggregate)
+        # The aggregate fails a run whose plan needed the compile job and skipped it.
+        self.assertIn('[ "$WARM" = true ] && [ "$GAME_JAVA" != true ]', aggregate)
 
     def test_a_cold_gradle_cache_sends_the_run_through_the_compile_job(self):
         # A PR-tier job that compiled for itself from nothing would not fit its five minutes (ADR 0116): the plan looks up the seed's marker.
