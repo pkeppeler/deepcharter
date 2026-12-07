@@ -21,6 +21,7 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the Tally's take and the Retained's dread bed, {@code creature.tally_take} and
  *       {@code creature.retained_dread} (#1450)
  *   <li>a find set down on its plinth and the pit bell of a whole set, {@code find_set.*} (#1878)
+ *   <li>a light going out, a flare, a fuse or a light tower's lamp, {@code light.out} (#1937)
  * </ul>
  */
 public enum DeepSound {
@@ -169,6 +170,7 @@ public enum DeepSound {
     CONTINUITY_LAUGH("continuity.laugh"),
     CONTINUITY_NEEDLE("continuity.needle"),
     CONTINUITY_LAMP_OUT("continuity.lamp_out"),
+    LIGHT_OUT("light.out"),
     FIND_SET_PLACE("find_set.place"),
     FIND_SET_COMPLETE("find_set.complete");
 

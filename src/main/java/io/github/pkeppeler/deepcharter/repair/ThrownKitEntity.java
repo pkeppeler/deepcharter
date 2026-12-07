@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -271,11 +272,11 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
         Optional<String> refused = PodCharge.whyNot(level, blast, stuck);
         ServerPlayer dropper = getOwner() instanceof ServerPlayer player ? player : null;
         if (refused.isPresent()) {
-            level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.4f);
+            level.playSound(null, getX(), getY(), getZ(), DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.4f, 1f);
             level.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 0.2, getZ(), 6, 0.1, 0.1, 0.1, 0.01);
             if (dropper != null) {
-                // The hiss is played to the dropper too, who may hover out of earshot of the floor.
-                level.playSound(null, dropper, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.4f);
+                // The fizzle is played to the dropper too, who may hover out of earshot of the floor.
+                level.playSound(null, dropper, DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.6f, 1f);
                 // action-bar: message.deepcharter.repair.charge_no_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_no_company_rock_dropped
                 // action-bar: message.deepcharter.repair.charge_opens_lava_dropped
@@ -329,7 +330,7 @@ public final class ThrownKitEntity extends ThrowableItemProjectile {
             }
         }
         if (!stood && getOwner() instanceof ServerPlayer thrower) {
-            level.playSound(null, cell, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.4f);
+            level.playSound(null, cell, DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.4f, 1f);
             thrower.sendOverlayMessage(Component.translatable("message.deepcharter.repair.thrown_flare_drowned"));
             thrower.addItem(new ItemStack(RepairRegistry.item(Consumable.THROWN_FLARE)));
         }

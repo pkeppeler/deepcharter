@@ -1,9 +1,9 @@
 package io.github.pkeppeler.deepcharter.repair;
 
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
@@ -44,7 +44,7 @@ public final class FlareLightBlock extends Block {
         level.removeBlock(pos, false);
         level.sendParticles(
                 ParticleTypes.SMOKE, pos.getX() + 0.5, pos.getY() + 0.4, pos.getZ() + 0.5, 6, 0.1, 0.2, 0.1, 0.01);
-        level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.4f, 1.4f);
+        level.playSound(null, pos, DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.4f, 1f);
     }
 
     /** Sparks and smoke while it burns. */

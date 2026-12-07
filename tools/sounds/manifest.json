@@ -123,6 +123,10 @@
     "ogg_sha256": "f43895ded105a5ec98a8172a30f2eb286a3c8ad75a8ff2bfea4ff0b65d3151a4",
     "pcm_sha256": "d44361a291dab7d6b7c22df116588d4b8fa3ee64f6de4b3f0594a27fc6e219f6"
   },
+  "light/out": {
+    "ogg_sha256": "b62027968f64a6c7aa78226a05ba27a343a6fa2901c371346459b2a373a4023a",
+    "pcm_sha256": "3bdf3ed5c0081a6847dc850136c58d0ee97da4e1cb523672a5238e2dcfee4232"
+  },
   "music/rest": {
     "ogg_sha256": "aeea2bea583744c49e952da6e6658417b7eb2bc903abd7cc622f1e6766b288cb",
     "pcm_sha256": "a8df041925e5c1bb9388fc80d5664827c8ca7ee6a7feff2deb78210b103d95af"

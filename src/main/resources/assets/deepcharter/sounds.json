@@ -27,6 +27,7 @@
 	"creature.tally_take": { "sounds": [{ "name": "deepcharter:creature/tally_take" }], "subtitle": "subtitles.deepcharter.creature.tally_take" },
 	"find_set.place": { "sounds": [{ "name": "deepcharter:find_set/place" }], "subtitle": "subtitles.deepcharter.find_set.place" },
 	"find_set.complete": { "sounds": [{ "name": "deepcharter:find_set/complete", "attenuation_distance": 48 }], "subtitle": "subtitles.deepcharter.find_set.complete" },
+	"light.out": { "sounds": [{ "name": "deepcharter:light/out" }], "subtitle": "subtitles.deepcharter.light.out" },
 	"creature.retained_dread": { "sounds": [{ "name": "deepcharter:creature/retained_dread_loop", "volume": 0.8, "stream": true }], "subtitle": "subtitles.deepcharter.creature.retained_dread" },
 
 	"drill.dig": { "sounds": [{ "name": "deepcharter:drill/dig_1" }, { "name": "deepcharter:drill/dig_2" }, { "name": "deepcharter:drill/dig_3" }] },

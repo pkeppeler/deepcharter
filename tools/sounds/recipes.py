@@ -806,6 +806,29 @@ def coolant_quench():
         _place(out, at, _tick(rng, 0.02, 5200, 0.003), 0.25)
     return _world(out, 0.25, 0.15)
 
+
+def light_out():
+    """A light going out (#1937): a thrown flare burning down, a charge's fuse that will not take, a light tower's lamp going dark.
+    The flame sputters, each pop sparser and weaker, falls in on itself with a soft breath, and the casing ticks as it cools. It is a
+    flame dying, not water on fire: the old stand-in was vanilla's steam hiss. The tower plays it pitched down, a bigger lamp."""
+    rng = random.Random(1937)
+    out = [0.0] * dsp.seconds(1.2)
+    # The sputter: pops of burning composition, thinning out over half a second.
+    at = 0.0
+    while at < 0.5:
+        level = 1.0 - at / 0.6
+        _place(out, at, _tick(rng, 0.03, rng.uniform(1200, 2600), 0.004), level * rng.uniform(0.5, 1.0))
+        at += 0.02 + 0.12 * (at / 0.5) * rng.random() + 0.02 * rng.random()
+    # The flame falls in: a soft, low breath that swells for a moment and is cut off.
+    gasp = dsp.seconds(0.25)
+    breath = dsp.times(dsp.filt(dsp.noise(rng, gasp), "lp", 500, 0.7), dsp.swell(gasp, 1.5))
+    _place(out, 0.42, dsp.fade(breath, 0.0, 0.04), 1.6)
+    # The casing cools: three faint ticks, each later and quieter.
+    for at, level in ((0.75, 0.25), (0.92, 0.18), (1.08, 0.12)):
+        _place(out, at, _tick(rng, 0.02, 3000, 0.003), level)
+    return _world(out, 0.3, 0.15)
+
+
 RECIPES = {
     "pod/coolant_quench": coolant_quench,
     "ambient/surface_loop": surface_loop,
@@ -849,6 +872,7 @@ RECIPES = {
     "music/rest": rest,
     "continuity/needle": needle,
     "continuity/lamp_out": lamp_out,
+    "light/out": light_out,
     "creature/tally_take": tally_take,
     "creature/tally_click_1": tally_click_1,
     "creature/tally_click_2": tally_click_2,
@@ -864,6 +888,7 @@ RECIPES = {
 MONO = frozenset(
     {
         "continuity/lamp_out",
+        "light/out",
         "pod/coolant_quench",
         "layer/cave_in",
         "creature/tally_take",
