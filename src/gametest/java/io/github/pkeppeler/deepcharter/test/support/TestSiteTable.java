@@ -365,8 +365,7 @@ final class TestSiteTable {
         claim("OutpostLeakTest", 1, 6947, 6965, 9491, 9509);
         claim("OutpostLeakTest", UNBUILT, 6575, 6585, 7395, 7405);
 
-        // SettlingRooms slots 40 to 43, 45 and 46 in layer 3 and 44 in layer 1: the four chunks of each zone, which it
-        // forces.
+        // SettlingRooms slots 40 to 46 (44 in layer 1, the rest in layer 3): each zone's four chunks, which it forces.
         row("OutpostNoiseTest", 3, 12144, 12175, 64, 4, 9584, 9615);
         claim("OutpostNoiseTest", 1, 12400, 12431, 9584, 9615);
         row("OutpostNoiseTest", 3, 12464, 12495, 64, 2, 9584, 9615);
