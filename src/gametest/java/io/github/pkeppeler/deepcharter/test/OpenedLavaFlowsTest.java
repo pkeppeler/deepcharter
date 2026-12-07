@@ -32,9 +32,9 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * An opened worldgen lava source flows (#1966). Each test loads a chunk that no test has touched. Two find, in layer 2, a
- * lava source the zone fill placed in the top third of the layer, sealed in rock on every side, and open the rock
- * beside it: once by the call the pod drill clears a cell with ({@code level.destroyBlock}, {@code PodDrill}) and once
+ * An opened worldgen lava source flows (#1966). Each test loads a chunk that no test has touched. Two find a lava
+ * source the zone fill placed in the top third of layer 2, sealed in rock on every side, and open the rock beside it:
+ * once by the call the pod drill clears a cell with ({@code level.destroyBlock}, {@code PodDrill}) and once
  * by a player's hand break. The lava must spread into the opened cell within twice vanilla's lava delay (30 ticks
  * outside an ultrawarm dimension), and the sealed source must have stood still until then: a source nothing opened is
  * not a bug. Two more check, in layers 1 and 2, that the fill leaves no lava source facing a cave, where it would hang
