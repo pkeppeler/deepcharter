@@ -1,8 +1,11 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -11,9 +14,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -34,7 +39,9 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code smoker-gui} and {@code blast-gui}: each screen while it cooks;
  *   <li>{@code lineup-lit}: the furnace, smoker and blast furnace in a row, burning;
  *   <li>{@code neighbours}: a smoker and a blast furnace side by side, a hopper on each and regolith around them, the
- *       case a shaped model must not open a hole in.
+ *       case a shaped model must not open a hole in;
+ *   <li>{@code items-framed}: the furnace, smoker and blast furnace as items in item frames, and {@code items-gui}, the
+ *       three in the inventory screen's slots.
  * </ul>
  *
  * The three furnaces ride in the hotbar, so every screen shows their item icons. The GIF watches the blast furnace
@@ -45,15 +52,28 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
     private static final int APART = 3;
     /** The neighbours pair stands this far west of the furnace, out of the lineup's view. */
     private static final int PAIR_WEST = 5;
+    /**
+     * The item frames hang on a wall this far east and north of the smoker, the furnace's frame first, one block apart
+     * west to east.
+     */
+    private static final int FRAMES_EAST = 4;
+
+    private static final int FRAMES_NORTH = 2;
+    /** The camera stands this far south of the frames, a little above them. */
+    private static final double FRAMES_BACK = 1.8;
 
     /**
      * What the smoker cooks: the campaign world leaves out every recipe of an item it does not yield (ADR 0093), raw
      * meat's included, and smokes a fungal stalk into a stalk meal.
      */
-    private static final Item STALK =
-            BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fungal_stalk"));
+    private static final Item STALK = BuiltInRegistries.ITEM
+            .getOptional(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fungal_stalk"))
+            .orElseThrow(() -> new AssertionError("no fungal_stalk item for the smoker to cook"));
 
     private static final double FRONT = 2.6;
+    /** The inventory slot that starts the first row above the hotbar. */
+    private static final int FIRST_ROW = 9;
+
     private static final double QUARTER_EAST = 1.9;
     private static final double QUARTER_SOUTH = 2.2;
     private static final double EYE = 1.1;
@@ -118,6 +138,18 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
             world.view(
                     0, middle.add(QUARTER_EAST, EYE + 0.6, QUARTER_SOUTH + 0.8), middle.add(0, AIM, 0), SETTLE_TICKS);
             world.still("neighbours");
+
+            Vec3 frames = Vec3.atBottomCenterOf(smoker.offset(FRAMES_EAST + 1, 0, 1 - FRAMES_NORTH));
+            world.view(0, frames.add(0, EYE, FRAMES_BACK), frames.add(0, AIM, 0), SETTLE_TICKS);
+            world.still("items-framed");
+            // A creative player's inventory key opens the creative screen; the survival one shows the inventory's rows.
+            world.serverDo(server -> player(server).setGameMode(GameType.SURVIVAL));
+            context.waitTicks(SETTLE_TICKS);
+            context.setScreen(() -> new InventoryScreen(ClientSession.player(Minecraft.getInstance())));
+            context.waitTicks(SETTLE_TICKS);
+            world.still("items-gui");
+            context.setScreen(() -> null);
+            world.serverDo(server -> player(server).setGameMode(GameType.CREATIVE));
         });
     }
 
@@ -129,10 +161,14 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
         context.waitTicks(SETTLE_TICKS);
     }
 
+    /** The three furnaces ride in the hotbar and again in the inventory's first row, for the inventory screen. */
     private static void stockHotbar(ServerPlayer player) {
         player.getInventory().setItem(1, new ItemStack(Items.FURNACE));
         player.getInventory().setItem(2, new ItemStack(Items.SMOKER));
         player.getInventory().setItem(3, new ItemStack(Items.BLAST_FURNACE));
+        player.getInventory().setItem(FIRST_ROW, new ItemStack(Items.FURNACE));
+        player.getInventory().setItem(FIRST_ROW + 1, new ItemStack(Items.SMOKER));
+        player.getInventory().setItem(FIRST_ROW + 2, new ItemStack(Items.BLAST_FURNACE));
     }
 
     private static void front(TextureTestWorld world, BlockPos at, String still) {
@@ -149,7 +185,8 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
 
     /**
      * Each block faces south, toward the camera: the lineup of furnace, smoker and blast furnace, and west of it the
-     * smoker and blast furnace side by side with a hopper on each and regolith west, east and north of them.
+     * smoker and blast furnace side by side with a hopper on each and regolith west, east and north of them; north east
+     * of the smoker, a short wall with the three furnaces in item frames.
      */
     private static void build(ServerLevel level, BlockPos furnace, BlockPos smoker, BlockPos blast, BlockPos pair) {
         // The plain is not quite flat: the scene stands on a pad of the smoker's ground, with open air above it.
@@ -178,6 +215,15 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
             pair.west(), pair.east(2), pair.north(), pair.east().north()
         }) {
             level.setBlock(at, ground, Block.UPDATE_ALL);
+        }
+        Item[] framed = {Items.FURNACE, Items.SMOKER, Items.BLAST_FURNACE};
+        for (int i = 0; i < framed.length; i++) {
+            BlockPos wall = smoker.offset(FRAMES_EAST + i, 0, -FRAMES_NORTH);
+            level.setBlock(wall, ground, Block.UPDATE_ALL);
+            level.setBlock(wall.south().above(LAMP_HEIGHT), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
+            ItemFrame frame = new ItemFrame(level, wall.south(), Direction.SOUTH);
+            frame.setItem(new ItemStack(framed[i]));
+            level.addFreshEntity(frame);
         }
     }
 

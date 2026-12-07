@@ -72,33 +72,33 @@
         "bcbccb", "rrrrrr", "cbcbbc", "abbabb"]}
     ]},
     "block/company_kiln_brick": {"kind": "opaque", "layers": [
-      {"op": "noise", "ramp": ["rust.3", "rust.3", "rust.4", "copper.3"], "seed": 18355, "cell": 4, "octaves": 2, "dither": 0.6},
-      {"op": "rect", "rect": [0, 3, 16, 1], "colour": "iron.1"},
-      {"op": "rect", "rect": [0, 7, 16, 1], "colour": "iron.1"},
-      {"op": "rect", "rect": [0, 11, 16, 1], "colour": "iron.1"},
-      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "iron.1"},
-      {"op": "rect", "rect": [7, 0, 1, 3], "colour": "iron.1"},
-      {"op": "rect", "rect": [15, 0, 1, 3], "colour": "iron.1"},
-      {"op": "rect", "rect": [3, 4, 1, 3], "colour": "iron.1"},
-      {"op": "rect", "rect": [11, 4, 1, 3], "colour": "iron.1"},
-      {"op": "rect", "rect": [7, 8, 1, 3], "colour": "iron.1"},
-      {"op": "rect", "rect": [15, 8, 1, 3], "colour": "iron.1"},
-      {"op": "rect", "rect": [3, 12, 1, 3], "colour": "iron.1"},
-      {"op": "rect", "rect": [11, 12, 1, 3], "colour": "iron.1"},
+      {"op": "noise", "ramp": ["rust.3", "rust.4", "copper.3", "copper.3"], "seed": 18355, "cell": 4, "octaves": 2, "dither": 0.6},
+      {"op": "rect", "rect": [0, 3, 16, 1], "colour": "iron.2"},
+      {"op": "rect", "rect": [0, 7, 16, 1], "colour": "iron.2"},
+      {"op": "rect", "rect": [0, 11, 16, 1], "colour": "iron.2"},
+      {"op": "rect", "rect": [0, 15, 16, 1], "colour": "iron.2"},
+      {"op": "rect", "rect": [7, 0, 1, 3], "colour": "iron.2"},
+      {"op": "rect", "rect": [15, 0, 1, 3], "colour": "iron.2"},
+      {"op": "rect", "rect": [3, 4, 1, 3], "colour": "iron.2"},
+      {"op": "rect", "rect": [11, 4, 1, 3], "colour": "iron.2"},
+      {"op": "rect", "rect": [7, 8, 1, 3], "colour": "iron.2"},
+      {"op": "rect", "rect": [15, 8, 1, 3], "colour": "iron.2"},
+      {"op": "rect", "rect": [3, 12, 1, 3], "colour": "iron.2"},
+      {"op": "rect", "rect": [11, 12, 1, 3], "colour": "iron.2"},
       {"op": "speckle", "colours": ["copper.3", "rust.1"], "density": 0.06, "seed": 18356},
       {"op": "grime", "colours": ["iron.1", "rust.1", "dust.0"], "density": 0.15, "seed": 18357}
     ]},
     "block/company_kiln_front": {"kind": "opaque", "layers": [
       {"op": "include", "recipe": "block/company_kiln_brick"},
-      {"op": "pixels", "at": [4, 8], "legend": {"s": "iron.0", "k": "steel.3", "v": "void", "g": "iron.1"}, "rows": [
+      {"op": "pixels", "at": [4, 8], "legend": {"s": "iron.1", "k": "brass.4", "v": "void", "g": "brass.3"}, "rows": [
         "..ssss..", ".sskkss.", "sskvvkss", "skvvvvks", "skvvvvks", "skvvvvks", "skvvvvks", "kkggggkk"]}
     ]},
     "block/company_kiln_mouth_glow": {"kind": "cutout", "glow": {"over": "block/company_kiln_front"}, "layers": [
-      {"op": "pixels", "at": [6, 10], "legend": {"a": "lavaglow.3", "b": "lavaglow.4", "c": "lavaglow.5", "r": "lavaglow.2"}, "rows": [
-        ".bb.", "bcbb", "bccb", "cbbc", "abba"]}
+      {"op": "pixels", "at": [4, 9], "legend": {"b": "lavaglow.4", "c": "lavaglow.5", "r": "lavaglow.3"}, "rows": [
+        "...rr...", "..rccr..", ".rccccr.", ".rbccbr.", ".rcbbcr.", ".rbccbr.", "rr....rr"]}
     ]},
     "block/company_kiln_hood": {"kind": "opaque", "layers": [
-      {"op": "noise", "ramp": ["iron.0", "iron.1", "iron.2", "iron.2"], "seed": 18358, "cell": 4, "octaves": 2, "dither": 0.6},
+      {"op": "noise", "ramp": ["iron.1", "iron.2", "iron.3", "iron.3"], "seed": 18358, "cell": 4, "octaves": 2, "dither": 0.6},
       {"op": "speckle", "colours": ["void", "iron.3"], "density": 0.06, "seed": 18359},
       {"op": "rect", "rect": [0, 0, 16, 1], "colour": "iron.3"},
       {"op": "rivets", "at": [[1, 2], [7, 2], [13, 2], [1, 10], [7, 10], [13, 10]], "ramp": ["iron.1", "iron.3", "iron.5"], "rust": "rust.1"},
