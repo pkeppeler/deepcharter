@@ -40,12 +40,12 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Client GameTest for the return gauge's mark (#1275), read from the pixels of the Ribbon at GUI scale 2: with no
- * gauge the fuel bar has no mark; with a tier 1 gauge fitted, a line in the return colour crosses the fuel bar where
- * the synced mark puts it, a pixel past the bar's edge; with a tier 2 gauge and a tank just inside the chime's
- * headroom, the chime is heard and the mark flashes in the warning colour; with a load the rotor cannot climb with, the line moves to the
- * bar's far end in the warning colour. The mark adds no text to the HUD: the one-time line is a chat line, and the
- * handbook, the terminal and the spec sheet say what the mark means.
+ * Client GameTest for the return gauge's mark (#1275), read from the pixels of the Ribbon at GUI scale 2: with no gauge
+ * the fuel bar has no mark; with a tier 1 gauge fitted, a line in the return colour crosses the fuel bar where the
+ * synced mark puts it, a pixel past the bar's edge; with a tier 2 gauge and a tank just inside the chime's headroom,
+ * the chime is heard and the mark flashes in the warning colour; with a load the rotor cannot climb with, the line
+ * moves to the bar's far end in the warning colour. The mark adds no text to the HUD: the one-time line is a chat line,
+ * and the handbook, the terminal and the spec sheet say what the mark means.
  */
 public class ReturnGaugeClientTest implements FabricClientGameTest {
     private static final int GUI_SCALE = 2;
