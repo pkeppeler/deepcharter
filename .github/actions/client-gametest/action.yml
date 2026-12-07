@@ -62,22 +62,27 @@ runs:
     - id: assets
       uses: ./.github/actions/loom-assets
     # The GL libraries install in the background while Gradle resolves (the step below waits for them). `apt-get update`
-    # runs only if the install fails on a stale index, which costs about 50 s a job otherwise. Each apt-get call is
-    # bounded (its own `timeout`, network timeouts, a dpkg lock wait inside that bound), because batch PR #1863's shards
-    # sat in the wait below until the job limit cancelled them, with no apt output (#1866). A stalled install falls to
-    # the update and a second try; tools/tests/test_ci_budget.py checks every call is bounded.
-    # While Ubuntu's mesa is ahead of the image's index, the second try pulls a 12.9 MB upgrade. It takes 0 to 3 s on
-    # 95 % of shards, but a mirror sometimes trickles it (no 15 s silence, so apt's own timeout never fires): 6 of 273
-    # such installs in eight full runs hit the 45 s bound, all from azure.archive.ubuntu.com (#1873). So the second try
-    # gets one more, on a fresh connection that resumes apt's partial download, after a bounded `dpkg --configure -a` for
-    # an install the bound cut mid-unpack. The step starts up to 44 s into the job (measured), and the bounds with their
-    # 5 s kill grace end 210 s after that, at 254 s, under the GL wait's 270 s deadline (tools/tests/test_ci_budget.py,
-    # gradle/ci-budget.txt's client-apt-start-seconds). A heavy shard that takes the retry can still run out of test time.
-    # Each phase logs its time from the job's start, so the apt log shows where a slow install spent it.
+    # runs only if the install fails on a stale index, which costs about 8 s otherwise. Each apt-get call is bounded (its
+    # own `timeout`, network timeouts, a dpkg lock wait inside that bound), because batch PR #1863's shards sat in the
+    # wait below until the job limit cancelled them, with no apt output (#1866); tools/tests/test_ci_budget.py checks it.
+    # When the image's index names a mesa every mirror has dropped (#2084: 26.0.8 superseded by 26.2.4), the install
+    # 404s and the one after the update must upgrade mesa, 12.9 MB, which azure.archive.ubuntu.com sometimes trickles
+    # (no 15 s silence, so apt's own timeout never fires): #1873 saw it on 6 of 273 such installs, #2084 on 9 of 82.
+    # So the packages that install needs come from the Actions cache, which cache-seed.yml fills every 6 hours from a
+    # runner of this image (the step after this one restores them). After the update, each restored .deb whose SHA256
+    # matches the new index goes into apt's archives, which apt then takes as downloaded; apt checks only a file's
+    # size there, so the hash check is ours. A miss, a stale entry or a restore that has not finished yet costs the
+    # mirror download, never a wrong package. An install the bound cuts gets one more try, on a fresh connection that
+    # resumes apt's partial download, after a bounded `dpkg --configure -a` for an unpack the bound cut. The step starts
+    # up to 44 s into the job (measured), and the bounds with their 5 s kill grace end 220 s after that, at 264 s, under
+    # the GL wait's 270 s deadline (gradle/ci-budget.txt's client-apt-start-seconds). A heavy shard that takes the
+    # retry can still run out of test time. Each phase logs its time from the job's start, so the apt log shows where a
+    # slow install spent it.
     - name: Install the GL libraries (background)
       shell: bash
       env:
         JOB_START: ${{ inputs.job-start }}
+        GL_DEBS: ${{ runner.temp }}/gl-debs
       run: |
         rm -f "$RUNNER_TEMP/apt.status"
         setsid nohup bash -c '
@@ -85,17 +90,35 @@ runs:
           net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=20"
           # dpkg ignores DPkg::Lock::Timeout and fails at once on a held lock; it is bounded, and the retry install waits.
           mark() { echo "apt phase: $1 at $(( $(date +%s) - JOB_START )) s from the job start"; }
+          # Puts each restored .deb the index names, with its SHA256, into the archives apt installs from. Always succeeds.
+          stage() {
+            staged=0
+            while read -r _ file _ hash; do
+              cp "$GL_DEBS/$file" "$RUNNER_TEMP/gl-stage.deb" 2>/dev/null || continue
+              [ "SHA256:$(sha256sum < "$RUNNER_TEMP/gl-stage.deb" | cut -d" " -f1)" = "$hash" ] || continue
+              sudo install -m 644 "$RUNNER_TEMP/gl-stage.deb" "/var/cache/apt/archives/$file" && staged=$((staged + 1))
+            done < <(timeout -k 5 10 apt-get $net -o Acquire::ForceHash=SHA256 install --print-uris -qq --no-install-recommends $pkgs)
+            mark "$staged packages from the cache"
+          }
           status=0
           mark "install"
           sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs \
             || { mark "update (the install failed)" && sudo timeout -k 5 30 apt-get $net update \
-              && mark "install after the update" && sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs; } \
-            || { mark "retry of the install (it failed or ran out of time)" && sudo timeout -k 5 20 dpkg --configure -a \
+              && stage && mark "install after the update" && sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs; } \
+            || { mark "retry of the install (it failed or ran out of time)" && sudo timeout -k 5 15 dpkg --configure -a \
               && sudo timeout -k 5 45 apt-get $net install -y --no-install-recommends $pkgs; } \
             || status=$?
           mark "done, status $status"
           echo "$status" > "$RUNNER_TEMP/apt.status"
         ' > "$RUNNER_TEMP/apt.log" 2>&1 &
+    # Restore-only: callers run PR code after it, so only cache-seed.yml saves (main, no PR code). The newest entry for
+    # this OS and architecture; the install above checks every file against the index before apt sees it.
+    - name: Restore the GL packages
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/gl-debs
+        key: gl-debs-v1-${{ runner.os }}-${{ runner.arch }}
+        restore-keys: gl-debs-v1-${{ runner.os }}-${{ runner.arch }}-
     # A restored Gradle home can be broken: its module metadata points at dependency files that were never restored, so
     # verification fails and the failed run saves the broken state again (#830). This resolves everything the run needs
     # first (the compile classpaths through `classes`, the run's runtime classpaths through

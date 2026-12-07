@@ -4,7 +4,9 @@
 # compile of main's sources, which a PR's jobs take the source sets they did not change from (ADR 0116). `classes` resolves dependencies and sets up
 # Minecraft (Loom's download, merge and remap) for every source set, without
 # running any tests. `downloadAssets` fetches Minecraft's asset objects, which the
-# job saves as their own entry for the client runs (.github/actions/loom-assets, #1703).
+# job saves as their own entry for the client runs (.github/actions/loom-assets, #1703). The gl-debs job saves the GL
+# packages a client shard installs after `apt-get update` (#2084), on every run and every 6 hours, since Ubuntu's
+# mesa moves on its own clock; a scheduled run seeds only those.
 name: Cache seed
 
 on:
@@ -19,9 +21,12 @@ on:
       - .github/workflows/cache-seed.yml
       - .github/actions/loom-assets/**
   workflow_dispatch:
+  schedule:
+    - cron: "41 */6 * * *"
 
+# A scheduled run has its own group, so it never cancels a push's Gradle seed.
 concurrency:
-  group: cache-seed
+  group: cache-seed${{ github.event_name == 'schedule' && '-schedule' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -36,6 +41,7 @@ jobs:
   # gradle/actions 3f5f9ada. The workflow name differs, so the closer tier misses.
   build:
     name: seed
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -84,3 +90,48 @@ jobs:
         with:
           path: ${{ runner.temp }}/seed-marker
           key: deepcharter-seed-marker-v1-${{ github.sha }}
+
+  # The GL packages the client action (.github/actions/client-gametest) installs after `apt-get update`, when the
+  # image's index names a mesa the mirrors have dropped: downloaded here, on the same runner image, so a shard takes
+  # them from the cache and not from a mirror that trickles (#2084). The key names the exact files, so a new mesa saves
+  # a new entry and the shards restore the newest; an unchanged set saves nothing. The shard checks each file's SHA256
+  # against its own index before apt sees it.
+  gl-debs:
+    name: seed the GL packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the GL packages
+        id: debs
+        run: |
+          pkgs="libegl1 libegl-mesa0 libgl1-mesa-dri"
+          dir="$RUNNER_TEMP/gl-debs"
+          mkdir -p "$dir/partial"
+          net="-o Acquire::Retries=3 -o DPkg::Lock::Timeout=60"
+          # shellcheck disable=SC2086 # $net and $pkgs are word-split on purpose.
+          sudo apt-get $net update
+          # Every installed package of the families mesa pins to its own version too, at the index's version, and not
+          # only what this runner lacks: a runner on a newer image than the shards (images roll out gradually) would
+          # otherwise save the 2 new packages without the 8 upgrades the older shards need (#2084).
+          families=" mesa libdrm libglvnd "
+          installed=$(dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package} ${source:Package}\n' \
+            | awk -v f="$families" '$1 == "ii" && index(f, " " $3 " ") { print $2 }')
+          # shellcheck disable=SC2086
+          sudo apt-get $net -o Dir::Cache::Archives="$dir" install -y --no-install-recommends --download-only --reinstall \
+            $pkgs $installed
+          sudo rm -rf "$dir/partial" "$dir/lock"
+          sudo chown -R "$USER" "$dir"
+          ls -l "$dir"
+          files=$(cd "$dir" && ls ./*.deb | sort | sha256sum | cut -c1-16)
+          echo "key=gl-debs-v1-$RUNNER_OS-$RUNNER_ARCH-$files" >> "$GITHUB_OUTPUT"
+      - id: saved
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gl-debs
+          key: ${{ steps.debs.outputs.key }}
+          lookup-only: true
+      - if: steps.saved.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/gl-debs
+          key: ${{ steps.debs.outputs.key }}

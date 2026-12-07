@@ -66,7 +66,7 @@ DPKG = r"(?<![\w-])dpkg(?![\w-])"
 def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     """What in the client action can hold a shard past its job deadline before the run step starts it (#1866): an apt-get call
     without its own `timeout -k` or the `$net` options, a dpkg call without its own `timeout -k` (#1873), a lock wait not inside
-    the apt-get timeouts, timeouts that with their kill grace and the install's latest start (`start` seconds into the job) end
+    the timeouts of the apt-get calls run as root, timeouts that with their kill grace and the install's latest start (`start` seconds into the job) end
     past the deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
     found = []
     code = [re.sub(r"(^|\s)#.*$", "", line) for line in action.splitlines()]
@@ -91,7 +91,9 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
                 bound = re.search(rf"\btimeout -k (\d+) (\d+) {APT_GET} \$net\b", call)
                 if bound:
                     seconds += int(bound[1]) + int(bound[2])
-                    shortest = int(bound[2]) if shortest is None else min(shortest, int(bound[2]))
+                    # Only a root call takes the dpkg lock: the shard's `--print-uris` runs as the runner user (#2084).
+                    if re.search(rf"\bsudo timeout -k \d+ \d+ {APT_GET}", call):
+                        shortest = int(bound[2]) if shortest is None else min(shortest, int(bound[2]))
                 else:
                     found.append(f"apt-get without its own `timeout -k <s> <s>` and $net: {call.strip()}")
     lock = re.search(r"DPkg::Lock::Timeout=(\d+)", net)
@@ -240,8 +242,33 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertEqual([], unbounded_setup(self.BOUNDED, 270, 44))
         # 185 s of bounds and 5 s of kill grace on each of the five calls, after a 44 s start.
         self.assertIn("end 44 + 210 = 254 s into the job", unbounded_setup(self.BOUNDED, 254, 44)[0])
+        # A call run as the runner user takes no dpkg lock, so it may be shorter than the lock wait; one run as root may not.
+        unprivileged = self.BOUNDED.replace(
+            "sudo timeout -k 5 20 dpkg", "timeout -k 5 10 apt-get $net install --print-uris x && sudo timeout -k 5 20 dpkg"
+        )
+        self.assertEqual([], unbounded_setup(unprivileged, 270, 44))
+        root = unbounded_setup(unprivileged.replace("timeout -k 5 10 apt-get", "sudo timeout -k 5 10 apt-get"), 270, 44)
+        self.assertIn("the dpkg lock wait (20 s) is not inside the 10 s apt-get timeout", root[0])
         # A dpkg-query or apt-get-like name is not a call the scan bounds.
         self.assertEqual([], unbounded_setup(self.BOUNDED + "        dpkg-query -W libegl1\n", 270, 44))
+
+    def test_a_shard_takes_the_gl_packages_from_the_seeded_cache(self):
+        # The mesa upgrade a superseded index forces trickled from a mirror past its bound on 9 of 82 shards (#2084): the shards
+        # restore what cache-seed.yml downloads, and stage only files whose SHA256 the new index names, since apt trusts a file's size.
+        action = (REPO / ".github/actions/client-gametest/action.yml").read_text()
+        seed = (REPO / ".github/workflows/cache-seed.yml").read_text()
+        packages = re.compile(r'^\s+pkgs="([^"]+)"$', re.M)
+        self.assertEqual(packages.findall(action), packages.findall(seed), "the seed downloads other packages than the shard installs")
+        self.assertIn("key=gl-debs-v1-$RUNNER_OS-$RUNNER_ARCH-", seed)
+        self.assertIn("restore-keys: gl-debs-v1-${{ runner.os }}-${{ runner.arch }}-\n", action)
+        self.assertEqual(2, seed.count("path: ${{ runner.temp }}/gl-debs\n"))
+        self.assertIn("path: ${{ runner.temp }}/gl-debs\n", action)
+        self.assertIn("GL_DEBS: ${{ runner.temp }}/gl-debs\n", action)
+        self.assertNotIn("actions/cache/save", action, "only cache-seed.yml saves a cache")
+        self.assertIn("-o Acquire::ForceHash=SHA256 install --print-uris", action)
+        self.assertIn('[ "SHA256:$(sha256sum < "$RUNNER_TEMP/gl-stage.deb" | cut -d" " -f1)" = "$hash" ] || continue', action)
+        self.assertRegex(action, r"apt-get \$net update \\\n\s+&& stage && ")
+        self.assertRegex(seed, r'schedule:\n\s+- cron: "[^"]+"')
 
     def test_a_weakened_bound_fails(self):
         for label, old, new, message in (
