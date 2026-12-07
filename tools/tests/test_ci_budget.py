@@ -218,13 +218,20 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         )
         # A mirror that trickles the mesa upgrade hit the post-update bound on 6 of 273 shards (#1873) and 9 of 82 (#2084): after the
         # update the files come from the speed-floored fetch and the install downloads nothing; a failed fetch falls back to the mirror,
-        # after a dpkg that finishes an unpack the bound cut. The fixtures below are copies, so this checks the action itself.
+        # after a dpkg that finishes an unpack the bound cut. The update fetches only the lists the GL packages need, since a full one
+        # ran past its bound on 2 of 82 shards (#2095). The fixtures below are copies, so this checks the action itself.
         fetched = re.search(
-            r"apt-get \$net update \\\n.*&& timeout -k \d+ \d+ tools/ci-gl-fetch\.sh \$pkgs \\\n(?:.*\\\n)*?"
+            r'slim=\$\(tools/ci-gl-sources\.sh "\$RUNNER_TEMP/[\w-]+"\) \\\n'
+            r"\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$slim update \\\n"
+            r".*&& timeout -k \d+ \d+ tools/ci-gl-fetch\.sh \$pkgs \\\n(?:.*\\\n)*?"
             r".*apt-get \$net install -y --no-download ",
             action,
         )
-        self.assertTrue(fetched, "the install after the update does not take the fetched files with --no-download")
+        self.assertTrue(
+            fetched,
+            "the update does not take tools/ci-gl-sources.sh's options, or the install after it does not take the fetched files with"
+            " --no-download",
+        )
         retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net install ", action)
         self.assertTrue(retry, "the GL install has no fallback after the post-update install")
 
