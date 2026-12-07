@@ -82,9 +82,9 @@ public class RecipeIngredientUnlockTest {
                     helper,
                     deadEnds.isEmpty(),
                     "%s ingredient(s) of a knowable recipe can have an unknown recipe and no unlock line that teaches"
-                            + " it; give each a line naming an item whose carry teaches it, or make its recipe known"
-                            + " whenever the outer one is (a case that needs a design call gets a tested exemption here,"
-                            + " with its issue):%n%s",
+                            + " it; give each a line naming an item whose carry teaches it, or make its recipe"
+                            + " known whenever the outer one is (a case that needs a design call gets a tested"
+                            + " exemption here, with its issue):%n%s",
                     deadEnds.size(),
                     String.join("\n", deadEnds));
 
