@@ -58,7 +58,7 @@ public final class BurstBreaks {
     }
 
     /** True when a burst at {@code y} of {@code level} may eat {@code state}. */
-    public static boolean eats(ServerLevel level, int y, BlockState state) {
+    private static boolean eats(ServerLevel level, int y, BlockState state) {
         return state.is(EATS)
                 && OutpostSettling.breakable(DepthRatings.requiredAt(level, y)).test(state);
     }

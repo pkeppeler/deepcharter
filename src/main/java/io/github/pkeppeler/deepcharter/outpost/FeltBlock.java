@@ -26,12 +26,8 @@ public final class FeltBlock extends Block {
     @Override
     protected VoxelShape getCollisionShape(
             BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return passes(context) ? Shapes.empty() : Shapes.block();
-    }
-
-    /** True when {@code context} is a pod's or a player's: they push through the felt. */
-    static boolean passes(CollisionContext context) {
-        return context instanceof EntityCollisionContext entity
+        boolean passes = context instanceof EntityCollisionContext entity
                 && (entity.getEntity() instanceof PodEntity || entity.getEntity() instanceof Player);
+        return passes ? Shapes.empty() : Shapes.block();
     }
 }
