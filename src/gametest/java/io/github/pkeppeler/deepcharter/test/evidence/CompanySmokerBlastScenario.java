@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import java.util.List;
 import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -69,6 +70,9 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
     private static final Item STALK = BuiltInRegistries.ITEM
             .getOptional(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "fungal_stalk"))
             .orElseThrow(() -> new AssertionError("no fungal_stalk item for the smoker to cook"));
+
+    /** The furnace, smoker and blast furnace as items: framed on the wall and carried in the inventory. */
+    private static final List<Item> FURNACE_ITEMS = List.of(Items.FURNACE, Items.SMOKER, Items.BLAST_FURNACE);
 
     private static final double FRONT = 2.6;
     /** The inventory slot that starts the first row above the hotbar. */
@@ -163,12 +167,10 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
 
     /** The three furnaces ride in the hotbar and again in the inventory's first row, for the inventory screen. */
     private static void stockHotbar(ServerPlayer player) {
-        player.getInventory().setItem(1, new ItemStack(Items.FURNACE));
-        player.getInventory().setItem(2, new ItemStack(Items.SMOKER));
-        player.getInventory().setItem(3, new ItemStack(Items.BLAST_FURNACE));
-        player.getInventory().setItem(FIRST_ROW, new ItemStack(Items.FURNACE));
-        player.getInventory().setItem(FIRST_ROW + 1, new ItemStack(Items.SMOKER));
-        player.getInventory().setItem(FIRST_ROW + 2, new ItemStack(Items.BLAST_FURNACE));
+        for (int i = 0; i < FURNACE_ITEMS.size(); i++) {
+            player.getInventory().setItem(1 + i, new ItemStack(FURNACE_ITEMS.get(i)));
+            player.getInventory().setItem(FIRST_ROW + i, new ItemStack(FURNACE_ITEMS.get(i)));
+        }
     }
 
     private static void front(TextureTestWorld world, BlockPos at, String still) {
@@ -216,13 +218,12 @@ public class CompanySmokerBlastScenario extends EvidenceScenario {
         }) {
             level.setBlock(at, ground, Block.UPDATE_ALL);
         }
-        Item[] framed = {Items.FURNACE, Items.SMOKER, Items.BLAST_FURNACE};
-        for (int i = 0; i < framed.length; i++) {
+        for (int i = 0; i < FURNACE_ITEMS.size(); i++) {
             BlockPos wall = smoker.offset(FRAMES_EAST + i, 0, -FRAMES_NORTH);
             level.setBlock(wall, ground, Block.UPDATE_ALL);
             level.setBlock(wall.south().above(LAMP_HEIGHT), TextureTestWorld.lamp(LAMP), Block.UPDATE_ALL);
             ItemFrame frame = new ItemFrame(level, wall.south(), Direction.SOUTH);
-            frame.setItem(new ItemStack(framed[i]));
+            frame.setItem(new ItemStack(FURNACE_ITEMS.get(i)));
             level.addFreshEntity(frame);
         }
     }
