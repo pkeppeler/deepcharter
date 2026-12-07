@@ -1,0 +1,164 @@
+"""Tests the await-budget gate in gradle/gametest.gradle.kts: an @GameTest method of a server class that waits under a FarChunks.Deadline,
+in its body or in a method of the same file it calls, fails the build when its maxTicks is below FarChunks.AWAIT_BUDGET_TICKS or cannot
+be read (#1996).
+
+Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
+repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build-checks CI job and the pre-push hook run it.
+Usage: tools/py tools/tests/gate_checks.py await_budget
+"""
+import re
+import unittest
+from pathlib import PurePosixPath
+
+import gate_batch
+from gate_batch import Case
+
+SERVER_TEST = """
+public class FixtureTest {
+    @GameTest
+    public void passes(GameTestHelper helper) {
+    }
+}
+"""
+CLIENT_SCENARIO = """
+public class FixtureScenario extends EvidenceScenario {
+}
+"""
+SITE = """
+public final class Site {
+    public static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + WORK_TICKS;
+    static final int WORK_TICKS = 20 * 30;
+    public static final int SHORT_TICKS = 400;
+}
+"""
+WAIT = 'deadline.await(helper, helper.getLevel(), false, () -> "never");'
+
+
+def server_class(name: str, annotation: str, body: str = WAIT, extra: str = "", header: str = "") -> str:
+    return f"""{header}
+public class {name} {{
+    private static final FarChunks.Deadline deadline = FarChunks.deadline();
+{extra}
+    {annotation}
+    public void waits(GameTestHelper helper) {{
+        {body}
+    }}
+}}
+"""
+
+
+# Clean files: each must be left alone by the gate.
+CLEAN = {
+    "support/Site.java": SITE,
+    "BudgetTest.java": server_class("BudgetTest", "@GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)"),
+    "BudgetPlusTest.java": server_class("BudgetPlusTest", "@GameTest(dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1_600, environment = E)"),
+    "TwoBudgetsTest.java": server_class("TwoBudgetsTest", "@GameTest(maxTicks = 3 * FarChunks.AWAIT_BUDGET_TICKS + 60)"),
+    "BracketedTest.java": server_class("BracketedTest", "@GameTest(maxTicks = (AWAIT_BUDGET_TICKS + 20) * 2)"),
+    "OwnConstantTest.java": server_class(
+        "OwnConstantTest",
+        "@GameTest(maxTicks = MAX_TICKS)",
+        extra="    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + RUN_TICKS;\n    private static final int RUN_TICKS = 1200 / 2;\n",
+    ),
+    "OtherConstantTest.java": server_class("OtherConstantTest", "@GameTest(maxTicks = Site.MAX_TICKS + 40)"),
+    "ImportedConstantTest.java": server_class(
+        "ImportedConstantTest",
+        "@GameTest(maxTicks = MAX_TICKS)",
+        header="import static io.github.pkeppeler.deepcharter.test.support.Site.MAX_TICKS;",
+    ),
+    "InlineDeadlineTest.java": server_class(
+        "InlineDeadlineTest", "@GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)",
+        body='FarChunks.deadline(30).await(helper, helper.getLevel(), false, () -> "never");'),
+    "WaiterTest.java": server_class(
+        "WaiterTest", "@GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)",
+        body="FarChunks.awaitEntityTicking(helper, helper.getLevel(), BlockPos.ZERO, helper::succeed);"),
+    "MarkedTest.java": server_class(
+        "MarkedTest", "// await-budget-ok: ticks() returns AWAIT_BUDGET_TICKS plus the scene's own work\n    @GameTest(maxTicks = ticks())"),
+    "NoWaitTest.java": server_class("NoWaitTest", "@GameTest(maxTicks = 20)", body="helper.succeed();"),
+    "MentionsTest.java": server_class(
+        "MentionsTest",
+        "@GameTest(maxTicks = 20)",
+        body='// deadline.await(helper, level, false, () -> "x") in a comment is not a wait\n        String text = "FarChunks.deadline().await(";',
+    ),
+    "OtherHelperTest.java": server_class("OtherHelperTest", "@GameTest(maxTicks = 20)", body="SeamSite.awaitArrival(helper);"),
+    "TickLoopTest.java": server_class(
+        "TickLoopTest", "@GameTest(maxTicks = 100)", body="TestTicks.each(helper, () -> { if (helper.getTick() > 80) helper.succeed(); });"),
+    "UncalledHelperTest.java": server_class(
+        "UncalledHelperTest",
+        "@GameTest(maxTicks = 20)",
+        body="helper.succeed();",
+        extra=f"    private static void poll(GameTestHelper helper) {{\n        {WAIT}\n    }}\n",
+    ),
+    "OtherReceiverTest.java": server_class(
+        "OtherReceiverTest",
+        "@GameTest(maxTicks = 20)",
+        body="scene.poll(helper);",
+        extra=f"    private static void poll(GameTestHelper helper) {{\n        {WAIT}\n    }}\n",
+    ),
+}
+HELPER = f"    private static void poll(GameTestHelper helper) {{\n        {WAIT}\n    }}\n"
+# label: (annotation, body, extra members, what the message must name)
+VIOLATIONS = {
+    "the default maxTicks": ("@GameTest", WAIT, "", "leaves maxTicks at the GameTest default"),
+    "a short literal": ("@GameTest(maxTicks = 100)", WAIT, "", "0 budgets + 100 ticks"),
+    "a literal above the budget that does not name it": ("@GameTest(maxTicks = 70_000)", WAIT, "", "0 budgets + 70000 ticks"),
+    "the budget less some ticks": ("@GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS - 100)", WAIT, "", "1 budgets - 100 ticks"),
+    "a short constant of the class": (
+        "@GameTest(maxTicks = MAX_TICKS)", WAIT, "    private static final int MAX_TICKS = 300;\n", "0 budgets + 300 ticks"),
+    "a short constant of another class": ("@GameTest(maxTicks = Site.SHORT_TICKS)", WAIT, "", "0 budgets + 400 ticks"),
+    "an inline deadline": (
+        "@GameTest(maxTicks = 100)", 'FarChunks.deadline().awaitUnloaded(helper, helper.getLevel(), 0, 0);', "", "0 budgets + 100 ticks"),
+    "a FarChunks waiter": (
+        "@GameTest(maxTicks = 100)", "FarChunks.whenBlocksLoaded(helper, chunks, helper::succeed);", "", "0 budgets + 100 ticks"),
+    "a helper of the class": ("@GameTest(maxTicks = 100)", "poll(helper);", HELPER, "in poll"),
+    "a helper on the class's name": ("@GameTest(maxTicks = 100)", "LightsTest.poll(helper);", HELPER, "in poll"),
+    "a helper by method reference": ("@GameTest(maxTicks = 100)", "TestTicks.each(helper, this::poll);", HELPER, "in poll"),
+    "a helper two calls deep": (
+        "@GameTest(maxTicks = 100)",
+        "step(helper);",
+        "    private static void step(GameTestHelper helper) {\n        poll(helper);\n    }\n" + HELPER,
+        "in poll",
+    ),
+    "a method call": ("@GameTest(maxTicks = ticks())", WAIT, "", "(ticks()) cannot be read"),
+    "a constant of an unscanned class": ("@GameTest(maxTicks = Elsewhere.TICKS)", WAIT, "", "(Elsewhere.TICKS) cannot be read"),
+    "constants that name each other": (
+        "@GameTest(maxTicks = A)", WAIT, "    static final int A = B;\n    static final int B = A;\n", "(A) cannot be read"),
+    "a bare marker": ("// await-budget-ok:\n    @GameTest(maxTicks = ticks())", WAIT, "", "(ticks()) cannot be read"),
+    "a marker on a short budget": ("// await-budget-ok: it is short on purpose\n    @GameTest(maxTicks = 100)", WAIT, "", "0 budgets + 100 ticks"),
+}
+
+
+def fixture(extra: dict[str, str]) -> dict[str, str]:
+    return {"FixtureTest.java": SERVER_TEST, "FixtureScenario.java": CLIENT_SCENARIO, **CLEAN, **extra}
+
+
+CASES = {
+    "clean": Case(fixture({}), None),
+    **{label: Case(fixture({"LightsTest.java": server_class("LightsTest", annotation, body, extra)}), None) for label, (annotation, body, extra, _) in VIOLATIONS.items()},
+}
+
+
+def outcome(label: str) -> gate_batch.Result:
+    return gate_batch.result(f"{__name__}/{label}")
+
+
+class AwaitBudgetGateTest(unittest.TestCase):
+    def test_clean_files_pass(self):
+        result = outcome("clean")
+        self.assertTrue(result.ok, result.message)
+
+    def test_a_wait_under_a_short_or_unread_max_ticks_fails(self):
+        for label, (_, _, _, named) in VIOLATIONS.items():
+            with self.subTest(label):
+                result = outcome(label)
+                self.assertFalse(result.ok, f"the gate should fail the build for {label}")
+                self.assertIn("LightsTest.waits (line ", result.message)
+                self.assertIn("waits under a FarChunks.Deadline", result.message)
+                self.assertIn(named, result.message)
+                self.assertIn("AWAIT_BUDGET_TICKS", result.message)
+                for path in CLEAN:
+                    self.assertNotRegex(result.message, rf"(?<!\w){re.escape(PurePosixPath(path).stem)}\.\w+ \(line")
+
+    def test_the_message_names_the_fix_and_the_blind_spot(self):
+        message = outcome("a short literal").message
+        self.assertIn("set maxTicks = FarChunks.AWAIT_BUDGET_TICKS + <the ticks of the test's own work>", message)
+        self.assertIn("loops by a tick count", message)

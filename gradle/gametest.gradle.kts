@@ -287,6 +287,191 @@ object GametestScan {
 		return problems
 	}
 
+	// FarChunks.Deadline is wall-clock with a floor of waited ticks (MIN_WAITED_TICKS), so on a slow runner a test whose maxTicks is below
+	// FarChunks.AWAIT_BUDGET_TICKS is ended by its own tick limit before the deadline can fail with its message (#1957 hit four such
+	// timeouts; #1996). An @GameTest method of a server class whose body, or a method of the same file it calls (unqualified, `this.`,
+	// `<own class>.` or a `::` reference, followed through further calls and matched by name across overloads), waits under a Deadline
+	// needs a maxTicks of at least AWAIT_BUDGET_TICKS. A wait is `.await(` or `.awaitUnloaded(` on a name declared with a `Deadline` type in
+	// the file (as the light-wait gate reads it) or on `FarChunks.deadline(...)` inline, or a call of FarChunks' own waiters
+	// (awaitEntityTicking, awaitAllEntityTicking, whenBlocksLoaded, whenReachedStatus), which await one inside. The maxTicks expression is
+	// read as a sum of products of int literals, AWAIT_BUDGET_TICKS (bare or `FarChunks.`) and `static final` int constants of any scanned
+	// file (bare in its own file or through a single static import, `Class.NAME` elsewhere), as budgets * AWAIT_BUDGET_TICKS + ticks; it
+	// passes with budgets >= 1 and ticks >= 0, so a literal that clears the budget today but does not name it fails. An expression the scan
+	// cannot read (a method call, a cast, a division of a budget, a constant of an unscanned class) fails too, unless the annotation carries
+	// the marker below with a reason: the marker passes only what cannot be read, never a short budget.
+	// Heuristic: a wait that loops by a tick count instead of a Deadline is not seen, nor a Deadline awaited in a helper of another class
+	// (test/support) other than FarChunks' waiters.
+	private const val AWAIT_BUDGET_MARKER = "// await-budget-ok:"
+	private const val AWAIT_BUDGET = "AWAIT_BUDGET_TICKS"
+	private val intConstant = Regex("""\bstatic\s+final\s+(?:int|long|short)\s+(\w+)\s*=\s*([^;]+);|\bfinal\s+static\s+(?:int|long|short)\s+(\w+)\s*=\s*([^;]+);""")
+	private val inlineDeadlineAnyAwait = Regex("""\bFarChunks\s*\.\s*deadline\s*\([^)]*\)\s*\.\s*await(?:Unloaded)?\s*\(|\bFarChunks\s*\.\s*(?:awaitEntityTicking|awaitAllEntityTicking|whenBlocksLoaded|whenReachedStatus)\s*\(""")
+	private val budgetToken = Regex("""\s*(?:(\d[\d_]*)[lL]?|([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)|([-+*/()]))""")
+
+	/** A maxTicks value as [budgets] times AWAIT_BUDGET_TICKS plus [ticks]. */
+	private class TickBudget(val budgets: Long, val ticks: Long)
+
+	/**
+	 * The static final int constants of each file in [files], by the file's simple name: name to its expression, comments and literals
+	 * blanked. A single static import stands for `Class.NAME`, so the read follows it to that file.
+	 */
+	private fun intConstants(files: List<File>, blank: (String) -> String): Map<String, Map<String, String>> = files.associate { file ->
+		val text = blank(file.readText())
+		val imported = staticImport.findAll(text).filter { it.groupValues[2] != "*" }.associate { it.groupValues[2] to "${it.groupValues[1]}.${it.groupValues[2]}" }
+		file.nameWithoutExtension to imported + intConstant.findAll(text).associate { match ->
+			if (match.groupValues[1].isNotEmpty()) match.groupValues[1] to match.groupValues[2] else match.groupValues[3] to match.groupValues[4]
+		}
+	}
+
+	/**
+	 * [expression] read in [owner]'s file as a TickBudget, or null when the scan cannot read it. [seen] holds the constants being read, so a
+	 * cycle is unreadable rather than endless.
+	 */
+	private fun tickBudget(expression: String, owner: String, constants: Map<String, Map<String, String>>, seen: Set<String> = emptySet()): TickBudget? {
+		val tokens = mutableListOf<String>()
+		var at = 0
+		while (at < expression.length) {
+			if (expression.substring(at).isBlank()) break
+			val token = budgetToken.matchAt(expression, at) ?: return null
+			tokens.add(token.value.trim().replace(Regex("""\s+"""), ""))
+			at = token.range.last + 1
+		}
+		var next = 0
+		fun peek() = tokens.getOrNull(next)
+		fun constant(name: String): TickBudget? {
+			val parts = name.split(".")
+			if (parts.last() == AWAIT_BUDGET && (parts.size == 1 || parts[parts.size - 2] == "FarChunks")) return TickBudget(1, 0)
+			val file = if (parts.size == 1) owner else parts[parts.size - 2]
+			val key = "$file.${parts.last()}"
+			val text = constants[file]?.get(parts.last()) ?: return null
+			return if (key in seen) null else tickBudget(text, file, constants, seen + key)
+		}
+		fun sum(): TickBudget? {
+			fun factor(): TickBudget? {
+				val token = peek() ?: return null
+				next++
+				return when {
+					token == "-" -> factor()?.let { TickBudget(-it.budgets, -it.ticks) }
+					token == "+" -> factor()
+					token == "(" -> sum()?.takeIf { peek() == ")" }?.also { next++ }
+					token[0].isDigit() -> TickBudget(0, token.replace("_", "").toLong())
+					token[0].isLetter() || token[0] == '_' -> if (peek() == "(") null else constant(token)
+					else -> null
+				}
+			}
+			fun product(): TickBudget? {
+				var left = factor() ?: return null
+				while (peek() == "*" || peek() == "/") {
+					val op = tokens[next++]
+					val right = factor() ?: return null
+					left = when {
+						op == "*" && left.budgets == 0L -> TickBudget(left.ticks * right.budgets, left.ticks * right.ticks)
+						op == "*" && right.budgets == 0L -> TickBudget(left.budgets * right.ticks, left.ticks * right.ticks)
+						op == "/" && left.budgets == 0L && right.budgets == 0L && right.ticks != 0L -> TickBudget(0, left.ticks / right.ticks)
+						else -> return null
+					}
+				}
+				return left
+			}
+			var total = product() ?: return null
+			while (peek() == "+" || peek() == "-") {
+				val sign = if (tokens[next++] == "-") -1 else 1
+				val term = product() ?: return null
+				total = TickBudget(total.budgets + sign * term.budgets, total.ticks + sign * term.ticks)
+			}
+			return total
+		}
+		val result = sum()
+		return if (next == tokens.size) result else null
+	}
+
+	/** The text of the `maxTicks = ...` argument in the annotation arguments [args] (from `(` to `)`), or null when it has none. */
+	private fun maxTicksArgument(args: String): String? {
+		val start = Regex("""\bmaxTicks\s*=""").find(args) ?: return null
+		var depth = 0
+		for (index in start.range.last + 1 until args.length) {
+			when (args[index]) {
+				'(', '{' -> depth++
+				')', '}' -> if (depth-- == 0) return args.substring(start.range.last + 1, index).trim()
+				',' -> if (depth == 0) return args.substring(start.range.last + 1, index).trim()
+			}
+		}
+		return null
+	}
+
+	private fun awaitBudgetProblems(
+		className: String,
+		text: String,
+		rawLines: List<String>,
+		constants: Map<String, Map<String, String>>,
+		markedNear: (List<String>, Int, (String) -> Boolean) -> Boolean,
+	): List<String> {
+		val simpleName = className.substring(className.lastIndexOf(".") + 1)
+		val names = deadlineName.findAll(text).map { it.groupValues[1] }.toSet()
+		val awaitOn = if (names.isEmpty()) null else Regex("""\b(?:${names.joinToString("|")})\s*(?:\[[^\]]*]\s*)?\.\s*await(?:Unloaded)?\s*\(""")
+		fun awaitIn(range: IntRange): Int? = listOfNotNull(awaitOn, inlineDeadlineAnyAwait)
+			.mapNotNull { regex -> regex.findAll(text, range.first).firstOrNull { it.range.first < range.last }?.range?.first }
+			.minOrNull()
+		val methods = methodBodies(text)
+		val byName = methods.groupBy { (nameAt, _) -> namedCall.matchAt(text, nameAt)!!.groupValues[1] }
+		// A call or `::` reference of this file's methods: unqualified, or on `this` or the class's own name.
+		fun sameFileCalls(body: IntRange): Sequence<String> = listOf(namedCall, methodReference).asSequence()
+			.flatMap { regex -> regex.findAll(text, body.first).takeWhile { it.range.first < body.last } }
+			.filter { call ->
+				var before = call.range.first - 1
+				while (before >= 0 && text[before].isWhitespace()) before--
+				val receiverEnd = when {
+					text[call.range.first] == ':' -> call.range.first - 1
+					before >= 0 && text[before] == '.' -> before - 1
+					else -> return@filter true
+				}
+				var end = receiverEnd
+				while (end >= 0 && text[end].isWhitespace()) end--
+				var start = end
+				while (start > 0 && (text[start - 1].isLetterOrDigit() || text[start - 1] == '_')) start--
+				val receiver = if (end < 0) "" else text.substring(start, end + 1)
+				receiver.isEmpty() || receiver == "this" || receiver == simpleName
+			}
+			.map { it.groupValues[1] }
+		// Where a body awaits, as (the await's index, the helper it is in or null), following same-file calls.
+		fun awaitReached(body: IntRange, stack: Set<IntRange>): Pair<Int, String?>? {
+			awaitIn(body)?.let { return it to null }
+			for (name in sameFileCalls(body)) {
+				for ((_, callee) in byName[name] ?: emptyList()) {
+					if (callee in stack || callee.first in body) continue
+					awaitReached(callee, stack.plusElement(callee))?.let { return it.first to (it.second ?: name) }
+				}
+			}
+			return null
+		}
+		val problems = mutableListOf<String>()
+		for (annotation in gameTestAnnotation.findAll(text)) {
+			var from = annotation.range.last + 1
+			var args = ""
+			if (text.substring(from).trimStart().startsWith("(")) {
+				val open = text.indexOf('(', from)
+				from = closing(text, open) + 1
+				args = text.substring(open, from)
+			}
+			val method = methods.firstOrNull { it.first >= from && text.substring(from, it.first).none { c -> c == ';' || c == '{' || c == '}' } } ?: continue
+			val (awaitAt, helper) = awaitReached(method.second, setOf(method.second)) ?: continue
+			val methodName = namedCall.matchAt(text, method.first)!!.groupValues[1]
+			val line = lineOf(text, annotation.range.first)
+			val expression = maxTicksArgument(args)
+			val budget = expression?.let { tickBudget(it, simpleName, constants) }
+			val where = "waits under a FarChunks.Deadline (line ${lineOf(text, awaitAt) + 1}${helper?.let { ", in $it" } ?: ""})"
+			val fix = "set maxTicks = FarChunks.AWAIT_BUDGET_TICKS + <the ticks of the test's own work>, adding the budget once more per further wait (tests.md); the deadline is wall-clock with a floor of waited ticks, so on a slow runner a shorter limit ends the test before the deadline can fail with its message (#1957, #1996). A wait that loops by a tick count instead of a Deadline is not seen by this gate"
+			when {
+				expression == null ->
+					problems.add("$className.$methodName (line ${line + 1}) $where but leaves maxTicks at the GameTest default; $fix")
+				budget == null && !marked(markedNear, rawLines, line, AWAIT_BUDGET_MARKER) ->
+					problems.add("$className.$methodName (line ${line + 1}) $where, and its maxTicks ($expression) cannot be read: the scan reads sums and products of int literals, FarChunks.AWAIT_BUDGET_TICKS and static final int constants of scanned files; write it that way, or mark the annotation with '$AWAIT_BUDGET_MARKER <why it covers AWAIT_BUDGET_TICKS>'")
+				budget != null && (budget.budgets < 1 || budget.ticks < 0) ->
+					problems.add("$className.$methodName (line ${line + 1}) $where, but its maxTicks ($expression) does not reach FarChunks.AWAIT_BUDGET_TICKS (read as ${budget.budgets} budgets ${if (budget.ticks < 0) "-" else "+"} ${kotlin.math.abs(budget.ticks)} ticks; it must name the budget at least once with nothing subtracted); $fix")
+			}
+		}
+		return problems
+	}
+
 	// The methods declared in [text] (comments and literals blanked): the index of each name, and its body from `{` to `}`.
 	private fun methodBodies(text: String): List<Pair<Int, IntRange>> = namedCall.findAll(text).mapNotNull { match ->
 		val nameAt = match.range.first
@@ -674,6 +859,7 @@ object GametestScan {
 			problems.add("${same.joinToString(" and ") { javaRoot.toPath().relativize(it.toPath()).toString() }} share the simple name $name, which the light-settled gate keys its cross-class seat helpers by; rename one (#1455)")
 		}
 		val helpers = seatHelpers(javaFiles, blankLiterals, markedNear)
+		val constants = intConstants(javaFiles) { literalsAndComments.replace(it) { match -> if (match.value.startsWith("/")) " " else "\"\"" } }
 		val siteTable = javaFiles.firstOrNull { it.name == SITE_TABLE }?.readText() ?: ""
 		val campaignEnvironments = javaFiles.filter { it.name == "CampaignEnvironments.java" }
 			.flatMap { file -> campaignEnvironmentName.findAll(file.readText()).map { it.groupValues[1] }.toList() }
@@ -779,6 +965,7 @@ object GametestScan {
 			problems.addAll(awaitThenExpectProblems(className, text, rawLines, markedNear))
 			if (!isClientSide && gameTestAnnotation.containsMatchIn(text)) {
 				problems.addAll(lightWaitProblems(className, text, rawLines, markedNear))
+				problems.addAll(awaitBudgetProblems(className, text, rawLines, constants, markedNear))
 			}
 			problems.addAll(campaignEnvironmentProblems(className, text, sourceText, campaignEnvironments))
 			if (abstractClass.containsMatchIn(text)) {
