@@ -1,13 +1,16 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
@@ -38,7 +41,8 @@ import org.jspecify.annotations.Nullable;
  *   <li>A bundle or shulker box refuses it ({@link HandbookItem#canFitInsideContainerItems}).</li>
  *   <li>Each tick, {@link #sweep} takes the handbook out of any open menu's container (a chest, a crafting grid), strips it from
  *       the contents of any bundle or container item in the inventory, gives a player who holds none a new one (on join, after
- *       death, after any loss), and removes extra copies.</li>
+ *       death, after any loss), and removes extra copies. On join it runs before any other grant, so a new player's
+ *       handbook takes slot 0.</li>
  *   <li>Right-clicking an item frame, armor stand, allay or container entity, or a lectern or other storage block that has no
  *       menu, with the handbook is refused.</li>
  * </ul>
@@ -48,6 +52,13 @@ import org.jspecify.annotations.Nullable;
  * inventory is full is given the handbook as soon as a slot is free.
  */
 public final class HandbookItems {
+    /**
+     * The join phase the handbook is given in, before every other join grant: on a new player's empty inventory it
+     * lands in slot 0, the slot they have selected, so their first use from the pod's seat opens a terminal (#1496).
+     * The starting rations, given after it, sit beside it: in the selected slot they would eat instead.
+     */
+    private static final Identifier FIRST_GRANT = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook_first");
+
     private HandbookItems() {}
 
     public static boolean isHandbook(ItemStack stack) {
@@ -58,7 +69,8 @@ public final class HandbookItems {
     static void register() {
         ServerEntityEvents.ALLOW_LOAD.register(
                 (entity, level, reason, loaded) -> !(entity instanceof ItemEntity item && isHandbook(item.getItem())));
-        ServerPlayerEvents.JOIN.register(HandbookItems::sweep);
+        ServerPlayerEvents.JOIN.addPhaseOrdering(FIRST_GRANT, Event.DEFAULT_PHASE);
+        ServerPlayerEvents.JOIN.register(FIRST_GRANT, HandbookItems::sweep);
         ServerTickEvents.END_SERVER_TICK.register(
                 server -> server.getPlayerList().getPlayers().forEach(HandbookItems::sweep));
         UseEntityCallback.EVENT.register(

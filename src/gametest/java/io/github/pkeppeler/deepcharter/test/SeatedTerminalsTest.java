@@ -5,7 +5,9 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.colony.ColonyRations;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
+import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -36,6 +38,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -49,6 +53,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -83,6 +88,8 @@ public class SeatedTerminalsTest {
     private static final int EMPTY_SLOT = 8;
     private static final int HANDBOOK_SLOT = 7;
     private static final int TOO_FAR_BLOCKS = 20;
+    /** The tins a new player is given on join: a literal, as the design, not a copy of the tuning. */
+    private static final int STARTING_RATIONS = 3;
     /** Blocks on each axis from a Prospector's position to the pump's middle in the corner case. */
     private static final double CORNER = 5.67;
 
@@ -585,7 +592,7 @@ public class SeatedTerminalsTest {
                     helper,
                     SeatedTerminals.wantsTerminal(player, InteractionHand.MAIN_HAND, pod),
                     "seated, an empty-hand use of the pod asks for a terminal");
-            // A mock's charter kit lands before the handbook the join tick gives, so the test hands it over itself.
+            // The test hands the handbook over in a slot of its own, so the case does not rest on the join grant.
             player.getInventory().setItem(HANDBOOK_SLOT, new ItemStack(HandbookRegistry.HANDBOOK));
             player.getInventory().setSelectedSlot(HANDBOOK_SLOT);
             expect(
@@ -725,5 +732,100 @@ public class SeatedTerminalsTest {
         } finally {
             discard(pod);
         }
+    }
+
+    /**
+     * A new player's first seated use (#1496): a fresh join, board, and a right-click from the seat beside a pump opens
+     * the pump with no ration eaten. The handbook is the first thing a player is given, so it sits in slot 0, the slot
+     * a new player has selected, with the starting rations beside it; a second join gives neither again. Caught: a
+     * join grant that lands before the handbook and leaves food in the selected slot, which eats instead.
+     */
+    @GameTest(environment = "deepcharter-test:seated_terminals_first_use", structure = GROUND, maxTicks = 100)
+    public void aNewPlayersFirstSeatedUseOpensThePumpAndEatsNothing(GameTestHelper helper) {
+        BlockPos pump = terminal(helper, TerminalTypes.FUEL_PUMP, new BlockPos(12, 1, 7));
+        MockPlayer pilot = MockPlayers.join(helper, "seated-newhire-" + NAMES.incrementAndGet());
+        ServerPlayer player = pilot.player();
+        player.setGameMode(GameType.SURVIVAL);
+        pilot.announceChannel(TerminalViewPayload.TYPE);
+        PodEntity pod = pod(helper);
+        helper.startSequence()
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        rations(player) == STARTING_RATIONS && handbooks(player) == 1,
+                        "waiting for the join grants, the player holds %s rations and %s handbooks",
+                        rations(player),
+                        handbooks(player)))
+                .thenExecute(() -> {
+                    Inventory inventory = player.getInventory();
+                    expect(
+                            helper,
+                            inventory.getSelectedSlot() == 0 && HandbookItems.isHandbook(inventory.getItem(0)),
+                            "a new player's selected slot %s should hold the handbook, slot 0 holds %s",
+                            inventory.getSelectedSlot(),
+                            inventory.getItem(0));
+                    expect(
+                            helper,
+                            inventory.getItem(1).is(ColonyRations.COMPANY_RATION),
+                            "the starting rations should sit beside the handbook, slot 1 holds %s",
+                            inventory.getItem(1));
+                    if (Charters.found(
+                                    helper.getLevel().getServer(),
+                                    player.getUUID(),
+                                    "Seated newhire " + NAMES.incrementAndGet())
+                            .isPresent()) {
+                        throw failure(helper, "founding a charter for the new hire should succeed");
+                    }
+                    withRepaired(helper, 1, () -> {
+                        board(helper, pilot, pod);
+                        face(player, pump);
+                        // What the client does with the use key from the seat: ask for a terminal, or use the pod.
+                        expect(
+                                helper,
+                                SeatedTerminals.wantsTerminal(player, InteractionHand.MAIN_HAND, pod),
+                                "the first seated use should ask for a terminal, the main hand holds %s",
+                                player.getMainHandItem());
+                        opensFacing(helper, pilot, pump, TerminalTypes.FUEL_PUMP);
+                    });
+                    expect(
+                            helper,
+                            rations(player) == STARTING_RATIONS && !player.isUsingItem(),
+                            "the use should eat nothing, the player holds %s rations, eating %s",
+                            rations(player),
+                            player.isUsingItem());
+                    player.closeContainer();
+                    // The real join event again, as a second login fires it.
+                    ServerPlayerEvents.JOIN.invoker().onJoin(player);
+                    expect(
+                            helper,
+                            rations(player) == STARTING_RATIONS
+                                    && handbooks(player) == 1
+                                    && HandbookItems.isHandbook(inventory.getItem(0)),
+                            "a second join should give nothing again, the player holds %s rations, %s handbooks,"
+                                    + " slot 0 %s",
+                            rations(player),
+                            handbooks(player),
+                            inventory.getItem(0));
+                })
+                .thenExecute(() -> discard(pod))
+                .thenSucceed();
+    }
+
+    private static int rations(ServerPlayer player) {
+        return count(player, stack -> stack.is(ColonyRations.COMPANY_RATION));
+    }
+
+    private static int handbooks(ServerPlayer player) {
+        return count(player, HandbookItems::isHandbook);
+    }
+
+    private static int count(ServerPlayer player, Predicate<ItemStack> kind) {
+        Inventory inventory = player.getInventory();
+        int held = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (kind.test(inventory.getItem(slot))) {
+                held += inventory.getItem(slot).getCount();
+            }
+        }
+        return held;
     }
 }
