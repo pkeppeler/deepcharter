@@ -9,9 +9,11 @@ import io.github.pkeppeler.deepcharter.creature.Drifters;
 import io.github.pkeppeler.deepcharter.outpost.OutpostBuilder;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
+import io.github.pkeppeler.deepcharter.outpost.OutpostNoise;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
 import io.github.pkeppeler.deepcharter.outpost.SettlingTuning;
+import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -67,7 +69,6 @@ public class OutpostNoiseSweepTest {
         CharterId charter = Charters.charterOfOrThrow(server, builder.player().getUUID())
                 .orElseThrow()
                 .id();
-        builder.teleportTo(one, Vec3.atBottomCenterOf(floor.offset(3, 1, 3)), 0f, 0f);
         BoundingBox zone =
                 OutpostSettling.zone(new Outpost(charter, 1, one.dimension(), floor), SettlingTuning.DEFAULT);
         List<BlockPos> chunks = new ArrayList<>();
@@ -85,6 +86,8 @@ public class OutpostNoiseSweepTest {
                     }
                 })
                 .thenExecute(() -> {
+                    // Into the hall once its chunks tick: a teleport into chunks still loading does not land.
+                    builder.teleportTo(one, Vec3.atBottomCenterOf(floor.offset(3, 1, 3)), 0f, 0f);
                     Optional<Component> refused = OutpostBuilder.build(builder.player(), one, floor, Direction.UP);
                     expect(helper, refused.isEmpty(), "the kit should build, it said %s", refused);
                     expect(
@@ -96,8 +99,19 @@ public class OutpostNoiseSweepTest {
                 .thenWaitUntil(() -> expect(
                         helper,
                         machineIn(one, zone),
-                        "waiting for a sweep to give the heard hall a machine's noise: sources %s",
-                        Drifters.sources(one)))
+                        "waiting for a sweep to give the heard hall a machine's noise: sources %s, outposts %s, biome %s,"
+                                + " heard %s, players %s, loaded %s",
+                        Drifters.sources(one),
+                        OutpostData.get(server).all(),
+                        one.getBiome(floor).getRegisteredName(),
+                        OutpostData.get(server)
+                                .of(charter, 1)
+                                .map(outpost -> OutpostNoise.heard(
+                                        one, outpost, OutpostSettling.shell(one, outpost, zone), ShellTuning.DEFAULT)),
+                        one.players().stream()
+                                .map(p -> p.getName().getString() + "@" + p.blockPosition())
+                                .toList(),
+                        OutpostSettling.isLoaded(one, zone)))
                 .thenExecute(() -> {
                     BlockPos ceiling = floor.above(HATCH_ROW);
                     for (BlockPos pos : BlockPos.betweenClosed(

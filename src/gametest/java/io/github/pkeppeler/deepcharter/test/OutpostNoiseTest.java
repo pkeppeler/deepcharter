@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms.Room;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -214,7 +215,11 @@ public class OutpostNoiseTest {
                 .thenExecute(() -> {
                     room.level().setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
                     room.level().setBlock(room.floor().offset(-3, 1, -3), Blocks.FURNACE.defaultBlockState(), 3);
-                    room.level().setBlock(SettlingRooms.shaftFoot(room), felt(), 3);
+                    // The shaft goes on one block higher, so the air over the felt still spans more than a room.
+                    BlockPos foot = SettlingRooms.shaftFoot(room);
+                    BlockPos higher = foot.above(ShellTuning.DEFAULT.openSpan() + 1);
+                    RoomCarver.carve(room.level(), higher, higher, Blocks.AIR.defaultBlockState());
+                    room.level().setBlock(foot, felt(), 3);
                     Optional<Unattended> line = OutpostRiskNotices.unattended(room.level(), room.outpost());
                     expect(
                             helper,
