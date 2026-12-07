@@ -23,6 +23,6 @@ fi
 needed=false
 while IFS= read -r path; do
   [[ $path =~ ^src/(main|client|gametest|lang)/ ]] && needed=true
-  [[ $path =~ ^(\.github/workflows/client-tests\.yml|gradle/client-test-weights\.txt|gradle/gametest\.gradle\.kts)$ || $path == .github/actions/client-gametest/* || $path == .github/actions/loom-assets/* || $path == tools/ci-gl-fetch.sh ]] && needed=true
+  [[ $path =~ ^(\.github/workflows/client-tests\.yml|gradle/client-test-weights\.txt|gradle/gametest\.gradle\.kts)$ || $path == .github/actions/client-gametest/* || $path == .github/actions/loom-assets/* || $path == tools/ci-gl-fetch.sh || $path == tools/ci-gl-sources.sh ]] && needed=true
 done
 echo "$needed"

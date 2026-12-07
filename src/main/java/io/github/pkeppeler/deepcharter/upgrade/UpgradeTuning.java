@@ -215,9 +215,8 @@ public record UpgradeTuning(
         tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f), List.of(0L, 0L)));
         // Invented (#482, #712): the heat shield has no stock part. Its value is the tier number; what each tier does
         // is in PodHeatShieldTuning. Tier 1 is crafted (FirstTierPartsCostTest, the old $750). Tier 2, the best a Mole
-        // takes, is priced with the other tier 3 parts and tier 3, a Prospector's, at $2,500: two layer 2 runs of
-        // a Prospector
-        // with tier 3 parts, about two Prospector restores (EconomyAffordabilityTest).
+        // takes, is priced with the other tier 3 parts and tier 3, a Prospector's, at $2,500: two layer 2 runs of a
+        // Prospector with tier 3 parts, about two Prospector restores (EconomyAffordabilityTest).
         tracks.put(ComponentTrack.HEAT_SHIELD, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 0L, 1250L, 2500L)));
         // Invented (#1666): the coolant system has no stock part. Its value is the tier number; what each tier does is
         // in PodCoolantTuning, and its canisters are the pump's. Tier 1 is crafted (worth $400, a Deep Claim buy like

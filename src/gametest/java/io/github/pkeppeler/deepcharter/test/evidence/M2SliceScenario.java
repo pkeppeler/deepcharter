@@ -579,8 +579,7 @@ public class M2SliceScenario extends EvidenceScenario {
         private void skipTheBoreToTheFloor() {
             BlockPos pocket = onServer(server -> {
                 // The descent resumes in the surface band of the campaign level, where the layers are bands of one
-                // level, so
-                // the drill carries the Mole across each floor in place.
+                // level, so the drill carries the Mole across each floor in place.
                 ServerLevel campaign = TestLayers.level(server, 1);
                 PodEntity pod = pod(server, mole.get());
                 int x = pod.getBlockX();
@@ -964,9 +963,8 @@ public class M2SliceScenario extends EvidenceScenario {
 
         /** A 3 x 4 drift with a rail, from u -7 in the scar out {@link #DRIFT_LENGTH} blocks; shell sealed first. */
         private static void cutDrift(ServerLevel level, StructureSite site) {
-            // The box that is cut: RoomCarver seals the shell round it, which is the floor, the ceiling, both walls
-            // and the
-            // far end.
+            // The box that is cut: RoomCarver seals the shell round it, which is the floor, the ceiling, both walls and
+            // the far end.
             BlockPos a = BlockPos.containing(at(site, -DRIFT_LENGTH, 0, -1));
             BlockPos b = BlockPos.containing(at(site, -7, 3, 1));
             RoomCarver.carve(level, a, b, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -1436,9 +1434,8 @@ public class M2SliceScenario extends EvidenceScenario {
             ctx.waitTicks(20);
             // The test pack adds a sample chapter that is never finished, which would classify every real chapter
             // after it.
-            // So the screen is built as HandbookScreen.open builds it, from the shipped chapters only and the
-            // progress the
-            // server synced.
+            // So the screen is built as HandbookScreen.open builds it, from the shipped chapters only and the progress
+            // the server synced.
             List<HandbookPage> pages = ctx.computeOnClient(ShippedHandbook::pages);
             ctx.setScreen(() -> new HandbookScreen(pages, id -> true, id -> {}, List.of()));
             ClientWait.screen(ctx, HandbookScreen.class);

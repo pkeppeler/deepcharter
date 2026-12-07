@@ -68,8 +68,7 @@ public class CatalogueAnySlotClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the player's inventory", client -> client.player != null && client.level != null);
             // The iron in the hotbar, the drill head in the main inventory: what a slot of each holds. Slots of their
-            // own, clear of
-            // the handbook every player is given on joining.
+            // own, clear of the handbook every player is given on joining.
             singleplayer
                     .getServer()
                     .runCommand("item replace entity @p container." + HOTBAR_SLOT + " with minecraft:iron_ingot");

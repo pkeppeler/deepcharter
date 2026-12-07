@@ -1,7 +1,9 @@
 package io.github.pkeppeler.deepcharter.client.ui;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
@@ -12,6 +14,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class HudKeepClear {
     private static final List<Source> SOURCES = new ArrayList<>();
+    /** The parts that step aside for a part that places itself ({@link #yields}). */
+    private static final Set<Source> YIELDING = new HashSet<>();
 
     private HudKeepClear() {}
 
@@ -47,6 +51,15 @@ public final class HudKeepClear {
         SOURCES.add(source);
     }
 
+    /**
+     * Marks a registered HUD part as one that steps aside for a part that places itself (the transmission panel): it
+     * is not drawn where that part is, and adds nothing then. {@link #rectsToPlaceBy} leaves it out, since it asks
+     * where that part is, and each asking the other would never end.
+     */
+    public static void yields(Source source) {
+        YIELDING.add(source);
+    }
+
     /** Everything a popup must keep clear of on a GUI {@code guiWidth} x {@code guiHeight}, as the HUD draws it now. Client thread. */
     public static List<Rect> rects(Minecraft client, int guiWidth, int guiHeight) {
         return rectsExcept(null, client, guiWidth, guiHeight);
@@ -60,6 +73,20 @@ public final class HudKeepClear {
         List<Rect> rects = new ArrayList<>();
         for (Source source : SOURCES) {
             if (source != skip) {
+                source.add(client, guiWidth, guiHeight, rects);
+            }
+        }
+        return rects;
+    }
+
+    /**
+     * What a part that places itself keeps clear of: {@link #rects} without its own {@code self}'s and without the
+     * parts that step aside for it ({@link #yields}).
+     */
+    public static List<Rect> rectsToPlaceBy(Source self, Minecraft client, int guiWidth, int guiHeight) {
+        List<Rect> rects = new ArrayList<>();
+        for (Source source : SOURCES) {
+            if (source != self && !YIELDING.contains(source)) {
                 source.add(client, guiWidth, guiHeight, rects);
             }
         }

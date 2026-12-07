@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.HullPaint;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -129,7 +130,7 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                                                 "screen.deepcharter.hangar.paint.about_price",
                                                 serial,
                                                 name,
-                                                HangarTerminal.money(HangarTuning.DEFAULT.repaintPrice())));
+                                                Money.format(HangarTuning.DEFAULT.repaintPrice())));
             }
             addRenderableWidget(button);
         }
@@ -172,7 +173,7 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
                                 .getString()
                         : Component.translatable(
                                         "screen.deepcharter.hangar.paint.price",
-                                        HangarTerminal.money(HangarTuning.DEFAULT.repaintPrice()))
+                                        Money.format(HangarTuning.DEFAULT.repaintPrice()))
                                 .getString();
                 yield wears + " " + price;
             }
@@ -208,7 +209,8 @@ public final class HangarPaintScreen extends CrtScreen implements TerminalViewSc
             y += lineHeight;
         }
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable("screen.deepcharter.terminal.account", charter.balance())
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
                         .getString())
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, left, y + GAP, tuning.phosphorColor());

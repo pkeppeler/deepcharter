@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -57,7 +58,7 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
     /** Soot whose full service costs four digits: the widest the paid row gets. */
     private static final float SOOT = 113f;
 
-    private static final List<String> SOOT_ROWS = List.of("SERVICE ALL 113 L ($1130)", "SCRAPE FLUE (FREE, SLOW)");
+    private static final List<String> SOOT_ROWS = List.of("SERVICE ALL 113 L ($1,130)", "SCRAPE FLUE (FREE, SLOW)");
 
     /** The REPAIRS rows with no pod parked: they name what is missing instead of a price. */
     private static final List<String> NO_POD_ROWS = List.of("REPAIR 10 HP: PARK POD", "REPAIR ALL: PARK POD");
@@ -73,8 +74,8 @@ public class RepairStationFitClientTest implements FabricClientGameTest {
      * labels are measured against the service row's button.
      */
     private static final List<Component> OTHER_SOOT_LABELS = List.of(
-            Component.translatable("screen.deepcharter.repair.service_part", 103, 113, 1030),
-            Component.translatable("screen.deepcharter.repair.service_unpaid", 1000),
+            Component.translatable("screen.deepcharter.repair.service_part", 103, 113, Money.format(1030)),
+            Component.translatable("screen.deepcharter.repair.service_unpaid", Money.format(1000)),
             Component.translatable("screen.deepcharter.repair.scraping", 1000));
 
     private static final long LONGEST_DEPOSIT = 9_999_999_999_999L;

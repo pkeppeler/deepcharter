@@ -37,7 +37,7 @@
   "item.deepcharter.welding_arm": "Welding Arm",
   "message.deepcharter.terminal.in_reach": "Terminals in reach: %s",
   "message.deepcharter.terminal.in_reach.closer": "In reach: %s. Closer: %s",
-  "message.deepcharter.terminal.in_reach.how": "From the seat, right-click with an empty hand to open the terminal you look toward.",
+  "message.deepcharter.terminal.in_reach.how": "From the seat, right-click with an empty hand or the handbook to open the terminal you look toward.",
   "screen.deepcharter.terminal.about.part_fitted": "Fitted in its slot. Click for its recipe.",
   "screen.deepcharter.terminal.about.part_fitted_no_room": "Fitted in its slot. Its recipe is in the parts catalogue.",
   "screen.deepcharter.terminal.about.part_held": "In your pack. Click for its recipe.",

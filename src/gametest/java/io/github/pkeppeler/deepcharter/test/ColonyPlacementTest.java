@@ -213,8 +213,7 @@ public class ColonyPlacementTest {
                     feet.toShortString());
         }
         // A display scales the model to the height the square wants: ten blocks is this scale (tools/colony/town.py
-        // HOST, whose test
-        // ties the number to the figure).
+        // HOST, whose test ties the number to the figure).
         TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         found.getFirst().saveWithoutId(saved);
         float scale = saved.buildResult()
