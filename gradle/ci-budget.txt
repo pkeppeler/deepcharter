@@ -8,13 +8,8 @@
 # gradle/client-overhead.txt, from six full client run attempts on 12-07 and three shards re-run in a seventh (249 shard jobs, #2104): p50
 # 82 s, p90 111 s, max 174 s; every attempt's own p50 was 78 to 84 s and p90 99 to 118 s, so the rise is the runners', not one slow run.
 # Its tail is the compiled build's download (81 s on the slowest) and Gradle's dependency resolve (25 to 58 s), not the GL install, which
-# runs beside them. Before, from eight full client runs
-# after #1868 (307 shard jobs, #1873): p50 77 s, p90 96 s, max 124 s; its tail was the compiled build's download (23 to 31 s on the
-# slowest shards, p50 4 s), not apt. Before that, on batch PRs #1847, #1861 and #1863
-# (141 jobs, #1866): p50 75 s, p90 89 s, max 139 s. On PR #1730's runs (#1724) it was p50 61 s, p90 75 s; since #1801 a full run's
-# shards wait for the compile job's output. A server shard's first test batch: p50 49 s, p90 59 s over 32 jobs.
-# Before #1724 they were p50 87 s and 78 s: every shard rescanned the gametest
-# sources and downloaded 288 POMs while configuring. A slow runner is 1.3 times slower in all of it, and the worst job must stay under
+# runs beside them. A full run's shards wait for the compile job's output (#1801). A server shard's first test batch: p50 49 s, p90 59 s
+# over 32 jobs. A slow runner is 1.3 times slower in all of it, and the worst job must stay under
 # `worst-job-seconds` (280 s, 20 s under the limit) there, and a client shard also client-deadline-margin-seconds under its deadline:
 # (86 + 107) * 1.3 = 251 s.
 # A job runs one game JVM: one client already keeps a 4 vCPU runner 82 % busy, and N side by side saves at most one job with CI's planner (ADR 0123, #1722).
