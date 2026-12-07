@@ -109,6 +109,10 @@ run() { # run <judge status> <args...>: sets status; output in $work/out
 }
 runs() { grep -v '^build' "$work/log" | cut -d' ' -f1 | tr '\n' ' '; }
 ended() { cat "$work/pools/status"; }
+rerun() { # rerun: a run into the pools dir as it stands, with no reset; sets status
+  status=0
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
+}
 
 STUB_STATUS_SEEN=$work/seen run 0 --rounds 4 --pairs 2 campaign_layer_1 campaign_layer_1_floor
 same "within: exit 0" "$status" 0
@@ -208,22 +212,19 @@ run 0 --pairs 2
 has "a dirty tree gets no body line" "uncommitted changes, so there is no body line"
 echo branch >"$repo/side"
 
-status=0
 echo old >"$work/pools/base.tsv"
-STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
+rerun
 same "a used pool is refused" "$status" 2
 rm "$work/pools/base.tsv"
 echo "running 1 earlier" >"$work/pools/status"
-status=0
-STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
+rerun
 same "a used status file is refused" "$status" 2
 same "and is left as it was" "$(ended)" "running 1 earlier"
 # A dangling symlink is not -e, so a planted one must still be refused, or a later write would follow it out of <dir>.
 for f in status base.tsv; do
   fresh 0
   ln -s "$work/escaped" "$work/pools/$f"
-  status=0
-  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
+  rerun
   same "a dangling symlink at $f is refused" "$status" 2
   if [[ -e $work/escaped ]]; then check "and nothing is written through it" 1; rm -f "$work/escaped"; else check "and nothing is written through it" 0; fi
 done
