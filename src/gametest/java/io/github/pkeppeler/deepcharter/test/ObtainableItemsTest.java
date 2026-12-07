@@ -3,6 +3,9 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import com.google.common.collect.Range;
+import com.google.common.collect.RangeSet;
+import com.google.common.collect.TreeRangeSet;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
@@ -15,19 +18,29 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.hangar.CatalystShop;
+import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerStructures;
 import io.github.pkeppeler.deepcharter.layer.StructureKind;
 import io.github.pkeppeler.deepcharter.layer.StructureSite;
+import io.github.pkeppeler.deepcharter.layer.gen.BandBiomeSource;
 import io.github.pkeppeler.deepcharter.layer.gen.ClaimShaftFeature;
+import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairStation;
 import io.github.pkeppeler.deepcharter.surface.SurfaceBlocks;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActions;
+import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -42,6 +55,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -77,6 +92,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -96,6 +112,7 @@ import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -103,8 +120,17 @@ import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.carver.WorldCarver;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.material.condition.MaterialCondition;
+import net.minecraft.world.level.levelgen.material.condition.NotCondition;
+import net.minecraft.world.level.levelgen.material.condition.VerticalGradientCondition;
+import net.minecraft.world.level.levelgen.material.condition.YCondition;
+import net.minecraft.world.level.levelgen.material.rule.BlockRule;
+import net.minecraft.world.level.levelgen.material.rule.ConditionRule;
+import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
+import net.minecraft.world.level.levelgen.material.rule.SequenceRule;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -136,6 +162,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The same walk audits craftability (#1603): every item of ours is reached or named in {@link #UNOBTAINABLE} with
  * why, and every item a recipe of ours, a handbook step, a pod's tank or a terminal asks for is reached.
+ *
+ * <p>It also audits the layer order (#1856): the walk runs band by band, surface first, so each item is found first in
+ * the shallowest band that yields it, and every cost the game asks for (a terminal repair, the hangar's Mole, a pod's
+ * fuel, a handbook step, a restore's catalyst) must be paid from that band or one above it, unless {@link #DEEP_COSTS}
+ * names it with why.
  */
 public class ObtainableItemsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ObtainableItemsTest.class);
@@ -294,27 +325,199 @@ public class ObtainableItemsTest {
                         helper, wrecks, false, () -> String.format("the layer structures did not stand: %s", standing));
                 return;
             }
-            Set<Block> world = new LinkedHashSet<>();
-            Set<EntityType<?>> creatures = new LinkedHashSet<>();
-            sites.forEach(site -> world.addAll(blocksIn(site)));
-            world.addAll(worldgenBlocks(helper, server, creatures));
-            world.addAll(colonyBlocks(server));
-            world.add(ColonyBuilder.FILL);
-            BuiltInRegistries.BLOCK
-                    .listElements()
-                    .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
-                    .forEach(holder -> world.add(holder.value()));
-            // Creatures our code spawns (drifters, the Tally) are not in a biome's spawns.
-            BuiltInRegistries.ENTITY_TYPE
-                    .listElements()
-                    .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
-                    .forEach(holder -> creatures.add(holder.value()));
-            Set<Item> derived = new Derivation(helper, world, creatures, codeSources()).run();
+            ServerLevel campaign = TestLayers.level(helper, 1);
+            int deepest = LayerChain.campaignLayers(campaign).size();
+            int colony = LayerChain.bandAt(server.overworld(), conduit.getY())
+                    .map(LayerChain.Band::layer)
+                    .orElseThrow(() -> failure(helper, "the Conduit at %s is in no band", conduit));
+            List<Band> bands = new ArrayList<>();
+            for (int layer = LayerChain.SURFACE; layer <= deepest; layer++) {
+                bands.add(new Band());
+            }
+            sites.forEach(site -> siteContents(site, bands.get(site.band().layer())));
+            worldgen(helper, server, campaign, bands);
+            bands.get(colony).blocks().addAll(colonyBlocks(server));
+            bands.get(colony).blocks().add(ColonyBuilder.FILL);
+            bands.get(colony).items().addAll(codeSources());
+            placeTheRest(server, bands);
+            Derivation derivation = new Derivation(helper);
+            for (int layer = LayerChain.SURFACE; layer <= deepest; layer++) {
+                derivation.add(bands.get(layer), layer);
+                derivation.close();
+            }
+            // The catalyst shop last: it is the paid way to a second restore, not where a crew finds the first.
+            derivation.sell(shopCatalysts());
+            Map<Item, Found> found = derivation.close();
+            Map<Integer, Set<String>> byBand = new TreeMap<>();
+            found.forEach((item, where) -> byBand.computeIfAbsent(where.layer(), ignored -> new TreeSet<>())
+                    .add(id(item)));
+            LOGGER.info("[obtainable] each item by the band it is first found in: {}", byBand);
+            Set<Item> derived = found.keySet();
             compare(helper, derived);
             auditOurs(helper, derived);
             auditNeeded(helper, server, derived);
+            int prospectorLayer = sites.stream()
+                    .filter(Site::prospector)
+                    .findFirst()
+                    .orElseThrow()
+                    .band()
+                    .layer();
+            auditLayers(helper, server, found, colony, prospectorLayer);
             helper.succeed();
         });
+    }
+
+    // ---------------------------------------------------------------- the layer order (#1856)
+
+    /**
+     * What the world holds in one band of the chain: the blocks it is made of, the creatures that live there, the loot
+     * tables of the containers its structures stand with, and what our code hands out there.
+     */
+    private record Band(
+            Set<Block> blocks, Set<EntityType<?>> creatures, Set<ResourceKey<LootTable>> tables, Set<Item> items) {
+        Band() {
+            this(new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>());
+        }
+    }
+
+    /**
+     * Where the walk first reached an item: the band ({@link #SOLD} past the deepest when only the catalyst shop sells
+     * it) and how.
+     */
+    private record Found(int layer, String how) {
+        /** The band of an item only the repair station's catalyst shop yields. */
+        static final int SOLD = Integer.MAX_VALUE;
+
+        String where() {
+            return layer == SOLD ? how : "layer " + layer + " (" + how + ")";
+        }
+    }
+
+    /** A cost the game asks for: what asks, the band it asks in, and the items that pay it, any one of them. */
+    private record Cost(String what, int layer, List<Item> anyOf) {}
+
+    /**
+     * Costs that may ask for an item from deeper than where they are asked, each with why. None today: a deep cost
+     * named here must say why a crew can wait for it.
+     */
+    private static final Map<String, String> DEEP_COSTS = Map.of();
+
+    /**
+     * The steps that take a player into a layer, which the handbook's trigger code fires ({@code HandbookTriggers}): a
+     * step after one asks at that layer. The chapters' data says nothing of depth, so this is listed by hand, and a step
+     * id here that no chapter holds fails the audit.
+     */
+    private static final Map<Identifier, Integer> ENTERS_LAYER = Map.of(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/fuel_is_life/drill_down"),
+            1,
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/first_breach/breach_workings"),
+            2);
+
+    /**
+     * Every cost is paid from what the world yields at or above the band that asks for it: the colony's terminal repairs,
+     * the hangar's Mole and a pod's fuel at the colony, a handbook step at the deepest layer a step before it took the
+     * player into, and a restore's catalyst at the layer its chassis is first met in, layer 1 at the shallowest, since
+     * a restore follows a wreck and a pod wrecks in the dig.
+     */
+    private static void auditLayers(
+            GameTestHelper helper, MinecraftServer server, Map<Item, Found> found, int colony, int prospectorLayer) {
+        List<Cost> costs = new ArrayList<>();
+        for (TerminalType type : TerminalTypes.all()) {
+            if (type.id().getNamespace().equals(DeepCharter.MOD_ID)) {
+                type.parts().forEach(part -> costs.add(new Cost("repairing the " + type.id(), colony, List.of(part))));
+            }
+        }
+        HangarParts.ALL.forEach(part -> costs.add(new Cost("the hangar's new Mole", colony, List.of(part))));
+        costs.add(new Cost("a pod's fuel", colony, shippedFuels(server)));
+        int reached = colony;
+        Set<Identifier> steps = new HashSet<>();
+        for (Holder.Reference<HandbookChapter> chapter : HandbookChapters.all(server)) {
+            if (!chapter.key().identifier().getNamespace().equals(DeepCharter.MOD_ID)) {
+                continue;
+            }
+            for (HandbookChapter.Entry entry : chapter.value().directives()) {
+                steps.add(entry.id());
+                for (HandbookChapter.TargetSlot slot : entry.targets()) {
+                    costs.add(new Cost("step " + entry.id(), reached, slot.items()));
+                }
+                reached = Math.max(reached, ENTERS_LAYER.getOrDefault(entry.id(), reached));
+            }
+        }
+        Set<Identifier> unknownSteps = new TreeSet<>(ENTERS_LAYER.keySet());
+        unknownSteps.removeAll(steps);
+        expect(helper, unknownSteps.isEmpty(), "ENTERS_LAYER names steps no chapter holds: %s", unknownSteps);
+        // Where each chassis is first met: the hangar console issues a Mole in the colony, and a Prospector lies
+        // wrecked
+        // at its site.
+        Map<String, Integer> met = Map.of(Chassis.MOLE.id(), colony, Chassis.PROSPECTOR.id(), prospectorLayer);
+        HangarTuning.DEFAULT
+                .restoreCosts()
+                .forEach((chassis, cost) -> cost.catalyst().ifPresent(catalyst -> {
+                    Integer layer = met.get(chassis);
+                    expect(
+                            helper,
+                            layer != null,
+                            "a %s restore takes a catalyst, and this audit knows not where it is met",
+                            chassis);
+                    costs.add(new Cost(
+                            "the " + chassis + " restore",
+                            Math.max(Objects.requireNonNull(layer), LayerChain.SURFACE + 1),
+                            List.of(OreRegistry.item(catalyst.ore()))));
+                }));
+        List<String> deep = layerFindings(costs, found, DEEP_COSTS);
+        expect(helper, deep.isEmpty(), "costs ask for items from deeper than where they are asked: %s", deep);
+    }
+
+    /**
+     * Each cost whose shallowest source lies deeper than the band that asks for it, naming the item, the asking band and
+     * the source; and each entry of {@code allowed} that excuses no such cost.
+     */
+    private static List<String> layerFindings(List<Cost> costs, Map<Item, Found> found, Map<String, String> allowed) {
+        List<String> findings = new ArrayList<>();
+        Set<String> excused = new HashSet<>();
+        for (Cost cost : costs) {
+            Optional<Map.Entry<Item, Found>> best = found.entrySet().stream()
+                    .filter(entry -> cost.anyOf().contains(entry.getKey()))
+                    .min(Comparator.comparingInt(entry -> entry.getValue().layer()));
+            if (best.isEmpty() || best.get().getValue().layer() <= cost.layer()) {
+                continue;
+            }
+            if (allowed.containsKey(cost.what())) {
+                excused.add(cost.what());
+                continue;
+            }
+            findings.add(String.format(
+                    "%s asks for %s at layer %d, and its shallowest source is %s",
+                    cost.what(),
+                    id(best.get().getKey()),
+                    cost.layer(),
+                    best.get().getValue().where()));
+        }
+        allowed.keySet().stream()
+                .filter(what -> !excused.contains(what))
+                .sorted()
+                .forEach(what -> findings.add("DEEP_COSTS excuses " + what + ", which asks for nothing deeper"));
+        return findings;
+    }
+
+    @GameTest
+    public void aCostAskedAboveItsShallowestSourceFailsNamingTheItemTheLayerAndTheSource(GameTestHelper helper) {
+        Item cicatrium = OreRegistry.item(OreType.CICATRIUM);
+        Cost restore = new Cost("the mole restore", 1, List.of(cicatrium));
+
+        List<String> deep = layerFindings(
+                List.of(restore), Map.of(cicatrium, new Found(2, "breaking deepcharter:cicatrium_ore")), Map.of());
+        List<String> shallow = layerFindings(
+                List.of(restore), Map.of(cicatrium, new Found(1, "breaking deepcharter:cicatrium_ore")), Map.of());
+
+        expect(
+                helper,
+                deep.equals(List.of("the mole restore asks for deepcharter:cicatrium at layer 1, and its shallowest"
+                        + " source is layer 2 (breaking deepcharter:cicatrium_ore)")),
+                "a layer 1 restore of a layer 2 ore reads %s",
+                deep);
+        expect(helper, shallow.isEmpty(), "a layer 1 restore of a layer 1 ore reads %s", shallow);
+        helper.succeed();
     }
 
     /** One site of each layer structure kind, and the Prospector's. */
@@ -467,11 +670,12 @@ public class ObtainableItemsTest {
     }
 
     /**
-     * What our code hands a player outside any loot table or recipe, each read from the terminal that hands it out, so
-     * a sale that is no longer registered stops counting: the consumables and restore catalysts the repair station has
-     * a buy row for, the parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code
-     * Derivation}), the crates the ore processor presses from spoil, and the handbook each player is given on join
-     * ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}), and the find sets' reward units.
+     * What our code hands a player in the colony outside any loot table or recipe, each read from the terminal that
+     * hands it out, so a sale that is no longer registered stops counting: the consumables the repair station has a buy
+     * row for, the parts above tier 1 the upgrade terminal sells (tier 1 is a crafted unit, fitted in {@code
+     * Derivation}), the crates the ore processor presses from spoil and the slag brick it fuses from it, the handbook
+     * each player is given on join ({@code HandbookCoreTest.theHandbookIsIssuedOnJoin}), and the find sets' reward
+     * units. The restore catalysts the repair station sells are {@link #shopCatalysts}.
      */
     private static Set<Item> codeSources() {
         Set<Item> items = new LinkedHashSet<>();
@@ -486,12 +690,6 @@ public class ObtainableItemsTest {
                 items.add(BuiltInRegistries.ITEM.getValue(consumable.itemId()));
             }
         }
-        Set<String> catalystRows = catalystRows();
-        for (HangarTuning.Catalyst catalyst : HangarTuning.DEFAULT.catalysts()) {
-            if (catalystRows.contains(CatalystShop.ware(catalyst))) {
-                items.add(OreRegistry.item(catalyst.ore()));
-            }
-        }
         if (TerminalActions.registered(TerminalTypes.UPGRADE_TERMINAL).contains(UpgradeTerminal.BUY)) {
             for (ComponentTrack track : ComponentTrack.values()) {
                 // The terminal sells tier 2 and up, and the one tier of a track whose tier 1 is sold (#1028).
@@ -503,11 +701,26 @@ public class ObtainableItemsTest {
         if (TerminalActions.registered(TerminalTypes.ORE_PROCESSOR).contains(OreProcessor.PRESS_CRATES)) {
             items.add(SurfaceBlocks.SALVAGE_CRATE.asItem());
         }
+        if (TerminalActions.registered(TerminalTypes.ORE_PROCESSOR).contains(OreProcessor.FUSE_SPOIL)) {
+            items.add(SlagBrick.item());
+        }
         items.add(HandbookRegistry.HANDBOOK);
         // The find sets' reward units (#1878): the first colony's vault hands the strongbox, the whole fossil set's
         // plinth the sensor (FindSetsTest).
         items.add(PartUnits.unit(ComponentTrack.STRONGBOX));
         items.add(PartUnits.unit(ComponentTrack.FOSSIL_SENSOR));
+        return items;
+    }
+
+    /** The restore catalysts the repair station has a buy row for. */
+    private static Set<Item> shopCatalysts() {
+        Set<Item> items = new LinkedHashSet<>();
+        Set<String> catalystRows = catalystRows();
+        for (HangarTuning.Catalyst catalyst : HangarTuning.DEFAULT.catalysts()) {
+            if (catalystRows.contains(CatalystShop.ware(catalyst))) {
+                items.add(OreRegistry.item(catalyst.ore()));
+            }
+        }
         return items;
     }
 
@@ -645,61 +858,120 @@ public class ObtainableItemsTest {
         return fuels;
     }
 
-    /** Every block in the site's bounds now. */
-    private static Set<Block> blocksIn(Site site) {
-        Set<Block> found = new LinkedHashSet<>();
+    /** Every block in the site's bounds now, and the loot table of each container there that has one, into its band. */
+    private static void siteContents(Site site, Band band) {
         BoundingBox box = site.site().bounds();
         for (BlockPos pos :
                 BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
-            found.add(site.level().getBlockState(pos).getBlock());
+            band.blocks().add(site.level().getBlockState(pos).getBlock());
+            if (site.level().getBlockEntity(pos) instanceof RandomizableContainer container
+                    && container.getLootTable() != null) {
+                band.tables().add(container.getLootTable());
+            }
         }
-        return found;
+    }
+
+    /**
+     * What the walk cannot place in a band, in the deepest one, where it can hide no dead end: a block of ours that no
+     * structure, feature or material rule names (our code places it, or a player does), a creature of ours (our code
+     * spawns it), and a loot table of ours that no block, creature or container names (another table names it, or
+     * nothing does). Logged, so a source that belongs shallower can be taught.
+     */
+    private static void placeTheRest(MinecraftServer server, List<Band> bands) {
+        Band deepest = bands.getLast();
+        Set<Block> placed = new HashSet<>();
+        Set<ResourceKey<LootTable>> named = new HashSet<>();
+        bands.forEach(band -> {
+            placed.addAll(band.blocks());
+            named.addAll(band.tables());
+        });
+        Set<String> unplaced = new TreeSet<>();
+        BuiltInRegistries.BLOCK
+                .listElements()
+                .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
+                .filter(holder -> !placed.contains(holder.value()))
+                .forEach(holder -> {
+                    deepest.blocks().add(holder.value());
+                    unplaced.add(holder.key().identifier().getPath());
+                });
+        BuiltInRegistries.ENTITY_TYPE
+                .listElements()
+                .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
+                .forEach(holder -> deepest.creatures().add(holder.value()));
+        BuiltInRegistries.BLOCK.forEach(block -> block.getLootTable().ifPresent(named::add));
+        BuiltInRegistries.ENTITY_TYPE.forEach(type -> type.getDefaultLootTable().ifPresent(named::add));
+        Set<String> loose = new TreeSet<>();
+        server.reloadableRegistries()
+                .lookup()
+                .lookupOrThrow(Registries.LOOT_TABLE)
+                .listElementIds()
+                .filter(key -> key.identifier().getNamespace().equals(DeepCharter.MOD_ID))
+                .filter(key -> !named.contains(key))
+                .forEach(key -> {
+                    deepest.tables().add(key);
+                    loose.add(key.identifier().toString());
+                });
+        LOGGER.info("[obtainable] counted at the deepest band: blocks {}, tables {}", unplaced, loose);
     }
 
     /**
      * The blocks a feature type of ours places that its config does not name, by type: a Java feature hardcodes them,
      * so encoding its config shows nothing. A type of ours whose config names no block must be here, or the derivation
-     * fails; one that places only our own blocks lists none, since every block of ours counts anyway.
+     * fails. A block of ours left out counts in the deepest band ({@link #placeTheRest}), so one placed shallower is
+     * listed for its band.
      */
     private static final Map<String, List<Block>> UNNAMED_BLOCKS = Map.of(
             "deepcharter:claim_shaft",
             ClaimShaftFeature.VANILLA_PLACED,
-            // Turns breach crust into grained crust, both ours.
+            // Turns breach crust into grained crust, under the layers only.
             "deepcharter:grained_crust_pass",
-            List.of(),
-            // Grows giants of our own blocks only (parasols, spires, great stalks).
+            List.of(LayerBlocks.GRAINED_CRUST),
+            // Grows giants of our own blocks only (parasols, spires, great stalks), in the deepest layer's biomes.
             "deepcharter:giant_fungus",
             List.of(),
-            // Carves a crate cave and sets our deep crates on its floor (#1653).
+            // Carves a crate cave and sets our deep crates on its floor (#1653), in every layer.
             "deepcharter:crate_cave",
-            List.of());
+            List.of(LayerBlocks.CAVE_CRATE));
 
     /**
-     * The blocks the campaign world's data names: its noise settings and the features and carvers of every biome of
-     * ours, encoded as data and read for every string that names a block. The creatures our biomes spawn go into
-     * {@code creatures}. Fails when a vanilla structure may generate in one of our biomes, since its pieces are not
-     * walked here.
+     * The blocks the campaign world's data names, each into the band it stands in: the blocks of its material rule by
+     * the Ys the rule's conditions allow them ({@link RuleRegions}), and the features and carvers of every biome of
+     * ours, encoded as data and read for every string that names a block, in the band of the biome. The creatures a
+     * biome spawns go into its band too. A biome of ours in no band of the campaign's biome source (the unbuilt rock
+     * below the layers) counts in the deepest. Fails when a vanilla structure may generate in one of our biomes, since
+     * its pieces are not walked here.
      */
-    private static Set<Block> worldgenBlocks(
-            GameTestHelper helper, MinecraftServer server, Set<EntityType<?>> creatures) {
+    private static void worldgen(
+            GameTestHelper helper, MinecraftServer server, ServerLevel campaign, List<Band> bands) {
         HolderLookup.Provider registries = server.registryAccess();
         RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, registries);
-        List<JsonElement> encoded = new ArrayList<>();
-        Set<Block> placedUnnamed = new LinkedHashSet<>();
         Set<String> unknown = new TreeSet<>();
-        NoiseGeneratorSettings campaign = registries
+        NoiseGeneratorSettings settings = registries
                 .lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(ResourceKey.create(
                         Registries.NOISE_SETTINGS, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "campaign")))
                 .value();
-        encoded.add(
-                NoiseGeneratorSettings.DIRECT_CODEC.encodeStart(ops, campaign).getOrThrow());
+        RuleRegions rules = new RuleRegions(helper, WorldGenerationContext.of(campaign));
+        RangeSet<Integer> bare = rules.walk(settings.materialRule().value(), rules.whole());
+        rules.place(settings.defaultBlock().getBlock(), bare);
+        rules.place(settings.defaultFluid().getBlock(), bare);
+        rules.placed().forEach((block, ys) -> {
+            for (int layer = LayerChain.SURFACE; layer < bands.size(); layer++) {
+                CampaignBands.Band band = CampaignBands.ofLayer(layer);
+                if (!ys.subRangeSet(Range.closed(band.minY(), band.maxY())).isEmpty()) {
+                    bands.get(layer).blocks().add(block);
+                }
+            }
+        });
+        Map<Holder<Biome>, Integer> biomeLayers = biomeLayers(campaign);
         List<Holder.Reference<Biome>> ours = registries
                 .lookupOrThrow(Registries.BIOME)
                 .listElements()
                 .filter(holder -> holder.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
                 .toList();
         for (Holder.Reference<Biome> biome : ours) {
+            Band band = bands.get(biomeLayers.getOrDefault(biome, bands.size() - 1));
+            List<JsonElement> encoded = new ArrayList<>();
             for (HolderSet<PlacedFeature> step :
                     biome.value().getGenerationSettings().features()) {
                 for (Holder<PlacedFeature> placed : step) {
@@ -710,7 +982,7 @@ public class ObtainableItemsTest {
                     String type = json.getAsJsonObject().get("type").getAsString();
                     @Nullable List<Block> unnamed = UNNAMED_BLOCKS.get(type);
                     if (unnamed != null) {
-                        placedUnnamed.addAll(unnamed);
+                        band.blocks().addAll(unnamed);
                     } else if (Identifier.parse(type).getNamespace().equals(DeepCharter.MOD_ID)) {
                         Set<Block> named = new LinkedHashSet<>();
                         collectBlocks(json, named);
@@ -726,6 +998,7 @@ public class ObtainableItemsTest {
                     .forEach(carver -> encoded.add(WorldCarver.DIRECT_CODEC
                             .encodeStart(ops, carver.value())
                             .getOrThrow()));
+            encoded.forEach(json -> collectBlocks(json, band.blocks()));
             MobSpawnSettings spawns = Objects.requireNonNullElse(
                     biome.value()
                             .getAttributes()
@@ -736,7 +1009,7 @@ public class ObtainableItemsTest {
             for (MobCategory category : MobCategory.values()) {
                 spawns.getMobsToSpawn(category)
                         .unwrap()
-                        .forEach(spawn -> creatures.add(spawn.value().type()));
+                        .forEach(spawn -> band.creatures().add(spawn.value().type()));
             }
         }
         registries.lookupOrThrow(Registries.STRUCTURE).listElements().forEach(structure -> {
@@ -754,12 +1027,135 @@ public class ObtainableItemsTest {
                 helper,
                 unknown.isEmpty(),
                 "the feature types %s name no block in their config and are not in UNNAMED_BLOCKS, so this derivation "
-                        + "cannot see what they place: list the vanilla blocks each places (none if only ours)",
+                        + "cannot see what they place: list the blocks each places",
                 unknown);
-        Set<Block> blocks = new LinkedHashSet<>();
-        encoded.forEach(json -> collectBlocks(json, blocks));
-        blocks.addAll(placedUnnamed);
-        return blocks;
+    }
+
+    /**
+     * The band of each biome of the campaign's biome source, read from the source: a layer's zone biomes in that layer,
+     * the biome below the layers in none, and the rest, the surface's, in the surface.
+     */
+    private static Map<Holder<Biome>, Integer> biomeLayers(ServerLevel campaign) {
+        BiomeSource source = campaign.getChunkSource().getGenerator().getBiomeSource();
+        if (!(source instanceof BandBiomeSource bands)) {
+            throw new IllegalStateException(campaign.dimension().identifier() + " has no band biome source");
+        }
+        Map<Holder<Biome>, Integer> layers = new HashMap<>();
+        source.possibleBiomes().forEach(biome -> layers.put(biome, LayerChain.SURFACE));
+        for (int index = 0; index < bands.layers().size(); index++) {
+            for (Holder<Biome> biome : bands.layers().get(index).biomes()) {
+                layers.put(biome, index + 1);
+            }
+        }
+        // The source keeps its biome below the layers to itself; its data names it.
+        JsonElement json = BiomeSource.CODEC
+                .encodeStart(RegistryOps.create(JsonOps.INSTANCE, campaign.registryAccess()), source)
+                .getOrThrow();
+        Identifier unbuilt =
+                Identifier.parse(json.getAsJsonObject().get("unbuilt").getAsString());
+        layers.keySet().removeIf(biome -> biome.is(unbuilt));
+        return layers;
+    }
+
+    /**
+     * Where each block of a material rule may stand, as the Ys its conditions allow: a Y condition and a vertical
+     * gradient bound the rows, a {@code not} swaps where its condition may and may not hold, a sequence tries its rules
+     * in turn on the rows the ones before may leave bare, and any other condition (noise, stone depth, a Y condition
+     * moved by the surface depth) may hold or not on any row. A strata rule may lay any of its rocks over all its rows.
+     * A rule of a kind not taught here fails, naming it.
+     */
+    private static final class RuleRegions {
+        private final GameTestHelper helper;
+        private final WorldGenerationContext context;
+        private final Map<Block, RangeSet<Integer>> placed = new LinkedHashMap<>();
+
+        RuleRegions(GameTestHelper helper, WorldGenerationContext context) {
+            this.helper = helper;
+            this.context = context;
+        }
+
+        RangeSet<Integer> whole() {
+            return TreeRangeSet.create(
+                    List.of(Range.closedOpen(context.getMinGenY(), context.getMinGenY() + context.getGenDepth())));
+        }
+
+        Map<Block, RangeSet<Integer>> placed() {
+            return placed;
+        }
+
+        void place(Block block, RangeSet<Integer> ys) {
+            placed.computeIfAbsent(block, ignored -> TreeRangeSet.create()).addAll(ys);
+        }
+
+        /** Walks {@code rule} over the rows {@code ys}, and answers the rows where it may place nothing. */
+        RangeSet<Integer> walk(MaterialRule rule, RangeSet<Integer> ys) {
+            return switch (rule) {
+                case BlockRule block -> {
+                    place(block.resultState().getBlock(), ys);
+                    yield TreeRangeSet.create();
+                }
+                case SequenceRule sequence -> {
+                    RangeSet<Integer> bare = ys;
+                    for (MaterialRule each : sequence.sequence()) {
+                        bare = walk(each, bare);
+                    }
+                    yield bare;
+                }
+                case ConditionRule condition -> {
+                    RangeSet<Integer> bare = walk(condition.thenRun(), within(ys, mayHold(condition.ifTrue())));
+                    bare.addAll(within(ys, mayFail(condition.ifTrue())));
+                    yield bare;
+                }
+                case MaterialRule.HolderHolder reference ->
+                    walk(reference.holder().value(), ys);
+                case StrataRule strata -> {
+                    strata.contacts().forEach(contact -> place(contact.upper().getBlock(), ys));
+                    place(strata.bottom().getBlock(), ys);
+                    yield TreeRangeSet.create();
+                }
+                default -> throw failure(helper, "the material rule %s is not taught to this walk", rule);
+            };
+        }
+
+        private static RangeSet<Integer> within(RangeSet<Integer> ys, RangeSet<Integer> allowed) {
+            RangeSet<Integer> both = TreeRangeSet.create(ys);
+            both.removeAll(allowed.complement());
+            return both;
+        }
+
+        private RangeSet<Integer> mayHold(MaterialCondition condition) {
+            return switch (condition) {
+                case YCondition y when exact(y) -> rows(Range.atLeast(y.anchor().resolveY(context)));
+                case VerticalGradientCondition gradient ->
+                    rows(Range.lessThan(gradient.falseAtAndAbove().resolveY(context)));
+                case NotCondition not -> mayFail(not.target());
+                case MaterialCondition.HolderHolder reference ->
+                    mayHold(reference.holder().value());
+                default -> rows(Range.all());
+            };
+        }
+
+        private RangeSet<Integer> mayFail(MaterialCondition condition) {
+            return switch (condition) {
+                case YCondition y
+                when exact(y) -> rows(Range.lessThan(y.anchor().resolveY(context)));
+                case VerticalGradientCondition gradient ->
+                    rows(Range.greaterThan(gradient.trueAtAndBelow().resolveY(context)));
+                case NotCondition not -> mayHold(not.target());
+                case MaterialCondition.HolderHolder reference ->
+                    mayFail(reference.holder().value());
+                default -> rows(Range.all());
+            };
+        }
+
+        /** A Y condition that the surface and stone depth do not move. */
+        private static boolean exact(YCondition y) {
+            return y.surfaceDepthMultiplier() == 0 && !y.addStoneDepth();
+        }
+
+        private static RangeSet<Integer> rows(Range<Integer> range) {
+            return TreeRangeSet.create(List.of(range));
+        }
     }
 
     private static void collectBlocks(JsonElement json, Set<Block> blocks) {
@@ -798,7 +1194,10 @@ public class ObtainableItemsTest {
         return blocks;
     }
 
-    /** The closure over the ways to get an item from what the world holds; see the class comment. */
+    /**
+     * The closure over the ways to get an item from what the world holds; see the class comment. It is walked band by
+     * band ({@link #add}, then {@link #close}), so each item is found first in the shallowest band that yields it.
+     */
     private static final class Derivation {
         /** Sets a block with no neighbour update, no {@code onPlace} and no drop from the block it replaces. */
         private static final int QUIET = Block.UPDATE_CLIENTS
@@ -812,32 +1211,44 @@ public class ObtainableItemsTest {
         private final ServerPlayer player;
         private final BlockPos at;
         private final ContextMap context;
-        private final Set<Item> obtainable = new LinkedHashSet<>();
+        private final Map<Item, Found> found = new LinkedHashMap<>();
         private final Set<Block> blocks = new LinkedHashSet<>();
         private final Set<String> rolled = new HashSet<>();
         private final Set<String> transformed = new HashSet<>();
-        private final Set<EntityType<?>> creatures;
+        /** The band being walked: a deep crate of a deeper layer is not broken yet. */
+        private int layer = LayerChain.SURFACE;
 
-        Derivation(GameTestHelper helper, Set<Block> world, Set<EntityType<?>> creatures, Set<Item> handedOut) {
+        Derivation(GameTestHelper helper) {
             this.helper = helper;
             this.level = helper.getLevel();
             this.server = level.getServer();
             this.player = MockPlayers.join(helper, "Deriver").player();
             this.at = helper.absolutePos(new BlockPos(2, 2, 2));
             this.context = SlotDisplayContext.fromLevel(level);
-            blocks.addAll(world);
-            this.creatures = creatures;
-            obtainable.addAll(handedOut);
         }
 
-        Set<Item> run() {
-            rollOurTables();
-            creatures.forEach(this::killCreature);
+        /** Adds what band {@code layer} holds: its blocks for the next {@link #close}, and what it yields at once. */
+        void add(Band band, int layer) {
+            this.layer = layer;
+            blocks.addAll(band.blocks());
+            band.items().forEach(item -> obtain(new ItemStack(item), "a terminal or a hand-out"));
+            band.tables().forEach(this::rollTable);
+            band.creatures().forEach(this::killCreature);
+        }
+
+        /** Adds what the repair station's catalyst shop sells, after every band. */
+        void sell(Set<Item> items) {
+            layer = Found.SOLD;
+            items.forEach(item -> obtain(new ItemStack(item), "only the repair station's catalyst shop"));
+        }
+
+        /** Walks the ways to get an item until nothing new comes, and answers where each item was found. */
+        Map<Item, Found> close() {
             boolean grew = true;
             while (grew) {
-                int items = obtainable.size();
+                int items = found.size();
                 int placed = blocks.size();
-                for (Item item : List.copyOf(obtainable)) {
+                for (Item item : List.copyOf(found.keySet())) {
                     if (item instanceof BlockItem block) {
                         blocks.add(block.getBlock());
                     }
@@ -852,38 +1263,27 @@ public class ObtainableItemsTest {
                 craft();
                 compost();
                 fitParts();
-                grew = obtainable.size() != items || blocks.size() != placed;
+                grew = found.size() != items || blocks.size() != placed;
             }
-            return obtainable;
+            return found;
         }
 
-        /**
-         * Every loot table of ours that no block names: the wreck's locker. A table of another kind fails, to be taught
-         * here.
-         */
-        private void rollOurTables() {
-            Set<ResourceKey<LootTable>> ofBlocks = new HashSet<>();
-            BuiltInRegistries.BLOCK.forEach(block -> block.getLootTable().ifPresent(ofBlocks::add));
-            server.reloadableRegistries()
-                    .lookup()
-                    .lookupOrThrow(Registries.LOOT_TABLE)
-                    .listElements()
-                    .filter(table -> table.key().identifier().getNamespace().equals(DeepCharter.MOD_ID))
-                    .filter(table -> !ofBlocks.contains(table.key()))
-                    .forEach(table -> {
-                        expect(
-                                helper,
-                                table.value().getParamSet() == LootContextParamSets.CHEST,
-                                "the loot table %s is not a chest's, and this derivation rolls only chests",
-                                table.key().identifier());
-                        LootParams params = new LootParams.Builder(level)
-                                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(at))
-                                .withOptionalParameter(LootContextParams.THIS_ENTITY, player)
-                                .create(LootContextParamSets.CHEST);
-                        for (long seed = 1; seed <= SEEDS; seed++) {
-                            table.value().getRandomItems(params, seed).forEach(this::obtain);
-                        }
-                    });
+        /** A loot table a container holds, or one nothing else names. Only a chest's table is rolled here. */
+        private void rollTable(ResourceKey<LootTable> key) {
+            LootTable table = server.reloadableRegistries().getLootTable(key);
+            expect(
+                    helper,
+                    table.getParamSet() == LootContextParamSets.CHEST,
+                    "the loot table %s is not a chest's, and this derivation rolls only chests",
+                    key.identifier());
+            LootParams params = new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(at))
+                    .withOptionalParameter(LootContextParams.THIS_ENTITY, player)
+                    .create(LootContextParamSets.CHEST);
+            for (long seed = 1; seed <= SEEDS; seed++) {
+                table.getRandomItems(params, seed)
+                        .forEach(stack -> obtain(stack, "the loot table " + key.identifier()));
+            }
         }
 
         /** What a creature drops when a player kills it: its loot table. One with none (a pod) drops nothing here. */
@@ -909,15 +1309,21 @@ public class ObtainableItemsTest {
                     .create(LootContextParamSets.ENTITY);
             LootTable table = server.reloadableRegistries().getLootTable(key.get());
             for (long seed = 1; seed <= SEEDS; seed++) {
-                table.getRandomItems(params, seed).forEach(this::obtain);
+                table.getRandomItems(params, seed)
+                        .forEach(stack -> obtain(stack, "killing " + EntityType.getKey(type)));
             }
             creature.discard();
         }
 
-        private void obtain(ItemStack stack) {
+        private void obtain(ItemStack stack, String how) {
             if (!stack.isEmpty()) {
-                obtainable.add(stack.getItem());
+                found.putIfAbsent(stack.getItem(), new Found(layer, how));
             }
+        }
+
+        /** Whether {@code state} stands in the band walked so far: a deep crate rolls its own layer's table. */
+        private boolean reached(BlockState state) {
+            return !state.hasProperty(CaveCrateBlock.LAYER) || state.getValue(CaveCrateBlock.LAYER) <= layer;
         }
 
         /**
@@ -935,7 +1341,7 @@ public class ObtainableItemsTest {
         private List<ItemStack> tools() {
             List<ItemStack> tools = new ArrayList<>();
             tools.add(ItemStack.EMPTY);
-            for (Item item : obtainable) {
+            for (Item item : found.keySet()) {
                 ItemStack stack = new ItemStack(item);
                 if (stack.has(DataComponents.TOOL)) {
                     tools.add(stack);
@@ -955,7 +1361,7 @@ public class ObtainableItemsTest {
             }
             LootTable table = server.reloadableRegistries().getLootTable(key.get());
             for (BlockState state : statesOf(block)) {
-                if (state.isAir() || state.getDestroySpeed(level, at) < 0) {
+                if (state.isAir() || state.getDestroySpeed(level, at) < 0 || !reached(state)) {
                     continue;
                 }
                 boolean first = true;
@@ -975,7 +1381,8 @@ public class ObtainableItemsTest {
                             .withOptionalParameter(LootContextParams.THIS_ENTITY, player)
                             .create(LootContextParamSets.BLOCK);
                     for (long seed = 1; seed <= seeds; seed++) {
-                        table.getRandomItems(params, seed).forEach(this::obtain);
+                        table.getRandomItems(params, seed)
+                                .forEach(stack -> obtain(stack, "breaking " + BuiltInRegistries.BLOCK.getKey(block)));
                     }
                 }
             }
@@ -983,12 +1390,14 @@ public class ObtainableItemsTest {
 
         /** A bucket fills from a fluid source the world holds. */
         private void bucket(Block block) {
-            if (!obtainable.contains(Items.BUCKET)) {
+            if (!found.containsKey(Items.BUCKET)) {
                 return;
             }
             for (BlockState state : statesOf(block)) {
                 if (state.getFluidState().isSource()) {
-                    obtain(new ItemStack(state.getFluidState().getType().getBucket()));
+                    obtain(
+                            new ItemStack(state.getFluidState().getType().getBucket()),
+                            "filling a bucket from " + BuiltInRegistries.BLOCK.getKey(block));
                 }
             }
         }
@@ -1000,7 +1409,7 @@ public class ObtainableItemsTest {
          */
         private void transforms() {
             Map<Holder<BlockTransformer>, ItemStack> byTransform = new LinkedHashMap<>();
-            for (Item item : obtainable) {
+            for (Item item : found.keySet()) {
                 ItemStack stack = new ItemStack(item);
                 Holder<BlockTransformer> transform = stack.get(DataComponents.BLOCK_TRANSFORMER);
                 if (transform != null) {
@@ -1013,6 +1422,7 @@ public class ObtainableItemsTest {
                     for (BlockState state : statesOf(block)) {
                         if (state.isAir()
                                 || !state.getFluidState().isEmpty()
+                                || !reached(state)
                                 || !transformed.add(state + "|" + id(tool.getItem()))) {
                             continue;
                         }
@@ -1025,7 +1435,9 @@ public class ObtainableItemsTest {
                                         new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false)));
                         blocks.add(level.getBlockState(at).getBlock());
                         for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, around)) {
-                            obtain(drop.getItem());
+                            obtain(
+                                    drop.getItem(),
+                                    "using " + id(tool.getItem()) + " on " + BuiltInRegistries.BLOCK.getKey(block));
                             drop.discard();
                         }
                     }
@@ -1052,13 +1464,17 @@ public class ObtainableItemsTest {
                         }
                         for (Ingredient ingredient : recipe.placementInfo().ingredients()) {
                             if (ingredient.display().resolveForStacks(context).stream()
-                                    .noneMatch(stack -> obtainable.contains(stack.getItem()))) {
+                                    .noneMatch(stack -> found.containsKey(stack.getItem()))) {
                                 return;
                             }
                         }
                         for (RecipeDisplay display : recipe.display()) {
                             if (stationObtainable(display)) {
-                                display.result().resolveForStacks(context).forEach(this::obtain);
+                                display.result()
+                                        .resolveForStacks(context)
+                                        .forEach(stack -> obtain(
+                                                stack,
+                                                "the recipe " + holder.key().identifier()));
                             }
                         }
                     });
@@ -1069,7 +1485,7 @@ public class ObtainableItemsTest {
             if (stations.isEmpty() || fitsTheInventoryGrid(display)) {
                 return true;
             }
-            return stations.stream().anyMatch(station -> obtainable.contains(station.getItem()));
+            return stations.stream().anyMatch(station -> found.containsKey(station.getItem()));
         }
 
         private static boolean fitsTheInventoryGrid(RecipeDisplay display) {
@@ -1084,17 +1500,17 @@ public class ObtainableItemsTest {
         /** A crafted unit fitted to a pod becomes a tier 1 part, which the pod's screen gives up as an item. */
         private void fitParts() {
             for (ComponentTrack track : ComponentTrack.values()) {
-                if (track.crafted() && obtainable.contains(PartUnits.unit(track))) {
-                    obtainable.add(ComponentItems.item(track));
+                if (track.crafted() && found.containsKey(PartUnits.unit(track))) {
+                    obtain(new ItemStack(ComponentItems.item(track)), "fitting " + id(PartUnits.unit(track)));
                 }
             }
         }
 
         /** A composter turns any compostable item into bone meal. */
         private void compost() {
-            if (obtainable.contains(Items.COMPOSTER)
-                    && obtainable.stream().anyMatch(item -> new ItemStack(item).has(DataComponents.COMPOSTABLE))) {
-                obtainable.add(Items.BONE_MEAL);
+            if (found.containsKey(Items.COMPOSTER)
+                    && found.keySet().stream().anyMatch(item -> new ItemStack(item).has(DataComponents.COMPOSTABLE))) {
+                obtain(new ItemStack(Items.BONE_MEAL), "a composter");
             }
         }
     }
