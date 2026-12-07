@@ -88,8 +88,13 @@ public class FlueScrapeTest {
                 account == 0 || Charters.deposit(server, charter, account).isEmpty(),
                 "funding the account should succeed");
         Scene scene = new Scene(station, pilot, charter, pod);
-        WorldData.with(server, RepairState.TYPE, repaired(helper), () -> presses.accept(scene));
+        whileRepaired(helper, () -> presses.accept(scene));
         return scene;
+    }
+
+    /** Runs {@code body} with the repaired chain swapped in, then restores the level's own repair state. */
+    private static void whileRepaired(GameTestHelper helper, Runnable body) {
+        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repaired(helper), body);
     }
 
     /** A fresh repair state with the chain repaired up to the repair station. */
@@ -112,11 +117,7 @@ public class FlueScrapeTest {
     /** Whether the pod is held at the colony, asked within this tick with the station repaired. */
     private static boolean held(GameTestHelper helper, PodEntity pod) {
         boolean[] held = new boolean[1];
-        WorldData.with(
-                helper.getLevel().getServer(),
-                RepairState.TYPE,
-                repaired(helper),
-                () -> held[0] = EngineSoot.launchRefused(pod));
+        whileRepaired(helper, () -> held[0] = EngineSoot.launchRefused(pod));
         return held[0];
     }
 
@@ -281,10 +282,8 @@ public class FlueScrapeTest {
         FarChunks.awaitEntityTicking(helper, helper.getLevel(), BlockPos.containing(away), () -> ticking[0] = true);
         helper.startSequence()
                 .thenWaitUntil(() -> expect(helper, ticking[0], "the chunk the pod moves to should tick entities"))
-                .thenExecute(() -> WorldData.with(
-                        helper.getLevel().getServer(),
-                        RepairState.TYPE,
-                        repaired(helper),
+                .thenExecute(() -> whileRepaired(
+                        helper,
                         () -> expect(
                                 helper, press(scene, RepairStation.SCRAPE_FLUE).isEmpty(), "the scrape should start")))
                 .thenIdle(100)
