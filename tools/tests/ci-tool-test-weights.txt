@@ -63,6 +63,7 @@ branch-sweep.test.sh 3
 ci-client-needed.test.sh 1
 ci-evidence-comment.test.sh 1
 ci-gl-fetch.test.sh 1
+ci-gl-sources.test.sh 1
 ci-gradle-resolve-gate.test.sh 1
 ci-gradle-resolve.test.sh 1
 ci-merge-main-uses.test.sh 1
