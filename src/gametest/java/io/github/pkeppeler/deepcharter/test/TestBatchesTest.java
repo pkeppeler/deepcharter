@@ -36,9 +36,9 @@ public class TestBatchesTest {
     }
 
     /**
-     * Each {@code HangarForeignWreckTest} case is a batch of one, so no test beside it runs while its console acts: each
-     * names an environment no other case of the class names, and no batch of either holds more than one test. A shard
-     * that runs neither has no batch of their environments, which passes the second half.
+     * Each {@code HangarForeignWreckTest} case is a batch of one, so no test beside it runs while its console acts:
+     * each names an environment no other case of the class names, and no batch of either holds more than one test. A
+     * shard that runs neither has no batch of their environments, which passes the second half.
      */
     @GameTest
     public void eachForeignWreckCaseIsABatchOfOne(GameTestHelper helper) {
