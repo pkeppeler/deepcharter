@@ -259,7 +259,11 @@ public class OnFootForceSendClientTest implements FabricClientGameTest {
             LOGGER.info("Excused: {}", line);
         }
         int flew = ForceSends.flightTicks() - flightBefore;
-        require(flew == 0, "the player flew for " + flew + " ticks, and a flight's landing logs the line (#1343)");
+        require(
+                flew == 0,
+                "the player flew for " + flew
+                        + " ticks, and a flight's landing logs the line (#1343); keep the player on foot"
+                        + " (a double-tapped jump starts creative flight), see tests.md");
         long unsupported = seen.stream().filter(line -> !line.serverSupported()).count();
         require(
                 total == seen.size() && unsupported == 0 && excused.size() <= MAX_EXCUSED,

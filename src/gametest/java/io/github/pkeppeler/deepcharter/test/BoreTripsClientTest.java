@@ -146,7 +146,11 @@ public class BoreTripsClientTest implements FabricClientGameTest {
             TwoSeatPods.armClient(false);
         }
         int flew = ForceSends.flightTicks() - flightBefore;
-        require(flew == 0, "a player flew for " + flew + " ticks, and a flight's landing logs the force-send (#1343)");
+        require(
+                flew == 0,
+                "a player flew for " + flew
+                        + " ticks, and a flight's landing logs the force-send (#1343); keep the players seated or"
+                        + " on foot (a double-tapped jump starts creative flight), see tests.md");
         expectSteady(trips);
     }
 
