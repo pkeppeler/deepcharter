@@ -717,11 +717,13 @@ public class SeamDataAheadTest {
                     carved.contains(pos));
         }
         List<String> stale = new ArrayList<>();
+        Set<ChunkPos> staleChunks = new HashSet<>();
         for (ChunkPos pos : watched) {
             for (LightLayer layer : LightLayer.values()) {
                 BitSet sections = mock.clientLightIn(dimension).staleSections(two.getLightEngine(), layer, pos);
                 if (!sections.isEmpty()) {
                     stale.add(pos + " " + layer + " " + sections);
+                    staleChunks.add(pos);
                 }
             }
         }
@@ -729,9 +731,9 @@ public class SeamDataAheadTest {
                 helper,
                 two,
                 stale.isEmpty(),
-                () -> "the rider holds old light in " + stale + "; light packets: "
+                () -> "the rider holds old light in " + stale + "; what it was sent there: "
                         + mock.clientLightIn(dimension).events().stream()
-                                .filter(event -> event.contains(" light "))
+                                .filter(event -> staleChunks.stream().anyMatch(pos -> event.contains(" " + pos + " ")))
                                 .toList());
         if (stale.isEmpty()) {
             helper.succeed();
