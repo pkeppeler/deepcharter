@@ -14,5 +14,6 @@ public final class FuelInit {
         ReserveTank.init();
         EngineSoot.init();
         ReturnGauge.init();
+        ClimbHomeHint.init();
     }
 }
