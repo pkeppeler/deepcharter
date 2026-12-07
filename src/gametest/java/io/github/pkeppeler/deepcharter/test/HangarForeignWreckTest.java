@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -42,12 +43,9 @@ import net.minecraft.world.phys.Vec3;
  * ({@code PodComponents.mayAccess}), as an unowned one is: that is the rule, and why a test that leaves a wreck gives
  * it a founded charter.
  *
- * <p>Each test acts on its own wreck (#1869). The wreck lies inside the test's structure, but the console's reach does
- * not: it crosses the 5-block gap into the tests beside it, and the restore takes the first wreck in reach the charter
- * may use, so a neighbour's wreck that is anyone's would be restored in place of this test's. Each test is therefore a
- * batch of its own, so no other test runs beside it while it acts. Batches keep their places in the run's grid, so a
- * wreck an earlier batch left behind can still be in reach: {@link #scene} fails, before it spawns its own wreck, on
- * any wreck in reach the player's charter may use.
+ * <p>Each test acts on its own wreck: it runs in a batch of its own ({@link #REFUSED_BATCH}, {@link #ANYONES_BATCH};
+ * {@code TestBatchesTest} holds each to one test), and {@link #scene} fails before it spawns its wreck if a wreck the
+ * player's charter may use is already in reach.
  */
 public class HangarForeignWreckTest {
     /**
@@ -56,7 +54,11 @@ public class HangarForeignWreckTest {
      */
     private static final String STRUCTURE = "deepcharter-test:hangar_foreign_wreck";
 
-    /** One environment per test, so no test runs beside either while its console acts (#1869). */
+    /**
+     * One environment per test: the console's reach crosses into the tests beside it and the restore takes the first
+     * wreck in reach the charter may use, so a neighbour's anyone's wreck would be restored in place of this test's
+     * (#1869). Not in {@code IsolatedBatches}, which is for world-global drains and caps.
+     */
     private static final String REFUSED_BATCH = "deepcharter-test:hangar_foreign_wreck_refused";
 
     private static final String ANYONES_BATCH = "deepcharter-test:hangar_foreign_wreck_anyones";
@@ -144,13 +146,16 @@ public class HangarForeignWreckTest {
                 0,
                 0);
         Optional<Charter> mine = Charters.readableFind(server(helper), charter);
+        HangarData.State hangar = HangarData.get(server(helper)).state();
+        // The filter of HangarTerminal.wrecksInReach, which is private and needs a terminal action's context.
         double radius = HangarTuning.DEFAULT.wreckRadius();
-        List<UUID> others =
+        List<String> others =
                 helper.getLevel().getEntitiesOfClass(PodEntity.class, new AABB(console).inflate(radius)).stream()
                         .filter(pod -> Wrecks.isWreck(pod)
+                                && (hangar.founded() || !hangar.derelict().equals(Optional.of(pod.getUUID())))
                                 && pod.position().distanceTo(centre) <= radius
                                 && PodComponents.mayAccess(pod, mine))
-                        .map(PodEntity::getUUID)
+                        .map(pod -> pod.getUUID() + " at " + pod.blockPosition().toShortString())
                         .toList();
         expect(
                 helper,
