@@ -36,8 +36,9 @@ import net.minecraft.world.level.Level;
  * does the drive across the surface to the pad, which it does not count. The drill burns nothing on a climb ({@code
  * PodFuel.activity} counts a flying pod as moving), so the mark has no drill term.
  *
- * <p>The server works the mark out, since only it knows the colony, and syncs it to every client: each rider of the pod
- * reads the same gauge, so each sees the mark. A pod with no gauge has no mark.
+ * <p>The server works the mark out, since only it knows the colony, and syncs it to every client. The client draws it on
+ * the fuel bar, which is the pilot's ({@code PodSeat.showsPodStatus}), so the pilot sees it and a passenger does not. A
+ * pod with no gauge has no mark.
  */
 public final class ReturnGauge {
     public static final int VERSION = 1;

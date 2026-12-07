@@ -13,8 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The tier 2 return gauge's point-of-no-return chime (#1275): once, in the cab, when the tank falls to near the fuel
- * the climb home takes ({@link ReturnGauge#chimes}), for every rider who sees the pod's gauges, as the low-fuel beep
- * is ({@link PodSeat#showsPodStatus}). It sounds again only after the tank has been well clear of the mark.
+ * the climb home takes ({@link ReturnGauge#chimes}), for the pilot, who sees the pod's gauges and hears the low-fuel
+ * beep ({@link PodSeat#showsPodStatus}). It sounds again only after the tank has been well clear of the mark.
  */
 public final class ReturnChime {
     /** The pod the chime last watched: a new seat starts armed. */
