@@ -37,7 +37,7 @@ public final class OutpostVisits extends SavedData {
      * What the last look at a loaded outpost found, which is all the draws its visits are rolled from while it is not loaded.
      *
      * @param dark      some sampled spot of the hall had less block light than a figure needs to keep away
-     * @param noise     how loud the outpost is: the terminals in its zone, until #1005 says more
+     * @param noise     how loud the outpost is to a creature outside: the summed loudness of what it hears (ADR 0179)
      * @param fuelItems pod fuel items in the zone's storage
      * @param oreItems  ore items in the zone's storage
      * @param breakable blocks in the zone that a Sleeper's visit may break

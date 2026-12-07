@@ -14,6 +14,8 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Report;
 import io.github.pkeppeler.deepcharter.outpost.SettlingTuning;
 import io.github.pkeppeler.deepcharter.outpost.SettlingTuning.LayerRates;
 import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -88,8 +90,24 @@ public final class SettlingRooms {
 
     private SettlingRooms() {}
 
+    /**
+     * Layer 3 with one visit of the Sleeper's for certain in every window while anything is heard, and nothing else.
+     */
+    public static final SettlingTuning SURE_SLEEPERS =
+            tuning(SettlingTuning.DEFAULT.nearBlocks(), 3, new LayerRates(0, 20, 0));
+
     /** The default tuning with {@code nearBlocks} and with {@code layer} as the rates of layer 1, the only layer. */
     public static SettlingTuning tuning(int nearBlocks, LayerRates layer) {
+        return tuning(nearBlocks, 1, layer);
+    }
+
+    /**
+     * The default tuning with {@code nearBlocks}, {@code rates} as the rates of layer {@code layer} and no visits in
+     * the layers above it.
+     */
+    public static SettlingTuning tuning(int nearBlocks, int layer, LayerRates rates) {
+        List<LayerRates> layers = new ArrayList<>(Collections.nCopies(layer - 1, LayerRates.NONE));
+        layers.add(rates);
         SettlingTuning base = SettlingTuning.DEFAULT;
         return new SettlingTuning(
                 base.windowTicks(),
@@ -104,7 +122,8 @@ public final class SettlingRooms {
                 base.maxFuelItemsPerVisit(),
                 base.maxOrePerVisit(),
                 base.maxBlocksPerVisit(),
-                List.of(layer));
+                base.noiseCap(),
+                layers);
     }
 
     /** The game time at which {@code windows} whole windows have passed. */
@@ -190,6 +209,14 @@ public final class SettlingRooms {
                 floor.offset(HALL_RADIUS, HALL_HEIGHT, HALL_RADIUS),
                 Blocks.AIR.defaultBlockState());
         room.level().setBlock(room.barrel(), Blocks.BARREL.defaultBlockState(), 3);
+    }
+
+    /** The box {@link #lineShell} lines: the hall's walls and ceiling, with the hall's air inside. */
+    public static BoundingBox shellBox(Room room) {
+        BlockPos floor = room.floor();
+        return BoundingBox.fromCorners(
+                floor.offset(-HALL_RADIUS - 1, 1, -HALL_RADIUS - 1),
+                floor.offset(HALL_RADIUS + 1, HALL_HEIGHT + 1, HALL_RADIUS + 1));
     }
 
     /**

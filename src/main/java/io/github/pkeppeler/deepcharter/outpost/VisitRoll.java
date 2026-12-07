@@ -13,7 +13,8 @@ import net.minecraft.util.RandomSource;
  * and adding the counts, however a sweep or a restart splits the time.
  *
  * <p>A family that has nothing to take rolls nothing: an outpost with no dark corner, no fuel in storage, no ore and no blocks to lose is
- * safe from every visit.
+ * safe from every visit. The Sleeper's come at their layer's rate for each unit of noise heard outside, up to {@link
+ * SettlingTuning#noiseCap}: a silent outpost draws none of them.
  */
 public final class VisitRoll {
     private static final int RETAINED = 0;
@@ -41,8 +42,9 @@ public final class VisitRoll {
             long outpostSeed, long fromWindow, long toWindow, Survey draws, LayerRates rates, SettlingTuning tuning) {
         double retainedChance =
                 draws.dark() && draws.fuelItems() > 0 ? tuning.chancePerWindow(rates.retainedPerDay()) : 0;
-        double sleepersChance =
-                draws.noise() > 0 && draws.breakable() > 0 ? tuning.chancePerWindow(rates.sleepersPerDay()) : 0;
+        double sleepersChance = draws.breakable() > 0
+                ? tuning.chancePerWindow(rates.sleepersPerDay() * Math.min(draws.noise(), tuning.noiseCap()))
+                : 0;
         double recoveryChance = draws.oreItems() > 0 ? tuning.chancePerWindow(rates.recoveryPerDay()) : 0;
         int retained = 0;
         int sleepers = 0;
