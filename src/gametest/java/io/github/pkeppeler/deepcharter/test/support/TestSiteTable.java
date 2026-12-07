@@ -535,6 +535,9 @@ final class TestSiteTable {
         claim("RetainedOnFootTest", 0, 7424, 7439, 8320, 8335);
         claim("RetainedOnFootTest", 0, 7424, 7439, 8384, 8399);
 
+        row("ReturnGaugeTest", 1, 51996, 52004, 16, 10, 51996, 52004);
+        claim("ReturnGaugeTest", 0, 52140, 52148, 51996, 52004);
+
         claim("RetainedTest", 0, 6400, 6415, 6400, 6415);
         claim("RetainedTest", 0, 6400, 6415, 6464, 6479);
         claim("RetainedTest", 0, 6400, 6415, 6592, 6607);

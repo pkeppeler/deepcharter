@@ -656,6 +656,19 @@ def find_set_complete():
     return _world(out, 0.9, 0.3)
 
 
+def return_chime():
+    """The return gauge's point of no return (#1275): two strokes of a small brass bell, the second a fourth lower, dying in the cab.
+
+    Clean where the fuel alarms grate, so it reads as a reckoning, not an alarm: the tank still holds the climb home, only just.
+    """
+    out = [0.0] * dsp.seconds(1.4)
+    ring = dsp.seconds(1.0)
+    _place(out, 0.0, dsp.filt(_brass(ring, 1320, DESK_BELL), "lp", 3000, 0.7), 0.7)
+    _place(out, 0.32, dsp.filt(_brass(ring, 990, DESK_BELL), "lp", 3000, 0.7), 0.7)
+    roomed = dsp.fade(dsp.reverb(out, 0.3, 0.15), 0.0, 0.2)
+    return dsp.normalize(dsp.widen(roomed, 4), 0.7)
+
+
 def _tally_click(seed, bands):
     """A Tally counting as it flies: the tick and tock of a brass escapement, with a faint ring of the wheel."""
     rng = random.Random(seed)
@@ -868,6 +881,7 @@ RECIPES = {
     "layer/cave_in": cave_in,
     "alarm/fuel_low": fuel_low,
     "alarm/fuel_critical": fuel_critical,
+    "alarm/return_chime": return_chime,
     "alarm/hull_critical": hull_critical,
     "music/rest": rest,
     "continuity/needle": needle,

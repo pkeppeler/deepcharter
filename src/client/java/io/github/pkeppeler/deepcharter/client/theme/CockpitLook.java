@@ -23,6 +23,7 @@ import net.minecraft.resources.Identifier;
  * @param cargoColor the load gauge (in the cargo slot) and its title
  * @param lowColor a gauge that is in warning: fuel at the low-fuel beep, hull under {@code hullLowFraction}, a load the rotor cannot climb with; the load gauge's
  *     limit mark and the overloaded lamp
+ * @param returnColor the return gauge's mark on the fuel bar (#1275): the fuel the climb to the pad takes
  * @param offColor an unlit bar segment or lamp
  * @param hullLowFraction the share of the hull from which and below the hull gauge warns and the hull alarm sounds
  *     (#1664)
@@ -54,6 +55,7 @@ public record CockpitLook(
         int heatColor,
         int cargoColor,
         int lowColor,
+        int returnColor,
         int offColor,
         double hullLowFraction,
         double heatRisePerTick,
@@ -445,6 +447,7 @@ public record CockpitLook(
                 d.color("heatColor"),
                 d.color("cargoColor"),
                 d.color("lowColor"),
+                d.color("returnColor"),
                 d.color("offColor"),
                 d.decimal("hullLowFraction", 0, 1),
                 d.decimal("heatRisePerTick", 0.001, 1),

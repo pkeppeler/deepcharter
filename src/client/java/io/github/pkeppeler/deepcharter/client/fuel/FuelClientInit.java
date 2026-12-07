@@ -9,5 +9,6 @@ public final class FuelClientInit {
 
     public static void init() {
         FuelClientRegistry.register();
+        ReturnChime.init();
     }
 }
