@@ -93,6 +93,9 @@ final class TestSiteTable {
         claim("CompanyRockLookTest", 1, 7520, 7567, 7520, 7567);
         claim("CompanyRockLookTest", 2, 7520, 7567, 7520, 7567);
 
+        claim("CrateCaveSealTest", 2, 62656, 62671, 62656, 62671);
+        claim("CrateCaveSealTest", 2, 62720, 62783, 62720, 62783);
+
         claim("DeepestPointTest", 1, 9095, 9104, 9095, 9104);
 
         claim("DimensionCrossingTest", 0, 30999, 31001, 30999, 31001);
