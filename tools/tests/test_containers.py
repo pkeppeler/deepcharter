@@ -86,6 +86,14 @@ class ContainersTest(unittest.TestCase):
                     unselected = containers.tab(top, False, column)
                     self.assertEqual(containers.C["steel.0"], unselected.get(12, 2 if top else 29))
 
+    def test_the_slot_hints_are_light_outlines(self):
+        """Vanilla draws its hints in dark grey for grey wells; on the steel wells they are light steel, 16 x 16."""
+        for name in containers.SLOT_HINTS:
+            with self.subTest(hint=name):
+                hint = containers.slot_hint(name)
+                colours = {hint.get(x, y) for x in range(16) for y in range(16)}
+                self.assertEqual({(0, 0, 0, 0), containers.C["steel.6"]}, colours)
+
     def test_the_panels_are_their_screens_size_and_clear_round_them(self):
         panels = ((containers.furnace_panel(), 176, 166), (containers.chest_panel(), 176, 222),
                   (containers.inventory_panel(), 176, 166), (containers.hopper_panel(), 176, 133),

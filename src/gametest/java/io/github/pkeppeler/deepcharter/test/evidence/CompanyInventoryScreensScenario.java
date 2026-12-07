@@ -71,6 +71,8 @@ public class CompanyInventoryScreensScenario extends EvidenceScenario {
             BlockPos shulker = dropper.east(APART);
             world.serverDo(server -> build(server.overworld(), chest, hopper, dispenser, dropper, shulker));
             world.serverDo(server -> stockHotbar(player(server)));
+            // The test world starts in creative, where the inventory key opens the creative screen: survival first.
+            gameMode(world, context, GameType.SURVIVAL);
             Vec3 middle = Vec3.atBottomCenterOf(dispenser);
             world.view(0, middle.add(0, EYE, BACK), middle, SETTLE_TICKS);
 
@@ -78,13 +80,13 @@ public class CompanyInventoryScreensScenario extends EvidenceScenario {
             context.setScreen(() -> new InventoryScreen(ClientSession.player(Minecraft.getInstance())));
             ClientWait.screen(context, InventoryScreen.class);
             context.waitTicks(SETTLE_TICKS);
-            world.still("inventory-gui");
+            still(world, context, "inventory-gui");
             context.setScreen(() -> null);
             world.serverDo(server -> wear(player(server)));
             context.setScreen(() -> new InventoryScreen(ClientSession.player(Minecraft.getInstance())));
             ClientWait.screen(context, InventoryScreen.class);
             context.waitTicks(SETTLE_TICKS);
-            world.still("inventory-gui-stocked");
+            still(world, context, "inventory-gui-stocked");
             context.setScreen(() -> null);
 
             screen(world, context, hopper, "hopper-gui");
@@ -92,32 +94,37 @@ public class CompanyInventoryScreensScenario extends EvidenceScenario {
             screen(world, context, dropper, "dropper-gui");
             screen(world, context, shulker, "shulker-box-gui");
 
-            world.serverDo(server -> player(server).setGameMode(GameType.CREATIVE));
-            ClientWait.until(
-                    context,
-                    "the player in creative",
-                    client -> ClientSession.player(client).isCreative());
-            try {
-                creative(world, context, CreativeModeTabs.BUILDING_BLOCKS, "creative-items-gui");
-                creative(world, context, CreativeModeTabs.SEARCH, "creative-search-gui");
-                creative(world, context, CreativeModeTabs.INVENTORY, "creative-inventory-gui");
-            } finally {
-                context.setScreen(() -> null);
-                world.serverDo(server -> player(server).setGameMode(GameType.SURVIVAL));
-            }
+            gameMode(world, context, GameType.CREATIVE);
+            creative(world, context, CreativeModeTabs.BUILDING_BLOCKS, "creative-items-gui");
+            creative(world, context, CreativeModeTabs.SEARCH, "creative-search-gui");
+            creative(world, context, CreativeModeTabs.INVENTORY, "creative-inventory-gui");
         });
     }
 
-    private static void screen(TextureTestWorld world, ClientGameTestContext context, BlockPos at, String still) {
+    /** Shoots the still and adds it to the GIF as a frame. */
+    private void still(TextureTestWorld world, ClientGameTestContext context, String still) {
+        world.still(still);
+        frame(context);
+    }
+
+    private static void gameMode(TextureTestWorld world, ClientGameTestContext context, GameType mode) {
+        world.serverDo(server -> player(server).setGameMode(mode));
+        ClientWait.until(
+                context,
+                "the player in " + mode.getName(),
+                client -> client.gameMode != null && client.gameMode.getPlayerMode() == mode);
+    }
+
+    private void screen(TextureTestWorld world, ClientGameTestContext context, BlockPos at, String still) {
         world.serverDo(server -> open(server, at));
         context.waitTicks(SETTLE_TICKS);
-        world.still(still);
+        still(world, context, still);
         world.serverDo(server -> player(server).closeContainer());
         context.waitTicks(SETTLE_TICKS);
     }
 
     /** Opens the creative inventory on {@code tab}, which the screen selects only through a private method. */
-    private static void creative(
+    private void creative(
             TextureTestWorld world, ClientGameTestContext context, ResourceKey<CreativeModeTab> tab, String still) {
         context.setScreen(() -> {
             Minecraft client = Minecraft.getInstance();
@@ -131,7 +138,7 @@ public class CompanyInventoryScreensScenario extends EvidenceScenario {
                 ClientSession.screen(client, CreativeModeInventoryScreen.class),
                 BuiltInRegistries.CREATIVE_MODE_TAB.getValueOrThrow(tab)));
         context.waitTicks(SETTLE_TICKS);
-        world.still(still);
+        still(world, context, still);
         context.setScreen(() -> null);
     }
 

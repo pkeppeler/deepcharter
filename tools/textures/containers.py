@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Draws the Company look of the vanilla container screens (#1421, #1838, ADR 0134): the panels, the furnace's flame and arrow, and
-the creative inventory's tabs and scroller.
+"""Draws the Company look of the vanilla container screens (#1421, #1838, ADR 0134): the panels, the furnace's flame and arrow, the
+creative inventory's tabs and scroller, and the hints an empty armour or offhand slot shows.
 
 Usage: tools/py tools/textures/containers.py [--check]
 
@@ -377,6 +377,108 @@ def scroller(enabled: bool) -> Canvas:
     return canvas
 
 
+# The outlines an empty armour or offhand slot shows, 16 x 16, in light steel so they read on the dark wells: a suit helmet
+# with its visor, a suit's torso, its trousers, its boots and a riveted plate for the offhand.
+SLOT_HINTS = {
+    "helmet": [
+        "................",
+        "................",
+        ".....######.....",
+        "...##......##...",
+        "..#..........#..",
+        "..#.########.#..",
+        "..#.#......#.#..",
+        "..#.#......#.#..",
+        "..#.########.#..",
+        "..#..........#..",
+        "..##........##..",
+        "...##########...",
+        "....#......#....",
+        "....########....",
+        "................",
+        "................",
+    ],
+    "chestplate": [
+        "................",
+        "...###....###...",
+        "..#...####...#..",
+        ".#............#.",
+        ".#..#......#..#.",
+        ".#..#......#..#.",
+        ".####......####.",
+        "....#......#....",
+        "....#......#....",
+        "....#..##..#....",
+        "....#......#....",
+        "....#......#....",
+        "....########....",
+        "................",
+        "................",
+        "................",
+    ],
+    "leggings": [
+        "................",
+        "...##########...",
+        "...#........#...",
+        "...##########...",
+        "...#........#...",
+        "...#...##...#...",
+        "...#..#..#..#...",
+        "...#..#..#..#...",
+        "...#..#..#..#...",
+        "...#..#..#..#...",
+        "...#..#..#..#...",
+        "..##..#..#..##..",
+        "..#...#..#...#..",
+        "..#####..#####..",
+        "................",
+        "................",
+    ],
+    "boots": [
+        "................",
+        "................",
+        "....###..###....",
+        "....#.#..#.#....",
+        "....#.#..#.#....",
+        "....#.#..#.#....",
+        "....#.#..#.#....",
+        "....#.#..#.#....",
+        "...##.#..#.##...",
+        "..#...#..#...#..",
+        ".#....#..#....#.",
+        ".######..######.",
+        ".#....#..#....#.",
+        ".######..######.",
+        "................",
+        "................",
+    ],
+    "shield": [
+        "................",
+        "..############..",
+        "..#..........#..",
+        "..#.#......#.#..",
+        "..#..........#..",
+        "..#..........#..",
+        "..#..........#..",
+        "..#..........#..",
+        "...#........#...",
+        "...#........#...",
+        "....#......#....",
+        ".....#....#.....",
+        "......#..#......",
+        ".......##.......",
+        "................",
+        "................",
+    ],
+}
+
+
+def slot_hint(name: str) -> Canvas:
+    canvas = Canvas.blank(16, 16)
+    shape(canvas, SLOT_HINTS[name], 0, 0, "steel.6")
+    return canvas
+
+
 def lit_progress() -> Canvas:
     """The fire in the grate, hottest at its foot; the screen shows it from the bottom up as the fuel burns down."""
     canvas = Canvas.blank(14, 14)
@@ -409,6 +511,7 @@ def outputs() -> dict[Path, Canvas]:
         GUI / "container/creative_inventory/tab_items.png": creative_panel("items"),
         GUI / "container/creative_inventory/tab_item_search.png": creative_panel("search"),
         GUI / "container/creative_inventory/tab_inventory.png": creative_panel("inventory"),
+        **{GUI / f"sprites/container/slot/{name}.png": slot_hint(name) for name in SLOT_HINTS},
         GUI / "sprites/container/creative_inventory/scroller.png": scroller(True),
         GUI / "sprites/container/creative_inventory/scroller_disabled.png": scroller(False),
         **{GUI / f"sprites/container/creative_inventory/tab_{row}_{state}_{column + 1}.png":
