@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -518,9 +519,7 @@ public class StalkCollapseTest {
                 throw failure(helper, "attempt %s: the feature placed nothing on a flat stone floor", attempt);
             }
             Set<BlockPos> grown = stalkBlocksAround(level, origin, BRAID_MAX_REACH, GREAT_CLEAR_HEIGHT);
-            boolean isGreat =
-                    grown.stream().anyMatch(pos -> level.getBlockState(pos).is(ours("great_stalk")));
-            if (isGreat) {
+            if (grown.stream().anyMatch(pos -> partOf(level.getBlockState(pos)) == Part.TRUNK)) {
                 great++;
             } else if (grown.size() > SurfaceTuning.DEFAULT.ordinaryMaxHeight()) {
                 throw failure(
@@ -531,8 +530,7 @@ public class StalkCollapseTest {
             }
             // Top down, so that no removal leaves a block above it to collapse.
             grown.stream()
-                    .sorted(Comparator.comparingInt((BlockPos pos) -> pos.getY())
-                            .reversed())
+                    .sorted(Comparator.comparingInt(Vec3i::getY).reversed())
                     .forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
         }
         Set<BlockPos> outside = stalkBlocksAround(level, origin, 2 * BRAID_MAX_REACH, AREA_TOP);
