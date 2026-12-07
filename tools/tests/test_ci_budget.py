@@ -61,16 +61,18 @@ def violations(root: Path, limit: int) -> list[str]:
 APT_NET_OPTIONS = ("Acquire::http::Timeout", "Acquire::https::Timeout", "DPkg::Lock::Timeout")
 APT_GET = r"(?<![\w-])apt-get(?![\w-])"
 DPKG = r"(?<![\w-])dpkg(?![\w-])"
+# The GL fetch after the update (#2084) runs apt-get and curl inside it, so its own `timeout -k` is what bounds them.
+GL_FETCH = r"(?<![\w-])tools/ci-gl-fetch\.sh(?![\w-])"
 
 
 def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     """What in the client action can hold a shard past its job deadline before the run step starts it (#1866): an apt-get call
-    without its own `timeout -k` or the `$net` options, a dpkg call without its own `timeout -k` (#1873), a lock wait not inside
-    the apt-get timeouts, timeouts that with their kill grace and the install's latest start (`start` seconds into the job) end
-    past the deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
+    without its own `timeout -k` or the `$net` options, a dpkg call or the GL fetch without its own `timeout -k` (#1873, #2084),
+    a lock wait not inside the apt-get timeouts, timeouts that with their kill grace and the install's latest start (`start`
+    seconds into the job) end past the deadline, or a GL wait whose loop does not end at the deadline counted from JOB_START."""
     found = []
     code = [re.sub(r"(^|\s)#.*$", "", line) for line in action.splitlines()]
-    calls = [line for line in code if re.search(f"{APT_GET}|{DPKG}", line)]
+    calls = [line for line in code if re.search(f"{APT_GET}|{DPKG}|{GL_FETCH}", line)]
     if not calls:
         found.append("no apt-get call found: the scan is wrong")
     net = next((line for line in code if re.match(r'\s*net="', line)), "")
@@ -81,7 +83,13 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     shortest = None
     for line in calls:
         for call in re.split(r"&&|\|\|", line):
-            if re.search(DPKG, call):
+            if re.search(GL_FETCH, call):
+                fetch = re.search(rf"\btimeout -k (\d+) (\d+) {GL_FETCH}", call)
+                if fetch:
+                    seconds += int(fetch[1]) + int(fetch[2])
+                else:
+                    found.append(f"the GL fetch without its own `timeout -k <s> <s>`: {call.strip()}")
+            elif re.search(DPKG, call):
                 dpkg = re.search(rf"\btimeout -k (\d+) (\d+) {DPKG}", call)
                 if dpkg:
                     seconds += int(dpkg[1]) + int(dpkg[2])
@@ -208,10 +216,17 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertEqual(
             [], unbounded_setup(action, int(budget["client-deadline-seconds"]), int(budget["client-apt-start-seconds"]))
         )
-        # A mirror that trickles the mesa upgrade hit the post-update bound on 6 of 273 shards (#1873): the install gets a retry, after
-        # a dpkg that finishes an unpack the bound cut. The fixtures below are copies, so this checks the action itself.
+        # A mirror that trickles the mesa upgrade hit the post-update bound on 6 of 273 shards (#1873) and 9 of 82 (#2084): after the
+        # update the files come from the speed-floored fetch and the install downloads nothing; a failed fetch falls back to the mirror,
+        # after a dpkg that finishes an unpack the bound cut. The fixtures below are copies, so this checks the action itself.
+        fetched = re.search(
+            r"apt-get \$net update \\\n.*&& timeout -k \d+ \d+ tools/ci-gl-fetch\.sh \$pkgs \\\n(?:.*\\\n)*?"
+            r".*apt-get \$net install -y --no-download ",
+            action,
+        )
+        self.assertTrue(fetched, "the install after the update does not take the fetched files with --no-download")
         retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net install ", action)
-        self.assertTrue(retry, "the GL install has no retry after the post-update install")
+        self.assertTrue(retry, "the GL install has no fallback after the post-update install")
 
     BOUNDED = (
         '          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20"\n'
@@ -240,6 +255,11 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertEqual([], unbounded_setup(self.BOUNDED, 270, 44))
         # 185 s of bounds and 5 s of kill grace on each of the five calls, after a 44 s start.
         self.assertIn("end 44 + 210 = 254 s into the job", unbounded_setup(self.BOUNDED, 254, 44)[0])
+        # The GL fetch counts with its bound, and fails without one.
+        fetch = "          && timeout -k 5 60 tools/ci-gl-fetch.sh $pkgs \\\n"
+        self.assertIn("end 44 + 275 = 319 s", unbounded_setup(self.BOUNDED + fetch, 270, 44)[0])
+        unbounded = unbounded_setup(self.BOUNDED + fetch.replace("timeout -k 5 60 ", ""), 270, 44)
+        self.assertTrue(any("the GL fetch without" in f for f in unbounded), unbounded)
         # A dpkg-query or apt-get-like name is not a call the scan bounds.
         self.assertEqual([], unbounded_setup(self.BOUNDED + "        dpkg-query -W libegl1\n", 270, 44))
 
