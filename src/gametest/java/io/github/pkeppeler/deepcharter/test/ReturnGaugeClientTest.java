@@ -1,7 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.ReturnChime;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
@@ -18,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
@@ -186,14 +186,7 @@ public class ReturnGaugeClientTest implements FabricClientGameTest {
     private static void fitTheGauge(MinecraftServer server) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
-        Charters.found(server, player.getUUID(), "Return Gauge Test").ifPresent(refusal -> {
-            throw new AssertionError("founding the charter was refused: " + refusal);
-        });
-        CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
-                .orElseThrow()
-                .id();
-        PodComponents.register(pod, charter);
-        PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.RETURN_GAUGE, 1, charter));
+        ScannerPods.fit(server, player, pod, ComponentTrack.RETURN_GAUGE, 1);
     }
 
     private static Optional<ReturnGauge.Mark> seatedMark(net.minecraft.client.Minecraft client) {

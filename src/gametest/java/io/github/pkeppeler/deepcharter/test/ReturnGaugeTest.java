@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
-import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
@@ -12,23 +11,22 @@ import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.test.support.Arrival;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
-import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
@@ -146,7 +144,7 @@ public class ReturnGaugeTest {
                 if (!pilot.player().startRiding(pod)) {
                     throw helper.assertionException("the pilot could not mount the pod");
                 }
-                fit(helper, pod, pilot, 1);
+                ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.RETURN_GAUGE, 1);
                 for (OreType ore : ores) {
                     pod.cargo().tryAdd(pod, OreRegistry.stack(ore));
                 }
@@ -270,7 +268,7 @@ public class ReturnGaugeTest {
                             ReturnGauge.mark(pod).isEmpty(),
                             "a pod with no return gauge has no mark, it has %s",
                             ReturnGauge.mark(pod));
-                    fit(helper, pod, pilot, 1);
+                    ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.RETURN_GAUGE, 1);
                 }
                 case 1 -> {
                     ReturnGauge.Mark mark = ReturnGauge.mark(pod)
@@ -288,7 +286,7 @@ public class ReturnGaugeTest {
                             blocks,
                             mark);
                     expect(helper, !mark.chimes(), "a tier 1 return gauge does not chime: %s", mark);
-                    fit(helper, pod, pilot, 2);
+                    ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.RETURN_GAUGE, 2);
                 }
                 case 2 -> {
                     ReturnGauge.Mark mark = ReturnGauge.mark(pod)
@@ -342,7 +340,7 @@ public class ReturnGaugeTest {
             }
             since[0] = 0;
             List<String> lines = pilot.chatMessages().stream()
-                    .map(ReturnGaugeTest::keyOf)
+                    .map(CueLines::keyOf)
                     .filter(key -> key.startsWith(ClimbHomeHint.LINE))
                     .toList();
             switch (stage[0]) {
@@ -357,7 +355,7 @@ public class ReturnGaugeTest {
                             "the first low tank in a layer says the climb line once, it said %s",
                             lines);
                     Component line = pilot.chatMessages().stream()
-                            .filter(message -> keyOf(message).equals(ClimbHomeHint.LINE))
+                            .filter(message -> CueLines.keyOf(message).equals(ClimbHomeHint.LINE))
                             .findFirst()
                             .orElseThrow();
                     double per100 = ReturnGauge.litresToClimb(pod, ClimbHomeHint.PER_METRES)
@@ -382,10 +380,6 @@ public class ReturnGaugeTest {
             }
             stage[0]++;
         });
-    }
-
-    private static String keyOf(Component message) {
-        return message.getContents() instanceof TranslatableContents contents ? contents.getKey() : "";
     }
 
     /**
@@ -417,21 +411,6 @@ public class ReturnGaugeTest {
                 !ReturnGauge.chimes(true, 0f, new ReturnGauge.Mark(true, 0f, false, true)),
                 "a pod too heavy to climb is the OVERLOADED lamp's, not the chime's");
         helper.succeed();
-    }
-
-    /**
-     * Fits a return gauge of {@code tier}, stamped for a charter the pilot founds the first time and that owns the pod.
-     */
-    private static void fit(GameTestHelper helper, PodEntity pod, MockPlayer pilot, int tier) {
-        MinecraftServer server = helper.getLevel().getServer();
-        CharterId charter = PodComponents.registration(pod)
-                .map(PodComponents.Registration::owner)
-                .orElseGet(() -> {
-                    CharterId founded = TestCharters.found(helper, server, pilot.player());
-                    PodComponents.register(pod, founded);
-                    return founded;
-                });
-        PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.RETURN_GAUGE, tier, charter));
     }
 
     private static double litres(PodEntity pod) {

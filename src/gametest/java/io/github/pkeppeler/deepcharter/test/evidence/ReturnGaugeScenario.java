@@ -1,7 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.fuel.ReturnChime;
 import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
@@ -12,7 +10,6 @@ import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
-import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
@@ -20,9 +17,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Optional;
 import java.util.Set;
@@ -209,14 +206,7 @@ public class ReturnGaugeScenario extends EvidenceScenario {
         if (!player.startRiding(pod)) {
             throw new AssertionError("the player could not board the pod");
         }
-        Charters.found(server, player.getUUID(), "Long Climb").ifPresent(refusal -> {
-            throw new AssertionError("founding the charter was refused: " + refusal);
-        });
-        CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
-                .orElseThrow()
-                .id();
-        PodComponents.register(pod, charter);
-        PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.RETURN_GAUGE, 2, charter));
+        ScannerPods.fit(server, player, pod, ComponentTrack.RETURN_GAUGE, 2);
     }
 
     /** A 3 x 3 ledge of {@code block} centred on ({@code x}, {@code y}, {@code z}), for the pod to rest on. */
