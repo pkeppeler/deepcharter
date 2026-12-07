@@ -63,11 +63,21 @@ class JavaCodeTest(unittest.TestCase):
             "// world-data: a reason",
             "// room-carver: a reason",
             "// money: a.key",
+            "// action-bar: a.key",
+            "// cap-shared: a reason",
         ]:
             self.assertFalse(same("int a;\n", f"{text}\nint a;\n"), text)
 
+    def test_a_changed_action_bar_marker_differs(self):
+        old = "// action-bar: message.deepcharter.a.*\nplayer.sendOverlayMessage(line);\n"
+        self.assertFalse(same(old, old.replace(".a.*", ".b.*")))
+
     def test_money_in_prose_is_not_the_money_marker(self):
         self.assertTrue(same("int a;\n", "// a pod with no money: it waits\nint a;\n"))
+
+    def test_naming_a_tools_tests_gate_in_prose_is_not_its_marker(self):
+        self.assertTrue(same("int a;\n", "// the action-bar line fits\nint a;\n"))
+        self.assertTrue(same("int a;\n", "// a cap-shared test holds no band\nint a;\n"))
 
     def test_unicode_escapes_void_anywhere(self):
         for text in ['String s = "\\u0022 // a";\n', "// \\u000a int x;\n", "int \\u0061;\n"]:
@@ -95,6 +105,14 @@ class MarkerCoverageTest(unittest.TestCase):
     """Every `// <name>:` comment a gate reads is a marker here (a gate added without it would be silenced by a carry)."""
 
     NOT_MARKERS = {"north", "south"}  # compass labels in a comment's example, not a gate's marker
+    NOT_GATES = {"semantic_diff.py", "test_semantic_diff.py"}
+    PYTHON_GATES = {
+        "test_action_bar_lines.py": "action-bar",
+        "test_money_args.py": "money",
+        "test_figure_cap_isolation.py": "cap-shared",
+    }
+    # `//`, then a whitespace class with a quantifier (`\s*`, `\s+`, `\s?`, `\s{0,2}`), then the marker name.
+    REGEX_FORM = re.compile(r"//\\{1,2}s(?:[*+?]|\{\d*,?\d*\})([a-z][a-z0-9-]*)")
 
     def test_every_marker_a_gate_defines_is_covered(self):
         files = [*ROOT.glob("gradle/*.kts"), *ROOT.glob("tools/*.java"), *ROOT.glob("tools/*gate*.py"), ROOT / "build.gradle.kts"]
@@ -103,6 +121,16 @@ class MarkerCoverageTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             names.update(re.findall(r"""["`']//\s?([a-z][a-z0-9-]*)""", text))
             names.update(re.findall(r"//\\{1,2}s\*([a-z][a-z0-9-]*)", text))
+        # The Python gates define their marker as a regex; their fixtures hold prose comments, so only the regex form is
+        # read there. MARKER and this file are not gates, so they are left out.
+        found = {}
+        for path in [*ROOT.glob("tools/tests/*.py"), *ROOT.glob("tools/*.py")]:
+            if path.name in self.NOT_GATES:
+                continue
+            found[path.name] = set(self.REGEX_FORM.findall(path.read_text(encoding="utf-8")))
+            names |= found[path.name]
+        for gate, marker in self.PYTHON_GATES.items():
+            self.assertIn(marker, found.get(gate, set()), f"the scan no longer reads {gate}'s marker")
         names -= self.NOT_MARKERS
         self.assertGreater(len(names), 20, "the scan found too few markers to be reading the gates")
         missing = sorted(n for n in names if not sd.MARKER.search(f"// {n}: a reason"))
