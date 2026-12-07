@@ -133,7 +133,7 @@ public class FarChunksTest {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void awaitingFromATickCallbackFailsFast(GameTestHelper helper) {
         helper.runAfterDelay(2, () -> {
             try {
