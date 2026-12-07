@@ -5,6 +5,8 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.QuestMapTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.handbook.mixin.ToastInstanceAccess;
+import io.github.pkeppeler.deepcharter.client.handbook.mixin.ToastManagerAccess;
 import io.github.pkeppeler.deepcharter.client.layer.BlockReadoutHud;
 import io.github.pkeppeler.deepcharter.client.layer.BreachHud;
 import io.github.pkeppeler.deepcharter.client.market.AccountHud;
@@ -56,6 +58,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -177,6 +180,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     static void expectTheSlipIsDrawnWhereItIsPlacedAndCoversNoHud(
             ClientGameTestContext context, String step, String when, boolean cockpit) {
         StepToast[] toast = {null};
+        String[] atDraw = {""};
         context.runOnClient(client -> {
             toast[0] = StepToast.of(Component.literal(step));
             client.gui.toastManager().addToast(toast[0]);
@@ -190,6 +194,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                         return false;
                     }
                     Box slip = box(placed.get());
+                    atDraw[0] = moment(client);
                     List<Drawn> drawn = probeText(client, slip);
                     return !drawn.isEmpty()
                             && drawn.stream()
@@ -231,7 +236,15 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                             .map(StepToast.Placement::slip)
                             .map(StepToastClearOfHudClientTest::box)
                             .equals(Optional.of(slip)),
-                    "the popup is where StepToast.place puts it, not somewhere the toast manager moved it");
+                    "the popup is where StepToast.place puts it, not somewhere the toast manager moved it: drawn at " + slip
+                            + ", place gives "
+                            + StepToast.place(
+                                    width,
+                                    height,
+                                    toast[0].width(),
+                                    toast[0].height(),
+                                    HudKeepClear.rects(client, width, height))
+                            + "; when it was drawn " + atDraw[0] + "; now " + moment(client));
             List<Drawn> hudText = hudText(client);
             require(!hudText.isEmpty(), "the mod's HUD parts draw some text " + when);
             for (Drawn text : hudText) {
@@ -242,6 +255,18 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
             }
         });
         context.runOnClient(client -> client.gui.toastManager().clear());
+    }
+
+    /** The keep-clear rects and the toasts on screen now, for a failure that says what changed. */
+    private static String moment(Minecraft client) {
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        List<String> toasts = new ArrayList<>();
+        for (Object instance : ((ToastManagerAccess) client.gui.toastManager()).deepcharter$visibleToasts()) {
+            Toast shown = ((ToastInstanceAccess) instance).deepcharter$toast();
+            toasts.add(shown instanceof StepToast slip ? "step popup " + slip.placement() : shown.getClass().getSimpleName());
+        }
+        return "keep-clear " + HudKeepClear.rects(client, width, height) + ", toasts " + toasts;
     }
 
     /**
