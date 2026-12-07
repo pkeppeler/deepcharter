@@ -50,6 +50,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.SalvageHeaps;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,6 +67,7 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -925,7 +927,7 @@ public class OutpostSettlingTest {
                 helper,
                 "{version:1,ledgers:[{charter:[I;1,2,3,4],layer:1,settled_to:100L,survey:{dark:1b,noise:2,fuel_items:3,"
                         + "ore_items:4,breakable:5},pending:{retained:1,sleepers:2,recovery:3},unread:{visits:4,"
-                        + "taken:{\"minecraft:coal\":5},broken:{\"minecraft:stone\":6},heaps:7,causes:[\"dark\"]}}]}");
+                        + "taken:{\"minecraft:coal\":5},broken:{\"minecraft:stone\":6},heaps:7,causes:[\"dark\",\"noise\"]}}]}");
         OutpostVisits.CODEC
                 .parse(NbtOps.INSTANCE, expected)
                 .ifSuccess(visits -> {
@@ -942,7 +944,7 @@ public class OutpostSettlingTest {
                                     Map.of(Identifier.parse("minecraft:coal"), 5),
                                     Map.of(Identifier.parse("minecraft:stone"), 6),
                                     7,
-                                    Set.of(VisitCause.DARK)));
+                                    Set.of(VisitCause.DARK, VisitCause.NOISE)));
                     expect(helper, ledger.equals(want), "the pinned ledger decodes to %s, expected %s", ledger, want);
                     expect(
                             helper,
@@ -958,6 +960,17 @@ public class OutpostSettlingTest {
                 .ifError(error -> {
                     throw failure(helper, "the pinned ledger did not decode: %s", error);
                 });
+        // Every cause crosses the wire as it left.
+        IncidentReportPayload sent = new IncidentReportPayload(
+                3,
+                4,
+                List.of(new IncidentReportPayload.Line(Identifier.parse("minecraft:stone"), 6, Kind.BROKEN)),
+                1,
+                List.of(VisitCause.values()));
+        RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess());
+        IncidentReportPayload.CODEC.encode(wire, sent);
+        IncidentReportPayload received = IncidentReportPayload.CODEC.decode(wire);
+        expect(helper, received.equals(sent), "the report crosses the wire as %s, sent %s", received, sent);
         Map<String, Runnable> paths = new LinkedHashMap<>();
         paths.put("sweep", () -> OutpostSettling.settleAll(server));
         UnreadableChecks.assertSavedDataNoThrow(helper, "away settling", server, OutpostVisits.TYPE, paths);

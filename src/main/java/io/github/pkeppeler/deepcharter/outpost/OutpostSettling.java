@@ -204,20 +204,22 @@ public final class OutpostSettling {
      * closed shell keeps out of reach is not counted, and the loudness of what a creature outside hears (ADR 0179), the
      * Sleeper's draw. The flood that finds them is skipped while it cannot matter: the layer's Sleeper's rate is 0 and
      * no container holds fuel or ore. A skipped survey's zeros mean "not surveyed", not "nothing exposed": with nothing
-     * stored and no Sleeper's visits, no family has anything to roll for.
+     * stored and no Sleeper's visits, no family has anything to roll for. The noise is surveyed only where the layer
+     * has a Sleeper's rate, the one family it draws, and is stored uncapped: the roll applies the cap.
      */
     private static Survey survey(
             ServerLevel level, Outpost outpost, BoundingBox zone, SettlingTuning tuning, Supplier<Shell> shells) {
         boolean dark = isDark(level, outpost);
         boolean stored =
                 StorageTakes.count(level, zone, stack -> isFuel(stack) || isOre(stack), OutpostSettling::anywhere) > 0;
-        if (!stored && tuning.ratesOf(outpost.layer()).sleepersPerDay() == 0) {
+        boolean sleepers = tuning.ratesOf(outpost.layer()).sleepersPerDay() > 0;
+        if (!stored && !sleepers) {
             return new Survey(dark, 0, 0, 0, 0);
         }
         Shell shell = shells.get();
         return new Survey(
                 dark,
-                noise(level, outpost, shell),
+                sleepers ? noise(level, outpost, shell) : 0,
                 StorageTakes.count(level, zone, OutpostSettling::isFuel, shell::reaches),
                 StorageTakes.count(level, zone, OutpostSettling::isOre, shell::reaches),
                 shell.candidates().size());

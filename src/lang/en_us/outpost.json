@@ -56,7 +56,7 @@
   "screen.deepcharter.incident_report.filed": "FILED",
   "screen.deepcharter.incident_report.fuel": "Taken from storage: %s x %s",
   "screen.deepcharter.incident_report.heap": "Storage breached: contents held in %s salvage heap(s)",
-  "screen.deepcharter.incident_report.noise": "Machines were heard outside the shell.",
+  "screen.deepcharter.incident_report.noise": "Machines heard outside. Seal the shell or hang felt.",
   "screen.deepcharter.incident_report.none": "Nothing lost",
   "screen.deepcharter.incident_report.ore": "Removed from storage: %s x %s",
   "screen.deepcharter.incident_report.title": "INCIDENT REPORT: OUTPOST %s",

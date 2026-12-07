@@ -571,9 +571,10 @@ final class TestSiteTable {
         row("ShapedChargeTest", 1, 4001, 4031, 64, 6, 5385, 5415);
         claim("ShapedChargeTest", 1, 4352, 4527, 5344, 5455);
         row("SidewaysChargeTest", 1, 4081, 4111, 64, 15, 5785, 5815);
-        // SettlingRooms slots 70 to 73 in layer 3: each zone's four chunks.
+        // SettlingRooms slots 70 to 75 in layer 3: each zone's four chunks.
         row("SleeperSettlingTest", 3, 14064, 14095, 64, 3, 9584, 9615);
         claim("SleeperSettlingPacingTest", 3, 14256, 14287, 9584, 9615);
+        row("SleeperSettlingTest", 3, 14320, 14351, 64, 2, 9584, 9615);
 
         row("ChassisChecks", 1, 10992, 11008, 48, 10, 8992, 9008);
         row("ChassisChecks", 1, 11992, 12008, 48, 10, 8992, 9008);

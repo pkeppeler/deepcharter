@@ -2,32 +2,45 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
+import io.github.pkeppeler.deepcharter.outpost.OutpostVisits;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Ledger;
 import io.github.pkeppeler.deepcharter.outpost.OutpostVisits.Survey;
 import io.github.pkeppeler.deepcharter.outpost.SettlingTuning;
 import io.github.pkeppeler.deepcharter.outpost.VisitCause;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms.Room;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for #1005, the Sleeper's away settling (ADR 0079, 0179): an outpost heard outside draws the
@@ -162,11 +175,12 @@ public class SleeperSettlingTest {
     }
 
     /**
-     * The same open hall with its furnace in a felt booth: it has planks to lose, but nothing is heard, so a day of
-     * the Sleeper's certain rate brings nobody.
+     * The same open hall with its furnace in a felt booth: planks are exposed on every wall, and the felt is all that
+     * keeps the furnace unheard. Nothing is heard, so 30 days of the Sleeper's certain rate bring nobody and the zone
+     * comes back block for block as it was left. With the felt gone the same hall is heard (the test above).
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
-    public void anOpenHallWithNothingHeardDrawsNobody(GameTestHelper helper) {
+    public void anOpenHallWhoseOnlyMachineIsInFeltComesBackUnchanged(GameTestHelper helper) {
         Room room = openPlankHall(helper, 72);
         OutpostNoiseTest.whenLoaded(helper, room)
                 .thenExecute(() -> {
@@ -178,7 +192,8 @@ public class SleeperSettlingTest {
                             room.level().setBlock(furnace.relative(face), felt(), 3);
                         }
                     }
-                    Ledger after = settleDays(room, 1);
+                    Map<BlockPos, BlockState> before = snapshot(room, room.zone());
+                    Ledger after = settleDays(room, 30);
                     expect(
                             helper,
                             after.survey().map(Survey::noise).equals(Optional.of(0))
@@ -186,6 +201,100 @@ public class SleeperSettlingTest {
                             "the hall has blocks to lose and nothing heard: %s",
                             after.survey());
                     expect(helper, after.unread().isEmpty(), "a quiet hall draws nobody: %s", after.unread());
+                    expect(
+                            helper,
+                            snapshot(room, room.zone()).equals(before),
+                            "the quiet hall comes back unchanged after 30 days");
+                })
+                .thenSucceed();
+    }
+
+    /** {@code room}'s ledger as a sweep that finds its zone loaded leaves it, with no window rolled. */
+    private static Ledger surveyed(Room room, Ledger ledger) {
+        return OutpostSettling.settle(
+                room.level(), room.outpost(), ledger, SettlingRooms.after(0), SettlingRooms.SURE_SLEEPERS);
+    }
+
+    private static int noise(Room room) {
+        return surveyed(room, room.ledger()).survey().orElseThrow().noise();
+    }
+
+    /**
+     * The survey stores the summed loudness of what is heard, uncapped: two furnaces are 2, five are 5 (the cap, 4,
+     * applies only in the roll), and a parked pod's engine alone is 2.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void theSurveyStoresTheSummedLoudnessUncapped(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 74, SettlingRooms.nobody(), 3);
+        OutpostNoiseTest.whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    room.level().setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+                    List<BlockPos> furnaces = new ArrayList<>();
+                    for (int i = 0; i < 5; i++) {
+                        furnaces.add(room.floor().offset(-3 + i, 1, -4));
+                    }
+                    for (BlockPos furnace : furnaces.subList(0, 2)) {
+                        room.level().setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
+                    }
+                    expect(helper, noise(room) == 2, "two furnaces are heard at 2, surveyed %s", noise(room));
+                    for (BlockPos furnace : furnaces.subList(2, 5)) {
+                        room.level().setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
+                    }
+                    expect(
+                            helper,
+                            noise(room) == 5 && SettlingTuning.DEFAULT.noiseCap() < 5,
+                            "five furnaces are stored at 5, past the cap %s, surveyed %s",
+                            SettlingTuning.DEFAULT.noiseCap(),
+                            noise(room));
+                    for (BlockPos furnace : furnaces) {
+                        room.level().setBlock(furnace, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                    PodEntity pod = TestEntities.create(PodRegistry.POD, room.level());
+                    pod.setPos(Vec3.atBottomCenterOf(room.floor().offset(-2, 1, 2)));
+                    room.level().addFreshEntity(pod);
+                })
+                .thenExecute(() -> expect(
+                        helper, noise(room) == 2, "a parked pod's engine is heard at 2, surveyed %s", noise(room)))
+                .thenSucceed();
+    }
+
+    /**
+     * A ledger saved before #1005 holds the zone's terminal count as its noise (here 3, in a sealed hall that has no
+     * terminal). It decodes as version 1, and the next sweep that finds the zone loaded replaces the survey with what
+     * is heard now: nothing.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aSurveySavedBeforeHeardNoiseIsReplacedOnTheNextLoadedSweep(GameTestHelper helper) {
+        CharterId charter = new CharterId(new UUID(0x0000000100000002L, 0x0000000300000004L));
+        Room room = SettlingRooms.stageSealed(helper, 75, charter, 3);
+        OutpostNoiseTest.whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    CompoundTag saved;
+                    try {
+                        saved = TagParser.parseCompoundFully(
+                                "{version:1,ledgers:[{charter:[I;1,2,3,4],layer:3,settled_to:0L,survey:{dark:1b,"
+                                        + "noise:3,fuel_items:0,ore_items:0,breakable:0},pending:{retained:0,"
+                                        + "sleepers:0,recovery:0},unread:{visits:0,taken:{},broken:{},heaps:0}}]}");
+                    } catch (CommandSyntaxException e) {
+                        throw new IllegalStateException("the pre-#1005 ledger literal does not parse", e);
+                    }
+                    Ledger old = OutpostVisits.CODEC
+                            .parse(NbtOps.INSTANCE, saved)
+                            .getOrThrow()
+                            .find(charter, 3)
+                            .orElseThrow();
+                    expect(
+                            helper,
+                            old.survey().map(Survey::noise).equals(Optional.of(3)),
+                            "the old ledger decodes with its terminal count: %s",
+                            old.survey());
+                    Ledger now = surveyed(room, old);
+                    expect(
+                            helper,
+                            now.survey().map(Survey::noise).equals(Optional.of(0)),
+                            "the next loaded sweep surveys what is heard, nothing: %s",
+                            now.survey());
+                    expect(helper, now.pending().isEmpty() && now.unread().isEmpty(), "nothing came: %s", now);
                 })
                 .thenSucceed();
     }
