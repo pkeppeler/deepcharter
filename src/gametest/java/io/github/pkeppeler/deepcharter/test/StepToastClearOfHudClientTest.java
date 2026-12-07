@@ -58,7 +58,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -180,37 +179,30 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
     static void expectTheSlipIsDrawnWhereItIsPlacedAndCoversNoHud(
             ClientGameTestContext context, String step, String when, boolean cockpit) {
         StepToast[] toast = {null};
-        String[] atDraw = {""};
+        String[] last = {"nothing drawn yet"};
         context.runOnClient(client -> {
             toast[0] = StepToast.of(Component.literal(step));
             client.gui.toastManager().addToast(toast[0]);
         });
+        // A wait, not one look: a slip cleared a moment ago counts as on screen for toastStaleMillis, and one under it
+        // moves up after.
         ClientWait.until(
                 context,
-                "the step popup " + when + " drawn inside the box it was placed in",
+                "the step popup " + when + " drawn inside its box, where StepToast.place puts it",
                 client -> {
-                    Optional<HudKeepClear.Rect> placed = toast[0].placement();
-                    if (placed.isEmpty()) {
-                        return false;
-                    }
-                    Box slip = box(placed.get());
-                    atDraw[0] = moment(client);
-                    List<Drawn> drawn = probeText(client, slip);
-                    return !drawn.isEmpty()
-                            && drawn.stream()
-                                    .allMatch(text -> text.box().x() >= slip.x()
-                                            && text.box().y() >= slip.y()
-                                            && text.box().right() <= slip.right()
-                                            && text.box().bottom() <= slip.bottom());
+                    last[0] = drawnWherePlaced(client, toast[0], step).orElse("");
+                    return last[0].isEmpty();
                 },
-                client -> "placement " + toast[0].placement() + ", the manager drew "
-                        + DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics)));
+                client -> last[0]);
         context.runOnClient(client -> {
             int width = client.getWindow().getGuiScaledWidth();
             int height = client.getWindow().getGuiScaledHeight();
             require(
                     CockpitHud.seated(client).isPresent() == cockpit,
                     "the window's GUI " + width + " x " + height + (cockpit ? " has" : " has not") + " the cockpit up");
+            drawnWherePlaced(client, toast[0], step).ifPresent(problem -> {
+                throw new AssertionError("the step popup " + when + ": " + problem);
+            });
             Box slip = box(toast[0].placement().orElseThrow());
             Map<String, Box> hud = critical(client, width, height);
             requireClear("the step popup " + when + " at " + width + " x " + height, slip, hud);
@@ -226,25 +218,6 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
                     requireTheOldSlotWasWrong(width, hud);
                 }
             }
-            require(
-                    StepToast.place(
-                                    width,
-                                    height,
-                                    toast[0].width(),
-                                    toast[0].height(),
-                                    HudKeepClear.rects(client, width, height))
-                            .map(StepToast.Placement::slip)
-                            .map(StepToastClearOfHudClientTest::box)
-                            .equals(Optional.of(slip)),
-                    "the popup is where StepToast.place puts it, not somewhere the toast manager moved it: drawn at " + slip
-                            + ", place gives "
-                            + StepToast.place(
-                                    width,
-                                    height,
-                                    toast[0].width(),
-                                    toast[0].height(),
-                                    HudKeepClear.rects(client, width, height))
-                            + "; when it was drawn " + atDraw[0] + "; now " + moment(client));
             List<Drawn> hudText = hudText(client);
             require(!hudText.isEmpty(), "the mod's HUD parts draw some text " + when);
             for (Drawn text : hudText) {
@@ -257,26 +230,46 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
         context.runOnClient(client -> client.gui.toastManager().clear());
     }
 
-    /** The keep-clear rects and the toasts on screen now, for a failure that says what changed. */
-    private static String moment(Minecraft client) {
+    /**
+     * What is wrong with where the manager draws {@code toast} now, or empty: its text is inside the box {@link StepToast#placement}
+     * gives, and that box is where {@link StepToast#place} puts it. The manager draws it here, which places the slip again, so the slip,
+     * the HUD's rects and the other step popups on screen are of one moment (#2111). It keeps clear of those popups too: a campaign
+     * step's popup on screen first sits above it. The text the manager draws for this toast is its step's words and whatever else
+     * lands on its box, its heading.
+     */
+    private static Optional<String> drawnWherePlaced(Minecraft client, StepToast toast, String step) {
+        List<Drawn> drawn = DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics));
+        Optional<HudKeepClear.Rect> placed = toast.placement();
+        if (placed.isEmpty()) {
+            return Optional.of("not placed; the manager drew " + drawn);
+        }
+        Box slip = box(placed.get());
+        List<Drawn> own = drawn.stream()
+                .filter(text -> step.contains(text.text()) || ClientChecks.overlaps(slip, text.box()))
+                .toList();
+        if (own.isEmpty()
+                || !own.stream()
+                        .allMatch(text -> text.box().x() >= slip.x()
+                                && text.box().y() >= slip.y()
+                                && text.box().right() <= slip.right()
+                                && text.box().bottom() <= slip.bottom())) {
+            return Optional.of("placed at " + slip + ", but the manager drew " + drawn);
+        }
         int width = client.getWindow().getGuiScaledWidth();
         int height = client.getWindow().getGuiScaledHeight();
-        List<String> toasts = new ArrayList<>();
+        List<HudKeepClear.Rect> avoid = HudKeepClear.rects(client, width, height);
         for (Object instance : ((ToastManagerAccess) client.gui.toastManager()).deepcharter$visibleToasts()) {
-            Toast shown = ((ToastInstanceAccess) instance).deepcharter$toast();
-            toasts.add(shown instanceof StepToast slip ? "step popup " + slip.placement() : shown.getClass().getSimpleName());
+            if (((ToastInstanceAccess) instance).deepcharter$toast() instanceof StepToast other && other != toast) {
+                other.placement().ifPresent(avoid::add);
+            }
         }
-        return "keep-clear " + HudKeepClear.rects(client, width, height) + ", toasts " + toasts;
-    }
-
-    /**
-     * The text the toast manager draws for the probe alone. Other toasts (the campaign's step popups) draw too, and are not the probe's:
-     * the probe's text is its step's words, and its heading, which is whatever else lands on its box.
-     */
-    private static List<Drawn> probeText(Minecraft client, Box slip) {
-        return DrawnText.of(graphics -> client.gui.toastManager().extractRenderState(graphics)).stream()
-                .filter(text -> LONG_STEP.contains(text.text()) || ClientChecks.overlaps(slip, text.box()))
-                .toList();
+        Optional<Box> expected = StepToast.place(width, height, toast.width(), toast.height(), avoid)
+                .map(StepToast.Placement::slip)
+                .map(StepToastClearOfHudClientTest::box);
+        return expected.equals(Optional.of(slip))
+                ? Optional.empty()
+                : Optional.of("drawn at " + slip + ", not where StepToast.place puts it, " + expected + ", clear of "
+                        + avoid + "; the toast manager moved it");
     }
 
     private static void expectTheSlipIsClearOnEveryCockpitGui(ClientGameTestContext context) {
