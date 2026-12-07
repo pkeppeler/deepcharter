@@ -90,7 +90,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> hull = labels(context, screen);
             require(
                     hull.contains("BUY TIER 2  $500  LOCKED")
-                            && hull.contains("TIER 3  $1250  NEEDS A PROSPECTOR")
+                            && hull.contains("TIER 3  $1,250  NEEDS A PROSPECTOR")
                             && hull.contains("FIT A CRAFTED HULL UNIT FIRST")
                             && hull.stream()
                                     .noneMatch(label -> label.startsWith("TIER 1")
@@ -99,7 +99,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     "a bare hull shows tier 2 locked, tier 3 for a Prospector and the unit to fit, got " + hull);
             require(
                     !button(context, screen, "BUY TIER 2  $500  LOCKED").active
-                            && !button(context, screen, "TIER 3  $1250  NEEDS A PROSPECTOR").active,
+                            && !button(context, screen, "TIER 3  $1,250  NEEDS A PROSPECTOR").active,
                     "neither row can be bought");
             requireDrawn(context, screen, "SURVIVES HARDER HITS AND LANDINGS", "FITTED  STOCK PART");
 
@@ -121,7 +121,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> fittedHull = labels(context, withHull);
             require(
                     fittedHull.contains("BUY TIER 2  $450  TRADES IN T1 (-$50)")
-                            && fittedHull.contains("TIER 3  $1200  NEEDS A PROSPECTOR"),
+                            && fittedHull.contains("TIER 3  $1,200  NEEDS A PROSPECTOR"),
                     "a fitted hull sells tier 2, trading tier 1 in for $50 off, got " + fittedHull);
             requireDrawn(context, withHull, "FITTED  TIER 1");
 
@@ -232,8 +232,8 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
                     client -> UpgradeShown.isChosen(fitted, ComponentTrack.HEAT_SHIELD));
             List<String> shield = labels(context, fitted);
             require(
-                    shield.contains("BUY TIER 2  $1250  LOCKED")
-                            && shield.contains("TIER 3  $2500  NEEDS A PROSPECTOR"),
+                    shield.contains("BUY TIER 2  $1,250  LOCKED")
+                            && shield.contains("TIER 3  $2,500  NEEDS A PROSPECTOR"),
                     "the heat shield shows tier 2 locked and tier 3 for a Prospector, got " + shield);
             require(
                     context.computeOnClient(client -> DrawnText.of(fitted).stream()

@@ -65,8 +65,7 @@ public final class PartsCatalogue {
     /** The catalogue of {@code entries}, each resolved for display, in id order; one that makes nothing is left out. */
     public static PartsCatalogue of(List<RecipeDisplayEntry> entries, ContextMap context) {
         // By id, the order the server numbered the recipes in, so R steps through an item's recipes in the same order
-        // every time
-        // (the book is a hash map).
+        // every time (the book is a hash map).
         List<RecipeDisplayEntry> ordered = new ArrayList<>(entries);
         ordered.sort(Comparator.comparingInt(shown -> shown.id().index()));
         List<KnownRecipe> recipes = new ArrayList<>();

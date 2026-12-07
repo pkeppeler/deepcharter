@@ -95,9 +95,8 @@ public final class PodDrill {
         }
         Slab slab = Slab.of(pod, wanted);
         // Progress belongs to the slab it was made on. Judge that before the pod is centred: a pod that was moved off
-        // its slab (teleport,
-        // push, tow) and is still sliding onto the next one must not hold the old slab's ticks, or it could slide back
-        // and resume them.
+        // its slab (teleport, push, tow) and is still sliding onto the next one must not hold the old slab's ticks, or
+        // it could slide back and resume them.
         Progress progress = pod.drillProgress();
         if (progress != null && !progress.continues(wanted, slab.origin())) {
             pod.setDrillProgress(null);

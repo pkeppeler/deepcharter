@@ -265,8 +265,7 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                         "%s (%dpx cells) %s: %.0f%% of its pixels stand out of the rock and lava round it, the old flat colour's %.0f%%"
                                 .formatted(label, size, line.blocks().get(i), now.share() * 100, old.share() * 100));
                 // A textured ore keeps its grain, so its mean is nearer the rock than a flat white was; only a flat
-                // mark is
-                // held to the old distance.
+                // mark is held to the old distance.
                 require(
                         size >= look.oreMarkBelowPixels()
                                 || now.separation()
@@ -327,8 +326,7 @@ public class ScannerLegibilityClientTest implements FabricClientGameTest {
                             .formatted(markBelow, large));
             ScannerHudTest.leavePod(context, server);
             // Since #1507 a Mole's tiers draw 8 and 2 GUI pixels a cell in the cockpit window, so at GUI scale 2 no
-            // cell is
-            // small; at scale 1 a tier 2 cell is 2 screen pixels, the smallest the game draws for a Mole.
+            // cell is small; at scale 1 a tier 2 cell is 2 screen pixels, the smallest the game draws for a Mole.
             int scale =
                     context.computeOnClient(client -> client.options.guiScale().get());
             context.runOnClient(client -> client.options.guiScale().set(1));

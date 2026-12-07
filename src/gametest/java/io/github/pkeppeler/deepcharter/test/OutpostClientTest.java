@@ -72,11 +72,9 @@ public class OutpostClientTest implements FabricClientGameTest {
                 return staged;
             });
             // The staging loaded the shaft's chunk without a ticket and the pod was added to it, so the chunk may
-            // unload and come back
-            // from storage as another instance, and until it is entity-ticking the pump's and the processor's
-            // parked-pod query finds
-            // no pod: FILL UP and SELL would do nothing. Wait for what the query itself needs, a pod it finds, not for
-            // this instance.
+            // unload and come back from storage as another instance, and until it is entity-ticking the pump's and the
+            // processor's parked-pod query finds no pod: FILL UP and SELL would do nothing. Wait for what the query
+            // itself needs, a pod it finds, not for this instance.
             UUID podId = parked[0].getUUID();
             ClientWait.until(
                     context,

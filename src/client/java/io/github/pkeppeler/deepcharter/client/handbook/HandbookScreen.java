@@ -12,8 +12,8 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import java.util.ArrayList;
@@ -295,7 +295,7 @@ public final class HandbookScreen extends Screen {
     public static Component chapterText(Identifier chapter, int part) {
         String key = textKey(chapter, part);
         if (key.equals(TUG_PAGE)) {
-            return Component.translatable(key, HangarTerminal.money(HangarTuning.DEFAULT.tugPrice()));
+            return Component.translatable(TUG_PAGE, Money.format(HangarTuning.DEFAULT.tugPrice()));
         }
         if (key.equals(CLIMB_PAGE)) {
             return Component.translatable(
@@ -1208,8 +1208,7 @@ public final class HandbookScreen extends Screen {
     }
 
     // test-seam: where the index card of a chapter's picked step draws the icon of {@code item}, which the client test
-    // clicks to
-    // see the click open the item's recipes; null when the card has no such item
+    // clicks to see the click open the item's recipes; null when the card has no such item
     public @Nullable Rect indexCardItemBox(int chapterNumber, Item item) {
         HandbookPage.Chapter chapter = Objects.requireNonNull(
                 chapters.get(chapterNumber), () -> "chapter " + chapterNumber + " has no chapter page");

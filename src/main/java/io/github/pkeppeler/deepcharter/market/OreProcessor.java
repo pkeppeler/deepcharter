@@ -392,12 +392,13 @@ public final class OreProcessor {
         Component sold;
         if (skipped > 0) {
             sold = finds > 0
-                    ? Component.translatable("deepcharter.market.sold_finds_skipped", count, finds, total, skipped)
-                    : Component.translatable("deepcharter.market.sold_skipped", count, total, skipped);
+                    ? Component.translatable(
+                            "deepcharter.market.sold_finds_skipped", count, finds, Money.format(total), skipped)
+                    : Component.translatable("deepcharter.market.sold_skipped", count, Money.format(total), skipped);
         } else {
             sold = finds > 0
-                    ? Component.translatable("deepcharter.market.sold_finds", count, finds, total)
-                    : Component.translatable("deepcharter.market.sold", count, total);
+                    ? Component.translatable("deepcharter.market.sold_finds", count, finds, Money.format(total))
+                    : Component.translatable("deepcharter.market.sold", count, Money.format(total));
         }
         // action-bar: deepcharter.market.sold deepcharter.market.sold_finds deepcharter.market.sold_skipped
         // action-bar: deepcharter.market.sold_finds_skipped

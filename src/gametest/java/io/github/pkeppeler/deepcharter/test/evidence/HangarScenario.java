@@ -11,8 +11,8 @@ import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.HangarParts;
-import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -364,7 +364,7 @@ public class HangarScenario extends EvidenceScenario {
         String name =
                 OreRegistry.stack(catalyst.ore()).getHoverName().getString().toUpperCase(Locale.ROOT);
         long before = singleplayer.getServer().computeOnServer(HangarScenario::balance);
-        context.clickScreenButton("BUY " + name + " $" + HangarTerminal.money(catalyst.price()));
+        context.clickScreenButton("BUY " + name + " $" + Money.format(catalyst.price()));
         await(context, singleplayer, server -> balance(server) == before - catalyst.price());
         context.setScreen(() -> null);
         // The first ore in the pack brings the "Ore is heavy" line to chat, over where the restore's confirmation

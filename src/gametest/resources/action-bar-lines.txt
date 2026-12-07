@@ -264,13 +264,13 @@ deepcharter.market.refusal.no_order_ore  @item.deepcharter.einsteinium
 deepcharter.market.refusal.no_ore_in_cargo  @item.deepcharter.einsteinium
 deepcharter.market.refusal.no_room_for_ore  @item.deepcharter.einsteinium
 deepcharter.market.fused  64 | 999 | 999
-deepcharter.market.order_completed  @deepcharter.market.work_order.founders_hands | 5000
+deepcharter.market.order_completed  @deepcharter.market.work_order.founders_hands | 5,000
 deepcharter.market.order_delivered  64 | @item.deepcharter.einsteinium | 64
 deepcharter.market.pressed  64 | 999
-deepcharter.market.sold  9999 | 999999
-deepcharter.market.sold_finds  9999 | 99 | 999999
-deepcharter.market.sold_finds_skipped  9999 | 99 | 999999 | 3
-deepcharter.market.sold_skipped  9999 | 999999 | 3
+deepcharter.market.sold  9999 | 999,999
+deepcharter.market.sold_finds  9999 | 99 | 999,999
+deepcharter.market.sold_finds_skipped  9999 | 99 | 999,999 | 3
+deepcharter.market.sold_skipped  9999 | 999,999 | 3
 deepcharter.market.withdrawn  64 | @item.deepcharter.einsteinium
 # Survey slips (#1653)
 deepcharter.scanner.survey_slip.full  16

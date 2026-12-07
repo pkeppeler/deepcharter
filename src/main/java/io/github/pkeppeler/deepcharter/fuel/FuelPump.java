@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostAccess;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -137,7 +138,8 @@ public final class FuelPump {
                 Charters.findOrThrow(server, charter.get()).orElseThrow().account() / price;
         int minimum = partial ? 1 : litres;
         if (affordable < minimum) {
-            return Optional.of(Component.translatable("message.deepcharter.fuel.cannot_pay", price * minimum));
+            return Optional.of(
+                    Component.translatable("message.deepcharter.fuel.cannot_pay", Money.format(price * minimum)));
         }
         int sold = partial ? (int) Math.min(roomLitres, affordable) : litres;
         Optional<CharterRefusal> refusal = Charters.spend(server, charter.get(), sold * price);
