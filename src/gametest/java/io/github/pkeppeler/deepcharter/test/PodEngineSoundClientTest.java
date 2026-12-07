@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.sound.SoundTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.PacketJitter;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
@@ -19,9 +20,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.SoundManager;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,28 +83,37 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
         }
     }
 
-    /** Every pod loop the client starts, once each, in the order they start. */
-    private static final class Heard implements SoundEventListener {
+    /** What the test saw of every pod engine loop the client starts, once each, in the order they start. */
+    private static final class Traces {
+        private final HeardSounds heard;
         private final IdentityHashMap<SoundInstance, Trace> traces = new IdentityHashMap<>();
         private final List<Trace> order = new ArrayList<>();
 
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            if (sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
-                    && sound.getIdentifier().getPath().startsWith("pod.engine")
-                    && !traces.containsKey(sound)) {
-                LocalPlayer player = Minecraft.getInstance().player;
-                boolean own = sound.isRelative()
-                        || (player != null
-                                && player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) < OWN_RADIUS_SQUARED);
-                Trace trace = new Trace(sound, own);
-                traces.put(sound, trace);
-                order.add(trace);
+        private Traces(HeardSounds heard) {
+            this.heard = heard;
+        }
+
+        /** Starts a trace for each loop started since the last call, the pilot's own when it is near the pilot now. */
+        Traces follow(Minecraft client) {
+            LocalPlayer player = client.player;
+            for (SoundInstance sound : heard.started()) {
+                if (!traces.containsKey(sound)) {
+                    boolean own = sound.isRelative()
+                            || (player != null
+                                    && player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ())
+                                            < OWN_RADIUS_SQUARED);
+                    Trace trace = new Trace(sound, own);
+                    traces.put(sound, trace);
+                    order.add(trace);
+                }
             }
+            return this;
         }
 
         /** Reads every loop's state at client tick {@code tick}. */
-        void sample(SoundManager sounds, int tick) {
+        void sample(Minecraft client, int tick) {
+            follow(client);
+            SoundManager sounds = client.getSoundManager();
             for (Trace trace : order) {
                 if (sounds.isActive(trace.sound)) {
                     if (trace.firstTick < 0) {
@@ -127,9 +135,11 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
-        try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
+        try (HeardSounds engines = HeardSounds.listen(
+                        context,
+                        sound -> sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
+                                && sound.getIdentifier().getPath().startsWith("pod.engine"));
+                TwoPlayerServer two = TwoPlayerServer.start(context)) {
             PodMovementClientTest.moveToOpenGround(context, two);
             int mockPodId = PodMovementClientTest.mountBoth(two);
             ClientWait.until(
@@ -139,17 +149,15 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
                             && ClientLight.clientLevel(client).getEntity(mockPodId) instanceof PodEntity);
             PacketJitter.start();
             try {
-                drive(context, heard, mockPodId);
+                drive(context, new Traces(engines), mockPodId);
             } finally {
                 PacketJitter.stop();
                 context.getInput().releaseKey(options -> options.keyUp);
             }
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
     }
 
-    private static void drive(ClientGameTestContext context, Heard heard, int mockPodId) {
+    private static void drive(ClientGameTestContext context, Traces traces, int mockPodId) {
         int[] tick = {0};
         Vec3[] last = {null};
         List<String> moves = new ArrayList<>();
@@ -157,7 +165,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
             context.waitTick();
             tick[0]++;
             context.runOnClient(client -> {
-                heard.sample(client.getSoundManager(), tick[0]);
+                traces.sample(client, tick[0]);
                 Vec3 at = TestEntities.vehicle(ClientSession.player(client)).position();
                 if (last[0] != null && at.distanceTo(last[0]) > PODS_STILL) {
                     moves.add(tick[0] + ": " + at.distanceTo(last[0]));
@@ -168,7 +176,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the cab's idle engine loop playing",
-                client -> heard.cab().stream()
+                client -> traces.follow(client).cab().stream()
                         .anyMatch(trace -> trace.path().equals(ENGINE_IDLE)
                                 && client.getSoundManager().isActive(trace.sound)));
         // Let the idle loop rise to full, so the drive starts from an engine heard at its steadiest.
@@ -180,7 +188,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
             sample.run();
         }
         // The loops the drive settled on, read while the key is still down.
-        List<Trace> driving = heard.cab().stream()
+        List<Trace> driving = traces.cab().stream()
                 .filter(trace -> trace.lastTick == tick[0] && trace.volumes.getLast() > SILENT)
                 .toList();
         context.getInput().releaseKey(options -> options.keyUp);
@@ -188,7 +196,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
             sample.run();
         }
 
-        List<Trace> cab = heard.cab();
+        List<Trace> cab = traces.cab();
         LOGGER.info(
                 "PodEngineSoundClientTest: cab loops: {}",
                 cab.stream().map(Trace::describe).toList());
@@ -235,7 +243,7 @@ public class PodEngineSoundClientTest implements FabricClientGameTest {
                 "After the coast only the idle loop should still play, a faded loop is stopped and removed: "
                         + playing.stream().map(Trace::describe).toList());
         // The other pod's loops are placed at that pod, not heard from the cab.
-        List<Trace> others = heard.order.stream().filter(trace -> !trace.own).toList();
+        List<Trace> others = traces.order.stream().filter(trace -> !trace.own).toList();
         Vec3 mockPod = context.computeOnClient(
                 c -> TestEntities.require(ClientLight.clientLevel(c), mockPodId).position());
         require(!others.isEmpty(), "The pilot's client started no loop for the other pod");

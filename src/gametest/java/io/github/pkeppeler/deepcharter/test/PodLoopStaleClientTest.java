@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -13,19 +12,16 @@ import io.github.pkeppeler.deepcharter.test.mixin.ClientLevelEntityStorageAccess
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -41,30 +37,11 @@ public class PodLoopStaleClientTest implements FabricClientGameTest {
     /** Client ticks the loops have to follow the swap: a loop's fade and the start grace, with margin. */
     private static final int SWAP_TICKS = 40;
 
-    /** Every pod loop the client starts while the test listens. */
-    private static final class Heard implements SoundEventListener {
-        private final List<SoundInstance> loops = new ArrayList<>();
-
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            if (sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
-                    && sound.getIdentifier().getPath().startsWith("pod.")
-                    && loops.stream().noneMatch(loop -> loop == sound)) {
-                loops.add(sound);
-            }
-        }
-
-        List<SoundInstance> playing(Minecraft client) {
-            return loops.stream().filter(client.getSoundManager()::isActive).toList();
-        }
-    }
-
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+        try (HeardSounds heard = HeardSounds.listen(context, HeardSounds::podLoop);
+                TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             Vec3 over = singleplayer
@@ -122,8 +99,6 @@ public class PodLoopStaleClientTest implements FabricClientGameTest {
             require(
                     after.stream().anyMatch(loop -> !before.contains(loop)),
                     "no loop started for the pod the level now holds under the id; playing " + after);
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
     }
 }

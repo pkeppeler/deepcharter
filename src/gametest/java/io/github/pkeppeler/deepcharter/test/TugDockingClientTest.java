@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.layer.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
@@ -11,17 +10,14 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.client.sounds.SoundEventListener;
-import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -46,34 +42,11 @@ public class TugDockingClientTest implements FabricClientGameTest {
     private static final List<String> DOCKED =
             List.of("deepcharter.hangar.tug_docked", "deepcharter.hangar.tug_docked_empty");
 
-    /** Every pod loop the client starts while the test listens. */
-    private static final class Heard implements SoundEventListener {
-        private final List<SoundInstance> loops = new ArrayList<>();
-
-        @Override
-        public void onPlaySound(SoundInstance sound, WeighedSoundEvents events, float range) {
-            String path = sound.getIdentifier().getPath();
-            if (sound.getIdentifier().getNamespace().equals(DeepCharter.MOD_ID)
-                    && (path.startsWith("pod.engine") || path.equals("pod.rotor"))
-                    && loops.stream().noneMatch(loop -> loop == sound)) {
-                loops.add(sound);
-            }
-        }
-
-        List<String> playing(Minecraft client) {
-            return loops.stream()
-                    .filter(client.getSoundManager()::isActive)
-                    .map(loop -> loop.getIdentifier().getPath() + " at volume " + loop.getVolume())
-                    .toList();
-        }
-    }
-
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
-        Heard heard = new Heard();
-        context.runOnClient(client -> client.getSoundManager().addListener(heard));
-        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+        try (HeardSounds heard = HeardSounds.listen(context, HeardSounds::podLoop);
+                TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             Vec3 bay = singleplayer.getServer().computeOnServer(TugDockingClientTest::bayFloor);
@@ -125,15 +98,15 @@ public class TugDockingClientTest implements FabricClientGameTest {
             require(dockedAt > 0, "the tug did not dock within " + DOCK_SECONDS + " s of sinking into the bay");
             String docked = context.computeOnClient(TugDockingClientTest::actionBarKey);
             context.waitTicks(STOP_TICKS); // tick-wait: a stopped loop's channel is freed over the next sound ticks
-            List<String> left = context.computeOnClient(heard::playing);
+            List<String> left = context.computeOnClient(client -> heard.playing(client).stream()
+                    .map(loop -> loop.getIdentifier().getPath() + " at volume " + loop.getVolume())
+                    .toList());
             require(left.isEmpty(), "loops of the docked tug still play after it left the world: " + left);
             require(
                     overBayAt > 0 && overBayAt < dockedAt,
                     "the pilot was not told the tug was over the bay before it docked: the line came at tick "
                             + overBayAt + ", the dock at " + dockedAt);
             require(DOCKED.contains(docked), "the action bar should say the tug docked, it says " + docked);
-        } finally {
-            context.runOnClient(client -> client.getSoundManager().removeListener(heard));
         }
     }
 
