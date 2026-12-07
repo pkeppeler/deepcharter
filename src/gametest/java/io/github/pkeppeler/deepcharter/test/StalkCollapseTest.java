@@ -63,7 +63,7 @@ public class StalkCollapseTest {
      * the waiting mock players of the next row's tests). The sky builds stand above every neighbour instead.
      */
     private static final String STRUCTURE = "deepcharter-test:stalk_collapse";
-    /** How far the case's own frame is shifted into {@link #STRUCTURE} on x and z, so its negative {@link #AREA_MIN} is inside it. */
+    /** How far each case's frame is shifted into {@link #STRUCTURE} on x and z, so {@link #AREA_MIN} is inside it. */
     private static final int SHIFT = 2;
 
     /** The row of the test area that holds its stone floor (a row of the test structure, not a world height). */

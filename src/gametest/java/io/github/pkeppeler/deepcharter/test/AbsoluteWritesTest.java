@@ -32,8 +32,8 @@ import org.jspecify.annotations.Nullable;
  * through its info; a block set straight on the level outside the structure and left is named, and put back it is not;
  * {@link AbsoluteWrites#restoreOnFinish} puts it back itself. Each exclusion (the test's own structure, a column it
  * claims, a level the tests do not share, a terminal's look) has a case it keeps quiet and one just past it that is
- * still named. A block set in a running neighbour's structure fails the writer, put back or not (#1733). Every case puts
- * the world back as it found it, so the test itself passes.
+ * still named. A block set in a running neighbour's structure fails the writer, put back or not (#1733). Every case
+ * puts the world back as it found it, so the test itself passes.
  */
 public class AbsoluteWritesTest {
     /** The columns this class claims in {@code TestSiteTable}: one claimed, and the one east of it, unclaimed. */
