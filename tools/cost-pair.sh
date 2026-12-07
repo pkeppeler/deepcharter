@@ -28,6 +28,11 @@
 #
 # Exit status: cost_pair.py's (0 within, 1 a band over, 2 not judged), 2 for a usage error, 3 for a machine that stayed
 # loaded, and a run's own status when it wrote no readings or a branch run failed.
+#
+# Status file (#2033): once <dir> is known, <dir>/status reads `running <pid> <UTC start time>`, and on exit the exit
+# status alone, written by the EXIT trap (128 + the signal for a HUP, INT or TERM). A reader of a detached run tells
+# three states apart: ended (a number), running (`running` and the PID alive), and died (`running` and the PID gone,
+# as after a SIGKILL or a lost container). An error before <dir> is known (a usage error, a refused --out) writes none.
 set -euo pipefail
 
 usage() {
@@ -78,14 +83,25 @@ if [[ -z $out ]]; then
 fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-for f in base.tsv branch.tsv; do
+for f in base.tsv branch.tsv status; do
   if [[ -e $out/$f ]]; then
     echo "cost-pair.sh: $out/$f exists: a pool holds one session's runs, so pick a new --out" >&2
     exit 2
   fi
 done
 tree=$out/base-tree
-trap 'git -C "$here" worktree remove --force "$tree" 2>/dev/null || true' EXIT
+# shellcheck disable=SC2329 # the EXIT trap runs it; shellcheck misses that past the final exit
+finish() {
+  local status=$?
+  git -C "$here" worktree remove --force "$tree" 2>/dev/null || true
+  echo "$status" >"$out/status"
+}
+trap finish EXIT
+# Bash runs the EXIT trap with $? 0 after a fatal signal, so each one exits with its own code first.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+echo "running $$ $(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$out/status"
 git worktree add --quiet --detach "$tree" "$sha"
 echo "[cost-pair] base: the merge base $sha of HEAD and $base_ref ($tip), in $tree; branch $here; $pairs pairs of $rounds rounds; pools in $out"
 

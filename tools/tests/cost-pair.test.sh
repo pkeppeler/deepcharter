@@ -3,7 +3,9 @@
 # file per tree, the build of both before the first run, the base worktree removed after, a LOADED pair cut and run
 # again (and a machine LOADED three times refused), a base run that fails but wrote its readings kept while a failing
 # branch run stops the session, a run with no readings stopping the session, a reused pool refused, odd counts refused,
-# the body line for a clean tree only, and the judge's exit status passed on. It runs in a temp git repo whose
+# the body line for a clean tree only, the judge's exit status passed on, and the status file (running with the
+# script's PID, then the exit code from the EXIT trap, a signal's code after TERM, and `running` left with a dead PID
+# after a KILL, which is how a reader tells a died run). It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
@@ -31,11 +33,16 @@ cp "$tools/cost-pair.sh" "$tools/py" "$repo/tools/"
 cp "$tools/../.python-version" "$repo/"
 # The stub run logs which tree ran (its marker file), its rounds, worlds and pool, and appends one reading line to the
 # pool unless STUB_NO_READINGS names that tree. STUB_FAIL_TREE makes that tree's run exit 1 after writing. STUB_LOADED
-# lists the run numbers (1 = the first run of the session) whose cost-run line says LOADED.
+# lists the run numbers (1 = the first run of the session) whose cost-run line says LOADED. STUB_STATUS_SEEN names a
+# file the first run writes its parent's PID and the status file to; STUB_SIGNAL sends that signal to the parent.
 cat >"$repo/tools/cost-run.sh" <<'S'
 #!/usr/bin/env bash
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 side=$(cat "$here/side")
+if [[ -n ${STUB_STATUS_SEEN:-} && ! -e $STUB_STATUS_SEEN ]]; then
+  echo "$PPID $(cat "$(dirname "$DEEPCHARTER_CAMPAIGN_COST_POOL")/status")" >"$STUB_STATUS_SEEN"
+fi
+[[ -n ${STUB_SIGNAL:-} ]] && kill "-$STUB_SIGNAL" "$PPID"
 echo "$side $2 ${*:3} $(basename "$DEEPCHARTER_CAMPAIGN_COST_POOL") wait=$DEEPCHARTER_COST_WAIT" >> "$STUB_LOG"
 n=$(grep -vc '^build' "$STUB_LOG")
 verdict=quiet
@@ -86,9 +93,20 @@ run() { # run <judge status> <args...>: sets status; output in $work/out
   STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --out "$work/pools" "$@" >"$work/out" 2>&1 || status=$?
 }
 runs() { grep -v '^build' "$work/log" | cut -d' ' -f1 | tr '\n' ' '; }
+ended() { cat "$work/pools/status"; }
 
-run 0 --rounds 4 --pairs 2 campaign_layer_1 campaign_layer_1_floor
+STUB_STATUS_SEEN=$work/seen run 0 --rounds 4 --pairs 2 campaign_layer_1 campaign_layer_1_floor
 same "within: exit 0" "$status" 0
+read -r parent word pid started <"$work/seen"
+same "while it runs, the status says running" "$word" running
+same "with the script's own PID" "$pid" "$parent"
+if [[ $started =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+  check "and its UTC start time" 0
+else
+  check "and its UTC start time (got '$started')" 1
+fi
+same "on exit the trap writes the code" "$(ended)" 0
+rm -f "$work/seen"
 has "the base is the merge base of HEAD and the ref, not the ref's tip" "base: the merge base $base_sha of HEAD and later"
 same "both trees build first, base first" "$(grep '^build' "$work/log" | cut -d' ' -f2 | tr '\n' ' ')" "base branch "
 same "the runs go A B B A" "$(runs)" "base branch branch base "
@@ -107,6 +125,7 @@ same "the default worlds are every window and floor and the reference" "$(sed -n
 
 run 1 --pairs 2
 same "a band over: exit 1" "$status" 1
+same "and the status says 1" "$(ended)" 1
 has "and the accepted-cost line to complete" "Cost pair (${branch_sha:0:12}): over, accepted: <why"
 run 2 --pairs 2
 same "not judged: exit 2" "$status" 2
@@ -119,6 +138,7 @@ same "and its readings are cut" "$(tr '\n' ' ' <"$work/pools/base.tsv")|$(tr '\n
 has "and says so" "pair 1 had a LOADED run"
 STUB_LOADED="1 3 5" run 0 --pairs 2
 same "three LOADED attempts stop the session" "$status" 3
+same "and the status says 3" "$(ended)" 3
 has "and say the machine is not quiet" "LOADED three times"
 
 STUB_FAIL_TREE=base run 0 --pairs 2
@@ -130,7 +150,21 @@ same "at the first branch run" "$(runs)" "base branch "
 
 STUB_NO_READINGS=branch run 0 --pairs 2
 same "a run with no readings stops with its status" "$status" 4
+same "and the status file says 4" "$(ended)" 4
 same "and still removes the worktree" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+
+STUB_SIGNAL=TERM run 0 --pairs 2
+same "a TERM stops the session with 143" "$status" 143
+same "and the status says 143" "$(ended)" 143
+same "and removes the worktree" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+
+STUB_STATUS_SEEN=$work/seen STUB_SIGNAL=KILL run 0 --pairs 2
+read -r parent _ <"$work/seen"
+same "a KILL leaves the status at running and its PID" "$(cut -d' ' -f1-2 <"$work/pools/status")" "running $parent"
+if kill -0 "$parent" 2>/dev/null; then check "and that PID is gone: the run died" 1; else check "and that PID is gone: the run died" 0; fi
+rm -f "$work/seen"
+git -C "$repo" worktree remove --force "$work/pools/base-tree" 2>/dev/null || true
+git -C "$repo" worktree prune
 
 echo dirty >"$repo/side"
 run 0 --pairs 2
@@ -141,6 +175,12 @@ status=0
 echo old >"$work/pools/base.tsv"
 STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
 same "a used pool is refused" "$status" 2
+rm "$work/pools/base.tsv"
+echo "running 1 earlier" >"$work/pools/status"
+status=0
+STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
+same "a used status file is refused" "$status" 2
+same "and is left as it was" "$(ended)" "running 1 earlier"
 
 for bad in "--pairs x" "--pairs 3" "--rounds 5"; do
   status=0
