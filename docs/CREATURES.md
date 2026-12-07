@@ -336,7 +336,8 @@ SPEC section 10's rule stays: hazards never delete player-built blocks. Creature
 - **Moloch's things take; they never break.** The Retained come to a dark outpost and drain its stored fuel. In act 3, Recovery units carry off stored ore. Lights keep the Retained away. A light tower keeps every one of Moloch's things out of 24 blocks for as long as it burns (#1614). Moloch's things never break a block or open a door, so any closed shell keeps them out, rated or not.
 - **The Sleeper's things break foreign blocks.** They come to an outpost's noise (pads, machines, a parked pod's engine) and break any **exposed** block not rated for that depth. Rated blocks they leave alone: the body accepts its own. The rated material that makes an outpost habitable (SPEC section 11) also makes it safe.
 - **Gnawers chew through anything to reach ore.** Nothing is rated in the uncharted, so a camp there lasts only while it is defended.
-- **Damping blocks** muffle noise: fungal felt from layer 3, damped crystal from layer 5. A pad walled in damping draws nothing, so the layout matters.
+- **Damping blocks** muffle noise: fungal felt from layer 3, damped crystal from layer 5. A source is heard where a creature could reach it, through the same gap ([ADR 0179](adr/0179-a-creature-hears-through-the-same-open-space-it-reaches-and-felt-is-a-seal-pods-pass.md)). Felt hangs like a curtain: pods and crew push through it, sound and creatures do not. A pad walled in damping draws nothing, so the layout matters.
+- **Drifters come to a heard outpost while you are there.** A machine, a parked engine or a pad heard through a gap draws them as a drill does, and one that bursts beside it eats the nearest two unrated blocks its gas reaches. A burst beside a lined bore does the same to unrated lining.
 
 ### The shell
 

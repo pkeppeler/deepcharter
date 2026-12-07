@@ -3050,6 +3050,33 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Open questions.** No sound marks a shell sealing or opening yet; slice B of #926 decides whether it needs one. Whether an open trapdoor in a floor should count as open (it does: a creature can climb through it). Whether a pocket under water should be a room (it is, under the same limits). Whether the risk line should name the gaps' places, not only their count.
 
+## Felt, heard noise and live breaking (#926 slice B, A)
+
+**Problem.** Slice A ([the shell's exposure rule](#the-shells-exposure-rule-1239-a)) made a closed shell keep creatures out, but nothing yet drew a creature to an outpost or broke a block while the crew was there, and the CREATURES promise of damping had no block. Rule: [ADR 0179](../adr/0179-a-creature-hears-through-the-same-open-space-it-reaches-and-felt-is-a-seal-pods-pass.md).
+
+**The rule.** A machine (a terminal or a furnace), a parked pod's engine or a pad is heard when the shell's rule reaches it: it faces outside air. In the Hollows, while a player is within 48 blocks, the loudest heard source draws Drifters as a drill does (24 blocks). An armed drifter that reaches it bursts, and the gas breaks the nearest two blocks it reaches that the depth does not rate. Fungal felt, pressed from glowcaps, has no collision for a pod or a person and is a full block to everything else, so a curtain of it closes a pocket for reach and sound without stopping the pod.
+
+**What the player sees.**
+- A drifter drawn to the hall: "A pale glow drifts to the hall's noise. Seal it or hang felt." in the action bar of the nearest player, with the hiss.
+- A burst crumbles what it eats, block by block, with the block's own break sound.
+- The pump's unattended risk line gains "N MACHINES HEARD OUTSIDE: HANG FELT"; SEALED AND QUIET now also means nothing is heard.
+- Felt's spec sheet: "Glowcap felt. Pods and crew push through; sound and creatures do not." The outpost kit's sheet now states the rule: "Outpost with pump and sell. Creatures break exposed unrated blocks."
+
+**The ladder.**
+1. **By hand: wall it up.** Close the hatch and every gap, or box a machine in rock. Free, but the pod's way in is the first gap.
+2. **Felt curtains (built).** Hang felt across the hatch: the pod drives through it, a drifter does not, and nothing inside is heard. A booth of felt round one machine quiets it alone. Felt is rated for nothing, so a burst that reaches it eats it: hang it inside a rated shell.
+3. **Damped crystal (layer 5, planned).** A rated damping block, so the curtain and the shell are one.
+
+**Trade-offs.** Felt costs glowcaps, which are also hand lights. A curtain hides what is past it: a pod pushing through cannot see the drifter on the far side. A machine in a booth is reached only by walking through felt.
+
+**Harder or easier.** Harder than main in layer 3 only, and only while a player is there: an open hall with a furnace draws Drifters, and each burst there eats two unrated blocks. Layers 1 and 2 are unchanged (nothing hunts by ear there). Away settling is unchanged until #1005.
+
+**Knobs.** `ShellTuning`: `machineLoudness` 1, `engineLoudness` 2, `padLoudness` 3, `burstBreaks` 2. `DrifterTuning.Noise.outpost` 24. The refresh runs at `SettlingTuning.sweepIntervalTicks` (100).
+
+**Deviations from the plan.** The plan's recipe was 2 glowcap and 1 salvage cloth for 2 felt. Salvage cloth comes only from crates, a supply that does not come back, and a hatch takes 25 felt, so the recipe is 4 glowcaps for 2: the Hollows grow it. The plan's line read "UNDAMPED MACHINES"; it says "MACHINES HEARD OUTSIDE: HANG FELT", cause and fix, as slice A's lines do, and counts engines and pads too.
+
+**Open questions.** Drifters steer straight, so one drawn to a machine behind rock presses on the rock; whether they should follow the open air in (path-finding through the outside pocket) is open. No sound marks a curtain being pushed through beyond wool's step. Whether pads should be louder still once they are built.
+
 ## The bolt driver and the cave-in (#987, A)
 
 **Problem.** CREATURES section 8 gives on-foot play a bolt driver, a mining roof-bolter that fires bolts and sets roof bolts "against cave-ins". No cave-in existed: SPEC section 11 lists them as a hazard (blocking a stretch of shaft rather than erasing it) and nothing in the game dropped a roof. So the driver's second half had nothing to answer. Both halves are built here: the hazard, small and readable, and the counter.

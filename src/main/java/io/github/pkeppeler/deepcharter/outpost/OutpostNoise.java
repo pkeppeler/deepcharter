@@ -18,12 +18,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -65,8 +63,8 @@ public final class OutpostNoise {
     /** A source a creature outside hears: where it is (a pod's block for an engine, the lower block of a tall machine). */
     public record Heard(BlockPos pos, Kind kind) {}
 
-    /** Each outpost's live noise, by level, rewritten every sweep. Server thread only. */
-    private static final Map<ResourceKey<Level>, List<Drifters.Noise>> LIVE = new HashMap<>();
+    /** Each outpost's live noise, while it has one, rewritten every sweep. Server thread only. */
+    private static final Map<Outpost, Drifters.Noise> LIVE = new HashMap<>();
 
     private OutpostNoise() {}
 
@@ -79,44 +77,53 @@ public final class OutpostNoise {
         ServerLifecycleEvents.SERVER_STOPPED.register(_ -> LIVE.clear());
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % SettlingTuning.DEFAULT.sweepIntervalTicks() == 0) {
-                refresh(server);
+                refreshAll(server);
             }
         });
-        Drifters.listen(level -> LIVE.getOrDefault(level.dimension(), List.of()));
+        Drifters.listen(level -> LIVE.entrySet().stream()
+                .filter(entry -> entry.getKey().dimension().equals(level.dimension()))
+                .map(Map.Entry::getValue)
+                .toList());
     }
 
-    /**
-     * Rewrites every outpost's live noise: the loudest source heard from it, as long as a player who is not a spectator
-     * is near and its zone is loaded. The noise carries {@link DrifterTuning.Noise#outpost} blocks and its cue goes to
-     * the nearest such player.
-     */
-    static void refresh(MinecraftServer server) {
+    /** Rewrites every outpost's live noise ({@link #refresh}); an outpost no longer in the world's data has none. */
+    private static void refreshAll(MinecraftServer server) {
         LIVE.clear();
         OutpostData outposts = OutpostData.get(server);
         if (!outposts.isReadable()) {
             return;
         }
-        SettlingTuning settling = SettlingTuning.DEFAULT;
         for (Outpost outpost : outposts.all()) {
             ServerLevel level = server.getLevel(outpost.dimension());
-            if (level == null) {
-                continue;
-            }
-            Optional<ServerPlayer> near = nearest(level, outpost, settling.nearBlocks());
-            BoundingBox zone = OutpostSettling.zone(outpost, settling);
-            if (near.isEmpty() || !OutpostSettling.isLoaded(level, zone)) {
-                continue;
-            }
-            List<Heard> heard = heard(level, outpost, OutpostSettling.shell(level, outpost, zone), ShellTuning.DEFAULT);
-            if (!heard.isEmpty()) {
-                LIVE.computeIfAbsent(level.dimension(), _ -> new ArrayList<>())
-                        .add(new Drifters.Noise(
-                                Vec3.atCenterOf(heard.getFirst().pos()),
-                                DrifterTuning.DEFAULT.noise().outpost(),
-                                near.get().getUUID(),
-                                Drifters.Kind.MACHINE));
+            if (level != null) {
+                refresh(level, outpost);
             }
         }
+    }
+
+    /**
+     * Rewrites {@code outpost}'s live noise: the loudest source heard from it, as long as a player who is not a
+     * spectator is near and its zone is loaded, otherwise none. The noise carries {@link DrifterTuning.Noise#outpost}
+     * blocks and its cue goes to the nearest such player.
+     */
+    public static void refresh(ServerLevel level, Outpost outpost) {
+        SettlingTuning settling = SettlingTuning.DEFAULT;
+        Optional<ServerPlayer> near = nearest(level, outpost, settling.nearBlocks());
+        BoundingBox zone = OutpostSettling.zone(outpost, settling);
+        List<Heard> heard = near.isEmpty() || !OutpostSettling.isLoaded(level, zone)
+                ? List.of()
+                : heard(level, outpost, OutpostSettling.shell(level, outpost, zone), ShellTuning.DEFAULT);
+        if (heard.isEmpty()) {
+            LIVE.remove(outpost);
+            return;
+        }
+        LIVE.put(
+                outpost,
+                new Drifters.Noise(
+                        Vec3.atCenterOf(heard.getFirst().pos()),
+                        DrifterTuning.DEFAULT.noise().outpost(),
+                        near.orElseThrow().getUUID(),
+                        Drifters.Kind.MACHINE));
     }
 
     /**

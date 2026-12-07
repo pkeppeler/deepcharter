@@ -1,0 +1,294 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.Drifter;
+import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.creature.Drifters;
+import io.github.pkeppeler.deepcharter.creature.SporeClouds;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.outpost.BurstBreaks;
+import io.github.pkeppeler.deepcharter.outpost.OutpostNoise;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
+import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
+import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
+import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
+import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
+import io.github.pkeppeler.deepcharter.test.support.SettlingRooms.Room;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
+import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Server GameTests for live breaking (#926, ADR 0179): an outpost's machine heard through its shell draws a Drifter
+ * while a player is near, and the drifter bursts beside it; a burst breaks at most {@link ShellTuning#burstBreaks} of
+ * the blocks its gas reaches that the depth does not hold, nearest first, never a rated block, the world's rock or a
+ * terminal, and a storage block spills into a heap. The halls are rooms of {@link SettlingRooms} in layer 3, in the
+ * hollows. The outpost is never in the world's data, so no sweep settles it: each test refreshes its live noise
+ * itself, every tick, as the sweep refreshes a recorded outpost's.
+ */
+public class DrifterOutpostTest {
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 600;
+    /**
+     * Ticks a heard machine has to draw the drifter: a sweep's refresh, then a look ({@link DrifterTuning.Noise#lookTicks}),
+     * with margin.
+     */
+    private static final int DRAW_TICKS = 60;
+    /** Ticks after a drifter is drawn that it has to arm and reach the furnace 3 blocks away, and burst. */
+    private static final int BURST_TICKS = 300;
+    /** Ticks a case that must see nothing happen is watched. */
+    private static final int QUIET_TICKS = 120;
+
+    private static final double RADIUS = DrifterTuning.DEFAULT.cloud().radius();
+
+    private static Block planks() {
+        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "stalk_planks"));
+    }
+
+    private enum Near {
+        PLAYER,
+        NOBODY
+    }
+
+    private enum Damped {
+        OPEN,
+        FELT_BOOTH
+    }
+
+    /**
+     * A furnace in an open hall, heard outside, draws a drifter in the hall while a player stands near: the drifter is
+     * drawn, hears a machine, and bursts beside it.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS + BURST_TICKS)
+    public void aHeardMachineDrawsADrifterThatBurstsBesideIt(GameTestHelper helper) {
+        drawCase(helper, 50, Near.PLAYER, Damped.OPEN);
+    }
+
+    /** The same furnace in a felt booth draws nothing: the drifter stays undrawn. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aDampedMachineDrawsNothing(GameTestHelper helper) {
+        drawCase(helper, 51, Near.PLAYER, Damped.FELT_BOOTH);
+    }
+
+    /** The open furnace with nobody near draws nothing: an empty outpost is settled while away, not hunted live. */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aMachineWithNobodyNearDrawsNothing(GameTestHelper helper) {
+        drawCase(helper, 52, Near.NOBODY, Damped.OPEN);
+    }
+
+    private static void drawCase(GameTestHelper helper, int slot, Near near, Damped damped) {
+        Room room = SettlingRooms.stage(helper, slot, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos furnace = room.floor().offset(-3, 1, 0);
+        // The player stands still in the hall's corner, so their steps make no noise of their own.
+        Optional<MockPlayer> person = Optional.empty();
+        if (near == Near.PLAYER) {
+            MockPlayer joined = MockPlayers.join(helper, "outpost-listener-" + slot);
+            joined.teleportTo(level, Vec3.atBottomCenterOf(room.floor().offset(3, 1, 3)), 0f, 0f);
+            person = Optional.of(joined);
+        }
+        Optional<MockPlayer> listener = person;
+        Drifter[] drifter = {null};
+        long[] startAt = {-1};
+        long[] drawnAt = {-1};
+        boolean[] heardMachine = {false};
+        TestTicks.each(helper, () -> {
+            if (drifter[0] == null) {
+                return;
+            }
+            OutpostNoise.refresh(level, room.outpost());
+            long since = helper.getTick() - startAt[0];
+            if (near == Near.NOBODY || damped == Damped.FELT_BOOTH) {
+                if (drifter[0].isDrawn()) {
+                    throw failure(helper, "the drifter was drawn (%s, %s)", near, damped);
+                }
+                if (since >= QUIET_TICKS) {
+                    end(helper, room, listener, drifter[0]);
+                }
+                return;
+            }
+            heardMachine[0] |= Drifters.heardBy(level, drifter[0].position(), 1.0)
+                    .filter(noise -> noise.kind() == Drifters.Kind.MACHINE)
+                    .isPresent();
+            if (drawnAt[0] < 0) {
+                if (drifter[0].isDrawn()) {
+                    drawnAt[0] = helper.getTick();
+                } else if (since > DRAW_TICKS) {
+                    throw failure(
+                            helper,
+                            "the drifter was not drawn by a furnace heard outside: heard %s, the level's noise %s,"
+                                    + " removed %s",
+                            OutpostNoise.heard(
+                                    level,
+                                    room.outpost(),
+                                    OutpostSettling.shell(level, room.outpost(), room.zone()),
+                                    ShellTuning.DEFAULT),
+                            Drifters.heardBy(level, drifter[0].position(), 1.0),
+                            drifter[0].isRemoved());
+                }
+                return;
+            }
+            if (drifter[0].isRemoved()) {
+                expect(helper, heardMachine[0], "the drifter that burst heard the machine, not something else");
+                expect(
+                        helper,
+                        // The tell counts from the first tick it hears the machine, the tick it is drawn.
+                        helper.getTick() - drawnAt[0] >= DrifterTuning.DEFAULT.armTicks() - 1,
+                        "the drifter burst %s ticks after it was drawn, before its tell",
+                        helper.getTick() - drawnAt[0]);
+                end(helper, room, listener, drifter[0]);
+            } else if (helper.getTick() - drawnAt[0] > BURST_TICKS) {
+                throw failure(
+                        helper,
+                        "the drawn drifter never burst beside the furnace: at %s, hearing %s, the furnace %s",
+                        drifter[0].position(),
+                        Drifters.heardBy(level, drifter[0].position(), 1.0),
+                        level.getBlockState(furnace));
+            }
+        });
+        whenLoaded(helper, room, () -> {
+            // The machine goes in once the room is loaded, so its block entity is there for a burst to spill.
+            level.setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
+            if (damped == Damped.FELT_BOOTH) {
+                for (Direction face : Direction.values()) {
+                    if (face != Direction.DOWN) {
+                        level.setBlock(furnace.relative(face), OutpostRegistry.FUNGAL_FELT.defaultBlockState(), 3);
+                    }
+                }
+            }
+            Drifter made = TestEntities.create(CreatureRegistry.DRIFTER, level);
+            // In the hall's air, 5 blocks east of the furnace, clear of the floor.
+            made.setPos(Vec3.atBottomCenterOf(room.floor().offset(2, 2, 0)));
+            level.addFreshEntity(made);
+            drifter[0] = made;
+            startAt[0] = helper.getTick();
+        });
+    }
+
+    /** Ends a draw case: with its player gone, a last refresh forgets the outpost's noise. */
+    private static void end(GameTestHelper helper, Room room, Optional<MockPlayer> person, Drifter drifter) {
+        drifter.discard();
+        person.ifPresent(MockPlayer::leave);
+        OutpostNoise.refresh(room.level(), room.outpost());
+        helper.succeed();
+    }
+
+    /**
+     * A burst in a hall of rock: of three stalk planks it reaches, it breaks the two nearest; a slag brick (rated for
+     * layer 3) nearer still stays, as do a fuel pump, the rock, a plank behind the slag and one past the gas's reach.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBurstBreaksTheTwoNearestUnratedBlocksItReaches(GameTestHelper helper) {
+        Room room = SettlingRooms.stageSealed(helper, 53, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos floor = room.floor();
+        Vec3 centre = Vec3.atCenterOf(floor.offset(0, 2, 0));
+        BlockPos slag = floor.offset(1, 1, 0);
+        BlockPos near = floor.offset(-1, 1, 0);
+        BlockPos middle = floor.offset(0, 1, 2);
+        BlockPos far = floor.offset(0, 1, -3);
+        BlockPos behindSlag = floor.offset(2, 1, 0);
+        BlockPos outOfReach = floor.offset(4, 1, 4);
+        BlockPos pump = floor.offset(0, 1, 1);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (BlockPos pos : List.of(near, middle, far, behindSlag, outOfReach)) {
+                level.setBlock(pos, planks().defaultBlockState(), 3);
+            }
+            level.setBlock(slag, SlagBrick.BLOCK.defaultBlockState(), 3);
+            // The plank east of the slag is walled in on its other faces, so the gas cannot reach it round the slag.
+            for (BlockPos wall :
+                    List.of(behindSlag.above(), behindSlag.north(), behindSlag.south(), behindSlag.east())) {
+                level.setBlock(wall, Blocks.STONE.defaultBlockState(), 3);
+            }
+            BlockState lower = TerminalTypes.FUEL_PUMP.block().defaultBlockState();
+            level.setBlock(pump, lower, 3);
+            level.setBlock(pump.above(), lower.setValue(TerminalBlock.HALF, DoubleBlockHalf.UPPER), 3);
+            List<BlockPos> broken = BurstBreaks.apply(level, centre, RADIUS, ShellTuning.DEFAULT.burstBreaks());
+            expect(
+                    helper,
+                    broken.equals(List.of(near, middle)),
+                    "the burst broke the two nearest planks %s and %s, not %s",
+                    near,
+                    middle,
+                    broken);
+            expect(
+                    helper,
+                    level.getBlockState(near).isAir()
+                            && level.getBlockState(middle).isAir(),
+                    "both are air");
+            expect(helper, level.getBlockState(far).is(planks()), "a third plank in reach waits for the next burst");
+            expect(helper, level.getBlockState(slag).is(SlagBrick.BLOCK), "the rated slag brick holds");
+            expect(helper, level.getBlockState(behindSlag).is(planks()), "the plank behind the slag is not reached");
+            expect(helper, level.getBlockState(outOfReach).is(planks()), "the plank past the gas's reach stands");
+            expect(helper, level.getBlockState(pump).is(TerminalTypes.FUEL_PUMP.block()), "the pump never breaks");
+            expect(helper, !level.getBlockState(floor).isAir(), "the floor's rock is wild and never breaks");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A burst reaching a barrel spills it into a heap that keeps what it held; the release of a cloud alone does it,
+     * as a drifter's burst beside a lined bore does: the stalk-plank lining it reaches goes too.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBurstSpillsStorageIntoAHeapAndEatsUnratedLining(GameTestHelper helper) {
+        Room room = SettlingRooms.stageSealed(helper, 54, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos floor = room.floor();
+        BlockPos barrel = floor.offset(0, 1, 1);
+        BlockPos lining = floor.offset(0, 4, -1);
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(barrel, Blocks.BARREL.defaultBlockState(), 3);
+            SettlingRooms.containerAt(level, barrel)
+                    .setItem(0, Items.COAL.getDefaultInstance().copyWithCount(12));
+            level.setBlock(lining, planks().defaultBlockState(), 3);
+            SporeClouds.release(level, Vec3.atCenterOf(floor.offset(0, 2, 0)));
+            expect(
+                    helper,
+                    level.getBlockState(barrel).is(WreckRegistry.HEAP),
+                    "the barrel became a heap: %s",
+                    level.getBlockState(barrel));
+            Container heap = SettlingRooms.containerAt(level, barrel);
+            int coal = 0;
+            boolean barrelKept = false;
+            for (int i = 0; i < heap.getContainerSize(); i++) {
+                coal += heap.getItem(i).is(Items.COAL) ? heap.getItem(i).getCount() : 0;
+                barrelKept |= heap.getItem(i).is(Items.BARREL);
+            }
+            expect(helper, coal == 12 && barrelKept, "the heap keeps 12 coal and the barrel: %s coal", coal);
+            expect(helper, level.getBlockState(lining).isAir(), "the unrated lining the gas reaches is eaten");
+            helper.succeed();
+        });
+    }
+
+    /** Runs {@code then} once the room's chunk ticks entities and its zone is loaded. */
+    private static void whenLoaded(GameTestHelper helper, Room room, Runnable then) {
+        OutpostNoiseTest.whenLoaded(helper, room).thenExecute(then);
+    }
+}

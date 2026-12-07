@@ -116,7 +116,12 @@ public final class SettlingRooms {
      * which is what a test of what visits do needs.
      */
     public static Room stage(GameTestHelper helper, int slot, CharterId charter) {
-        Room room = stageSealed(helper, slot, charter);
+        return stage(helper, slot, charter, 1);
+    }
+
+    /** As {@link #stage}, in layer {@code layer}: layer 3's hall is in the hollows, where Drifters hunt by ear. */
+    public static Room stage(GameTestHelper helper, int slot, CharterId charter, int layer) {
+        Room room = stageSealed(helper, slot, charter, layer);
         openToOutside(room);
         return room;
     }
@@ -128,10 +133,15 @@ public final class SettlingRooms {
      * there.
      */
     public static Room stageSealed(GameTestHelper helper, int slot, CharterId charter) {
-        ServerLevel level = TestLayers.level(helper, 1);
+        return stageSealed(helper, slot, charter, 1);
+    }
+
+    /** As {@link #stageSealed}, in layer {@code layer}, for an outpost of that layer. */
+    public static Room stageSealed(GameTestHelper helper, int slot, CharterId charter, int layer) {
+        ServerLevel level = TestLayers.level(helper, layer);
         int x = FIRST_X + slot * SPACING;
         BlockPos floor =
-                new BlockPos(x, TestLayers.band(level, 1).minY() + LayerTuning.DEFAULT.crustThickness() - 1, Z);
+                new BlockPos(x, TestLayers.band(level, layer).minY() + LayerTuning.DEFAULT.crustThickness() - 1, Z);
         RoomCarver.carve(
                 level,
                 x - ROCK_RADIUS,
@@ -147,7 +157,7 @@ public final class SettlingRooms {
         RoomCarver.carve(level, from, to, Blocks.AIR.defaultBlockState());
         BlockPos barrel = floor.offset(3, 1, 3);
         level.setBlock(barrel, Blocks.BARREL.defaultBlockState(), 3);
-        return new Room(level, new Outpost(charter, 1, level.dimension(), floor), barrel);
+        return new Room(level, new Outpost(charter, layer, level.dimension(), floor), barrel);
     }
 
     /**
@@ -175,8 +185,13 @@ public final class SettlingRooms {
      * seals its shell before it cuts. Call from the test method, as {@link #stageSealed} is.
      */
     public static void openToOutside(Room room) {
-        BlockPos from = room.floor().offset(0, HALL_HEIGHT + 1, 0);
+        BlockPos from = shaftFoot(room);
         RoomCarver.carve(room.level(), from, from.above(SHAFT_HEIGHT - 1), Blocks.AIR.defaultBlockState());
+    }
+
+    /** The cell of the room's ceiling that {@link #openToOutside} cuts its shaft up from: plug it to close the hall. */
+    public static BlockPos shaftFoot(Room room) {
+        return room.floor().offset(0, HALL_HEIGHT + 1, 0);
     }
 
     /**

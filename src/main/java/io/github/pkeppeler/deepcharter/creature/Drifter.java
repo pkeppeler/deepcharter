@@ -161,7 +161,7 @@ public class Drifter extends Mob {
             return false;
         }
         // action-bar: creature.deepcharter.drifter_pod creature.deepcharter.drifter_foot
-        // creature.deepcharter.drifter_outpost
+        // action-bar: creature.deepcharter.drifter_outpost
         person.sendOverlayMessage(Component.translatable(
                 switch (noise.kind()) {
                     case DRILL -> "creature.deepcharter.drifter_pod";
