@@ -29,6 +29,7 @@
   "message.deepcharter.outpost.unreadable": "The outposts were saved by another version of the mod",
   "notice.deepcharter.outpost.holds": "SHELL HOLDS: SUIT REFILLS HERE",
   "notice.deepcharter.outpost.leaks": "SHELL LEAKS: %s (%s blocks): SUIT RUNS AT %s%%",
+  "notice.deepcharter.outpost.burst_ate": "The spore gas ate what this depth does not hold. Build rated.",
   "notice.deepcharter.outpost.unattended.and": "%s; %s",
   "notice.deepcharter.outpost.unattended.dark": "HALL DARK: LIGHT IT",
   "notice.deepcharter.outpost.unattended.exposed": "%s BLOCKS A VISIT CAN REACH",

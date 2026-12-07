@@ -3,11 +3,13 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise.Heard;
 import io.github.pkeppeler.deepcharter.outpost.OutpostNoise.Kind;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices;
+import io.github.pkeppeler.deepcharter.outpost.OutpostRiskNotices.Unattended;
 import io.github.pkeppeler.deepcharter.outpost.OutpostSettling;
 import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -19,9 +21,11 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms;
 import io.github.pkeppeler.deepcharter.test.support.SettlingRooms.Room;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -197,6 +201,65 @@ public class OutpostNoiseTest {
                             "a pad is never a candidate to break");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Felt across the hall's one opening quiets it but is itself on outside air, rated for nothing: the pump counts
+     * the felt as the one block a visit can reach, no gap and nothing heard (the furnace inside is muffled).
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void feltAcrossTheOpeningIsQuietButExposed(GameTestHelper helper) {
+        Room room = SettlingRooms.stage(helper, 45, SettlingRooms.nobody(), 3);
+        whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    room.level().setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+                    room.level().setBlock(room.floor().offset(-3, 1, -3), Blocks.FURNACE.defaultBlockState(), 3);
+                    room.level().setBlock(SettlingRooms.shaftFoot(room), felt(), 3);
+                    Optional<Unattended> line = OutpostRiskNotices.unattended(room.level(), room.outpost());
+                    expect(
+                            helper,
+                            line.equals(Optional.of(new Unattended(1, 0, true, 0))),
+                            "felt across the opening is the one exposed block, with no gap and nothing heard: %s",
+                            line);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Felt hung inside a closed, rated shell: a slag hall, its opening plugged with slag and a felt curtain under the
+     * plug round a furnace, lit by glowstone. Nothing is exposed, nothing heard and the hall is lit: SEALED AND QUIET.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void feltInsideARatedShellIsSealedAndQuiet(GameTestHelper helper) {
+        Room room = SettlingRooms.stageSealed(helper, 46, SettlingRooms.nobody(), 3);
+        SettlingRooms.lineShell(room, SlagBrick.BLOCK.defaultBlockState());
+        SettlingRooms.openToOutside(room);
+        FarChunks.Deadline[] litBy = {null};
+        TestTicks.each(helper, () -> {
+            if (litBy[0] == null) {
+                return;
+            }
+            Optional<Unattended> line = OutpostRiskNotices.unattended(room.level(), room.outpost());
+            boolean sealed = line.equals(Optional.of(new Unattended(0, 0, false, 0)));
+            litBy[0].await(helper, room.level(), sealed, () -> "the hall is not sealed and quiet: " + line);
+            if (sealed) {
+                helper.succeed();
+            }
+        });
+        whenLoaded(helper, room).thenExecute(() -> {
+            BlockPos foot = SettlingRooms.shaftFoot(room);
+            room.level().setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            room.level().setBlock(foot, SlagBrick.BLOCK.defaultBlockState(), 3);
+            room.level().setBlock(foot.below(), felt(), 3);
+            BlockPos furnace = room.floor().offset(-3, 1, -3);
+            room.level().setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
+            booth(room, furnace);
+            for (BlockPos lamp : List.of(
+                    foot.offset(-2, 0, -2), foot.offset(2, 0, -2), foot.offset(-2, 0, 2), foot.offset(2, 0, 2))) {
+                room.level().setBlock(lamp, Blocks.GLOWSTONE.defaultBlockState(), 3);
+            }
+            litBy[0] = FarChunks.deadline();
+        });
     }
 
     /** In layer 1, outside the hollows, nothing hunts by ear: an open hall's furnace is not heard. */

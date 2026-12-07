@@ -3054,13 +3054,13 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Problem.** Slice A ([the shell's exposure rule](#the-shells-exposure-rule-1239-a)) made a closed shell keep creatures out, but nothing yet drew a creature to an outpost or broke a block while the crew was there, and the CREATURES promise of damping had no block. Rule: [ADR 0179](../adr/0179-a-creature-hears-through-the-same-open-space-it-reaches-and-felt-is-a-seal-pods-pass.md).
 
-**The rule.** A machine (a terminal or a furnace), a parked pod's engine or a pad is heard when the shell's rule reaches it: it faces outside air. In the Hollows, while a player is within 48 blocks, the loudest heard source draws Drifters as a drill does (24 blocks). An armed drifter that reaches it bursts, and the gas breaks the nearest two blocks it reaches that the depth does not rate. Fungal felt, pressed from glowcaps, has no collision for a pod or a person and is a full block to everything else, so a curtain of it closes a pocket for reach and sound without stopping the pod.
+**The rule.** A machine (a terminal or a furnace), a parked pod's engine or a pad is heard when the shell's rule reaches it: it faces outside air. In the Hollows, while a player is within 48 blocks, the loudest heard source draws Drifters as a drill does (24 blocks). An armed drifter that reaches it bursts, and the gas breaks the nearest two blocks it reaches that the depth does not rate, from a closed set of what players build with (`deepcharter:burst_breaks`), never a worldgen or structure block. Fungal felt, pressed from glowcaps, has no collision for a pod or a person and is a full block to everything else, so a curtain of it closes a pocket for reach and sound without stopping the pod.
 
 **What the player sees.**
-- A drifter drawn to the hall: "A pale glow drifts to the hall's noise. Seal it or hang felt." in the action bar of the nearest player, with the hiss.
-- A burst crumbles what it eats, block by block, with the block's own break sound.
+- A drifter drawn to the hall: "A pale glow drifts to the hall's machines. Seal it or hang felt." in the action bar of the nearest player, with the hiss.
+- A burst crumbles what it eats, block by block, with the block's own break sound, and the players within 16 blocks read "The spore gas ate what this depth does not hold. Build rated." (once every 30 seconds at most).
 - The pump's unattended risk line gains "N MACHINES HEARD OUTSIDE: HANG FELT"; SEALED AND QUIET now also means nothing is heard.
-- Felt's spec sheet: "Glowcap felt. Pods and crew push through; sound and creatures do not." The outpost kit's sheet now states the rule: "Outpost with pump and sell. Creatures break exposed unrated blocks."
+- Felt's spec sheet: "Muffles sound; pods pass. Creatures eat it: hang it in a rated shell." Felt across an open hatch quiets the hall but is itself exposed; felt inside a closed, rated shell reads SEALED AND QUIET. The outpost kit's sheet now states the rule: "Outpost with pump and sell. Creatures break exposed unrated blocks."
 
 **The ladder.**
 1. **By hand: wall it up.** Close the hatch and every gap, or box a machine in rock. Free, but the pod's way in is the first gap.

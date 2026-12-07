@@ -1,0 +1,13 @@
+{
+  "values": [
+    "deepcharter:stalk_planks",
+    "deepcharter:fungal_felt",
+    "#minecraft:wool",
+    "minecraft:glass",
+    "minecraft:furnace",
+    "minecraft:blast_furnace",
+    "minecraft:smoker",
+    "minecraft:chest",
+    "minecraft:crafting_table"
+  ]
+}

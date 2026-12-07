@@ -295,3 +295,4 @@ deepcharter.find_set.returns_taken  4
 deepcharter.find_set.sensor_given
 deepcharter.find_set.vault.sealed
 deepcharter.find_set.vault.empty
+notice.deepcharter.outpost.burst_ate

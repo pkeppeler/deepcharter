@@ -107,11 +107,16 @@ public final class OutpostNoise {
     }
 
     /**
-     * Rewrites {@code outpost}'s live noise: the loudest source heard from it, as long as a player who is not a
-     * spectator is near and its zone is loaded, otherwise none. The noise carries {@link DrifterTuning.Noise#outpost}
-     * blocks and its cue goes to the nearest such player.
+     * Rewrites {@code outpost}'s live noise: the loudest source heard from it, as long as its middle is in the
+     * hollows, a player who is not a spectator is near and its zone is loaded, otherwise none. The noise carries
+     * {@link DrifterTuning.Noise#outpost} blocks and its cue goes to the nearest such player.
      */
     public static void refresh(ServerLevel level, Outpost outpost) {
+        // Nothing outside the hollows hunts by ear, so a hall there is never surveyed for noise.
+        if (!level.getBiome(outpost.centre()).is(Drifters.FUNGAL_HOLLOWS)) {
+            LIVE.remove(outpost);
+            return;
+        }
         SettlingTuning settling = SettlingTuning.DEFAULT;
         Optional<ServerPlayer> near = nearest(level, outpost, settling.nearBlocks());
         BoundingBox zone = OutpostSettling.zone(outpost, settling);

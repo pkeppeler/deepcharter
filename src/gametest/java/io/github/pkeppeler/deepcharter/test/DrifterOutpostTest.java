@@ -252,7 +252,7 @@ public class DrifterOutpostTest {
     }
 
     /**
-     * A burst reaching a barrel spills it into a heap that keeps what it held; the release of a cloud alone does it,
+     * A burst reaching a chest spills it into a heap that keeps what it held; the release of a cloud alone does it,
      * as a drifter's burst beside a lined bore does: the stalk-plank lining it reaches goes too.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
@@ -264,7 +264,7 @@ public class DrifterOutpostTest {
         BlockPos lining = floor.offset(0, 4, -1);
         whenLoaded(helper, room, () -> {
             level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
-            level.setBlock(barrel, Blocks.BARREL.defaultBlockState(), 3);
+            level.setBlock(barrel, Blocks.CHEST.defaultBlockState(), 3);
             SettlingRooms.containerAt(level, barrel)
                     .setItem(0, Items.COAL.getDefaultInstance().copyWithCount(12));
             level.setBlock(lining, planks().defaultBlockState(), 3);
@@ -272,19 +272,70 @@ public class DrifterOutpostTest {
             expect(
                     helper,
                     level.getBlockState(barrel).is(WreckRegistry.HEAP),
-                    "the barrel became a heap: %s",
+                    "the chest became a heap: %s",
                     level.getBlockState(barrel));
             Container heap = SettlingRooms.containerAt(level, barrel);
             int coal = 0;
             boolean barrelKept = false;
             for (int i = 0; i < heap.getContainerSize(); i++) {
                 coal += heap.getItem(i).is(Items.COAL) ? heap.getItem(i).getCount() : 0;
-                barrelKept |= heap.getItem(i).is(Items.BARREL);
+                barrelKept |= heap.getItem(i).is(Items.CHEST);
             }
-            expect(helper, coal == 12 && barrelKept, "the heap keeps 12 coal and the barrel: %s coal", coal);
+            expect(helper, coal == 12 && barrelKept, "the heap keeps 12 coal and the chest: %s coal", coal);
             expect(helper, level.getBlockState(lining).isAir(), "the unrated lining the gas reaches is eaten");
             helper.succeed();
         });
+    }
+
+    /**
+     * A burst eats only what players build with ({@code deepcharter:burst_breaks}): beside a plinth, a vault, a spire,
+     * regolith, a wreck plate, a cave crate and the oak planks and barrel the layers' structures are built of, it breaks
+     * none of them.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aBurstNeverEatsTheWorldsOwnBlocks(GameTestHelper helper) {
+        Room room = SettlingRooms.stageSealed(helper, 55, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos floor = room.floor();
+        List<BlockPos> spots = List.of(
+                floor.offset(-1, 1, 0),
+                floor.offset(1, 1, 0),
+                floor.offset(0, 1, -1),
+                floor.offset(0, 1, 1),
+                floor.offset(-1, 1, -1),
+                floor.offset(1, 1, 1),
+                floor.offset(-1, 1, 1),
+                floor.offset(1, 1, -1));
+        List<String> blocks = List.of(
+                "deepcharter:plinth",
+                "deepcharter:first_colony_vault",
+                "deepcharter:spire",
+                "deepcharter:regolith",
+                "deepcharter:wreck_plate",
+                "deepcharter:cave_crate",
+                "minecraft:oak_planks",
+                "minecraft:barrel");
+        whenLoaded(helper, room, () -> {
+            level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+            for (int i = 0; i < spots.size(); i++) {
+                level.setBlock(spots.get(i), block(blocks.get(i)).defaultBlockState(), 3);
+            }
+            List<BlockPos> broken = BurstBreaks.apply(
+                    level, Vec3.atCenterOf(floor.offset(0, 2, 0)), RADIUS, ShellTuning.DEFAULT.burstBreaks());
+            expect(helper, broken.isEmpty(), "the burst broke the world's own blocks at %s", broken);
+            for (int i = 0; i < spots.size(); i++) {
+                expect(
+                        helper,
+                        level.getBlockState(spots.get(i)).is(block(blocks.get(i))),
+                        "%s survives a burst beside it",
+                        blocks.get(i));
+            }
+            helper.succeed();
+        });
+    }
+
+    private static Block block(String id) {
+        return BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
     }
 
     /** Runs {@code then} once the room's chunk ticks entities and its zone is loaded. */
