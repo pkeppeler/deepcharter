@@ -109,8 +109,7 @@ public class BeamsClientTest implements FabricClientGameTest {
                 }
 
                 // The cast the renderer makes (BeamAim, one walk of the client's blocks), here level down the room from
-                // the lamp, so
-                // the floor does not cut it.
+                // the lamp, so the floor does not cut it.
                 double length = BeamAim.cast(
                         ClientLight.clientLevel(client),
                         lit.getX(),

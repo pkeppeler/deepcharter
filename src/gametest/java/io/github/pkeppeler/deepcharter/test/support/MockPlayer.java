@@ -424,9 +424,8 @@ public final class MockPlayer {
             confirmDimensionChange();
         }
         // A player's tick reads its block (isInWall), which loads an unloaded chunk on the server thread and starves
-        // every test beside
-        // it (#1020). The mock holds a ticket on its chunk, which loads it on the worker threads, and does not tick
-        // until it has loaded.
+        // every test beside it (#1020). The mock holds a ticket on its chunk, which loads it on the worker threads, and
+        // does not tick until it has loaded.
         if (!standsInLoadedChunk()) {
             // The level's own entity tick never reaches a mock here: it ticks only entities of entity-ticking chunks,
             // which are loaded.

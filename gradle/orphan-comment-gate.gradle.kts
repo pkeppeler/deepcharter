@@ -11,6 +11,12 @@
 // mid-sentence (`e.g.`, `i.e.`) is not caught. Scope: the files Spotless formats (src/**/*.java, gradle/OomProbe.java, tools/TestOnlyGate.java),
 // because Spotless is what wraps them.
 //
+// A hand or script rewrap leaves two or three words alone instead (#1872). Such a short line is a hit under the same rule for the line
+// above, when it also sits mid-sentence: it ends without sentence-ending punctuation and the line below is a `//` line of text at the same
+// indent. Not a hit beyond the one-word rules: a short line that ends a sentence, or that closes its comment (no `//` text line below); a
+// list item; a marker comment (first word a hyphenated `name:` such as `enum-default:`, or a TODO-style word); a URL; a code fragment
+// (`=`, `;`, `{`, `}`, `->` or a call such as `f(x)`); four words or more.
+//
 // tools/tests/orphan_comment_gate_check.py runs the scan over fixture trees (checkGametestFixtures in gametest.gradle.kts).
 object OrphanCommentGate {
 	private val COMMENT = Regex("""^(\s*)//\s+(\S.*?)\s*$""")
@@ -19,35 +25,50 @@ object OrphanCommentGate {
 	private val MARKER_WORD = Regex("""^(TODO|FIXME|XXX|HACK|NOTE)$""")
 	private val HAS_TEXT = Regex("""[\p{L}\p{N}]""")
 	private val SENTENCE_END = Regex("""[.!?:;]$""")
+	private val MARKER = Regex("""^([a-z]+(-[a-z]+)+|TODO|FIXME|XXX|HACK|NOTE):?$""")
+	private val CODE = Regex("""[=;{}]|->|\w\(""")
+	private const val SHORT_WORDS = 3
 	// Spotless wraps at 120, so a real orphan follows a nearly full line; shorter lines hold deliberate one-word comments.
 	private const val WRAP_COLUMNS = 100
 
-	/** 1-based lines of each orphan word in {@code text}, with the word. */
+	/** 1-based lines of each orphan line in {@code text}, with its words. */
 	fun violations(text: String): List<Pair<Int, String>> {
 		val lines = text.lines()
 		val found = mutableListOf<Pair<Int, String>>()
 		for (i in 1 until lines.size) {
 			val orphan = COMMENT.matchEntire(lines[i]) ?: continue
-			val word = orphan.groupValues[2]
-			if (!WORD.matches(word) || LIST_ITEM.matches(word) || MARKER_WORD.matches(word) || word.endsWith(":")) continue
+			val text = orphan.groupValues[2]
+			val words = text.split(Regex("""\s+"""))
+			if (words.size > SHORT_WORDS || !WORD.matches(words[0]) || LIST_ITEM.matches(words[0])) continue
+			if (words.size == 1) {
+				if (MARKER_WORD.matches(text) || text.endsWith(":")) continue
+			} else if (MARKER.matches(words[0]) || SENTENCE_END.containsMatchIn(text) || "://" in text || CODE.containsMatchIn(text) ||
+				!continuesBelow(lines, i, orphan.groupValues[1])) continue
 			val above = COMMENT.matchEntire(lines[i - 1]) ?: continue
 			if (above.groupValues[1] != orphan.groupValues[1] || SENTENCE_END.containsMatchIn(above.groupValues[2]) ||
 				lines[i - 1].trimEnd().length < WRAP_COLUMNS || !HAS_TEXT.containsMatchIn(above.groupValues[2])) continue
-			found.add(i + 1 to word)
+			found.add(i + 1 to text)
 		}
 		return found
 	}
+
+	/** Whether the line after {@code i} is a `//` line of text at {@code indent}: the sentence runs on past the short line. */
+	private fun continuesBelow(lines: List<String>, i: Int, indent: String): Boolean {
+		val below = lines.getOrNull(i + 1)?.let { COMMENT.matchEntire(it) } ?: return false
+		return below.groupValues[1] == indent && HAS_TEXT.containsMatchIn(below.groupValues[2])
+	}
 }
 
-val orphanCommentAdvice = "Palantir wrapped a // comment and left its last word alone on a line. Reflow the comment to 120 columns: join the " +
-	"word to the line above and re-wrap there if the line runs over."
+val orphanCommentAdvice = "A wrap left the end of a // comment line alone on a short line of its own. Reflow the comment to 120 columns: " +
+	"join the words to the line above and re-wrap there if the line runs over."
 
 /** The problems (file:line message) in the .java files under {@code root}, relative to {@code base}. */
 val orphanCommentProblems: (Iterable<File>, File) -> List<String> = { files, base ->
 	val problems = mutableListOf<String>()
 	files.filter { it.isFile && it.name.endsWith(".java") }.sorted().forEach { source ->
-		OrphanCommentGate.violations(source.readText()).forEach { (n, word) ->
-			problems.add("${source.relativeTo(base)}:$n one-word comment line '$word' continues the comment above")
+		OrphanCommentGate.violations(source.readText()).forEach { (n, words) ->
+			val kind = if (' ' in words) "short" else "one-word"
+			problems.add("${source.relativeTo(base)}:$n $kind comment line '$words' continues the comment above")
 		}
 	}
 	problems
@@ -58,7 +79,7 @@ extra["orphanCommentAdvice"] = orphanCommentAdvice
 
 tasks.register("checkOrphanCommentGate") {
 	group = "verification"
-	description = "Fails on a // comment line of one word that continues the // line above it (a Spotless wrap left it)."
+	description = "Fails on a // comment line of one to three words that continues the // line above it (a wrap left it)."
 	val root = projectDir
 	val sources = fileTree(root) { include("src/**/*.java", "gradle/OomProbe.java", "tools/TestOnlyGate.java") }
 	val problemsIn = orphanCommentProblems
@@ -67,7 +88,7 @@ tasks.register("checkOrphanCommentGate") {
 	doLast {
 		val problems = problemsIn(sources.files, root)
 		if (problems.isNotEmpty()) {
-			throw GradleException("One-word orphan comment lines. $advice\n  " + problems.joinToString("\n  "))
+			throw GradleException("Orphan comment lines. $advice\n  " + problems.joinToString("\n  "))
 		}
 	}
 }

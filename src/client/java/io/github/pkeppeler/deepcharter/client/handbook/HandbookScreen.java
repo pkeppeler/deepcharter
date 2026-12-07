@@ -1199,8 +1199,7 @@ public final class HandbookScreen extends Screen {
     }
 
     // test-seam: where the index card of a chapter's picked step draws the icon of {@code item}, which the client test
-    // clicks to
-    // see the click open the item's recipes; null when the card has no such item
+    // clicks to see the click open the item's recipes; null when the card has no such item
     public @Nullable Rect indexCardItemBox(int chapterNumber, Item item) {
         HandbookPage.Chapter chapter = Objects.requireNonNull(
                 chapters.get(chapterNumber), () -> "chapter " + chapterNumber + " has no chapter page");

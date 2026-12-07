@@ -1083,7 +1083,7 @@ tasks.register("checkGametestFixtures") {
 					val root = File(c["root"] as String)
 					val problems = orphanCommentProblems(root.walkTopDown().toList(), root)
 					if (problems.isNotEmpty()) {
-						throw GradleException("One-word orphan comment lines. $orphanCommentAdvice\n  " + problems.joinToString("\n  "))
+						throw GradleException("Orphan comment lines. $orphanCommentAdvice\n  " + problems.joinToString("\n  "))
 					}
 					report[name] = linkedMapOf("ok" to true, "message" to "", "server" to emptyList<String>(), "client" to emptyList<String>())
 					continue

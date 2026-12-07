@@ -486,9 +486,7 @@ public class PodsScenario extends EvidenceScenario {
                         client -> ClientLight.clientLevel(client).getEntity(pod.getId()) instanceof PodEntity shown
                                 && shown.getControllingPassenger() != null);
                 // An invisible player still draws what it holds, and the handbook it must carry would float over the
-                // pod. Empty
-                // the hands of the
-                // client's copy only: the server's pilot keeps its handbook.
+                // pod. Empty the hands of the client's copy only: the server's pilot keeps its handbook.
                 ctx.runOnClient(client -> {
                     if (ClientLight.clientLevel(client)
                                     .getEntity(stage.pilot().player().getId())
@@ -607,10 +605,8 @@ public class PodsScenario extends EvidenceScenario {
                 settle();
                 shot(subject, "first-person");
                 // Drive east at the ledge and chew into it, seen from above and to the pod's left, riding along with
-                // it: the
-                // cone's tip
-                // leads the pod by two blocks and goes into the rock first, and its turn shows against the cut.
-                // The offsets below frame a Mole; a bigger chassis scales them by its width.
+                // it: the cone's tip leads the pod by two blocks and goes into the rock first, and its turn shows
+                // against the cut. The offsets below frame a Mole; a bigger chassis scales them by its width.
                 double scale = subject.chassis().width() / Chassis.MOLE.width();
                 Vec3 chewOffset = new Vec3(0.6 * scale, 3.6 * scale, -3.4 * scale);
                 Vec3 cutter = new Vec3(1.6 * scale, 0.1, 0);
@@ -630,9 +626,8 @@ public class PodsScenario extends EvidenceScenario {
                         shot(subject, "chewing-the-ledge");
                     }
                 }
-                // Back to the open pad, then bore the floor: the cutter swings under the belly and the pod sinks
-                // into its
-                // lamp-lit shaft.
+                // Back to the open pad, then bore the floor: the cutter swings under the belly and the pod sinks into
+                // its lamp-lit shaft.
                 releasePilot();
                 Vec3 floor = start.add(0, 0, -6);
                 placeDriven(floor);

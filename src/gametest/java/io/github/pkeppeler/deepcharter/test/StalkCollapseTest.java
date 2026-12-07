@@ -984,8 +984,7 @@ public class StalkCollapseTest {
         }
         BlockPos edge = new BlockPos((chunkX << 4) + 15, here.getY(), chunkZ << 4);
         // A removal is announced to the block as the world does it, but without changing the world: vanilla's own light
-        // and neighbour
-        // updates across the edge load the chunk beside it, and are not the collapse's.
+        // and neighbour updates across the edge load the chunk beside it, and are not the collapse's.
         for (Block block : List.of(ours("great_stalk"), ours("great_stalk_cap"))) {
             chunk.setBlockState(edge, Blocks.AIR.defaultBlockState(), 0);
             block.defaultBlockState().affectNeighborsAfterRemoval(level, edge, false);

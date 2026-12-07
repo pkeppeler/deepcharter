@@ -108,9 +108,8 @@ public class OvergrowthScenario extends EvidenceScenario {
             });
             BlockPos site = scene.site();
             // The scene is built while the client is elsewhere, and the player arrives once the server has lit it: a
-            // client that is
-            // sent a room while the light engine still works on it keeps the stale light (issue 427) and the stills
-            // come out dark.
+            // client that is sent a room while the light engine still works on it keeps the stale light (issue 427) and
+            // the stills come out dark.
             ClientWait.until(
                     context,
                     "the server's light engine to be idle",
