@@ -134,17 +134,20 @@ public final class SeatedHotbar {
      */
     private static void keepClearHeldName(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
         heldName(client, guiWidth, guiHeight)
-                .filter(name -> TransmissionHud.panel(client, guiWidth, guiHeight)
-                        .filter(name::overlaps)
-                        .isEmpty())
+                .filter(name -> !overPanel(client, guiWidth, guiHeight, name))
                 .ifPresent(into::add);
     }
 
     /** Whether the seated pilot's held item's name is where a transmission's panel is, so it is not drawn. */
     private static boolean underTransmission(Minecraft client, int guiWidth, int guiHeight) {
         return heldName(client, guiWidth, guiHeight)
-                .flatMap(name ->
-                        TransmissionHud.panel(client, guiWidth, guiHeight).filter(name::overlaps))
+                .filter(name -> overPanel(client, guiWidth, guiHeight, name))
+                .isPresent();
+    }
+
+    private static boolean overPanel(Minecraft client, int guiWidth, int guiHeight, HudKeepClear.Rect name) {
+        return TransmissionHud.panel(client, guiWidth, guiHeight)
+                .filter(name::overlaps)
                 .isPresent();
     }
 
