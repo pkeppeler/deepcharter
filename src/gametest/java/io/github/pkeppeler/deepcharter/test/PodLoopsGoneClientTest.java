@@ -39,10 +39,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Client GameTest for #1941, on a dedicated server: no pod loop plays on after its pod docks, is discarded or is
  * unloaded, and after docking no pod loop is heard where the player stands. A far pod's loop counts as heard when its
- * file is stereo, since OpenAL fades only mono sources with distance (#1946). The docking leg judges the tug's cab loops
- * it saw playing before the tug docked, and needs the far pod's loop still playing when it judges what is heard where
- * the player stands, so that check has a loop to judge. The discard and unload legs each judge the loops they saw
- * playing at their pod before it left.
+ * file is stereo, since OpenAL fades only mono sources with distance (#1946). The docking leg judges the tug's cab
+ * loops it saw playing before the tug docked, and needs the far pod's loop still playing when it judges what is heard
+ * where the player stands, so that check has a loop to judge. The discard and unload legs each judge the loops they
+ * saw playing at their pod before it left.
  */
 public class PodLoopsGoneClientTest implements FabricClientGameTest {
     /** Blocks over the bay's floor the tug starts at: out of the bay, so the hangar marks it launched. */
