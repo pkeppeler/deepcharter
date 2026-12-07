@@ -403,9 +403,9 @@ public class ObtainableItemsTest {
     private static final Map<String, String> DEEP_COSTS = Map.of();
 
     /**
-     * The steps that take a player into a layer, which the handbook's trigger code fires ({@code HandbookTriggers}): a
-     * step after one asks at that layer. The chapters' data says nothing of depth, so this is listed by hand, and a step
-     * id here that no chapter holds fails the audit.
+     * The steps that take a player into a layer, which the handbook's trigger code fires ({@code HandbookTriggers}):
+     * a step after one asks at that layer. The chapters' data says nothing of depth, so this is listed by hand, and a
+     * step id here that no chapter holds fails the audit.
      */
     private static final Map<Identifier, Integer> ENTERS_LAYER = Map.of(
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/fuel_is_life/drill_down"),
@@ -414,10 +414,10 @@ public class ObtainableItemsTest {
             2);
 
     /**
-     * Every cost is paid from what the world yields at or above the band that asks for it: the colony's terminal repairs,
-     * the hangar's Mole and a pod's fuel at the colony, a handbook step at the deepest layer a step before it took the
-     * player into, and a restore's catalyst at the layer its chassis is first met in, layer 1 at the shallowest, since
-     * a restore follows a wreck and a pod wrecks in the dig.
+     * Every cost is paid from what the world yields at or above the band that asks for it: the colony's terminal
+     * repairs, the hangar's Mole and a pod's fuel at the colony, a handbook step at the deepest layer a step before it
+     * took the player into, and a restore's catalyst at the layer its chassis is first met in, layer 1 at the
+     * shallowest, since a restore follows a wreck and a pod wrecks in the dig.
      */
     private static void auditLayers(
             GameTestHelper helper, MinecraftServer server, Map<Item, Found> found, int colony, int prospectorLayer) {
@@ -447,8 +447,7 @@ public class ObtainableItemsTest {
         unknownSteps.removeAll(steps);
         expect(helper, unknownSteps.isEmpty(), "ENTERS_LAYER names steps no chapter holds: %s", unknownSteps);
         // Where each chassis is first met: the hangar console issues a Mole in the colony, and a Prospector lies
-        // wrecked
-        // at its site.
+        // wrecked at its site.
         Map<String, Integer> met = Map.of(Chassis.MOLE.id(), colony, Chassis.PROSPECTOR.id(), prospectorLayer);
         HangarTuning.DEFAULT
                 .restoreCosts()
@@ -469,8 +468,8 @@ public class ObtainableItemsTest {
     }
 
     /**
-     * Each cost whose shallowest source lies deeper than the band that asks for it, naming the item, the asking band and
-     * the source; and each entry of {@code allowed} that excuses no such cost.
+     * Each cost whose shallowest source lies deeper than the band that asks for it, naming the item, the asking band
+     * and the source; and each entry of {@code allowed} that excuses no such cost.
      */
     private static List<String> layerFindings(List<Cost> costs, Map<Item, Found> found, Map<String, String> allowed) {
         List<String> findings = new ArrayList<>();
