@@ -337,8 +337,8 @@ public class DrifterOutpostTest {
     }
 
     /**
-     * #2056: a player told what a burst ate, who leaves and comes back, is told again by the next burst, though it
-     * comes well inside the line's rate limit: leaving drops them from it.
+     * #2056: a player told what a burst ate, who leaves and comes back, is told again by the next burst: leaving drops
+     * them from the line's rate limit.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
     public void aPlayerWhoRejoinsIsToldAfresh(GameTestHelper helper) {
@@ -350,13 +350,16 @@ public class DrifterOutpostTest {
         Vec3 stand = Vec3.atBottomCenterOf(floor.offset(2, 1, 2));
         UUID id = UUID.randomUUID();
         MockPlayer[] player = {null};
+        Runnable arriveAndBurst = () -> {
+            player[0] = MockPlayers.join(helper, "burst-listener", id);
+            player[0].teleportTo(level, stand, 0f, 0f);
+            level.setBlock(plank, planks().defaultBlockState(), 3);
+            SporeClouds.release(level, centre);
+        };
         OutpostNoiseTest.whenLoaded(helper, room)
                 .thenExecute(() -> {
                     level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
-                    player[0] = MockPlayers.join(helper, "burst-listener", id);
-                    player[0].teleportTo(level, stand, 0f, 0f);
-                    level.setBlock(plank, planks().defaultBlockState(), 3);
-                    SporeClouds.release(level, centre);
+                    arriveAndBurst.run();
                 })
                 // The mock reads what it was sent on its own tick.
                 .thenWaitUntil(() -> expect(
@@ -366,10 +369,7 @@ public class DrifterOutpostTest {
                         player[0].actionBarMessages()))
                 .thenExecute(() -> {
                     player[0].leave();
-                    player[0] = MockPlayers.join(helper, "burst-listener", id);
-                    player[0].teleportTo(level, stand, 0f, 0f);
-                    level.setBlock(plank, planks().defaultBlockState(), 3);
-                    SporeClouds.release(level, centre);
+                    arriveAndBurst.run();
                 })
                 .thenWaitUntil(() -> expect(
                         helper,
