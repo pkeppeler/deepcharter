@@ -12,10 +12,12 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param relayColor the header of a relayed one
  * @param unknownColor the header of one from an unknown sender
  * @param maxWidth the widest the panel gets
+ * @param minWidth the narrowest the panel gets, in GUI pixels, to fit beside a part of the HUD it moves clear of
  * @param screenMargin space kept free at each side of the screen
  * @param centerY the panel's vertical centre, as a fraction of the screen height
  * @param headerGap space between the header and the text
  * @param holdTicks ticks the finished transmission stays up before the next one starts
+ * @param clearGap space kept between the panel and the parts of the HUD it moves clear of, in GUI pixels
  */
 public record TransmissionLook(
         int panelFillColor,
@@ -24,10 +26,12 @@ public record TransmissionLook(
         int relayColor,
         int unknownColor,
         int maxWidth,
+        int minWidth,
         int screenMargin,
         double centerY,
         int headerGap,
-        int holdTicks) {
+        int holdTicks,
+        int clearGap) {
     public static TransmissionLook current() {
         return UiTheme.current().transmission();
     }
@@ -43,9 +47,11 @@ public record TransmissionLook(
                 d.color("relayColor"),
                 d.color("unknownColor"),
                 d.integer("maxWidth", 1),
+                d.integer("minWidth", 1),
                 d.integer("screenMargin", 0),
                 d.decimal("centerY", 0, 1),
                 d.integer("headerGap", 0),
-                d.integer("holdTicks", 1, MAX_HOLD_TICKS));
+                d.integer("holdTicks", 1, MAX_HOLD_TICKS),
+                d.integer("clearGap", 0));
     }
 }

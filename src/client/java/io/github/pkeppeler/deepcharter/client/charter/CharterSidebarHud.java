@@ -61,6 +61,7 @@ public final class CharterSidebarHud {
             }
         });
         HudKeepClear.register(SOURCE);
+        HudKeepClear.yields(SOURCE);
     }
 
     public static boolean hidden() {
