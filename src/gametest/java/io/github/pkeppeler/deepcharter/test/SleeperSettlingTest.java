@@ -96,46 +96,35 @@ public class SleeperSettlingTest {
                 .thenSucceed();
     }
 
+    /** A hall of stalk planks open to the outside, its barrel gone: blocks a creature reaches and may break. */
+    private static Room openPlankHall(GameTestHelper helper, int slot) {
+        Room room = SettlingRooms.stageSealed(helper, slot, SettlingRooms.nobody(), 3);
+        SettlingRooms.lineShell(room, stalkPlanks().defaultBlockState());
+        SettlingRooms.openToOutside(room);
+        return room;
+    }
+
     /**
      * A stalk-plank hall open to the outside, with a furnace on its floor: heard at a machine's loudness, so a day of
      * certain visits breaks planks and says the hall was heard. Only blocks a creature reaches go: a plank buried in
-     * the rock behind the wall, and the rock itself, stay. With the furnace in a felt booth nothing is heard, and the
-     * same day breaks nothing.
+     * the rock behind the wall, and the rock itself, stay.
      */
     @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
-    public void anOpenHeardHallLosesItsExposedPlanksAndAQuietOneLosesNone(GameTestHelper helper) {
-        Room heard = SettlingRooms.stageSealed(helper, 71, SettlingRooms.nobody(), 3);
-        Room quiet = SettlingRooms.stageSealed(helper, 72, SettlingRooms.nobody(), 3);
-        for (Room room : new Room[] {heard, quiet}) {
-            SettlingRooms.lineShell(room, stalkPlanks().defaultBlockState());
-            SettlingRooms.openToOutside(room);
-        }
-        OutpostNoiseTest.whenLoaded(helper, heard)
-                .thenWaitUntil(() -> SettlingRooms.requireLoaded(helper, quiet))
+    public void anOpenHeardHallLosesItsExposedPlanksAndSaysItWasHeard(GameTestHelper helper) {
+        Room room = openPlankHall(helper, 71);
+        OutpostNoiseTest.whenLoaded(helper, room)
                 .thenExecute(() -> {
-                    BoundingBox lining = SettlingRooms.shellBox(heard);
+                    BoundingBox lining = SettlingRooms.shellBox(room);
                     BlockPos buried = new BlockPos(
                             lining.minX() - 2,
-                            heard.floor().getY() + 2,
-                            heard.floor().getZ());
-                    for (Room room : new Room[] {heard, quiet}) {
-                        room.level().setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
-                    }
-                    heard.level().setBlock(buried, stalkPlanks().defaultBlockState(), 3);
-                    BlockPos furnace = heard.floor().offset(-3, 1, -3);
-                    heard.level().setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
-                    BlockPos quietFurnace = quiet.floor().offset(-3, 1, -3);
-                    quiet.level().setBlock(quietFurnace, Blocks.FURNACE.defaultBlockState(), 3);
-                    for (Direction face : Direction.values()) {
-                        if (quiet.level()
-                                .getBlockState(quietFurnace.relative(face))
-                                .isAir()) {
-                            quiet.level().setBlock(quietFurnace.relative(face), felt(), 3);
-                        }
-                    }
-                    Map<BlockPos, BlockState> rockBefore = snapshot(heard, rock(heard));
+                            room.floor().getY() + 2,
+                            room.floor().getZ());
+                    room.level().setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+                    room.level().setBlock(buried, stalkPlanks().defaultBlockState(), 3);
+                    room.level().setBlock(room.floor().offset(-3, 1, -3), Blocks.FURNACE.defaultBlockState(), 3);
+                    Map<BlockPos, BlockState> rockBefore = snapshot(room, rock(room));
 
-                    Ledger after = settleDays(heard, 1);
+                    Ledger after = settleDays(room, 1);
                     expect(helper, after.unread().visits() == WINDOWS_A_DAY, "a visit every window: %s", after);
                     expect(
                             helper,
@@ -162,25 +151,41 @@ public class SleeperSettlingTest {
                             after.unread().broken());
                     expect(
                             helper,
-                            heard.level().getBlockState(buried).is(stalkPlanks()),
+                            room.level().getBlockState(buried).is(stalkPlanks()),
                             "a plank behind rock is not reached");
                     expect(
                             helper,
-                            snapshot(heard, rock(heard)).equals(rockBefore),
+                            snapshot(room, rock(room)).equals(rockBefore),
                             "the rock round the hall is the world's and stays");
+                })
+                .thenSucceed();
+    }
 
-                    Ledger quietAfter = settleDays(quiet, 1);
+    /**
+     * The same open hall with its furnace in a felt booth: it has planks to lose, but nothing is heard, so a day of
+     * the Sleeper's certain rate brings nobody.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void anOpenHallWithNothingHeardDrawsNobody(GameTestHelper helper) {
+        Room room = openPlankHall(helper, 72);
+        OutpostNoiseTest.whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    room.level().setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+                    BlockPos furnace = room.floor().offset(-3, 1, -3);
+                    room.level().setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
+                    for (Direction face : Direction.values()) {
+                        if (room.level().getBlockState(furnace.relative(face)).isAir()) {
+                            room.level().setBlock(furnace.relative(face), felt(), 3);
+                        }
+                    }
+                    Ledger after = settleDays(room, 1);
                     expect(
                             helper,
-                            quietAfter.survey().map(Survey::noise).equals(Optional.of(0))
-                                    && quietAfter
-                                                    .survey()
-                                                    .map(Survey::breakable)
-                                                    .orElse(0)
-                                            > 0,
-                            "the quiet hall has blocks to lose and nothing heard: %s",
-                            quietAfter.survey());
-                    expect(helper, quietAfter.unread().isEmpty(), "a quiet hall draws nobody: %s", quietAfter);
+                            after.survey().map(Survey::noise).equals(Optional.of(0))
+                                    && after.survey().map(Survey::breakable).orElse(0) > 0,
+                            "the hall has blocks to lose and nothing heard: %s",
+                            after.survey());
+                    expect(helper, after.unread().isEmpty(), "a quiet hall draws nobody: %s", after.unread());
                 })
                 .thenSucceed();
     }
