@@ -837,24 +837,24 @@ public class CharterCoreTest {
         run(server, crew, "apply \"" + name + "\"");
         expectLine(
                 helper,
-                name + ": 1 person, 1 application, account 0, deepest point",
+                name + ": 1 person, 1 application, account $0, deepest point",
                 run(server, director, LevelBasedPermissionSet.GAMEMASTER, "info"),
                 true);
         expectLine(
                 helper,
-                name + ": 1 person, account 0",
+                name + ": 1 person, account $0",
                 run(server, director, LevelBasedPermissionSet.GAMEMASTER, "list"),
                 false);
 
         run(server, director, "approve CountCrew");
         expectLine(
                 helper,
-                name + ": 2 people, 0 applications, account 0, deepest point",
+                name + ": 2 people, 0 applications, account $0, deepest point",
                 run(server, director, LevelBasedPermissionSet.GAMEMASTER, "info"),
                 true);
         expectLine(
                 helper,
-                name + ": 2 people, account 0",
+                name + ": 2 people, account $0",
                 run(server, director, LevelBasedPermissionSet.GAMEMASTER, "list"),
                 false);
         helper.succeed();
