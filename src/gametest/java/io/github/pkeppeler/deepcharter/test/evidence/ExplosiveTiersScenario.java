@@ -155,8 +155,7 @@ public class ExplosiveTiersScenario extends EvidenceScenario {
                 frame(context);
             }
             // Cut the rock in front of each site's middle away (the +z side, so the row reads west to east from the
-            // camera): the holes
-            // show as sections.
+            // camera): the holes show as sections.
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 for (PodEntity pod : pods) {

@@ -682,9 +682,8 @@ public class FuelPumpTest {
             if (!ReserveTank.isInstalled(copy) || PodStats.of(copy).tankLitres() != before) {
                 throw failure(helper, "the reserve tank did not survive a reload");
             }
-            // Version 1 is the first format of this attachment, so there is no earlier format to load. A new
-            // version must
-            // add that test here, next to the unknown-version test below.
+            // Version 1 is the first format of this attachment, so there is no earlier format to load. A new version
+            // must add that test here, next to the unknown-version test below.
             helper.succeed();
         } finally {
             loaded.discard();
