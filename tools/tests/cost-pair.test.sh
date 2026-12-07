@@ -4,8 +4,9 @@
 # again (and a machine LOADED three times refused), a base run that fails but wrote its readings kept while a failing
 # branch run stops the session, a run with no readings stopping the session, a reused pool refused, odd counts refused,
 # the body line for a clean tree only, the judge's exit status passed on, and the status file (running with the
-# script's PID, then the exit code from the EXIT trap, a signal's code after TERM, and `running` left with a dead PID
-# after a KILL, which is how a reader tells a died run). It runs in a temp git repo whose
+# script's PID, then the exit code from the EXIT trap, a signal's code after TERM, `running` left with a dead PID
+# after a KILL, which is how a reader tells a died run), a TERM during a long run ending the script and its run at
+# once, and a reused or planted (dangling symlink) status or pool file refused. It runs in a temp git repo whose
 # tools/cost-run.sh, gradlew and cost_pair.py are stubs (no JVM, no Python judge).
 # Usage: tools/tests/cost-pair.test.sh
 set -euo pipefail
@@ -35,6 +36,7 @@ cp "$tools/../.python-version" "$repo/"
 # pool unless STUB_NO_READINGS names that tree. STUB_FAIL_TREE makes that tree's run exit 1 after writing. STUB_LOADED
 # lists the run numbers (1 = the first run of the session) whose cost-run line says LOADED. STUB_STATUS_SEEN names a
 # file the first run writes its parent's PID and the status file to; STUB_SIGNAL sends that signal to the parent.
+# STUB_SLEEP makes the run sleep that many seconds in a child of its own, whose PID goes to STUB_SLEEP_PID.
 cat >"$repo/tools/cost-run.sh" <<'S'
 #!/usr/bin/env bash
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -43,6 +45,11 @@ if [[ -n ${STUB_STATUS_SEEN:-} && ! -e $STUB_STATUS_SEEN ]]; then
   echo "$PPID $(cat "$(dirname "$DEEPCHARTER_CAMPAIGN_COST_POOL")/status")" >"$STUB_STATUS_SEEN"
 fi
 [[ -n ${STUB_SIGNAL:-} ]] && kill "-$STUB_SIGNAL" "$PPID"
+if [[ -n ${STUB_SLEEP:-} ]]; then
+  sleep "$STUB_SLEEP" &
+  echo $! >"$STUB_SLEEP_PID"
+  wait
+fi
 echo "$side $2 ${*:3} $(basename "$DEEPCHARTER_CAMPAIGN_COST_POOL") wait=$DEEPCHARTER_COST_WAIT" >> "$STUB_LOG"
 n=$(grep -vc '^build' "$STUB_LOG")
 verdict=quiet
@@ -83,12 +90,20 @@ gitc commit --quiet -am branch
 base_sha=$(git -C "$repo" rev-parse base)
 branch_sha=$(git -C "$repo" rev-parse HEAD)
 
-run() { # run <judge status> <args...>: sets status; output in $work/out
-  status=0
+fresh() { # fresh <judge status>: an empty log and a pools dir holding only the judge's status
   : >"$work/log"
   rm -rf "$work/pools"
   mkdir -p "$work/pools"
   echo "$1" >"$work/pools/judge-status"
+}
+gone() { # gone <pid>: no such process, or a zombie no one reaped (a container's init may not)
+  local stat
+  stat=$(ps -o stat= -p "$1" 2>/dev/null || true)
+  [[ -z $stat || $stat == Z* ]]
+}
+run() { # run <judge status> <args...>: sets status; output in $work/out
+  status=0
+  fresh "$1"
   shift
   STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --out "$work/pools" "$@" >"$work/out" 2>&1 || status=$?
 }
@@ -158,6 +173,28 @@ same "a TERM stops the session with 143" "$status" 143
 same "and the status says 143" "$(ended)" 143
 same "and removes the worktree" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
 
+# A TERM while a run is in progress ends the script at once, not when the run would have ended, and stops the run.
+fresh 0
+STUB_LOG=$work/log STUB_SLEEP=30 STUB_SLEEP_PID=$work/sleeper \
+  "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 &
+pair_pid=$!
+for ((i = 0; i < 200; i++)); do
+  [[ -s $work/sleeper ]] && break
+  sleep 0.1
+done
+started=$SECONDS
+kill -TERM "$pair_pid"
+status=0
+wait "$pair_pid" || status=$?
+took=$((SECONDS - started))
+same "a TERM during a run stops the session with 143" "$status" 143
+if [[ $took -le 2 ]]; then check "at once, not when the run ends" 0; else check "at once, not when the run ends (took ${took}s)" 1; fi
+sleeper=$(cat "$work/sleeper")
+if gone "$sleeper"; then check "and the run's own child is stopped" 0; else check "and the run's own child is stopped" 1; kill "$sleeper"; fi
+same "and the status says 143" "$(ended)" 143
+same "and the worktree is removed" "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" 1
+rm -f "$work/sleeper"
+
 STUB_STATUS_SEEN=$work/seen STUB_SIGNAL=KILL run 0 --pairs 2
 read -r parent _ <"$work/seen"
 same "a KILL leaves the status at running and its PID" "$(cut -d' ' -f1-2 <"$work/pools/status")" "running $parent"
@@ -181,6 +218,15 @@ status=0
 STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
 same "a used status file is refused" "$status" 2
 same "and is left as it was" "$(ended)" "running 1 earlier"
+# A dangling symlink is not -e, so a planted one must still be refused, or a later write would follow it out of <dir>.
+for f in status base.tsv; do
+  fresh 0
+  ln -s "$work/escaped" "$work/pools/$f"
+  status=0
+  STUB_LOG=$work/log "$repo/tools/cost-pair.sh" --base later --pairs 2 --out "$work/pools" >"$work/out" 2>&1 || status=$?
+  same "a dangling symlink at $f is refused" "$status" 2
+  if [[ -e $work/escaped ]]; then check "and nothing is written through it" 1; rm -f "$work/escaped"; else check "and nothing is written through it" 0; fi
+done
 
 for bad in "--pairs x" "--pairs 3" "--rounds 5"; do
   status=0

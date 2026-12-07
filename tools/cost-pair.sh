@@ -33,6 +33,7 @@
 # status alone, written by the EXIT trap (128 + the signal for a HUP, INT or TERM). A reader of a detached run tells
 # three states apart: ended (a number), running (`running` and the PID alive), and died (`running` and the PID gone,
 # as after a SIGKILL or a lost container). An error before <dir> is known (a usage error, a refused --out) writes none.
+# A HUP, INT or TERM ends the script at once: each build and run is in a process group of its own, which it stops.
 set -euo pipefail
 
 usage() {
@@ -84,31 +85,57 @@ fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 for f in base.tsv branch.tsv status; do
-  if [[ -e $out/$f ]]; then
+  if [[ -e $out/$f || -L $out/$f ]]; then
     echo "cost-pair.sh: $out/$f exists: a pool holds one session's runs, so pick a new --out" >&2
     exit 2
   fi
 done
 tree=$out/base-tree
+# put_status <text>: a temp file renamed into place, so a reader never sees it empty and a planted link is replaced.
+put_status() {
+  local tmp
+  tmp=$(mktemp "$out/status.XXXXXX")
+  echo "$1" >"$tmp"
+  mv -f "$tmp" "$out/status"
+}
+# run_child <command...>: runs it in a process group of its own and waits. Bash defers a trap until a foreground child
+# ends, which for a build or a cost run is minutes; a wait is cut short, and finish stops the child's whole tree.
+child=
+run_child() {
+  local status=0
+  set -m
+  "$@" </dev/null &
+  child=$!
+  set +m
+  wait "$child" || status=$?
+  child=
+  return "$status"
+}
 # shellcheck disable=SC2329 # the EXIT trap runs it; shellcheck misses that past the final exit
 finish() {
   local status=$?
+  if [[ -n $child ]]; then
+    kill -TERM -- "-$child" 2>/dev/null || true
+    wait "$child" 2>/dev/null || true
+  fi
   git -C "$here" worktree remove --force "$tree" 2>/dev/null || true
-  echo "$status" >"$out/status"
+  put_status "$status"
 }
 trap finish EXIT
 # Bash runs the EXIT trap with $? 0 after a fatal signal, so each one exits with its own code first.
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-echo "running $$ $(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$out/status"
+put_status "running $$ $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 git worktree add --quiet --detach "$tree" "$sha"
 echo "[cost-pair] base: the merge base $sha of HEAD and $base_ref ($tip), in $tree; branch $here; $pairs pairs of $rounds rounds; pools in $out"
 
 # Both trees are built before the first reading, so no compile lands in one.
 for dir in "$tree" "$here"; do
-  (cd "$dir" && ./gradlew --quiet --no-daemon runGameTest -x runGameTest) || { echo "cost-pair.sh: $dir does not build" >&2; exit 1; }
+  cd "$dir"
+  run_child ./gradlew --quiet --no-daemon runGameTest -x runGameTest || { echo "cost-pair.sh: $dir does not build" >&2; exit 1; }
 done
+cd "$here"
 
 lines() { if [[ -e $1 ]]; then wc -l <"$1" | tr -d ' '; else echo 0; fi; }
 # cut_to <file> <lines>: drops what a run appended after the file had <lines> lines.
@@ -123,7 +150,7 @@ run_one() { # run_one <side> <tree dir> <pool file>: sets $loaded when cost-run.
   local before after status=0 log
   before=$(lines "$3")
   log=$(mktemp)
-  DEEPCHARTER_COST_WAIT=${DEEPCHARTER_COST_WAIT:-600} DEEPCHARTER_CAMPAIGN_COST_POOL=$3 \
+  run_child env DEEPCHARTER_COST_WAIT="${DEEPCHARTER_COST_WAIT:-600}" DEEPCHARTER_CAMPAIGN_COST_POOL="$3" \
     "$2/tools/cost-run.sh" campaign "$rounds" "${worlds[@]}" >"$log" 2>&1 || status=$?
   cat "$log"
   grep -qE '^\[cost-run\] .*\(LOADED\)' "$log" && loaded=1
