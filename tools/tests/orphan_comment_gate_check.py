@@ -53,6 +53,10 @@ CLEAN = {
     # A short line of two or three words (#1872) is an orphan only mid-sentence, with a same-indent `//` line of text below it.
     "a short line that ends a sentence": source(LONG + "\n    // two words.\n    // The next sentence starts here."),
     "a short line that ends in a question mark": source(LONG + "\n    // or not?\n    // The next sentence starts here."),
+    "a short line that ends in an exclamation mark": source(LONG + "\n    // or not!\n    // The next sentence starts here."),
+    "a short line that ends in a semicolon": source(LONG + "\n    // or not;\n    // the next clause starts here."),
+    "a TODO with no colon": source(LONG + "\n    // TODO reflow\n    // the rest of it later"),
+    "a code fragment with braces": source(LONG + "\n    // {x} here\n    // is the set"),
     "a short list item": source(LONG + "\n    // - two words\n    // - another item here"),
     "a short starred list item": source(LONG + "\n    // * two words\n    // * another item here"),
     "a short numbered list item": source(LONG + "\n    // 1. two words\n    // 2. another item here"),
@@ -98,6 +102,9 @@ SHORT = {
     "a three-word orphan": (source(LONG + "\n    // three short words\n    // and the sentence ends here."), 3, "three short words"),
     "a word with a colon": (source(LONG + "\n    // afresh: a\n    // long line of it."), 3, "afresh: a"),
     "a code-quoted word": (source(LONG + "\n    // the `foo`\n    // field it reads."), 3, "the `foo`"),
+    "a hyphenated word with no colon": (source(LONG + "\n    // non-air blocks\n    // and the rest of it."), 3, "non-air blocks"),
+    "an inline Javadoc tag": (source(LONG + "\n    // the {@link Foo}\n    // it names."), 3, "the {@link Foo}"),
+    "a plural in brackets": (source(LONG + "\n    // the item(s)\n    // it holds."), 3, "the item(s)"),
     "a short orphan after a comma": (source(wrapped().replace("left behind", "left, then") + "\n    // two words\n    // end."), 3, "two words"),
 }
 

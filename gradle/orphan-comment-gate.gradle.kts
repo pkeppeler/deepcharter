@@ -13,9 +13,10 @@
 //
 // A hand or script rewrap leaves two or three words alone instead (#1872). Such a short line is a hit under the same rule for the line
 // above, when it also sits mid-sentence: it ends without sentence-ending punctuation and the line below is a `//` line of text at the same
-// indent. Not a hit beyond the one-word rules: a short line that ends a sentence, or that closes its comment (no `//` text line below); a
-// list item; a marker comment (first word a hyphenated `name:` such as `enum-default:`, or a TODO-style word); a URL; a code fragment
-// (`=`, `;`, `{`, `}`, `->` or a call such as `f(x)`); four words or more.
+// indent. Not a hit: a short line that ends a sentence, or that closes its comment (no `//` text line below); a list item; a marker
+// comment (first word a hyphenated `name:` such as `enum-default:`, or a TODO-style word with or without a colon); a URL; a code fragment
+// (`=`, `;`, `{`, `}`, `->` or a call such as `f(x)`, where an inline Javadoc tag such as `{@link Foo}` and a plural `(s)` count as
+// prose); four words or more.
 //
 // tools/tests/orphan_comment_gate_check.py runs the scan over fixture trees (checkGametestFixtures in gametest.gradle.kts).
 object OrphanCommentGate {
@@ -25,8 +26,9 @@ object OrphanCommentGate {
 	private val MARKER_WORD = Regex("""^(TODO|FIXME|XXX|HACK|NOTE)$""")
 	private val HAS_TEXT = Regex("""[\p{L}\p{N}]""")
 	private val SENTENCE_END = Regex("""[.!?:;]$""")
-	private val MARKER = Regex("""^([a-z]+(-[a-z]+)+|TODO|FIXME|XXX|HACK|NOTE):?$""")
+	private val MARKER = Regex("""^([a-z]+(-[a-z]+)+:|(TODO|FIXME|XXX|HACK|NOTE):?)$""")
 	private val CODE = Regex("""[=;{}]|->|\w\(""")
+	private val PROSE_TAG = Regex("""\{@\w+[^{}]*\}|\(s\)""")
 	private const val SHORT_WORDS = 3
 	// Spotless wraps at 120, so a real orphan follows a nearly full line; shorter lines hold deliberate one-word comments.
 	private const val WRAP_COLUMNS = 100
@@ -37,17 +39,18 @@ object OrphanCommentGate {
 		val found = mutableListOf<Pair<Int, String>>()
 		for (i in 1 until lines.size) {
 			val orphan = COMMENT.matchEntire(lines[i]) ?: continue
-			val text = orphan.groupValues[2]
-			val words = text.split(Regex("""\s+"""))
+			val body = orphan.groupValues[2]
+			val words = body.split(Regex("""\s+"""))
 			if (words.size > SHORT_WORDS || !WORD.matches(words[0]) || LIST_ITEM.matches(words[0])) continue
 			if (words.size == 1) {
-				if (MARKER_WORD.matches(text) || text.endsWith(":")) continue
-			} else if (MARKER.matches(words[0]) || SENTENCE_END.containsMatchIn(text) || "://" in text || CODE.containsMatchIn(text) ||
+				if (MARKER_WORD.matches(body) || body.endsWith(":")) continue
+			} else if (MARKER.matches(words[0]) || SENTENCE_END.containsMatchIn(body) || "://" in body ||
+				CODE.containsMatchIn(body.replace(PROSE_TAG, "")) ||
 				!continuesBelow(lines, i, orphan.groupValues[1])) continue
 			val above = COMMENT.matchEntire(lines[i - 1]) ?: continue
 			if (above.groupValues[1] != orphan.groupValues[1] || SENTENCE_END.containsMatchIn(above.groupValues[2]) ||
 				lines[i - 1].trimEnd().length < WRAP_COLUMNS || !HAS_TEXT.containsMatchIn(above.groupValues[2])) continue
-			found.add(i + 1 to text)
+			found.add(i + 1 to body)
 		}
 		return found
 	}
