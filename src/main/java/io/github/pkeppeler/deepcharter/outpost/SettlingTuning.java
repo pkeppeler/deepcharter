@@ -42,8 +42,8 @@ public record SettlingTuning(
 
     /**
      * How often each family of visit comes to an outpost of one layer, per day of game time. The Retained come to a dark outpost with stored
-     * fuel, the Sleeper's to a noisy one with blocks it may break, the Recovery to one that stores ore. The Sleeper's rate is per unit of
-     * heard noise ({@link #noiseCap}): an outpost heard at loudness 2 draws twice the rate.
+     * fuel, the Sleeper's to a noisy one with blocks it may break, the Recovery to one that stores ore. The Sleeper's
+     * rate is per unit of heard noise ({@link #noiseCap}): an outpost heard at loudness 2 draws twice the rate.
      */
     public record LayerRates(double retainedPerDay, double sleepersPerDay, double recoveryPerDay) {
         /** A layer nobody has set a rate for: nothing comes. */
@@ -57,8 +57,8 @@ public record SettlingTuning(
     }
 
     /**
-     * Layers 1 and 2 have a Retained rate only. Layer 3, the Hollows, has the Sleeper's only (#1005): CREATURES lists no
-     * Retained there, and 3 a day per unit of noise ruins a heard hall of colony planks in a few weeks
+     * Layers 1 and 2 have a Retained rate only. Layer 3, the Hollows, has the Sleeper's only (#1005): CREATURES lists
+     * no Retained there, and 3 a day per unit of noise ruins a heard hall of colony planks in a few weeks
      * ({@code SleeperSettlingPacingTest}). The Recovery come with #1006, so their rate stays 0 until it sets it.
      */
     public static final SettlingTuning DEFAULT = new SettlingTuning(
