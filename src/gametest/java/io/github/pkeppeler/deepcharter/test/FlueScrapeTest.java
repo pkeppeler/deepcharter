@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * refused for an engine that is not limp, and one cut short clears nothing.
  *
  * <p>The station needs a repaired chain, a world-global record swapped only for one tick ({@link WorldData}), so each
- * test presses its buttons on its first tick and then only watches the pod's own ticks, which read no such record.
+ * test presses its buttons within one swap and then only watches the pod's own ticks, which read no such record.
  * Whether the pod is held reads it, so a later check swaps it in again for that tick ({@link #held}).
  */
 public class FlueScrapeTest {
@@ -88,8 +88,13 @@ public class FlueScrapeTest {
                 account == 0 || Charters.deposit(server, charter, account).isEmpty(),
                 "funding the account should succeed");
         Scene scene = new Scene(station, pilot, charter, pod);
-        WorldData.with(server, RepairState.TYPE, repaired(helper), () -> presses.accept(scene));
+        whileRepaired(helper, () -> presses.accept(scene));
         return scene;
+    }
+
+    /** Runs {@code body} with the repaired chain swapped in, then restores the level's own repair state. */
+    private static void whileRepaired(GameTestHelper helper, Runnable body) {
+        WorldData.with(helper.getLevel().getServer(), RepairState.TYPE, repaired(helper), body);
     }
 
     /** A fresh repair state with the chain repaired up to the repair station. */
@@ -112,11 +117,7 @@ public class FlueScrapeTest {
     /** Whether the pod is held at the colony, asked within this tick with the station repaired. */
     private static boolean held(GameTestHelper helper, PodEntity pod) {
         boolean[] held = new boolean[1];
-        WorldData.with(
-                helper.getLevel().getServer(),
-                RepairState.TYPE,
-                repaired(helper),
-                () -> held[0] = EngineSoot.launchRefused(pod));
+        whileRepaired(helper, () -> held[0] = EngineSoot.launchRefused(pod));
         return held[0];
     }
 
@@ -266,18 +267,13 @@ public class FlueScrapeTest {
 
     /**
      * The pod moves past the parked radius from the station's middle, into a chunk awaited as entity-ticking: the
-     * scrape stops on the pod's own tick, which a chunk that ticks no entities never runs. The move may wait for that
-     * chunk until the scrape would end, so the budget is two scrapes ({@link #TICKS}) and a margin.
+     * scrape stops on the pod's own tick, which a chunk that ticks no entities never runs. The scrape starts only once
+     * that chunk ticks: it ends on the game clock, so one started first could end during a long wait (#1618). The
+     * budget is the chunk wait, one scrape ({@link #TICKS}) and a margin.
      */
-    @GameTest(maxTicks = 2600)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1600)
     public void aScrapeCutShortByThePodLeavingTheStationClearsNothing(GameTestHelper helper) {
-        Scene scene = withScene(
-                helper,
-                "Parker",
-                COAL_LIMP,
-                0,
-                pressed ->
-                        expect(helper, press(pressed, RepairStation.SCRAPE_FLUE).isEmpty(), "the scrape should start"));
+        Scene scene = withScene(helper, "Parker", COAL_LIMP, 0, pressed -> {});
         PodEntity pod = scene.pod();
         Vec3 centre = Vec3.atCenterOf(scene.station());
         double radius = TerminalTuning.DEFAULT.parkedRadius();
@@ -285,8 +281,12 @@ public class FlueScrapeTest {
         boolean[] ticking = {false};
         FarChunks.awaitEntityTicking(helper, helper.getLevel(), BlockPos.containing(away), () -> ticking[0] = true);
         helper.startSequence()
-                .thenIdle(100)
                 .thenWaitUntil(() -> expect(helper, ticking[0], "the chunk the pod moves to should tick entities"))
+                .thenExecute(() -> whileRepaired(
+                        helper,
+                        () -> expect(
+                                helper, press(scene, RepairStation.SCRAPE_FLUE).isEmpty(), "the scrape should start")))
+                .thenIdle(100)
                 .thenExecute(() -> {
                     expect(helper, FlueScrape.running(pod), "the scrape should still run before the pod leaves");
                     pod.setPos(away);

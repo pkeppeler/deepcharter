@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.model.loading.v1.SimpleUnbakedExtraModel;
@@ -22,9 +24,11 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -36,12 +40,26 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>It takes over the vanilla chest's block entity type only for the plain chest (and its Christmas look): a copper
  * chest, which shares the type, is drawn by vanilla's renderer, as is the trapped chest, which has a type of its own.
- * Each half of a double chest is drawn as a whole crate, so a double chest reads as two crates side by side.
+ *
+ * <p>A double chest is one crate two blocks long (#1842). Each half draws its own half of it, a body open at the join
+ * and one long door hinged at its outer corner, so the two doors meet in the middle. A half is culled, lit and cracked
+ * as a block of its own, as vanilla's halves are; vanilla's extraction already gives both halves the pair's openness
+ * and brightness, so the crate opens and lights as one.
  */
 public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlockEntity, ChestRenderState> {
     static final ExtraModelKey<BlockStateModel> BODY = ExtraModelKey.create(() -> "supply crate body");
     static final ExtraModelKey<BlockStateModel> WEST_DOOR = ExtraModelKey.create(() -> "supply crate west door");
     static final ExtraModelKey<BlockStateModel> EAST_DOOR = ExtraModelKey.create(() -> "supply crate east door");
+    /** The double crate's halves, each drawn facing north: the west is the chest's left half, the east its right. */
+    static final ExtraModelKey<BlockStateModel> DOUBLE_WEST =
+            ExtraModelKey.create(() -> "supply crate double west half");
+
+    static final ExtraModelKey<BlockStateModel> DOUBLE_EAST =
+            ExtraModelKey.create(() -> "supply crate double east half");
+    static final ExtraModelKey<BlockStateModel> LONG_WEST_DOOR =
+            ExtraModelKey.create(() -> "supply crate long west door");
+    static final ExtraModelKey<BlockStateModel> LONG_EAST_DOOR =
+            ExtraModelKey.create(() -> "supply crate long east door");
     /** How far a door swings out when the chest is fully open, in degrees: a little past square to the front. */
     static final float DOOR_SWING_DEGREES = 105f;
     /** The doors' hinges, in model units from the block's north west corner: its front corners, at the door's front. */
@@ -53,11 +71,8 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     private static final int[] NO_TINTS = new int[0];
 
     private final ChestRenderer<ChestBlockEntity> vanilla;
-    /** Each model's parts, collected once per resource load: a load bakes new models, which collect afresh. */
-    private @Nullable Collected body;
-
-    private @Nullable Collected westDoor;
-    private @Nullable Collected eastDoor;
+    /** Each part's models, collected once per resource load: a load bakes new models, which collect afresh. */
+    private final Map<Part, Collected> collected = new EnumMap<>(Part.class);
 
     public SupplyCrateRenderer(BlockEntityRendererProvider.Context context) {
         this.vanilla = new ChestRenderer<>(context);
@@ -69,6 +84,12 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
             plugin.addModel(BODY, SimpleUnbakedExtraModel.blockStateModel(model("supply_crate")));
             plugin.addModel(WEST_DOOR, SimpleUnbakedExtraModel.blockStateModel(model("supply_crate_door_west")));
             plugin.addModel(EAST_DOOR, SimpleUnbakedExtraModel.blockStateModel(model("supply_crate_door_east")));
+            plugin.addModel(DOUBLE_WEST, SimpleUnbakedExtraModel.blockStateModel(model("supply_crate_double_west")));
+            plugin.addModel(DOUBLE_EAST, SimpleUnbakedExtraModel.blockStateModel(model("supply_crate_double_east")));
+            plugin.addModel(
+                    LONG_WEST_DOOR, SimpleUnbakedExtraModel.blockStateModel(model("supply_crate_door_long_west")));
+            plugin.addModel(
+                    LONG_EAST_DOOR, SimpleUnbakedExtraModel.blockStateModel(model("supply_crate_door_long_east")));
         });
     }
 
@@ -103,28 +124,88 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     @Override
     public void submit(
             ChestRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        ModelManager models = Minecraft.getInstance().getModelManager();
-        BlockStateModel bodyModel = models.getModel(BODY);
-        BlockStateModel westModel = models.getModel(WEST_DOOR);
-        BlockStateModel eastModel = models.getModel(EAST_DOOR);
-        // The models are null only before the first resource load; vanilla's chest stands in until then.
-        if (!isCrate(state.material) || bodyModel == null || westModel == null || eastModel == null) {
+        Part part = Part.of(state.type);
+        Collected drawn = isCrate(state.material) ? collect(part) : null;
+        if (drawn == null) {
             vanilla.submit(state, pose, collector, camera);
             return;
         }
-        body = Collected.of(body, bodyModel);
-        westDoor = Collected.of(westDoor, westModel);
-        eastDoor = Collected.of(eastDoor, eastModel);
         float angle = doorAngle(state.open);
         pose.pushPose();
-        pose.translate(0.5f, 0f, 0.5f);
-        // The models face north; a chest facing another way turns about the block's middle.
-        pose.rotateDegrees(Axis.YP, 180f - state.facing.toYRot());
-        pose.translate(-0.5f, 0f, -0.5f);
-        submitModel(body.parts(), state, pose, collector);
-        submitDoor(westDoor.parts(), WEST_HINGE_X, angle, state, pose, collector);
-        submitDoor(eastDoor.parts(), EAST_HINGE_X, -angle, state, pose, collector);
+        turnToFacing(pose, state.facing);
+        submitModel(drawn.body(), state, pose, collector);
+        for (int i = 0; i < part.doors.size(); i++) {
+            Door door = part.doors.get(i);
+            submitDoor(drawn.doors().get(i), door.hingeX(), door.swing() * angle, state, pose, collector);
+        }
         pose.popPose();
+    }
+
+    /**
+     * The part's models as the last resource load baked them, or null before the first load, when vanilla's chest
+     * stands in. One lookup per frame: the parts are collected again only when a load has replaced the body's model,
+     * and a load replaces the doors' with it.
+     */
+    private @Nullable Collected collect(Part part) {
+        ModelManager models = Minecraft.getInstance().getModelManager();
+        BlockStateModel body = models.getModel(part.body);
+        Collected held = collected.get(part);
+        if (held != null && held.model() == body) {
+            return held;
+        }
+        Collected fresh = body == null ? null : Collected.of(part, body, models);
+        if (fresh != null) {
+            collected.put(part, fresh);
+        }
+        return fresh;
+    }
+
+    /**
+     * Turns the pose from the models' frame, facing north, to a chest facing {@code facing}, about the block's middle.
+     */
+    public static void turnToFacing(PoseStack pose, Direction facing) {
+        pose.translate(0.5f, 0f, 0.5f);
+        pose.rotateDegrees(Axis.YP, 180f - facing.toYRot());
+        pose.translate(-0.5f, 0f, -0.5f);
+    }
+
+    /**
+     * The body a chest of {@code type} draws, facing north. {@code CompanyFurnaceChestClientTest} turns each double
+     * half by {@link #turnToFacing} and checks its open side faces its partner, the mapping the renderer uses.
+     */
+    // test-seam: the client test reads the renderer's own half mapping, which no game path exposes
+    public static ExtraModelKey<BlockStateModel> bodyOf(ChestType type) {
+        return Part.of(type).body;
+    }
+
+    /** A door: its model, its hinge in model units from the block's west side, and which way it swings (1 or -1). */
+    private record Door(ExtraModelKey<BlockStateModel> model, float hingeX, float swing) {}
+
+    /**
+     * What one chest block draws, by its {@link ChestType}: a single crate with its twin doors, or a half of the double
+     * crate with its long door. Facing north, the chest's left half is the west one, as {@code
+     * ChestBlock.getConnectedDirection} puts its partner clockwise of its facing.
+     */
+    private enum Part {
+        SINGLE(BODY, new Door(WEST_DOOR, WEST_HINGE_X, 1f), new Door(EAST_DOOR, EAST_HINGE_X, -1f)),
+        LEFT(DOUBLE_WEST, new Door(LONG_WEST_DOOR, WEST_HINGE_X, 1f)),
+        RIGHT(DOUBLE_EAST, new Door(LONG_EAST_DOOR, EAST_HINGE_X, -1f));
+
+        private final ExtraModelKey<BlockStateModel> body;
+        private final List<Door> doors;
+
+        Part(ExtraModelKey<BlockStateModel> body, Door... doors) {
+            this.body = body;
+            this.doors = List.of(doors);
+        }
+
+        static Part of(ChestType type) {
+            return switch (type) {
+                case SINGLE -> SINGLE;
+                case LEFT -> LEFT;
+                case RIGHT -> RIGHT;
+            };
+        }
     }
 
     /** The plain chest draws as the crate; every other look that shares the chest's type stays vanilla's. */
@@ -135,16 +216,29 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
         };
     }
 
-    /** A baked model and its parts, which stay the same until the next resource load replaces the model. */
-    private record Collected(BlockStateModel model, List<BlockStateModelPart> parts) {
-        /** The parts held for {@code model}, collected anew when the model is not the one held. */
-        static Collected of(@Nullable Collected held, BlockStateModel model) {
-            if (held != null && held.model() == model) {
-                return held;
+    /**
+     * A part's body model and the parts of its body and doors, which stay the same until the next resource load
+     * replaces the model.
+     */
+    private record Collected(
+            BlockStateModel model, List<BlockStateModelPart> body, List<List<BlockStateModelPart>> doors) {
+        /** The parts of {@code part}, or null while one of its door models is not loaded. */
+        static @Nullable Collected of(Part part, BlockStateModel body, ModelManager models) {
+            List<List<BlockStateModelPart>> doors = new ArrayList<>();
+            for (Door door : part.doors) {
+                BlockStateModel model = models.getModel(door.model());
+                if (model == null) {
+                    return null;
+                }
+                doors.add(parts(model));
             }
+            return new Collected(body, parts(body), List.copyOf(doors));
+        }
+
+        private static List<BlockStateModelPart> parts(BlockStateModel model) {
             List<BlockStateModelPart> parts = new ArrayList<>();
             model.collectParts(RandomSource.create(PART_SEED), parts);
-            return new Collected(model, List.copyOf(parts));
+            return List.copyOf(parts);
         }
     }
 
