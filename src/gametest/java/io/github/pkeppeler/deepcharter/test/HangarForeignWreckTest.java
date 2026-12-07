@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
@@ -31,6 +32,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -39,6 +41,13 @@ import net.minecraft.world.phys.Vec3;
  * a wreck keeps its owner's place). A wreck whose charter was never founded, or is gone, is anyone's to restore
  * ({@code PodComponents.mayAccess}), as an unowned one is: that is the rule, and why a test that leaves a wreck gives
  * it a founded charter.
+ *
+ * <p>Each test acts on its own wreck (#1869). The wreck lies inside the test's structure, but the console's reach does
+ * not: it crosses the 5-block gap into the tests beside it, and the restore takes the first wreck in reach the charter
+ * may use, so a neighbour's wreck that is anyone's would be restored in place of this test's. Each test is therefore a
+ * batch of its own, so no other test runs beside it while it acts. Batches keep their places in the run's grid, so a
+ * wreck an earlier batch left behind can still be in reach: {@link #scene} fails, before it spawns its own wreck, on
+ * any wreck in reach the player's charter may use.
  */
 public class HangarForeignWreckTest {
     /**
@@ -47,13 +56,18 @@ public class HangarForeignWreckTest {
      */
     private static final String STRUCTURE = "deepcharter-test:hangar_foreign_wreck";
 
+    /** One environment per test, so no test runs beside either while its console acts (#1869). */
+    private static final String REFUSED_BATCH = "deepcharter-test:hangar_foreign_wreck_refused";
+
+    private static final String ANYONES_BATCH = "deepcharter-test:hangar_foreign_wreck_anyones";
+
     private static final AtomicInteger NAMES = new AtomicInteger();
     /** The wreck stands this many blocks east of the console, as the two tests that met in CI did. */
     private static final int APART = 15;
 
     private record Scene(MockPlayer mock, CharterId charter, BlockPos console, PodEntity wreck) {}
 
-    @GameTest(structure = STRUCTURE)
+    @GameTest(environment = REFUSED_BATCH, structure = STRUCTURE)
     public void aConsoleRefusesAnotherChartersWreckAndLeavesItAlone(GameTestHelper helper) {
         UUID otherFounder = UUID.randomUUID();
         found(helper, otherFounder);
@@ -84,7 +98,7 @@ public class HangarForeignWreckTest {
         });
     }
 
-    @GameTest(structure = STRUCTURE)
+    @GameTest(environment = ANYONES_BATCH, structure = STRUCTURE)
     public void aWreckOfACharterNeverFoundedIsAnyonesToRestore(GameTestHelper helper) {
         Scene scene = scene(helper, new CharterId(UUID.randomUUID()));
         run(helper, scene, () -> {
@@ -129,6 +143,20 @@ public class HangarForeignWreckTest {
                 new Vec3(centre.x + 1, centre.y - mock.player().getEyeHeight(), centre.z),
                 0,
                 0);
+        Optional<Charter> mine = Charters.readableFind(server(helper), charter);
+        double radius = HangarTuning.DEFAULT.wreckRadius();
+        List<UUID> others =
+                helper.getLevel().getEntitiesOfClass(PodEntity.class, new AABB(console).inflate(radius)).stream()
+                        .filter(pod -> Wrecks.isWreck(pod)
+                                && pod.position().distanceTo(centre) <= radius
+                                && PodComponents.mayAccess(pod, mine))
+                        .map(PodEntity::getUUID)
+                        .toList();
+        expect(
+                helper,
+                others.isEmpty(),
+                "no wreck the console could restore may be in reach before this test's is spawned, found %s",
+                others);
         PodEntity wreck = helper.spawn(PodRegistry.POD, new Vec3(1 + APART + 0.5, 2, 2.5));
         PodComponents.register(wreck, owner);
         wreck.setHull(0f);
