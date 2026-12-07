@@ -63,8 +63,14 @@ class JavaCodeTest(unittest.TestCase):
             "// world-data: a reason",
             "// room-carver: a reason",
             "// money: a.key",
+            "// action-bar: a.key",
+            "// cap-shared: a reason",
         ]:
             self.assertFalse(same("int a;\n", f"{text}\nint a;\n"), text)
+
+    def test_a_changed_action_bar_marker_differs(self):
+        old = "// action-bar: message.deepcharter.a.*\nplayer.sendOverlayMessage(line);\n"
+        self.assertFalse(same(old, old.replace(".a.*", ".b.*")))
 
     def test_money_in_prose_is_not_the_money_marker(self):
         self.assertTrue(same("int a;\n", "// a pod with no money: it waits\nint a;\n"))
@@ -103,6 +109,11 @@ class MarkerCoverageTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             names.update(re.findall(r"""["`']//\s?([a-z][a-z0-9-]*)""", text))
             names.update(re.findall(r"//\\{1,2}s\*([a-z][a-z0-9-]*)", text))
+        # The gates under tools/tests (test_action_bar_lines.py, test_money_args.py, ...) define their marker as a regex
+        # (`//\s*action-bar:`); their fixtures hold prose comments, so only the regex form is read there.
+        for path in [*ROOT.glob("tools/tests/*.py"), *ROOT.glob("tools/*.py")]:
+            names.update(re.findall(r"//\\{1,2}s[*+?]([a-z][a-z0-9-]*)", path.read_text(encoding="utf-8")))
+        self.assertTrue({"action-bar", "cap-shared", "money"} <= names, "the scan no longer reads the gates under tools/tests")
         names -= self.NOT_MARKERS
         self.assertGreater(len(names), 20, "the scan found too few markers to be reading the gates")
         missing = sorted(n for n in names if not sd.MARKER.search(f"// {n}: a reason"))
