@@ -358,16 +358,11 @@ public class ObtainableItemsTest {
             compare(helper, derived);
             auditOurs(helper, derived);
             auditNeeded(helper, server, derived);
-            int prospectorLayer = sites.stream()
-                    .filter(Site::prospector)
-                    .findFirst()
-                    .orElseThrow()
-                    .band()
-                    .layer();
             auditLayers(
                     helper,
                     found,
-                    layerCosts(helper, server, colony, prospectorLayer, HangarTuning.DEFAULT.restoreCosts()));
+                    layerCosts(
+                            helper, server, colony, StructureKind.WRECK.layer(), HangarTuning.DEFAULT.restoreCosts()));
             helper.succeed();
         });
     }
@@ -404,10 +399,6 @@ public class ObtainableItemsTest {
      */
     private static final Map<String, String> DEEP_COSTS = Map.of();
 
-    /** What to do about a cost asked above its source; one line, after the findings. */
-    private static final String LAYER_FIX = "Give the item a source at or above the asking layer, ask for it deeper,"
-            + " or name the cost and item in DEEP_COSTS with why";
-
     /**
      * Every cost is paid from what the world yields at or above the band that asks for it ({@link #layerCosts}),
      * unless {@link #DEEP_COSTS} excuses it.
@@ -417,9 +408,9 @@ public class ObtainableItemsTest {
         expect(
                 helper,
                 deep.isEmpty(),
-                "costs ask for items from deeper than where they are asked: %s. %s",
-                deep,
-                LAYER_FIX);
+                "costs ask for items from deeper than where they are asked: %s. Give the item a source at or above the"
+                        + " asking layer, ask for it deeper, or name the cost and item in DEEP_COSTS with why",
+                deep);
     }
 
     /**
@@ -554,7 +545,7 @@ public class ObtainableItemsTest {
                 "repairing the deepcharter:fuel_pump asks for " + id(part) + " at layer 0, and its shallowest source is"
                         + " layer 1 (planted)",
                 "repairing the deepcharter:hangar_console asks for " + id(hangarPart)
-                        + " at layer 0, and its shallowest" + " source is layer 1 (planted)",
+                        + " at layer 0, and its shallowest source is layer 1 (planted)",
                 "the hangar's new Mole asks for " + id(hangarPart) + " at layer 0, and its shallowest source is layer 1"
                         + " (planted)",
                 "step deepcharter:handbook/welcome/smelt_charcoal asks for minecraft:charcoal at layer 0, and its"
