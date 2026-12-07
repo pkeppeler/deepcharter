@@ -53,7 +53,8 @@ public final class HudKeepClear {
     /**
      * Marks a registered HUD part as one that steps aside for every other part: it is not drawn where it would cover
      * one. A popup still keeps clear of it ({@link #rects}), but a part that places itself does not
-     * ({@link #rectsExcept}), since the yielding part asks where that one is, and each asking the other would never end.
+     * ({@link #rectsExcept}), since the yielding part asks where that one is, and each asking the other would never
+     * end.
      */
     public static void yields(Source source) {
         YIELDING.add(source);
