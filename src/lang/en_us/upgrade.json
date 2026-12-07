@@ -187,5 +187,6 @@
   "deepcharter.upgrade.track.return_gauge": "RETURN",
   "item.deepcharter.part_return_gauge": "Return gauge part",
   "screen.deepcharter.upgrade.about.return_gauge": "MARKS ON THE FUEL BAR THE FUEL THE CLIMB TO THE PAD TAKES; TIER 2 CHIMES NEAR IT",
-  "screen.deepcharter.upgrade.note.return_gauge": "IT READS THE OPEN BORE STRAIGHT UP: A CAVE-IN STILL CATCHES YOU."
+  "screen.deepcharter.upgrade.note.return_gauge": "IT READS THE OPEN BORE STRAIGHT UP: A CAVE-IN STILL CATCHES YOU.",
+  "screen.deepcharter.upgrade.stat.return_warning": "WARNING OVER THE MARK"
 }
