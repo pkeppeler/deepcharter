@@ -22,8 +22,7 @@ ALLOW_LIST = ROOT / "gradle" / "repository-allow-list.gradle.kts"
 INIT_SCRIPT = ROOT / "gradle" / "ci-central-mirror.init.gradle.kts"
 MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
 REFUSED = "Project repositories outside Loom's own and GeckoLib's"
-# How long teardown waits for the private daemons to exit after --stop. A daemon still writes into its Gradle home (gc.properties) after
-# --stop returns, so removing the scratch directory before it exits leaves part of it behind (#1934).
+# A daemon still writes into its Gradle home after --stop returns, so rmtree before it exits leaves files behind (#1934).
 DAEMON_EXIT_SECONDS = 30.0
 
 
@@ -38,7 +37,7 @@ def alive(pid: int) -> bool:
 
 
 def wait_for_exit(pids: set[int], deadline_seconds: float) -> set[int]:
-    """Polls until every pid has exited or the deadline passes; returns the pids still alive."""
+    """Returns the pids still alive at the deadline."""
     deadline = time.monotonic() + deadline_seconds
     while True:
         living = {pid for pid in pids if alive(pid)}
@@ -70,7 +69,7 @@ class MirrorAllowListTest(unittest.TestCase):
     def tearDownClass(cls):
         # The daemon has its own registry (env below), so --stop ends only the daemon these runs started, never another checkout's.
         subprocess.run([str(ROOT / "gradlew"), "-p", str(cls.scratch), "--stop"], cwd=ROOT, env=cls.env(), capture_output=True, check=False)
-        # Each daemon names its log after its pid in that registry; --stop returns before the daemon exits, so wait for the pids.
+        # Each daemon names its log after its pid.
         pids = {int(log.stem.removeprefix("daemon-").removesuffix(".out")) for log in (cls.scratch / "daemon-registry").glob("*/daemon-*.out.log")}
         living = wait_for_exit(pids, DAEMON_EXIT_SECONDS)
         if living:
@@ -109,7 +108,7 @@ class MirrorAllowListTest(unittest.TestCase):
         self.assert_refused(self.run_help(f'maven("{MIRROR}")', github_actions=False, init_script=False))
 
     def test_teardown_waits_for_a_pid_to_exit_and_reports_one_past_the_deadline(self):
-        # Detached like a Gradle daemon (a child of ours would stay a zombie, still alive to kill(pid, 0), until we reaped it).
+        # Detached like a daemon: an unreaped child stays a zombie, which kill(pid, 0) still sees as alive.
         def detached(seconds: str) -> int:
             return int(subprocess.run(["sh", "-c", f"sleep {seconds} >/dev/null 2>&1 & echo $!"], capture_output=True, text=True, check=True).stdout)
 
@@ -119,6 +118,7 @@ class MirrorAllowListTest(unittest.TestCase):
             self.assertEqual({lingering}, wait_for_exit({lingering}, 0.3))
         finally:
             os.kill(lingering, signal.SIGTERM)
+
 
 if __name__ == "__main__":
     unittest.main()
