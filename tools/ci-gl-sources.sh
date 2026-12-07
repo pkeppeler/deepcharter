@@ -6,7 +6,9 @@
 # fetch never ran and the fallback install 404'd on the stale index. Keeping the other lists (APT::Get::List-Cleanup=0)
 # is sound because Ubuntu copies each -security upload into -updates, and a pool file is removed only once no index
 # names it, so the version a fresh -updates index names is always in the pool. With no -updates suite in the sources it
-# prints the Translation option alone, a warning goes to stderr, and the update fetches everything, as before #2095.
+# prints the Translation option alone, a warning goes to stderr, and the update fetches everything, as before #2095; so
+# does every other failure (an unreadable sources file, a directory it cannot write), and it still exits 0, because the
+# caller chains the update after it with && and a non-zero exit would skip the update for the fallback on a stale index.
 # Usage: tools/ci-gl-sources.sh <dir>
 # Env: GL_SOURCES (the sources file to read, default /etc/apt/sources.list.d/ubuntu.sources).
 set -euo pipefail
@@ -17,12 +19,18 @@ if [[ $# -ne 1 ]]; then
 fi
 dir=$1
 sources=${GL_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}
-# The options are word-split by the caller.
-if [[ $dir =~ [[:space:]] ]]; then
-  echo "gl-sources: the directory '$dir' has whitespace" >&2
-  exit 2
-fi
 options="-o Acquire::Languages=none"
+
+# full <why>: the update fetches every list.
+full() {
+  echo "gl-sources: $1; the update fetches every list" >&2
+  echo "$options"
+  exit 0
+}
+
+# The options are word-split by the caller.
+[[ ! $dir =~ [[:space:]] ]] || full "the directory '$dir' has whitespace"
+[[ -r $sources ]] || full "cannot read $sources"
 
 # deb822 stanzas: keep each `deb` stanza that is enabled and names a -updates suite, with only those suites and `main`.
 # Comment lines are dropped; a continuation line (leading whitespace) belongs to the field above it.
@@ -47,13 +55,9 @@ slim=$(awk -v RS= '
       }
     }
     if (deb && enabled && suites != "") printf "Types: deb\n%sSuites:%s\nComponents: main\n\n", out, suites
-  }' "$sources" 2>/dev/null) || slim=""
+  }' "$sources") || full "awk could not read $sources"
 
-if [[ -z $slim ]]; then
-  echo "gl-sources: no -updates suite in $sources; the update fetches every list" >&2
-  echo "$options"
-  exit 0
-fi
-mkdir -p "$dir/parts"
-printf '%s\n' "$slim" >"$dir/gl.sources"
+[[ -n $slim ]] || full "no -updates suite in $sources"
+mkdir -p "$dir/parts" 2>/dev/null && [[ -z $(ls -A "$dir/parts") ]] || full "cannot make an empty $dir/parts"
+{ printf '%s\n' "$slim" >"$dir/gl.sources"; } 2>/dev/null || full "cannot write $dir/gl.sources"
 echo "$options -o Dir::Etc::SourceList=$dir/gl.sources -o Dir::Etc::SourceParts=$dir/parts -o APT::Get::List-Cleanup=0"

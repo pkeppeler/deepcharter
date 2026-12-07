@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests tools/ci-gl-sources.sh on deb822 fixtures: it keeps only the -updates suites and the main component of the
-# enabled `deb` stanzas, with their other fields; with none, or no file, it prints only the Translation option and the
-# update fetches everything; a directory with whitespace is refused, since the caller word-splits the options.
+# enabled `deb` stanzas, with their other fields. On every failure (no -updates suite, an unreadable file, a directory
+# it cannot write or that has whitespace, a source parts directory that is not empty) it prints only the Translation
+# option, says why, and exits 0, so the caller's update still runs, fetching everything.
 # Usage: tools/tests/ci-gl-sources.test.sh
 set -euo pipefail
 
@@ -85,19 +86,33 @@ URIs: http://mirror.example/ubuntu/
 Suites: noble-updates
 Components: main" "$work/b/gl.sources"
 
-# No -updates suite, or no file: the Translation option alone, a warning, and no sources file.
+# Every failure: the Translation option alone, the reason on stderr, exit 0, and no sources file in the directory.
+# full_update <label> <sources> <dir> <warning>
+full_update() {
+  local out rc=0
+  out=$(GL_SOURCES=$2 bash "$root/tools/ci-gl-sources.sh" "$3" 2>"$work/err") || rc=$?
+  ((rc == 0)) || fail "$1: exit $rc, not 0"
+  [[ $out == "-o Acquire::Languages=none" ]] || fail "$1: got '$out'"
+  grep -qF -- "$4" "$work/err" || fail "$1: no '$4' warning, got '$(cat "$work/err")'"
+  [[ ! -e $3/gl.sources ]] || fail "$1: wrote a sources file"
+}
 printf 'Types: deb\nURIs: http://x.example/\nSuites: stable\nComponents: main\n' >"$work/none.sources"
-for case in none missing; do
-  out=$(GL_SOURCES=$work/$case.sources bash "$root/tools/ci-gl-sources.sh" "$work/$case" 2>"$work/err")
-  [[ $out == "-o Acquire::Languages=none" ]] || fail "$case: got '$out'"
-  grep -q 'no -updates suite' "$work/err" || fail "$case: no warning"
-  [[ ! -e $work/$case/gl.sources ]] || fail "$case: wrote a sources file"
-done
+full_update "no -updates suite" "$work/none.sources" "$work/none" "no -updates suite in $work/none.sources"
+full_update "no file" "$work/missing.sources" "$work/missing" "cannot read $work/missing.sources"
+# The caller word-splits the options, so a directory with whitespace takes the full update.
+full_update "whitespace" "$work/runner.sources" "$work/with space" "has whitespace"
+# A directory that cannot be made: a file stands where it would go.
+touch "$work/blocked"
+full_update "unwritable directory" "$work/runner.sources" "$work/blocked/x" "cannot make an empty $work/blocked/x/parts"
+# A sources file that cannot be written: a directory stands where it would go.
+mkdir -p "$work/taken/gl.sources"
+out=$(GL_SOURCES=$work/runner.sources bash "$root/tools/ci-gl-sources.sh" "$work/taken" 2>"$work/err")
+[[ $out == "-o Acquire::Languages=none" ]] || fail "unwritable sources file: got '$out'"
+grep -qF "cannot write $work/taken/gl.sources" "$work/err" || fail "unwritable sources file: no warning"
+# Leftover source parts would add their lists back to the update.
+mkdir -p "$work/stale/parts" && touch "$work/stale/parts/extra.sources"
+full_update "stale parts" "$work/runner.sources" "$work/stale" "cannot make an empty $work/stale/parts"
 
-# The caller word-splits the options, so a directory with whitespace is refused.
-if GL_SOURCES=$work/runner.sources bash "$root/tools/ci-gl-sources.sh" "$work/with space" >/dev/null 2>&1; then
-  fail "a directory with whitespace was accepted"
-fi
 if bash "$root/tools/ci-gl-sources.sh" >/dev/null 2>&1; then
   fail "no directory was accepted"
 fi
