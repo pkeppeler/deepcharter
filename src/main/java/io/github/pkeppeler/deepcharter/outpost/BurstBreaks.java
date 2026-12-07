@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -42,13 +43,16 @@ public final class BurstBreaks {
     /** The least game ticks between two of these lines to one player: one burst after another tells once. */
     private static final long TOLD_EVERY_TICKS = 600;
 
-    /** When each player was last told, in game time. Server thread only. */
+    /** When each player online was last told, in game time. Server thread only. */
     private static final Map<UUID, Long> TOLD = new HashMap<>();
 
     private BurstBreaks() {}
 
     static void init() {
         ServerLifecycleEvents.SERVER_STOPPED.register(_ -> TOLD.clear());
+        // One who leaves and comes back is told afresh, and the map holds only the players online.
+        ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, _) -> TOLD.remove(handler.getPlayer().getUUID()));
         SporeClouds.RELEASED.register((level, centre) -> {
             if (!apply(level, centre, DrifterTuning.DEFAULT.cloud().radius(), ShellTuning.DEFAULT.burstBreaks())
                     .isEmpty()) {

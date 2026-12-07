@@ -1,7 +1,11 @@
 """Tests the crate block models (#1939): every element that stands on the floor of the block (from y 0) has a `down` face culled
 against the block below, so a crate is solid seen from underneath (on a ledge, over a bore, or once the ground under it is dug
 out) and the face still costs nothing on the ground. The salvage crate's body and posts once had no bottom, and a player looked up
-through the crate to the underside of its lid. The test packs' crate shapes are checked too, since a pack restyles the crate."""
+through the crate to the underside of its lid. The test packs' crate shapes are checked too, since a pack restyles the crate.
+
+The double supply crate (#1842) is one crate drawn in two halves: each half, doors shut, fills vanilla's half of the double
+chest's outline (1 to 15 across, 14 high, running to the join; the corner castings stand half a pixel proud, as the single
+crate's do), and neither half draws a face on the join, which would show as a seam."""
 import json
 import tempfile
 import unittest
@@ -28,7 +32,50 @@ def open_bottoms(path):
     return found
 
 
+BLOCK_MODELS = ROOT / "src/main/resources/assets/deepcharter/models/block"
+# Each half of the double crate, drawn facing north, with its door: vanilla's half shape there (ChestBlock.HALF_SHAPES), and the
+# x of the join, where the half meets its partner.
+DOUBLE_HALVES = {
+    "supply_crate_double_west": ("supply_crate_door_long_west", ((1, 0, 1), (16, 14, 15)), 16),
+    "supply_crate_double_east": ("supply_crate_door_long_east", ((0, 0, 1), (15, 14, 15)), 0),
+}
+CASTING_PROUD = 0.5
+
+
+def elements(name):
+    return json.loads((BLOCK_MODELS / f"{name}.json").read_text())["elements"]
+
+
+def bounds(boxes):
+    return (tuple(min(box["from"][axis] for box in boxes) for axis in range(3)),
+            tuple(max(box["to"][axis] for box in boxes) for axis in range(3)))
+
+
+def join_faces(boxes, join):
+    """The faces drawn on the plane of the join, facing across it, as `<index> <side>`."""
+    side = "east" if join == 16 else "west"
+    edge = "to" if join == 16 else "from"
+    return [f"element {index} {side}" for index, box in enumerate(boxes) if box[edge][0] == join and side in box["faces"]]
+
+
 class CrateModelTest(unittest.TestCase):
+    def test_each_double_crate_half_fills_vanillas_half_shape(self):
+        for body, (door, (low, high), join) in DOUBLE_HALVES.items():
+            drawn_low, drawn_high = bounds(elements(body) + elements(door))
+            for axis in range(3):
+                self.assertGreaterEqual(drawn_low[axis], low[axis] - CASTING_PROUD, f"{body} pokes out of its outline: {drawn_low}")
+                self.assertLessEqual(drawn_high[axis], high[axis] + CASTING_PROUD, f"{body} pokes out of its outline: {drawn_high}")
+            # Along the crate it runs exactly to the join, so the two halves meet with no gap and no overlap.
+            self.assertIn(join, (drawn_low[0], drawn_high[0]), f"{body} stops short of the join")
+
+    def test_no_double_crate_half_draws_a_face_on_the_join(self):
+        for body, (_door, _, join) in DOUBLE_HALVES.items():
+            self.assertEqual([], join_faces(elements(body), join), f"{body} draws a seam at the join")
+
+    def test_the_join_check_catches_a_face(self):
+        boxes = [{"from": [3, 0, 1], "to": [16, 2, 3], "faces": {"east": {"texture": "#frame"}, "up": {"texture": "#frame"}}}]
+        self.assertEqual(["element 0 east"], join_faces(boxes, 16))
+
     def test_the_crate_models_are_found(self):
         names = {path.stem for path in crate_models()}
         for name in ("salvage_crate", "supply_crate", "cave_crate", "salvage_crate_b"):
