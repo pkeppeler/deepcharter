@@ -39,13 +39,14 @@ gate_check_tasks() {
 #   unswept <path> <why>      a gate file with nothing to run: the sweep reports it instead of passing it
 # <root> is the tree whose files are read (the gate PR's head).
 gate_targets() {
-  local root=$1 path actions action verb args found seen=$'\n' record needle script task target gone
+  local root=$1 path actions action verb args found seen=$'\n' record needle script task target gone skip
   shift
   for path in "$@"; do
     is_gate_path "$path" || continue
     actions=$gate_actions
     found=
     gone=
+    skip=" "
     [[ -f $root/$path ]] || gone=1
     while IFS= read -r action; do
       read -r verb args <<<"$action"
@@ -88,6 +89,9 @@ gate_targets() {
         unswept)
           found="${found:+$found$'\n'}unswept	$path	$args"
           ;;
+        skip)
+          skip+="$args "
+          ;;
       esac
     done <<<"${actions//;/$'\n'}"
     if [[ -n $gone && -z $found ]]; then
@@ -95,6 +99,7 @@ gate_targets() {
     fi
     while IFS= read -r record; do
       [[ -n $record ]] || continue
+      [[ $record == gradle$'\t'* && $skip == *" ${record#gradle$'\t'} "* ]] && continue
       [[ $seen == *$'\n'"$record"$'\n'* ]] && continue
       seen+="$record"$'\n'
       printf '%s\n' "$record"
