@@ -113,7 +113,8 @@ class MarkerCoverageTest(unittest.TestCase):
         # (`//\s*action-bar:`); their fixtures hold prose comments, so only the regex form is read there.
         for path in [*ROOT.glob("tools/tests/*.py"), *ROOT.glob("tools/*.py")]:
             names.update(re.findall(r"//\\{1,2}s[*+?]([a-z][a-z0-9-]*)", path.read_text(encoding="utf-8")))
-        self.assertTrue({"action-bar", "cap-shared", "money"} <= names, "the scan no longer reads the gates under tools/tests")
+        gates_under_tests = {"action-bar", "cap-shared", "money"}
+        self.assertTrue(gates_under_tests <= names, "the scan no longer reads the gates under tools/tests")
         names -= self.NOT_MARKERS
         self.assertGreater(len(names), 20, "the scan found too few markers to be reading the gates")
         missing = sorted(n for n in names if not sd.MARKER.search(f"// {n}: a reason"))
