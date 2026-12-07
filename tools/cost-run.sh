@@ -48,8 +48,8 @@
 # pool judged over its bar is the test's own failure), 1 when --quiet-only left nothing to pool, 3
 # when a run was refused for load, 2 for a usage error. The pooled or verdict lines print before
 # the exit. A run with no readings exits at once with its status.
-# An INT or TERM ends the script at once with 130 or 143: the Gradle run is in a process group of its own
-# (tools/lib/child-group.sh), which the EXIT trap stops. Its readings are lost.
+# An INT or TERM ends the script at once with 130 or 143 and stops the Gradle run (tools/lib/child-group.sh
+# says how). Its readings are lost.
 #
 # Drift line per world and run: the median CPU of the first half of the rounds against the second
 # half, and the same with the JVM's GC time per column taken off, with the halves' GC time and

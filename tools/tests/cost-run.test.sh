@@ -49,6 +49,7 @@ pick() { # pick <file>: line n of it, or its last line
 if [[ -n ${STUB_RAISE:-} ]]; then echo 3.50 > "$work/load"; fi
 if [[ ${STUB_FAIL:-} ]]; then echo "boom"; exit 1; fi
 if [[ -n ${STUB_SLEEP:-} ]]; then
+  [[ -n ${STUB_IGNORE_TERM:-} ]] && trap '' TERM
   sleep "$STUB_SLEEP" &
   echo "$$ $!" >"$work/sleeper"
   wait
@@ -91,11 +92,15 @@ load=\$(cat "$work/load" 2>/dev/null || echo "\${STUB_LOAD:-0.50}")
 echo "12:00  up 1 day,  3 users,  load averages: \$load 1.00 1.00"
 S
 # STUB_SLEEP makes the stub sleep that many seconds in a child of its own; "<stub PID> <sleep PID>"
-# goes to $work/sleeper.
-# ps: a foreign Java process using $STUB_CPU percent, and two small ones. The stub cannot know the
+# goes to $work/sleeper. STUB_IGNORE_TERM makes both ignore TERM, as a JVM that defers it.
+# ps: foreign_cpu's call (-Ao) logs its parent PID to $work/ps-parents (the sampler, or the script for
+# its last sample) and reads a foreign Java process using $STUB_CPU percent, and two small ones. The stub cannot know the
 # script's pid, so the script's own tree (the descendants it skips) is not tested here.
+real_ps=$(command -v ps)
 cat >"$work/bin/ps" <<S
 #!/usr/bin/env bash
+if [[ \$1 != -Ao ]]; then exec "$real_ps" "\$@"; fi
+echo "\$PPID" >> "$work/ps-parents"
 echo "1 0 0.0 launchd"
 # STUB_CPU_RUNS="10 450" gives run 1 and run 2 their own foreign CPU (the first sample of a run
 # still reads the run before, so put the quiet run first).
@@ -289,32 +294,58 @@ contains "surface pooled median" "$work/out" "pooled over 2 runs (10 rounds, 0 o
 contains "surface pooled ratio" "$work/out" "pooled b over a: 1.000x on the medians, 2.000x on the minimums"
 contains "surface drift needs a GC series to split it" "$work/out" "drift a: rounds 1-2 median 12.00, rounds 4-5 median 12.00 (1.000x); no GC series"
 
-gone() { # gone <pid>: no such process, or a zombie no one reaped (a container's init may not)
-  local stat
-  stat=$(ps -o stat= -p "$1" 2>/dev/null || true)
-  [[ -z $stat || $stat == Z* ]]
+gone() { # gone <pid>: within 2 s, no such process, or a zombie no one reaped (a container's init may not)
+  local stat i
+  for ((i = 0; i < 20; i++)); do
+    stat=$(ps -o stat= -p "$1" 2>/dev/null || true)
+    [[ -z $stat || $stat == Z* ]] && return 0
+    /bin/sleep 0.1
+  done
+  return 1
 }
-# A TERM while the Gradle run is in progress ends the script at once with 143, not when the run would
-# have ended, and stops the run and its children.
-rm -f "$work/sleeper"
-(cd "$work" && PATH="$work/bin:$PATH" DEEPCHARTER_COST_SAMPLE=1 STUB_SLEEP=30 \
-  exec "$repo/tools/cost-run.sh" campaign 6 tall_baseline) >"$work/out" 2>"$work/err" &
-run_pid=$!
-for ((i = 0; i < 200; i++)); do
-  [[ -s $work/sleeper ]] && break
-  /bin/sleep 0.1
-done
-read -r stub_pid sleeper_pid <"$work/sleeper"
-started=$SECONDS
-kill -TERM "$run_pid"
-status=0
-wait "$run_pid" || status=$?
-took=$((SECONDS - started))
-same "a TERM during a run exits 143" "$status" 143
-if [[ $took -le 2 ]]; then check "at once, not when the run ends" 0; else check "at once, not when the run ends (took ${took}s)" 1; fi
-for pid in "$stub_pid" "$sleeper_pid"; do
-  if gone "$pid"; then check "and the run's process $pid is stopped" 0; else check "and the run's process $pid is stopped" 1; kill "$pid" 2>/dev/null || true; fi
-done
+# term_case <name> <bound s> [<VAR=value>...]: a TERM while the Gradle run is in progress ends the script
+# with 143 within the bound, not when the run would have ended, and stops the run, its children and the
+# sampler.
+term_case() {
+  local name=$1 bound=$2 run_pid stub_pid sleeper_pid started took pid i
+  shift 2
+  rm -f "$work/sleeper"
+  : >"$work/ps-parents"
+  (cd "$work" && PATH="$work/bin:$PATH" DEEPCHARTER_COST_SAMPLE=1 STUB_SLEEP=30 \
+    exec env "$@" "$repo/tools/cost-run.sh" campaign 6 tall_baseline) >"$work/out" 2>"$work/err" &
+  run_pid=$!
+  for ((i = 0; i < 200; i++)); do
+    [[ -s $work/sleeper ]] && break
+    /bin/sleep 0.1
+  done
+  if [[ ! -s $work/sleeper ]]; then
+    check "$name: the stub run started" 1
+    # TERM, not KILL: the script's trap stops the run's own process group.
+    kill -TERM "$run_pid" 2>/dev/null || true
+    wait "$run_pid" 2>/dev/null || true
+    return
+  fi
+  read -r stub_pid sleeper_pid <"$work/sleeper"
+  started=$SECONDS
+  kill -TERM "$run_pid"
+  status=0
+  wait "$run_pid" || status=$?
+  took=$((SECONDS - started))
+  same "$name: a TERM during a run exits 143" "$status" 143
+  if [[ $took -le $bound ]]; then check "$name: at once, not when the run ends" 0; else check "$name: at once, not when the run ends (took ${took}s)" 1; fi
+  for pid in "$stub_pid" "$sleeper_pid"; do
+    if gone "$pid"; then check "$name: the run's process $pid is stopped" 0; else check "$name: the run's process $pid is stopped" 1; kill -KILL "$pid" 2>/dev/null || true; fi
+  done
+  local samplers
+  samplers=$(grep -vx "$run_pid" "$work/ps-parents" | sort -u || true)
+  if [[ -n $samplers ]]; then check "$name: the sampler ran" 0; else check "$name: the sampler ran" 1; fi
+  for pid in $samplers; do
+    if gone "$pid"; then check "$name: the sampler $pid is stopped" 0; else check "$name: the sampler $pid is stopped" 1; kill -KILL "$pid" 2>/dev/null || true; fi
+  done
+}
+term_case "TERM" 2
+# A run that ignores TERM gets KILL after DEEPCHARTER_CHILD_GRACE seconds, so the trap is bounded.
+term_case "TERM ignored" 3 DEEPCHARTER_CHILD_GRACE=1 STUB_IGNORE_TERM=1
 
 if [[ $failures -ne 0 ]]; then
   echo "$failures failure(s)"
