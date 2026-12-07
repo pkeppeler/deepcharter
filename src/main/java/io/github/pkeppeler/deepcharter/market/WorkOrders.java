@@ -129,7 +129,7 @@ public final class WorkOrders {
                                 ? Component.translatable(
                                         "deepcharter.market.order_completed",
                                         Component.translatable(order.titleKey()),
-                                        order.reward())
+                                        Money.format(order.reward()))
                                 : Component.translatable(
                                         "deepcharter.market.order_delivered", amount, order.oreName(), owed - amount));
         return Optional.empty();

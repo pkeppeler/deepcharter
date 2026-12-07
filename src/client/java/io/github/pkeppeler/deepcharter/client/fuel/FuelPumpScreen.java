@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.fuel.CoolantPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRates;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
@@ -63,7 +64,8 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         super(Component.translatable(typeOf(view).block().getDescriptionId()));
         this.view = view;
         this.typewriter = typewriter(
-                Component.translatable("screen.deepcharter.fuel_pump.online", price()), new TypewriterSound());
+                Component.translatable("screen.deepcharter.fuel_pump.online", Money.format(price())),
+                new TypewriterSound());
     }
 
     /** What a litre costs here: the server charges the price of the band the pump stands in, in the level that is the client's own. */
@@ -283,7 +285,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
                         "screen.deepcharter.fuel_pump.coolant",
                         String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod.get())),
                         PodCoolant.capacity(pod.get()) / perCanister,
-                        PodCoolantTuning.DEFAULT.canisterPrice())
+                        Money.format(PodCoolantTuning.DEFAULT.canisterPrice()))
                 .getString();
     }
 
@@ -314,7 +316,7 @@ public final class FuelPumpScreen extends CrtScreen implements TerminalViewScree
         CrtDraw.glowText(
                 graphics,
                 font,
-                Component.translatable("screen.deepcharter.terminal.account", balance())
+                Component.translatable("screen.deepcharter.terminal.account", Money.format(balance()))
                         .getString(),
                 contentLeft(MARGIN),
                 y,

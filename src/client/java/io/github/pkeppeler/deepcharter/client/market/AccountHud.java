@@ -8,9 +8,9 @@ import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.ReadoutLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -165,17 +165,12 @@ public final class AccountHud {
 
     /** The whole line for a charter named {@code name} with {@code balance} dollars: "Name  $12,345". */
     public static Component whole(String name, long balance) {
-        return Component.translatable(KEY, name, grouped(balance));
+        return Component.translatable(KEY, name, Money.format(balance));
     }
 
-    /** The balance alone, "$12,345", grouped as in the whole line so the money reads the same in both. */
+    /** The balance alone, "$12,345", written as in the whole line. */
     public static Component money(long balance) {
-        return Component.translatable(MONEY_KEY, grouped(balance));
-    }
-
-    private static String grouped(long balance) {
-        // Locale.US so the thousands separator is the same on every machine.
-        return String.format(Locale.US, "%,d", balance);
+        return Component.translatable(MONEY_KEY, Money.format(balance));
     }
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

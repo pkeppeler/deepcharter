@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.terminal.PodPick;
@@ -156,7 +157,7 @@ public final class RepairStation {
         if (quote.isEmpty()) {
             return Optional.of(Component.translatable(
                     "message.deepcharter.repair.service_cannot_pay",
-                    FuelTuning.DEFAULT.soot().servicePerLitre()));
+                    Money.format(FuelTuning.DEFAULT.soot().servicePerLitre())));
         }
         Optional<CharterRefusal> unpaid =
                 Charters.spend(context.server(), charter, quote.get().cost());

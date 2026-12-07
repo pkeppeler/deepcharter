@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarParts;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.terminal.TerminalActionPayload;
@@ -129,8 +130,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         // smallest GUI. Each takes its label's width and half the room left, so the longer RESCUE TUG keeps the same
         // padding as MOVE PARTS in the panel's font and in the game's.
         Component move = Component.translatable("screen.deepcharter.hangar.move_parts");
-        Component tug =
-                Component.translatable("screen.deepcharter.hangar.buy_tug", HangarTerminal.money(tuning.tugPrice()));
+        Component tug = Component.translatable("screen.deepcharter.hangar.buy_tug", Money.format(tuning.tugPrice()));
         int shared = BUTTON_WIDTH - CLOSE_WIDTH - 2 * GAP;
         int moveText = CrtText.width(font, move.getString());
         int tugText = CrtText.width(font, tug.getString());
@@ -159,8 +159,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         HangarTuning.Catalyst catalyst = tuning.prospectorCatalyst();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
-                        HangarTerminal.money(mole.money()),
-                        HangarTerminal.money(prospector.money()),
+                        Money.format(mole.money()),
+                        Money.format(prospector.money()),
                         catalyst.count(),
                         OreRegistry.stack(catalyst.ore())
                                 .getHoverName()
@@ -266,8 +266,10 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                         BUTTON_HEIGHT,
                         armed()
                                 ? Component.translatable(
-                                        "screen.deepcharter.hangar.write_off_confirm", tuning.writeOffCost())
-                                : Component.translatable("screen.deepcharter.hangar.write_off", tuning.writeOffCost()),
+                                        "screen.deepcharter.hangar.write_off_confirm",
+                                        Money.format(tuning.writeOffCost()))
+                                : Component.translatable(
+                                        "screen.deepcharter.hangar.write_off", Money.format(tuning.writeOffCost())),
                         button -> send(HangarTerminal.WRITE_OFF))
                 .about(TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.WRITE_OFF))));
     }
@@ -337,7 +339,7 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
         if (armed()) {
             return Component.translatable(
                             "screen.deepcharter.hangar.mole.armed",
-                            HangarTuning.DEFAULT.writeOffCost(),
+                            Money.format(HangarTuning.DEFAULT.writeOffCost()),
                             HangarTuning.DEFAULT.writeOffTicks() / TICKS_PER_MINUTE)
                     .getString();
         }
@@ -464,7 +466,8 @@ public final class HangarScreen extends CrtScreen implements TerminalViewScreen 
                 contentTop(MARGIN) + font.lineHeight + 14,
                 contentWidth(MARGIN));
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable("screen.deepcharter.terminal.account", charter.balance())
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
                         .getString())
                 .orElse("");
         CrtDraw.glowText(graphics, font, account, contentLeft(MARGIN), below + GAP, tuning.phosphorColor());

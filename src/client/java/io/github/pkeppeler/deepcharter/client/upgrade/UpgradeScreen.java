@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
@@ -298,23 +299,27 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
             case FOR_SALE -> {
                 if (held > 0) {
                     long credit = UpgradeTuning.DEFAULT.tradeInCredit(offer.track(), held);
-                    for (String note : List.of(
-                            "screen.deepcharter.upgrade.trade_in", "screen.deepcharter.upgrade.trade_in_short")) {
+                    for (Component note : List.of(
+                            Component.translatable("screen.deepcharter.upgrade.trade_in", held, Money.format(credit)),
+                            Component.translatable(
+                                    "screen.deepcharter.upgrade.trade_in_short", held, Money.format(credit)))) {
                         wordings.add(Component.translatable(
-                                "screen.deepcharter.upgrade.buy",
-                                tier,
-                                price,
-                                Component.translatable(note, held, credit)));
+                                "screen.deepcharter.upgrade.buy", tier, Money.format(price), note));
                     }
                     tips.add(Component.translatable(
-                            "screen.deepcharter.upgrade.trade_in.tip", price + credit, held, credit, price));
+                            "screen.deepcharter.upgrade.trade_in.tip",
+                            Money.format(price + credit),
+                            held,
+                            Money.format(credit),
+                            Money.format(price)));
                 }
-                wordings.add(Component.translatable("screen.deepcharter.upgrade.buy", tier, price, ""));
+                wordings.add(Component.translatable("screen.deepcharter.upgrade.buy", tier, Money.format(price), ""));
             }
             case LOCKED -> {
                 if (held == 0) {
                     // Tier 2, waiting for the unit the line under it names.
-                    wordings.add(Component.translatable("screen.deepcharter.upgrade.locked", tier, price));
+                    wordings.add(
+                            Component.translatable("screen.deepcharter.upgrade.locked", tier, Money.format(price)));
                 } else {
                     wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order", tier, held + 1));
                     wordings.add(Component.translatable("screen.deepcharter.upgrade.locked.order_short", tier));
@@ -326,7 +331,7 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                 Optional<Chassis> needs = Chassis.smallestTaking(tier);
                 for (String wording : List.of("", "_short")) {
                     wordings.add(Component.translatable(
-                            "screen.deepcharter.upgrade.over_cap", tier, price, refusal(needs, wording)));
+                            "screen.deepcharter.upgrade.over_cap", tier, Money.format(price), refusal(needs, wording)));
                 }
                 wordings.add(Component.translatable(
                         "screen.deepcharter.upgrade.over_cap.unpriced", tier, refusal(needs, "")));
@@ -346,6 +351,12 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
         List<Component> withAmount = new ArrayList<>();
         for (Component wording : wordings) {
             withAmount.add(wording.copy().append(Component.translatable(extra, amount)));
+        }
+        // A row for sale shortens TIER to T before it drops the figure: a four-digit price with its separator (#1717)
+        // leaves a tug's tank row too narrow for "BUY TIER 3  $1,125  HOLDS 15.4 L" on the 320-wide GUI.
+        if (shown.state() == TrackOffer.Row.State.FOR_SALE) {
+            withAmount.add(Component.translatable("screen.deepcharter.upgrade.buy_short", tier, Money.format(price))
+                    .append(Component.translatable(extra, amount)));
         }
         Optional<Component> roomy = withAmount.stream()
                 .filter(wording -> CrtText.width(font, wording.getString()) <= tierWidth - LABEL_ROOM)
@@ -517,7 +528,8 @@ public final class UpgradeScreen extends CrtScreen implements TerminalViewScreen
                     .getString();
         }
         String account = ClientCharter.view()
-                .map(charter -> Component.translatable("screen.deepcharter.terminal.account", charter.balance())
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.terminal.account", Money.format(charter.balance()))
                         .getString())
                 .orElse("");
         UpgradeView.Pod pod = shown.get().pod().get();

@@ -34,6 +34,7 @@ import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
 import io.github.pkeppeler.deepcharter.market.WorkOrdersView;
@@ -714,7 +715,7 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the account line showing the deposit",
-                client -> OreProcessorScreen.accountLine().endsWith("$" + BALANCE),
+                client -> OreProcessorScreen.accountLine().endsWith("$" + Money.format(BALANCE)),
                 client -> "account line '" + OreProcessorScreen.accountLine() + "'");
         TerminalView online = onlineView(TerminalTypes.ORE_PROCESSOR, features());
         TerminalView risky = withOrderSheetPages(riskyView(online));
