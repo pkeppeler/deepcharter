@@ -20,7 +20,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
  * #1004's pacing table: how long a dark outpost keeps its stored fuel, per layer, from the shipped rates. It plays the rule of
  * {@code OutpostSettling} (a visit takes a quarter of what is stored, one to sixteen items) window by window over 101 seeds, and prints
  * the median in days of game time as {@code [away-settling]} lines for the PR. It asserts only what the design promises: a deeper layer
- * empties a store sooner, and every store empties in the end.
+ * empties a store sooner, and every store empties in the end. A layer with no Retained rate is skipped.
  */
 public class AwaySettlingPacingTest {
     private static final int SEEDS = 101;
@@ -58,6 +58,9 @@ public class AwaySettlingPacingTest {
         for (int stock : STOCKS) {
             int previous = Integer.MAX_VALUE;
             for (int layer = 1; layer <= tuning.layers().size(); layer++) {
+                if (tuning.ratesOf(layer).retainedPerDay() == 0) {
+                    continue; // no Retained live there (layer 3 is the Sleeper's), so no store empties
+                }
                 List<Integer> days = new ArrayList<>();
                 for (int seed = 0; seed < SEEDS; seed++) {
                     long outpostSeed = VisitRoll.outpostSeed(seed, new CharterId(new UUID(7, 7)), layer);

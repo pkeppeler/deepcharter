@@ -353,7 +353,7 @@ Creatures keep acting on an outpost nobody is near.
 - **A loaded outpost meets the visit in the world.** An unloaded one records it and applies it when it loads.
 - **Each visit breaks or takes a bounded amount:** a few exposed unrated blocks, some stored fuel or ore. The loss grows with the time away until nothing exposed and unrated is left.
 
-A few in-game weeks away from a camp built of colony materials is a ruin. A closed, rated, damped outpost comes back as you left it.
+A few in-game weeks away from a camp built of colony materials is a ruin. A closed, rated, damped outpost comes back as you left it. In layer 3 a hall of colony planks heard at one machine is nine tenths gone in about five weeks, at two in two and a half, and at four in under two ([mechanics](design/mechanics.md#the-sleepers-visits-while-nobody-is-near-1005-a)).
 
 **Ruined, not erased.** A broken storage block spills its contents into a salvage heap that keeps them, as a wreck keeps its cargo.
 

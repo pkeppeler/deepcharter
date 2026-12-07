@@ -20,6 +20,7 @@ sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "textures"))
 sys.path.insert(0, str(TOOLS / "layer_concepts"))
 
+import containers  # noqa: E402
 import make  # noqa: E402
 import ore_shapes  # noqa: E402
 import pngio  # noqa: E402
@@ -34,10 +35,9 @@ ORES_DOC = texgen.ROOT / "docs/design/ores.md"
 VANILLA_FILES = {"textures/environment/celestial/sun.png", *(f"textures/block/{name}{suffix}" for name in ("lava_still", "lava_flow")
                                                            for suffix in (".png", ".png.mcmeta")),
                  # The furnace and chest in the Company look (#1421, ADR 0134): models that point at the mod's own, the chest
-                 # item, and the furnace and chest screens that tools/textures/containers.py draws.
+                 # item, and the container screens (#1838) that tools/textures/containers.py draws.
                  *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in texgen.RESTYLED),
-                 "textures/gui/container/furnace.png", "textures/gui/container/generic_54.png",
-                 "textures/gui/sprites/container/furnace/lit_progress.png", "textures/gui/sprites/container/furnace/burn_progress.png"}
+                 *(path.relative_to(MOD_ASSETS / "minecraft").as_posix() for path in containers.outputs())}
 # Delta E of a fleck pixel from the host rock's mean at which the two are plainly different colours (a just noticeable difference is about 2.3).
 DISTINCT = 20.0
 # The floors of the flecks' contrast against a host rock (test_every_ore_stands_out_of_every_rock_it_sits_in).

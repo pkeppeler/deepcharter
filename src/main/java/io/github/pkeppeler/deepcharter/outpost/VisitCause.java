@@ -14,7 +14,9 @@ import net.minecraft.util.StringRepresentable;
  */
 public enum VisitCause implements StringRepresentable {
     /** The Retained came because the hall was dark. */
-    DARK;
+    DARK,
+    /** The Sleeper's came because machines, engines or pads were heard outside the shell. */
+    NOISE;
 
     /** The most causes a report carries, so a client never reads an unbounded list. */
     public static final int MAX = 8;

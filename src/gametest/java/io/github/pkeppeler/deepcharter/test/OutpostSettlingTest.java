@@ -7,7 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload;
 import io.github.pkeppeler.deepcharter.outpost.IncidentReportPayload.Kind;
@@ -50,6 +50,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.SalvageHeaps;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -66,6 +67,7 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -129,7 +131,7 @@ public class OutpostSettlingTest {
     public void rollingManyWindowsEqualsRollingThemInPiecesAndNothingToLoseRollsNothing(GameTestHelper helper) {
         SettlingTuning tuning = SettlingTuning.DEFAULT;
         long seed = VisitRoll.outpostSeed(1234L, new CharterId(new java.util.UUID(1, 2)), 1);
-        Survey everything = new Survey(true, 3, 100, 10, 5);
+        Survey everything = new Survey(true, 1, 100, 10, 5);
         LayerRates rates = new LayerRates(6.0, 3.0, 2.0);
         Pending whole = VisitRoll.roll(seed, 10, 910, everything, rates, tuning);
         Pending pieces = VisitRoll.roll(seed, 10, 77, everything, rates, tuning)
@@ -184,13 +186,50 @@ public class OutpostSettlingTest {
     }
 
     @GameTest
+    public void theSleepersComeAtTheirRateForEachUnitOfNoiseUpToTheCap(GameTestHelper helper) {
+        SettlingTuning tuning = SettlingTuning.DEFAULT;
+        long seed = VisitRoll.outpostSeed(99L, new CharterId(new java.util.UUID(3, 4)), 3);
+        LayerRates rates = new LayerRates(0, 1.0, 0);
+        int windows = 4000;
+        int[] sleepers = new int[tuning.noiseCap() + 3];
+        for (int noise = 0; noise < sleepers.length; noise++) {
+            sleepers[noise] = VisitRoll.roll(seed, 0, windows, new Survey(false, noise, 0, 0, 7), rates, tuning)
+                    .sleepers();
+        }
+        expect(helper, sleepers[0] == 0, "a silent outpost draws no Sleeper's visits, got %s", sleepers[0]);
+        // 1 a day over 1200-tick windows is 0.05 a window per unit of noise: 200 visits expected per unit over 4000.
+        for (int noise = 1; noise <= tuning.noiseCap(); noise++) {
+            double expected = windows * tuning.chancePerWindow(rates.sleepersPerDay() * noise);
+            expect(
+                    helper,
+                    Math.abs(sleepers[noise] - expected) < 4 * Math.sqrt(expected),
+                    "noise %s should draw about %s visits over %s windows, drew %s",
+                    noise,
+                    expected,
+                    windows,
+                    sleepers[noise]);
+        }
+        for (int noise = tuning.noiseCap() + 1; noise < sleepers.length; noise++) {
+            expect(
+                    helper,
+                    sleepers[noise] == sleepers[tuning.noiseCap()],
+                    "noise %s is past the cap %s and should draw what the cap draws, %s, drew %s",
+                    noise,
+                    tuning.noiseCap(),
+                    sleepers[tuning.noiseCap()],
+                    sleepers[noise]);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
     public void theTuningIsValidatedAndEveryBuiltLayerHasRates(GameTestHelper helper) {
         SettlingTuning tuning = SettlingTuning.DEFAULT;
         expect(helper, tuning.chancePerWindow(2.0) == 0.1, "2 visits a day over 1200-tick windows is 0.1 a window");
         expect(helper, tuning.chancePerWindow(1000) == 1.0, "the chance never passes 1");
         expect(helper, tuning.ratesOf(99).equals(LayerRates.NONE), "a layer with no entry has no visits");
         expect(helper, tuning.ratesOf(0).equals(LayerRates.NONE), "the surface has no visits");
-        int built = LayerChain.count(helper.getLevel().registryAccess());
+        int built = CampaignBands.lastLayer();
         expect(
                 helper,
                 tuning.layers().size() == built,
@@ -888,7 +927,7 @@ public class OutpostSettlingTest {
                 helper,
                 "{version:1,ledgers:[{charter:[I;1,2,3,4],layer:1,settled_to:100L,survey:{dark:1b,noise:2,fuel_items:3,"
                         + "ore_items:4,breakable:5},pending:{retained:1,sleepers:2,recovery:3},unread:{visits:4,"
-                        + "taken:{\"minecraft:coal\":5},broken:{\"minecraft:stone\":6},heaps:7,causes:[\"dark\"]}}]}");
+                        + "taken:{\"minecraft:coal\":5},broken:{\"minecraft:stone\":6},heaps:7,causes:[\"dark\",\"noise\"]}}]}");
         OutpostVisits.CODEC
                 .parse(NbtOps.INSTANCE, expected)
                 .ifSuccess(visits -> {
@@ -905,7 +944,7 @@ public class OutpostSettlingTest {
                                     Map.of(Identifier.parse("minecraft:coal"), 5),
                                     Map.of(Identifier.parse("minecraft:stone"), 6),
                                     7,
-                                    Set.of(VisitCause.DARK)));
+                                    Set.of(VisitCause.DARK, VisitCause.NOISE)));
                     expect(helper, ledger.equals(want), "the pinned ledger decodes to %s, expected %s", ledger, want);
                     expect(
                             helper,
@@ -921,6 +960,17 @@ public class OutpostSettlingTest {
                 .ifError(error -> {
                     throw failure(helper, "the pinned ledger did not decode: %s", error);
                 });
+        // Every cause crosses the wire as it left.
+        IncidentReportPayload sent = new IncidentReportPayload(
+                3,
+                4,
+                List.of(new IncidentReportPayload.Line(Identifier.parse("minecraft:stone"), 6, Kind.BROKEN)),
+                1,
+                List.of(VisitCause.values()));
+        RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess());
+        IncidentReportPayload.CODEC.encode(wire, sent);
+        IncidentReportPayload received = IncidentReportPayload.CODEC.decode(wire);
+        expect(helper, received.equals(sent), "the report crosses the wire as %s, sent %s", received, sent);
         Map<String, Runnable> paths = new LinkedHashMap<>();
         paths.put("sweep", () -> OutpostSettling.settleAll(server));
         UnreadableChecks.assertSavedDataNoThrow(helper, "away settling", server, OutpostVisits.TYPE, paths);
