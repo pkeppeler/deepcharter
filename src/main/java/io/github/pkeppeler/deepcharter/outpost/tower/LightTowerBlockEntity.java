@@ -14,7 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -266,7 +265,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
         DrawSources.darkTower(level, getBlockPos());
         showLit(level, false);
         warned = false;
-        level.playSound(null, lamp(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.8f, 0.6f);
+        level.playSound(null, lamp(), DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.8f, 0.6f);
         tellNear(level, Component.translatable("message.deepcharter.light_tower.out"));
     }
 
