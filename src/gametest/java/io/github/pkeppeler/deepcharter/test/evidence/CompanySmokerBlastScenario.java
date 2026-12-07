@@ -37,8 +37,8 @@ import net.minecraft.world.phys.Vec3;
  *       case a shaped model must not open a hole in.
  * </ul>
  *
- * The three furnaces ride in the hotbar, so every screen shows their item icons. The GIF watches the blast furnace light, then
- * holds on the lit lineup.
+ * The three furnaces ride in the hotbar, so every screen shows their item icons. The GIF watches the blast furnace
+ * light, then holds on the lit lineup.
  */
 public class CompanySmokerBlastScenario extends EvidenceScenario {
     /** The blocks of the lineup stand this far apart, west to east: furnace, smoker, blast furnace. */
