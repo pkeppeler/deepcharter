@@ -211,12 +211,22 @@ if [[ ${#gradle_tasks[@]} -gt 0 ]]; then
     base_failed=" $(gradle_failed_tasks "$log") "
     kept=()
     dropped=
+    unrun=
     for task in "${gradle_tasks[@]}"; do
-      if [[ $base_failed == *" $task "* ]]; then dropped="$dropped $task"; else kept+=("$task"); fi
+      if [[ $base_failed == *" $task "* ]]; then
+        dropped="$dropped $task"
+      else
+        kept+=("$task")
+        # --continue skips a task whose dependency failed and does not list it as failed: it never printed its `> Task` line.
+        grep -qE "^> Task :$task( |\$)" "$log" || unrun="$unrun $task"
+      fi
     done
     # No gate task of ours failed (a lock timeout, a resolution or compile error): nothing can be swept.
     [[ -n $dropped ]] || die "gradle did not run the gate tasks on the base: $(gradle_failure_message "$log")"
-    gradle_tasks=(${kept[@]+"${kept[@]}"})
+    # A kept task that did not run would fail the same way on every PR: one error, not one per PR.
+    [[ -z $unrun ]] || die "gradle$dropped fails on the base ($label merged with main), and$unrun did not run there (it depends on what failed): nothing to sweep; fix the base first: $(gradle_failure_message "$log")"
+    gradle_tasks=()
+    [[ ${#kept[@]} -eq 0 ]] || gradle_tasks=("${kept[@]}")
     echo "  SWEEP ERROR (fails on the base, so not swept on the PRs):$dropped"
     sweep_errors+=("base: gradle$dropped fails on $label merged with main: $(gradle_failure_message "$log")")
   else

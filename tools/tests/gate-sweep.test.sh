@@ -187,18 +187,28 @@ cp "$sweep" "$c/tools/"
 cp "$tools/lib/gate-paths.sh" "$tools/lib/gradle-failure.sh" "$tools/lib/gh-rest.sh" "$c/tools/lib/"
 printf 'gradle/*gate*.gradle.kts  script\n' >"$c/tools/gate-map.txt"
 printf 'tasks.register("checkRealGate") { }\ntasks.register("checkNeedsArgs") { }\n' >"$c/gradle/fix-gate.gradle.kts"
+printf 'tasks.register("checkOwnGate") { }\n' >"$c/gradle/own-gate.gradle.kts"
+printf 'tasks.register("checkScan") { }\ntasks.register("checkDependent") { }\n' >"$c/gradle/dep-gate.gradle.kts"
 cat >"$c/gradlew" <<'SH'
 #!/usr/bin/env bash
-# Fake Gradle: checkNeedsArgs refuses without -PneedsCases; checkRealGate fails when bad.txt is in the tree.
-args=" $* " failures=0
-for task in checkRealGate checkNeedsArgs; do
-  [[ $args == *" $task "* ]] || continue
+# Fake Gradle --continue: checkNeedsArgs refuses without -PneedsCases; checkRealGate, checkOwnGate and checkScan fail when
+# bad.txt, own-bad.txt and scan-bad.txt are in the tree; checkDependent depends on checkScan, so it is skipped (no `> Task` line,
+# not listed as failed) when checkScan fails.
+args=" $* " failures=0 scan_ok=1
+for task in checkRealGate checkNeedsArgs checkOwnGate checkScan checkDependent; do
+  [[ $args == *" $task "* || ($task == checkScan && $args == *" checkDependent "*) ]] || continue
   why=
   case $task in
     checkNeedsArgs) [[ $args == *" -PneedsCases="* ]] || why="-PneedsCases is required" ;;
     checkRealGate) [[ ! -f bad.txt ]] || why="bad.txt breaks the real gate" ;;
+    checkOwnGate) [[ ! -f own-bad.txt ]] || why="own-bad.txt breaks the gate PR's own gate" ;;
+    checkScan) [[ ! -f scan-bad.txt ]] || { why="scan-bad.txt breaks the scan"; scan_ok=; } ;;
+    checkDependent) [[ -n $scan_ok ]] || continue ;;
   esac
-  [[ -n $why ]] || continue
+  if [[ -z $why ]]; then
+    printf '> Task :%s\n' "$task"
+    continue
+  fi
   failures=$((failures + 1))
   printf '> Task :%s FAILED\n\n* What went wrong:\nExecution failed for task '"'"':%s'"'"'.\n> %s\n\n* Try:\n' "$task" "$task" "$why"
 done
@@ -223,6 +233,17 @@ printf 'x\n' >"$c/bad.txt"
 g add bad.txt
 g commit -qm pr8
 g push -q origin HEAD:refs/pull/8/head
+# gate-own: a gate PR that breaks its own gate on the base. gate-dep: one whose base fails a task another gate task depends on.
+g checkout -q -b gate-own main
+printf '// tightened\n' >>"$c/gradle/own-gate.gradle.kts"
+printf 'x\n' >"$c/own-bad.txt"
+g add -A
+g commit -qm gate-own
+g checkout -q -b gate-dep main
+printf '// tightened\n' >>"$c/gradle/dep-gate.gradle.kts"
+printf 'x\n' >"$c/scan-bad.txt"
+g add -A
+g commit -qm gate-dep
 g checkout -q gate
 cat >"$e2e/bin/gh" <<SH
 #!/usr/bin/env bash
@@ -249,6 +270,35 @@ else
   fail "a real gate failure is still the open PR's (got: $out)"
 fi
 if [[ $rc -eq 2 && $out == *"Sweep incomplete: no body line."* ]]; then pass "a sweep error leaves no body line"; else fail "a sweep error leaves no body line (rc=$rc)"; fi
+rc=0
+out=$(PATH="$e2e/bin:$PATH" DEEPCHARTER_GRADLE_LOCK=$e2e/lock "$c/tools/gate-sweep.sh" --local gate-own 2>&1) || rc=$?
+if [[ $rc -eq 2 && $out == *"SWEEP ERRORS"*"base: gradle checkOwnGate fails"* && $out == *"Sweep incomplete: no body line."* \
+  && $out != *"Body line:"* && $out != *"would fail:"* && $out != *"--- PR #"* ]]; then
+  pass "a gate PR that breaks its own gate is a sweep error, blamed on no PR, with no body line"
+else
+  fail "a gate PR that breaks its own gate (rc=$rc, got: $out)"
+fi
+rc=0
+out=$(PATH="$e2e/bin:$PATH" DEEPCHARTER_GRADLE_LOCK=$e2e/lock "$c/tools/gate-sweep.sh" --local gate-dep 2>&1) || rc=$?
+if [[ $rc -eq 2 && $out == *"gradle checkScan fails on the base"*"and checkDependent did not run there"* && $out != *"--- PR #"* ]]; then
+  pass "a base failure that skips a dependent gate task stops once, naming both, before any PR"
+else
+  fail "a base failure that skips a dependent gate task (rc=$rc, got: $out)"
+fi
+
+# Every `skip` in the shipped map names a task its rule's script registers: a mistyped one would skip nothing, silently.
+bad_skips=
+while read -r glob actions; do
+  [[ -n $glob && $glob != \#* && $actions == *skip* ]] || continue
+  while IFS= read -r action; do
+    read -r verb args <<<"$action"
+    [[ $verb == skip ]] || continue
+    for task in $args; do
+      grep -qE "tasks\.register(<[A-Za-z]+>)?\(\"$task\"\)" "$repo/$glob" 2>/dev/null || bad_skips="$bad_skips $glob:$task"
+    done
+  done <<<"${actions//;/$'\n'}"
+done <"$repo/tools/gate-map.txt"
+if [[ -z $bad_skips ]]; then pass "every skip names a task its rule's script registers"; else fail "skips that name no task the rule's script registers:$bad_skips"; fi
 
 # Usage errors.
 rc=0
