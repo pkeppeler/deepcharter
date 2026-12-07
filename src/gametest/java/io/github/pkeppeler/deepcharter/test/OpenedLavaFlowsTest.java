@@ -32,12 +32,13 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * An opened worldgen lava source flows (#1966). Each test loads a chunk of layer 2 that no test has touched. Two find a
+ * An opened worldgen lava source flows (#1966). Each test loads a chunk that no test has touched. Two find, in layer 2, a
  * lava source the zone fill placed in the top third of the layer, sealed in rock on every side, and open the rock
  * beside it: once by the call the pod drill clears a cell with ({@code level.destroyBlock}, {@code PodDrill}) and once
  * by a player's hand break. The lava must spread into the opened cell within twice vanilla's lava delay (30 ticks
  * outside an ultrawarm dimension), and the sealed source must have stood still until then: a source nothing opened is
- * not a bug. The third checks that the fill leaves no lava source facing a cave, where it would hang still.
+ * not a bug. Two more check, in layers 1 and 2, that the fill leaves no lava source facing a cave, where it would hang
+ * still.
  */
 public class OpenedLavaFlowsTest {
     /** Vanilla's lava delay outside an ultrawarm dimension, in ticks. */
@@ -88,15 +89,30 @@ public class OpenedLavaFlowsTest {
     }
 
     /**
-     * The fill leaves no lava source facing a cell it could flow into: in a fresh chunk of layer 2, every lava source
-     * has rock below it and on each side, none of them air, growth or another block lava replaces, so none hangs still
-     * on a cave wall. The chunk has lava and open cells both, so the case is met.
+     * The fill leaves no lava source facing a cell it could flow into, in layer 1, where the lava is Deep Claim's, in
+     * the bottom third. A crate cave, carved after the fill, seals its own shell (#2028), so one in the chunk is held
+     * to the same rule.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
+    public void theFillLeavesNoLavaFacingACaveInLayer1(GameTestHelper helper) {
+        assertNoLavaFacesACave(helper, 1, 62656);
+    }
+
+    /** The same in layer 2, whose lava is in the top third. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void theFillLeavesNoLavaFacingACave(GameTestHelper helper) {
-        ServerLevel level = TestLayers.level(helper, LAYER);
-        LayerChain.Band band = TestLayers.band(level, LAYER);
-        BlockPos corner = new BlockPos(62592, band.minY(), 62592);
+        assertNoLavaFacesACave(helper, LAYER, 62592);
+    }
+
+    /**
+     * In a fresh chunk of {@code layer} at block {@code x, x}, every lava source has rock below it and on each side,
+     * none of them air, growth or another block lava replaces, so none hangs still on a cave wall. The chunk has lava
+     * and open cells both, so the case is met.
+     */
+    private static void assertNoLavaFacesACave(GameTestHelper helper, int layer, int x) {
+        ServerLevel level = TestLayers.level(helper, layer);
+        LayerChain.Band band = TestLayers.band(level, layer);
+        BlockPos corner = new BlockPos(x, band.minY(), x);
         FarChunks.awaitEntityTicking(helper, level, corner, () -> {
             List<BlockPos> facing = new ArrayList<>();
             int sources = 0;

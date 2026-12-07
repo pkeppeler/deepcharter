@@ -328,6 +328,7 @@ final class TestSiteTable {
         claim("OpenedLavaFlowsTest", 2, 62464, 62479, 62464, 62479);
         claim("OpenedLavaFlowsTest", 2, 62528, 62543, 62528, 62543);
         claim("OpenedLavaFlowsTest", 2, 62592, 62607, 62592, 62607);
+        claim("OpenedLavaFlowsTest", 1, 62656, 62671, 62656, 62671);
 
         row("OreCargoTest", 1, 3195, 3206, 64, 3, 3195, 3205);
 
