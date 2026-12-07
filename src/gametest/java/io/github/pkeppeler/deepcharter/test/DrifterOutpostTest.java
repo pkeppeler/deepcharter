@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.outpost.ShellTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalBlock;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -28,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -332,6 +334,53 @@ public class DrifterOutpostTest {
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * #2056: a player told what a burst ate, who leaves and comes back, is told again by the next burst, though it
+     * comes well inside the line's rate limit: leaving drops them from it.
+     */
+    @GameTest(environment = CampaignEnvironments.D, maxTicks = MAX_TICKS)
+    public void aPlayerWhoRejoinsIsToldAfresh(GameTestHelper helper) {
+        Room room = SettlingRooms.stageSealed(helper, 56, SettlingRooms.nobody(), 3);
+        ServerLevel level = room.level();
+        BlockPos floor = room.floor();
+        Vec3 centre = Vec3.atCenterOf(floor.offset(0, 2, 0));
+        BlockPos plank = floor.offset(-1, 1, 0);
+        Vec3 stand = Vec3.atBottomCenterOf(floor.offset(2, 1, 2));
+        UUID id = UUID.randomUUID();
+        MockPlayer[] player = {null};
+        OutpostNoiseTest.whenLoaded(helper, room)
+                .thenExecute(() -> {
+                    level.setBlock(room.barrel(), Blocks.AIR.defaultBlockState(), 3);
+                    player[0] = MockPlayers.join(helper, "burst-listener", id);
+                    player[0].teleportTo(level, stand, 0f, 0f);
+                    level.setBlock(plank, planks().defaultBlockState(), 3);
+                    SporeClouds.release(level, centre);
+                })
+                // The mock reads what it was sent on its own tick.
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        toldBurstAte(player[0]) == 1,
+                        "waiting for the player near the burst to be told: %s",
+                        player[0].actionBarMessages()))
+                .thenExecute(() -> {
+                    player[0].leave();
+                    player[0] = MockPlayers.join(helper, "burst-listener", id);
+                    player[0].teleportTo(level, stand, 0f, 0f);
+                    level.setBlock(plank, planks().defaultBlockState(), 3);
+                    SporeClouds.release(level, centre);
+                })
+                .thenWaitUntil(() -> expect(
+                        helper,
+                        toldBurstAte(player[0]) == 1,
+                        "waiting for the player who came back to be told by the next burst: %s",
+                        player[0].actionBarMessages()))
+                .thenSucceed();
+    }
+
+    private static long toldBurstAte(MockPlayer player) {
+        return CueLines.told(player.actionBarMessages(), "notice.deepcharter.outpost.burst_ate");
     }
 
     private static Block block(String id) {
