@@ -3,7 +3,6 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
@@ -13,6 +12,7 @@ import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -24,7 +24,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -141,12 +140,7 @@ public class RecipeIngredientUnlockTest {
         return new Probe(stepLabel(step), helper -> {
             MinecraftServer server = helper.getLevel().getServer();
             MockPlayer mock = MockPlayers.join(helper, "Stepper");
-            UUID id = mock.player().getUUID();
-            Optional<?> refusal = Charters.found(
-                    server, id, "Steps " + UUID.randomUUID().toString().substring(0, 8));
-            expect(helper, refusal.isEmpty(), "founding a charter for %s was refused: %s", step, refusal);
-            CharterId charter =
-                    Charters.charterOfOrThrow(server, id).orElseThrow().id();
+            CharterId charter = TestCharters.found(helper, server, mock.player());
             steps.subList(0, k).forEach(done -> HandbookProgressData.get(server).complete(charter, done));
             boolean past = HandbookProgressData.get(server).completed(charter).contains(step);
             return new Joined(mock, charter, past ? null : step);
