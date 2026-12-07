@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
@@ -22,9 +23,12 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
@@ -39,6 +43,13 @@ import org.jspecify.annotations.Nullable;
  * (ADR 0095).
  */
 public final class PodDrill {
+    /**
+     * Blocks a pod drives through without drilling them (fungal felt, ADR 0179): the drill leaves them standing, and
+     * their collision lets the pod pass.
+     */
+    public static final TagKey<Block> POD_PASSES =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_passes"));
+
     private static final double ALIGNED = 1e-6;
 
     /** Ticks spent on one slab; a different slab or direction starts over, as soon as the pod faces it. */
@@ -375,7 +386,7 @@ public final class PodDrill {
         }
 
         private static boolean breakable(BlockState state) {
-            return !state.isAir() && !(state.getBlock() instanceof LiquidBlock);
+            return !state.isAir() && !(state.getBlock() instanceof LiquidBlock) && !state.is(POD_PASSES);
         }
 
         /**
