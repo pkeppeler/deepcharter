@@ -21,6 +21,9 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>the Tally's take and the Retained's dread bed, {@code creature.tally_take} and
  *       {@code creature.retained_dread} (#1450)
  *   <li>a find set down on its plinth and the pit bell of a whole set, {@code find_set.*} (#1878)
+ *   <li>a light going out, {@code light.out}, and a refused charge's fuse fizzling, {@code light.fizzle}: one file, two
+ *       events, so the subtitle says which (#1937). {@code continuity.lamp_out} stays apart: a switched lamp, not a
+ *       flame burning down
  * </ul>
  */
 public enum DeepSound {
@@ -169,6 +172,8 @@ public enum DeepSound {
     CONTINUITY_LAUGH("continuity.laugh"),
     CONTINUITY_NEEDLE("continuity.needle"),
     CONTINUITY_LAMP_OUT("continuity.lamp_out"),
+    LIGHT_OUT("light.out"),
+    LIGHT_FIZZLE("light.fizzle"),
     FIND_SET_PLACE("find_set.place"),
     FIND_SET_COMPLETE("find_set.complete");
 
