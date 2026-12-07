@@ -46,6 +46,12 @@ public class CrateCaveSealTest {
     /** The chunks along each side of the worldgen case's square. */
     private static final int SCAN_CHUNKS = 4;
 
+    /** The high corner, x = z, of the worldgen case's square. */
+    private static final int SCAN_LAST = SCAN + 16 * SCAN_CHUNKS - 1;
+
+    /** How far {@link #lavaNear} looks from an air cell, in blocks. */
+    private static final int LAVA_REACH = 2;
+
     /** The low corner, x = z, of the chunk the carve case builds in. */
     private static final int SITE = 62656;
 
@@ -74,28 +80,28 @@ public class CrateCaveSealTest {
     /**
      * In the fresh chunks of layer 2 the worldgen case reads, no crate cave's air has a fluid above it or beside it, so
      * no lava hangs still on its walls. Lava lies within two blocks of some cave's air, so the rock round the caves
-     * held lava for the carve to seal. Mutation run: no seal in {@code CrateCaveFeature.carve} (red).
+     * held lava for the carve to seal.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS)
     public void aFreshCrateCaveHasNoFluidFacingItsAir(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, LAYER);
         LayerChain.Band band = TestLayers.band(level, LAYER);
-        int last = SCAN + 16 * SCAN_CHUNKS - 1;
-        FarChunks.whenBlocksLoaded(helper, FarChunks.overBlocks(level, SCAN, SCAN, last, last), () -> {
+        FarChunks.whenBlocksLoaded(helper, FarChunks.overBlocks(level, SCAN, SCAN, SCAN_LAST, SCAN_LAST), () -> {
             Set<BlockPos> seen = new HashSet<>();
             List<String> faults = new ArrayList<>();
             int caves = 0;
             int nearLava = 0;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int y = band.minY() + 1; y < band.maxY(); y++) {
-                for (int x = SCAN; x <= last; x++) {
-                    for (int z = SCAN; z <= last; z++) {
+                for (int x = SCAN; x <= SCAN_LAST; x++) {
+                    for (int z = SCAN; z <= SCAN_LAST; z++) {
                         if (!level.getBlockState(pos.set(x, y, z)).is(LayerBlocks.CAVE_CRATE)) {
                             continue;
                         }
                         for (Direction side : Direction.values()) {
                             BlockPos start = pos.relative(side);
-                            if (seen.contains(start)
+                            if (!readable(start)
+                                    || seen.contains(start)
                                     || !level.getBlockState(start).isAir()) {
                                 continue;
                             }
@@ -106,17 +112,19 @@ public class CrateCaveSealTest {
                             caves++;
                             nearLava += lavaNear(level, air) ? 1 : 0;
                             for (BlockPos open : air) {
-                                facing(level, open).ifPresent(fault -> {
-                                    if (faults.size() < 5) {
-                                        faults.add(fault);
-                                    }
-                                });
+                                facing(level, open).ifPresent(faults::add);
                             }
                         }
                     }
                 }
             }
-            expect(helper, faults.isEmpty(), "a crate cave in layer %d at %s faces a fluid: %s", LAYER, SCAN, faults);
+            expect(
+                    helper,
+                    faults.isEmpty(),
+                    "a crate cave in layer %d at %s faces a fluid: %s",
+                    LAYER,
+                    SCAN,
+                    faults.stream().limit(5).toList());
             expect(
                     helper,
                     caves > 0 && nearLava > 0,
@@ -132,7 +140,7 @@ public class CrateCaveSealTest {
     /**
      * The largest cave, carved by the feature's own code into rock laced with lava sources (one in every other cell,
      * each sealed in rock on all sides), leaves no fluid above or beside its air; and lava behind its wall flows into
-     * the wall once the wall is broken. Mutation run: no seal in {@code CrateCaveFeature.carve} (red).
+     * the wall once the wall is broken.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLOW_TICKS)
     public void theCarveSealsLavaAndLavaBehindTheWallFlowsWhenOpened(GameTestHelper helper) {
@@ -279,8 +287,8 @@ public class CrateCaveSealTest {
     }
 
     /**
-     * The air cells joined to {@code start}, stopping a little past a crate cave's size; each is added to
-     * {@code seen}.
+     * The air cells joined to {@code start} that are {@link #readable}, stopping a little past a crate cave's size;
+     * each is added to {@code seen}. A cell that is not readable counts as a wall.
      */
     private static Set<BlockPos> pocket(ServerLevel level, BlockPos start, Set<BlockPos> seen) {
         Set<BlockPos> air = new HashSet<>();
@@ -292,7 +300,9 @@ public class CrateCaveSealTest {
             air.add(pos);
             for (Direction side : Direction.values()) {
                 BlockPos next = pos.relative(side);
-                if (!seen.contains(next) && level.getBlockState(next).isAir()) {
+                if (readable(next)
+                        && !seen.contains(next)
+                        && level.getBlockState(next).isAir()) {
                     seen.add(next);
                     queue.add(next);
                 }
@@ -301,11 +311,17 @@ public class CrateCaveSealTest {
         return air;
     }
 
-    /** Whether a lava source lies within two blocks of any of {@code air}, straight along an axis. */
+    /** Whether every read round {@code pos} ({@link #LAVA_REACH} blocks) stays inside the scanned square's loaded chunks. */
+    private static boolean readable(BlockPos pos) {
+        return Math.min(pos.getX(), pos.getZ()) >= SCAN + LAVA_REACH
+                && Math.max(pos.getX(), pos.getZ()) <= SCAN_LAST - LAVA_REACH;
+    }
+
+    /** Whether a lava source lies within {@link #LAVA_REACH} blocks of any of {@code air}, straight along an axis. */
     private static boolean lavaNear(ServerLevel level, Set<BlockPos> air) {
         for (BlockPos pos : air) {
             for (Direction side : Direction.values()) {
-                for (int step = 1; step <= 2; step++) {
+                for (int step = 1; step <= LAVA_REACH; step++) {
                     if (level.getFluidState(pos.relative(side, step)).isSourceOfType(Fluids.LAVA)) {
                         return true;
                     }
