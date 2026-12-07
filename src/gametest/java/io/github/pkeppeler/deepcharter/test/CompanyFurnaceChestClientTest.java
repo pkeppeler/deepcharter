@@ -2,7 +2,9 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.colony.SupplyCrateRenderer;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.ChestRenderer;
@@ -28,18 +31,26 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import org.joml.Vector3f;
 
 /**
  * The Company furnace and chest as the client loads them (#1421, ADR 0134). The vanilla furnace draws the firebox from
  * the mod's own textures in every state, its firedoor glowing only while it burns; the vanilla chest draws the supply
  * crate through the mod's renderer, while the trapped chest keeps vanilla's; the chest item and the chest's breaking
- * bits are the crate's; and the furnace and chest screens draw on the mod's panels, not vanilla's grey ones.
+ * bits are the crate's; and the furnace and chest screens draw on the mod's panels, not vanilla's grey ones. Each
+ * half of a double chest draws a half of one long crate (#1842) whose open side, turned to the chest's facing, meets
+ * its partner.
  */
 public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
+    /** How near a vertex lies to the block's edge to count as on it: well under the crate's half-pixel castings. */
+    private static final float EDGE = 0.01f;
+
     private static final List<String> SCREENS = List.of(
             "textures/gui/container/furnace.png",
             "textures/gui/container/generic_54.png",
@@ -51,6 +62,7 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheFirebox);
         context.runOnClient(CompanyFurnaceChestClientTest::expectTheScreens);
+        context.runOnClient(CompanyFurnaceChestClientTest::expectTheDoubleCrateHalves);
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             context.waitTicks(1);
             context.runOnClient(CompanyFurnaceChestClientTest::expectTheCrate);
@@ -58,8 +70,12 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
     }
 
     private static List<BakedQuad> quads(BlockStateModelSet models, BlockState state) {
+        return quads(models.get(state));
+    }
+
+    private static List<BakedQuad> quads(BlockStateModel model) {
         List<BlockStateModelPart> parts = new ArrayList<>();
-        models.get(state).collectParts(RandomSource.create(0), parts);
+        model.collectParts(RandomSource.create(0), parts);
         List<BakedQuad> quads = new ArrayList<>();
         for (BlockStateModelPart part : parts) {
             for (Direction side : Direction.values()) {
@@ -127,6 +143,59 @@ public class CompanyFurnaceChestClientTest implements FabricClientGameTest {
                 item.pickParticleMaterial(RandomSource.create(0)), "the chest item draws nothing");
         Identifier icon = name(iconMaterial.sprite());
         require(icon.getNamespace().equals(DeepCharter.MOD_ID), "the chest item draws " + icon + ", not the crate");
+    }
+
+    /**
+     * For each facing and each half of a double chest, the half's body is open on one side only, where it reaches the
+     * block's edge, and the renderer's turn to that facing puts that side against the partner block vanilla joins it
+     * to.
+     */
+    private static void expectTheDoubleCrateHalves(Minecraft client) {
+        for (ChestType type : List.of(ChestType.LEFT, ChestType.RIGHT)) {
+            BlockStateModel body = Objects.requireNonNull(
+                    client.getModelManager().getModel(SupplyCrateRenderer.bodyOf(type)),
+                    () -> "the double crate's " + type + " half is not loaded");
+            float minX = Float.MAX_VALUE;
+            float maxX = -Float.MAX_VALUE;
+            for (BakedQuad quad : quads(body)) {
+                for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
+                    minX = Math.min(minX, quad.position(i).x());
+                    maxX = Math.max(maxX, quad.position(i).x());
+                }
+            }
+            boolean east = maxX >= 1f - EDGE;
+            boolean west = minX <= EDGE;
+            require(
+                    east != west,
+                    type + " half reaches " + (east ? "both edges" : "neither edge") + ": " + minX + " to " + maxX);
+            Vector3f open = new Vector3f(east ? 1f : 0f, 0.5f, 0.5f);
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                PoseStack pose = new PoseStack();
+                SupplyCrateRenderer.turnToFacing(pose, facing);
+                Vector3f turned = pose.last().pose().transformPosition(open, new Vector3f());
+                Direction drawn = edge(turned);
+                BlockState chest = Blocks.CHEST
+                        .defaultBlockState()
+                        .setValue(ChestBlock.FACING, facing)
+                        .setValue(ChestBlock.TYPE, type);
+                Direction partner = ChestBlock.getConnectedDirection(chest);
+                require(
+                        drawn == partner,
+                        "a " + type + " half facing " + facing + " is open to the " + drawn + ", its partner is "
+                                + partner);
+            }
+        }
+    }
+
+    /** The horizontal side of the block that {@code point}, on the block's edge at mid height, lies on. */
+    private static Direction edge(Vector3f point) {
+        if (point.x() <= EDGE) {
+            return Direction.WEST;
+        }
+        if (point.x() >= 1f - EDGE) {
+            return Direction.EAST;
+        }
+        return point.z() <= EDGE ? Direction.NORTH : Direction.SOUTH;
     }
 
     private static void expectTheScreens(Minecraft client) {
