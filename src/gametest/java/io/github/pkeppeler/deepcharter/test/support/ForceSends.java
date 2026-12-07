@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
@@ -14,6 +17,7 @@ import org.apache.logging.log4j.core.config.Property;
 public final class ForceSends {
     private static final String MARKER = "standing on air - force-sending blocks below";
     private static final AtomicInteger COUNT = new AtomicInteger();
+    private static final AtomicInteger FLIGHT_TICKS = new AtomicInteger();
 
     static {
         AbstractAppender appender =
@@ -27,6 +31,7 @@ public final class ForceSends {
                 };
         appender.start();
         ((org.apache.logging.log4j.core.Logger) LogManager.getRootLogger()).addAppender(appender);
+        ServerTickEvents.END_SERVER_TICK.register(ForceSends::watchFlight);
     }
 
     private ForceSends() {}
@@ -34,5 +39,22 @@ public final class ForceSends {
     /** The lines logged since the JVM started. */
     public static int total() {
         return COUNT.get();
+    }
+
+    /**
+     * Monotonic: the server ticks, summed over players, in which a player not in spectator was in creative flight.
+     * Every landing that ends a flight logs the line over a floor the server holds (#1343), so a test that asserts no
+     * line fails when this moved.
+     */
+    public static int flightTicks() {
+        return FLIGHT_TICKS.get();
+    }
+
+    private static void watchFlight(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.getAbilities().flying && !player.isSpectator()) {
+                FLIGHT_TICKS.incrementAndGet();
+            }
+        }
     }
 }

@@ -39,6 +39,7 @@ DeepCharterClientGameTest 21
 DrifterClientTest 13
 FarChunksReleaseClientTest 12
 FloodlightBeamsClientTest 15
+ForceSendRateClientTest 59
 FrontCameraClientTest 45
 FuelPumpClientTest 14
 GiantFungiClientTest 1
