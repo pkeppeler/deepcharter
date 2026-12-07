@@ -735,10 +735,8 @@ public class SeatedTerminalsTest {
     }
 
     /**
-     * A new player's first seated use (#1496): a fresh join, board, and a right-click from the seat beside a pump opens
-     * the pump with no ration eaten. The handbook is the first thing a player is given, so it sits in slot 0, the slot
-     * a new player has selected, with the starting rations beside it; a second join gives neither again. Caught: a
-     * join grant that lands before the handbook and leaves food in the selected slot, which eats instead.
+     * #1496. Also checks the handbook is in slot 0 with the rations beside it, and that a second join gives neither
+     * again.
      */
     @GameTest(environment = "deepcharter-test:seated_terminals_first_use", structure = GROUND, maxTicks = 100)
     public void aNewPlayersFirstSeatedUseOpensThePumpAndEatsNothing(GameTestHelper helper) {
