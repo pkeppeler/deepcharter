@@ -6,6 +6,8 @@ status: accepted
 
 Issue [#1647](https://github.com/pkeppeler/deepcharter/issues/1647). This is the user's design of 2026-11-28, with their rule of 2026-12-01 that an iron pickaxe must dig all the way through the first zone of layer 1, and their picks of 2026-12-01 on the curve, the stop, enchantments, the ladder and the cues. It supersedes [ADR 0069](0069-a-hand-tool-can-brute-force-a-pod-only-block-at-a-ruinous-cost.md), under which any hand tool could brute-force a pod-only block at 60 s and a ruinous cost. It amends SPEC section 9 (Hardness) and section 10, and the hand-tool lines of [ADR 0050](0050-company-rock-can-be-blasted-and-the-drill-still-refuses-it.md) and [ADR 0052](0052-the-prospectors-best-drill-bites-company-rock-and-a-shaped-charge-clears-a-column.md).
 
+Amended by issue #1824: `LayerChain.bandAt` and `layerAt` answer empty for a level whose dimension type is given inline, so `HandBreak.outsideChain` is gone and the hand rule reads the chain directly; `InlineDimensionTypeTest` hosts such a level.
+
 ## Decision
 
 - **The first zone is untouched.** Layer 1's first zone, the Topsoil Claims, is the top third of its band (`Zones.span`): Y -65 to -128, 64 rows. A hand tool mines it at vanilla speed down to its floor. At Y -128 an iron pick breaks ore, the zone's hardest block, in 15 ticks (0.75 s) and its rock in 8 ticks (0.4 s). `HandDepthTest` pins both.

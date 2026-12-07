@@ -55,10 +55,6 @@ public final class HandDepth {
      * just below that zone's floor.
      */
     public static Optional<Integer> rowsBelowFirstZone(Level level, int y) {
-        // LayerChain throws on a dimension type given inline; such a level is outside the chain.
-        if (HandBreak.outsideChain(level)) {
-            return Optional.empty();
-        }
         Optional<Band> band = LayerChain.layerAt(level, y);
         if (band.isEmpty() || band.get().layer() != 1) {
             return Optional.empty();
