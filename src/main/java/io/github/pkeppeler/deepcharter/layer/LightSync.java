@@ -169,8 +169,9 @@ public final class LightSync {
     /**
      * Whether the chunk's light is being settled: it is held, it waits on a neighbour's queued light tasks or an
      * armed offer ({@link #hasPending}), or it is inside the window after a hold in which its published light is
-     * compared with what each player was sent. A seam crossing does not skip the send of such a chunk (#1185): the
-     * ahead send bypasses the ring hold (#494). Server thread only.
+     * compared with what each player was sent. A seam crossing skips the send of such a chunk only by handing its
+     * watch the light the rider's copy carried ({@link #keepSeamCopy}, #1997): the ahead send bypasses the ring hold
+     * (#494), so the copy may hold old light. Server thread only.
      */
     public static boolean watching(ServerLevel level, ChunkPos chunk) {
         Key key = new Key(level, chunk);
@@ -289,8 +290,10 @@ public final class LightSync {
                         return; // it does not tick yet: vanilla offers it when it does, reading the send future then
                     }
                     for (ServerPlayer player : level.players()) {
+                        // A rider whose crossing kept its seam copy holds the chunk: its watch sends the light (#1997).
                         if (player.getChunkTrackingView().contains(key.chunk)
                                 && !offer.sentSince().contains(player.getUUID())
+                                && !SeamSender.skippedAtCrossing(player, level, key.chunk)
                                 && !player.connection.chunkSender.isPending(key.chunk.pack())) {
                             player.connection.chunkSender.markChunkPendingToSend(sendable);
                         }
@@ -378,8 +381,9 @@ public final class LightSync {
                 continue;
             }
             if (!hold.trackedThroughout.contains(player.getUUID())) {
-                // A rider swapped in with this chunk was sent it at the swap, after the light settled: it holds
-                // it already. So does a player sent it since the hold began.
+                // A rider skipped at its crossing holds the chunk already: sent again at the swap after the light
+                // settled, or a seam copy whose light the watch puts right (#1997). So does a player sent it since
+                // the hold began.
                 if (!SeamSender.skippedAtCrossing(player, key.level, key.chunk)
                         && !hold.sentSince.contains(player.getUUID())) {
                     player.connection.chunkSender.markChunkPendingToSend(chunk);
@@ -399,7 +403,7 @@ public final class LightSync {
      * One number for the published light of every section of the chunk, both layers. An empty layer counts as 0 and its
      * {@code getData()} is not called (it allocates). A published layer is replaced, never written in place.
      */
-    private static int lightPrint(ServerLevel level, ChunkPos chunk) {
+    static int lightPrint(ServerLevel level, ChunkPos chunk) {
         LevelLightEngine engine = level.getLightEngine();
         int print = 1;
         for (LightLayer layer : LightLayer.values()) {
@@ -436,6 +440,25 @@ public final class LightSync {
             watch.held.put(player.getUUID(), lightPrint(level, chunk));
             watch.keepOpen(level.getServer().getTickCount());
         }
+    }
+
+    /**
+     * Called when a crossing leaves {@code player} the copy of the chunk sent ahead, whose light had the print {@code
+     * sentPrint} ({@link #lightPrint}), while the chunk's light is being settled (#1997). The chunk's watch takes the
+     * record, so once the chunk can be sent it sends the player a light packet if the published light differs. Returns
+     * false, taking nothing, for a chunk that is not loaded: the crossing sends that one again.
+     */
+    static boolean keepSeamCopy(ServerPlayer player, ServerLevel level, ChunkPos chunk, int sentPrint) {
+        if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null) {
+            return false;
+        }
+        Key key = new Key(level, chunk);
+        DORMANT.remove(key);
+        int now = level.getServer().getTickCount();
+        NetWatch watch = NET.computeIfAbsent(key, k -> new NetWatch(now));
+        watch.held.put(player.getUUID(), sentPrint);
+        watch.keepOpen(now);
+        return true;
     }
 
     /** Called when a chunk packet is about to be built for a player: the player will hold the light published now. */

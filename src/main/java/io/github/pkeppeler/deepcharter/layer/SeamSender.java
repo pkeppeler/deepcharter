@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
@@ -67,6 +69,8 @@ public final class SeamSender {
         boolean accepted;
 
         final LongSet sent = new LongOpenHashSet();
+        /** The print of the light ({@link LightSync#lightPrint}) each position's copy carried when sent ahead. */
+        final Long2IntMap prints = new Long2IntOpenHashMap();
         /** Positions in the area that were sent and have since changed or may have: the crossing sends them again. */
         final LongSet stale = new LongOpenHashSet();
         /**
@@ -117,8 +121,11 @@ public final class SeamSender {
     /** Riders' seams by UUID. Server thread only. */
     private static final Map<UUID, RiderSeam> STATE = new HashMap<>();
 
+    /** A chunk's payload and the print of the light it carries. */
+    private record Built(SeamChunkPayload payload, int print) {}
+
     /** The payloads built this tick, shared by every rider that needs the chunk; null for a chunk that cannot be sent. Server thread only. */
-    private static final Map<Chunk, @Nullable SeamChunkPayload> BUILT = new HashMap<>();
+    private static final Map<Chunk, @Nullable Built> BUILT = new HashMap<>();
 
     /**
      * Chunks out from the centre that can be sent: one less than the ticket's radius. A ticket of radius {@code r} puts the chunk at
@@ -253,7 +260,9 @@ public final class SeamSender {
 
     /**
      * Whether vanilla's mark of {@code pos} of {@code level} as pending to send to {@code player} is skipped: during a crossing, when the
-     * rider was sent the chunk ahead, it has not changed since, and its light is not being settled.
+     * rider was sent the chunk ahead and it has not changed since. A chunk whose light is being settled is skipped only
+     * once its watch has taken the light the rider's copy carried, and so sends the rider a light packet if that is not
+     * the published light (#1997).
      */
     public static boolean takePreSent(ServerPlayer player, ServerLevel level, ChunkPos pos) {
         if (!crossing) {
@@ -264,8 +273,13 @@ public final class SeamSender {
         if (seam == null
                 || !seam.lower.equals(level.dimension())
                 || !seam.sent.contains(packed)
-                || seam.stale.contains(packed)
-                || (!seam.fresh.contains(packed) && LightSync.watching(level, pos))) {
+                || seam.stale.contains(packed)) {
+            return false;
+        }
+        if (!seam.fresh.contains(packed)
+                && LightSync.watching(level, pos)
+                && !(seam.prints.containsKey(packed)
+                        && LightSync.keepSeamCopy(player, level, pos, seam.prints.get(packed)))) {
             return false;
         }
         seam.skipped.add(packed);
@@ -609,6 +623,7 @@ public final class SeamSender {
             inArea.add(ChunkPos.pack(seam.centre.x() + offset.x(), seam.centre.z() + offset.z()));
         }
         seam.sent.removeIf(pos -> !inArea.contains(pos));
+        seam.prints.keySet().removeIf(pos -> !inArea.contains(pos));
         seam.stale.removeIf(pos -> !inArea.contains(pos));
         seam.fresh.removeIf(pos -> !inArea.contains(pos));
         seam.oversize.clear();
@@ -647,10 +662,11 @@ public final class SeamSender {
             if (seam.sent.contains(packed) || seam.oversize.contains(packed)) {
                 continue;
             }
-            SeamChunkPayload payload = build(below, pos);
-            if (payload == null) {
+            Built built = build(below, pos);
+            if (built == null) {
                 continue;
             }
+            SeamChunkPayload payload = built.payload();
             int size = estimatedBytes(payload.chunk());
             if (!fitsPayload(size)) {
                 DeepCharter.LOGGER.warn(
@@ -664,6 +680,7 @@ public final class SeamSender {
             }
             ServerPlayNetworking.send(player, payload);
             seam.sent.add(packed);
+            seam.prints.put(packed, built.print());
             seam.bytes += size;
             bytes += size;
             if (bytes >= budget) {
@@ -672,19 +689,27 @@ public final class SeamSender {
         }
     }
 
-    /** The payload of a chunk, built once a tick and shared by the riders that need it; null for a chunk that is not loaded or not lit yet. */
-    private static @Nullable SeamChunkPayload build(ServerLevel below, ChunkPos pos) {
+    /**
+     * The payload of a chunk, built once a tick and shared by the riders that need it; null for a chunk that is not
+     * loaded or not lit yet. The print is taken before the packet, so light published in between makes the watch send a
+     * light packet, never skip one.
+     */
+    private static @Nullable Built build(ServerLevel below, ChunkPos pos) {
         Chunk key = new Chunk(below.dimension(), pos.pack());
         if (BUILT.containsKey(key)) {
             return BUILT.get(key);
         }
         LevelChunk chunk = below.getChunkSource().chunkMap.getChunkToSend(pos.pack());
-        SeamChunkPayload payload = chunk == null
-                ? null
-                : new SeamChunkPayload(
-                        below.dimension(),
-                        new ClientboundLevelChunkWithLightPacket(chunk, below.getLightEngine(), null, null));
-        BUILT.put(key, payload);
-        return payload;
+        Built built = null;
+        if (chunk != null) {
+            int print = LightSync.lightPrint(below, pos);
+            built = new Built(
+                    new SeamChunkPayload(
+                            below.dimension(),
+                            new ClientboundLevelChunkWithLightPacket(chunk, below.getLightEngine(), null, null)),
+                    print);
+        }
+        BUILT.put(key, built);
+        return built;
     }
 }

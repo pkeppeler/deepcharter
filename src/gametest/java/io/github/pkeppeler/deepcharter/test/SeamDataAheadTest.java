@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.layer.SeamPreparePayload;
 import io.github.pkeppeler.deepcharter.layer.SeamSender;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LightEngineGate;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayerTicketGate;
@@ -21,6 +22,8 @@ import io.github.pkeppeler.deepcharter.test.support.SeamSite;
 import io.github.pkeppeler.deepcharter.test.support.SeamSite.Run;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,6 +34,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
@@ -38,9 +42,12 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.lighting.LevelLightEngine;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -601,18 +608,24 @@ public class SeamDataAheadTest {
     }
 
     /**
-     * A crossing made while {@code LightSync} settles the light of part of the area sends those chunks again, since
-     * their copies sent ahead may hold old light, and no others but the pocket's (#1985). That is the cost of a rider
-     * that drops within the 100 ticks a send ahead reopens a watch for. A light hold drawn on the area's corner on the
-     * tick before the drop opens a watch on the four corner chunks inside the area: each is sent again, once. Every
-     * other chunk sent again, once, was watched before the arrival or changed by the carve ({@link #carvedAround}), and
-     * the rest are skipped.
+     * A crossing made while {@code LightSync} settles the light of part of the area keeps the rider's copies of those
+     * chunks (#1997): none is sent again, and each chunk's watch sends the rider a light packet where the published
+     * light is not the light its copy carried. On the tick before the drop, a hold is drawn on the area's corner with
+     * its light tasks held back ({@link LightEngineGate}), so the corner's 3x3 stays held past the arrival, and a
+     * second on the chunk beside it arms a ring offer on the corner, which cannot be sent. The corner's block light is
+     * changed with no block change, so its copy holds old light, as one sent before its light was published does. Once
+     * the holds end, no chunk watched before the arrival and unchanged by the carve ({@link #carvedAround}) has been
+     * sent again, a carved one at most once, and the rider holds the published light of every watched chunk.
      */
     @GameTest(maxTicks = CROSSING_MAX_TICKS + FarChunks.AWAIT_BUDGET_TICKS)
-    public void aCrossingWhileLightIsSettlingSendsAgainOnlyTheWatchedChunks(GameTestHelper helper) {
+    public void aCrossingWhileLightIsSettlingKeepsTheWatchedCopiesAndSendsTheirLight(GameTestHelper helper) {
         Set<ChunkPos> watched = new HashSet<>();
         ChunkPos[] corner = {null};
-        FarChunks.Deadline resent = FarChunks.deadline();
+        SectionPos[] changed = {null};
+        byte[][] carried = {null};
+        int[] releasedAt = {-1};
+        FarChunks.Deadline released = FarChunks.deadline();
+        FarChunks.Deadline lit = FarChunks.deadline();
         crossingScenario(
                 helper,
                 FIRST_INDEX + 15,
@@ -620,54 +633,134 @@ public class SeamDataAheadTest {
                 watched,
                 run -> {
                     int radius = SeamSender.SEND_RADIUS;
-                    corner[0] = new ChunkPos(
+                    ChunkPos cornerChunk = new ChunkPos(
                             run.site().centre().x() + radius,
                             run.site().centre().z() + radius);
-                    LightSync.holdSendUntilLit(run.site().two(), corner[0]);
+                    corner[0] = cornerChunk;
+                    ServerLevel two = run.site().two();
+                    LightEngineGate.close(cornerChunk);
+                    LightSync.holdSendUntilLit(two, cornerChunk);
+                    LightSync.holdSendUntilLit(two, new ChunkPos(cornerChunk.x() - 1, cornerChunk.z()));
+                    SectionPos section = litSection(helper, two, cornerChunk);
+                    changed[0] = section;
+                    carried[0] = blockLight(two, section).clone();
+                    two.getLightEngine().queueSectionData(LightLayer.BLOCK, section, otherLight(carried[0]));
                 },
                 (run, mock, ticks) -> {
-                    ResourceKey<Level> two = run.site().two().dimension();
-                    Set<ChunkPos> ahead = area(run.site().centre());
+                    ServerLevel two = run.site().two();
                     ChunkPos cornerChunk = Objects.requireNonNull(corner[0], "set before the drop");
-                    List<ChunkPos> held = ahead.stream()
-                            .filter(pos -> pos.getChessboardDistance(cornerChunk) <= 1)
-                            .toList();
-                    if (ticks < SETTLE_TICKS) {
-                        return;
-                    }
-                    // The held chunks are sent once their hold ends, which takes the light engine's time.
-                    boolean allSent = held.stream().allMatch(pos -> mock.timesSentIn(two, pos) > 0);
-                    resent.await(
-                            helper,
-                            run.site().two(),
-                            allSent,
-                            () -> "the watched corner chunks " + held + " were not all sent again");
-                    if (!allSent) {
-                        return;
-                    }
-                    expect(
-                            helper,
-                            watched.containsAll(held),
-                            "the hold on %s left %s watched before the arrival, not all of %s",
-                            cornerChunk,
-                            watched,
-                            held);
-                    Set<ChunkPos> carved = carvedAround(mock.player().blockPosition());
-                    for (ChunkPos pos : ahead) {
-                        int sent = mock.timesSentIn(two, pos);
-                        boolean allowed = watched.contains(pos) || carved.contains(pos);
+                    try {
+                        if (releasedAt[0] < 0) {
+                            // The gate holds the corner past the arrival, so the crossing meets it held.
+                            expect(
+                                    helper,
+                                    two.getChunkSource().chunkMap.getChunkToSend(cornerChunk.pack()) == null,
+                                    "the corner %s was sendable at the arrival: the hold did not outlast it",
+                                    cornerChunk);
+                            if (ticks < SETTLE_TICKS) {
+                                return;
+                            }
+                            LightEngineGate.release(cornerChunk);
+                            releasedAt[0] = ticks;
+                        }
+                        boolean sendable = two.getChunkSource().chunkMap.getChunkToSend(cornerChunk.pack()) != null;
+                        released.await(helper, two, sendable, () -> "the corner " + cornerChunk + " stayed held");
+                        if (!sendable || ticks - releasedAt[0] < SETTLE_TICKS) {
+                            return;
+                        }
+                        SectionPos section = Objects.requireNonNull(changed[0], "set before the drop");
                         expect(
                                 helper,
-                                sent == 0 || (sent == 1 && allowed),
-                                "the chunk %s was sent %d times at the crossing; watched before the arrival: %s,"
-                                        + " changed by the carve: %s",
-                                pos,
-                                sent,
-                                watched.contains(pos),
-                                carved.contains(pos));
+                                !Arrays.equals(blockLight(two, section), carried[0]),
+                                "the block light of %s did not change, so no copy held old light",
+                                section);
+                        checkWatchedKept(helper, run, mock, watched, cornerChunk, lit);
+                    } catch (RuntimeException e) {
+                        LightEngineGate.release(cornerChunk);
+                        throw e;
                     }
-                    helper.succeed();
                 });
+    }
+
+    /**
+     * The checks of the watched crossing once the holds have ended: no watched chunk unchanged by the carve was sent
+     * again, a carved one at most once, and the rider holds the published light of every watched chunk, which may take
+     * the light engine's time. Succeeds the test.
+     */
+    private static void checkWatchedKept(
+            GameTestHelper helper,
+            Run run,
+            MockPlayer mock,
+            Set<ChunkPos> watched,
+            ChunkPos cornerChunk,
+            FarChunks.Deadline lit) {
+        ServerLevel two = run.site().two();
+        ResourceKey<Level> dimension = two.dimension();
+        Set<ChunkPos> ahead = area(run.site().centre());
+        expect(
+                helper,
+                watched.contains(cornerChunk),
+                "the holds on %s left %s watched before the arrival, without the corner",
+                cornerChunk,
+                watched);
+        Set<ChunkPos> carved = carvedAround(mock.player().blockPosition());
+        for (ChunkPos pos : ahead) {
+            int sent = mock.timesSentIn(dimension, pos);
+            expect(
+                    helper,
+                    sent == 0 || (sent == 1 && carved.contains(pos)),
+                    "the chunk %s was sent %d times at the crossing; watched before the arrival: %s,"
+                            + " changed by the carve: %s",
+                    pos,
+                    sent,
+                    watched.contains(pos),
+                    carved.contains(pos));
+        }
+        List<String> stale = new ArrayList<>();
+        for (ChunkPos pos : watched) {
+            for (LightLayer layer : LightLayer.values()) {
+                BitSet sections = mock.clientLightIn(dimension).staleSections(two.getLightEngine(), layer, pos);
+                if (!sections.isEmpty()) {
+                    stale.add(pos + " " + layer + " " + sections);
+                }
+            }
+        }
+        lit.await(
+                helper,
+                two,
+                stale.isEmpty(),
+                () -> "the rider holds old light in " + stale + "; light packets: "
+                        + mock.clientLightIn(dimension).events().stream()
+                                .filter(event -> event.contains(" light "))
+                                .toList());
+        if (stale.isEmpty()) {
+            helper.succeed();
+        }
+    }
+
+    /** The lowest light section of {@code chunk} that holds block light data: one whose change a client can miss. */
+    private static SectionPos litSection(GameTestHelper helper, ServerLevel level, ChunkPos chunk) {
+        LevelLightEngine engine = level.getLightEngine();
+        for (int y = engine.getMinLightSection(); y < engine.getMaxLightSection(); y++) {
+            SectionPos section = SectionPos.of(chunk, y);
+            DataLayer data = engine.getLayerListener(LightLayer.BLOCK).getDataLayerData(section);
+            if (data != null) {
+                return section;
+            }
+        }
+        throw failure(helper, "the chunk %s holds no block light data to change", chunk);
+    }
+
+    private static byte[] blockLight(ServerLevel level, SectionPos section) {
+        DataLayer data = Objects.requireNonNull(
+                level.getLightEngine().getLayerListener(LightLayer.BLOCK).getDataLayerData(section),
+                "picked by litSection");
+        return data.getData();
+    }
+
+    /** A section of block light 9 everywhere, or 10 if {@code carried} already starts with 9. */
+    private static DataLayer otherLight(byte[] carried) {
+        return new DataLayer(new DataLayer(carried).get(0, 0, 0) == 9 ? 10 : 9);
     }
 
     /**
