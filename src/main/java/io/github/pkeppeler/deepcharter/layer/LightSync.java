@@ -290,15 +290,26 @@ public final class LightSync {
                         return; // it does not tick yet: vanilla offers it when it does, reading the send future then
                     }
                     for (ServerPlayer player : level.players()) {
-                        // A rider whose crossing kept its seam copy holds the chunk: its watch sends the light (#1997).
                         if (player.getChunkTrackingView().contains(key.chunk)
                                 && !offer.sentSince().contains(player.getUUID())
-                                && !SeamSender.skippedAtCrossing(player, level, key.chunk)
+                                && !keptAtCrossing(key, player)
                                 && !player.connection.chunkSender.isPending(key.chunk.pack())) {
                             player.connection.chunkSender.markChunkPendingToSend(sendable);
                         }
                     }
                 }));
+    }
+
+    /**
+     * Whether {@code player}'s crossing kept its copy of the chunk and the chunk's watch holds the light that copy
+     * carried, so the watch, not a resend, puts its light right (#1997). A copy skipped while no watch was open has no
+     * record here, and a watch opened while the chunk could not be sent records none: the offer sends it the chunk.
+     */
+    private static boolean keptAtCrossing(Key key, ServerPlayer player) {
+        NetWatch watch = NET.get(key);
+        return watch != null
+                && watch.held.containsKey(player.getUUID())
+                && SeamSender.skippedAtCrossing(player, key.level, key.chunk);
     }
 
     /** A chunk that loads while a neighbour's draw still has light tasks queued waits for them. */

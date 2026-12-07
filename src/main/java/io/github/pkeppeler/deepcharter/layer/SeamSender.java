@@ -278,12 +278,21 @@ public final class SeamSender {
         }
         if (!seam.fresh.contains(packed)
                 && LightSync.watching(level, pos)
-                && !(seam.prints.containsKey(packed)
-                        && LightSync.keepSeamCopy(player, level, pos, seam.prints.get(packed)))) {
+                && !handLightToWatch(player, level, seam, pos)) {
             return false;
         }
         seam.skipped.add(packed);
         return true;
+    }
+
+    /**
+     * Hands the chunk's watch the light the rider's copy carried, so the copy may be kept while its light settles.
+     * False, with nothing handed, when no print was recorded for the position: every chunk {@link #stream} sends has
+     * one, so that is a guard, not a path: {@code prints.get} would read 0 for it, not the light the copy carried.
+     */
+    private static boolean handLightToWatch(ServerPlayer player, ServerLevel level, RiderSeam seam, ChunkPos pos) {
+        long packed = pos.pack();
+        return seam.prints.containsKey(packed) && LightSync.keepSeamCopy(player, level, pos, seam.prints.get(packed));
     }
 
     /** The server tick at which a crossing into {@code level} stops being recoverable by a client that reports it failed. */
