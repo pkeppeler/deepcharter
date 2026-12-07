@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Tests tools/ci-gl-fetch.sh with stub apt-get, curl and sudo on PATH: a trickling host gives way to the next mirror,
+# which resumes the partial file; a file whose hash differs from the index is never staged; a plain URI is fetched
+# from its own host. The stub curl serves files from a local tree, by host: `slow` serves half of what is left and
+# fails as curl's speed limit does (28), `bad` serves garbage, `gone` 404s (22), any other host serves the rest.
+# Usage: tools/tests/ci-gl-fetch.test.sh
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/srv/pool/main/m/mesa" "$work/archives"
+
+cat >"$work/bin/sudo" <<'EOF'
+#!/usr/bin/env bash
+exec "$@"
+EOF
+cat >"$work/bin/apt-get" <<'EOF'
+#!/usr/bin/env bash
+cat "$STUB_URIS"
+EOF
+cat >"$work/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+out= url=
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    -o) out=$2; shift ;;
+    --connect-timeout | --speed-limit | --speed-time | -C) shift ;;
+    -*) ;;
+    *) url=$1 ;;
+  esac
+  shift
+done
+host=$(cut -d/ -f3 <<<"$url")
+echo "$host" >>"$STUB_LOG"
+src=$STUB_SRV/pool/${url#*/pool/}
+have=$(stat -c %s "$out" 2>/dev/null || echo 0)
+left=$(($(stat -c %s "$src") - have))
+case $host in
+  gone) exit 22 ;;
+  slow) tail -c +$((have + 1)) "$src" | head -c $((left / 2)) >>"$out"; exit 28 ;;
+  bad) head -c "$left" /dev/zero >>"$out" ;;
+  *) tail -c +$((have + 1)) "$src" >>"$out" ;;
+esac
+EOF
+chmod +x "$work/bin/"*
+
+deb=$work/srv/pool/main/m/mesa/mesa-libgallium_1_amd64.deb
+head -c 100000 /dev/urandom >"$deb"
+size=$(stat -c %s "$deb")
+hash=$(sha256sum <"$deb" | cut -d' ' -f1)
+
+fail=0
+check() { # check <description> <condition...>
+  local desc=$1
+  shift
+  if "$@"; then echo "ok   $desc"; else echo "FAIL $desc"; fail=1; fi
+}
+
+# run <mirror hosts, one per line> <uri prefix> <hash>: prints the fetcher's status; its output is in $work/out.
+run() {
+  printf '%s\n' "$1" | sed 's|.*|http://&/ubuntu/\tpriority:1|' >"$work/mirrors.txt"
+  echo "'$2/pool/main/m/mesa/mesa-libgallium_1_amd64.deb' mesa-libgallium_1_amd64.deb $size SHA256:$3" >"$work/uris"
+  rm -rf "$work/fetch" "$work/archives/"* "$work/log"
+  : >"$work/log"
+  local status=0
+  PATH="$work/bin:$PATH" STUB_URIS=$work/uris STUB_SRV=$work/srv STUB_LOG=$work/log GL_FETCH_DIR=$work/fetch \
+    GL_FETCH_ARCHIVES=$work/archives GL_FETCH_ATTEMPTS=4 bash "$root/tools/ci-gl-fetch.sh" pkg >"$work/out" 2>&1 \
+    || status=$?
+  echo "$status"
+}
+# shellcheck disable=SC2329 # check calls it
+staged() { cmp -s "$deb" "$work/archives/mesa-libgallium_1_amd64.deb"; }
+# shellcheck disable=SC2329 # check calls it
+hosts() { [[ $(paste -sd' ' "$work/log") == "$1" ]]; }
+
+status=$(run $'slow\nfast' "mirror+file:$work/mirrors.txt" "$hash")
+check "a trickle moves to the next mirror and the file is staged" [ "$status" = 0 ]
+check "the staged file is the served one" staged
+check "the next mirror resumed after the slow one" hosts "slow fast"
+check "the stopped attempt logs where it stopped and curl's exit" grep -q "from http://slow/ubuntu/ stopped at $((size / 2)) of $size bytes (curl exit 28)" "$work/out"
+
+status=$(run $'gone\nslow\nfast' "mirror+file:$work/mirrors.txt" "$hash")
+check "a 404 and a trickle still end on the good mirror" [ "$status" = 0 ]
+check "the hosts were tried in the list's order" hosts "gone slow fast"
+
+status=$(run $'bad' "mirror+file:$work/mirrors.txt" "$hash")
+check "a wrong file is dropped and fetched again from archive.ubuntu.com" [ "$status" = 0 ]
+check "the staged file is the right one, not the wrong one" staged
+check "archive.ubuntu.com is tried after the list" hosts "bad archive.ubuntu.com"
+
+status=$(run fast "http://own.example/debian" "$hash")
+check "a plain URI is fetched from its own host" [ "$status" = 0 ]
+check "only its own host, no Ubuntu fallback outside Ubuntu" hosts "own.example"
+
+status=$(run fast "mirror+file:$work/mirrors.txt" "0000")
+check "a file that never matches the index fails the run" [ "$status" != 0 ]
+check "and is never staged" [ ! -e "$work/archives/mesa-libgallium_1_amd64.deb" ]
+check "the failure names the file" grep -q "mesa-libgallium_1_amd64.deb failed after 4 attempts" "$work/out"
+
+usage=0
+bash "$root/tools/ci-gl-fetch.sh" >/dev/null 2>&1 || usage=$?
+check "no package is a usage error" [ "$usage" = 2 ]
+
+exit "$fail"
