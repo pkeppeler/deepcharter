@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.ForceSendProbe;
 import io.github.pkeppeler.deepcharter.test.support.ForceSends;
 import io.github.pkeppeler.deepcharter.test.support.HeapHistogram;
 import io.github.pkeppeler.deepcharter.test.support.SeamPodScene;
@@ -22,6 +23,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkLevel;
@@ -29,6 +31,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,6 +47,10 @@ import org.slf4j.LoggerFactory;
  * misses an object kept once and never again. The server's chunks are counted through their tickets, so it also misses
  * a chunk whose ticket is gone but whose unload stalls; left to settle, the layers held 4418 chunks after trips 1, 2
  * and 10 (#1301), so none did then.
+ *
+ * <p>Vanilla's "standing on air" force-send is also counted, and must not come: it checks only a player on foot, and
+ * the real client is seated or floating from the first seat on ({@link #trip}). A control after the trips makes the
+ * line come once in this run (#1366).
  */
 public class BoreTripsClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("BoreTripsClientTest");
@@ -60,6 +68,11 @@ public class BoreTripsClientTest implements FabricClientGameTest {
      * so the default wait would end in the watchdog's dump instead of naming the chunk.
      */
     private static final int LAST_SETTLE_SECONDS = 30;
+
+    /** How far above layer 1's floor the control's block sits: low enough that the fall after it does no harm. */
+    private static final int CONTROL_BLOCK_HEIGHT = 3;
+    /** How far above the control's block the client is dropped. */
+    private static final int CONTROL_DROP = 2;
 
     private static final double X = 15000.5;
     private static final double Z = 3000.5;
@@ -108,6 +121,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
         int forceSendsBefore = ForceSends.total();
         int flightBefore = ForceSends.flightTicks();
         TwoSeatPods.armClient(true);
+        ForceSendProbe.watch(true);
         List<Tripped> trips = new ArrayList<>();
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID clientId = two.server()
@@ -136,6 +150,13 @@ public class BoreTripsClientTest implements FabricClientGameTest {
                     trips.add(held);
                     LOGGER.info("BORE-TRIP {}", held);
                 }
+                // A guard and not evidence: vanilla checks only a player on foot, and the rider is seated or floating.
+                int forceSends = trips.getLast().forceSends();
+                require(
+                        forceSends == 0,
+                        "vanilla force-sent the blocks below a player " + forceSends + " times in " + TRIPS + " trips: "
+                                + shots());
+                control(context, two, clientId, site);
             } finally {
                 two.server()
                         .runOnServer(server -> List.of(site.one(), site.two())
@@ -143,6 +164,7 @@ public class BoreTripsClientTest implements FabricClientGameTest {
                                         .removeTicketWithRadius(TicketType.DRAGON, CONTROL, CONTROL_RADIUS)));
             }
         } finally {
+            ForceSendProbe.watch(false);
             TwoSeatPods.armClient(false);
         }
         int flew = ForceSends.flightTicks() - flightBefore;
@@ -185,11 +207,6 @@ public class BoreTripsClientTest implements FabricClientGameTest {
                 "LightSync holds " + last.lightNetWatches() + " watches (" + last.ringWatches()
                         + " on the outermost ring) once settled after " + TRIPS + " trips, "
                         + second.lightNetWatches() + " (" + second.ringWatches() + ") after the second");
-        // A guard and not evidence: vanilla reaches this only for a player who is not a passenger, and the test's rider
-        // stays seated, so it passes however the pod is dropped. It would catch a rider who ended up on foot.
-        require(
-                last.forceSends() == 0,
-                "vanilla force-sent the blocks below a player " + last.forceSends() + " times in " + TRIPS + " trips");
         // The tickets and not the loaded chunks: each crossing moves both players' view areas, which load over
         // about 300 ticks, longer than a trip, so the loaded count is wherever that load had got to (#1301). A chunk
         // kept across trips by a ticket shows here as a ticket that stays. It misses a chunk whose ticket is gone but
@@ -260,7 +277,66 @@ public class BoreTripsClientTest implements FabricClientGameTest {
                                     + two.mock().player().getVehicle();
                         }));
         context.waitTicks(20);
+        // Vanilla checks a player's footing only on foot, from a move packet that says on-ground, against the
+        // collision of the server's last move of them, which a seat leaves stale. Dropped on its feet, the client
+        // sent such packets, and at a CI lag spike one logged the line (#1740). Floating, the client never says
+        // on-ground. The client must know before the drop: a flag that came after it would leave a tick of gravity.
+        two.server().runOnServer(server -> SeamPodScene.player(server, clientId).setNoGravity(true));
+        ClientWait.until(
+                context,
+                "the client to know its player floats, before the pod drops it",
+                client -> client.player != null && client.player.isNoGravity());
         SeamPodScene.finish(two, pod);
+    }
+
+    /**
+     * The positive control (#1366), by the mechanism of {@code OnFootForceSendClientTest}'s control: the server
+     * removes the block under a landing without telling the client, and the client drops onto the copy it still
+     * holds. Exactly one line must come, over no server block. The trips logged none, so vanilla's 200 ticks between
+     * lines are clear.
+     */
+    private static void control(ClientGameTestContext context, TwoPlayerServer two, UUID clientId, Site site) {
+        BlockPos block = BlockPos.containing(site.x(), site.floorY() + CONTROL_BLOCK_HEIGHT, site.z());
+        two.server()
+                .runOnServer(server -> site.one().setBlock(block, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL));
+        ClientWait.until(
+                context,
+                "the client holding the control's block in layer 1",
+                client -> SeamPodScene.inLayer(client, 1)
+                        && client.level != null
+                        && client.level.getBlockState(block).is(Blocks.STONE));
+        // Clears what the trips recorded, so the shot read below is the control's.
+        ForceSendProbe.watch(false);
+        ForceSendProbe.watch(true);
+        int before = ForceSends.total();
+        two.server().runOnServer(server -> {
+            // room-carver: removes the test's own block, in the shaft the scene carved
+            site.one().setBlock(block, Blocks.AIR.defaultBlockState(), Block.UPDATE_INVISIBLE);
+            ServerPlayer real = SeamPodScene.player(server, clientId);
+            real.setNoGravity(false);
+            real.setHealth(real.getMaxHealth());
+            real.teleportTo(site.one(), site.x(), block.getY() + 1 + CONTROL_DROP, site.z(), Set.of(), 0, 0, true);
+        });
+        ClientWait.until(
+                context,
+                "a force-send line for the client landing on a block the server removed unseen",
+                () -> ForceSends.total() > before,
+                () -> "no line; client at "
+                        + context.computeOnClient(client -> client.player == null ? "none" : client.player.position()));
+        int lines = ForceSends.total() - before;
+        ForceSendProbe.Shot shot = ForceSendProbe.poll();
+        require(
+                lines == 1 && shot != null && !shot.serverSupported(),
+                "the control logged " + lines + " force-send lines, not 1 over no server block: " + shot);
+    }
+
+    /** The force-sends the probe recorded, each with the moves before it, for a failure message. */
+    private static List<ForceSendProbe.Shot> shots() {
+        List<ForceSendProbe.Shot> shots = new ArrayList<>();
+        for (ForceSendProbe.Shot shot = ForceSendProbe.poll(); shot != null; shot = ForceSendProbe.poll()) {
+            shots.add(shot);
+        }
+        return shots;
     }
 
     /**
