@@ -72,8 +72,8 @@ public class BlastingChargeTest {
 
     /**
      * As {@link #scene(GameTestHelper, int, Consumer, Consumer, Verify)}, with {@code beforeSet} run on the resting pod
-     * just before the charge is set, and {@code atBlast} on the tick the charge blows, once the pod's tick has blasted and
-     * before any later tick lets a fluid flow into what it cleared (#1530).
+     * just before the charge is set, and {@code atBlast} on the tick the charge blows, after the pod's tick blasted and
+     * before a later tick lets a fluid flow into what it cleared (#1530).
      */
     private static void scene(
             GameTestHelper helper,
