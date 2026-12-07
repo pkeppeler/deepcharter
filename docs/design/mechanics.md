@@ -3009,7 +3009,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 **The ladder** (hand, then automated, then mastery).
 1. **By hand: light.** The Retained come to dark places only. Keep the hall lit (the kit's lamps are, and a lamp is cheap) and nothing comes.
 2. **Automated: carry your fuel.** A pod's tank is not storage. Fuel in the pod, or in a pod's reserve tank, is never taken; only fuel left in a barrel is.
-3. **Mastery (later, #926 and #1005):** rated, damped, closed shells keep the Sleeper's and the Recovery out as well.
+3. **Mastery (#926 and #1005, built; the Recovery with #1006):** rated, damped, closed shells keep the Sleeper's out as well.
 
 **Trade-offs.** Stored fuel is convenient (a full barrel at the outpost saves the trip down) and is what the dark takes. The lamp costs nothing but the kit's own, so the real cost is a hall left dark and stocked: an outpost you build, stock, and abandon.
 
@@ -3023,7 +3023,7 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Harder or easier.** Harder than main for one case only: fuel left in a dark hall's storage, which nothing took before. A lit hall, a pod's tank, and a hall a player stays near are as they were. The early game is unchanged (the kit's lamps keep the first hall lit).
 
-**Knobs.** `SettlingTuning`: `windowTicks` 1200, `sweepIntervalTicks` 100, `nearBlocks` 48, the reach (8 out, 8 up, 2 down), `maxWindowsPerSweep` 2000, `pendingCap` 10000, `fuelShare` 0.25, `maxFuelItemsPerVisit` 16, `maxOrePerVisit` 4, `maxBlocksPerVisit` 3, and the per-layer rates (Retained 2 and 6 a day; the Sleeper's and the Recovery 0 until #1005 and #1006).
+**Knobs.** `SettlingTuning`: `windowTicks` 1200, `sweepIntervalTicks` 100, `nearBlocks` 48, the reach (8 out, 8 up, 2 down), `maxWindowsPerSweep` 2000, `pendingCap` 10000, `fuelShare` 0.25, `maxFuelItemsPerVisit` 16, `maxOrePerVisit` 4, `maxBlocksPerVisit` 3, and the per-layer rates (Retained 2 and 6 a day; the Sleeper's 3 a day per unit of noise in layer 3 since #1005; the Recovery 0 until #1006).
 
 **Open questions.** Whether "dark" should count the whole hall rather than any dark corner (a hall with one dead lamp is dark enough now). Whether outposts should have numbers of their own, so the alert does not name a layer. The incident report is read by the first member to return, so the rest of the charter never sees it; a shared log may be better. The salvage heap's art is the crate's.
 
@@ -3069,13 +3069,41 @@ The film has no collision, breaks at once by hand or by the drill, drops nothing
 
 **Trade-offs.** Felt costs glowcaps, which are also hand lights. A curtain hides what is past it: a pod pushing through cannot see the drifter on the far side. A machine in a booth is reached only by walking through felt.
 
-**Harder or easier.** Harder than main in layer 3 only, and only while a player is there: an open hall with a furnace draws Drifters, and each burst there eats two unrated blocks. Layers 1 and 2 are unchanged (nothing hunts by ear there). Away settling is unchanged until #1005.
+**Harder or easier.** Harder than main in layer 3 only, and only while a player is there: an open hall with a furnace draws Drifters, and each burst there eats two unrated blocks. Layers 1 and 2 are unchanged (nothing hunts by ear there). Away settling reads the same noise since #1005 ([below](#the-sleepers-visits-while-nobody-is-near-1005-a)).
 
 **Knobs.** `ShellTuning`: `machineLoudness` 1, `engineLoudness` 2, `padLoudness` 3, `burstBreaks` 2. `DrifterTuning.Noise.outpost` 24. The refresh runs at `SettlingTuning.sweepIntervalTicks` (100).
 
 **Deviations from the plan.** The plan's recipe was 2 glowcap and 1 salvage cloth for 2 felt. Salvage cloth comes only from crates, a supply that does not come back, and a hatch takes 25 felt, so the recipe is 4 glowcaps for 2: the Hollows grow it. The plan's line read "UNDAMPED MACHINES"; it says "MACHINES HEARD OUTSIDE: HANG FELT", cause and fix, as slice A's lines do, and counts engines and pads too.
 
 **Open questions.** Drifters steer straight, so one drawn to a machine behind rock presses on the rock; whether they should follow the open air in (path-finding through the outside pocket) is open. No sound marks a curtain being pushed through beyond wool's step. Whether pads should be louder still once they are built.
+
+## The Sleeper's visits while nobody is near (#1005, A)
+
+**Problem.** Away settling ([above](#away-settling-1004-a)) built the roll, but the Sleeper's family rolled nothing: its rate was 0 and its draw was a placeholder (the zone's terminal count). CREATURES section 9 promises that "a few in-game weeks away from a camp built of colony materials is a ruin", and that a closed, rated, damped outpost comes back as you left it. Rule: [ADR 0079](../adr/0079-away-settling-rolls-visits-in-fixed-windows-of-game-time-from-draws-surveyed-while-loaded-and-applies-them-when-the-zone-is-loaded.md), as amended.
+
+**The rule.** The survey's noise is now what a creature outside hears ([slice B](#felt-heard-noise-and-live-breaking-926-slice-b-a)): the summed loudness of the heard sources, a machine 1, a parked engine 2, a pad 3, after felt and walls. The Sleeper's come to a layer's outpost at that layer's rate for each unit of noise, up to `noiseCap` (4), and only while something exposed and unrated is left. Each visit breaks up to 3 exposed unrated blocks (storage spills into a salvage heap); a broken block lays bare what was behind it, so a hall goes from the inside out. Layer 3 is the first layer with a rate, 3 a day per unit of noise, and no Retained rate (CREATURES lists none in the Hollows). A report of the Sleeper's visits says "Machines were heard outside the shell."
+
+**The ladder.** As slice B's: wall it up by hand, hang felt, then damped crystal at layer 5. Away settling adds no rung of its own; it makes the rungs matter while you are gone.
+
+**Trade-offs.** A furnace or pump left heard is a draw every day you are away, not only while you are there. Felt and a rated shell cost glowcaps and slag; a heard hall of colony planks is cheaper and lasts a few weeks.
+
+**Pacing** (`SleeperSettlingPacingTest`, measured: the real roll and the real breaks on a 9 by 9 by 5 hall of stalk planks, walls and ceiling, open up a shaft, median of 21 outposts, days of game time, 20 minutes each):
+
+| Heard noise | Half the planks gone | Nine tenths | All |
+|---|---|---|---|
+| 1 (one machine) | 19 days (14 to 23) | 34 days (27 to 40) | 38 days (32 to 44) |
+| 2 (two machines, or a parked pod) | 9 days (8 to 13) | 17 days (15 to 21) | 18 days (16 to 23) |
+| 4 (the cap) | 5 days (4 to 6) | 9 days (8 to 10) | 9 days (9 to 11) |
+
+The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed slag hall with its opening plugged and curtained, a furnace working inside, loses nothing in 30 days of certain visits (`SleeperSettlingTest`).
+
+**Harder or easier.** Harder than main in layer 3 only, and only for a hall left heard with unrated blocks a creature reaches: such a hall lost nothing while away before. A quiet hall, a closed rated one and every hall in layers 1 and 2 are as they were. No layer 3 outpost is built in play yet (the kit founds in layer 1, #1063), so this bites once that lands.
+
+**Knobs.** `SettlingTuning.noiseCap` 4, the layer 3 row `LayerRates(0, 3.0, 0)`, `maxBlocksPerVisit` 3; the loudness weights stay in `ShellTuning`.
+
+**Deviations from the plan.** The plan's survey summed `Kind.loudness` over every heard source; #2049 made `OutpostNoise.heard` count only sources in the Hollows, so a hall outside them is silent to the Sleeper's as it is to the Drifters. Only layer 3 has a Sleeper's rate, so that changes nothing today. The plan's hall was a kit-size hall with a 5 by 5 hatch (417 planks); the test hall is the settling tests' room with a 1 by 1 shaft, the walls and ceiling lined (320 planks).
+
+**Open questions.** Whether layers 4 and 5 hear outside the Hollows once they are built (their creatures are the Sleeper's too). Whether a ruined hall should say "ruin" in the report once nothing is left to break.
 
 ## The bolt driver and the cave-in (#987, A)
 
