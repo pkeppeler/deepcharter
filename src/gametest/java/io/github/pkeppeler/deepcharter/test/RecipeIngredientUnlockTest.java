@@ -46,7 +46,8 @@ import org.jspecify.annotations.Nullable;
  * recipes are never forgotten. In each such state, every ingredient of every known recipe that a recipe of its own
  * makes is either known in that state too, or the catalogue is sent a line naming an item to carry that teaches its
  * recipe (#1955). A line that says only to carry the item itself is a dead end, and so is a line none of whose
- * named items teaches a recipe that makes the ingredient when carried, as its carrying probe measures (#2073).
+ * named items teaches a recipe that makes the ingredient when carried, as its carrying probe measures less what an
+ * empty-handed player on no charter knows (#2073).
  */
 public class RecipeIngredientUnlockTest {
     /** Probes joined at once: few enough that the joins stay cheap, enough that the walk takes a few polls. */
@@ -57,6 +58,9 @@ public class RecipeIngredientUnlockTest {
 
     private static final String CARRYING = "carrying only ";
 
+    /** The baseline probe: what a carrier knows without carrying, from the step it sits on. */
+    private static final String EMPTY_HANDED = "on no charter holding nothing";
+
     // About 100 ticks today: one poll per batch of probes.
     @GameTest(maxTicks = 400)
     public void everyIngredientOfAKnowableRecipeIsKnownOrHasAnUnlockLine(GameTestHelper helper) {
@@ -66,6 +70,7 @@ public class RecipeIngredientUnlockTest {
                 .filter(item -> item != Items.AIR && ObtainableItems.isObtainable(new ItemStack(item)))
                 .sorted(Comparator.comparing(item -> id(item).toString()))
                 .forEach(item -> probes.add(carrying(item)));
+        probes.add(emptyHanded());
         List<Identifier> steps = HandbookChapters.all(server).stream()
                 .flatMap(chapter -> chapter.value().directives().stream())
                 .map(HandbookChapter.Entry::id)
@@ -76,8 +81,9 @@ public class RecipeIngredientUnlockTest {
         measure(helper, probes, 0, new LinkedHashMap<>(), measured -> {
             List<State> states = states(measured, steps);
             Recipes recipes = Recipes.of(server);
+            Carried carried = Carried.of(measured);
             Map<Item, List<Item>> unlockers = RecipeUnlocksPayload.of(server).unlockers();
-            List<String> deadEnds = recipes.deadEnds(states, unlockers);
+            List<String> deadEnds = recipes.deadEnds(states, carried, unlockers);
             expect(
                     helper,
                     deadEnds.isEmpty(),
@@ -91,7 +97,7 @@ public class RecipeIngredientUnlockTest {
             // The gate bites: without the lead's unlock line, the lead in the tow cable is a dead end (#1955).
             Map<Item, List<Item>> withoutLead = new HashMap<>(unlockers);
             withoutLead.remove(Items.LEAD);
-            List<String> mutated = recipes.deadEnds(states, withoutLead);
+            List<String> mutated = recipes.deadEnds(states, carried, withoutLead);
             expect(
                     helper,
                     mutated.stream()
@@ -103,27 +109,41 @@ public class RecipeIngredientUnlockTest {
 
             // The gate checks the line it trusts: a lead line naming an item whose carry teaches no lead recipe is
             // a dead end, named with that item (#2073).
-            Map<String, Set<Identifier>> carried = Recipes.carried(states);
             Item noTeacher = BuiltInRegistries.ITEM.stream()
                     .filter(item -> item != Items.LEAD && ObtainableItems.isObtainable(new ItemStack(item)))
                     .filter(item -> !recipes.teaches(carried, item, Items.LEAD))
                     .min(Comparator.comparing(item -> id(item).toString()))
-                    .orElseThrow();
+                    .orElseThrow(() -> new IllegalStateException(
+                            "no obtainable item but the lead has a carrying probe that teaches no lead recipe"));
             Map<Item, List<Item>> falseLead = new HashMap<>(unlockers);
             falseLead.put(Items.LEAD, List.of(noTeacher));
-            List<String> untrue = recipes.deadEnds(states, falseLead);
-            expect(
+            expectNamesFalseLead(helper, recipes.deadEnds(states, carried, falseLead), noTeacher, "");
+
+            // A carry is not credited with what the step a carrier sits on teaches: with the lead's recipe planted in
+            // the baseline and in that item's carry, as if the first step asked for a lead, the line is still false.
+            Set<Identifier> leadRecipes = recipes.producing().getOrDefault(Items.LEAD, Set.of());
+            Carried planted = carried.plant(noTeacher, leadRecipes);
+            expectNamesFalseLead(
                     helper,
-                    untrue.stream()
-                            .anyMatch(line -> line.startsWith("deepcharter:tow_cable asks for minecraft:lead,")
-                                    && line.contains("the catalogue names [" + id(noTeacher) + "]")),
-                    "with the lead's unlock line naming only %s, whose carry teaches no lead recipe, the gate should"
-                            + " name the tow cable, the lead and %s. Got:%n%s",
-                    id(noTeacher),
-                    id(noTeacher),
-                    String.join("\n", untrue));
+                    recipes.deadEnds(states, planted, falseLead),
+                    noTeacher,
+                    " even with the lead's recipe in the empty-handed baseline");
             helper.succeed();
         });
+    }
+
+    private static void expectNamesFalseLead(GameTestHelper helper, List<String> deadEnds, Item named, String when) {
+        expect(
+                helper,
+                deadEnds.stream()
+                        .anyMatch(line -> line.startsWith("deepcharter:tow_cable asks for minecraft:lead,")
+                                && line.contains("the catalogue names [" + id(named) + "]")),
+                "with the lead's unlock line naming only %s, whose carry teaches no lead recipe, the gate should name"
+                        + " the tow cable, the lead and %s%s. Got:%n%s",
+                id(named),
+                id(named),
+                when,
+                String.join("\n", deadEnds));
     }
 
     private static Identifier id(Item item) {
@@ -150,12 +170,45 @@ public class RecipeIngredientUnlockTest {
     /** A measured state: what a charter or player knows, and how they came to. */
     private record State(String label, Set<Identifier> known) {}
 
+    /** What each carrying probe knows, by its label, and what the empty-handed baseline probe knows. */
+    private record Carried(Map<String, Set<Identifier>> byLabel, Set<Identifier> baseline) {
+        static Carried of(Map<String, Set<Identifier>> measured) {
+            return new Carried(measured, measured.getOrDefault(EMPTY_HANDED, Set.of()));
+        }
+
+        /**
+         * What carrying only {@code item} adds to the baseline. An item with no probe is not obtainable and adds
+         * nothing.
+         */
+        Set<Identifier> taught(Item item) {
+            Set<Identifier> taught = new HashSet<>(byLabel.getOrDefault(CARRYING + id(item), Set.of()));
+            taught.removeAll(baseline);
+            return taught;
+        }
+
+        /** This measurement with {@code recipes} added to the baseline and to the carry of {@code item}. */
+        Carried plant(Item item, Set<Identifier> recipes) {
+            Map<String, Set<Identifier>> planted = new HashMap<>(byLabel);
+            Set<Identifier> known = new HashSet<>(planted.getOrDefault(CARRYING + id(item), Set.of()));
+            known.addAll(recipes);
+            planted.put(CARRYING + id(item), known);
+            Set<Identifier> baseline = new HashSet<>(baseline());
+            baseline.addAll(recipes);
+            return new Carried(planted, baseline);
+        }
+    }
+
     private static Probe carrying(Item item) {
         return new Probe(CARRYING + id(item), helper -> {
             MockPlayer mock = MockPlayers.join(helper, "Carrier");
             mock.player().getInventory().add(new ItemStack(item));
             return new Joined(mock, null, null);
         });
+    }
+
+    /** A player on no charter holding nothing: the baseline each carrying probe's set is read against. */
+    private static Probe emptyHanded() {
+        return new Probe(EMPTY_HANDED, helper -> new Joined(MockPlayers.join(helper, "Carrier"), null, null));
     }
 
     /** A charter whose earlier steps are done, so {@code steps.get(k)} is current, with nothing held. */
@@ -269,9 +322,8 @@ public class RecipeIngredientUnlockTest {
          * ingredient, a state where it dead-ends, what the catalogue says, and the states that teach its recipe. Every
          * item a slot takes is checked, since the catalogue can name any of them.
          */
-        List<String> deadEnds(List<State> states, Map<Item, List<Item>> unlockers) {
+        List<String> deadEnds(List<State> states, Carried carried, Map<Item, List<Item>> unlockers) {
             Map<String, String> lines = new TreeMap<>();
-            Map<String, Set<Identifier>> carried = carried(states);
             for (State state : states) {
                 for (Identifier recipe : state.known()) {
                     for (Set<Item> slot : slots.getOrDefault(recipe, List.of())) {
@@ -295,28 +347,16 @@ public class RecipeIngredientUnlockTest {
             return List.copyOf(lines.values());
         }
 
-        /** What each carrying probe knows, by its label. */
-        static Map<String, Set<Identifier>> carried(List<State> states) {
-            Map<String, Set<Identifier>> carried = new HashMap<>();
-            states.stream()
-                    .filter(state -> state.label().startsWith(CARRYING))
-                    .forEach(state -> carried.put(state.label(), state.known()));
-            return carried;
+        /**
+         * Whether carrying only {@code item} teaches a recipe that makes {@code made}, as its probe measured less the
+         * baseline: a fresh carrier also knows what the step it sits on teaches ({@code KnownRecipes.found}), and that
+         * is not the carry's doing.
+         */
+        boolean teaches(Carried carried, Item item, Item made) {
+            Set<Identifier> taught = carried.taught(item);
+            return producing.getOrDefault(made, Set.of()).stream().anyMatch(taught::contains);
         }
 
-        /**
-         * Whether carrying only {@code item} teaches a recipe that makes {@code made}, as its probe measured. An item
-         * with no probe is not obtainable and teaches nothing.
-         */
-        boolean teaches(Map<String, Set<Identifier>> carried, Item item, Item made) {
-            Set<Identifier> known = carried.getOrDefault(CARRYING + id(item), Set.of());
-            return producing.getOrDefault(made, Set.of()).stream().anyMatch(known::contains);
-        }
-
-        /**
-         * What the catalogue says of an unknown recipe, given the unlockers the client is sent for its item; a line
-         * reaching here names nothing whose carry teaches the recipe.
-         */
         private static String line(@Nullable List<Item> unlockers) {
             if (unlockers == null) {
                 return "the catalogue shows no unlock line";
