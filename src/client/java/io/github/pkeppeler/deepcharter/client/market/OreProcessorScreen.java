@@ -13,7 +13,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.PanelButton;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
-import io.github.pkeppeler.deepcharter.market.OrePriceTooltip;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.market.OreProcessor;
 import io.github.pkeppeler.deepcharter.market.ProcessorView;
 import io.github.pkeppeler.deepcharter.market.WorkOrder;
@@ -164,7 +164,8 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
     /** The text of the account line, empty when the player is on no charter. */
     public static String accountLine() {
         return ClientCharter.view()
-                .map(charter -> Component.translatable("screen.deepcharter.processor.account", charter.balance())
+                .map(charter -> Component.translatable(
+                                "screen.deepcharter.processor.account", Money.format(charter.balance()))
                         .getString())
                 .orElse("");
     }
@@ -277,7 +278,7 @@ public final class OreProcessorScreen extends CrtScreen implements TerminalViewS
                                 Component.translatable(OreRegistry.item(ore).getDescriptionId())
                                         .getString()
                                         .toUpperCase(Locale.ROOT),
-                                OrePriceTooltip.dollars(
+                                Money.format(
                                         OutpostRates.orePrice(level, view.pos().getY(), ore)))
                         .getString())
                 .toList();

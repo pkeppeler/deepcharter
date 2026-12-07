@@ -353,8 +353,7 @@ public class ColonyTest {
         ServerLevel overworld = server.overworld();
         BlockPos office = TestColony.anchor(placed(helper), ColonyAnchor.CONTINUITY_OFFICE);
         // The game test server moves the world spawn to a random far place before its first test, so the spawn the
-        // colony set
-        // is the one seen when it was built.
+        // colony set is the one seen when it was built.
         GlobalPos spawn = SPAWN_AT_START.get();
         if (spawn == null
                 || !spawn.dimension().equals(Level.OVERWORLD)
@@ -523,8 +522,7 @@ public class ColonyTest {
                                 before);
                     }
                     // Built over itself at the recorded ground: the statue's plinth is where it was, no display is
-                    // doubled, and no
-                    // second pad sits above the first.
+                    // doubled, and no second pad sits above the first.
                     BlockPos plinth =
                             TestColony.anchor(before, ColonyAnchor.STATUE).below();
                     if (!overworld.getBlockState(plinth).is(ColonyKit.BRASS_TRIM)) {

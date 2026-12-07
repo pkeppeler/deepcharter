@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LightSync;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -296,6 +297,7 @@ public final class FirstColonyVault {
         FindSets.tellMembers(
                 server,
                 charter.get(),
-                Component.translatable("deepcharter.find_set.vault.opened", player.getDisplayName(), payroll));
+                Component.translatable(
+                        "deepcharter.find_set.vault.opened", player.getDisplayName(), Money.format(payroll)));
     }
 }

@@ -1210,8 +1210,7 @@ public class BoltDriverTest {
             }
             BlockPos roof = corridor.roof(5);
             // Vanilla's ItemStack.useOn already turns an adventure player away before the driver is asked; the driver
-            // asks again
-            // (BoltDriverItem.mayHang), for a click that does not come through it.
+            // asks again (BoltDriverItem.mayHang), for a click that does not come through it.
             expect(
                     helper,
                     !setBolt(setter.player(), roof).consumesAction(),

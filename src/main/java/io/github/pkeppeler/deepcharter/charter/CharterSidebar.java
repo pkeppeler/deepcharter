@@ -1,8 +1,8 @@
 package io.github.pkeppeler.deepcharter.charter;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Set;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.ChatFormatting;
@@ -148,8 +148,6 @@ public final class CharterSidebar {
 
     /** The balance as the row shows it, "$12,345": exact past the score's int range. */
     public static Component money(long balance) {
-        // Locale.US so the thousands separator is the same on every machine, as the account line's.
-        return Component.translatable(MONEY_KEY, String.format(Locale.US, "%,d", balance))
-                .withStyle(ChatFormatting.GREEN);
+        return Component.translatable(MONEY_KEY, Money.format(balance)).withStyle(ChatFormatting.GREEN);
     }
 }

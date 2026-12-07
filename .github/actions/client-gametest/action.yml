@@ -62,7 +62,9 @@ runs:
     - id: assets
       uses: ./.github/actions/loom-assets
     # The GL libraries install in the background while Gradle resolves (the step below waits for them). `apt-get update`
-    # runs only if the install fails on a stale index, which costs 4 to 9 s otherwise (82 shards of #2084). Each apt-get
+    # runs only if the install fails on a stale index, which costs 4 to 9 s otherwise (82 shards of #2084), and fetches only
+    # what the GL packages need, the -updates suites' main component and no Translation files (tools/ci-gl-sources.sh):
+    # 1.1 MB, not over 5.4 MB, since a mirror at about 120 kB/s ran the full update past its 20 s bound (#2095). Each apt-get
     # call is bounded (its own `timeout`, network timeouts, a dpkg lock wait inside that bound), because batch PR #1863's
     # shards sat in the wait below until the job limit cancelled them, with no apt output (#1866);
     # tools/tests/test_ci_budget.py checks it.
@@ -89,7 +91,8 @@ runs:
           status=0
           mark "install"
           sudo timeout -k 5 30 apt-get $net install -y --no-install-recommends $pkgs \
-            || { mark "update (the install failed)" && sudo timeout -k 5 20 apt-get $net update \
+            || { mark "update (the install failed)" && slim=$(tools/ci-gl-sources.sh "$RUNNER_TEMP/gl-apt") \
+              && sudo timeout -k 5 20 apt-get $net $slim update \
               && mark "fetch" && timeout -k 5 60 tools/ci-gl-fetch.sh $pkgs \
               && mark "install the fetched packages" \
               && sudo timeout -k 5 30 apt-get $net install -y --no-download --no-install-recommends $pkgs; } \

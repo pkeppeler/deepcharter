@@ -886,9 +886,8 @@ public class DesignTourScenario extends EvidenceScenario {
             podAngles("prospector-lit-dark", 0, base, 7.5, 2.9, FSB);
             serverDo(server -> litProspector.discard());
 
-            // The lampless figure, still, in the dark room: once with night vision so it can be seen, once as
-            // the player
-            // would see it.
+            // The lampless figure, still, in the dark room: once with night vision so it can be seen, once as the
+            // player would see it.
             LamplessFigure figure = serverGet(server -> {
                 ServerLevel level = server.overworld();
                 LamplessFigure f = TestEntities.create(CreatureRegistry.LAMPLESS_FIGURE, level);
@@ -1197,9 +1196,8 @@ public class DesignTourScenario extends EvidenceScenario {
                     case GALLERY -> {
                         view(2, at(site, -8, 2, 0), at(site, 12, 1.5, 0), 120);
                         still("structure-gallery-toward-the-rubble");
-                        // The board is on the near end wall and the rubble at the far end, so stand toward the
-                        // board's end,
-                        // in the clear.
+                        // The board is on the near end wall and the rubble at the far end, so stand toward the board's
+                        // end, in the clear.
                         shoot(
                                 "structure-gallery-quota-board",
                                 2,

@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.pkeppeler.deepcharter.command.FeatureCommands;
+import io.github.pkeppeler.deepcharter.market.Money;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Optional;
@@ -140,7 +141,7 @@ public final class CharterCommands {
                                 found.name(),
                                 count(Noun.PERSON, found.roster().size()),
                                 count(Noun.APPLICATION, found.applications().size()),
-                                found.account(),
+                                Money.format(found.account()),
                                 found.deepestPoint()),
                         false);
         return 1;
@@ -158,7 +159,7 @@ public final class CharterCommands {
                                             : "deepcharter.charter.list.entry",
                                     charter.name(),
                                     count(Noun.PERSON, charter.roster().size()),
-                                    charter.account()),
+                                    Money.format(charter.account())),
                             false);
         }
         return charters.size();

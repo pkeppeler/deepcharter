@@ -193,8 +193,7 @@ public class KnownRecipesTest {
         InventoryMenu menu = player.inventoryMenu;
 
         // Control: with the vanilla rule that refuses a recipe the player has not unlocked, the same craft fails. So
-        // the craft
-        // below succeeds because nothing limits it, not because the test cannot fail.
+        // the craft below succeeds because nothing limits it, not because the test cannot fail.
         GameRules rules = server.getGameRules();
         rules.set(GameRules.LIMITED_CRAFTING, true, server);
         try {
