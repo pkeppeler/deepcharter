@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import io.github.pkeppeler.deepcharter.layer.SeamChunkPayload;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
 import java.util.ArrayList;
@@ -81,6 +82,7 @@ public final class MockPlayer {
     private final List<ChunkPos> forgetsAfterRespawn = new ArrayList<>();
     private ResourceKey<Level> clientLevel;
     private final MockClientLight clientLight = new MockClientLight();
+    private final Map<ResourceKey<Level>, MockClientLight> clientLightByLevel = new HashMap<>();
     private final Set<RecipeDisplayId> recipeDisplays = new HashSet<>();
     private final Set<RecipeDisplayId> recipeDisplaysEverSent = new HashSet<>();
     private int recipeToasts;
@@ -197,6 +199,15 @@ public final class MockPlayer {
     /** The light this player's client holds, from the chunk and light packets it was sent. Read on the mock's tick, so it lags by one. */
     public MockClientLight clientLight() {
         return clientLight;
+    }
+
+    /**
+     * The light this player's client holds in {@code level}: the chunk packets of a seam payload sent for that level
+     * (which the client keeps in its background level and adopts at the crossing), then the chunk and light packets
+     * sent while the client was in it. Read on the mock's tick, so it lags by one.
+     */
+    public MockClientLight clientLightIn(ResourceKey<Level> level) {
+        return clientLightByLevel.computeIfAbsent(level, key -> new MockClientLight());
     }
 
     /** How many times the server has sent this player the chunk; a chunk it already has is not sent again. */
@@ -454,6 +465,15 @@ public final class MockPlayer {
                 }
                 if (outbound instanceof ClientboundCustomPayloadPacket packet) {
                     payloads.add(packet.payload());
+                    if (packet.payload() instanceof SeamChunkPayload seam) {
+                        clientLightIn(seam.dimension())
+                                .apply(
+                                        server.getTickCount(),
+                                        "seam",
+                                        new ChunkPos(
+                                                seam.chunk().x(), seam.chunk().z()),
+                                        seam.chunk().lightData());
+                    }
                 }
                 if (outbound instanceof ClientboundContainerSetSlotPacket packet) {
                     slotUpdates.add(packet.getItem().copy());
@@ -496,6 +516,12 @@ public final class MockPlayer {
                             .merge(new ChunkPos(packet.x(), packet.z()), 1, Integer::sum);
                     clientLight.apply(
                             server.getTickCount(), "chunk", new ChunkPos(packet.x(), packet.z()), packet.lightData());
+                    clientLightIn(clientLevel)
+                            .apply(
+                                    server.getTickCount(),
+                                    "chunk",
+                                    new ChunkPos(packet.x(), packet.z()),
+                                    packet.lightData());
                 }
                 if (outbound instanceof ClientboundRespawnPacket packet) {
                     clientLevel = packet.commonPlayerSpawnInfo().dimension();
@@ -507,6 +533,12 @@ public final class MockPlayer {
                 if (outbound instanceof ClientboundLightUpdatePacket packet) {
                     clientLight.apply(
                             server.getTickCount(), "light", new ChunkPos(packet.x(), packet.z()), packet.lightData());
+                    clientLightIn(clientLevel)
+                            .apply(
+                                    server.getTickCount(),
+                                    "light",
+                                    new ChunkPos(packet.x(), packet.z()),
+                                    packet.lightData());
                 }
                 // connection.tick() above may have disconnected the player, which nulls its listener
                 if (outbound instanceof ClientboundChunkBatchFinishedPacket && player.connection != null) {
