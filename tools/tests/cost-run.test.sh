@@ -3,8 +3,8 @@
 # the LOADED and quiet verdicts, a fractional max load, the min, median and ratio lines, --runs
 # with the pooled verdict (the script's for surface, the test's own pool file for campaign), the
 # alternating world order, the drift line, and a TERM during a run ending the script and its run at
-# once. It runs from a temp copy of the repo layout with a
-# stub tools/gametest.sh (no JVM), and stub `uptime` and `ps` on PATH.
+# once. It runs from a temp copy of the repo layout with a stub tools/gametest.sh (no JVM), and stub `uptime` and
+# `ps` on PATH.
 # Usage: tools/tests/cost-run.test.sh
 set -euo pipefail
 
@@ -31,6 +31,8 @@ repo=$work/repo
 mkdir -p "$repo/tools/lib" "$work/bin"
 cp "$tools/cost-run.sh" "$repo/tools/cost-run.sh"
 cp "$tools/lib/child-group.sh" "$repo/tools/lib/"
+# shellcheck source=lib/gone.sh
+source "$tools/tests/lib/gone.sh"
 # The stub prints what the real test would for its filter, from files in $work: surface reads
 # rounds-<world>; campaign reads cpu-, gc- and gccount-<world>, one line per run (the last line
 # repeats). It records the filter, Gradle options, order switch and campaign pool file of every run.
@@ -294,15 +296,6 @@ contains "surface pooled median" "$work/out" "pooled over 2 runs (10 rounds, 0 o
 contains "surface pooled ratio" "$work/out" "pooled b over a: 1.000x on the medians, 2.000x on the minimums"
 contains "surface drift needs a GC series to split it" "$work/out" "drift a: rounds 1-2 median 12.00, rounds 4-5 median 12.00 (1.000x); no GC series"
 
-gone() { # gone <pid>: within 2 s, no such process, or a zombie no one reaped (a container's init may not)
-  local stat i
-  for ((i = 0; i < 20; i++)); do
-    stat=$(ps -o stat= -p "$1" 2>/dev/null || true)
-    [[ -z $stat || $stat == Z* ]] && return 0
-    /bin/sleep 0.1
-  done
-  return 1
-}
 # term_case <name> <bound s> [<VAR=value>...]: a TERM while the Gradle run is in progress ends the script
 # with 143 within the bound, not when the run would have ended, and stops the run, its children and the
 # sampler.
