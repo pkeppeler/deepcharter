@@ -39,6 +39,7 @@ test_license.py 1
 test_loot_table_format.py 1
 test_map_merge.py 1
 test_merge_message.py 1
+test_money_args.py 1
 test_okeh_laugh.py 1
 test_phonograph_models.py 1
 test_playtest.py 1

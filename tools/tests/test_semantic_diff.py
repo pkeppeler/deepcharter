@@ -62,6 +62,7 @@ class JavaCodeTest(unittest.TestCase):
             "// noinspection unused",
             "// world-data: a reason",
             "// room-carver: a reason",
+            "// money: a.key",
         ]:
             self.assertFalse(same("int a;\n", f"{text}\nint a;\n"), text)
 
