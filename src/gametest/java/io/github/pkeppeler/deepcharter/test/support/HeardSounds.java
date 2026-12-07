@@ -57,10 +57,12 @@ public final class HeardSounds implements AutoCloseable {
         LocalPlayer player = Minecraft.getInstance().player;
         Start start =
                 new Start(sound, range, sound.getPitch(), Util.getMillis(), player == null ? null : player.position());
-        if (firstStart(sound) == null) {
+        boolean first = firstStart(sound) == null;
+        // Start before instance: a test thread reading started() then startOf() always finds the start.
+        starts.add(start);
+        if (first) {
             started.add(sound);
         }
-        starts.add(start);
     }
 
     private @Nullable Start firstStart(SoundInstance sound) {
