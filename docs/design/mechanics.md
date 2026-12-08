@@ -3758,6 +3758,44 @@ Capping the load the rotor accepts (option two) would turn a heavy haul into a r
 - A move only goes up a chassis. Moving parts back down (a Prospector wrecked, the crew flying the Mole) is not offered; the parts would work capped anyway.
 - With three or more of the charter's pods parked, the console refuses and asks for two. A fleet may want to pick.
 
+## The Badger (#2164, A)
+
+**Problem.** SPEC section 7's third rung, a wreck in layer 3 or 4 that adds the operator seat and leans toward the drill, had nothing built. LORE puts its wreck in the Quiet, grown into a shrine with kneeling shapes round it: its crew of three quit in CY 20 and walked down into the Hollows. Without it a crew that reaches layer 3 has no chassis to restore, the operator has no seat, and #920 (the Hush), #921 (limpets) and #923 (the operator's kit) wait on it.
+
+**The chassis.** `Chassis.BADGER`: 3 seats, parts up to tier 4, 3.9 wide and 2.9 tall, so a 4 x 3 bore: 16 cells a slab against the Prospector's 9, 12 cells a sideways step against 9, and under the colony's 4 x 4 doors (the bore-width ladder of [ADR 0043](../adr/0043-the-mole-is-tall-for-an-upright-pilot-and-the-ladder-is-the-bore-width.md)). Its height stays the Prospector's: the ladder asks for width first, and a 4 x 4 bore is left for the chassis above it, which can only grow taller under the doors. The lining ring of a 4 x 3 pod is 2.7 times a Mole's ([Bore size and the economy](#bore-size-and-the-economy-399)), so a Badger empties its liner's rack faster.
+
+**The lean.** Every slab takes `BadgerTuning.drillTimeShare` (0.8) of the time it would take another chassis with the same drill part (`PodBadger`, a multiplier in the stat pipeline's base phase, [ADR 0010](../adr/0010-pod-stats-are-a-modifier-pipeline.md)). A 4 x 4 slab meets ore, which is harder than rock, more often than a 3 x 3 one (28% of slabs at a 2% ore chance against 17%), so without the lean the wider bore would bore slower; with it, a slab of rock is a fifth quicker and fuel per slab drops with it, since fuel is per second. `BadgerChassisTest` drives a real Badger and a real Prospector through the same rock and measures it.
+
+**The seats.** Three abreast in one wide cab (`PodRegistry`, the model's `seat_*` bones, [ADR 0127](../adr/0127-riders-sit-in-a-tub-on-seat-bones-and-the-prospectors-crew-sit-side-by-side.md)): the pilot on the left and the navigator on the right, as in a Prospector, and the operator between them, each 16 pixels, a rider's shoulders, apart. Seats are boarding order (`PodSeat`): the first aboard pilots, the second navigates, the third operates; when the pilot gets off, each moves up a seat. A rider steps out on its own side; the operator, on the middle line, on the left, as the Mole's pilot does.
+
+**The operator seat, until #923.** The operator's arm and charge launcher are #923's. Until they land, the operator's panel (`OperatorHud`) stands where the navigator's sonar scope does and says what the seat will work, so it never reads as a dead seat: "OPERATOR / ARM AND LAUNCHER NOT ISSUED / Once issued, you fire charges, flares and decoys from this seat, and work the arm to pry clingers off the hull." It wears the scope's look at twice its width, so no theme keys are added. The operator sees the scanner, as the navigator does, and none of the pilot's gauges or alarms.
+
+**The wreck: a shrine in the Quiet.** One per world. `BadgerShrine.chunk(seed)` draws one chunk 96 to 192 blocks from the world's origin, at an angle the seed picks; the colony stands at the world spawn, near the origin, so the shrine is a walk across the Quiet's floor from the Conduit's shaft. The feature (`BadgerShrineFeature`) stands in layer 3's step 10 after the crate caves, where it sorts after every feature already there and so reseeds none of them (ADR 0015's amendment), and it runs after the fill, the lining and the growth, so it clears and builds on what they made; steps 0 to 4 run before them and step 9 is the surface's. It draws from the seed alone, never the decoration random, so a feature added later in the same step cannot move it. It writes only its own chunk, 3 blocks clear of its sides (ADR 0088). In the chunk's middle it clears an 8 by 8 floor, 7 rows high, and seals the shell round it:
+
+| Part | Where | What it reads as |
+|---|---|---|
+| The wreck | the middle, a Badger at hull 0, unowned (`BadgerWreck`, set when the chunk first loads, as the Prospector's are) | the pod its crew walked away from, grown over: the Quiet's grey, pale growth climbing from the ground, a few cold glints on its plates, no lamp lit, its rotor gone |
+| Eight kneeling shapes | two to each side, bowed toward the wreck | never explained (LORE section 2: faith is quiet) |
+| The offering | one block of Fermium ore set in the floor before the drill | the restore's catalyst |
+| Three prayer cards | against the pod's nose, beside the offering | one for each of the crew |
+| Four glowcaps | at the clearing's corners | the shrine's only light, cold |
+
+No giant fungus grows in the shrine's chunk (`GiantFungusFeature` skips it), so none is cut in half by the clearing.
+
+**Restoring it.** $8,000 and 1 Fermium (`HangarTuning.restoreCosts`), towed home and restored at the hangar console as any wreck ([ADR 0027](../adr/0027-a-chassis-is-an-entity-type-and-an-unowned-wreck-is-registered-when-restored.md)): it takes the charter's next serial, BADGER-0001 for the first. Fermium ($3,200) is the Quiet's own ore, so the restore is paid from the band the wreck is met in (`ObtainableItemsTest`); the shrine's offering is one, and the repair station sells more at $4,500. $8,000 is about four and a half layer 2 runs of a Prospector with tier 3 parts ($1,728 net each), as the Prospector's $2,500 was five and a half of a Mole's. Parts then move onto it with Move Parts ([Moving parts to a bigger chassis](#moving-parts-to-a-bigger-chassis-1681-a)): the Prospector's go up, and the displaced stock parts go back. The hangar's price line now names all three restores.
+
+**The look.** `tools/pod_concepts.py`'s `badger`: heavier and more like a locomotive than the Prospector (art direction, section 3). A long low hull on five-wheeled treads under fenders, an armoured prow ahead of the cab that carries the drill's yoke, so the drill leads the pod, one cab glazed across three seats with a pillar between each two, a hatch over each seat, an engine deck behind the cab with a tall stack and a short one, brow lamps on arms outboard of the cone, and the four cutters scaled to the 4-wide bore (`BADGER_SCALES`: each as far as a cone and the one-block lead allow).
+
+**Ladder.** The chassis is the mastery rung of the drill: a Badger's slab is wider and quicker than any part makes a Prospector's. The Prospector keeps a niche as the cheaper spare and the spotter.
+
+**Trade-offs.** The restore's price and the trip down to the Quiet; a wider ring of lining per step; a wider bore that lava and gas find more often; and the Hush (#920) over the wreck once it lands.
+
+**Knobs.** `Chassis.BADGER` (seats, cap, size), `BadgerTuning.drillTimeShare`, `HangarTuning.restoreCosts` ("badger"), `BadgerShrine` (`MIN_RADIUS`, `MAX_RADIUS`, the offering), the shrine's layout in `BadgerShrineFeature`, the look in `tools/pod_concepts.py` and `pod/badger.json`.
+
+**Open questions.**
+- The shrine is not on the wreck locator until its chunk has loaded once, like any wreck, and no Note leads to it yet. A lead (a Note of the crew's, or the transmission that "arrives here with nothing in it") is a later story beat.
+- Until #920 the wreck is reachable with no boss fight.
+
 ## The upgrade terminal's tier rules (#1672, #1610, #1661, user decisions and A)
 
 **Problem.** Three playtest findings at the friends server (2026-11-27). Two Moles carried tier 3 engines that did nothing: the terminal sold a tier above the chassis cap and applied it capped, so the money bought nothing. A player skipped from tier 1 to tier 3 on a track with nothing between. And every purchase dropped the part it replaced as an item, a free spare nobody asked for.

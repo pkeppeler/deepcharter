@@ -215,9 +215,9 @@ public final class LayerBlocks {
                             .noOcclusion(),
                     Block.box(4, 0, 13, 12, 10, 16)));
     /**
-     * A kneeling shape at the Badger's shrine in the Quiet (#2164, LORE section 3): a figure on its knees, bowed toward
-     * the wreck, grown over with the Quiet's grey. It is never explained. It breaks, so it never stops a pod, and it has
-     * no item and drops nothing.
+     * A kneeling shape at the Badger's shrine in the Quiet (#2164, LORE section 3): a figure on its knees, bowed
+     * toward the wreck, grown over with the Quiet's grey. It is never explained. It breaks, so it never stops a pod,
+     * and it has no item and drops nothing.
      */
     public static final Block KNEELING_SHAPE = registerBlockOnly(
             id("kneeling_shape"),

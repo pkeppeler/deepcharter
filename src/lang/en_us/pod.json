@@ -25,7 +25,7 @@
   "entity.deepcharter.badger": "Badger",
   "hud.deepcharter.pod.burning": "HULL BURNING",
   "hud.deepcharter.operator.title": "OPERATOR",
-  "hud.deepcharter.operator.status": "ARM AND LAUNCHER NOT YET ISSUED",
+  "hud.deepcharter.operator.status": "ARM AND LAUNCHER NOT ISSUED",
   "hud.deepcharter.operator.about": "Once issued, you fire charges, flares and decoys from this seat, and work the arm to pry clingers off the hull.",
   "hud.deepcharter.cockpit.depth": "DEPTH",
   "hud.deepcharter.cockpit.fuel": "FUEL",

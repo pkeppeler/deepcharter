@@ -67,8 +67,7 @@ public record HangarTuning(
                             Optional.of(new Catalyst(OreType.EINSTEINIUM, 1, 3_000)),
                             Optional.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t17"))),
                     "badger",
-                    new RestoreCost(
-                            8_000, Optional.of(new Catalyst(OreType.FERMIUM, 1, 4_500)), Optional.empty())),
+                    new RestoreCost(8_000, Optional.of(new Catalyst(OreType.FERMIUM, 1, 4_500)), Optional.empty())),
             24,
             6,
             1,

@@ -9,8 +9,10 @@ public final class PodBadger {
     private PodBadger() {}
 
     static void init() {
-        PodStats.MODIFY.register(PodStats.BASE, (pod, stats) -> pod.chassis().equals(Chassis.BADGER)
-                ? stats.withTicksPerHardness(stats.ticksPerHardness() * BadgerTuning.DEFAULT.drillTimeShare())
-                : stats);
+        PodStats.MODIFY.register(
+                PodStats.BASE,
+                (pod, stats) -> pod.chassis().equals(Chassis.BADGER)
+                        ? stats.withTicksPerHardness(stats.ticksPerHardness() * BadgerTuning.DEFAULT.drillTimeShare())
+                        : stats);
     }
 }

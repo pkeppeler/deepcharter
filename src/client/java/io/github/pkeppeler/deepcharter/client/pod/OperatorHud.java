@@ -20,8 +20,8 @@ import net.minecraft.util.FormattedCharSequence;
  * The operator's panel (#2164), at the left of the screen, drawn only for the player in a Badger's operator seat: until
  * the operator's arm and charge launcher are issued (#923), it says they are not yet and what the seat will work, so
  * the seat never reads as a dead one. It stands where the navigator's sonar scope does, a seat the same rider cannot
- * hold at once, and wears the scope's look ({@link SonarLook}): its width, its frame and face, its title colour for the
- * status and its hint colour for the rest.
+ * hold at once, and wears the scope's look ({@link SonarLook}): its frame and face, twice its width, its title colour
+ * for the status and its hint colour for the rest.
  */
 public final class OperatorHud {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "operator");
@@ -55,9 +55,7 @@ public final class OperatorHud {
     /** Whether the local player sits in a pod's operator seat, the only seat this panel is drawn for. */
     public static boolean shown(Minecraft client) {
         LocalPlayer player = client.player;
-        return player != null
-                && player.getVehicle() instanceof PodEntity pod
-                && PodSeat.isOperator(pod, player);
+        return player != null && player.getVehicle() instanceof PodEntity pod && PodSeat.isOperator(pod, player);
     }
 
     /**
@@ -73,7 +71,8 @@ public final class OperatorHud {
             List<FormattedCharSequence> aboutLines,
             int lineHeight) {
         public static Layout of(Font font, SonarLook look, int guiHeight) {
-            int width = look.scopePixels();
+            // Twice the scope's side, less the pixel the two would share: wide enough for the status on one line.
+            int width = 2 * look.scopePixels() - 1;
             List<FormattedCharSequence> status = font.split(OperatorHud.status(), width - 2 * PAD);
             List<FormattedCharSequence> about = font.split(OperatorHud.about(), width - 2 * PAD);
             int lines = status.size() + about.size();
@@ -89,7 +88,7 @@ public final class OperatorHud {
         }
     }
 
-    private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (!shown(client)) {
             return;

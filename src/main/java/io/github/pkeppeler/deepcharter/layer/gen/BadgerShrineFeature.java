@@ -114,8 +114,11 @@ public record BadgerShrineFeature() implements Feature {
             for (int v = LOW; v <= HIGH; v++) {
                 BlockPos column = BadgerShrine.at(pos, u, 0, v);
                 for (int y = quiet.low() + 1; y <= Math.min(quiet.high(), quiet.low() + FLOOR_SEARCH); y++) {
-                    boolean open = chunk.getBlockState(at.set(column.getX(), y, column.getZ())).isAir();
-                    if (open && !chunk.getBlockState(at.set(column.getX(), y - 1, column.getZ())).isAir()) {
+                    boolean open = chunk.getBlockState(at.set(column.getX(), y, column.getZ()))
+                            .isAir();
+                    if (open
+                            && !chunk.getBlockState(at.set(column.getX(), y - 1, column.getZ()))
+                                    .isAir()) {
                         floors.add(y);
                         break;
                     }
@@ -175,7 +178,9 @@ public record BadgerShrineFeature() implements Feature {
             set(
                     chunk,
                     BadgerShrine.at(pos, card[0], floor, card[1]),
-                    LayerBlocks.PRAYER_CARD.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
+                    LayerBlocks.PRAYER_CARD
+                            .defaultBlockState()
+                            .setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
         }
         for (int[] glowcap : GLOWCAPS) {
             set(chunk, BadgerShrine.at(pos, glowcap[0], floor, glowcap[1]), LayerBlocks.GLOWCAP.defaultBlockState());

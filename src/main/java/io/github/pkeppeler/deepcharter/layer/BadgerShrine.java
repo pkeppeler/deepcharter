@@ -19,8 +19,9 @@ import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
  * floor from the Conduit's shaft, not on it.
  *
  * <p>The shrine is laid out round the corner where the chunk's middle four blocks meet, so the Badger, whose bore is
- * four wide, stands centred on it. In the shrine's own axes {@code u} runs east and {@code v} south from that corner,
- * each from -5 to 4: every block it writes keeps {@code BadgerShrineFeature}'s margin from the chunk's sides (ADR 0088).
+ * four wide, stands centred on it. In the shrine's own axes {@code u} runs east and {@code v} south from that
+ * corner, each from -5 to 4: every block it writes keeps {@code BadgerShrineFeature}'s margin from the chunk's sides
+ * (ADR 0088).
  */
 public final class BadgerShrine {
     /** The layer the shrine is in. */
