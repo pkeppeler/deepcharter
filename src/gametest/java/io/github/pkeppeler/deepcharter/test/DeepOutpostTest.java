@@ -70,6 +70,7 @@ public class DeepOutpostTest {
     /** Sets slag brick on every block of {@code outpost}'s shell that falls short of {@code row} on a suit axis. */
     private static void patch(ServerLevel level, Outpost outpost, Ratings row) {
         BlockPos centre = outpost.centre();
+        // The hall's shell: the kit's plates stand 5 out from the middle, the ceiling 6 above the floor.
         int edge = 5;
         for (BlockPos pos : BlockPos.betweenClosed(centre.offset(-edge, 0, -edge), centre.offset(edge, 6, edge))) {
             BlockState state = level.getBlockState(pos);
@@ -85,65 +86,73 @@ public class DeepOutpostTest {
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aKitAtTheLayerThreeFloorBuildsAHallThatLeaksUntilItsShellIsRated(GameTestHelper helper) {
         Hall hall = SuitScenes.stageHall(helper, LAYER, 7100, "deep-hall");
-        SuitScenes.whenHallReady(helper, hall, () -> {
-            InteractionResult used = useKit(hall, hall.floor());
-            expect(helper, used.consumesAction(), "the kit at the layer 3 floor should build, it gave %s", used);
-            Outpost outpost = OutpostData.get(hall.level().getServer())
-                    .of(hall.charter(), LAYER)
-                    .orElseThrow(() -> new IllegalStateException("no outpost recorded in layer 3"));
+        // The sequence owns the success: the mock reads its chat a tick late, so the leak line is checked on a later
+        // tick.
+        SuitScenes.hallSequence(helper, hall)
+                .thenExecute(() -> SuitScenes.withFreshOutposts(hall, () -> built(helper, hall)))
+                .thenExecuteAfter(2, () -> {
+                    List<String> chat = hall.mock().chatMessages().stream()
+                            .map(DeepOutpostTest::keyOf)
+                            .toList();
+                    expect(
+                            helper,
+                            chat.contains("message.deepcharter.outpost.built_leaks"),
+                            "the builder is told the new hall leaks and how to fix it, chat held %s",
+                            chat);
+                })
+                .thenSucceed();
+    }
+
+    /** Builds the layer 3 hall with the kit and checks it leaks, runs the suit, and holds once patched. */
+    private static void built(GameTestHelper helper, Hall hall) {
+        InteractionResult used = useKit(hall, hall.floor());
+        expect(helper, used.consumesAction(), "the kit at the layer 3 floor should build, it gave %s", used);
+        Outpost outpost = OutpostData.get(hall.level().getServer())
+                .of(hall.charter(), LAYER)
+                .orElseThrow(() -> new IllegalStateException("no outpost recorded in layer 3"));
+        expect(
+                helper,
+                outpost.centre().equals(hall.floor())
+                        && hall.level()
+                                .getBlockState(hall.floor().offset(-2, 1, -4))
+                                .is(TerminalTypes.FUEL_PUMP.block()),
+                "the hall stands on the clicked block with its pump against the north wall: %s",
+                outpost);
+        Ratings row = DepthRatings.forLayer(LAYER).orElseThrow();
+        Optional<Ratings> required = OutpostHabitability.requiredAt(hall.level(), outpost);
+        expect(helper, required.equals(Optional.of(row)), "the hall is judged by layer 3's row, got %s", required);
+
+        Status built = OutpostHabitability.of(hall.level(), outpost, required);
+        expect(
+                helper,
+                !built.habitable() && built.unrated() > 0 && built.shortOn().contains(RatingAxis.PRESSURE),
+                "as built, the crust and rock the kit leaves fall short of layer 3's pressure: %s",
+                built);
+        SuitScenes.setReserve(hall.player(), 60f, true);
+        try {
+            hall.standIn();
+            SuitScenes.seconds(hall.player(), 1);
+            SuitState leaking = SuitScenes.state(hall.player());
             expect(
                     helper,
-                    outpost.centre().equals(hall.floor())
-                            && hall.level()
-                                    .getBlockState(hall.floor().offset(-2, 1, -4))
-                                    .is(TerminalTypes.FUEL_PUMP.block()),
-                    "the hall stands on the clicked block with its pump against the north wall: %s",
-                    outpost);
-            Ratings row = DepthRatings.forLayer(LAYER).orElseThrow();
-            Optional<Ratings> required = OutpostHabitability.requiredAt(hall.level(), outpost);
-            expect(helper, required.equals(Optional.of(row)), "the hall is judged by layer 3's row, got %s", required);
+                    leaking.mode() == Mode.LEAKING && leaking.reserve() < 60f,
+                    "inside an unrated layer 3 hall the suit timer runs, it reads %s",
+                    leaking);
 
-            Status built = OutpostHabitability.of(hall.level(), outpost, required);
+            patch(hall.level(), outpost, row);
+            Status patched = OutpostHabitability.of(hall.level(), outpost, required);
+            expect(helper, patched.habitable(), "a shell patched with slag brick holds layer 3: %s", patched);
+            float before = SuitScenes.state(hall.player()).reserve();
+            SuitScenes.seconds(hall.player(), 1);
+            SuitState sheltered = SuitScenes.state(hall.player());
             expect(
                     helper,
-                    !built.habitable() && built.unrated() > 0 && built.shortOn().contains(RatingAxis.PRESSURE),
-                    "as built, the crust and rock the kit leaves fall short of layer 3's pressure: %s",
-                    built);
-            List<String> chat = hall.mock().chatMessages().stream()
-                    .map(DeepOutpostTest::keyOf)
-                    .toList();
-            expect(
-                    helper,
-                    chat.contains("message.deepcharter.outpost.built_leaks"),
-                    "the builder is told the new hall leaks and how to fix it, chat held %s",
-                    chat);
-
-            SuitScenes.setReserve(hall.player(), 60f, true);
-            try {
-                hall.standIn();
-                SuitScenes.seconds(hall.player(), 1);
-                SuitState leaking = SuitScenes.state(hall.player());
-                expect(
-                        helper,
-                        leaking.mode() == Mode.LEAKING && leaking.reserve() < 60f,
-                        "inside an unrated layer 3 hall the suit timer runs, it reads %s",
-                        leaking);
-
-                patch(hall.level(), outpost, row);
-                Status patched = OutpostHabitability.of(hall.level(), outpost, required);
-                expect(helper, patched.habitable(), "a shell patched with slag brick holds layer 3: %s", patched);
-                float before = SuitScenes.state(hall.player()).reserve();
-                SuitScenes.seconds(hall.player(), 1);
-                SuitState sheltered = SuitScenes.state(hall.player());
-                expect(
-                        helper,
-                        sheltered.mode() == Mode.SHELTERED && sheltered.reserve() > before,
-                        "a rated layer 3 hall shelters the suit and refills it, it reads %s",
-                        sheltered);
-            } finally {
-                hall.player().setGameMode(GameType.SPECTATOR);
-            }
-        });
+                    sheltered.mode() == Mode.SHELTERED && sheltered.reserve() > before,
+                    "a rated layer 3 hall shelters the suit and refills it, it reads %s",
+                    sheltered);
+        } finally {
+            hall.player().setGameMode(GameType.SPECTATOR);
+        }
     }
 
     /**
