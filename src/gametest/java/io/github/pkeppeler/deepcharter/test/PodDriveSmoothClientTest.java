@@ -273,9 +273,9 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
      * A teleport of more than {@code snapGap} blocks while the pod is still being driven snaps, though the moves that
      * follow it find the pod within {@code snapGap} of its place: the snap lasts until the pod arrives. Judged from the
      * tick the client takes the teleport, by how near the drawn pod is to the place the client glides it to,
-     * {@link #SNAP_TICKS} ticks on: the latest move the server sent, which the server drives on from. Neither a late teleport
-     * nor a server that drives further per client tick than it should moves that place away from the drawn pod, as they
-     * move the server's own pod (#1590).
+     * {@link #SNAP_TICKS} ticks on: the latest move the server sent, which the server drives on from. Neither a late
+     * teleport nor a server that drives further per client tick than it should moves that place away from the drawn
+     * pod, as they move the server's own pod (#1590).
      */
     private static void expectTeleportWhileDrivingSnaps(ClientGameTestContext context, Rig rig) {
         returnToStart(context, rig);
