@@ -19,7 +19,7 @@ import java.util.List;
  *     touches (PR 287); the reach is {@link #lavaSpread(Chassis)}
  * @param cavityTier the lowest scanner tier that senses a cavity under the pod (#1392): the gap the drill would break
  *     through into within the rows its area reaches below the feet, drawn with the fall's depth, and the {@code VOID
- *     BELOW} line when the fall lands hard ({@code VoidBelow.sensed})
+ *     BELOW} line when the next landing is hard ({@code VoidBelow.sensedGaps}, {@code VoidBelow.reach})
  * @param gasTier the lowest scanner tier that shows gas pockets; below it they read as the rock they look like
  * @param findGlintTier the lowest scanner tier that glints at a find (#1659): "something's here"; below it a find reads
  *     as its host rock
@@ -56,7 +56,8 @@ public record ScannerTuning(
     public ScannerTuning {
         areas = List.copyOf(areas);
         if (cavityTier < 1 || cavityTier > ComponentTrack.SCANNER.maxTier()) {
-            throw new IllegalArgumentException("a scanner tier senses cavities, got " + cavityTier);
+            throw new IllegalArgumentException(
+                    "cavityTier must be 1 to " + ComponentTrack.SCANNER.maxTier() + ", got " + cavityTier);
         }
         if (findKindTier < findGlintTier) {
             throw new IllegalArgumentException("a scanner names a find's kind no earlier than it glints at one");

@@ -21,7 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
-import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -256,9 +256,10 @@ public class VoidBelowTest {
         int roof = TestLayers.worldY(1, BORE_BOTTOM_LOCAL);
         RoomCarver.carve(one, x - 3, x + 3, roof - 12, roof - 11, Z - 3, Z + 3, Blocks.STONE);
         RoomCarver.carve(one, x - 3, x + 3, roof - 10, roof - 1, Z - 3, Z + 3, Blocks.AIR);
-        RoomCarver.carve(one, x - 3, x + 3, roof, roof + 12, Z - 3, Z + 3, Blocks.STONE);
-        ServerPlayer owner = MockPlayers.join(helper, "cavity-sensor").player();
         int thermal = ScannerTuning.DEFAULT.cavityTier();
+        int reach = VoidBelow.reach(thermal);
+        RoomCarver.carve(one, x - 3, x + 3, roof, roof + reach + 2, Z - 3, Z + 3, Blocks.STONE);
+        ServerPlayer owner = MockPlayers.join(helper, "cavity-sensor").player();
         int fall = 11;
         PodEntity near = scanned(helper, owner, one, x, roof + SENSE_ROOF, thermal);
         VoidBelow.Cavity cavity = VoidBelow.sensed(near)
@@ -284,7 +285,6 @@ public class VoidBelowTest {
                 VoidBelow.sensed(scanned(helper, owner, one, x, roof + SENSE_ROOF, 0))
                         .isEmpty(),
                 "a pod with no scanner senses no cavity");
-        int reach = ScannerTuning.DEFAULT.area(thermal).down();
         PodEntity high = scanned(helper, owner, one, x, roof + reach + 1, thermal);
         expect(
                 helper,
@@ -309,25 +309,51 @@ public class VoidBelowTest {
         int x = 9900;
         ServerLevel one = TestLayers.level(helper, 1);
         int floor = TestLayers.worldY(1, BORE_BOTTOM_LOCAL);
-        RoomCarver.carve(one, x - 3, x + 3, floor - 12, floor + 12, Z - 3, Z + 3, Blocks.STONE);
+        int thermal = ScannerTuning.DEFAULT.cavityTier();
+        RoomCarver.carve(
+                one, x - 3, x + 3, floor - VoidBelow.reach(thermal) - 2, floor + 2, Z - 3, Z + 3, Blocks.STONE);
         ServerPlayer owner = MockPlayers.join(helper, "solid-sensor").player();
-        PodEntity pod = scanned(helper, owner, one, x, floor + 1, ComponentTrack.SCANNER.maxTier());
-        expect(helper, VoidBelow.sensed(pod).isEmpty(), "solid stone has no cavity, got %s", VoidBelow.sensed(pod));
+        PodEntity pod = scanned(helper, owner, one, x, floor + 1, thermal);
+        expect(
+                helper,
+                VoidBelow.sensedGaps(pod).isEmpty(),
+                "solid stone has no gap, got %s",
+                VoidBelow.sensedGaps(pod));
         helper.succeed();
     }
 
-    /** A 2-row gap is a 3-block fall, which lands soft: the scanner marks no cavity for it. */
+    /**
+     * A 2-row gap is a 3-block fall, which lands soft, over 3 rows of stone over 10 rows of air: the next landing is
+     * soft, so there is no line, but the scanner still senses both gaps, the soft one and the 11-block fall under its
+     * floor, for the map.
+     */
     @GameTest
-    public void aThermalScannerOverAGapThatLandsSoftSensesNoCavity(GameTestHelper helper) {
+    public void aThermalScannerOverAGapThatLandsSoftSensesItAndTheDropUnderIt(GameTestHelper helper) {
         int x = 10000;
         ServerLevel one = TestLayers.level(helper, 1);
         int roof = TestLayers.worldY(1, BORE_BOTTOM_LOCAL);
-        RoomCarver.carve(one, x - 3, x + 3, roof - 12, roof - 3, Z - 3, Z + 3, Blocks.STONE);
+        int thermal = ScannerTuning.DEFAULT.cavityTier();
+        int bottom = roof + SENSE_ROOF - VoidBelow.reach(thermal) - 2;
+        RoomCarver.carve(one, x - 3, x + 3, bottom, roof + 5, Z - 3, Z + 3, Blocks.STONE);
         RoomCarver.carve(one, x - 3, x + 3, roof - 2, roof - 1, Z - 3, Z + 3, Blocks.AIR);
-        RoomCarver.carve(one, x - 3, x + 3, roof, roof + 12, Z - 3, Z + 3, Blocks.STONE);
+        RoomCarver.carve(one, x - 3, x + 3, roof - 15, roof - 6, Z - 3, Z + 3, Blocks.AIR);
         ServerPlayer owner = MockPlayers.join(helper, "soft-sensor").player();
-        PodEntity pod = scanned(helper, owner, one, x, roof + SENSE_ROOF, ScannerTuning.DEFAULT.cavityTier());
+        PodEntity pod = scanned(helper, owner, one, x, roof + SENSE_ROOF, thermal);
         expect(helper, VoidBelow.sensed(pod).isEmpty(), "a 3-block fall lands soft, got %s", VoidBelow.sensed(pod));
+        List<VoidBelow.Cavity> gaps = VoidBelow.sensedGaps(pod);
+        // The soft gap's floor is the row at roof - 3, 6 under the feet; the drill breaks through 2 rows under it.
+        float price = VoidBelow.dropCost(PodStats.of(pod), 11);
+        expect(
+                helper,
+                gaps.size() == 2
+                        && gaps.get(0).equals(new VoidBelow.Cavity(SENSE_ROOF, 3, 0f))
+                        && gaps.get(1).rowsDown() == 8
+                        && gaps.get(1).fall() == 11
+                        && Math.abs(gaps.get(1).cost() - price) < 0.01f,
+                "the soft 3-block gap %s rows down and an 11-block fall 8 rows down for %s hull, got %s",
+                SENSE_ROOF,
+                price,
+                gaps);
         helper.succeed();
     }
 

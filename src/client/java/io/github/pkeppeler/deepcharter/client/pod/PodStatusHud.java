@@ -209,7 +209,7 @@ public final class PodStatusHud {
      * crust would (#1387); then what a breach brace does about that, if the pod has one. {@code resting} is whether
      * the pod is on the ground with its pilot giving no input.
      */
-    public static List<Component> crustLines(PodEntity pod, boolean resting) {
+    public static CrustLines crustLines(PodEntity pod, boolean resting) {
         PodBrace.Status status = PodBrace.status(pod, resting);
         List<Component> lines = new ArrayList<>();
         status.warning().ifPresent(warning -> lines.add(crustLine(warning)));
@@ -220,7 +220,23 @@ public final class PodStatusHud {
             case NO_CHEAP_ORE -> lines.add(Component.translatable("hud.deepcharter.pod.brace_dear"));
             case WORKING -> lines.add(Component.translatable("hud.deepcharter.pod.brace_working"));
         }
-        return lines;
+        return new CrustLines(
+                lines, status.warning().filter(PodStatusHud::pricesDrop).isPresent());
+    }
+
+    /**
+     * The crust's lines, and whether the warning among them prices the drop under the crust (#1387), which the {@code
+     * VOID BELOW} line then leaves to it.
+     */
+    public record CrustLines(List<Component> lines, boolean pricesDrop) {
+        public CrustLines {
+            lines = List.copyOf(lines);
+        }
+    }
+
+    /** Whether the crust warning carries the drop's price: a drop that costs a hull point or more. */
+    private static boolean pricesDrop(PodBrace.Warning warning) {
+        return Math.round(warning.drop()) > 0;
     }
 
     /**
@@ -228,16 +244,17 @@ public final class PodStatusHud {
      * the drop's when it costs a hull point or more.
      */
     private static Component crustLine(PodBrace.Warning warning) {
-        long drop = Math.round(warning.drop());
+        boolean priced = pricesDrop(warning);
         String key = (warning.slabsAway() > 0 ? "hud.deepcharter.pod.crust_ahead" : "hud.deepcharter.pod.crust_in")
-                + (drop > 0 ? "_drop" : "");
+                + (priced ? "_drop" : "");
         List<Object> args = new ArrayList<>();
         if (warning.slabsAway() > 0) {
             args.add(warning.slabsAway());
         }
         args.add(Math.round(warning.hull()));
         args.add(Math.round(warning.cost()));
-        if (drop > 0) {
+        if (priced) {
+            long drop = Math.round(warning.drop());
             args.add(drop);
         }
         return Component.translatable(key, args.toArray());
@@ -245,21 +262,21 @@ public final class PodStatusHud {
 
     /**
      * The warning line shown, in the hard-landing colour, while the pod stands over a cavity its scanner senses
-     * ({@link VoidBelow#sensed}, #1392): the blocks it would fall and the hull the landing takes. Where the drill
-     * breaks through is on the scanner, which draws the fall: the line stays short enough to keep clear of the
-     * scanner's panel on the narrowest GUI. Nothing in the air, where the hard-landing line speaks instead, and
-     * nothing beside a crust warning that already prices the drop: one cause, one line.
+     * ({@link VoidBelow#sensed}, #1392): the blocks it would fall, the hull the landing takes and what to do, brake
+     * with the rotor; a pod too heavy to brake gets the line without the action, beside the overload line that says
+     * so. Where the drill breaks through is on the scanner, which draws the fall: the line stays short enough to keep
+     * clear of the scanner's panel on the narrowest GUI. Nothing in the air, where the hard-landing line speaks
+     * instead, and nothing beside a crust warning that already prices the drop: one cause, one line.
      */
-    public static Optional<Component> voidBelowLine(PodEntity pod, List<Component> crust) {
-        boolean priced = crust.stream()
-                .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                        && contents.getKey().endsWith("_drop"));
-        if (!pod.onGround() || priced) {
+    public static Optional<Component> voidBelowLine(PodEntity pod, CrustLines crust) {
+        if (!pod.onGround() || crust.pricesDrop()) {
             return Optional.empty();
         }
+        String key = PodLoad.of(pod).cannotBrake()
+                ? "hud.deepcharter.pod.void_below_heavy"
+                : "hud.deepcharter.pod.void_below";
         return VoidBelow.sensed(pod)
-                .map(cavity -> Component.translatable(
-                        "hud.deepcharter.pod.void_below", cavity.fall(), Math.round(cavity.cost())));
+                .map(cavity -> Component.translatable(key, cavity.fall(), Math.round(cavity.cost())));
     }
 
     /** Whether the ridden pod is at rest as the local pilot sees it: on the ground, with no drill, drive or rotor key held. */
@@ -381,6 +398,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.crust_ahead_drop", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.crust_in_drop", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.void_below", Kind.ALERT),
+            Map.entry("hud.deepcharter.pod.void_below_heavy", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.brace_waits", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.brace_dry", Kind.ALERT),
             Map.entry("hud.deepcharter.pod.brace_dear", Kind.ALERT),
@@ -427,8 +445,8 @@ public final class PodStatusHud {
                 .ifPresent(line -> readout.add(new Line(
                         line, new Line(line, 0).kind() == Kind.ALERT ? look.podBurningColor() : look.podLinerColor())));
         sounderLines(pod).forEach(line -> readout.add(new Line(line, look.podSounderColor())));
-        List<Component> crust = crustLines(pod, resting(player, pod));
-        crust.forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        CrustLines crust = crustLines(pod, resting(player, pod));
+        crust.lines().forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         voidBelowLine(pod, crust).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         liningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
         outOfBrickLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningDryColor())));

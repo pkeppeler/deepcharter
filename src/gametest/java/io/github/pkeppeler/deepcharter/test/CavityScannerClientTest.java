@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
+import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
 import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -37,12 +39,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for the cavity scanner (#1392): a pod with a thermal scanner stands on 3 rows of stone over 10 rows
  * of air, mid-way down layer 1, on the narrowest GUI (320 by 240). From the client's own blocks the scanner draws the
  * fall under the pod with its depth, in the cockpit's window and on the plain panel, and the readout carries {@code
- * VOID BELOW}, which fits the GUI and keeps clear of the scanner's panel.
+ * VOID BELOW}, which at its widest figures keeps clear of the scanner's panel. Lifted into the air, the pod shows no
+ * line.
  */
 public class CavityScannerClientTest implements FabricClientGameTest {
     private static final int RADIUS = 3;
@@ -54,6 +58,8 @@ public class CavityScannerClientTest implements FabricClientGameTest {
     private static final int FALL = AIR_ROWS + 1;
 
     private static final int FEET_Y = TestLayers.worldY(1, 100);
+    /** Blocks the in-air case lifts the pod over the stone: a fall from there lands hard. */
+    private static final int LIFT = 8;
     /** The narrowest GUI: a 640 by 480 window at GUI scale 2. */
     private static final int WINDOW_WIDTH = 640;
 
@@ -75,7 +81,7 @@ public class CavityScannerClientTest implements FabricClientGameTest {
                 RoomCarver.carve(one, -RADIUS, RADIUS, bed - 2, bed, -RADIUS, RADIUS, Blocks.STONE);
                 RoomCarver.carve(one, -RADIUS, RADIUS, bed + 1, roof - 1, -RADIUS, RADIUS, Blocks.AIR);
                 RoomCarver.carve(one, -RADIUS, RADIUS, roof, FEET_Y - 1, -RADIUS, RADIUS, Blocks.STONE);
-                RoomCarver.carve(one, -RADIUS, RADIUS, FEET_Y, FEET_Y + 6, -RADIUS, RADIUS, Blocks.AIR);
+                RoomCarver.carve(one, -RADIUS, RADIUS, FEET_Y, FEET_Y + LIFT + 4, -RADIUS, RADIUS, Blocks.AIR);
             });
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, 0, 0, RADIUS);
             singleplayer.getServer().runOnServer(server -> {
@@ -97,7 +103,7 @@ public class CavityScannerClientTest implements FabricClientGameTest {
                 }
             });
             long cost = Math.round(VoidBelow.dropCost(PodStats.base(), FALL));
-            String wanted = "VOID BELOW  %s BLOCKS, DROP TAKES %s".formatted(FALL, cost);
+            String wanted = "VOID BELOW  %s BLOCKS, -%s HULL: BRAKE".formatted(FALL, cost);
             ClientWait.until(
                     context,
                     "the scanner's cavity and the VOID BELOW line on the pod in layer 1",
@@ -133,7 +139,34 @@ public class CavityScannerClientTest implements FabricClientGameTest {
             } finally {
                 ClientPacks.disable(context, TestPacks.COCKPIT_OFF);
             }
+            liftedHasNoLine(context, singleplayer);
         }
+    }
+
+    /**
+     * In the air there is no line, though the scanner still senses the fall: the pod, lifted {@link #LIFT} blocks over
+     * the stone, would fall far enough to land hard, and HARD LANDING speaks for the fall instead.
+     */
+    private static void liftedHasNoLine(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod =
+                    TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
+            // light-settled-ok: the pilot already rides this pod, which stays tracked as it rises in its own room
+            pod.setPos(0.5, FEET_Y + LIFT, 0.5);
+            pod.setDeltaMovement(Vec3.ZERO);
+        });
+        boolean[] lineInAir = {false};
+        ClientWait.until(context, "the client's pod in the air over a fall that lands hard", client -> {
+            if (!(client.player != null
+                    && client.player.getVehicle() instanceof PodEntity pod
+                    && !pod.onGround()
+                    && VoidBelow.sensed(pod).isPresent())) {
+                return false;
+            }
+            lineInAir[0] = voidLine(client).isPresent();
+            return true;
+        });
+        require(!lineInAir[0], "a pod in the air shows no VOID BELOW line: the HARD LANDING line speaks for the fall");
     }
 
     /** The readout's VOID BELOW line as the pilot reads it, or empty. Client thread. */
@@ -183,7 +216,14 @@ public class CavityScannerClientTest implements FabricClientGameTest {
      */
     private static List<String> plainReadoutProblems(Minecraft client) {
         List<String> problems = new ArrayList<>();
-        int width = client.font.width(voidLine(client).orElse(""));
+        // The widest the line gets: the deepest fall the probe reads and its price, with or without the action.
+        int deepest = VoidBelowTuning.DEFAULT.scanBlocks();
+        long price = Math.round(VoidBelow.dropCost(PodStats.base(), deepest));
+        int width = Stream.of("hud.deepcharter.pod.void_below", "hud.deepcharter.pod.void_below_heavy")
+                .mapToInt(key -> client.font.width(Component.translatable(key, deepest, price)))
+                .max()
+                .orElseThrow();
+        width = Math.max(width, client.font.width(voidLine(client).orElse("")));
         List<HudKeepClear.Rect> rects =
                 HudKeepClear.rects(client, GUI_WIDTH, client.getWindow().getGuiScaledHeight());
         Optional<HudKeepClear.Rect> readout =
@@ -194,8 +234,10 @@ public class CavityScannerClientTest implements FabricClientGameTest {
         if (readout.isEmpty() || scanner.isEmpty()) {
             return List.of("the plain HUD shows the readout and the scanner panel, it keeps clear of " + rects);
         }
-        if (readout.get().x() + width > GUI_WIDTH) {
-            problems.add("the VOID BELOW line, " + width + " wide, runs past the GUI's right edge");
+        if (readout.get().x() + width > scanner.get().x()) {
+            problems.add("the widest VOID BELOW line, " + width + " wide from "
+                    + readout.get().x() + ", runs under the scanner's panel at "
+                    + scanner.get().x());
         }
         if (readout.get().overlaps(scanner.get())) {
             problems.add("the readout " + readout.get() + " runs under the scanner's panel " + scanner.get());

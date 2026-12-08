@@ -91,7 +91,7 @@ public class PodBraceClientTest implements FabricClientGameTest {
                     context,
                     "the brace with no ore to burn",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                            && PodStatusHud.crustLines(pod, true).stream()
+                            && PodStatusHud.crustLines(pod, true).lines().stream()
                                     .map(PodBraceClientTest::key)
                                     .toList()
                                     .equals(List.of(
@@ -116,7 +116,7 @@ public class PodBraceClientTest implements FabricClientGameTest {
                     context,
                     "no warning and no brace line once the hull outlasts the crust",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                            && PodStatusHud.crustLines(pod, true).isEmpty());
+                            && PodStatusHud.crustLines(pod, true).lines().isEmpty());
 
             singleplayer
                     .getServer()
@@ -127,7 +127,7 @@ public class PodBraceClientTest implements FabricClientGameTest {
                     context,
                     "no warning for a full hull",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                            && PodStatusHud.crustLines(pod, true).isEmpty());
+                            && PodStatusHud.crustLines(pod, true).lines().isEmpty());
         }
     }
 
@@ -136,7 +136,8 @@ public class PodBraceClientTest implements FabricClientGameTest {
     }
 
     private static List<Component> crustLines(ClientGameTestContext context) {
-        return context.computeOnClient(client ->
-                PodStatusHud.crustLines(TestEntities.vehicle(ClientSession.player(client), PodEntity.class), true));
+        return context.computeOnClient(client -> PodStatusHud.crustLines(
+                        TestEntities.vehicle(ClientSession.player(client), PodEntity.class), true)
+                .lines());
     }
 }

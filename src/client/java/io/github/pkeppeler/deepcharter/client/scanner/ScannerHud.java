@@ -55,8 +55,8 @@ public final class ScannerHud {
     /** The ridden pod's scan; null while the player rides no pod or its scanner is not working. */
     private static @Nullable ScanSlice slice;
 
-    /** The cavity the ridden pod's scanner senses under it at the last scan (#1392); null for none. */
-    private static VoidBelow.@Nullable Cavity cavity;
+    /** The gaps the ridden pod's scanner senses under it at the last scan (#1392), nearest first. */
+    private static List<VoidBelow.Cavity> gaps = List.of();
 
     private static int ticksUntilScan;
 
@@ -135,7 +135,7 @@ public final class ScannerHud {
     private static void tick(Minecraft client) {
         if (client.level == null || client.player == null || !(client.player.getVehicle() instanceof PodEntity pod)) {
             slice = null;
-            cavity = null;
+            gaps = List.of();
             ticksUntilScan = 0;
             return;
         }
@@ -149,7 +149,7 @@ public final class ScannerHud {
                         SurveyMarks.of(client.player),
                         ClientFindSets.reach(client.level))
                 .orElse(null);
-        cavity = slice == null ? null : VoidBelow.sensed(pod).orElse(null);
+        gaps = slice == null ? List.of() : VoidBelow.sensedGaps(pod);
         ticksUntilScan = TUNING.rescanTicks() - 1;
     }
 
@@ -334,7 +334,7 @@ public final class ScannerHud {
     }
 
     /**
-     * What the scanner points at (#1878), over its cells: the perk's finds and the first colony's vault ({@link
+     * What the scanner points at (#1878), over its cells: first the gaps under the pod (#1392), then the perk's finds and the first colony's vault ({@link
      * ScanSlice#marks}), and on a pod with a fossil sensor what the passive listener hears, with the nearest one's kind
      * and distance named at the bottom of {@code shown}. A mark beyond what shows is drawn at the edge of {@code
      * shown}, so it points the way.
@@ -347,9 +347,8 @@ public final class ScannerHud {
             int left,
             int top,
             HudKeepClear.Rect shown) {
-        VoidBelow.Cavity under = cavity;
-        if (under != null) {
-            drawCavity(graphics, client, scanned, under, cell, left, top, shown);
+        for (VoidBelow.Cavity gap : gaps) {
+            drawGap(graphics, client, scanned, gap, cell, left, top, shown);
         }
         ScannerLook.Finds look = ScannerLook.current().finds();
         for (ScanSlice.Mark mark : scanned.marks()) {
@@ -388,39 +387,43 @@ public final class ScannerHud {
     }
 
     /**
-     * The cavity under the pod (#1392): the open cells it would fall through, under its column, washed and edged down
-     * both sides, the floor edged where the area reaches it, and {@code VOID <blocks>} beside the top of the fall, so
-     * the depth reads even where the floor lies below the map. The label keeps inside {@code shown}.
+     * A gap under the pod (#1392): the open cells it would fall through, under its column, washed and edged down both
+     * sides, the floor edged where the area reaches it. A gap that lands hard is in the cavity's warning colours, with
+     * {@code VOID <blocks>} beside its top, so the depth reads even where the floor lies below the map; one that lands
+     * soft is washed and edged in the neutral colours, with no label. The label keeps inside {@code shown}.
      */
-    private static void drawCavity(
+    private static void drawGap(
             GuiGraphicsExtractor graphics,
             Minecraft client,
             ScanSlice scanned,
-            VoidBelow.Cavity under,
+            VoidBelow.Cavity gap,
             int cell,
             int left,
             int top,
             HudKeepClear.Rect shown) {
         ScannerLook.Cavity look = ScannerLook.current().cavity();
         ScanArea area = scanned.area();
-        // The open rows: under the row the drill breaks through on, down to the row over the floor.
-        int roofUp = -under.rowsDown() - 1;
-        int floorUp = -under.rowsDown() - under.fall();
+        int tint = gap.landsHard() ? look.tintColor() : look.softTintColor();
+        int edge = gap.landsHard() ? look.edgeColor() : look.softEdgeColor();
+        // The open rows: under the row the drill breaks through on, down to the row over the floor. The reach keeps
+        // the top one on the map (VoidBelow.reach).
+        int roofUp = -gap.rowsDown() - 1;
+        int floorUp = -gap.rowsDown() - gap.fall();
         int lowestUp = Math.max(-area.down(), floorUp + 1);
-        if (roofUp < -area.down()) {
-            return;
-        }
         int x = left + area.halfWidth() * cell;
         int y0 = top + (area.up() - roofUp) * cell;
         int y1 = top + (area.up() - lowestUp + 1) * cell;
-        graphics.fill(x, y0, x + cell, y1, look.tintColor());
-        graphics.fill(x - 1, y0, x, y1, look.edgeColor());
-        graphics.fill(x + cell, y0, x + cell + 1, y1, look.edgeColor());
+        graphics.fill(x, y0, x + cell, y1, tint);
+        graphics.fill(x - 1, y0, x, y1, edge);
+        graphics.fill(x + cell, y0, x + cell + 1, y1, edge);
         // A fall the probe stops reading at has no floor it found to draw.
-        if (floorUp >= -area.down() && under.fall() < VoidBelowTuning.DEFAULT.scanBlocks()) {
-            graphics.fill(x - 1, y1, x + cell + 1, y1 + 1, look.edgeColor());
+        if (floorUp >= -area.down() && gap.fall() < VoidBelowTuning.DEFAULT.scanBlocks()) {
+            graphics.fill(x - 1, y1, x + cell + 1, y1 + 1, edge);
         }
-        Component label = Component.translatable("deepcharter.scanner.void", under.fall());
+        if (!gap.landsHard()) {
+            return;
+        }
+        Component label = Component.translatable("deepcharter.scanner.void", gap.fall());
         int width = client.font.width(label);
         int textX = Math.clamp(x + cell + 3, shown.x() + 1, shown.right() - width - 1);
         int textY = Math.clamp(y0, shown.y() + 1, shown.bottom() - client.font.lineHeight);

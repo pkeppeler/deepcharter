@@ -99,16 +99,24 @@ public record ScannerLook(
         Finds finds,
         Cavity cavity) {
     /**
-     * How the scanner draws the cavity it senses under the pod (#1392): the open cells the pod would fall through,
-     * under its column, washed and edged, and the fall's depth beside the top of them.
+     * How the scanner draws the gaps it senses under the pod (#1392): the open cells the pod would fall through,
+     * under its column, washed and edged, and a hard fall's depth beside the top of them.
      *
-     * @param tintColor laid over the open cells of the fall, so the drop reads apart from open space beside the pod
+     * @param tintColor laid over the open cells of a fall that lands hard, so the drop reads apart from open space
+     *     beside the pod
      * @param edgeColor a one-pixel line down each side of those cells and across the floor where it shows
-     * @param textColor the {@code VOID <blocks>} label beside the top of the fall
+     * @param textColor the {@code VOID <blocks>} label beside the top of a fall that lands hard
+     * @param softTintColor as {@code tintColor}, for a gap that lands soft: neutral, so it reads as open, not as danger
+     * @param softEdgeColor as {@code edgeColor}, for a gap that lands soft
      */
-    public record Cavity(int tintColor, int edgeColor, int textColor) {
+    public record Cavity(int tintColor, int edgeColor, int textColor, int softTintColor, int softEdgeColor) {
         static Cavity of(ThemeData d) {
-            return new Cavity(d.color("cavityTintColor"), d.color("cavityEdgeColor"), d.color("cavityTextColor"));
+            return new Cavity(
+                    d.color("cavityTintColor"),
+                    d.color("cavityEdgeColor"),
+                    d.color("cavityTextColor"),
+                    d.color("cavitySoftTintColor"),
+                    d.color("cavitySoftEdgeColor"));
         }
     }
 
