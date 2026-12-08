@@ -219,20 +219,32 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         # A mirror that trickles the mesa upgrade hit the post-update bound on 6 of 273 shards (#1873) and 9 of 82 (#2084): after the
         # update the files come from the speed-floored fetch and the install downloads nothing; a failed fetch falls back to the mirror,
         # after a dpkg that finishes an unpack the bound cut. The update fetches only the lists the GL packages need, since a full one
-        # ran past its bound on 2 of 82 shards (#2095). The fixtures below are copies, so this checks the action itself.
+        # ran past its bound on 2 of 82 shards (#2095). The image's index goes stale on every mesa security update, so the update comes
+        # before any install, and a mirror too slow for it gives way to archive.ubuntu.com (#2157). The fixtures below are copies, so
+        # this checks the action itself.
+        script = action[action.index('setsid nohup bash -c \''):]
+        first = re.search(rf"{APT_GET} .*", script)
+        self.assertTrue(
+            first and re.match(r"apt-get \$net \$slim update;", first[0]),
+            f"the first apt-get call is not the slim update, so a stale image index 404s first: {first and first[0]}",
+        )
         fetched = re.search(
             r'slim=\$\(tools/ci-gl-sources\.sh "\$RUNNER_TEMP/[\w-]+"\) \\\n'
+            r"\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$slim update; \} \\\n"
+            r'\s*\|\| \{ mark "[^"]*" \\\n'
+            r'\s*&& slim=\$\(tools/ci-gl-sources\.sh "\$RUNNER_TEMP/[\w-]+" http://archive\.ubuntu\.com/ubuntu/\) \\\n'
             r"\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$slim update \\\n"
-            r".*&& timeout -k \d+ \d+ tools/ci-gl-fetch\.sh \$pkgs \\\n(?:.*\\\n)*?"
-            r".*apt-get \$net install -y --no-download ",
+            r'\s*&& opts=\$\(tools/ci-gl-sources\.sh --with-image "\$RUNNER_TEMP/[\w-]+"\); \}; \} \\\n'
+            r'\s*&& mark "fetch" && GL_FETCH_APT_OPTS=\$opts timeout -k \d+ \d+ tools/ci-gl-fetch\.sh \$pkgs \\\n(?:.*\\\n)*?'
+            r".*apt-get \$net \$opts install -y --no-download ",
             action,
         )
         self.assertTrue(
             fetched,
-            "the update does not take tools/ci-gl-sources.sh's options, or the install after it does not take the fetched files with"
-            " --no-download",
+            "the update does not take tools/ci-gl-sources.sh's options, has no retry from archive.ubuntu.com whose index the fetch and"
+            " the install then read, or the install after it does not take the fetched files with --no-download",
         )
-        retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net install ", action)
+        retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$opts install ", action)
         self.assertTrue(retry, "the GL install has no fallback after the post-update install")
 
     BOUNDED = (

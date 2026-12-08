@@ -162,6 +162,8 @@ public class PodLoopsGoneClientTest implements FabricClientGameTest {
         two.server().runOnServer(server -> {
             mock.player().stopRiding();
             mock.player().setNoGravity(true);
+            // arrived-ok: the mock's own chunk, which the until below waits on; ClientWait.arrived reads the
+            // client's own player, not the mock
             mock.teleportTo(server.overworld(), where.add(0, MOCK_WAITS_OVER, 0), 0f, 0f);
         });
         BlockPos column = BlockPos.containing(where);

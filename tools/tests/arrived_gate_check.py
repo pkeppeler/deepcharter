@@ -1,5 +1,6 @@
-"""Tests the arrived gate in gradle/gametest.gradle.kts: a client GameTest, evidence scenario or test helper that teleports a player and then adds
-or seats an entity (addFreshEntity, startRiding) in the same runOnServer, computeOnServer, serverDo or serverGet block fails the build (#1345, #1352).
+"""Tests the arrived gate in gradle/gametest.gradle.kts: a client GameTest, evidence scenario or test helper method that teleports a player and then
+adds or seats an entity (addFreshEntity, startRiding) with no ClientWait.arrived between them fails the build (#1345, #1352), in one server block or
+split across two, directly or through a same-file helper (#1402).
 
 Its fixture trees go through the scan of generateGametestModJson in one Gradle run (gate_checks.py, gate_batch.py), so it needs the
 repo's Gradle wrapper on JDK 25. Its name misses the test_*.py glob of the tool-tests job, which has no JDK 25; the build job and the pre-push hook run it.
@@ -89,6 +90,63 @@ public class MentionsClientTest implements FabricClientGameTest {
     }
 }
 """,
+    "HelperWaitClientTest.java": """
+public class HelperWaitClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true);
+        });
+        land(context, singleplayer);
+        singleplayer.getServer().runOnServer(server -> player.startRiding(pod));
+    }
+
+    private static void land(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        ClientWait.until(context, "the player in layer 1", client -> true);
+        ClientWait.arrived(context, singleplayer.getServer());
+    }
+}
+""",
+    "MarkedCallClientTest.java": """
+public class MarkedCallClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        // arrived-ok: look only turns the camera in place
+        singleplayer.getServer().runOnServer(MarkedCallClientTest::look);
+        singleplayer.getServer().runOnServer(server -> one.addFreshEntity(pod));
+    }
+
+    private static void look(MinecraftServer server) {
+        player.teleportTo(one, player.getX(), player.getY(), player.getZ(), Set.of(), 0f, 10f, true);
+    }
+}
+""",
+    "SplitClientTest.java": """
+public class SplitClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(SplitClientTest::build);
+        ClientWait.arrived(context, singleplayer.getServer());
+        singleplayer.getServer().runOnServer(server -> place(server));
+    }
+
+    private static void build(MinecraftServer server) {
+        player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true);
+    }
+
+    private static void place(MinecraftServer server) {
+        one.addFreshEntity(pod);
+    }
+}
+""",
+    "UnrelatedClientTest.java": """
+public class UnrelatedClientTest implements FabricClientGameTest {
+    void move(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true));
+    }
+
+    void seat(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.startRiding(pod));
+    }
+}
+""",
     "ServerGameTest.java": """
 public class ServerGameTest {
     @GameTest
@@ -137,6 +195,133 @@ VIOLATIONS = {
         5,
     ),
 }
+# label: (a whole client test, line the gate reports, line of the arrival it names); the steps span methods or blocks (#1402)
+WALKS = {
+    "a teleport block then a seat block": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true);
+        });
+        ClientWait.until(context, "the player in layer 1", client -> true);
+        singleplayer.getServer().runOnServer(server -> {
+            player.startRiding(pod);
+        });
+    }
+}
+""",
+        5,
+        "line 9",
+    ),
+    "a seat through a same-file helper": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true);
+        });
+        board(singleplayer);
+    }
+
+    private void board(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> one.addFreshEntity(pod));
+    }
+}
+""",
+        5,
+        "line 7 (through line 11)",
+    ),
+    "a teleport and adds in two helpers": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(SeatsClientTest::build);
+        ClientWait.lightSettled(context, singleplayer.getServer(), 1, 0, 0, 4);
+        singleplayer.getServer().runOnServer(server -> place(server));
+    }
+
+    private static void build(MinecraftServer server) {
+        player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true);
+    }
+
+    private static void place(MinecraftServer server) {
+        one.addFreshEntity(pod);
+    }
+}
+""",
+        4,
+        "line 6 (through line 14)",
+    ),
+    "a wait in a helper before the teleport": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        land(context, singleplayer);
+        singleplayer.getServer().runOnServer(server -> {
+            player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true);
+        });
+        singleplayer.getServer().runOnServer(server -> player.startRiding(pod));
+    }
+
+    private static void land(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        ClientWait.arrived(context, singleplayer.getServer());
+    }
+}
+""",
+        6,
+        "line 8",
+    ),
+    "a seat through this.helper()": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true));
+        this.board(singleplayer);
+    }
+
+    private void board(TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> one.addFreshEntity(pod));
+    }
+}
+""",
+        4,
+        "line 5 (through line 9)",
+    ),
+    "a seat through a recursive helper": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true));
+        retry(singleplayer, 3);
+    }
+
+    private void retry(TestSingleplayerContext singleplayer, int left) {
+        singleplayer.getServer().runOnServer(server -> player.startRiding(pod));
+        if (left > 0) {
+            retry(singleplayer, left - 1);
+        }
+    }
+}
+""",
+        4,
+        "line 5 (through line 9)",
+    ),
+    "a second teleport after the wait": (
+        """
+public class SeatsClientTest implements FabricClientGameTest {
+    void seat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(one, 5000, 0, 5000, Set.of(), 0f, 0f, true));
+        ClientWait.arrived(context, singleplayer.getServer());
+        singleplayer.getServer().runOnServer(server -> player.teleportTo(two, 9000, 0, 9000, Set.of(), 0f, 0f, true));
+        singleplayer.getServer().runOnServer(server -> player.startRiding(pod));
+    }
+}
+""",
+        6,
+        "line 7",
+    ),
+}
 CLIENT_CLASS = "public class SeatsClientTest implements FabricClientGameTest"
 # label: (file, class line, server block call); each block holds the startRiding violation
 OTHER_SHAPES = {
@@ -175,6 +360,7 @@ CASES = {
         label: Case(fixture({path: violating(class_line, call, VIOLATIONS["startRiding"][0])}), None)
         for label, (path, class_line, call) in OTHER_SHAPES.items()
     },
+    **{label: Case(fixture({"SeatsClientTest.java": source}), None) for label, (source, _, _) in WALKS.items()},
 }
 
 
@@ -186,7 +372,7 @@ class ArrivedGateTest(unittest.TestCase):
     def check_fails(self, label: str, module: str, line: int):
         result = outcome(label)
         self.assertFalse(result.ok, f"the gate should fail the build for {label}")
-        self.assertIn(f"{module}:{line} teleports a player and then adds or seats an entity", result.message)
+        self.assertRegex(result.message, rf"{re.escape(module)}:{line} teleports a player.* adds or seats an entity with no ClientWait\.arrived")
         self.assertIn("ClientWait.arrived", result.message)
         self.assertIn("#1345", result.message)
         for path in CLEAN:
@@ -200,6 +386,12 @@ class ArrivedGateTest(unittest.TestCase):
         for label, (_, line) in VIOLATIONS.items():
             with self.subTest(label):
                 self.check_fails(label, "SeatsClientTest", line)
+
+    def test_an_arrival_after_a_teleport_with_no_wait_between_fails_across_blocks_and_helpers(self):
+        for label, (_, line, arrival) in WALKS.items():
+            with self.subTest(label):
+                self.check_fails(label, "SeatsClientTest", line)
+                self.assertIn(f"and {arrival} adds or seats an entity", outcome(label).message)
 
     def test_every_server_block_and_staging_class_is_scanned(self):
         line = VIOLATIONS["startRiding"][1]
