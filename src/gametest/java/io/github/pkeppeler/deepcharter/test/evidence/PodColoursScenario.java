@@ -453,10 +453,11 @@ public class PodColoursScenario extends EvidenceScenario {
     }
 
     /**
-     * Waits until the light has settled and every section in view has rendered, for {@value #SETTLE_POLLS} polls in a
-     * row.
+     * Waits until the camera's chunk holds its own ticket, then until the light has settled and every section in view
+     * has rendered, for {@value #SETTLE_POLLS} polls in a row.
      */
     private static void settle(ClientGameTestContext ctx, TestSingleplayerContext world) {
+        ClientWait.arrived(ctx, world.getServer());
         int[] stable = {0};
         ClientWait.until(
                 ctx,

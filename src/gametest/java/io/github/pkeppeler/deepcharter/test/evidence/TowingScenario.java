@@ -31,6 +31,7 @@ public class TowingScenario extends EvidenceScenario {
     private static final int X = 900;
     private static final int Z = 900;
     private static final int FLOOR_Y = SKY_SLAB_Y;
+    private static final Vec3 TOWER_AT = new Vec3(X - 0.5, FLOOR_Y, Z - 4.5);
     /** The slab the pods drive and drill in, west of the platform the watcher stands on, with a gap between. */
     private static final int SLAB_WEST = 6;
 
@@ -62,6 +63,8 @@ public class TowingScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID[] tower = {null};
+            two.server().runOnServer(server -> build(server.overworld(), two));
+            ClientWait.arrived(context, two.server());
             two.server().runOnServer(server -> tower[0] = setUp(server.overworld(), two));
             context.waitTicks(CHAT_FADE_TICKS);
             look(context, two);
@@ -135,16 +138,20 @@ public class TowingScenario extends EvidenceScenario {
                         TestEntities.require(server.overworld(), tower).getY());
     }
 
-    /** Builds the slab and the platform, seats the mock in a tower with a pod on a cable, and puts the real player on the platform. */
-    private static UUID setUp(ServerLevel level, TwoPlayerServer two) {
+    /** Builds the slab and the platform, puts the real player on the platform and the mock where the tower will stand. */
+    private static void build(ServerLevel level, TwoPlayerServer two) {
         fill(level, X - SLAB_WEST, X, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, X - SLAB_WEST, X, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);
         fill(level, X + PLATFORM_FROM, X + PLATFORM_TO, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, X + PLATFORM_FROM, X + PLATFORM_TO, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);
         watch(level, two, WATCH_START_Z, WATCH_PITCH);
         hideNameTags(level, two);
-        Vec3 at = new Vec3(X - 0.5, FLOOR_Y, Z - 4.5);
-        two.mock().teleportTo(level, at, 0, 0);
+        two.mock().teleportTo(level, TOWER_AT, 0, 0);
+    }
+
+    /** Seats the mock in a tower with a pod on a cable, on the slab {@link #build} made. */
+    private static UUID setUp(ServerLevel level, TwoPlayerServer two) {
+        Vec3 at = TOWER_AT;
         PodEntity tower = spawn(level, at, "TOWER");
         PodEntity towed = spawn(level, at.add(-2, 0, -1), "TOWED");
         if (!two.mock().player().startRiding(tower)) {

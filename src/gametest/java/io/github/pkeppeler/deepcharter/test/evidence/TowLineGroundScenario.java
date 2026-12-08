@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
@@ -18,6 +19,7 @@ public class TowLineGroundScenario extends EvidenceScenario {
     private static final int X = 1700;
     private static final int Z = 1700;
     private static final int FLOOR_Y = SKY_SLAB_Y;
+    private static final Vec3 TOWER_AT = new Vec3(X + 0.5, FLOOR_Y, Z + 0.5);
     private static final int SOUTH_TICKS = 110;
     private static final int EAST_TICKS = 60;
     private static final int STOPPED_TICKS = 30;
@@ -43,9 +45,12 @@ public class TowLineGroundScenario extends EvidenceScenario {
                 TowStage.fill(level, X - 45, X + 60, FLOOR_Y - 4, FLOOR_Y - 1, Z - 50, Z + 75, Blocks.STONE);
                 TowStage.fill(level, X - 12, X + 40, FLOOR_Y, FLOOR_Y + 10, Z - 12, Z + 70, Blocks.AIR);
                 TowStage.prepare(level, two, new Vec3(X - 15, FLOOR_Y + 3, Z));
-                Vec3 at = new Vec3(X + 0.5, FLOOR_Y, Z + 0.5);
-                pods[0] = TowStage.pair(level, two, at, at.add(0, 0, -2.2), false);
+                TowStage.placePilot(level, two, TOWER_AT);
             });
+            ClientWait.arrived(context, two.server());
+            two.server()
+                    .runOnServer(server ->
+                            pods[0] = TowStage.pair(server.overworld(), two, TOWER_AT, TOWER_AT.add(0, 0, -2.2), false));
             UUID tower = pods[0][0];
             context.waitTicks(TowStage.CHAT_FADE_TICKS);
             for (int i = 0; i < STANDING_FRAMES; i++) {

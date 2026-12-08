@@ -384,19 +384,7 @@ public class CampaignWorldClientTest implements FabricClientGameTest {
         });
         // The arrival chunk is loaded before it ticks entities, and a pod added to it then is not in the level: the
         // wreck would have no crew to kill.
-        BlockPos awayPos = BlockPos.containing(away);
-        ClientWait.until(
-                context,
-                "the arrival chunk entity-ticking on the server",
-                () -> server.computeOnServer(s -> s.overworld().isPositionEntityTicking(awayPos)),
-                () -> server.computeOnServer(s -> {
-                    ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
-                    return "the chunk at " + awayPos.toShortString() + " is entity-ticking "
-                            + s.overworld().isPositionEntityTicking(awayPos) + ", loaded "
-                            + s.overworld().getChunkSource().hasChunk(awayPos.getX() >> 4, awayPos.getZ() >> 4)
-                            + "; the player is at " + player.blockPosition().toShortString() + " in "
-                            + player.gameMode();
-                }));
+        ClientWait.arrived(context, server);
         server.runOnServer(s -> {
             ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
             player.setGameMode(GameType.SURVIVAL);

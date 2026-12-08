@@ -747,10 +747,12 @@ public class PodsScenario extends EvidenceScenario {
             }
 
             /**
-             * Waits until the light has settled and every section in view has rendered, and both have held for {@value #SETTLE_POLLS} polls in a
-             * row: block changes reach the client a little after the server makes them, so one good poll can come before the sections go dirty.
+             * Waits until the camera's chunk holds its own ticket, then until the light has settled and every section in view has
+             * rendered, and both have held for {@value #SETTLE_POLLS} polls in a row: block changes reach the client a little after
+             * the server makes them, so one good poll can come before the sections go dirty.
              */
             private void settle() {
+                ClientWait.arrived(ctx, world.getServer());
                 int[] stable = {0};
                 ClientWait.until(
                         ctx,

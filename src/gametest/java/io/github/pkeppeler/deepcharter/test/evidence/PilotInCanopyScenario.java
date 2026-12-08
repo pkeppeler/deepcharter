@@ -108,6 +108,7 @@ public class PilotInCanopyScenario extends EvidenceScenario {
                             && ClientLight.clientLevel(client)
                                     .getBlockState(new BlockPos(X, FLOOR_Y + HALL_HEIGHT, Z))
                                     .is(Blocks.STONE_BRICKS));
+            ClientWait.arrived(context, singleplayer.getServer());
             for (Subject subject : SUBJECTS) {
                 fromOutside(context, singleplayer, subject);
                 for (int seat = 0; seat < PodRegistry.chassisOf(subject.type()).seats(); seat++) {
@@ -264,6 +265,8 @@ public class PilotInCanopyScenario extends EvidenceScenario {
         Vec3 d = target.subtract(eye);
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        // arrived-ok: every Shot is within five blocks of the hall's centre, where the player has stood since the
+        // arrived wait in runHidden
         singleplayer
                 .getServer()
                 .runOnServer(server -> server.getPlayerList()

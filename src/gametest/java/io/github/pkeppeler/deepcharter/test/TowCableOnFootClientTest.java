@@ -67,6 +67,8 @@ public class TowCableOnFootClientTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
+            two.server().runOnServer(server -> build(server.overworld(), two));
+            ClientWait.arrived(context, two.server());
             Rig rig = two.server().computeOnServer(server -> setUp(server.overworld(), two));
             ClientWait.until(
                     context,
@@ -197,16 +199,20 @@ public class TowCableOnFootClientTest implements FabricClientGameTest {
                 .orElseThrow();
     }
 
-    /** A stone slab high above the terrain, the real person on it with a cable, the mock in the second pod. */
-    private static Rig setUp(ServerLevel level, TwoPlayerServer two) {
+    /** A stone slab high above the terrain, the real person on it with a cable, the mock where the second pod will stand. */
+    private static void build(ServerLevel level, TwoPlayerServer two) {
         fill(level, FLOOR_Y - 8, FLOOR_Y - 1, Blocks.STONE);
         fill(level, FLOOR_Y, FLOOR_Y + 10, Blocks.AIR);
         ServerPlayer real = real(level, two);
         real.teleportTo(level, STAND_AT.x, STAND_AT.y, STAND_AT.z, Set.of(), 0, 0, true);
         real.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+        two.mock().teleportTo(level, SECOND_AT, 0, 0);
+    }
+
+    /** The two pods on the slab {@link #build} made, the mock in one. */
+    private static Rig setUp(ServerLevel level, TwoPlayerServer two) {
         PodEntity first = spawn(level, FIRST_AT);
         PodEntity second = spawn(level, SECOND_AT);
-        two.mock().teleportTo(level, SECOND_AT, 0, 0);
         require(two.mock().player().startRiding(second), "the crewmate could not mount the second pod");
         return new Rig(first.getUUID(), second.getUUID());
     }

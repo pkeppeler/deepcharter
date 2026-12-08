@@ -66,6 +66,11 @@ final class TowStage {
         level.getScoreboard().addPlayerToTeam(two.mock().player().getScoreboardName(), team);
     }
 
+    /** Puts the mock pilot at {@code at}, facing south, where {@link #pair} seats it; call ClientWait.arrived before pair. */
+    static void placePilot(ServerLevel level, TwoPlayerServer two, Vec3 at) {
+        two.mock().teleportTo(level, at, SOUTH, 0);
+    }
+
     /** Puts the camera at {@code from}, looking at {@code at}. */
     static void film(ServerLevel level, TwoPlayerServer two, Vec3 from, Vec3 at) {
         Vec3 line = at.subtract(from);
@@ -89,10 +94,12 @@ final class TowStage {
                         server -> TestEntities.require(server.overworld(), pod).position());
     }
 
-    /** Seats the mock pilot in a new tower pod at {@code at}, fuelled, and puts a pod on its cable at {@code towedAt}. Returns the two pods' ids. */
+    /**
+     * Seats the mock pilot, which {@link #placePilot} put there, in a new tower pod at {@code at}, fuelled, and puts a
+     * pod on its cable at {@code towedAt}. Returns the two pods' ids.
+     */
     // seats-pod: adds the tower and towed pods and seats the mock pilot
     static UUID[] pair(ServerLevel level, TwoPlayerServer two, Vec3 at, Vec3 towedAt, boolean wreck) {
-        two.mock().teleportTo(level, at, SOUTH, 0);
         PodEntity tower = spawn(level, at, "TOWER");
         PodEntity towed = spawn(level, towedAt, "TOWED");
         if (!two.mock().player().startRiding(tower)) {

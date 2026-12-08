@@ -92,6 +92,7 @@ public class SoundWiringClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         try (HeardSounds heard = HeardSounds.listen(context, sound -> true)) {
             windOnWeather(context);
+            // arrived-ok: its two-player server closes before terminalsAndUi opens a new world, so no add follows its teleports
             podLoops(context, heard);
             terminalsAndUi(context, heard);
         }

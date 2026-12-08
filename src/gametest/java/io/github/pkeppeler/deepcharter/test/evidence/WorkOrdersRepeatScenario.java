@@ -79,6 +79,7 @@ public class WorkOrdersRepeatScenario extends EvidenceScenario {
             BlockPos processor = TestColony.anchor(colony, ColonyAnchor.ORE_PROCESSOR);
             Vec3 terminalViewpoint = Vec3.atBottomCenterOf(colony.center()).add(-4, 1, -4);
             stand(singleplayer, terminalViewpoint, Vec3.atCenterOf(processor));
+            ClientWait.arrived(context, singleplayer.getServer());
             context.waitTicks(SETTLE_TICKS);
 
             // The Founder's hands first, so the Morale Initiative is the only order left to do.

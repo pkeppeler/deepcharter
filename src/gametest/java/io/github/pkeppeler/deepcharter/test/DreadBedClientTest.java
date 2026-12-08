@@ -113,6 +113,8 @@ public class DreadBedClientTest implements FabricClientGameTest {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
                 BlockPos origin = sealedRoom(player);
+                // arrived-ok: straight up into the room sealedRoom built over the player's own column, a chunk its
+                // ticket already holds
                 player.teleportTo(
                         player.level(),
                         origin.getX() + 0.5,
