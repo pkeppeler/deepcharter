@@ -12,6 +12,8 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HeardContact;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
+import io.github.pkeppeler.deepcharter.pod.VoidBelow;
+import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
 import io.github.pkeppeler.deepcharter.scanner.EchoedBlocks;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
@@ -52,6 +54,9 @@ public final class ScannerHud {
 
     /** The ridden pod's scan; null while the player rides no pod or its scanner is not working. */
     private static @Nullable ScanSlice slice;
+
+    /** The gaps the ridden pod's scanner senses under it at the last scan (#1392), nearest first. */
+    private static List<VoidBelow.Cavity> gaps = List.of();
 
     private static int ticksUntilScan;
 
@@ -130,6 +135,7 @@ public final class ScannerHud {
     private static void tick(Minecraft client) {
         if (client.level == null || client.player == null || !(client.player.getVehicle() instanceof PodEntity pod)) {
             slice = null;
+            gaps = List.of();
             ticksUntilScan = 0;
             return;
         }
@@ -143,6 +149,7 @@ public final class ScannerHud {
                         SurveyMarks.of(client.player),
                         ClientFindSets.reach(client.level))
                 .orElse(null);
+        gaps = slice == null ? List.of() : VoidBelow.sensedGaps(pod);
         ticksUntilScan = TUNING.rescanTicks() - 1;
     }
 
@@ -327,10 +334,11 @@ public final class ScannerHud {
     }
 
     /**
-     * What the scanner points at (#1878), over its cells: the perk's finds and the first colony's vault ({@link
-     * ScanSlice#marks}), and on a pod with a fossil sensor what the passive listener hears, with the nearest one's kind
-     * and distance named at the bottom of {@code shown}. A mark beyond what shows is drawn at the edge of {@code
-     * shown}, so it points the way.
+     * What the scanner points at (#1878), over its cells: first the gaps under the pod (#1392), then the perk's finds
+     * and the first colony's vault ({@link ScanSlice#marks}), and on a pod with a fossil sensor what the passive
+     * listener hears, with the nearest one's kind and distance named at the bottom of {@code shown}. Above that line,
+     * or in its place, {@code VOID <blocks>} names the nearest fall that lands hard. A mark beyond what shows is drawn
+     * at the edge of {@code shown}, so it points the way.
      */
     private static void drawMarks(
             GuiGraphicsExtractor graphics,
@@ -340,6 +348,9 @@ public final class ScannerHud {
             int left,
             int top,
             HudKeepClear.Rect shown) {
+        for (VoidBelow.Cavity gap : gaps) {
+            drawGap(graphics, scanned, gap, cell, left, top);
+        }
         ScannerLook.Finds look = ScannerLook.current().finds();
         for (ScanSlice.Mark mark : scanned.marks()) {
             int colour = switch (mark.kind()) {
@@ -348,31 +359,88 @@ public final class ScannerHud {
             };
             mark(graphics, scanned, cell, left, top, shown, mark.ahead(), mark.up(), colour);
         }
-        if (!(client.player != null && client.player.getVehicle() instanceof PodEntity pod)
-                || !PodListening.sensed(pod)) {
-            return;
+        int lines = 0;
+        if (client.player != null && client.player.getVehicle() instanceof PodEntity pod && PodListening.sensed(pod)) {
+            List<HeardContact> heard = PodListening.heard(pod);
+            Direction facing = scanned.facing();
+            for (HeardContact contact : heard) {
+                BlockPos d = contact.pos().subtract(scanned.origin());
+                int ahead = d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ();
+                mark(graphics, scanned, cell, left, top, shown, ahead, d.getY(), look.heardMarkColor());
+            }
+            if (!heard.isEmpty()) {
+                HeardContact nearest = heard.getFirst();
+                Component line = Component.translatable(
+                        "deepcharter.scanner.heard", heardKind(nearest), Math.round(nearest.distanceBlocks()));
+                bottomLine(graphics, client, shown, lines++, line, look.heardTextColor());
+            }
         }
-        List<HeardContact> heard = PodListening.heard(pod);
-        Direction facing = scanned.facing();
-        for (HeardContact contact : heard) {
-            BlockPos d = contact.pos().subtract(scanned.origin());
-            int ahead = d.getX() * facing.getStepX() + d.getZ() * facing.getStepZ();
-            mark(graphics, scanned, cell, left, top, shown, ahead, d.getY(), look.heardMarkColor());
+        // The nearest fall that lands hard is named at the bottom too, never beside the fall: a label there would hide
+        // the cells round the pod's lane, ore included.
+        for (VoidBelow.Cavity gap : gaps) {
+            if (gap.landsHard()) {
+                Component line = Component.translatable("deepcharter.scanner.void", gap.fall());
+                bottomLine(
+                        graphics,
+                        client,
+                        shown,
+                        lines,
+                        line,
+                        ScannerLook.current().cavity().textColor());
+                break;
+            }
         }
-        if (!heard.isEmpty()) {
-            HeardContact nearest = heard.getFirst();
-            Component line = Component.translatable(
-                    "deepcharter.scanner.heard", heardKind(nearest), Math.round(nearest.distanceBlocks()));
-            int x = shown.x() + 2;
-            int y = shown.y() + shown.height() - client.font.lineHeight - 1;
-            // A backing of the frame's colour under the line, so the map's cells behind it never blur it.
-            graphics.fill(
-                    x - 1,
-                    y - 1,
-                    x + client.font.width(line) + 1,
-                    y + client.font.lineHeight,
-                    ScannerLook.current().frameColor());
-            graphics.text(client.font, line, x, y, look.heardTextColor());
+    }
+
+    /**
+     * A line of text at the bottom left of {@code shown}, {@code index} lines up from the bottom, on a backing of the
+     * frame's colour, so the map's cells behind it never blur it. The deepest rows of the map are the ones it covers,
+     * the farthest from the pod.
+     */
+    private static void bottomLine(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            HudKeepClear.Rect shown,
+            int index,
+            Component line,
+            int colour) {
+        int x = shown.x() + 2;
+        int y = shown.y() + shown.height() - (index + 1) * (client.font.lineHeight + 1);
+        graphics.fill(
+                x - 1,
+                y - 1,
+                x + client.font.width(line) + 1,
+                y + client.font.lineHeight,
+                ScannerLook.current().frameColor());
+        graphics.text(client.font, line, x, y, colour);
+    }
+
+    /**
+     * A gap under the pod (#1392): the open cells it would fall through, under its column, washed and edged down both
+     * sides, the floor edged where the area reaches it. A gap that lands hard is in the cavity's warning colours, one
+     * that lands soft in the neutral colours. The nearest hard fall's depth is named at the bottom of the map ({@link
+     * #drawMarks}).
+     */
+    private static void drawGap(
+            GuiGraphicsExtractor graphics, ScanSlice scanned, VoidBelow.Cavity gap, int cell, int left, int top) {
+        ScannerLook.Cavity look = ScannerLook.current().cavity();
+        ScanArea area = scanned.area();
+        int tint = gap.landsHard() ? look.tintColor() : look.softTintColor();
+        int edge = gap.landsHard() ? look.edgeColor() : look.softEdgeColor();
+        // The open rows: under the row the drill breaks through on, down to the row over the floor. The reach keeps
+        // the top one on the map (VoidBelow.reach).
+        int roofUp = -gap.rowsDown() - 1;
+        int floorUp = -gap.rowsDown() - gap.fall();
+        int lowestUp = Math.max(-area.down(), floorUp + 1);
+        int x = left + area.halfWidth() * cell;
+        int y0 = top + (area.up() - roofUp) * cell;
+        int y1 = top + (area.up() - lowestUp + 1) * cell;
+        graphics.fill(x, y0, x + cell, y1, tint);
+        graphics.fill(x - 1, y0, x, y1, edge);
+        graphics.fill(x + cell, y0, x + cell + 1, y1, edge);
+        // A fall the probe stops reading at has no floor it found to draw.
+        if (floorUp >= -area.down() && gap.fall() < VoidBelowTuning.DEFAULT.scanBlocks()) {
+            graphics.fill(x - 1, y1, x + cell + 1, y1 + 1, edge);
         }
     }
 

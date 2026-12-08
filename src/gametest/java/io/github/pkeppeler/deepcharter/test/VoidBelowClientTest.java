@@ -8,9 +8,11 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Arrays;
@@ -29,7 +31,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Client GameTest for the drop on the crust warning (#1387): a pod 7 slabs above the crust, over a cave that a fall
  * from the last crust row lands hard in, reads the warning with the drop's price from the client's own blocks. Its
- * hull of 32 outlasts the crust's 24, so without the drop there would be no line at all.
+ * hull of 32 outlasts the crust's 24, so without the drop there would be no line at all. Its thermal scanner senses
+ * the cave as well, and the VOID BELOW line (#1392) leaves the drop to the crust warning.
  */
 public class VoidBelowClientTest implements FabricClientGameTest {
     private static final int CRUST_ROWS = LayerTuning.DEFAULT.crustThickness();
@@ -67,8 +70,11 @@ public class VoidBelowClientTest implements FabricClientGameTest {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 PodEntity pod = TestEntities.create(PodRegistry.POD, one);
                 pod.setPos(0, FEET_Y, 0);
-                pod.setHull(HULL);
                 one.addFreshEntity(pod);
+                // The thermal scanner senses the cave too (#1392): its VOID BELOW line must leave the drop to the
+                // crust warning.
+                ScannerPods.fit(server, player, pod, ScannerTuning.DEFAULT.cavityTier());
+                pod.setHull(HULL);
                 if (!player.startRiding(pod)) {
                     throw new AssertionError("the player could not mount the pod");
                 }
@@ -87,9 +93,11 @@ public class VoidBelowClientTest implements FabricClientGameTest {
                             && client.player.getVehicle() instanceof PodEntity pod
                             && TestLayers.clientIsIn(client, 1)
                             && Math.round(pod.hull()) == Math.round(HULL)
-                            && PodStatusHud.crustLines(pod, true).size() == 1);
-            List<Component> lines = context.computeOnClient(client ->
-                    PodStatusHud.crustLines(TestEntities.vehicle(ClientSession.player(client), PodEntity.class), true));
+                            && pod.onGround()
+                            && PodStatusHud.crustLines(pod, true).lines().size() == 1);
+            List<Component> lines = context.computeOnClient(client -> PodStatusHud.crustLines(
+                            TestEntities.vehicle(ClientSession.player(client), PodEntity.class), true)
+                    .lines());
             TranslatableContents contents =
                     (TranslatableContents) lines.getFirst().getContents();
             if (!contents.getKey().equals("hud.deepcharter.pod.crust_ahead_drop")
@@ -98,6 +106,21 @@ public class VoidBelowClientTest implements FabricClientGameTest {
                         + contents.getKey() + " " + Arrays.toString(contents.getArgs()));
             }
             String shown = context.computeOnClient(client -> lines.getFirst().getString());
+            boolean[] crust = context.computeOnClient(client -> {
+                PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                PodStatusHud.CrustLines read = PodStatusHud.crustLines(pod, true);
+                return new boolean[] {
+                    read.pricesDrop(),
+                    VoidBelow.sensed(pod).isPresent(),
+                    PodStatusHud.voidBelowLine(pod, read).isPresent()
+                };
+            });
+            if (!crust[0] || !crust[1] || crust[2]) {
+                throw new AssertionError("Over the crust's priced drop the warning prices it (" + crust[0]
+                        + ") and the thermal scanner senses the cave (" + crust[1]
+                        + "), and the VOID BELOW line leaves the drop to the warning; the line shows: "
+                        + crust[2]);
+            }
             String wanted = String.format("CRUST %s DOWN  HULL %s, IT TAKES %s + DROP %s", expected);
             if (!shown.equals(wanted)) {
                 throw new AssertionError("The line reads " + wanted + ": " + shown);

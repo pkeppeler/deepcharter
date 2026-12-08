@@ -666,6 +666,7 @@ final class TestSiteTable {
         claim("VoidBelowTest", 2, 9596, 9604, 9146, 9154);
         claim("VoidBelowTest", 1, 9696, 9704, 9146, 9154);
         claim("VoidBelowTest", 2, 9696, 9704, 9146, 9154);
+        row("VoidBelowTest", 1, 9796, 9804, 100, 3, 9146, 9154);
 
         claim("WorkOrdersTest", 0, 14000, 14015, 14000, 14015);
         claim("WorkOrdersTest", 0, 14992, 15007, 14992, 15007);
