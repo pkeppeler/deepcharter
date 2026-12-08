@@ -172,7 +172,7 @@ public final class ClientWait {
      * whether the entity manager has made it entity-ticking and loaded its entities, and its own tickets. The full
      * status is the target, not what the entity manager has applied: that waits for the chunk's async promotion.
      */
-    public static String chunkState(ServerLevel level, ChunkPos chunk) {
+    private static String chunkState(ServerLevel level, ChunkPos chunk) {
         ChunkHolder holder = ((ChunkMapAccess) level.getChunkSource().chunkMap).deepcharter$visibleHolder(chunk.pack());
         List<Ticket> tickets = ((TicketStorageAccess) level.getDataStorage().computeIfAbsent(TicketStorage.TYPE))
                 .deepcharter$tickets()
