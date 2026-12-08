@@ -113,7 +113,6 @@ class CrateModelTest(unittest.TestCase):
                     {"parent": f"deepcharter:block/supply_crate{suffix}", "textures": textures}))
             self.assertIn("probe_crate_door_long_east.json draws the plain crate's door", look_problems("probe_crate", Path(scratch)))
 
-
     def test_each_double_crate_half_fills_vanillas_half_shape(self):
         for body, (door, (low, high), join) in DOUBLE_HALVES.items():
             drawn_low, drawn_high = bounds(elements(body) + elements(door))

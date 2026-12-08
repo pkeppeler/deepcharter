@@ -138,17 +138,11 @@ public class CompanyChestLooksScenario extends EvidenceScenario {
             front(world, trapped, "trapped-front");
             quarter(world, trapped, "trapped-34");
             frame(context);
-            world.serverDo(server -> open(server, trapped));
-            context.waitTicks(SETTLE_TICKS);
-            // Put the screen away on the client alone: the server keeps the menu open, so the chest stays open.
-            context.setScreen(() -> null);
-            swing(context);
+            openHeld(world, context, trapped);
             world.still("trapped-open-34");
             world.serverDo(server -> player(server).closeContainer());
             swing(context);
 
-            // The double chest's middle is half a block east of its west half. The camera moves first: a menu closes
-            // when its player is out of reach.
             pairOpen(world, context, twin, "trapped-double");
             pairOpen(world, context, copperTwin, "copper-double");
 
