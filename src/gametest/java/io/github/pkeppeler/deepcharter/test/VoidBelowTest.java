@@ -244,9 +244,8 @@ public class VoidBelowTest {
     // ---- the scanner senses the cavity (#1392) ----
 
     /**
-     * Stone at x 9800 with its top {@link #SENSE_ROOF} rows over the bored-to row, over 10 rows of air, over a stone
-     * bed: the drill breaks through on the row {@code SENSE_ROOF} under the feet, and falls 11 blocks, which lands hard.
-     * A thermal scanner senses it with its depth and price; a tier 1 scanner, no scanner, or a thermal scanner whose
+     * Stone at x 9800 over 10 rows of air over a stone bed, the pod's feet {@link #SENSE_ROOF} rows above the stone's
+     * lowest row: the drill breaks through on that row and falls 11 blocks, which lands hard. A thermal scanner senses it with its depth and price; a tier 1 scanner, no scanner, or a thermal scanner whose
      * reach stops above the gap do not.
      */
     @GameTest

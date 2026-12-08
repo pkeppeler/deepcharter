@@ -102,7 +102,7 @@ public record ScannerLook(
      * How the scanner draws the cavity it senses under the pod (#1392): the open cells the pod would fall through,
      * under its column, washed and edged, and the fall's depth beside the top of them.
      *
-     * @param tintColor laid over the open cells of the fall, so the drop reads apart from open space the pod is not over
+     * @param tintColor laid over the open cells of the fall, so the drop reads apart from open space beside the pod
      * @param edgeColor a one-pixel line down each side of those cells and across the floor where it shows
      * @param textColor the {@code VOID <blocks>} label beside the top of the fall
      */
