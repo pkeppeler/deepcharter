@@ -26,9 +26,10 @@ import net.minecraft.world.level.block.Blocks;
  * Evidence scenario "cavity-scanner" (#1392): a Mole stands on 3 rows of stone over a cave of 10 rows, mid-way down
  * layer 1, an 11-block fall from the last row that lands hard. Before: with a tier 1 scanner the map shows the plane's
  * open space but nothing marks the fall or its depth, and the readout says nothing, as every tier did before #1392.
- * After: the thermal scanner (tier 2) edges the fall under the pod with {@code VOID 11}, and the readout reads {@code
- * VOID BELOW 11 BLOCKS, DROP TAKES 35}. The pilot then drills through and brakes with the rotor in the fall, and
- * lands with the hull it had: the bed is solid through the scan, so no further void shows.
+ * After: the thermal scanner (tier 2) edges the fall under the pod in amber with {@code VOID 11}, and a 2-row gap
+ * under the cave's bed, a fall that lands soft, in grey; the readout reads {@code VOID BELOW 11 BLOCKS, -35 HULL:
+ * BRAKE}. The pilot then drills through and brakes with the rotor in the fall, and lands with the hull it had: the
+ * next landing, the soft gap, shows on the map in grey and puts no line on the readout.
  */
 public class CavityScannerScenario extends EvidenceScenario {
     private static final int X = 5300;
@@ -179,8 +180,8 @@ public class CavityScannerScenario extends EvidenceScenario {
     }
 
     /**
-     * Stone through the whole thermal scan round the pod, so no cave of the layer shows on the map, and in it a stone
-     * bed, the cave, the stone the pod bores and an open room over it, lit by lamps in the walls.
+     * Stone through the whole thermal scan round the pod, so no cave of the layer shows on the map, and in it a soft
+     * gap, a stone bed, the cave, the stone the pod bores and an open room over it, lit by lamps in the walls.
      */
     private static void build(ServerLevel level) {
         int bed = ROOF_Y - AIR_ROWS - 1;
@@ -197,6 +198,8 @@ public class CavityScannerScenario extends EvidenceScenario {
         RoomCarver.carve(level, X - RADIUS, X + RADIUS, bed + 1, ROOF_Y - 1, Z - RADIUS, Z + RADIUS, Blocks.AIR);
         RoomCarver.carve(level, X - RADIUS, X + RADIUS, ROOF_Y, FEET_Y - 1, Z - RADIUS, Z + RADIUS, Blocks.STONE);
         RoomCarver.carve(level, X - RADIUS, X + RADIUS, FEET_Y, FEET_Y + 8, Z - RADIUS, Z + RADIUS, Blocks.AIR);
+        // A 2-row gap under the bed's 3 rows: a 3-block fall that lands soft, which the map draws in grey.
+        RoomCarver.carve(level, X - 2, X + 2, bed - 4, bed - 3, Z - 2, Z + 2, Blocks.AIR);
         for (BlockPos lamp : new BlockPos[] {
             new BlockPos(X + RADIUS, FEET_Y + 3, Z),
             new BlockPos(X - RADIUS, FEET_Y + 3, Z),
