@@ -154,14 +154,10 @@ public final class PodCharge {
         int dropRows = dropRows(level, blocks, kind, site);
         float wrecking = wreckingHull(pod, tuning, dropRows);
         if (pod.hull() <= wrecking) {
-            // The loose ore's share of the cost is not on any gauge, so the refusal names it and its fix (#1686).
-            String key = site.facing() != Direction.DOWN
-                    ? "message.deepcharter.repair.charge_hull_low_sideways"
-                    : HardLanding.rattlesFreeFall(pod, dropRows)
-                            ? "message.deepcharter.repair.charge_hull_low_loose"
-                            : "message.deepcharter.repair.charge_hull_low";
             return Optional.of(Component.translatable(
-                    key, String.format(Locale.ROOT, "%.1f", wrecking), String.format(Locale.ROOT, "%.1f", pod.hull())));
+                    hullLowKey(pod, site, dropRows),
+                    String.format(Locale.ROOT, "%.1f", wrecking),
+                    String.format(Locale.ROOT, "%.1f", pod.hull())));
         }
         Fuse fuse = fuse(kind, site, tuning.chargeFuseTicks(), tuning, blasterOf(pod));
         pod.setFuse(fuse);
@@ -177,6 +173,20 @@ public final class PodCharge {
                     seconds(fuse.ticksLeft())));
         }
         return Optional.empty();
+    }
+
+    /**
+     * The refusal for a hull too low to live through the charge: the sideways line, which counts the blast alone, or,
+     * under the pod, the line that names the loose ore when its rattle is part of the drop's cost, since that share
+     * is on no gauge (#1686).
+     */
+    private static String hullLowKey(PodEntity pod, ChargeSite site, int dropRows) {
+        if (site.facing() != Direction.DOWN) {
+            return "message.deepcharter.repair.charge_hull_low_sideways";
+        }
+        return HardLanding.rattlesFreeFall(pod, dropRows)
+                ? "message.deepcharter.repair.charge_hull_low_loose"
+                : "message.deepcharter.repair.charge_hull_low";
     }
 
     /**

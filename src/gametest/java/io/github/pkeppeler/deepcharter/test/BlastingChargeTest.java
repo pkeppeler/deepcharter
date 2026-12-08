@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.Locale;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -308,6 +309,7 @@ public class BlastingChargeTest {
     public void theGuardCountsTheLooseOreRattleOfTheDrop(GameTestHelper helper) {
         int x = 3520;
         float[] guard = new float[1];
+        float[] low = new float[1];
         scene(
                 helper,
                 x,
@@ -326,9 +328,10 @@ public class BlastingChargeTest {
                     }
                     // Over the bare guard of 21.2 and under the rattled one: before #1686 this charge was set and the
                     // drop wrecked the pod.
-                    pod.setHull(22.2f);
+                    low[0] = guard[0] - 2f;
+                    pod.setHull(low[0]);
                     if (ChargeUse.use(pilot, Consumable.BLASTING_CHARGE).consumesAction()) {
-                        throw failure(helper, "a pod with 22.2 hull and 3 loose ore aboard should be refused");
+                        throw failure(helper, "a pod with %.1f hull and 3 loose ore aboard should be refused", low[0]);
                     }
                     ChargeUse.refuseAtGuardThenClearIt(helper, pod, Consumable.BLASTING_CHARGE, guard[0]);
                 },
@@ -337,7 +340,9 @@ public class BlastingChargeTest {
                 (helper2, level, pod, pilot, hull) -> {
                     // The ore's share is on no gauge, so the refusal names it (#1686).
                     String refusal = Component.translatable(
-                                    "message.deepcharter.repair.charge_hull_low_loose", "24.2", "22.2")
+                                    "message.deepcharter.repair.charge_hull_low_loose",
+                                    String.format(Locale.ROOT, "%.1f", guard[0]),
+                                    String.format(Locale.ROOT, "%.1f", low[0]))
                             .getString();
                     if (pilot.actionBarMessages().stream()
                             .noneMatch(message -> message.getString().equals(refusal))) {
