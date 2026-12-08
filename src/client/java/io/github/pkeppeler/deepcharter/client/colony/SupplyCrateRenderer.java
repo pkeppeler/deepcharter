@@ -40,10 +40,10 @@ import org.jspecify.annotations.Nullable;
  * the crate needs a renderer of its own; it draws three block models (the body and each door) that the mod's resource
  * pack holds, so the art is ordinary model JSON and the chest item draws the same models.
  *
- * <p>Each chest that shares the crate's lid draws a look of it ({@link Look}): the plain chest (and its Christmas look)
- * the crate, the trapped chest the crate with a red hazard band (#1836), and each copper chest a copper-banded crate of
- * its weathering stage (#1843; a waxed chest draws its stage). The trapped chest has a block entity type of its own, so
- * it is registered twice, once for each type; only the ender chest, which no type of the crate's holds, stays vanilla's.
+ * <p>Each chest draws a look of the crate ({@link Look}): the plain chest (and its Christmas look) the crate, the
+ * trapped chest the crate with a red hazard band (#1836), and each copper chest a copper-banded crate of its weathering
+ * stage (#1843; a waxed chest draws its stage). The trapped chest has a block entity type of its own, so the renderer
+ * is registered for both types; only the ender chest, whose type the crate does not take, stays vanilla's.
  *
  * <p>A double chest is one crate two blocks long (#1842). Each half draws its own half of it, a body open at the join
  * and one long door hinged at its outer corner, so the two doors meet in the middle. A half is culled, lit and cracked
@@ -171,9 +171,9 @@ public final class SupplyCrateRenderer implements BlockEntityRenderer<ChestBlock
     }
 
     /**
-     * The body a chest of {@code look} and {@code type} draws, facing north. {@code CompanyFurnaceChestClientTest} turns
-     * each double half by {@link #turnToFacing} and checks its open side faces its partner, the mapping the renderer
-     * uses, and that each look's body draws its own art.
+     * The body a chest of {@code look} and {@code type} draws, facing north. {@code CompanyFurnaceChestClientTest}
+     * turns each double half by {@link #turnToFacing} and checks its open side faces its partner, the mapping the
+     * renderer uses, and that each look's body draws its own art.
      */
     // test-seam: the client test reads the renderer's own look and half mapping, which no game path exposes
     public static ExtraModelKey<BlockStateModel> bodyOf(Look look, ChestType type) {
