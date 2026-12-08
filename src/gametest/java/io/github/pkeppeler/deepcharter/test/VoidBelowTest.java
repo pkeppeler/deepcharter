@@ -12,18 +12,22 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.VoidBelow;
 import io.github.pkeppeler.deepcharter.pod.VoidBelowTuning;
+import io.github.pkeppeler.deepcharter.scanner.ScannerTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +36,8 @@ import net.minecraft.world.phys.Vec3;
  * Server GameTests for the void below (#1387): the price of a free fall into open space under the drill, on the crust
  * warning, and the drill's hollow pitch for the last rows before it breaks through into a drop that lands hard. Layer
  * 1's crust is its lowest 3 rows (local y 0 to 2), and the rows under it are layer 2's rock, where {@link
- * RoomCarver#carvePocketBelow} opens 8 rows of air over a stone bed: a 9-block fall from the last crust row.
+ * RoomCarver#carvePocketBelow} opens 8 rows of air over a stone bed: a 9-block fall from the last crust row. A thermal
+ * scanner senses a cavity under the pod anywhere in a layer (#1392).
  */
 public class VoidBelowTest {
     private static final int Z = 9150;
@@ -49,6 +54,8 @@ public class VoidBelowTest {
     private static final int ROWS = 2 * VoidBelowTuning.DEFAULT.hollowRows() + 2;
     /** The drilling tests' local Y of the lowest bored row: mid-layer, clear of the crust and the layer's roof. */
     private static final int BORE_BOTTOM_LOCAL = 100;
+    /** The scanner tests' rows from the pod's feet down to the row the drill breaks through on. */
+    private static final int SENSE_ROOF = 3;
 
     // ---- the price of the drop ----
 
@@ -234,7 +241,112 @@ public class VoidBelowTest {
         });
     }
 
+    // ---- the scanner senses the cavity (#1392) ----
+
+    /**
+     * Stone at x 9800 with its top {@link #SENSE_ROOF} rows over the bored-to row, over 10 rows of air, over a stone
+     * bed: the drill breaks through on the row {@code SENSE_ROOF} under the feet, and falls 11 blocks, which lands hard.
+     * A thermal scanner senses it with its depth and price; a tier 1 scanner, no scanner, or a thermal scanner whose
+     * reach stops above the gap do not.
+     */
+    @GameTest
+    public void aThermalScannerSensesADeepCavityUnderThePod(GameTestHelper helper) {
+        int x = 9800;
+        ServerLevel one = TestLayers.level(helper, 1);
+        int roof = TestLayers.worldY(1, BORE_BOTTOM_LOCAL);
+        RoomCarver.carve(one, x - 3, x + 3, roof - 12, roof - 11, Z - 3, Z + 3, Blocks.STONE);
+        RoomCarver.carve(one, x - 3, x + 3, roof - 10, roof - 1, Z - 3, Z + 3, Blocks.AIR);
+        RoomCarver.carve(one, x - 3, x + 3, roof, roof + 12, Z - 3, Z + 3, Blocks.STONE);
+        ServerPlayer owner = MockPlayers.join(helper, "cavity-sensor").player();
+        int thermal = ScannerTuning.DEFAULT.cavityTier();
+        int fall = 11;
+        PodEntity near = scanned(helper, owner, one, x, roof + SENSE_ROOF, thermal);
+        VoidBelow.Cavity cavity = VoidBelow.sensed(near)
+                .orElseThrow(
+                        () -> failure(helper, "a tier %s scanner senses the cavity %s rows down", thermal, SENSE_ROOF));
+        float price = VoidBelow.dropCost(PodStats.of(near), fall);
+        expect(
+                helper,
+                cavity.rowsDown() == SENSE_ROOF && cavity.fall() == fall && Math.abs(cavity.cost() - price) < 0.01f,
+                "the cavity should be %s rows down, an %s-block fall for %s hull; it is %s",
+                SENSE_ROOF,
+                fall,
+                price,
+                cavity);
+        expect(
+                helper,
+                VoidBelow.sensed(scanned(helper, owner, one, x, roof + SENSE_ROOF, thermal - 1))
+                        .isEmpty(),
+                "a tier %s scanner senses no cavity",
+                thermal - 1);
+        expect(
+                helper,
+                VoidBelow.sensed(scanned(helper, owner, one, x, roof + SENSE_ROOF, 0))
+                        .isEmpty(),
+                "a pod with no scanner senses no cavity");
+        int reach = ScannerTuning.DEFAULT.area(thermal).down();
+        PodEntity high = scanned(helper, owner, one, x, roof + reach + 1, thermal);
+        expect(
+                helper,
+                VoidBelow.sensed(high).isEmpty(),
+                "a tier %s scanner reads %s rows down, so a gap %s rows down is past it, got %s",
+                thermal,
+                reach,
+                reach + 1,
+                VoidBelow.sensed(high));
+        expect(
+                helper,
+                VoidBelow.sensed(scanned(helper, owner, one, x, roof + reach, thermal))
+                        .map(VoidBelow.Cavity::rowsDown)
+                        .equals(Optional.of(reach)),
+                "a gap at the last row a tier %s scanner reads is sensed",
+                thermal);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aThermalScannerOverSolidGroundSensesNoCavity(GameTestHelper helper) {
+        int x = 9900;
+        ServerLevel one = TestLayers.level(helper, 1);
+        int floor = TestLayers.worldY(1, BORE_BOTTOM_LOCAL);
+        RoomCarver.carve(one, x - 3, x + 3, floor - 12, floor + 12, Z - 3, Z + 3, Blocks.STONE);
+        ServerPlayer owner = MockPlayers.join(helper, "solid-sensor").player();
+        PodEntity pod = scanned(helper, owner, one, x, floor + 1, ComponentTrack.SCANNER.maxTier());
+        expect(helper, VoidBelow.sensed(pod).isEmpty(), "solid stone has no cavity, got %s", VoidBelow.sensed(pod));
+        helper.succeed();
+    }
+
+    /** A 2-row gap is a 3-block fall, which lands soft: the scanner marks no cavity for it. */
+    @GameTest
+    public void aThermalScannerOverAGapThatLandsSoftSensesNoCavity(GameTestHelper helper) {
+        int x = 10000;
+        ServerLevel one = TestLayers.level(helper, 1);
+        int roof = TestLayers.worldY(1, BORE_BOTTOM_LOCAL);
+        RoomCarver.carve(one, x - 3, x + 3, roof - 12, roof - 3, Z - 3, Z + 3, Blocks.STONE);
+        RoomCarver.carve(one, x - 3, x + 3, roof - 2, roof - 1, Z - 3, Z + 3, Blocks.AIR);
+        RoomCarver.carve(one, x - 3, x + 3, roof, roof + 12, Z - 3, Z + 3, Blocks.STONE);
+        ServerPlayer owner = MockPlayers.join(helper, "soft-sensor").player();
+        PodEntity pod = scanned(helper, owner, one, x, roof + SENSE_ROOF, ScannerTuning.DEFAULT.cavityTier());
+        expect(helper, VoidBelow.sensed(pod).isEmpty(), "a 3-block fall lands soft, got %s", VoidBelow.sensed(pod));
+        helper.succeed();
+    }
+
     // ---- helpers ----
+
+    /**
+     * A Mole with its feet at world {@code feetY} at {@code x}, on the ground, owned by {@code owner}'s charter with a
+     * scanner of {@code tier} (none for 0); not in the world.
+     */
+    private static PodEntity scanned(
+            GameTestHelper helper, ServerPlayer owner, ServerLevel level, int x, int feetY, int tier) {
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        pod.setPos(x, feetY, Z);
+        pod.setOnGround(true);
+        if (tier > 0) {
+            ScannerPods.fit(helper.getLevel().getServer(), owner, pod, tier);
+        }
+        return pod;
+    }
 
     /**
      * A Mole with its feet at {@code localY} in layer 1 at {@code x}, on the ground with {@code hull}; not in the
