@@ -118,6 +118,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -163,6 +165,8 @@ public class DesignTourScenario extends EvidenceScenario {
     private static final int HOLLOWS_CHUNKS = 3;
 
     private static final int HOLLOWS_RUN = 32;
+    /** Rows of rock the tour cuts through over the flood in Black Water, and the height of its dry shaft (#2162). */
+    private static final int CUT_ROWS = 6;
     /** A layer 3 view looks this many blocks ahead, and this much down for each block ahead. */
     private static final int HOLLOWS_LOOK = 16;
 
@@ -1392,6 +1396,64 @@ public class DesignTourScenario extends EvidenceScenario {
                 view(layer, spot.eye(), spot.target(), 20);
                 hollowsStill(prefix);
             }
+            if (layer == 4) {
+                cut();
+            }
+        }
+
+        /**
+         * A bore's view of the flood (#2162): a dry shaft a block wide cut down through a cavern's roof in Black Water,
+         * as a drill cuts one, looking down at the still water from the air, with night vision. Under water the views
+         * above see only its fog; here the zone's water tint shows on the surface, and the shaft stays dry over it.
+         */
+        private void cut() {
+            BlockPos surface = serverGet(server -> {
+                ServerLevel level = TestLayers.level(server, 4);
+                BlockPos water = roofedWater(level, Zones.span(TestLayers.band(level, 4), 2));
+                // The shaft's air, block by block with every neighbour told, as a drill breaks it: no shell is sealed,
+                // so the water under it stays. Its shell is rock with no fluid in it (roofedWater).
+                for (BlockPos pos : BlockPos.betweenClosed(water.above(), water.above(CUT_ROWS))) {
+                    // room-carver: a drill's cut down to the flood; a sealed shell would turn its water to rock
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+                return water;
+            });
+            Vec3 eye = Vec3.atCenterOf(surface).add(0, CUT_ROWS - 1.5, 0);
+            nightVision();
+            view(4, eye, Vec3.atCenterOf(surface).add(0, 0.5, 0.2), 40);
+            hollowsStill("layer-4-cut");
+        }
+
+        /**
+         * A water cell of {@code span} near the layer's start column with {@link #CUT_ROWS} rows of rock over it, the
+         * cut, and no air or fluid in the shell round it. Throws when there is none in reach.
+         */
+        private static BlockPos roofedWater(ServerLevel level, Zones.Span span) {
+            int reach = HOLLOWS_CHUNKS * 16 - 4;
+            for (int y = span.high() - CUT_ROWS; y >= span.low(); y--) {
+                for (int x = LAYER_X - reach; x <= LAYER_X + reach; x++) {
+                    for (int z = LAYER_Z - reach; z <= LAYER_Z + reach; z++) {
+                        BlockPos water = new BlockPos(x, y, z);
+                        FluidState fluid = level.getBlockState(water).getFluidState();
+                        if (!fluid.is(Fluids.WATER) || !fluid.isSource()) {
+                            continue;
+                        }
+                        boolean roofed = true;
+                        for (BlockPos pos :
+                                BlockPos.betweenClosed(water.offset(-1, 1, -1), water.offset(1, CUT_ROWS + 1, 1))) {
+                            BlockState state = level.getBlockState(pos);
+                            if (state.isAir() || !state.getFluidState().isEmpty()) {
+                                roofed = false;
+                                break;
+                            }
+                        }
+                        if (roofed) {
+                            return water;
+                        }
+                    }
+                }
+            }
+            throw new AssertionError("Black Water has no roofed water within " + reach + " blocks of the start column");
         }
 
         /**
