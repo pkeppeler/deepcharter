@@ -124,7 +124,9 @@ public class TowingScenario extends EvidenceScenario {
         two.server().runOnServer(server -> {
             PodEntity tower =
                     (PodEntity) Objects.requireNonNull(two.mock().player().getVehicle(), "the mock pilots the tower");
-            PodEntity towed = PodTowing.towed(tower).getFirst();
+            PodEntity towed = PodTowing.towed(tower).stream()
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("the tow lapsed: the tower tows no pod"));
             watcher(server.overworld(), two)
                     .sendOverlayMessage(
                             Component.translatable("message.deepcharter.towing.attached", PodTowing.nameOf(towed)));
