@@ -33,8 +33,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Client GameTest on a real dedicated server (#2164): two mock players take a Badger's pilot's and navigator's seats
  * and the real client boards third, so it is the operator. The operator's panel shows, and the sonar scope does not;
- * its status and the line on what it will work each fit on one line, every line it draws lies inside its box, and the box stays on the screen and clear of
- * every other part of the HUD, at the default GUI and the game's smallest.
+ * its status and the line on what it will work each fit on one line, every line it draws lies inside its box, and the
+ * box stays on the screen and clear of every other part of the HUD, at the default GUI and the game's smallest.
  */
 public class OperatorSeatClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(OperatorSeatClientTest.class);

@@ -237,13 +237,12 @@ public class BadgerChassisScenario extends EvidenceScenario {
 
             // The console's pod switch steps to the restored pod: BADGER-0001, in the charter's paint.
             openConsole(context, console);
-            String mole = context.computeOnClient(client -> ClientChecks.visibleWidgets(
-                            ClientSession.screen(client, HangarScreen.class))
-                    .stream()
-                    .map(widget -> widget.getMessage().getString())
-                    .filter(label -> label.contains("1/2"))
-                    .findFirst()
-                    .orElseThrow(() -> new AssertionError("the console has no pod switch")));
+            String mole = context.computeOnClient(
+                    client -> ClientChecks.visibleWidgets(ClientSession.screen(client, HangarScreen.class)).stream()
+                            .map(widget -> widget.getMessage().getString())
+                            .filter(label -> label.contains("1/2"))
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("the console has no pod switch")));
             context.clickScreenButton(mole);
             context.waitTicks(10); // tick-wait: the server's new view reaches the screen
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
@@ -337,7 +336,7 @@ public class BadgerChassisScenario extends EvidenceScenario {
         context.getInput().setCursorPos(at[0], at[1]);
     }
 
-    /** The founding's welcome transmission, and any other, and the chat's hints, put away so none stands over a still. */
+    /** Every transmission, the founding's welcome first, and the chat's hints, put away so none covers a still. */
     private static void dismissTransmission(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
