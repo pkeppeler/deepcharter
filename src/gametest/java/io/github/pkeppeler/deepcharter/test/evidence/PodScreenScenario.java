@@ -56,6 +56,11 @@ public class PodScreenScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(40);
@@ -86,12 +91,8 @@ public class PodScreenScenario extends EvidenceScenario {
             ClientWait.screen(context, PodScreen.class);
             PodScreen screen = context.computeOnClient(client -> ClientSession.screen(client, PodScreen.class));
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN); // no slot hovered, so no tooltip
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "screen-open");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "screen-open");
 
             drag(
                     context,
@@ -103,8 +104,7 @@ public class PodScreenScenario extends EvidenceScenario {
                     "the bigger hold on screen",
                     client -> screen.getMenu().capacity() > 7);
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            hold(context);
-            screenshot(context, "cargo-bay-fitted");
+            still(context, "cargo-bay-fitted");
 
             drag(
                     context,
@@ -115,8 +115,7 @@ public class PodScreenScenario extends EvidenceScenario {
                     context,
                     "the refusal on screen",
                     client -> screen.getMenu().refusal().isPresent());
-            hold(context);
-            screenshot(context, "hull-unit-refused");
+            still(context, "hull-unit-refused");
             SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
 
             Slot coal = SlotClicks.inventorySlot(context, screen, Items.COAL);
@@ -136,8 +135,7 @@ public class PodScreenScenario extends EvidenceScenario {
                     SlotClicks.inventorySlot(context, screen, Items.DIRT),
                     screen.getMenu().holdSlot(5));
             context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
-            hold(context);
-            screenshot(context, "dirt-stowed");
+            still(context, "dirt-stowed");
             context.setScreen(() -> null);
         }
     }

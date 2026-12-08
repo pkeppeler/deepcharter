@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.surface.ParasolShape;
 import io.github.pkeppeler.deepcharter.surface.SpireShape;
 import io.github.pkeppeler.deepcharter.test.evidence.GiantFungiSpots.Spot;
 import io.github.pkeppeler.deepcharter.test.evidence.GiantMockups.Snapshot;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -166,8 +167,7 @@ public class GiantFungiScenario extends EvidenceScenario {
                 topDown(context, server, stage);
                 for (int zone = 0; zone < Zones.COUNT; zone++) {
                     GiantFungiSpots.MixView view = findMix(context, server, zone);
-                    float[] look = lookFrom(view.feet(), view.target());
-                    shootBoth(context, server, view.feet(), look[0], look[1], "mix-" + view.zone());
+                    shootBoth(context, server, view.feet(), lookFrom(view.feet(), view.target()), "mix-" + view.zone());
                 }
             });
         }
@@ -282,7 +282,7 @@ public class GiantFungiScenario extends EvidenceScenario {
             Function<ServerLevel, Object> mockup) {
         Vec3 aim = Vec3.atBottomCenterOf(stage.tall()).add(0, (layout.maxY() + 1) * AIM_SHARE, 0);
         BlockPos feet = server.computeOnServer(s -> back(TestLayers.level(s, LAYER), stage, aim, VARIETY_DISTANCE));
-        float[] look = lookFrom(feet, aim);
+        Aim look = lookFrom(feet, aim);
         built(context, server, stage, mockup, () -> shootOne(context, server, feet, look, "before-" + form));
         built(
                 context,
@@ -299,13 +299,11 @@ public class GiantFungiScenario extends EvidenceScenario {
             built(context, server, stage, level -> GiantMockups.grow(level, layout, stage.tall()), () -> {
                 for (int distance : new int[] {CLOSE, FAR}) {
                     BlockPos feet = server.computeOnServer(s -> back(TestLayers.level(s, LAYER), stage, aim, distance));
-                    float[] look = lookFrom(feet, aim);
                     shootBoth(
                             context,
                             server,
                             feet,
-                            look[0],
-                            look[1],
+                            lookFrom(feet, aim),
                             form + "-" + (distance == CLOSE ? "close" : "far"));
                 }
             });
@@ -321,7 +319,7 @@ public class GiantFungiScenario extends EvidenceScenario {
                 Vec3 aim = Vec3.atBottomCenterOf(stage.tall()).add(0, (layout.maxY() + 1) * AIM_SHARE, 0);
                 BlockPos feet =
                         server.computeOnServer(s -> back(TestLayers.level(s, LAYER), stage, aim, VARIETY_DISTANCE));
-                float[] look = lookFrom(feet, aim);
+                Aim look = lookFrom(feet, aim);
                 String name = "variety-" + form + "-" + i;
                 built(context, server, stage, level -> GiantMockups.grow(level, layout, stage.tall()), () -> {
                     nightVision(server, true);
@@ -381,7 +379,7 @@ public class GiantFungiScenario extends EvidenceScenario {
             awaitLight(context, server);
             nightVision(server, true);
             // Facing north, so east is to the right.
-            shootOne(context, server, eye, new float[] {180f, 90f}, "top-down-chunks");
+            shootOne(context, server, eye, new Aim(180f, 90f), "top-down-chunks");
         } finally {
             nightVision(server, false);
             server.runOnServer(s -> {
@@ -414,13 +412,9 @@ public class GiantFungiScenario extends EvidenceScenario {
                 .orElse(stage.feet());
     }
 
-    /** The yaw and pitch at which an eye at {@code feet} looks at {@code target}. */
-    private static float[] lookFrom(BlockPos feet, Vec3 target) {
-        Vec3 d = target.subtract(new Vec3(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5));
-        return new float[] {
-            (float) Math.toDegrees(Math.atan2(-d.x, d.z)),
-            (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)))
-        };
+    /** The look of an eye at {@code feet} at {@code target}. */
+    private static Aim lookFrom(BlockPos feet, Vec3 target) {
+        return Aim.from(new Vec3(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5), target);
     }
 
     private static void nightVision(TestServerContext server, boolean on) {
@@ -435,24 +429,19 @@ public class GiantFungiScenario extends EvidenceScenario {
     }
 
     private void shootBoth(
-            ClientGameTestContext context,
-            TestServerContext server,
-            BlockPos feet,
-            float yaw,
-            float pitch,
-            String name) {
-        shootOne(context, server, feet, new float[] {yaw, pitch}, name);
+            ClientGameTestContext context, TestServerContext server, BlockPos feet, Aim look, String name) {
+        shootOne(context, server, feet, look, name);
         nightVision(server, true);
         try {
-            shootOne(context, server, feet, new float[] {yaw, pitch}, name + "-nv");
+            shootOne(context, server, feet, look, name + "-nv");
         } finally {
             nightVision(server, false);
         }
     }
 
     private void shootOne(
-            ClientGameTestContext context, TestServerContext server, BlockPos feet, float[] look, String name) {
-        AtmosphereScenes.stand(context, server, dimension, feet, look[0], look[1], name);
+            ClientGameTestContext context, TestServerContext server, BlockPos feet, Aim look, String name) {
+        AtmosphereScenes.stand(context, server, dimension, feet, look.yaw(), look.pitch(), name);
         screenshot(context, name);
         ClientLight.logStillLight(context, server, dimension, name, feet);
         frame(context);

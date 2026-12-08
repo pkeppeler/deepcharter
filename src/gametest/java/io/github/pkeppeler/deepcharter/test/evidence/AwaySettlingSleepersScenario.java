@@ -79,6 +79,11 @@ public class AwaySettlingSleepersScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             awaitWorld(context);
@@ -150,8 +155,7 @@ public class AwaySettlingSleepersScenario extends EvidenceScenario {
                 context.waitTicks(TICKS_PER_FRAME);
                 frame(context);
             }
-            hold(context);
-            screenshot(context, "sleepers-5-incident-report-noise");
+            still(context, "sleepers-5-incident-report-noise");
             context.setScreen(() -> null);
         }
     }

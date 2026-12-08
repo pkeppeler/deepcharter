@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
-import io.github.pkeppeler.deepcharter.client.terminal.TerminalViewScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -20,7 +19,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -44,7 +42,6 @@ import net.minecraft.world.level.block.state.BlockState;
 public class FeltCurtainScenario extends EvidenceScenario {
     private static final int TICKS_PER_FRAME = 3;
     private static final int HOLD_FRAMES = 8;
-    private static final int TYPING_FRAMES = 45;
     private static final float FACE_NORTH = 180f;
     private static final float FACE_EAST = -90f;
     private static final float LOOK_SLIGHTLY_DOWN = 8f;
@@ -117,8 +114,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
             ClientWait.lightSettled(context, singleplayer.getServer(), 1, X + LENGTH / 2, Z, LENGTH / 2 + 4);
             ClientWait.arrived(context, singleplayer.getServer());
             settle(context);
-            hold(context);
-            screenshot(context, "felt-3-curtain");
+            still(context, "felt-3-curtain");
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel one = TestLayers.level(server, 1);
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -143,8 +139,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
                 TransmissionOverlay.reset();
             });
             settle(context);
-            hold(context);
-            screenshot(context, "felt-4-seated");
+            still(context, "felt-4-seated");
 
             int curtain = feltLeft(singleplayer);
             context.getInput().holdKey(options -> options.keyUp);
@@ -166,8 +161,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
             if (podX(singleplayer) < X + CURTAIN + 6) {
                 throw new AssertionError("the pod did not get through the curtain: x " + podX(singleplayer));
             }
-            hold(context);
-            screenshot(context, "felt-6-through");
+            still(context, "felt-6-through");
             if (feltLeft(singleplayer) != curtain) {
                 throw new AssertionError(
                         "the curtain lost felt: " + feltLeft(singleplayer) + " of " + curtain + " blocks left");
@@ -234,16 +228,7 @@ public class FeltCurtainScenario extends EvidenceScenario {
     private void openPump(ClientGameTestContext context, Scene scene) {
         context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.pump())));
         ClientWait.screen(context, FuelPumpScreen.class);
-        for (int i = 0; i < TYPING_FRAMES; i++) {
-            boolean done = context.computeOnClient(
-                    client -> ClientSession.screen(client, Screen.class) instanceof TerminalViewScreen view
-                            && view.typewriter().done());
-            if (done) {
-                break;
-            }
-            context.waitTicks(TICKS_PER_FRAME);
-            frame(context);
-        }
+        typeOut(context);
         hold(context);
     }
 

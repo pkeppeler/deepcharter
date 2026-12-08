@@ -33,6 +33,11 @@ public class TerminalFrameworkScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             BlockPos pump = singleplayer.getServer().computeOnServer(server -> {
@@ -51,12 +56,8 @@ public class TerminalFrameworkScenario extends EvidenceScenario {
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(pump)));
             ClientWait.screen(context, RepairScreen.class);
             RepairScreen screen = context.computeOnClient(client -> ClientSession.screen(client, RepairScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "terminal-offline");
+            typeOut(context, () -> screen.typewriter().done());
+            still(context, "terminal-offline");
 
             for (Item part : TerminalTypes.FUEL_PUMP.parts()) {
                 SlotClicks.shiftClick(context, screen, SlotClicks.inventorySlot(context, screen, part));
@@ -66,12 +67,8 @@ public class TerminalFrameworkScenario extends EvidenceScenario {
             ClientWait.screen(context, FuelPumpScreen.class);
             FuelPumpScreen online =
                     context.computeOnClient(client -> ClientSession.screen(client, FuelPumpScreen.class));
-            for (int i = 0; i < TYPING_FRAMES && !online.typewriter().done(); i++) {
-                context.waitTicks(TICKS_PER_FRAME);
-                frame(context);
-            }
-            hold(context);
-            screenshot(context, "terminal-online");
+            typeOut(context, () -> online.typewriter().done());
+            still(context, "terminal-online");
             context.setScreen(() -> null);
         }
     }

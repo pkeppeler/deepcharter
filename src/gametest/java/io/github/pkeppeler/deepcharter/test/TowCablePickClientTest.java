@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -166,10 +167,8 @@ public class TowCablePickClientTest implements FabricClientGameTest {
 
     /** Stands the person at {@code at}, looking at the stack's axis {@code up} blocks above the floor. */
     private static void lookAtStackFrom(ServerPlayer person, Vec3 at, double up) {
-        Vec3 toward = LOW_AT.add(0, up, 0).subtract(at.add(0, person.getEyeHeight(), 0));
-        float yaw = (float) Math.toDegrees(Math.atan2(-toward.x, toward.z));
-        float pitch = (float) -Math.toDegrees(Math.atan2(toward.y, Math.hypot(toward.x, toward.z)));
-        person.teleportTo(person.level(), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
+        Aim aim = Aim.from(at.add(0, person.getEyeHeight(), 0), LOW_AT.add(0, up, 0));
+        person.teleportTo(person.level(), at.x, at.y, at.z, Set.of(), aim.yaw(), aim.pitch(), true);
     }
 
     /** Waits for the server and then the client to hold {@code picked}, and checks it alone is outlined. */

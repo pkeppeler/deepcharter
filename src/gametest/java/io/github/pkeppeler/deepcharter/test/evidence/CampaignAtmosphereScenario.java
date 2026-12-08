@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.AtmosphereScenes.Holds;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -485,14 +486,19 @@ public class CampaignAtmosphereScenario extends EvidenceScenario {
     /** Flies the camera to {@code eye} looking at {@code target}, waits for the surface to be ready, and takes the still and a frame. */
     private void surfaceStill(
             ClientGameTestContext context, TestServerContext server, Vec3 eye, Vec3 target, String name) {
-        Vec3 d = target.subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, target);
         server.runOnServer(s -> {
             ServerPlayer player = player(s);
             player.setNoGravity(true);
             player.teleportTo(
-                    TestLayers.level(s, TestLayers.SURFACE), eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true);
+                    TestLayers.level(s, TestLayers.SURFACE),
+                    eye.x,
+                    eye.y - EYE,
+                    eye.z,
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
         // The camera must be where the still says and looking where it says: a camera a block short makes
         // another picture.
@@ -501,8 +507,8 @@ public class CampaignAtmosphereScenario extends EvidenceScenario {
                 "the camera at the eye of " + name,
                 client -> TestLayers.clientIsIn(client, TestLayers.SURFACE)
                         && ClientSession.player(client).distanceToSqr(eye.x, eye.y - EYE, eye.z) < 0.0001
-                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - yaw)) < 0.01f
-                        && Math.abs(ClientSession.player(client).getXRot() - pitch) < 0.01f,
+                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - aim.yaw())) < 0.01f
+                        && Math.abs(ClientSession.player(client).getXRot() - aim.pitch()) < 0.01f,
                 client -> "the player at " + ClientSession.player(client).position());
         awaitSurfaceReady(context, server, name);
         screenshot(context, name);

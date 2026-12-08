@@ -47,13 +47,13 @@ public class UnbuiltDepthScenario extends EvidenceScenario {
                     context,
                     server,
                     EnumSet.allOf(UnbuiltDepthViews.Place.class),
-                    look -> still(context, look.name()),
+                    look -> skyStill(context, look.name()),
                     () -> fall(context, server));
         }
     }
 
     /** A still of the view, with the HUD hidden and no particles, once the sky clock and the camera's probe have settled. */
-    private void still(ClientGameTestContext context, String still) {
+    private void skyStill(ClientGameTestContext context, String still) {
         ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
             // tick-wait: the sky clock and the camera's attribute probe ease over a few ticks, and nothing
             // reports when they have

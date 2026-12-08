@@ -26,8 +26,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The scene of the outpost's client test and evidence scenario (#320): the bottom of a shaft at the floor of layer 1, in the world's first player's
- * charter, with the colony's pump and processor repaired, and the outpost kit in the hand. {@link #build} uses the kit, as a player does.
+ * The scene of the outpost's client tests and evidence scenarios (#320): the bottom of a shaft at the floor of a layer
+ * that takes the kit (layer 1's unless a caller names another), in the world's first player's charter, with the
+ * colony's pump and processor repaired, and the outpost kit in the hand. {@link #build} uses the kit, as a player does.
  */
 public final class OutpostScene {
     private static final int X = 6200;
@@ -37,8 +38,8 @@ public final class OutpostScene {
     /** Dollars the charter starts with: a full tank at the outpost's $2 a litre is $20. */
     public static final long START_BALANCE = 60;
 
-    /** The clicked floor block of the shaft, and the charter. */
-    public record Scene(BlockPos floor, CharterId charter) {
+    /** The layer whose floor the shaft ends on, the clicked floor block of the shaft, and the charter. */
+    public record Scene(int layer, BlockPos floor, CharterId charter) {
         public BlockPos pump() {
             return floor.offset(-2, 1, -4);
         }
@@ -50,10 +51,19 @@ public final class OutpostScene {
 
     private OutpostScene() {}
 
-    /** Stages the shaft bottom and puts the first player at it, a charter founded, the terminals repaired and the kit in hand. */
+    /** {@link #stage(MinecraftServer, int)} at the floor of layer 1. */
     public static Scene stage(MinecraftServer server) {
-        ServerLevel one = TestLayers.level(server, 1);
-        BlockPos floor = new BlockPos(X, TestLayers.band(one, 1).minY() + LayerTuning.DEFAULT.crustThickness() - 1, Z);
+        return stage(server, 1);
+    }
+
+    /**
+     * Stages the shaft bottom at the floor of {@code layer} and puts the first player at it, a charter founded, the
+     * terminals repaired and the kit in hand.
+     */
+    public static Scene stage(MinecraftServer server, int layer) {
+        ServerLevel one = TestLayers.level(server, layer);
+        BlockPos floor =
+                new BlockPos(X, TestLayers.band(one, layer).minY() + LayerTuning.DEFAULT.crustThickness() - 1, Z);
         RoomCarver.carve(
                 one,
                 floor.offset(-BED_RADIUS, 1, -BED_RADIUS),
@@ -79,7 +89,7 @@ public final class OutpostScene {
         }
         player.teleportTo(one, floor.getX() + 1.0, floor.getY() + 1, floor.getZ() + 1.0, Set.of(), 0f, 0f, true);
         player.getInventory().setItem(player.getInventory().getSelectedSlot(), new ItemStack(OutpostRegistry.KIT));
-        return new Scene(floor, charter);
+        return new Scene(layer, floor, charter);
     }
 
     /** Uses the kit in the first player's hand on the floor block, as a click on its top does. */
@@ -96,7 +106,7 @@ public final class OutpostScene {
     public static void standIn(MinecraftServer server, Scene scene, double dx, double dz, float yaw, float pitch) {
         ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
         player.teleportTo(
-                TestLayers.level(server, 1),
+                TestLayers.level(server, scene.layer()),
                 scene.floor().getX() + dx,
                 scene.floor().getY() + 1,
                 scene.floor().getZ() + dz,
@@ -109,7 +119,7 @@ public final class OutpostScene {
     /** A pod of the charter parked in the hall at ({@code dx}, {@code dz}), with {@code fuelPercent} of its tank. */
     // seats-pod: adds the pod to the level for the hall scene
     public static PodEntity parkPod(MinecraftServer server, Scene scene, double dx, double dz, float fuelPercent) {
-        ServerLevel one = TestLayers.level(server, 1);
+        ServerLevel one = TestLayers.level(server, scene.layer());
         PodEntity pod = TestEntities.create(PodRegistry.POD, one);
         pod.setPos(
                 scene.floor().getX() + dx,

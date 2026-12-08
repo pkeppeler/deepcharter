@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.continuity.ContinuityScreen;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -159,11 +160,17 @@ public class WreckRespawnScenario extends EvidenceScenario {
     private static void look(TestSingleplayerContext singleplayer, Vec3 target) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            Vec3 d = target.subtract(player.getEyePosition());
-            float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-            float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+            Aim aim = Aim.from(player.getEyePosition(), target);
             // arrived-ok: turns the player where it stands, so no chunk changes
-            player.teleportTo(player.level(), player.getX(), player.getY(), player.getZ(), Set.of(), yaw, pitch, true);
+            player.teleportTo(
+                    player.level(),
+                    player.getX(),
+                    player.getY(),
+                    player.getZ(),
+                    Set.of(),
+                    aim.yaw(),
+                    aim.pitch(),
+                    true);
         });
     }
 }

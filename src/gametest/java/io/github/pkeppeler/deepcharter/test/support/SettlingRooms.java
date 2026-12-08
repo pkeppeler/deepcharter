@@ -235,14 +235,14 @@ public final class SettlingRooms {
     }
 
     /**
-     * The clicked floor block of a shaft bottom in layer 1, in solid stone with a 2 by 2 shaft up from it, where the
-     * outpost kit works, at column {@code x}. The shaft is taller than a closed pocket may span, so the kit's hall is
-     * open to the outside through its hatch, as at the bottom of a real pod shaft (ADR 0135). Call from the test
-     * method.
+     * The clicked floor block of a shaft bottom at the floor of {@code layer}, in solid stone with a 2 by 2 shaft up
+     * from it, where the outpost kit works, at column {@code x}. The shaft is taller than a closed pocket may span, so
+     * the kit's hall is open to the outside through its hatch, as at the bottom of a real pod shaft (ADR 0135). Call
+     * from the test method.
      */
-    public static BlockPos kitFloor(ServerLevel level, int x) {
+    public static BlockPos kitFloor(ServerLevel level, int layer, int x) {
         BlockPos floor =
-                new BlockPos(x, TestLayers.band(level, 1).minY() + LayerTuning.DEFAULT.crustThickness() - 1, KIT_Z);
+                new BlockPos(x, TestLayers.band(level, layer).minY() + LayerTuning.DEFAULT.crustThickness() - 1, KIT_Z);
         RoomCarver.carve(
                 level, x - 8, x + 8, floor.getY() + 1, floor.getY() + ROCK_HEIGHT, KIT_Z - 8, KIT_Z + 8, Blocks.STONE);
         RoomCarver.carve(

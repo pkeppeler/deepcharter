@@ -37,20 +37,20 @@ public class CavernSkyScenario extends EvidenceScenario {
             TestServerContext server = singleplayer.getServer();
             server.runCommand("gamerule advance_time false");
             server.runCommand("weather clear");
-            CavernSky.tour(context, server, (view, underwater) -> still(context, "cavern-" + view.name()));
+            CavernSky.tour(context, server, (view, underwater) -> skyStill(context, "cavern-" + view.name()));
             BlockPos above = server.computeOnServer(s -> {
                 var colony = Colony.placed(s).orElseThrow();
                 return colony.center().atY(colony.groundY() + ABOVE_THE_COLONY);
             });
             for (CavernSky.View view : SURFACE) {
                 CavernSky.stand(context, server, MinecraftServer::overworld, above, view);
-                still(context, view.name());
+                skyStill(context, view.name());
             }
         }
     }
 
     /** A still and a frame of the view, with the HUD hidden and no particles, once the sky clock has reached the client. */
-    private void still(ClientGameTestContext context, String still) {
+    private void skyStill(ClientGameTestContext context, String still) {
         ClientChecks.withHudHidden(context, ParticleStatus.MINIMAL, () -> {
             // tick-wait: the sky clock and the camera's attribute probe ease over a few ticks, and nothing
             // reports when they have

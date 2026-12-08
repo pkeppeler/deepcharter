@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
@@ -198,22 +199,20 @@ final class LayerConceptsWorld {
     /** Puts the camera at the view's eye in the scene's layer, looking at its target, then waits the view's ticks. */
     private void look(Scene scene, View view) {
         Vec3 eye = scene.absolute(view.eye());
-        Vec3 d = scene.absolute(view.target()).subtract(eye);
-        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-d.y, Math.hypot(d.x, d.z)));
+        Aim aim = Aim.from(eye, scene.absolute(view.target()));
         serverDo(server -> {
             ServerPlayer player = player(server);
             player.setNoGravity(true);
             ServerLevel level = scene.level(server);
-            player.teleportTo(level, eye.x, eye.y - EYE, eye.z, Set.of(), yaw, pitch, true);
+            player.teleportTo(level, eye.x, eye.y - EYE, eye.z, Set.of(), aim.yaw(), aim.pitch(), true);
         });
         ClientWait.until(
                 ctx,
                 "the camera at " + eye + " in the scene of layer " + scene.layer(),
                 client -> TestLayers.clientIsIn(client, scene.dimension())
                         && ClientSession.player(client).distanceToSqr(eye.x, eye.y - EYE, eye.z) < 0.0001
-                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - yaw)) < 0.01f
-                        && Math.abs(ClientSession.player(client).getXRot() - pitch) < 0.01f);
+                        && Math.abs(Mth.wrapDegrees(ClientSession.player(client).getYRot() - aim.yaw())) < 0.01f
+                        && Math.abs(ClientSession.player(client).getXRot() - aim.pitch()) < 0.01f);
         ctx.waitTicks(view.settle());
     }
 

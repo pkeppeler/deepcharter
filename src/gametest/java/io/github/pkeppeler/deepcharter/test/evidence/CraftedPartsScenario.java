@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalOpenPayload;
 import io.github.pkeppeler.deepcharter.terminal.TerminalType;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.test.ScannerHudTest;
+import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -90,6 +91,11 @@ public class CraftedPartsScenario extends EvidenceScenario {
     }
 
     @Override
+    protected Pacing pacing() {
+        return new Pacing(TICKS_PER_FRAME, TYPING_FRAMES, HOLD_FRAMES);
+    }
+
+    @Override
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             TestServerContext server = singleplayer.getServer();
@@ -159,10 +165,7 @@ public class CraftedPartsScenario extends EvidenceScenario {
         ClientWait.screen(context, OreProcessorScreen.class);
         OreProcessorScreen screen =
                 context.computeOnClient(client -> ClientSession.screen(client, OreProcessorScreen.class));
-        for (int i = 0; i < TYPING_FRAMES && !screen.typewriter().done(); i++) {
-            context.waitTicks(TICKS_PER_FRAME); // tick-wait: one frame of the processor's typing
-            frame(context);
-        }
+        typeOut(context, () -> screen.typewriter().done());
         hold(context);
         screenshot(context, "processor-with-bronzium-in-cargo");
         context.clickScreenButton("WITHDRAW ORE");
@@ -266,15 +269,15 @@ public class CraftedPartsScenario extends EvidenceScenario {
                 player.position(),
                 pod.position());
         pod.setPos(trip.podAtProcessor());
-        Vec3 look = Vec3.atCenterOf(processor).subtract(trip.playerAtProcessor().add(0, player.getEyeHeight(), 0));
+        Aim aim = Aim.from(trip.playerAtProcessor().add(0, player.getEyeHeight(), 0), Vec3.atCenterOf(processor));
         player.teleportTo(
                 server.overworld(),
                 trip.playerAtProcessor().x,
                 trip.playerAtProcessor().y,
                 trip.playerAtProcessor().z,
                 Set.of(),
-                (float) Math.toDegrees(Math.atan2(-look.x, look.z)),
-                (float) Math.toDegrees(Math.atan2(-look.y, Math.hypot(look.x, look.z))),
+                aim.yaw(),
+                aim.pitch(),
                 true);
         return trip;
     }

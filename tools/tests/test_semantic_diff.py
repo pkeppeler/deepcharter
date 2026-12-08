@@ -65,6 +65,7 @@ class JavaCodeTest(unittest.TestCase):
             "// money: a.key",
             "// action-bar: a.key",
             "// cap-shared: a reason",
+            "// lang-fit: quest_step",
         ]:
             self.assertFalse(same("int a;\n", f"{text}\nint a;\n"), text)
 
