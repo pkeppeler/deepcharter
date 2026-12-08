@@ -177,7 +177,7 @@ final class QuestMap {
         return (mapWidth - q.stepGap() * (columns - 1)) / columns;
     }
 
-    /** How wide a line of a step's text may be in a box {@code boxWidth} wide; a {@code clickable} one leaves the cue room. */
+    /** How wide a line of step text is in a box {@code boxWidth} wide; a {@code clickable} box leaves the cue room. */
     static int stepTextWidth(int boxWidth, boolean clickable) {
         return boxWidth - 2 * QuestMapTuning.current().stepTextInset() - (clickable ? ClickCue.width() : 0);
     }

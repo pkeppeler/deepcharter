@@ -82,9 +82,9 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The room the screen gives the lang lines it draws, as laid out now (#1559): a line of the sheet's text (a contents
-     * entry, a Note's row), a line of the margin column and how deep it runs (0 when the sheet is too narrow for one),
-     * and a line of a clickable step box of the quest map.
+     * The room the screen gives the lang lines it draws, as laid out now (#1559): a line of the sheet's text (a
+     * contents entry, a Note's row), a line of the margin column and how deep it runs (0 when the sheet is too narrow
+     * for one), and a line of a clickable step box of the quest map.
      */
     public record TextPanels(int lineWidth, int marginLineWidth, int marginDepth, int stepLineWidth) {}
 

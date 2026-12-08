@@ -9,7 +9,7 @@ panel that draws it. This keeps that list honest, pure Python so the CI `tool-te
 - every glob matches a key the panel draws, so a family cannot drift away from its screen;
 - every panel has a `// lang-fit: <panel>` marker at its draw site in `src/client/java`, and every marker names a
   panel of the list;
-- a `truncate-ok <panel> <key>  <reason>` line names a key the panel draws, with a reason of three words or more that is
+- a `truncate-ok <panel> <key or glob>  <reason>` line names a key the panel draws, with a reason of three words or more that is
   not a stock phrase. The reason is not judged past that: read it.
 
 A glob's `*` is one dot-free segment of a key, `**` any run of them, as the client test reads it.
@@ -129,7 +129,7 @@ def problems(root: Path) -> list[str]:
             found.append(f"{where[0]}: `// lang-fit: {panel}` names no panel of {LIST}")
     for panel, key, reason in truncates:
         shown = drawn(root, panel, keys) if panel in families else None
-        if shown is None or key not in shown:
+        if shown is None or not any(glob_pattern(key).fullmatch(k) for k in shown):
             found.append(f"{LIST}: {TRUNCATE_OK} {panel} {key}: the panel draws no such key")
         if len(reason.split()) < 3 or reason.lower().rstrip(".") in STOCK_REASONS:
             found.append(f"{LIST}: {TRUNCATE_OK} {panel} {key}: say where the player reads it whole, in three words or more")
@@ -190,7 +190,8 @@ class FixtureTest(unittest.TestCase):
         self.write(str(LIST), "upgrade_track  deepcharter.upgrade.track.*\ncatalogue_name item.deepcharter.* block.deepcharter.*\n"
                               "truncate-ok upgrade_track deepcharter.upgrade.track.drill  the tooltip shows it whole\n"
                               "truncate-ok upgrade_track deepcharter.upgrade.track.hull  intentional\n"
-                              "truncate-ok upgrade_track deepcharter.upgrade.track.gone  the tooltip shows it whole\n")
+                              "truncate-ok upgrade_track deepcharter.upgrade.track.gone  the tooltip shows it whole\n"
+                              "truncate-ok upgrade_track deepcharter.upgrade.track.*  the tooltip shows it whole\n")
         self.assertEqual([
             f"{LIST}: truncate-ok upgrade_track deepcharter.upgrade.track.hull: say where the player reads it whole, in three words or more",
             f"{LIST}: truncate-ok upgrade_track deepcharter.upgrade.track.gone: the panel draws no such key"], problems(self.root))

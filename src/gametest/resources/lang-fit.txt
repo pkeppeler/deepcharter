@@ -16,3 +16,9 @@ quest_step      deepcharter.handbook.directive.*.*
 step_popup      deepcharter.handbook.directive.*.*
 catalogue_name  item.deepcharter.* block.deepcharter.*
 upgrade_track   deepcharter.upgrade.track.*
+
+# A step box shows two lines and ends in dots: the user's decision on #1413 (2026-11-26), with the click cue of #1480.
+truncate-ok quest_step deepcharter.handbook.directive.*.*  the index card shows the picked step whole, and the popup when it is done
+# Canon chapter titles, cut by a few pixels on the 320-wide GUI only; the chapter's own page heads it whole, wrapped.
+truncate-ok contents_row deepcharter.handbook.chapter.deepcharter.back_online.title  the chapter page heads it whole on every GUI
+truncate-ok contents_row deepcharter.handbook.chapter.deepcharter.company_property.title  the chapter page heads it whole on every GUI

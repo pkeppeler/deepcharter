@@ -25,6 +25,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -55,9 +56,9 @@ import net.minecraft.server.packs.resources.Resource;
  * CataloguePanel#nameLines}, {@link StepToast#place}, {@link UpgradeScreen#trackLabelRoom}), and the test fails listing
  * every key that does not fit, its panel, the size and the overflow in pixels.
  *
- * <p>A line the screen cuts on purpose carries a {@code truncate-ok <panel> <key> <reason>} line in the list; one that
- * then fits everywhere fails as stale, so a marker never outlives its reason. A chapter's text is not here: it runs on
- * to as many sheets as it needs, and {@code HandbookPageFlowClientTest} walks every sheet of it.
+ * <p>A line the screen cuts on purpose carries a {@code truncate-ok <panel> <key or glob> <reason>} line in the list;
+ * one whose keys all fit everywhere fails as stale, so a marker never outlives its reason. A chapter's text is not
+ * here: it runs on to as many sheets as it needs, and {@code HandbookPageFlowClientTest} walks every sheet of it.
  */
 public class LangFitClientTest implements FabricClientGameTest {
     private static final String LIST = "/lang-fit.txt";
@@ -111,8 +112,12 @@ public class LangFitClientTest implements FabricClientGameTest {
     /** One line of the list: a panel and its key globs. */
     private record Family(String panel, List<String> globs) {}
 
-    /** A {@code truncate-ok} line: a key the panel cuts on purpose, and why. */
-    private record Truncates(String panel, String key, String reason) {}
+    /** A {@code truncate-ok} line: the keys of a panel it cuts on purpose, a key or a glob, and why. */
+    private record Truncates(String panel, String keys, Pattern pattern) {
+        boolean covers(String panel, String key) {
+            return this.panel.equals(panel) && pattern.matcher(key).matches();
+        }
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -123,7 +128,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                     + String.join("\n  ", problems)
                     + "\nShorten the line in its fragment under src/lang/en_us/ (keep what it says). If the screen cuts it"
                     + " on purpose (a tooltip or a card shows it whole), add `" + TRUNCATE_OK
-                    + " <panel> <key>  <reason>` to src/gametest/resources" + LIST + ".");
+                    + " <panel> <key or glob>  <reason>` to src/gametest/resources" + LIST + ".");
         }
     }
 
@@ -131,7 +136,7 @@ public class LangFitClientTest implements FabricClientGameTest {
         JsonObject lang = lang(client);
         List<String> problems = new ArrayList<>();
         List<Family> families = new ArrayList<>();
-        Map<String, Truncates> truncates = new LinkedHashMap<>();
+        List<Truncates> truncates = new ArrayList<>();
         for (String line : listLines()) {
             List<String> fields = FIELDS.splitToList(line);
             if (fields.getFirst().equals(TRUNCATE_OK)) {
@@ -139,10 +144,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                     problems.add(LIST + ": `" + line + "` needs a panel, a key and a reason");
                     continue;
                 }
-                truncates.put(
-                        fields.get(1) + " " + fields.get(2),
-                        new Truncates(
-                                fields.get(1), fields.get(2), String.join(" ", fields.subList(3, fields.size()))));
+                truncates.add(new Truncates(fields.get(1), fields.get(2), globPattern(fields.get(2))));
             } else {
                 families.add(new Family(fields.getFirst(), fields.subList(1, fields.size())));
             }
@@ -170,6 +172,8 @@ public class LangFitClientTest implements FabricClientGameTest {
                     return screen.textPanels();
                 })
                 .toList();
+        Set<Truncates> marking = new HashSet<>();
+        Set<Truncates> cutting = new HashSet<>();
         for (Family family : families) {
             Measure measure = PANELS.get(family.panel());
             if (measure == null) {
@@ -188,16 +192,18 @@ public class LangFitClientTest implements FabricClientGameTest {
                 keys.addAll(matched);
             }
             for (String key : keys) {
-                Truncates marker = truncates.remove(family.panel() + " " + key);
-                boolean overflowed = false;
+                Optional<Truncates> marker = truncates.stream()
+                        .filter(truncate -> truncate.covers(family.panel(), key))
+                        .findFirst();
+                marker.ifPresent(marking::add);
                 for (int i = 0; i < SIZES.size(); i++) {
                     Room room = new Room(client.font, SIZES.get(i), handbook.get(i), keys);
                     Optional<Overflow> overflow = measure.of(room, key);
                     if (overflow.isEmpty()) {
                         continue;
                     }
-                    overflowed = true;
-                    if (marker == null) {
+                    marker.ifPresent(cutting::add);
+                    if (marker.isEmpty()) {
                         problems.add(key + " overflows " + family.panel() + " at "
                                 + SIZES.get(i).name() + " by "
                                 + overflow.get().pixels() + " px ("
@@ -205,15 +211,15 @@ public class LangFitClientTest implements FabricClientGameTest {
                                 + overflow.get().text() + "\"");
                     }
                 }
-                if (marker != null && !overflowed) {
-                    problems.add(LIST + ": " + key + " fits " + family.panel() + " at every size; remove its stale "
-                            + TRUNCATE_OK + " line");
-                }
             }
         }
-        for (Truncates left : truncates.values()) {
-            problems.add(LIST + ": " + TRUNCATE_OK + " " + left.panel() + " " + left.key()
-                    + " names a key no family of that panel holds");
+        for (Truncates truncate : truncates) {
+            String line = TRUNCATE_OK + " " + truncate.panel() + " " + truncate.keys();
+            if (!marking.contains(truncate)) {
+                problems.add(LIST + ": " + line + " names no key of a family of that panel");
+            } else if (!cutting.contains(truncate)) {
+                problems.add(LIST + ": every key of " + line + " fits at every size; remove the stale line");
+            }
         }
         return problems;
     }
@@ -261,20 +267,21 @@ public class LangFitClientTest implements FabricClientGameTest {
         return wider(room.font().width(ink(line)), fits, "a contents entry " + fits + " px wide", line.getString());
     }
 
-    /** A row of the Notes list, "N07. Title" with the widest label any Note has, beside its NEW stamp. */
+    /** A row of the Notes list, "N07. Title" with the Note's own label, beside its NEW stamp. */
     private static Optional<Overflow> noteRow(Room room, String key) {
         String label = Stream.concat(
                         IntStream.rangeClosed(1, Notes.MAX_NUMBER).mapToObj(Notes::id),
                         Arrays.stream(FindKind.values()).map(Notes::setNote))
+                .filter(note -> Notes.titleKey(note).equals(key))
                 .map(Notes::label)
-                .max((a, b) -> Integer.compare(room.font().width(a), room.font().width(b)))
-                .orElseThrow();
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(key + " is the title of no Note the handbook knows"));
         Component line = Component.translatable("deepcharter.handbook.notes.entry", label, Component.translatable(key));
         int fits = room.handbook().lineWidth() - stampRoom(room.font(), "deepcharter.handbook.notes.new");
         return wider(room.font().width(ink(line)), fits, "a Notes row " + fits + " px wide", line.getString());
     }
 
-    /** A margin note, wrapped to the margin column, ending above Back and Next. Not drawn on a sheet too narrow for the column. */
+    /** A margin note, wrapped to the margin column, above Back and Next; a sheet too narrow for the column has none. */
     private static Optional<Overflow> marginNote(Room room, String key) {
         HandbookScreen.TextPanels panels = room.handbook();
         if (panels.marginDepth() <= 0) {
@@ -334,7 +341,7 @@ public class LangFitClientTest implements FabricClientGameTest {
     }
 
     /**
-     * The catalogue's name strip: the name in capitals, wrapped to the glass, inside the glass. The catalogue is hidden,
+     * The catalogue's name strip: the name in capitals, wrapped to the glass, inside it. The catalogue is hidden,
      * not clipped, on a GUI too small for it.
      */
     private static Optional<Overflow> catalogueName(Room room, String key) {
@@ -380,7 +387,7 @@ public class LangFitClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The merged lang file the client loaded, as {@code ActionBarFitClientTest} reads it: every key the fragments ship. */
+    /** The merged lang file the client loaded, as {@code ActionBarFitClientTest} reads it: every key shipped. */
     private static JsonObject lang(Minecraft client) {
         Resource resource = client.getResourceManager()
                 .getResource(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lang/en_us.json"))
