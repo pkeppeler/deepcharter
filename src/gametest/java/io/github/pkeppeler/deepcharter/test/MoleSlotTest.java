@@ -1016,17 +1016,23 @@ public class MoleSlotTest {
                 }));
     }
 
+    private static HangarView viewOf(GameTestHelper helper, MockPlayer owner, BlockPos console) {
+        return HangarTerminal.view(server(helper), owner.player(), Optional.of(charterOf(helper, owner)), console);
+    }
+
+    private static boolean writeOffFiled(GameTestHelper helper, MockPlayer owner) {
+        return data(helper)
+                .slotOf(owner.player().getUUID())
+                .orElseThrow()
+                .writeOff()
+                .isPresent();
+    }
+
     /** True when the console shows the player's write-off armed while nothing is charged and nothing is filed. */
     private static boolean armedOnly(GameTestHelper helper, MockPlayer owner, BlockPos console, long funds) {
-        HangarView view =
-                HangarTerminal.view(server(helper), owner.player(), Optional.of(charterOf(helper, owner)), console);
-        return view.armedTicksLeft() > 0
+        return viewOf(helper, owner, console).armedTicksLeft() > 0
                 && balance(helper, owner) == funds
-                && data(helper)
-                        .slotOf(owner.player().getUUID())
-                        .orElseThrow()
-                        .writeOff()
-                        .isEmpty();
+                && !writeOffFiled(helper, owner);
     }
 
     /** Each guard on the write-off's $2,000 charge (#1697). */
@@ -1070,9 +1076,7 @@ public class MoleSlotTest {
                     ServerLevelData clock =
                             (ServerLevelData) server(helper).overworld().getLevelData();
                     long now = clock.getGameTime();
-                    int left = HangarTerminal.view(
-                                    server(helper), owner.player(), Optional.of(charterOf(helper, owner)), console)
-                            .armedTicksLeft();
+                    int left = viewOf(helper, owner, console).armedTicksLeft();
                     try {
                         clock.setGameTime(now + left + 1);
                         expectDone(
@@ -1102,11 +1106,7 @@ public class MoleSlotTest {
                     expect(
                             helper,
                             funds - balance(helper, owner) == HangarTuning.DEFAULT.writeOffCost()
-                                    && data(helper)
-                                            .slotOf(owner.player().getUUID())
-                                            .orElseThrow()
-                                            .writeOff()
-                                            .isPresent(),
+                                    && writeOffFiled(helper, owner),
                             "the second press inside the window files the write-off and charges it");
                     second.discard();
                     clearFloor(helper);
