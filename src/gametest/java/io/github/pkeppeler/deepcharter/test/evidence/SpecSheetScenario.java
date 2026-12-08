@@ -38,8 +38,9 @@ import net.minecraft.world.item.Items;
  * the inventory's grid: no sheet opens, a corner slip names it and the key (still {@code first-craft-slip}), and the
  * key opens it (still {@code sheet-by-key}), then the longest sheet there is, a part's, looked up by hand (still
  * {@code sheet-tiers}), and the thrown charge's, which rates what it clears and its fuse (#1119, still {@code
- * sheet-thrown-charge}). The craft is the server's real crafting path, so the slip is what a player sees, not a
- * fixture.
+ * sheet-thrown-charge}), then the thrown flare's and the thrown decoy's, which rate how long each works from landing
+ * and how far it reaches (#2130, stills {@code sheet-thrown-flare} and {@code sheet-thrown-decoy}). The craft is the
+ * server's real crafting path, so the slip is what a player sees, not a fixture.
  */
 public class SpecSheetScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 4;
@@ -153,6 +154,17 @@ public class SpecSheetScenario extends EvidenceScenario {
         ClientWait.until(context, "the thrown charge's sheet", client -> reopened.sheetItem() == thrownCharge);
         hold(context);
         screenshot(context, "sheet-thrown-charge");
+
+        // The thrown flare's and decoy's sheets, with how long each works from landing and how far it reaches (#2130).
+        for (Consumable kit : new Consumable[] {Consumable.THROWN_FLARE, Consumable.THROWN_DECOY}) {
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            ClientWait.until(context, "the last sheet put away", client -> reopened.sheetItem() == null);
+            Item item = RepairRegistry.item(kit);
+            context.runOnClient(client -> SpecSheetOpener.show(item));
+            ClientWait.until(context, kit + "'s sheet", client -> reopened.sheetItem() == item);
+            hold(context);
+            screenshot(context, kit == Consumable.THROWN_FLARE ? "sheet-thrown-flare" : "sheet-thrown-decoy");
+        }
     }
 
     private void hold(ClientGameTestContext context) {
