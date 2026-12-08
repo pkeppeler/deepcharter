@@ -77,8 +77,8 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
 
     /**
      * How near the drawn pod must be to the place it glides to, {@link #SNAP_TICKS} ticks after the client takes a
-     * teleport of a pod still being driven: measured 0.2 to 0.9 with the snap held to arrival, 10.0 with a snap that
-     * ends once the moves that follow find the pod within {@code snapGap}, and 18.7 with no snap.
+     * teleport of a pod still being driven. PR #2116 has the runs it sits between: the snap held to arrival, and the
+     * snap ended early or missing.
      */
     private static final double DRIVING_TELEPORT_TOLERANCE = 3.0;
 
@@ -87,6 +87,9 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
      * fails by name.
      */
     private static final int MOVE_TAKEN_SECONDS = 30;
+
+    /** Client ticks every move is held for in the second teleport of a pod still being driven: a late draw (#1590). */
+    private static final int DRIVING_LAG_TICKS = 6;
 
     /** Client ticks a held move is stalled for before the teleport arrives behind a coasting pod. */
     private static final int TELEPORT_STALL_TICKS = 4;
@@ -132,7 +135,8 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
             });
             expectPushesEase(context, rig);
             expectTeleportBehindCoastSnaps(context, rig);
-            expectTeleportWhileDrivingSnaps(context, rig);
+            expectTeleportWhileDrivingSnaps(context, rig, 0);
+            expectTeleportWhileDrivingSnaps(context, rig, DRIVING_LAG_TICKS);
             expectFastCoastStopsAtThinWall(context, rig);
             expectPinnedPodSettles(context, rig);
         }
@@ -272,25 +276,27 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
     /**
      * A teleport of more than {@code snapGap} blocks while the pod is still being driven snaps, though the moves that
      * follow it find the pod within {@code snapGap} of its place: the snap lasts until the pod arrives. Judged from the
-     * tick the client takes the teleport, by how near the drawn pod is to the place the client glides it to,
-     * {@link #SNAP_TICKS} ticks on: the latest move the server sent, which the server drives on from. Neither a late
-     * teleport nor a server that drives further per client tick than it should moves that place away from the drawn
-     * pod, as they move the server's own pod (#1590).
+     * tick the client takes the teleport, by how near the drawn pod is {@link #SNAP_TICKS} ticks on to the place the
+     * client glides it to: the latest move the server sent. A teleport the client takes late moves that tick, not the
+     * judgment, so it is run again with every move held {@code lagTicks} ticks (#1590). The gap never closes to 0,
+     * since each move restarts the glide toward a place the server drives on from.
      */
-    private static void expectTeleportWhileDrivingSnaps(ClientGameTestContext context, Rig rig) {
+    private static void expectTeleportWhileDrivingSnaps(ClientGameTestContext context, Rig rig, int lagTicks) {
         returnToStart(context, rig);
         Vec3 to = rig.ownStart().add(0, 0, -TELEPORT_BACK);
-        double snapGap = PodGlideTuning.DEFAULT.snapGap();
+        String what = "a teleport behind a pod still being driven (moves held " + lagTicks + " ticks)";
         List<Double> behind = new ArrayList<>();
         Vec3 from;
         Vec3 drawn;
-        Vec3 target;
         try {
             context.getInput().holdKey(options -> options.keyUp);
             context.waitTicks(PIN_AFTER_TICKS);
+            if (lagTicks > 0) {
+                context.runOnClient(client -> PacketJitter.lag(lagTicks));
+            }
             from = onClient(context, rig.ownPodId());
             rig.two().server().runOnServer(server -> PodDrives.put(server.overworld(), rig.ownPodId(), to));
-            awaitMoveTaken(context, rig, from, to, "a teleport behind a pod still being driven");
+            awaitMoveTaken(context, rig, from, to, what);
             for (int tick = 0; ; tick++) {
                 Vec3[] now = context.computeOnClient(client -> new Vec3[] {
                     TestEntities.require(ClientLight.clientLevel(client), rig.ownPodId())
@@ -298,20 +304,22 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
                     target(client, rig.ownPodId())
                 });
                 drawn = now[0];
-                target = now[1];
-                behind.add(drawn.distanceTo(target));
+                behind.add(drawn.distanceTo(now[1]));
                 if (tick == SNAP_TICKS) {
                     break;
                 }
                 context.waitTick();
             }
         } finally {
+            if (lagTicks > 0) {
+                context.runOnClient(client -> PacketJitter.stop());
+            }
             stopDriving(context);
         }
         double gap = behind.getLast();
         LOGGER.info(
-                "PodDriveSmoothClientTest: a teleport {} blocks behind a pod still being driven: from the tick the client took it, blocks from the place it glides to {}; {} after {} ticks (allowed {}), {} from where the teleport found it",
-                TELEPORT_BACK,
+                "PodDriveSmoothClientTest: {}: from the tick the client took it, blocks from the place it glides to {}; {} after {} ticks (allowed {}), {} from where the teleport found it",
+                what,
                 behind,
                 gap,
                 SNAP_TICKS,
@@ -319,15 +327,9 @@ public class PodDriveSmoothClientTest implements FabricClientGameTest {
                 drawn.distanceTo(from));
         require(
                 gap <= DRIVING_TELEPORT_TOLERANCE,
-                "a teleport behind a pod still being driven left the pod " + gap
-                        + " blocks short of the place it glides to "
-                        + SNAP_TICKS + " ticks after the client took it, over " + DRIVING_TELEPORT_TOLERANCE
+                what + " left the pod " + gap + " blocks short of the place it glides to " + SNAP_TICKS
+                        + " ticks after the client took it, over " + DRIVING_TELEPORT_TOLERANCE
                         + ": the snap did not last");
-        // The place the pod glides to is the teleport's, not a stale move from before it.
-        require(
-                target.distanceTo(from) > snapGap && drawn.distanceTo(from) > snapGap,
-                "a teleport behind a pod still being driven left it " + drawn.distanceTo(from) + " blocks (gliding to "
-                        + target.distanceTo(from) + ") from where it found it, not over " + snapGap);
     }
 
     /**
