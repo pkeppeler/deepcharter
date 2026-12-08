@@ -2,8 +2,12 @@
 literal for a world Y fails the build unless a `// fixed-pos: <reason>` marker with a reason sits on its statement or the comment lines above it. A call to
 `LayerChain.dimension(` fails the same way anywhere but in TestLayers.java, which is the one place a layer becomes a level. A literal Y is a
 `*_Y` constant set to a number, a literal Y in a BlockPos or Vec3 beside literal X and Z of 100 or more (new BlockPos(3616, 40, 3616)), and a literal Y in
-teleportTo, setPos, moveTo, snapTo or atY. An int or long named `*floor`, `*ceiling` or `*roomY` (floor, shallowFloor, LOCAL_FLOOR) set to a number
-fails too: a bare `int floor = 60` in a layer test stages in the surface band. A relative offset (a vector with a small or variable X or Z, pos.offset(1, 0, 2), above(3)) is left alone.
+teleportTo, setPos, moveTo, snapTo or atY. GUI pixels are not (#1488): an unqualified ClientCursor.moveTo(context, guiX, guiY) passes, and so
+does a private `*_Y` constant whose every use is a whole argument (NAME, or NAME plus or minus a literal) of an unqualified ClientCursor.moveTo or
+zoomStill. A moveTo on another receiver, a qualified ClientCursor, and a constant that is not private, unused, used inside a larger expression or used
+anywhere else (this.NAME and Owner.NAME included) fail. An int or long named `*floor`, `*ceiling` or `*roomY` (floor, shallowFloor,
+LOCAL_FLOOR) set to a number fails too: a bare `int floor = 60` in a layer test stages in the surface band. A relative offset (a vector with a
+small or variable X or Z, pos.offset(1, 0, 2), above(3)) is left alone.
 
 A raw read of a level's height (getMinY, getMaxY, getMinBuildHeight, getMaxBuildHeight, and getHeight on a receiver that names a level) fails the same
 way anywhere but in TestLayers.java, unless a `// level-height: <reason>` marker sits on its statement or the comment lines above it: a layer is a band of
@@ -79,6 +83,20 @@ public class MentionsScenario extends EvidenceScenario {
     }
 }
 """,
+    "evidence/CursorScenario.java": """
+public class CursorScenario extends EvidenceScenario {
+    private static final int AWAY_X = 0;
+    private static final int AWAY_Y = 0;
+    private static final int ZOOM_Y = 40;
+    void run(ClientGameTestContext context) {
+        ClientCursor.moveTo(context, 10, 20);
+        ClientCursor.moveTo(context, AWAY_X, AWAY_Y);
+        ClientCursor
+                .moveTo(context, 4, AWAY_Y + 2);
+        zoomStill(context, "still", "still-zoom", 0, ZOOM_Y, 100, 40);
+    }
+}
+""",
     "support/TestLayers.java": """
 public final class TestLayers {
     public static ResourceKey<Level> dimension(int layer) {
@@ -138,6 +156,51 @@ STATEMENTS = {
     "setPos": ("void go(PodEntity pod) { pod.setPos(X, 4, Z); }", 3),
     "moveTo": ("void go(PodEntity pod) { pod.moveTo(X, 4, Z, 0f, 0f); }", 3),
     "atY": ("BlockPos at(BlockPos pad) { return pad.atY(200); }", 3),
+    "moveTo on another receiver": ("void go(Mouse mouse) { mouse.moveTo(X, 4, Z); }", 3),
+    "moveTo on a receiver that only ends in ClientCursor": ("void go() { OtherClientCursor.moveTo(X, 4, Z); }", 3),
+    "a constant also used as a world Y": (
+        "private static final int AWAY_Y = 0;\n"
+        "    void go(ClientGameTestContext context, ServerPlayer p) {\n"
+        "        ClientCursor.moveTo(context, 0, AWAY_Y);\n"
+        "        p.setPos(X, AWAY_Y, Z);\n"
+        "    }",
+        3,
+    ),
+    "a constant used in a moveTo on another receiver": (
+        "private static final int FEET_Y = 4;\n    void go(PodEntity pod) { pod.moveTo(X, FEET_Y, Z, 0f, 0f); }",
+        3,
+    ),
+    "a cursor constant that is not private": (
+        "static final int AWAY_Y = 0;\n    void go(ClientGameTestContext context) { ClientCursor.moveTo(context, 0, AWAY_Y); }",
+        3,
+    ),
+    "a cursor constant inside a larger argument": (
+        "private static final int SKY_Y = 300;\n"
+        "    void go(ClientGameTestContext c) { ClientCursor.moveTo(c, 0, worldToScreen(SKY_Y)); }",
+        3,
+    ),
+    "a cursor constant in a ternary argument": (
+        "private static final int SKY_Y = 300;\n"
+        "    void go(ClientGameTestContext c, boolean b) { ClientCursor.moveTo(c, 0, b ? SKY_Y : 2); }",
+        3,
+    ),
+    "a cursor constant also used as this.NAME": (
+        "private static final int SKY_Y = 300;\n"
+        "    void go(ClientGameTestContext c, ServerPlayer p) { ClientCursor.moveTo(c, 0, SKY_Y); p.teleportToY(this.SKY_Y); }",
+        3,
+    ),
+    "a cursor constant also used as Owner.NAME": (
+        "private static final int SKY_Y = 300;\n"
+        "    void go(ClientGameTestContext c, ServerPlayer p) { ClientCursor.moveTo(c, 0, SKY_Y); p.teleportToY(StagesScenario.SKY_Y); }",
+        3,
+    ),
+    "moveTo on a field named ClientCursor": ("void go() { thing.ClientCursor.moveTo(X, 4, Z); }", 3),
+    "a receiver on its own line": ("void go(PodEntity pod) {\n        pod\n            .setPos(X, 4, Z);\n    }", 5),
+    "a cursor constant read through a local": (
+        "private static final int AWAY_Y = 0;\n"
+        "    void go(ClientGameTestContext context) { int y = AWAY_Y; ClientCursor.moveTo(context, 0, y); }",
+        3,
+    ),
     "wrapped call": ("void go(PodEntity pod) {\n        pod.setPos(X,\n            4,\n            Z);\n    }", 4),
 }
 TWO_ABOVE = "// fixed-pos: too far above\n    int gap = 0;\n    private static final int FLOOR_Y = 4;"
